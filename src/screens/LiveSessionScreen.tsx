@@ -14,9 +14,8 @@ import { colors } from '../constants/colors';
 import { useGeminiLive } from '../hooks/useGeminiLive';
 import { useCameraFrames } from '../hooks/useCameraFrames';
 import { useAudioSession } from '../hooks/useAudioSession';
-import { useAuth } from '../contexts/AuthContext';
+import { useElectricianContext } from '../hooks/useElectricianContext';
 import { saveJob } from '../lib/storage';
-import { ElectricianTraining } from '../lib/gemini-config';
 import { EquipmentHighlight } from '../types/detection';
 import { Job } from '../types/job';
 
@@ -132,7 +131,7 @@ function HighlightOverlay({
 export default function LiveSessionScreen({ navigation }: { navigation: any }) {
   const cameraRef = useRef<Camera>(null);
   const device = useCameraDevice('back');
-  const { user, electrician, aiTraining } = useAuth();
+  const { electricianId, geminiTraining, isGuestMode } = useElectricianContext();
   const hasNavigatedRef = useRef(false);
 
   const {
@@ -155,18 +154,7 @@ export default function LiveSessionScreen({ navigation }: { navigation: any }) {
   const { muted, toggleMute, aiSpeaking } = useAudioSession(client, connected);
 
   useEffect(() => {
-    const training: ElectricianTraining | undefined =
-      electrician
-        ? {
-            businessName: electrician.business_name,
-            contactName: electrician.contact_name,
-            hourlyRate: aiTraining?.hourly_rate ?? null,
-            calloutFee: aiTraining?.callout_fee ?? null,
-            services: aiTraining?.services ?? [],
-            customInstructions: aiTraining?.custom_instructions ?? null,
-          }
-        : undefined;
-    connect(training);
+    connect(geminiTraining);
     return () => {
       disconnect();
     };
@@ -184,7 +172,7 @@ export default function LiveSessionScreen({ navigation }: { navigation: any }) {
         createdAt: Date.now(),
         source: 'live',
       };
-      if (user?.id) saveJob(job, user.id);
+      if (electricianId) saveJob(job, electricianId);
 
       disconnect();
       navigation.replace('QuoteReview', {

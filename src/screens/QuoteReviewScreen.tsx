@@ -13,7 +13,7 @@ import { Quote } from '../types/quote';
 import { Job, ConversationMessage } from '../types/job';
 import { EquipmentHighlight } from '../types/detection';
 import { saveJob } from '../lib/storage';
-import { useAuth } from '../contexts/AuthContext';
+import { useElectricianContext } from '../hooks/useElectricianContext';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
   urgent: { bg: '#FFE5E5', text: '#CC0000' },
@@ -35,7 +35,7 @@ export default function QuoteReviewScreen({
   const [depositHeld, setDepositHeld] = useState(false);
   const [holdLoading, setHoldLoading] = useState(false);
   const jobRef = useRef<Job | null>(null);
-  const { user } = useAuth();
+  const { electricianId, businessName, isGuestMode } = useElectricianContext();
 
   const urgency = urgencyColors[quote.urgency] || urgencyColors.routine;
 
@@ -50,7 +50,7 @@ export default function QuoteReviewScreen({
       source,
     };
     jobRef.current = job;
-    if (user?.id) saveJob(job, user.id);
+    if (electricianId) saveJob(job, electricianId);
   }, []);
 
   const handleHoldDeposit = async () => {
@@ -60,10 +60,10 @@ export default function QuoteReviewScreen({
     await new Promise((resolve) => setTimeout(resolve, 1500));
     setDepositHeld(true);
     setHoldLoading(false);
-    if (jobRef.current && user?.id) {
+    if (jobRef.current && electricianId) {
       jobRef.current.paymentStatus = 'held';
       jobRef.current.amountPaid = quote.total_estimate_low;
-      saveJob(jobRef.current, user.id);
+      saveJob(jobRef.current, electricianId);
     }
   };
 

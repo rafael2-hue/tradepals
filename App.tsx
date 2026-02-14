@@ -9,8 +9,11 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
+import { GuestProvider, useGuest } from './src/contexts/GuestContext';
 import LoginScreen from './src/screens/LoginScreen';
 import SignUpScreen from './src/screens/SignUpScreen';
+import CustomerWelcomeScreen from './src/screens/CustomerWelcomeScreen';
+import CustomerQuoteChoiceScreen from './src/screens/CustomerQuoteChoiceScreen';
 import NewQuoteScreen from './src/screens/NewQuoteScreen';
 import LiveSessionScreen from './src/screens/LiveSessionScreen';
 import ManualQuoteScreen from './src/screens/ManualQuoteScreen';
@@ -32,8 +35,12 @@ Notifications.setNotificationHandler({
 });
 
 const Tab = createBottomTabNavigator();
+const RootStack = createNativeStackNavigator();
 const QuoteStack = createNativeStackNavigator();
 const JobsStack = createNativeStackNavigator();
+const CustomerStack = createNativeStackNavigator();
+
+// ═══════ Electrician Flow (authenticated) ═══════
 
 function QuoteStackNavigator() {
   return (
@@ -59,16 +66,7 @@ function JobsStackNavigator() {
   );
 }
 
-function AuthGate() {
-  const [screen, setScreen] = useState<'login' | 'signup'>('login');
-
-  if (screen === 'signup') {
-    return <SignUpScreen onSwitchToLogin={() => setScreen('login')} />;
-  }
-  return <LoginScreen onSwitchToSignUp={() => setScreen('signup')} />;
-}
-
-function MainApp() {
+function ElectricianTabs() {
   useEffect(() => {
     async function setupNotifications() {
       const { status: existingStatus } = await Notifications.getPermissionsAsync();
@@ -157,10 +155,41 @@ function MainApp() {
   );
 }
 
-function AppContent() {
-  const { session, loading } = useAuth();
+// ═══════ Customer Guest Flow (no auth) ═══════
 
-  if (loading) {
+function CustomerGuestStack() {
+  return (
+    <CustomerStack.Navigator screenOptions={{ headerShown: false }}>
+      <CustomerStack.Screen name="CustomerQuoteChoice" component={CustomerQuoteChoiceScreen} />
+      <CustomerStack.Screen
+        name="LiveSession"
+        component={LiveSessionScreen}
+        options={{ gestureEnabled: false }}
+      />
+      <CustomerStack.Screen name="ManualQuote" component={ManualQuoteScreen} />
+      <CustomerStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
+    </CustomerStack.Navigator>
+  );
+}
+
+// ═══════ Auth Gate (login/signup for electricians) ═══════
+
+function AuthGate({ onSwitchToCustomer }: { onSwitchToCustomer: () => void }) {
+  const [screen, setScreen] = useState<'login' | 'signup'>('login');
+
+  if (screen === 'signup') {
+    return <SignUpScreen onSwitchToLogin={() => setScreen('login')} />;
+  }
+  return <LoginScreen onSwitchToSignUp={() => setScreen('signup')} />;
+}
+
+// ═══════ Root App Logic ═══════
+
+function AppContent() {
+  const { session, loading: authLoading } = useAuth();
+  const { isGuest } = useGuest();
+
+  if (authLoading) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color={colors.accent} />
@@ -168,21 +197,52 @@ function AppContent() {
     );
   }
 
-  if (!session) {
-    return <AuthGate />;
+  // Electrician is logged in → show electrician dashboard
+  if (session) {
+    return <ElectricianTabs />;
   }
 
-  return <MainApp />;
+  // Customer has loaded an electrician → show guest quote flow
+  if (isGuest) {
+    return <CustomerGuestStack />;
+  }
+
+  // No session, no guest → show welcome screen (entry point for both flows)
+  return (
+    <RootStack.Navigator screenOptions={{ headerShown: false }}>
+      <RootStack.Screen name="CustomerWelcome" component={CustomerWelcomeScreen} />
+      <RootStack.Screen name="CustomerQuoteChoice" component={CustomerQuoteChoiceScreen} />
+      <RootStack.Screen
+        name="LiveSession"
+        component={LiveSessionScreen}
+        options={{ gestureEnabled: false }}
+      />
+      <RootStack.Screen name="ManualQuote" component={ManualQuoteScreen} />
+      <RootStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
+      <RootStack.Screen name="ElectricianAuth" component={ElectricianAuthScreen} />
+    </RootStack.Navigator>
+  );
+}
+
+function ElectricianAuthScreen() {
+  const [screen, setScreen] = useState<'login' | 'signup'>('login');
+
+  if (screen === 'signup') {
+    return <SignUpScreen onSwitchToLogin={() => setScreen('login')} />;
+  }
+  return <LoginScreen onSwitchToSignUp={() => setScreen('signup')} />;
 }
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <NavigationContainer>
-          <StatusBar style="dark" />
-          <AppContent />
-        </NavigationContainer>
+        <GuestProvider>
+          <NavigationContainer>
+            <StatusBar style="dark" />
+            <AppContent />
+          </NavigationContainer>
+        </GuestProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );
