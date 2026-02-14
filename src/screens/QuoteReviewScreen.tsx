@@ -9,7 +9,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useStripe } from '@stripe/stripe-react-native';
+// Try to import Stripe (unavailable in Expo Go)
+let useStripe: any = () => ({ initPaymentSheet: async () => ({ error: { message: 'Stripe unavailable in Expo Go' } }), presentPaymentSheet: async () => ({ error: { message: 'Stripe unavailable in Expo Go' } }) });
+try {
+  useStripe = require('@stripe/stripe-react-native').useStripe;
+} catch {
+  console.log('[QuoteReview] Stripe not available (Expo Go mode)');
+}
 import { colors } from '../constants/colors';
 import { Quote } from '../types/quote';
 import { Job, ConversationMessage } from '../types/job';

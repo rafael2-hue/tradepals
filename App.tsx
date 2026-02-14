@@ -9,7 +9,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 
-import { StripeProvider } from '@stripe/stripe-react-native';
+// Try to import Stripe (unavailable in Expo Go)
+let StripeProvider: any = null;
+try {
+  StripeProvider = require('@stripe/stripe-react-native').StripeProvider;
+} catch {
+  console.log('[App] @stripe/stripe-react-native not available (Expo Go mode)');
+}
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
 import { registerPushToken, setupNotificationListeners } from './src/lib/notifications';
 import { GuestProvider, useGuest } from './src/contexts/GuestContext';
@@ -264,22 +270,30 @@ const stripePublishableKey =
   process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '';
 
 export default function App() {
+  const content = (
+    <AuthProvider>
+      <GuestProvider>
+        <NavigationContainer>
+          <StatusBar style="dark" />
+          <AppContent />
+        </NavigationContainer>
+      </GuestProvider>
+    </AuthProvider>
+  );
+
   return (
     <ErrorBoundary>
       <SafeAreaProvider>
-        <StripeProvider
-          publishableKey={stripePublishableKey}
-          merchantIdentifier="merchant.com.quotepilot"
-        >
-          <AuthProvider>
-            <GuestProvider>
-              <NavigationContainer>
-                <StatusBar style="dark" />
-                <AppContent />
-              </NavigationContainer>
-            </GuestProvider>
-          </AuthProvider>
-        </StripeProvider>
+        {StripeProvider ? (
+          <StripeProvider
+            publishableKey={stripePublishableKey}
+            merchantIdentifier="merchant.com.quotepilot"
+          >
+            {content}
+          </StripeProvider>
+        ) : (
+          content
+        )}
       </SafeAreaProvider>
     </ErrorBoundary>
   );

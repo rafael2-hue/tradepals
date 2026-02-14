@@ -1,6 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { Camera } from 'react-native-vision-camera';
 import { GenAILiveClient } from '../lib/gemini-live-client';
+
+// Try to import react-native-vision-camera (unavailable in Expo Go)
+let VisionCamera: any = null;
+try {
+  VisionCamera = require('react-native-vision-camera');
+} catch {
+  console.log('[Camera] react-native-vision-camera not available (Expo Go mode)');
+}
 
 const FRAME_INTERVAL_MS = 2500;
 
@@ -20,7 +27,7 @@ async function readFileAsBase64(uri: string): Promise<string> {
 }
 
 export function useCameraFrames(
-  cameraRef: React.RefObject<Camera | null>,
+  cameraRef: React.RefObject<any>,
   client: GenAILiveClient,
   connected: boolean,
   onNewFrame?: () => void,
@@ -45,18 +52,30 @@ export function useCameraFrames(
       try {
         if (!cameraRef.current) return;
 
-        const photo = await cameraRef.current.takePhoto({
-          flash: 'off',
-          enableShutterSound: false,
-        });
+        let base64: string | undefined;
 
-        if (!photo?.path) return;
+        if (VisionCamera) {
+          // Native build: use react-native-vision-camera
+          const photo = await cameraRef.current.takePhoto({
+            flash: 'off',
+            enableShutterSound: false,
+          });
+          if (!photo?.path) return;
+          const uri = photo.path.startsWith('file://')
+            ? photo.path
+            : `file://${photo.path}`;
+          base64 = await readFileAsBase64(uri);
+        } else {
+          // Expo Go: use expo-camera takePictureAsync
+          const photo = await cameraRef.current.takePictureAsync({
+            base64: true,
+            quality: 0.5,
+            skipProcessing: true,
+          });
+          base64 = photo?.base64;
+        }
 
-        const uri = photo.path.startsWith('file://')
-          ? photo.path
-          : `file://${photo.path}`;
-
-        const base64 = await readFileAsBase64(uri);
+        if (!base64) return;
 
         // Clear stale highlights — the camera view has changed
         onNewFrame?.();

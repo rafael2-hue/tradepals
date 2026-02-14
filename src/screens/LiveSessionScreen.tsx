@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -9,13 +9,24 @@ import {
   DimensionValue,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Camera, useCameraDevice } from 'react-native-vision-camera';
+import { CameraView } from 'expo-camera';
 import { colors } from '../constants/colors';
 import { useGeminiLive } from '../hooks/useGeminiLive';
 import { useCameraFrames } from '../hooks/useCameraFrames';
 import { useAudioSession } from '../hooks/useAudioSession';
 import { useElectricianContext } from '../hooks/useElectricianContext';
 import { EquipmentHighlight } from '../types/detection';
+
+// Try to import react-native-vision-camera (unavailable in Expo Go)
+let VisionCameraModule: any = null;
+try {
+  VisionCameraModule = require('react-native-vision-camera');
+} catch {
+  console.log('[LiveSession] react-native-vision-camera not available, using expo-camera');
+}
+
+const VisionCamera = VisionCameraModule?.Camera;
+const useVisionCameraDevice = VisionCameraModule?.useCameraDevice;
 
 const NUM_BARS = 24;
 
@@ -127,8 +138,8 @@ function HighlightOverlay({
 }
 
 export default function LiveSessionScreen({ navigation }: { navigation: any }) {
-  const cameraRef = useRef<Camera>(null);
-  const device = useCameraDevice('back');
+  const cameraRef = useRef<any>(null);
+  const device = useVisionCameraDevice ? useVisionCameraDevice('back') : { id: 'expo-camera' };
   const { electricianId, geminiTraining, learningData, isGuestMode } = useElectricianContext();
   const hasNavigatedRef = useRef(false);
 
@@ -210,13 +221,21 @@ export default function LiveSessionScreen({ navigation }: { navigation: any }) {
 
   return (
     <View style={styles.container}>
-      <Camera
-        ref={cameraRef}
-        style={StyleSheet.absoluteFill}
-        device={device}
-        isActive={connected}
-        photo={true}
-      />
+      {VisionCamera ? (
+        <VisionCamera
+          ref={cameraRef}
+          style={StyleSheet.absoluteFill}
+          device={device}
+          isActive={connected}
+          photo={true}
+        />
+      ) : (
+        <CameraView
+          ref={cameraRef}
+          style={StyleSheet.absoluteFill}
+          facing="back"
+        />
+      )}
 
       {highlights.map((hl) => (
         <HighlightOverlay
