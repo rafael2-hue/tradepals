@@ -1,13 +1,30 @@
-import * as Notifications from 'expo-notifications';
-import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
+
+// Lazy-load native modules to avoid crashing in Expo Go
+let Notifications: any = null;
+let Device: any = null;
+try {
+  Notifications = require('expo-notifications');
+} catch {
+  console.log('[Notifications] expo-notifications not available (Expo Go)');
+}
+try {
+  Device = require('expo-device');
+} catch {
+  console.log('[Notifications] expo-device not available (Expo Go)');
+}
 
 /**
  * Register for push notifications and save the token to Supabase.
  * Call this after the electrician is authenticated.
  */
 export async function registerPushToken(electricianId: string): Promise<string | null> {
+  if (!Notifications || !Device) {
+    console.log('[Notifications] Native modules not available — skipping push registration');
+    return null;
+  }
+
   if (!Device.isDevice) {
     console.log('[Notifications] Push notifications only work on physical devices');
     return null;
@@ -62,6 +79,7 @@ export async function registerPushToken(electricianId: string): Promise<string |
  * Remove push token when electrician signs out.
  */
 export async function removePushToken(electricianId: string): Promise<void> {
+  if (!Notifications) return;
   try {
     const tokenData = await Notifications.getExpoPushTokenAsync({
       projectId: process.env.EXPO_PUBLIC_PROJECT_ID,
@@ -100,14 +118,16 @@ export async function sendPushNotification(
  * Returns a cleanup function.
  */
 export function setupNotificationListeners(
-  onNotificationReceived?: (notification: Notifications.Notification) => void,
-  onNotificationResponse?: (response: Notifications.NotificationResponse) => void,
+  onNotificationReceived?: (notification: any) => void,
+  onNotificationResponse?: (response: any) => void,
 ): () => void {
-  const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
+  if (!Notifications) return () => {};
+
+  const receivedSub = Notifications.addNotificationReceivedListener((notification: any) => {
     onNotificationReceived?.(notification);
   });
 
-  const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+  const responseSub = Notifications.addNotificationResponseReceivedListener((response: any) => {
     onNotificationResponse?.(response);
   });
 
