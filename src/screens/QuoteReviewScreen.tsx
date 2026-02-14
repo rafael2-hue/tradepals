@@ -5,15 +5,19 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useStripe } from '@stripe/stripe-react-native';
 import { colors } from '../constants/colors';
 import { Quote } from '../types/quote';
 import { Job, ConversationMessage } from '../types/job';
 import { EquipmentHighlight } from '../types/detection';
-import { saveJob } from '../lib/storage';
+import { saveJob, updateJobPaymentStatus } from '../lib/storage';
 import { useElectricianContext } from '../hooks/useElectricianContext';
+import { calculateDeposit, createPaymentIntent } from '../lib/stripe';
+import { sendPushNotification } from '../lib/notifications';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
   urgent: { bg: '#FFE5E5', text: '#CC0000' },
@@ -28,18 +32,25 @@ export default function QuoteReviewScreen({
   route: any;
   navigation: any;
 }) {
-  const quote: Quote = route.params.quote;
-  const transcript: ConversationMessage[] = route.params.transcript || [];
-  const equipment: EquipmentHighlight[] = route.params.equipment || [];
-  const source: 'live' | 'manual' = route.params.source || 'live';
+  const quote: Quote | undefined = route.params?.quote;
+  const transcript: ConversationMessage[] = route.params?.transcript || [];
+  const equipment: EquipmentHighlight[] = route.params?.equipment || [];
+  const source: 'live' | 'manual' = route.params?.source || 'live';
   const [depositHeld, setDepositHeld] = useState(false);
   const [holdLoading, setHoldLoading] = useState(false);
   const jobRef = useRef<Job | null>(null);
-  const { electricianId, businessName, isGuestMode } = useElectricianContext();
+  const { electricianId, businessName, isGuestMode, depositType, depositValue } =
+    useElectricianContext();
+  const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
-  const urgency = urgencyColors[quote.urgency] || urgencyColors.routine;
+  const urgency = quote ? (urgencyColors[quote.urgency] || urgencyColors.routine) : urgencyColors.routine;
+
+  const depositAmount = quote
+    ? calculateDeposit(quote.total_estimate_low, depositType, depositValue)
+    : 0;
 
   useEffect(() => {
+    if (!quote) return;
     const job: Job = {
       id: `job-${Date.now()}`,
       conversation: transcript,
@@ -53,17 +64,94 @@ export default function QuoteReviewScreen({
     if (electricianId) saveJob(job, electricianId);
   }, []);
 
+  if (!quote) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
+          <Ionicons name="alert-circle-outline" size={48} color="#C62828" />
+          <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text.primary, marginTop: 16, marginBottom: 8 }}>
+            Quote Not Found
+          </Text>
+          <Text style={{ fontSize: 15, color: colors.text.secondary, textAlign: 'center', marginBottom: 24 }}>
+            The quote data could not be loaded. Please go back and try again.
+          </Text>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={{ backgroundColor: colors.accent, paddingVertical: 14, paddingHorizontal: 32, borderRadius: 12 }}
+          >
+            <Text style={{ fontSize: 17, fontWeight: '600', color: colors.white }}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   const handleHoldDeposit = async () => {
+    if (!jobRef.current || !electricianId) return;
+
     setHoldLoading(true);
-    // TODO: Replace with real Stripe PaymentIntent creation
-    // For now, simulate the hold
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    setDepositHeld(true);
-    setHoldLoading(false);
-    if (jobRef.current && electricianId) {
+    try {
+      // 1. Create a PaymentIntent on the server (authorise only, no charge)
+      const { clientSecret, paymentIntentId } = await createPaymentIntent(
+        depositAmount,
+        jobRef.current.id,
+        electricianId,
+      );
+
+      // 2. Initialise the Stripe payment sheet
+      const { error: initError } = await initPaymentSheet({
+        paymentIntentClientSecret: clientSecret,
+        merchantDisplayName: businessName || 'QuotePilot',
+        defaultBillingDetails: {
+          name: quote.customer_name,
+        },
+      });
+
+      if (initError) {
+        Alert.alert('Payment Error', initError.message);
+        setHoldLoading(false);
+        return;
+      }
+
+      // 3. Present the payment sheet to the customer
+      const { error: presentError } = await presentPaymentSheet();
+
+      if (presentError) {
+        if (presentError.code !== 'Canceled') {
+          Alert.alert('Payment Error', presentError.message);
+        }
+        setHoldLoading(false);
+        return;
+      }
+
+      // 4. Payment authorised — update job status
+      setDepositHeld(true);
       jobRef.current.paymentStatus = 'held';
-      jobRef.current.amountPaid = quote.total_estimate_low;
-      saveJob(jobRef.current, electricianId);
+      jobRef.current.amountPaid = depositAmount;
+
+      // 5. Notify the electrician
+      if (electricianId) {
+        sendPushNotification(
+          electricianId,
+          'New Deposit Received',
+          `${quote.customer_name} placed a \u00A3${depositAmount.toLocaleString()} deposit for: ${quote.job_summary.slice(0, 60)}`,
+          { jobId: jobRef.current.id },
+        );
+      }
+
+      await updateJobPaymentStatus(
+        jobRef.current.id,
+        'held',
+        paymentIntentId,
+        depositAmount,
+      );
+    } catch (err: any) {
+      Alert.alert(
+        'Payment Failed',
+        err.message || 'Something went wrong. Please try again.',
+      );
+    } finally {
+      setHoldLoading(false);
     }
   };
 
@@ -86,9 +174,20 @@ export default function QuoteReviewScreen({
           </Text>
           <Text style={styles.successAmount}>
             {'\u00A3'}
-            {quote.total_estimate_low.toLocaleString()} - {'\u00A3'}
-            {quote.total_estimate_high.toLocaleString()}
+            {depositAmount.toLocaleString()}
           </Text>
+          <TouchableOpacity
+            style={styles.feedbackButton}
+            onPress={() =>
+              navigation.navigate('Feedback', {
+                jobId: jobRef.current?.id,
+                electricianId,
+              })
+            }
+          >
+            <Ionicons name="chatbox-ellipses-outline" size={18} color={colors.accent} style={{ marginRight: 8 }} />
+            <Text style={styles.feedbackButtonText}>Share Your Experience</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             style={styles.newRequestButton}
             onPress={handleNewRequest}
@@ -191,9 +290,12 @@ export default function QuoteReviewScreen({
 
         {/* Deposit Hold */}
         <View style={styles.paymentSection}>
+          <Text style={styles.depositHeading}>
+            Deposit: {'\u00A3'}{depositAmount.toLocaleString()}
+          </Text>
           <Text style={styles.paymentNote}>
             Your card will be authorised for {'\u00A3'}
-            {quote.total_estimate_low.toLocaleString()}. You won't be charged
+            {depositAmount.toLocaleString()}. You won't be charged
             until the work is complete.
           </Text>
 
@@ -202,19 +304,9 @@ export default function QuoteReviewScreen({
             onPress={handleHoldDeposit}
             disabled={holdLoading}
           >
-            <Ionicons name="logo-apple" size={20} color={colors.white} style={{ marginRight: 4 }} />
+            <Ionicons name="card" size={20} color={colors.white} style={{ marginRight: 8 }} />
             <Text style={styles.applePayText}>
-              {holdLoading ? 'Processing...' : 'Confirm & Hold Deposit'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.cardPayButton, holdLoading && { opacity: 0.6 }]}
-            onPress={handleHoldDeposit}
-            disabled={holdLoading}
-          >
-            <Text style={styles.cardPayText}>
-              {holdLoading ? 'Processing...' : 'Hold Deposit with Card'}
+              {holdLoading ? 'Processing...' : `Hold \u00A3${depositAmount.toLocaleString()} Deposit`}
             </Text>
           </TouchableOpacity>
 
@@ -357,6 +449,13 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border.light,
     paddingTop: 24,
   },
+  depositHeading: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.text.primary,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
   paymentNote: {
     fontSize: 14,
     color: colors.text.secondary,
@@ -365,32 +464,18 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   applePayButton: {
-    backgroundColor: colors.black,
+    backgroundColor: colors.accent,
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    marginBottom: 12,
+    marginBottom: 16,
   },
   applePayText: {
     fontSize: 19,
-    fontWeight: '500',
-    color: colors.white,
-  },
-  cardPayButton: {
-    backgroundColor: colors.white,
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.separator,
-    marginBottom: 24,
-  },
-  cardPayText: {
-    fontSize: 17,
     fontWeight: '600',
-    color: colors.text.primary,
+    color: colors.white,
   },
   paymentSecure: {
     fontSize: 13,
@@ -432,6 +517,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.text.primary,
     marginBottom: 32,
+  },
+  feedbackButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 32,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    marginBottom: 12,
+  },
+  feedbackButtonText: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: colors.accent,
   },
   newRequestButton: {
     backgroundColor: colors.accent,

@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Switch,
   Alert,
+  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../constants/colors';
@@ -43,7 +44,7 @@ function ToggleRow({ label, value, onToggle }: { label: string; value: boolean; 
   );
 }
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ navigation }: { navigation: any }) {
   const { electrician, signOut } = useAuth();
   const [notifications, setNotifications] = useState(true);
 
@@ -51,6 +52,33 @@ export default function SettingsScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
         <Text style={styles.pageTitle}>Settings</Text>
+        <Text style={styles.sectionHeader}>AI</Text>
+        <View style={styles.group}>
+          <SettingRow label="Train Your AI" onPress={() => navigation.navigate('TrainAI')} />
+        </View>
+        <Text style={styles.footnote}>
+          Set pricing, deposit rules, services, and custom instructions.
+        </Text>
+
+        <Text style={styles.sectionHeader}>YOUR LINK</Text>
+        <View style={styles.group}>
+          <SettingRow
+            label="Share Your Quote Link"
+            value={electrician?.slug ? `quotepilot.com/${electrician.slug}` : undefined}
+            onPress={() => {
+              if (electrician?.slug) {
+                Share.share({
+                  message: `Get a free instant quote for your electrical work: https://quotepilot.com/${electrician.slug}`,
+                  url: `https://quotepilot.com/${electrician.slug}`,
+                });
+              }
+            }}
+          />
+        </View>
+        <Text style={styles.footnote}>
+          Share this link with customers so they can get an instant AI quote.
+        </Text>
+
         <Text style={styles.sectionHeader}>ACCOUNT</Text>
         <View style={styles.group}>
           <SettingRow label="Your Details" onPress={() => {}} />

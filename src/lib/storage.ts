@@ -15,6 +15,8 @@ type DbJob = {
   payment_status: string;
   payment_intent_id: string | null;
   amount_held: number | null;
+  commission_amount: number | null;
+  commission_rate: number | null;
   urgency: string | null;
   created_at: string;
   completed_at: string | null;
@@ -27,7 +29,10 @@ function dbToJob(row: DbJob): Job {
     quote: row.quote,
     equipment: row.equipment ?? [],
     paymentStatus: row.payment_status as Job['paymentStatus'],
+    paymentIntentId: row.payment_intent_id ?? undefined,
     amountPaid: row.amount_held ?? undefined,
+    commissionAmount: row.commission_amount ?? undefined,
+    commissionRate: row.commission_rate ?? undefined,
     createdAt: new Date(row.created_at).getTime(),
     completedAt: row.completed_at ? new Date(row.completed_at).getTime() : undefined,
     source: row.source,

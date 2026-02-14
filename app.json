@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "quotepilot-mobile",
-    "slug": "quotepilot-mobile",
+    "slug": "sitepilot-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -12,6 +12,7 @@
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
+    "scheme": "quotepilot",
     "ios": {
       "icon": "./assets/icon.png",
       "supportsTablet": true,
@@ -20,7 +21,8 @@
         "NSMicrophoneUsageDescription": "QuotePilot needs microphone access so you can speak with the AI quoting assistant.",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "bundleIdentifier": "com.anonymous.sitepilotmobile"
+      "bundleIdentifier": "com.anonymous.sitepilotmobile",
+      "associatedDomains": ["applinks:quotepilot.com"]
     },
     "android": {
       "adaptiveIcon": {
@@ -35,13 +37,34 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
       ],
-      "package": "com.anonymous.quotepilotmobile"
+      "package": "com.anonymous.quotepilotmobile",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "quotepilot.com",
+              "pathPrefix": "/"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-dev-client",
+      [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "merchant.com.quotepilot",
+          "enableGooglePay": true
+        }
+      ],
       [
         "react-native-vision-camera",
         {

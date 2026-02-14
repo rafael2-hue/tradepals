@@ -15,9 +15,7 @@ import { useGeminiLive } from '../hooks/useGeminiLive';
 import { useCameraFrames } from '../hooks/useCameraFrames';
 import { useAudioSession } from '../hooks/useAudioSession';
 import { useElectricianContext } from '../hooks/useElectricianContext';
-import { saveJob } from '../lib/storage';
 import { EquipmentHighlight } from '../types/detection';
-import { Job } from '../types/job';
 
 const NUM_BARS = 24;
 
@@ -131,7 +129,7 @@ function HighlightOverlay({
 export default function LiveSessionScreen({ navigation }: { navigation: any }) {
   const cameraRef = useRef<Camera>(null);
   const device = useCameraDevice('back');
-  const { electricianId, geminiTraining, isGuestMode } = useElectricianContext();
+  const { electricianId, geminiTraining, learningData, isGuestMode } = useElectricianContext();
   const hasNavigatedRef = useRef(false);
 
   const {
@@ -154,7 +152,7 @@ export default function LiveSessionScreen({ navigation }: { navigation: any }) {
   const { muted, toggleMute, aiSpeaking } = useAudioSession(client, connected);
 
   useEffect(() => {
-    connect(geminiTraining);
+    connect(geminiTraining, learningData ?? undefined);
     return () => {
       disconnect();
     };
@@ -163,22 +161,11 @@ export default function LiveSessionScreen({ navigation }: { navigation: any }) {
   useEffect(() => {
     if (quote && !hasNavigatedRef.current) {
       hasNavigatedRef.current = true;
-      const job: Job = {
-        id: `job-${Date.now()}`,
-        conversation: getTranscript(),
-        quote,
-        equipment: getConfirmedEquipment(),
-        paymentStatus: 'unpaid',
-        createdAt: Date.now(),
-        source: 'live',
-      };
-      if (electricianId) saveJob(job, electricianId);
-
       disconnect();
       navigation.replace('QuoteReview', {
         quote,
-        transcript: job.conversation,
-        equipment: job.equipment,
+        transcript: getTranscript(),
+        equipment: getConfirmedEquipment(),
         source: 'live',
       });
     }

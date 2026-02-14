@@ -1,0 +1,66 @@
+import Stripe from 'https://esm.sh/stripe@14.11.0?target=deno';
+
+const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, {
+  apiVersion: '2024-04-10',
+  httpClient: Stripe.createFetchHttpClient(),
+});
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers':
+    'authorization, x-client-info, apikey, content-type',
+};
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  try {
+    const { amount, currency = 'gbp', job_id, electrician_id } =
+      await req.json();
+
+    if (!amount || amount < 50) {
+      return new Response(
+        JSON.stringify({ error: 'Amount must be at least 50 pence' }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
+      );
+    }
+
+    // capture_method: 'manual' authorises the card but does NOT charge.
+    // We capture later when the customer confirms "Job Completed".
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount, // in pence
+      currency,
+      capture_method: 'manual',
+      metadata: {
+        job_id,
+        electrician_id,
+        platform: 'quotepilot',
+      },
+    });
+
+    return new Response(
+      JSON.stringify({
+        clientSecret: paymentIntent.client_secret,
+        paymentIntentId: paymentIntent.id,
+      }),
+      {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      },
+    );
+  } catch (err: any) {
+    console.error('create-payment-intent error:', err);
+    return new Response(
+      JSON.stringify({ error: err.message }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      },
+    );
+  }
+});

@@ -8,7 +8,9 @@ import {
   Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
+import { useAuth } from '../contexts/AuthContext';
 
 function Row({ label, value, onPress }: { label: string; value: string; onPress?: () => void }) {
   return (
@@ -24,37 +26,54 @@ function Row({ label, value, onPress }: { label: string; value: string; onPress?
 }
 
 export default function SupportScreen() {
+  const { electrician } = useAuth();
+  const phone = electrician?.phone;
+  const email = electrician?.email;
+  const businessName = electrician?.business_name ?? 'QuotePilot';
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
         <Text style={styles.pageTitle}>Support</Text>
-        {/* Contact */}
+
         <Text style={styles.sectionHeader}>CONTACT</Text>
         <View style={styles.group}>
-          <Row
-            label="Phone"
-            value="0121 234 5678"
-            onPress={() => Linking.openURL('tel:01211234567')}
-          />
-          <View style={styles.separator} />
-          <Row
-            label="Email"
-            value="info@abc.co.uk"
-            onPress={() => Linking.openURL('mailto:info@abcelectrical.co.uk')}
-          />
+          {phone ? (
+            <>
+              <Row
+                label="Phone"
+                value={phone}
+                onPress={() => Linking.openURL(`tel:${phone.replace(/\s/g, '')}`)}
+              />
+              <View style={styles.separator} />
+            </>
+          ) : null}
+          {email ? (
+            <Row
+              label="Email"
+              value={email}
+              onPress={() => Linking.openURL(`mailto:${email}`)}
+            />
+          ) : null}
+          {!phone && !email && (
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>No contact details set</Text>
+            </View>
+          )}
         </View>
 
-        {/* Hours */}
-        <Text style={styles.sectionHeader}>OPENING HOURS</Text>
+        <Text style={styles.sectionHeader}>HELP</Text>
         <View style={styles.group}>
-          <Row label="Mon - Fri" value="8am - 6pm" />
+          <Row label="App Version" value="1.0.0" />
           <View style={styles.separator} />
-          <Row label="Saturday" value="9am - 1pm" />
-          <View style={styles.separator} />
-          <Row label="Sunday" value="Closed" />
+          <Row
+            label="Report an Issue"
+            value=""
+            onPress={() => Linking.openURL('mailto:support@quotepilot.com?subject=App%20Issue')}
+          />
         </View>
         <Text style={styles.footnote}>
-          For emergencies, call and leave a message anytime.
+          Need help? Email us and we'll get back to you within 24 hours.
         </Text>
 
         <View style={{ height: 40 }} />

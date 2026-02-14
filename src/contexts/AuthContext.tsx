@@ -16,6 +16,8 @@ type Electrician = {
 type AiTraining = {
   hourly_rate: number | null;
   callout_fee: number | null;
+  deposit_type: 'fixed' | 'percentage';
+  deposit_value: number;
   services: Array<{
     name: string;
     price_low: number;
@@ -89,6 +91,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAiTraining({
         hourly_rate: data.hourly_rate,
         callout_fee: data.callout_fee,
+        deposit_type: data.deposit_type ?? 'percentage',
+        deposit_value: data.deposit_value ?? 50,
         services: data.services ?? [],
         custom_instructions: data.custom_instructions,
       });

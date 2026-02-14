@@ -3,12 +3,15 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
+import * as Linking from 'expo-linking';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 
+import { StripeProvider } from '@stripe/stripe-react-native';
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
+import { registerPushToken, setupNotificationListeners } from './src/lib/notifications';
 import { GuestProvider, useGuest } from './src/contexts/GuestContext';
 import LoginScreen from './src/screens/LoginScreen';
 import SignUpScreen from './src/screens/SignUpScreen';
@@ -22,7 +25,11 @@ import SupportScreen from './src/screens/SupportScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import JobsListScreen from './src/screens/JobsListScreen';
 import JobDetailScreen from './src/screens/JobDetailScreen';
+import TrainAIScreen from './src/screens/TrainAIScreen';
+import FeedbackScreen from './src/screens/FeedbackScreen';
 import { colors } from './src/constants/colors';
+import { extractSlugFromUrl } from './src/lib/deep-link';
+import ErrorBoundary from './src/components/ErrorBoundary';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -38,6 +45,7 @@ const Tab = createBottomTabNavigator();
 const RootStack = createNativeStackNavigator();
 const QuoteStack = createNativeStackNavigator();
 const JobsStack = createNativeStackNavigator();
+const SettingsStack = createNativeStackNavigator();
 const CustomerStack = createNativeStackNavigator();
 
 // ═══════ Electrician Flow (authenticated) ═══════
@@ -66,29 +74,27 @@ function JobsStackNavigator() {
   );
 }
 
+function SettingsStackNavigator() {
+  return (
+    <SettingsStack.Navigator screenOptions={{ headerShown: false }}>
+      <SettingsStack.Screen name="SettingsHome" component={SettingsScreen} />
+      <SettingsStack.Screen name="TrainAI" component={TrainAIScreen} />
+    </SettingsStack.Navigator>
+  );
+}
+
 function ElectricianTabs() {
+  const { user } = useAuth();
+
   useEffect(() => {
-    async function setupNotifications() {
-      const { status: existingStatus } = await Notifications.getPermissionsAsync();
-      let finalStatus = existingStatus;
-
-      if (existingStatus !== 'granted') {
-        const { status } = await Notifications.requestPermissionsAsync();
-        finalStatus = status;
-      }
-
-      if (finalStatus !== 'granted') return;
-
-      if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('quotes', {
-          name: 'Quotes',
-          importance: Notifications.AndroidImportance.HIGH,
-          sound: 'default',
-        });
-      }
+    if (user?.id) {
+      registerPushToken(user.id);
     }
+  }, [user?.id]);
 
-    setupNotifications();
+  useEffect(() => {
+    const cleanup = setupNotificationListeners();
+    return cleanup;
   }, []);
 
   return (
@@ -143,7 +149,7 @@ function ElectricianTabs() {
       />
       <Tab.Screen
         name="Settings"
-        component={SettingsScreen}
+        component={SettingsStackNavigator}
         options={{
           tabBarLabel: 'Settings',
           tabBarIcon: ({ color, size }) => (
@@ -168,6 +174,7 @@ function CustomerGuestStack() {
       />
       <CustomerStack.Screen name="ManualQuote" component={ManualQuoteScreen} />
       <CustomerStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
+      <CustomerStack.Screen name="Feedback" component={FeedbackScreen} />
     </CustomerStack.Navigator>
   );
 }
@@ -187,7 +194,26 @@ function AuthGate({ onSwitchToCustomer }: { onSwitchToCustomer: () => void }) {
 
 function AppContent() {
   const { session, loading: authLoading } = useAuth();
-  const { isGuest } = useGuest();
+  const { isGuest, loadElectricianBySlug } = useGuest();
+
+  // Handle deep links: quotepilot.com/<slug> or quotepilot://<slug>
+  useEffect(() => {
+    function handleDeepLink(event: { url: string }) {
+      const slug = extractSlugFromUrl(event.url);
+      if (slug && !session) {
+        loadElectricianBySlug(slug);
+      }
+    }
+
+    // Handle the URL that opened the app (cold start)
+    Linking.getInitialURL().then((url) => {
+      if (url) handleDeepLink({ url });
+    });
+
+    // Handle URLs when app is already open
+    const sub = Linking.addEventListener('url', handleDeepLink);
+    return () => sub.remove();
+  }, [session]);
 
   if (authLoading) {
     return (
@@ -219,6 +245,7 @@ function AppContent() {
       />
       <RootStack.Screen name="ManualQuote" component={ManualQuoteScreen} />
       <RootStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
+      <RootStack.Screen name="Feedback" component={FeedbackScreen} />
       <RootStack.Screen name="ElectricianAuth" component={ElectricianAuthScreen} />
     </RootStack.Navigator>
   );
@@ -233,18 +260,28 @@ function ElectricianAuthScreen() {
   return <LoginScreen onSwitchToSignUp={() => setScreen('signup')} />;
 }
 
+const stripePublishableKey =
+  process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '';
+
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <GuestProvider>
-          <NavigationContainer>
-            <StatusBar style="dark" />
-            <AppContent />
-          </NavigationContainer>
-        </GuestProvider>
-      </AuthProvider>
-    </SafeAreaProvider>
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <StripeProvider
+          publishableKey={stripePublishableKey}
+          merchantIdentifier="merchant.com.quotepilot"
+        >
+          <AuthProvider>
+            <GuestProvider>
+              <NavigationContainer>
+                <StatusBar style="dark" />
+                <AppContent />
+              </NavigationContainer>
+            </GuestProvider>
+          </AuthProvider>
+        </StripeProvider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
 

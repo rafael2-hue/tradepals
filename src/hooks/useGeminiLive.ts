@@ -7,6 +7,7 @@ import {
   generateQuoteDeclaration,
   highlightEquipmentDeclaration,
   ElectricianTraining,
+  AILearningData,
 } from '../lib/gemini-config';
 import { Quote, LineItem } from '../types/quote';
 import { EquipmentHighlight } from '../types/detection';
@@ -56,7 +57,7 @@ export function useGeminiLive() {
     return clientRef.current;
   }, []);
 
-  const connect = useCallback(async (training?: ElectricianTraining) => {
+  const connect = useCallback(async (training?: ElectricianTraining, learning?: AILearningData) => {
     const client = getClient();
     setConnecting(true);
     setError(null);
@@ -74,7 +75,7 @@ export function useGeminiLive() {
     }
 
     console.log('[Gemini] Connecting to', MODEL_NAME);
-    const config = buildLiveConfig(training);
+    const config = buildLiveConfig(training, learning);
     try {
       const success = await client.connect(MODEL_NAME, config);
       setConnecting(false);

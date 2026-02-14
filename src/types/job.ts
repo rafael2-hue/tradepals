@@ -14,7 +14,10 @@ export type Job = {
   quote: Quote;
   equipment: EquipmentHighlight[];
   paymentStatus: 'unpaid' | 'held' | 'captured' | 'released' | 'refunded';
+  paymentIntentId?: string;
   amountPaid?: number;
+  commissionAmount?: number;
+  commissionRate?: number;
   createdAt: number;
   completedAt?: number;
   source: 'live' | 'manual';

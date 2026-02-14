@@ -1,15 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
 import { Job } from '../types/job';
+import { capturePayment } from '../lib/stripe';
+import { updateLearningFromJob } from '../lib/learning';
+import { useAuth } from '../contexts/AuthContext';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
   urgent: { bg: '#FFE5E5', text: '#CC0000' },
@@ -36,16 +40,42 @@ export default function JobDetailScreen({
   route: any;
   navigation: any;
 }) {
-  const job: Job = route.params.job;
+  const { user } = useAuth();
+  const passedJob: Job | undefined = route.params?.job;
+  const [job, setJob] = useState<Job | null>(passedJob ?? null);
+  const [releasing, setReleasing] = useState(false);
+
+  if (!job) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
+          <Ionicons name="alert-circle-outline" size={48} color={colors.status.error} />
+          <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text.primary, marginTop: 16, marginBottom: 8 }}>
+            Job Not Found
+          </Text>
+          <Text style={{ fontSize: 15, color: colors.text.secondary, textAlign: 'center', marginBottom: 24 }}>
+            The job data could not be loaded. Please go back and try again.
+          </Text>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={{ backgroundColor: colors.accent, paddingVertical: 14, paddingHorizontal: 32, borderRadius: 12 }}
+          >
+            <Text style={{ fontSize: 17, fontWeight: '600', color: colors.white }}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   const urgency = urgencyColors[job.quote.urgency] || urgencyColors.routine;
-  const isCaptured = job.paymentStatus === 'captured';
   const isHeld = job.paymentStatus === 'held';
+  const isReleased = job.paymentStatus === 'released';
 
   const statusLabel: Record<string, { label: string; color: string; bg: string }> = {
     unpaid: { label: 'Unpaid', color: '#CC7A00', bg: '#FFF3E0' },
     held: { label: 'Deposit Held', color: '#1565C0', bg: '#E3F2FD' },
     captured: { label: 'Paid', color: '#2E7D32', bg: '#E8F5E9' },
-    released: { label: 'Released', color: '#757575', bg: '#F5F5F5' },
+    released: { label: 'Funds Released', color: '#2E7D32', bg: '#E8F5E9' },
     refunded: { label: 'Refunded', color: '#C62828', bg: '#FCE4EC' },
   };
   const ps = statusLabel[job.paymentStatus] || statusLabel.unpaid;
@@ -58,6 +88,61 @@ export default function JobDetailScreen({
       hour: '2-digit',
       minute: '2-digit',
     });
+  };
+
+  const handleReleaseFunds = () => {
+    if (!job.paymentIntentId) {
+      Alert.alert('Error', 'No payment intent found for this job.');
+      return;
+    }
+
+    Alert.alert(
+      'Release Funds',
+      `This will charge the customer's card for \u00A3${job.amountPaid?.toLocaleString() ?? '0'}. A commission fee will be deducted from your payout.\n\nAre you sure the job is complete?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Yes, Release Funds',
+          style: 'default',
+          onPress: async () => {
+            setReleasing(true);
+            try {
+              const result = await capturePayment(
+                job.paymentIntentId!,
+                job.id,
+              );
+              const updatedJob: Job = {
+                ...job,
+                paymentStatus: 'released',
+                commissionAmount: result.commissionAmount,
+                commissionRate: result.commissionRate,
+                completedAt: Date.now(),
+              };
+              setJob(updatedJob);
+
+              // Update AI learning data from this completed job
+              if (user?.id) {
+                updateLearningFromJob(user.id, updatedJob).catch((err) =>
+                  console.warn('Learning update failed:', err),
+                );
+              }
+
+              Alert.alert(
+                'Funds Released',
+                `\u00A3${result.amountCaptured.toLocaleString()} has been charged.\nCommission: \u00A3${result.commissionAmount.toLocaleString()}\nYour payout: \u00A3${result.electricianPayout.toLocaleString()}`,
+              );
+            } catch (err: any) {
+              Alert.alert(
+                'Release Failed',
+                err.message || 'Something went wrong. Please try again.',
+              );
+            } finally {
+              setReleasing(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   return (
@@ -196,12 +281,30 @@ export default function JobDetailScreen({
             {job.amountPaid != null && (
               <View style={styles.paymentRow}>
                 <Text style={styles.paymentLabel}>
-                  {isCaptured ? 'Amount Captured' : isHeld ? 'Amount Held' : 'Amount'}
+                  {isReleased ? 'Amount Charged' : isHeld ? 'Amount Held' : 'Amount'}
                 </Text>
                 <Text style={styles.paymentValue}>
                   {'\u00A3'}{job.amountPaid.toLocaleString()}
                 </Text>
               </View>
+            )}
+            {isReleased && job.commissionAmount != null && (
+              <>
+                <View style={styles.paymentRow}>
+                  <Text style={styles.paymentLabel}>
+                    Commission ({Math.round((job.commissionRate ?? 0) * 100)}%)
+                  </Text>
+                  <Text style={[styles.paymentValue, { color: colors.text.secondary }]}>
+                    -{'\u00A3'}{job.commissionAmount.toLocaleString()}
+                  </Text>
+                </View>
+                <View style={[styles.paymentRow, styles.payoutRow]}>
+                  <Text style={styles.payoutLabel}>Your Payout</Text>
+                  <Text style={styles.payoutValue}>
+                    {'\u00A3'}{((job.amountPaid ?? 0) - job.commissionAmount).toLocaleString()}
+                  </Text>
+                </View>
+              </>
             )}
             {job.completedAt && (
               <View style={styles.paymentRow}>
@@ -211,6 +314,27 @@ export default function JobDetailScreen({
             )}
           </View>
         </View>
+
+        {/* Release Funds Action */}
+        {isHeld && job.paymentIntentId && (
+          <View style={styles.releaseSection}>
+            <Text style={styles.releaseNote}>
+              The customer's deposit of {'\u00A3'}{job.amountPaid?.toLocaleString() ?? '0'} is
+              currently held. Once the job is complete, release the funds to
+              finalise payment.
+            </Text>
+            <TouchableOpacity
+              style={[styles.releaseButton, releasing && { opacity: 0.6 }]}
+              onPress={handleReleaseFunds}
+              disabled={releasing}
+            >
+              <Ionicons name="checkmark-circle" size={20} color={colors.white} style={{ marginRight: 8 }} />
+              <Text style={styles.releaseButtonText}>
+                {releasing ? 'Releasing...' : 'Mark Complete & Release Funds'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         <View style={{ height: 40 }} />
       </ScrollView>
@@ -279,21 +403,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 10,
   },
-  paidBadge: {
-    backgroundColor: '#E8F5E9',
-  },
-  unpaidBadge: {
-    backgroundColor: '#FFF3E0',
-  },
   paymentBadgeText: {
     fontSize: 12,
     fontWeight: '700',
-  },
-  paidText: {
-    color: '#2E7D32',
-  },
-  unpaidText: {
-    color: '#CC7A00',
   },
   sourceBadge: {
     flexDirection: 'row',
@@ -450,5 +562,47 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: colors.text.primary,
+  },
+  payoutRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.separator,
+    paddingTop: 10,
+    marginTop: 4,
+  },
+  payoutLabel: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  payoutValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.status.success,
+  },
+  releaseSection: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.light,
+    paddingTop: 24,
+    marginBottom: 8,
+  },
+  releaseNote: {
+    fontSize: 14,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  releaseButton: {
+    backgroundColor: colors.status.success,
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+  },
+  releaseButtonText: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: colors.white,
   },
 });

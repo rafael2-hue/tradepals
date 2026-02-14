@@ -4,6 +4,8 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  Alert,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,15 +15,29 @@ import { colors } from '../constants/colors';
 
 export default function NewQuoteScreen({ navigation }: { navigation: any }) {
   const handleStartSession = async () => {
-    // Request camera permission
     const cameraResult = await Camera.requestCameraPermissionsAsync();
     if (!cameraResult.granted) {
+      Alert.alert(
+        'Camera Required',
+        'QuotePilot needs camera access so the AI can see your electrical work. Please enable it in Settings.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => Linking.openSettings() },
+        ],
+      );
       return;
     }
 
-    // Request microphone permission
     const micResult = await Audio.requestPermissionsAsync();
     if (!micResult.granted) {
+      Alert.alert(
+        'Microphone Required',
+        'QuotePilot needs microphone access so you can speak with the AI assistant. Please enable it in Settings.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => Linking.openSettings() },
+        ],
+      );
       return;
     }
 
