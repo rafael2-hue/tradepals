@@ -15,9 +15,4 @@ if (!config.resolver.sourceExts.includes('mjs')) {
   config.resolver.sourceExts.push('mjs');
 }
 
-// Allow .tflite model files to be bundled as assets
-if (!config.resolver.assetExts.includes('tflite')) {
-  config.resolver.assetExts.push('tflite');
-}
-
 module.exports = config;
