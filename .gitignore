@@ -30,7 +30,11 @@ yarn-error.*
 .DS_Store
 *.pem
 
+# Next.js (leftover)
+.next/
+
 # local env files
+.env
 .env*.local
 
 # typescript
