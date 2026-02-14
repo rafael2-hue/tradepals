@@ -3,11 +3,22 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
-import * as Linking from 'expo-linking';
+// Try to import expo-linking (may fail if Expo Go version doesn't match SDK)
+let Linking: any = { createURL: (path: string) => path, addEventListener: () => ({ remove: () => {} }), getInitialURL: async () => null };
+try {
+  Linking = require('expo-linking');
+} catch {
+  console.log('[App] expo-linking native module not available');
+}
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as Notifications from 'expo-notifications';
+let Notifications: any = null;
+try {
+  Notifications = require('expo-notifications');
+} catch {
+  console.log('[App] expo-notifications not available');
+}
 
 // Try to import Stripe (unavailable in Expo Go)
 let StripeProvider: any = null;
@@ -37,7 +48,7 @@ import { colors } from './src/constants/colors';
 import { extractSlugFromUrl } from './src/lib/deep-link';
 import ErrorBoundary from './src/components/ErrorBoundary';
 
-Notifications.setNotificationHandler({
+Notifications?.setNotificationHandler?.({
   handleNotification: async () => ({
     shouldShowAlert: true,
     shouldPlaySound: true,

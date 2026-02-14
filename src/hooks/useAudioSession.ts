@@ -26,9 +26,11 @@ export function useAudioSession(
 ) {
   const [muted, setMuted] = useState(false);
   const [aiSpeaking, setAiSpeaking] = useState(false);
-  const [micAvailable] = useState(LiveAudioStream !== null);
+  const [micAvailable] = useState(true); // Always true — we have expo-av fallback
   const recordingStarted = useRef(false);
   const aiSpeakingRef = useRef(false);
+  const expoRecordingRef = useRef<Audio.Recording | null>(null);
+  const expoRecordingInterval = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Audio playback state
   const pcmBuffer = useRef<Uint8Array[]>([]);
@@ -53,53 +55,152 @@ export function useAudioSession(
     });
   }, []);
 
-  // Start/stop microphone recording (skipped if native module unavailable)
+  // Start/stop microphone recording
   useEffect(() => {
-    if (!LiveAudioStream) return;
-
-    if (!connected) {
-      if (recordingStarted.current) {
+    if (!connected || muted) {
+      // Stop any active recording
+      if (LiveAudioStream && recordingStarted.current) {
         LiveAudioStream.stop();
         recordingStarted.current = false;
+      }
+      if (expoRecordingRef.current) {
+        expoRecordingRef.current.stopAndUnloadAsync().catch(() => {});
+        expoRecordingRef.current = null;
+      }
+      if (expoRecordingInterval.current) {
+        clearInterval(expoRecordingInterval.current);
+        expoRecordingInterval.current = null;
       }
       return;
     }
 
-    if (muted) {
-      if (recordingStarted.current) {
-        LiveAudioStream.stop();
-        recordingStarted.current = false;
-      }
-      return;
+    if (LiveAudioStream) {
+      // Native build: use react-native-live-audio-stream (lower latency)
+      LiveAudioStream.init({
+        sampleRate: SAMPLE_RATE,
+        channels: 1,
+        bitsPerSample: 16,
+        audioSource: Platform.OS === 'android' ? 6 : undefined,
+        bufferSize: 4096,
+        wavFile: '',
+      } as any);
+
+      LiveAudioStream.start();
+      recordingStarted.current = true;
+
+      LiveAudioStream.on('data', (base64Data: string) => {
+        if (!muted && connected && !aiSpeakingRef.current) {
+          client.sendRealtimeInput([
+            { mimeType: 'audio/pcm;rate=16000', data: base64Data },
+          ]);
+        }
+      });
+
+      return () => {
+        if (recordingStarted.current) {
+          LiveAudioStream.stop();
+          recordingStarted.current = false;
+        }
+      };
+    } else {
+      // Expo Go fallback: use expo-av Recording with short chunks
+      let cancelled = false;
+
+      const startExpoRecording = async () => {
+        try {
+          const { granted } = await Audio.requestPermissionsAsync();
+          if (!granted || cancelled) return;
+
+          await Audio.setAudioModeAsync({
+            allowsRecordingIOS: true,
+            playsInSilentModeIOS: true,
+            staysActiveInBackground: false,
+            shouldDuckAndroid: true,
+          });
+
+          // Record in 2-second chunks and send to Gemini
+          const recordChunk = async () => {
+            if (cancelled || muted || aiSpeakingRef.current) return;
+            try {
+              const recording = new Audio.Recording();
+              await recording.prepareToRecordAsync({
+                ...Audio.RecordingOptionsPresets.LOW_QUALITY,
+                android: {
+                  extension: '.wav',
+                  outputFormat: 3, // THREE_GPP
+                  audioEncoder: 1, // AMR_NB
+                  sampleRate: 16000,
+                  numberOfChannels: 1,
+                  bitRate: 128000,
+                },
+                ios: {
+                  extension: '.wav',
+                  outputFormat: 'linearPCM' as any,
+                  audioQuality: 0x7f, // Max
+                  sampleRate: 16000,
+                  numberOfChannels: 1,
+                  bitRate: 128000,
+                  linearPCMBitDepth: 16,
+                  linearPCMIsBigEndian: false,
+                  linearPCMIsFloat: false,
+                },
+                web: { mimeType: 'audio/wav', bitsPerSecond: 128000 },
+              });
+              expoRecordingRef.current = recording;
+              await recording.startAsync();
+
+              // Record for 2 seconds
+              await new Promise(res => setTimeout(res, 2000));
+
+              if (cancelled) return;
+
+              await recording.stopAndUnloadAsync();
+              const uri = recording.getURI();
+              expoRecordingRef.current = null;
+
+              if (uri && !cancelled && !aiSpeakingRef.current) {
+                // Read the WAV file and extract PCM data, then send as base64
+                const response = await fetch(uri);
+                const blob = await response.blob();
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                  const result = reader.result as string;
+                  const base64 = result.split(',')[1] || result;
+                  if (base64 && !cancelled) {
+                    client.sendRealtimeInput([
+                      { mimeType: 'audio/wav', data: base64 },
+                    ]);
+                  }
+                };
+                reader.readAsDataURL(blob);
+              }
+            } catch (e: any) {
+              console.log('[Audio] Expo recording chunk error:', e?.message || e);
+            }
+          };
+
+          // Start recording loop
+          const loop = async () => {
+            while (!cancelled) {
+              await recordChunk();
+            }
+          };
+          loop();
+        } catch (e: any) {
+          console.error('[Audio] Expo recording start error:', e?.message || e);
+        }
+      };
+
+      startExpoRecording();
+
+      return () => {
+        cancelled = true;
+        if (expoRecordingRef.current) {
+          expoRecordingRef.current.stopAndUnloadAsync().catch(() => {});
+          expoRecordingRef.current = null;
+        }
+      };
     }
-
-    LiveAudioStream.init({
-      sampleRate: SAMPLE_RATE,
-      channels: 1,
-      bitsPerSample: 16,
-      audioSource: Platform.OS === 'android' ? 6 : undefined,
-      bufferSize: 4096,
-      wavFile: '',
-    } as any);
-
-    LiveAudioStream.start();
-    recordingStarted.current = true;
-
-    LiveAudioStream.on('data', (base64Data: string) => {
-      // Suppress mic input while AI is speaking to prevent echo/interruption
-      if (!muted && connected && !aiSpeakingRef.current) {
-        client.sendRealtimeInput([
-          { mimeType: 'audio/pcm;rate=16000', data: base64Data },
-        ]);
-      }
-    });
-
-    return () => {
-      if (recordingStarted.current) {
-        LiveAudioStream.stop();
-        recordingStarted.current = false;
-      }
-    };
   }, [connected, muted, client]);
 
   // Flush buffered PCM data into a single WAV and enqueue for playback
