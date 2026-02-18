@@ -8,7 +8,10 @@ import {
   Switch,
   Alert,
   Share,
+  Linking,
 } from 'react-native';
+import { Camera } from 'expo-camera';
+import { Audio } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../constants/colors';
 import { useAuth } from '../contexts/AuthContext';
@@ -55,9 +58,40 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         <Text style={styles.sectionHeader}>AI</Text>
         <View style={styles.group}>
           <SettingRow label="Train Your AI" onPress={() => navigation.navigate('TrainAI')} />
+          <View style={styles.separator} />
+          <SettingRow
+            label="Test Your AI"
+            onPress={async () => {
+              const camResult = await Camera.requestCameraPermissionsAsync();
+              if (!camResult.granted) {
+                Alert.alert(
+                  'Camera Required',
+                  'Camera access is needed for the AI session.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Open Settings', onPress: () => Linking.openSettings() },
+                  ],
+                );
+                return;
+              }
+              const micResult = await Audio.requestPermissionsAsync();
+              if (!micResult.granted) {
+                Alert.alert(
+                  'Microphone Required',
+                  'Microphone access is needed for the AI session.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Open Settings', onPress: () => Linking.openSettings() },
+                  ],
+                );
+                return;
+              }
+              navigation.navigate('TestLiveSession', { testMode: true });
+            }}
+          />
         </View>
         <Text style={styles.footnote}>
-          Set pricing, deposit rules, services, and custom instructions.
+          Set pricing, deposit rules, services, and custom instructions. Test how your AI performs before sharing with customers.
         </Text>
 
         <Text style={styles.sectionHeader}>YOUR LINK</Text>

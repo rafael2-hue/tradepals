@@ -1,30 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { GenAILiveClient } from '../lib/gemini-live-client';
 
-// Try to import react-native-vision-camera (unavailable in Expo Go)
-let VisionCamera: any = null;
-try {
-  VisionCamera = require('react-native-vision-camera');
-} catch {
-  console.log('[Camera] react-native-vision-camera not available (Expo Go mode)');
-}
-
-const FRAME_INTERVAL_MS = 2500;
-
-async function readFileAsBase64(uri: string): Promise<string> {
-  const response = await fetch(uri);
-  const blob = await response.blob();
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const result = reader.result as string;
-      const base64 = result.split(',')[1] || result;
-      resolve(base64);
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
-}
+const FRAME_INTERVAL_MS = 5000;
+const STARTUP_DELAY_MS = 2000; // Wait before sending first frame to let session stabilize
+const MAX_FRAME_KB = 250; // Skip frames larger than this (base64 KB)
 
 export function useCameraFrames(
   cameraRef: React.RefObject<any>,
@@ -45,37 +24,36 @@ export function useCameraFrames(
       return;
     }
 
-    intervalRef.current = setInterval(async () => {
+    // Delay first frame to let the Gemini session stabilize after setup
+    const startCapturing = () => {
+      intervalRef.current = setInterval(captureFrame, FRAME_INTERVAL_MS);
+    };
+    const startupTimer = setTimeout(startCapturing, STARTUP_DELAY_MS);
+
+    async function captureFrame() {
       if (capturingRef.current) return;
       capturingRef.current = true;
 
       try {
         if (!cameraRef.current) return;
 
-        let base64: string | undefined;
-
-        if (VisionCamera) {
-          // Native build: use react-native-vision-camera
-          const photo = await cameraRef.current.takePhoto({
-            flash: 'off',
-            enableShutterSound: false,
-          });
-          if (!photo?.path) return;
-          const uri = photo.path.startsWith('file://')
-            ? photo.path
-            : `file://${photo.path}`;
-          base64 = await readFileAsBase64(uri);
-        } else {
-          // Expo Go: use expo-camera takePictureAsync
-          const photo = await cameraRef.current.takePictureAsync({
-            base64: true,
-            quality: 0.5,
-            skipProcessing: true,
-          });
-          base64 = photo?.base64;
-        }
+        // expo-camera CameraView: supports quality (0-1) and base64 directly
+        const photo = await cameraRef.current.takePictureAsync({
+          base64: true,
+          quality: 0.08,
+          shutterSound: false,
+        });
+        const base64: string | undefined = photo?.base64;
 
         if (!base64) return;
+
+        const sizeKB = Math.round(base64.length / 1024);
+
+        // Skip frames that are too large
+        if (sizeKB > MAX_FRAME_KB) {
+          console.warn(`[Camera] Frame skipped — ${sizeKB}KB exceeds ${MAX_FRAME_KB}KB limit`);
+          return;
+        }
 
         // Clear stale highlights — the camera view has changed
         onNewFrame?.();
@@ -83,7 +61,7 @@ export function useCameraFrames(
         frameCount.current += 1;
         if (frameCount.current <= 3 || frameCount.current % 10 === 0) {
           console.log(
-            `[Camera] Frame #${frameCount.current} sent (${Math.round(base64.length / 1024)}KB)`,
+            `[Camera] Frame #${frameCount.current} sent (${sizeKB}KB)`,
           );
         }
 
@@ -95,9 +73,10 @@ export function useCameraFrames(
       } finally {
         capturingRef.current = false;
       }
-    }, FRAME_INTERVAL_MS);
+    }
 
     return () => {
+      clearTimeout(startupTimer);
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;

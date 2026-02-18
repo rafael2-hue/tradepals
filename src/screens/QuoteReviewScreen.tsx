@@ -21,6 +21,7 @@ import { Quote } from '../types/quote';
 import { Job, ConversationMessage } from '../types/job';
 import { EquipmentHighlight } from '../types/detection';
 import { saveJob, updateJobPaymentStatus } from '../lib/storage';
+import { generateUUID } from '../lib/utils';
 import { useElectricianContext } from '../hooks/useElectricianContext';
 import { calculateDeposit, createPaymentIntent } from '../lib/stripe';
 import { sendPushNotification } from '../lib/notifications';
@@ -42,6 +43,7 @@ export default function QuoteReviewScreen({
   const transcript: ConversationMessage[] = route.params?.transcript || [];
   const equipment: EquipmentHighlight[] = route.params?.equipment || [];
   const source: 'live' | 'manual' = route.params?.source || 'live';
+  const testMode: boolean = route.params?.testMode === true;
   const [depositHeld, setDepositHeld] = useState(false);
   const [holdLoading, setHoldLoading] = useState(false);
   const jobRef = useRef<Job | null>(null);
@@ -49,16 +51,16 @@ export default function QuoteReviewScreen({
     useElectricianContext();
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
-  const urgency = quote ? (urgencyColors[quote.urgency] || urgencyColors.routine) : urgencyColors.routine;
+  const urgency = quote ? (urgencyColors[quote.urgency ?? 'routine'] || urgencyColors.routine) : urgencyColors.routine;
 
   const depositAmount = quote
     ? calculateDeposit(quote.total_estimate_low, depositType, depositValue)
     : 0;
 
   useEffect(() => {
-    if (!quote) return;
+    if (!quote || testMode) return;
     const job: Job = {
-      id: `job-${Date.now()}`,
+      id: generateUUID(),
       conversation: transcript,
       quote,
       equipment,
@@ -109,7 +111,7 @@ export default function QuoteReviewScreen({
         paymentIntentClientSecret: clientSecret,
         merchantDisplayName: businessName || 'QuotePilot',
         defaultBillingDetails: {
-          name: quote.customer_name,
+          name: quote.customer_name || 'Customer',
         },
       });
 
@@ -226,7 +228,7 @@ export default function QuoteReviewScreen({
             style={[styles.urgencyBadge, { backgroundColor: urgency.bg }]}
           >
             <Text style={[styles.urgencyText, { color: urgency.text }]}>
-              {quote.urgency.charAt(0).toUpperCase() + quote.urgency.slice(1)}
+              {(quote.urgency || 'routine').charAt(0).toUpperCase() + (quote.urgency || 'routine').slice(1)}
             </Text>
           </View>
           <Text style={styles.timestamp}>{quote.timestamp}</Text>
@@ -294,33 +296,51 @@ export default function QuoteReviewScreen({
           pricing may vary following an on-site inspection.
         </Text>
 
-        {/* Deposit Hold */}
-        <View style={styles.paymentSection}>
-          <Text style={styles.depositHeading}>
-            Deposit: {'\u00A3'}{depositAmount.toLocaleString()}
-          </Text>
-          <Text style={styles.paymentNote}>
-            Your card will be authorised for {'\u00A3'}
-            {depositAmount.toLocaleString()}. You won't be charged
-            until the work is complete.
-          </Text>
-
-          <TouchableOpacity
-            style={[styles.applePayButton, holdLoading && { opacity: 0.6 }]}
-            onPress={handleHoldDeposit}
-            disabled={holdLoading}
-          >
-            <Ionicons name="card" size={20} color={colors.white} style={{ marginRight: 8 }} />
-            <Text style={styles.applePayText}>
-              {holdLoading ? 'Processing...' : `Hold \u00A3${depositAmount.toLocaleString()} Deposit`}
+        {/* Test Mode Banner or Deposit Hold */}
+        {testMode ? (
+          <View style={styles.testModeSection}>
+            <View style={styles.testModeHeader}>
+              <Ionicons name="flask-outline" size={22} color={colors.status.warning} />
+              <Text style={styles.testModeTitle}>Test Quote</Text>
+            </View>
+            <Text style={styles.testModeDesc}>
+              This is a preview of what your customers will see. No job was created and no payment will be taken.
             </Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.testModeButton}
+              onPress={() => navigation.popToTop()}
+            >
+              <Text style={styles.testModeButtonText}>Back to Settings</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.paymentSection}>
+            <Text style={styles.depositHeading}>
+              Deposit: {'\u00A3'}{depositAmount.toLocaleString()}
+            </Text>
+            <Text style={styles.paymentNote}>
+              Your card will be authorised for {'\u00A3'}
+              {depositAmount.toLocaleString()}. You won't be charged
+              until the work is complete.
+            </Text>
 
-          <Text style={styles.paymentSecure}>
-            Your payment is secure. The hold will be released if the job is
-            cancelled.
-          </Text>
-        </View>
+            <TouchableOpacity
+              style={[styles.applePayButton, holdLoading && { opacity: 0.6 }]}
+              onPress={handleHoldDeposit}
+              disabled={holdLoading}
+            >
+              <Ionicons name="card" size={20} color={colors.white} style={{ marginRight: 8 }} />
+              <Text style={styles.applePayText}>
+                {holdLoading ? 'Processing...' : `Hold \u00A3${depositAmount.toLocaleString()} Deposit`}
+              </Text>
+            </TouchableOpacity>
+
+            <Text style={styles.paymentSecure}>
+              Your payment is secure. The hold will be released if the job is
+              cancelled.
+            </Text>
+          </View>
+        )}
 
         <View style={{ height: 40 }} />
       </ScrollView>
@@ -488,6 +508,44 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
     textAlign: 'center',
     lineHeight: 18,
+  },
+  // Test mode
+  testModeSection: {
+    backgroundColor: `${colors.status.warning}12`,
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: `${colors.status.warning}30`,
+  },
+  testModeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  testModeTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.status.warning,
+  },
+  testModeDesc: {
+    fontSize: 14,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  testModeButton: {
+    backgroundColor: colors.accent,
+    paddingVertical: 14,
+    paddingHorizontal: 32,
+    borderRadius: 12,
+  },
+  testModeButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.white,
   },
   // Success state
   successContainer: {

@@ -7,4 +7,10 @@ if (!config.resolver.sourceExts.includes('mjs')) {
   config.resolver.sourceExts.push('mjs');
 }
 
+// Enable package exports so @google/genai resolves correctly
+config.resolver.unstable_enablePackageExports = true;
+// Add 'browser' condition so @google/genai resolves to its web build
+// (which uses the browser WebSocket API — React Native provides this natively)
+config.resolver.unstable_conditionNames = ['browser', 'import', 'require'];
+
 module.exports = config;

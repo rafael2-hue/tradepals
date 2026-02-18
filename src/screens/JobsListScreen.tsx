@@ -13,6 +13,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { colors } from '../constants/colors';
 import { Job } from '../types/job';
 import { loadJobs } from '../lib/storage';
+import { useAuth } from '../contexts/AuthContext';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
   urgent: { bg: '#FFE5E5', text: '#CC0000' },
@@ -21,13 +22,15 @@ const urgencyColors: Record<string, { bg: string; text: string }> = {
 };
 
 export default function JobsListScreen({ navigation }: { navigation: any }) {
+  const { user } = useAuth();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchJobs = useCallback(async () => {
-    const loaded = await loadJobs();
+    if (!user?.id) return;
+    const loaded = await loadJobs(user.id);
     setJobs(loaded);
-  }, []);
+  }, [user?.id]);
 
   useFocusEffect(
     useCallback(() => {

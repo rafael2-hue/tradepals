@@ -44,6 +44,8 @@ import JobsListScreen from './src/screens/JobsListScreen';
 import JobDetailScreen from './src/screens/JobDetailScreen';
 import TrainAIScreen from './src/screens/TrainAIScreen';
 import FeedbackScreen from './src/screens/FeedbackScreen';
+import CompleteProfileScreen from './src/screens/CompleteProfileScreen';
+import OnboardingScreen from './src/screens/OnboardingScreen';
 import { colors } from './src/constants/colors';
 import { extractSlugFromUrl } from './src/lib/deep-link';
 import ErrorBoundary from './src/components/ErrorBoundary';
@@ -96,6 +98,12 @@ function SettingsStackNavigator() {
     <SettingsStack.Navigator screenOptions={{ headerShown: false }}>
       <SettingsStack.Screen name="SettingsHome" component={SettingsScreen} />
       <SettingsStack.Screen name="TrainAI" component={TrainAIScreen} />
+      <SettingsStack.Screen
+        name="TestLiveSession"
+        component={LiveSessionScreen}
+        options={{ gestureEnabled: false }}
+      />
+      <SettingsStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
     </SettingsStack.Navigator>
   );
 }
@@ -210,7 +218,7 @@ function AuthGate({ onSwitchToCustomer }: { onSwitchToCustomer: () => void }) {
 // ═══════ Root App Logic ═══════
 
 function AppContent() {
-  const { session, loading: authLoading } = useAuth();
+  const { session, loading: authLoading, needsProfile, needsOnboarding } = useAuth();
   const { isGuest, loadElectricianBySlug } = useGuest();
 
   // Handle deep links: quotepilot.com/<slug> or quotepilot://<slug>
@@ -223,7 +231,7 @@ function AppContent() {
     }
 
     // Handle the URL that opened the app (cold start)
-    Linking.getInitialURL().then((url) => {
+    Linking.getInitialURL().then((url: string | null) => {
       if (url) handleDeepLink({ url });
     });
 
@@ -238,6 +246,16 @@ function AppContent() {
         <ActivityIndicator size="large" color={colors.accent} />
       </View>
     );
+  }
+
+  // Signed in but needs to complete profile (social auth first-time user)
+  if (session && needsProfile) {
+    return <CompleteProfileScreen />;
+  }
+
+  // Signed in but hasn't completed onboarding wizard
+  if (session && needsOnboarding) {
+    return <OnboardingScreen />;
   }
 
   // Electrician is logged in → show electrician dashboard

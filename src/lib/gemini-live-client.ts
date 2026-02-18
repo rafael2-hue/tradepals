@@ -13,10 +13,10 @@ import {
 } from '@google/genai';
 
 import { EventEmitter } from 'eventemitter3';
-import { base64ToArrayBuffer } from './utils';
+
 
 export interface LiveClientEventTypes {
-  audio: (data: ArrayBuffer) => void;
+  audio: (base64: string) => void;
   close: (event: CloseEvent) => void;
   content: (data: LiveServerContent) => void;
   error: (error: ErrorEvent) => void;
@@ -124,6 +124,8 @@ export class GenAILiveClient extends EventEmitter<LiveClientEventTypes> {
   }
 
   protected onclose(e: CloseEvent) {
+    this._status = 'disconnected';
+    this._session = null;
     this.log(
       'server.close',
       `disconnected ${e.reason ? `with reason: ${e.reason}` : ''}`,
@@ -175,9 +177,8 @@ export class GenAILiveClient extends EventEmitter<LiveClientEventTypes> {
 
         base64s.forEach((b64) => {
           if (b64) {
-            const data = base64ToArrayBuffer(b64);
-            this.emit('audio', data);
-            this.log('server.audio', `buffer (${data.byteLength})`);
+            this.emit('audio', b64);
+            this.log('server.audio', `base64 (${b64.length})`);
           }
         });
         if (!otherParts.length) {
@@ -242,10 +243,9 @@ export class GenAILiveClient extends EventEmitter<LiveClientEventTypes> {
    * Send normal content parts such as { text }
    */
   send(parts: Part | Part[], turnComplete: boolean = true) {
-    this.session?.sendClientContent({ turns: parts, turnComplete });
-    this.log('client.send', {
-      turns: Array.isArray(parts) ? parts : [parts],
-      turnComplete,
-    });
+    const partsArray = Array.isArray(parts) ? parts : [parts];
+    const content: Content = { parts: partsArray, role: 'user' };
+    this.session?.sendClientContent({ turns: content, turnComplete });
+    this.log('client.send', { turns: [content], turnComplete });
   }
 }

@@ -39,10 +39,11 @@ function dbToJob(row: DbJob): Job {
   };
 }
 
-export async function loadJobs(): Promise<Job[]> {
+export async function loadJobs(electricianId: string): Promise<Job[]> {
   const { data, error } = await supabase
     .from('jobs')
     .select('*')
+    .eq('electrician_id', electricianId)
     .order('created_at', { ascending: false });
 
   if (error) {

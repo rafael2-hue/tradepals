@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Platform } from 'react-native';
 import { Audio } from 'expo-av';
-import { File, Paths } from 'expo-file-system';
 import { GenAILiveClient } from '../lib/gemini-live-client';
+import PCMPlayer from '../../modules/pcm-player';
 
 const SAMPLE_RATE = 16000;
 const PLAYBACK_SAMPLE_RATE = 24000;
 
-// Buffer ~3 seconds of audio before playing (24kHz × 2 bytes × 3s)
-const BUFFER_THRESHOLD = 144000;
-// Flush remaining buffered audio after this many ms of no new data
-const FLUSH_DELAY_MS = 400;
+// Cooldown after AI finishes speaking before mic resumes (prevents echo)
+const MIC_COOLDOWN_MS = 600;
 
 // Try to import react-native-live-audio-stream (unavailable in Expo Go)
 let LiveAudioStream: any = null;
@@ -26,26 +24,47 @@ export function useAudioSession(
 ) {
   const [muted, setMuted] = useState(false);
   const [aiSpeaking, setAiSpeaking] = useState(false);
-  const [micAvailable] = useState(true); // Always true — we have expo-av fallback
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [holdListening, setHoldListening] = useState(false);
   const recordingStarted = useRef(false);
   const aiSpeakingRef = useRef(false);
+  const audioPlayingRef = useRef(false);
+  const micCooldownRef = useRef(false);
+  const holdListeningRef = useRef(false);
   const expoRecordingRef = useRef<Audio.Recording | null>(null);
-  const expoRecordingInterval = useRef<ReturnType<typeof setInterval> | null>(null);
+  const playerStarted = useRef(false);
 
-  // Audio playback state
-  const pcmBuffer = useRef<Uint8Array[]>([]);
-  const pcmBufferSize = useRef(0);
-  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const playQueue = useRef<Uint8Array[]>([]);
-  const isPlaying = useRef(false);
-  const soundRef = useRef<Audio.Sound | null>(null);
-  const fileCounter = useRef(0);
+  // Track whether we received any audio this turn (for audioPlaying state)
+  const turnHasAudio = useRef(false);
+  const playingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const toggleMute = useCallback(() => {
     setMuted((prev) => !prev);
   }, []);
 
-  // Configure audio session for playback
+  // Hold-to-listen: AI stays silent while button is held
+  const startHoldListening = useCallback(() => {
+    holdListeningRef.current = true;
+    setHoldListening(true);
+    client.send([
+      { text: '[HOLD_START: Stay silent, just listen.]' },
+    ], true);
+  }, [client]);
+
+  const endHoldListening = useCallback(() => {
+    holdListeningRef.current = false;
+    setHoldListening(false);
+    client.send([
+      { text: '[HOLD_END: Respond now.]' },
+    ], true);
+  }, [client]);
+
+  // Check if mic should be blocked (AI speaking, audio playing, or cooldown active)
+  const isMicBlocked = useCallback(() => {
+    return aiSpeakingRef.current || audioPlayingRef.current || micCooldownRef.current;
+  }, []);
+
+  // Configure audio session for playback + recording
   useEffect(() => {
     Audio.setAudioModeAsync({
       allowsRecordingIOS: true,
@@ -55,10 +74,13 @@ export function useAudioSession(
     });
   }, []);
 
-  // Start/stop microphone recording
+  // Start mic and PCM player when connected.
+  // IMPORTANT: The mic (RNLiveAudioStream) must init BEFORE the PCM player,
+  // because its init() reconfigures AVAudioSession which kills AVAudioEngine.
+  // Sequence: mic init → mic start → short delay → PCM player start.
   useEffect(() => {
-    if (!connected || muted) {
-      // Stop any active recording
+    if (!connected) {
+      // Cleanup mic
       if (LiveAudioStream && recordingStarted.current) {
         LiveAudioStream.stop();
         recordingStarted.current = false;
@@ -67,20 +89,32 @@ export function useAudioSession(
         expoRecordingRef.current.stopAndUnloadAsync().catch(() => {});
         expoRecordingRef.current = null;
       }
-      if (expoRecordingInterval.current) {
-        clearInterval(expoRecordingInterval.current);
-        expoRecordingInterval.current = null;
+      // Cleanup PCM player
+      if (playerStarted.current && PCMPlayer) {
+        try { PCMPlayer.stopPlayer(); } catch {}
+        playerStarted.current = false;
       }
       return;
     }
 
+    // Muted: stop mic but keep player
+    if (muted) {
+      if (LiveAudioStream && recordingStarted.current) {
+        LiveAudioStream.stop();
+        recordingStarted.current = false;
+      }
+      return;
+    }
+
+    let playerTimer: ReturnType<typeof setTimeout> | null = null;
+
     if (LiveAudioStream) {
-      // Native build: use react-native-live-audio-stream (lower latency)
+      // Step 1: Init and start mic first (this reconfigures AVAudioSession)
       LiveAudioStream.init({
         sampleRate: SAMPLE_RATE,
         channels: 1,
         bitsPerSample: 16,
-        audioSource: Platform.OS === 'android' ? 6 : undefined,
+        audioSource: Platform.OS === 'android' ? 7 : undefined,
         bufferSize: 4096,
         wavFile: '',
       } as any);
@@ -89,14 +123,29 @@ export function useAudioSession(
       recordingStarted.current = true;
 
       LiveAudioStream.on('data', (base64Data: string) => {
-        if (!muted && connected && !aiSpeakingRef.current) {
+        if (!muted && connected && !isMicBlocked()) {
           client.sendRealtimeInput([
             { mimeType: 'audio/pcm;rate=16000', data: base64Data },
           ]);
         }
       });
 
+      // Step 2: Start PCM player AFTER mic has settled (500ms delay)
+      // This ensures the audio session is stable before the engine starts.
+      playerTimer = setTimeout(() => {
+        if (!playerStarted.current && PCMPlayer) {
+          try {
+            PCMPlayer.startPlayer(PLAYBACK_SAMPLE_RATE);
+            playerStarted.current = true;
+            console.log('[Audio] Native PCM player started at', PLAYBACK_SAMPLE_RATE, 'Hz (after mic init)');
+          } catch (e: any) {
+            console.error('[Audio] Failed to start native PCM player:', e?.message);
+          }
+        }
+      }, 500);
+
       return () => {
+        if (playerTimer) clearTimeout(playerTimer);
         if (recordingStarted.current) {
           LiveAudioStream.stop();
           recordingStarted.current = false;
@@ -118,17 +167,16 @@ export function useAudioSession(
             shouldDuckAndroid: true,
           });
 
-          // Record in 2-second chunks and send to Gemini
           const recordChunk = async () => {
-            if (cancelled || muted || aiSpeakingRef.current) return;
+            if (cancelled || muted || isMicBlocked()) return;
             try {
               const recording = new Audio.Recording();
               await recording.prepareToRecordAsync({
                 ...Audio.RecordingOptionsPresets.LOW_QUALITY,
                 android: {
                   extension: '.wav',
-                  outputFormat: 3, // THREE_GPP
-                  audioEncoder: 1, // AMR_NB
+                  outputFormat: 3,
+                  audioEncoder: 1,
                   sampleRate: 16000,
                   numberOfChannels: 1,
                   bitRate: 128000,
@@ -136,7 +184,7 @@ export function useAudioSession(
                 ios: {
                   extension: '.wav',
                   outputFormat: 'linearPCM' as any,
-                  audioQuality: 0x7f, // Max
+                  audioQuality: 0x7f,
                   sampleRate: 16000,
                   numberOfChannels: 1,
                   bitRate: 128000,
@@ -149,8 +197,7 @@ export function useAudioSession(
               expoRecordingRef.current = recording;
               await recording.startAsync();
 
-              // Record for 2 seconds
-              await new Promise(res => setTimeout(res, 2000));
+              await new Promise(res => setTimeout(res, 1500));
 
               if (cancelled) return;
 
@@ -158,15 +205,14 @@ export function useAudioSession(
               const uri = recording.getURI();
               expoRecordingRef.current = null;
 
-              if (uri && !cancelled && !aiSpeakingRef.current) {
-                // Read the WAV file and extract PCM data, then send as base64
+              if (uri && !cancelled && !isMicBlocked()) {
                 const response = await fetch(uri);
                 const blob = await response.blob();
                 const reader = new FileReader();
                 reader.onloadend = () => {
                   const result = reader.result as string;
                   const base64 = result.split(',')[1] || result;
-                  if (base64 && !cancelled) {
+                  if (base64 && !cancelled && !isMicBlocked()) {
                     client.sendRealtimeInput([
                       { mimeType: 'audio/wav', data: base64 },
                     ]);
@@ -179,9 +225,12 @@ export function useAudioSession(
             }
           };
 
-          // Start recording loop
           const loop = async () => {
             while (!cancelled) {
+              if (isMicBlocked()) {
+                await new Promise(res => setTimeout(res, 300));
+                continue;
+              }
               await recordChunk();
             }
           };
@@ -203,119 +252,101 @@ export function useAudioSession(
     }
   }, [connected, muted, client]);
 
-  // Flush buffered PCM data into a single WAV and enqueue for playback
-  const flushBuffer = useCallback(() => {
-    if (flushTimer.current) {
-      clearTimeout(flushTimer.current);
-      flushTimer.current = null;
-    }
-
-    if (pcmBuffer.current.length === 0) return;
-
-    // Merge all buffered chunks into one Uint8Array
-    const merged = new Uint8Array(pcmBufferSize.current);
-    let offset = 0;
-    for (const chunk of pcmBuffer.current) {
-      merged.set(chunk, offset);
-      offset += chunk.length;
-    }
-    pcmBuffer.current = [];
-    pcmBufferSize.current = 0;
-
-    // Add to play queue
-    playQueue.current.push(merged);
-    processPlayQueue();
-  }, []);
-
-  // Process the play queue sequentially
-  const processPlayQueue = useCallback(async () => {
-    if (isPlaying.current) return;
-    isPlaying.current = true;
-
-    while (playQueue.current.length > 0) {
-      const pcmData = playQueue.current.shift();
-      if (pcmData) {
-        await playWav(pcmData);
-      }
-    }
-
-    isPlaying.current = false;
-  }, []);
-
-  // Play a single merged PCM buffer as WAV
-  const playWav = useCallback(async (pcmData: Uint8Array) => {
-    try {
-      const wavBuffer = createWavBuffer(pcmData, PLAYBACK_SAMPLE_RATE);
-      const wavBytes = new Uint8Array(wavBuffer);
-
-      fileCounter.current += 1;
-      const fileName = `gemini_audio_${fileCounter.current}.wav`;
-      const file = new File(Paths.cache, fileName);
-      file.write(wavBytes);
-
-      // Unload previous sound
-      if (soundRef.current) {
-        try { await soundRef.current.unloadAsync(); } catch {}
-      }
-
-      const { sound } = await Audio.Sound.createAsync(
-        { uri: file.uri },
-        { shouldPlay: true },
-      );
-      soundRef.current = sound;
-
-      // Wait for playback to finish before playing next segment
-      await new Promise<void>((resolve) => {
-        sound.setOnPlaybackStatusUpdate((status) => {
-          if (status.isLoaded && status.didJustFinish) {
-            sound.unloadAsync();
-            try { file.delete(); } catch {}
-            resolve();
-          }
-        });
-      });
-    } catch (e) {
-      console.error('[Audio] Playback error:', e);
-    }
-  }, []);
-
   // Listen for audio events from the Gemini client
   useEffect(() => {
-    const onAudio = (data: ArrayBuffer) => {
+    const onAudio = (base64: string) => {
+      // In hold mode, discard AI audio
+      if (holdListeningRef.current) return;
+
       aiSpeakingRef.current = true;
       setAiSpeaking(true);
+      turnHasAudio.current = true;
 
-      const chunk = new Uint8Array(data);
-      pcmBuffer.current.push(chunk);
-      pcmBufferSize.current += chunk.length;
-
-      // If buffer is large enough, flush immediately
-      if (pcmBufferSize.current >= BUFFER_THRESHOLD) {
-        flushBuffer();
-      } else {
-        // Otherwise reset the flush timer
-        if (flushTimer.current) clearTimeout(flushTimer.current);
-        flushTimer.current = setTimeout(flushBuffer, FLUSH_DELAY_MS);
+      if (!audioPlayingRef.current) {
+        audioPlayingRef.current = true;
+        setAudioPlaying(true);
       }
+
+      // Feed PCM data directly to the native audio engine.
+      if (PCMPlayer) {
+        // Start the player on-demand if it hasn't been started yet
+        // (e.g. audio arrived during the mic-init delay)
+        if (!playerStarted.current) {
+          try {
+            PCMPlayer.startPlayer(PLAYBACK_SAMPLE_RATE);
+            playerStarted.current = true;
+            console.log('[Audio] PCM player started on-demand (audio arrived early)');
+          } catch {}
+        }
+        PCMPlayer.addPCMData(base64);
+      }
+
+      // Reset the "playing" timeout — audio is still arriving
+      if (playingTimeout.current) clearTimeout(playingTimeout.current);
     };
 
     const onTurnComplete = () => {
-      // Flush any remaining buffered audio
-      flushBuffer();
       aiSpeakingRef.current = false;
-      setAiSpeaking(false);
+
+      if (turnHasAudio.current) {
+        turnHasAudio.current = false;
+
+        // Poll the native ring buffer to know when playback has truly finished.
+        // The old 1.5s fixed timer was too short — with a large buffer, playback
+        // can continue for 10-30s after turncomplete. Mic must stay blocked
+        // the entire time to prevent the AI from hearing its own speaker output.
+        if (playingTimeout.current) clearTimeout(playingTimeout.current);
+
+        const pollPlaybackDone = () => {
+          if (!PCMPlayer || !playerStarted.current) {
+            finishPlayback();
+            return;
+          }
+          const queued = PCMPlayer.getQueuedSampleCount();
+          // Buffer has drained (< 100ms of audio remaining at 24kHz)
+          if (queued < 2400) {
+            finishPlayback();
+          } else {
+            // Still playing — check again in 250ms
+            playingTimeout.current = setTimeout(pollPlaybackDone, 250);
+          }
+        };
+
+        const finishPlayback = () => {
+          audioPlayingRef.current = false;
+          setAudioPlaying(false);
+          setAiSpeaking(false);
+
+          // Extra cooldown after playback to let any room echo dissipate
+          micCooldownRef.current = true;
+          setTimeout(() => {
+            micCooldownRef.current = false;
+          }, MIC_COOLDOWN_MS);
+        };
+
+        // Start polling after a brief initial delay (let last chunks reach the buffer)
+        playingTimeout.current = setTimeout(pollPlaybackDone, 300);
+      } else {
+        setAiSpeaking(false);
+      }
     };
 
     const onInterrupted = () => {
       aiSpeakingRef.current = false;
       setAiSpeaking(false);
-      // Clear everything
-      pcmBuffer.current = [];
-      pcmBufferSize.current = 0;
-      playQueue.current = [];
-      if (flushTimer.current) {
-        clearTimeout(flushTimer.current);
-        flushTimer.current = null;
+      audioPlayingRef.current = false;
+      setAudioPlaying(false);
+      turnHasAudio.current = false;
+      if (playingTimeout.current) {
+        clearTimeout(playingTimeout.current);
+        playingTimeout.current = null;
+      }
+      // Stop and restart the player to clear its buffer queue
+      if (PCMPlayer && playerStarted.current) {
+        try {
+          PCMPlayer.stopPlayer();
+          PCMPlayer.startPlayer(PLAYBACK_SAMPLE_RATE);
+        } catch {}
       }
     };
 
@@ -328,58 +359,20 @@ export function useAudioSession(
       client.off('turncomplete', onTurnComplete);
       client.off('interrupted', onInterrupted);
     };
-  }, [client, flushBuffer]);
+  }, [client]);
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (soundRef.current) {
-        soundRef.current.unloadAsync();
+      if (PCMPlayer && playerStarted.current) {
+        try { PCMPlayer.stopPlayer(); } catch {}
+        playerStarted.current = false;
       }
-      if (flushTimer.current) {
-        clearTimeout(flushTimer.current);
+      if (playingTimeout.current) {
+        clearTimeout(playingTimeout.current);
       }
     };
   }, []);
 
-  return { muted, toggleMute, aiSpeaking, micAvailable };
-}
-
-/** Create a minimal WAV file buffer from raw PCM data */
-function createWavBuffer(pcmData: Uint8Array, sampleRate: number): ArrayBuffer {
-  const numChannels = 1;
-  const bitsPerSample = 16;
-  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
-  const blockAlign = (numChannels * bitsPerSample) / 8;
-  const dataSize = pcmData.length;
-  const headerSize = 44;
-  const buffer = new ArrayBuffer(headerSize + dataSize);
-  const view = new DataView(buffer);
-
-  writeString(view, 0, 'RIFF');
-  view.setUint32(4, 36 + dataSize, true);
-  writeString(view, 8, 'WAVE');
-
-  writeString(view, 12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, numChannels, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, byteRate, true);
-  view.setUint16(32, blockAlign, true);
-  view.setUint16(34, bitsPerSample, true);
-
-  writeString(view, 36, 'data');
-  view.setUint32(40, dataSize, true);
-
-  const dataView = new Uint8Array(buffer, headerSize);
-  dataView.set(pcmData);
-
-  return buffer;
-}
-
-function writeString(view: DataView, offset: number, str: string) {
-  for (let i = 0; i < str.length; i++) {
-    view.setUint8(offset + i, str.charCodeAt(i));
-  }
+  return { muted, toggleMute, aiSpeaking, audioPlaying, holdListening, startHoldListening, endHoldListening, micAvailable: true };
 }

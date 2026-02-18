@@ -1,6 +1,14 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { Session, User } from '@supabase/supabase-js';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import * as WebBrowser from 'expo-web-browser';
+import { makeRedirectUri } from 'expo-auth-session';
 import { supabase } from '../lib/supabase';
+
+WebBrowser.maybeCompleteAuthSession();
+
+const redirectTo = makeRedirectUri({ scheme: 'quotepilot', path: 'auth/callback' });
 
 type Electrician = {
   id: string;
@@ -33,8 +41,13 @@ type AuthContextType = {
   electrician: Electrician | null;
   aiTraining: AiTraining | null;
   loading: boolean;
+  needsProfile: boolean;
+  needsOnboarding: boolean;
   signUp: (email: string, password: string, businessName: string, contactName: string) => Promise<{ error: string | null }>;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signInWithApple: () => Promise<{ error: string | null }>;
+  signInWithOAuth: (provider: 'google' | 'facebook') => Promise<{ error: string | null }>;
+  completeProfile: (businessName: string, contactName: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   refreshTraining: () => Promise<void>;
@@ -47,13 +60,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [electrician, setElectrician] = useState<Electrician | null>(null);
   const [aiTraining, setAiTraining] = useState<AiTraining | null>(null);
   const [loading, setLoading] = useState(true);
+  const [needsProfile, setNeedsProfile] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       if (session?.user) {
-        fetchProfile(session.user.id);
-        fetchTraining(session.user.id);
+        checkAndFetchProfile(session.user);
       }
       setLoading(false);
     });
@@ -61,24 +74,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       if (session?.user) {
-        fetchProfile(session.user.id);
-        fetchTraining(session.user.id);
+        checkAndFetchProfile(session.user);
       } else {
         setElectrician(null);
         setAiTraining(null);
+        setNeedsProfile(false);
       }
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
-  async function fetchProfile(userId: string) {
+  async function checkAndFetchProfile(user: User) {
     const { data } = await supabase
       .from('electricians')
       .select('*')
-      .eq('id', userId)
+      .eq('id', user.id)
       .single();
-    if (data) setElectrician(data);
+
+    if (data) {
+      setElectrician(data);
+      setNeedsProfile(false);
+      fetchTraining(user.id);
+    } else {
+      setNeedsProfile(true);
+    }
   }
 
   async function fetchTraining(userId: string) {
@@ -113,13 +133,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (authError) return { error: authError.message };
     if (!authData.user) return { error: 'Sign up failed' };
 
+    const result = await createProfile(authData.user.id, email, businessName, contactName);
+    return result;
+  }
+
+  async function createProfile(
+    userId: string,
+    email: string,
+    businessName: string,
+    contactName: string,
+  ): Promise<{ error: string | null }> {
     const slug = businessName
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
 
     const { error: profileError } = await supabase.from('electricians').insert({
-      id: authData.user.id,
+      id: userId,
       business_name: businessName,
       contact_name: contactName,
       email,
@@ -129,12 +159,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (profileError) return { error: profileError.message };
 
     const { error: trainingError } = await supabase.from('ai_training').insert({
-      electrician_id: authData.user.id,
+      electrician_id: userId,
       services: [],
     });
 
     if (trainingError) return { error: trainingError.message };
 
+    await checkAndFetchProfile({ id: userId } as User);
     return { error: null };
   }
 
@@ -147,19 +178,96 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   }
 
+  async function signInWithApple(): Promise<{ error: string | null }> {
+    try {
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+
+      if (!credential.identityToken) {
+        return { error: 'No identity token returned from Apple.' };
+      }
+
+      const { error } = await supabase.auth.signInWithIdToken({
+        provider: 'apple',
+        token: credential.identityToken,
+      });
+
+      if (error) return { error: error.message };
+      return { error: null };
+    } catch (e: any) {
+      if (e.code === 'ERR_REQUEST_CANCELED') return { error: null };
+      return { error: e.message || 'Apple sign in failed' };
+    }
+  }
+
+  async function signInWithOAuth(provider: 'google' | 'facebook'): Promise<{ error: string | null }> {
+    try {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo,
+          skipBrowserRedirect: true,
+        },
+      });
+
+      if (error || !data?.url) return { error: error?.message || 'Failed to start sign in' };
+
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        // Tokens can be in hash fragment or query params
+        const params = new URLSearchParams(
+          url.hash ? url.hash.substring(1) : url.search.substring(1)
+        );
+        const accessToken = params.get('access_token');
+        const refreshToken = params.get('refresh_token');
+
+        if (accessToken && refreshToken) {
+          const { error: sessionError } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (sessionError) return { error: sessionError.message };
+        }
+      }
+
+      return { error: null };
+    } catch (e: any) {
+      return { error: e.message || `${provider} sign in failed` };
+    }
+  }
+
+  async function completeProfile(
+    businessName: string,
+    contactName: string,
+  ): Promise<{ error: string | null }> {
+    if (!session?.user) return { error: 'Not signed in' };
+    const email = session.user.email || '';
+    return createProfile(session.user.id, email, businessName, contactName);
+  }
+
   async function signOut() {
     await supabase.auth.signOut();
     setElectrician(null);
     setAiTraining(null);
+    setNeedsProfile(false);
   }
 
   async function refreshProfile() {
-    if (session?.user) await fetchProfile(session.user.id);
+    if (session?.user) await checkAndFetchProfile(session.user);
   }
 
   async function refreshTraining() {
     if (session?.user) await fetchTraining(session.user.id);
   }
+
+  // Onboarding is needed when profile exists but training hasn't been configured
+  const needsOnboarding = !!electrician && !!aiTraining && aiTraining.hourly_rate === null;
 
   return (
     <AuthContext.Provider
@@ -169,8 +277,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         electrician,
         aiTraining,
         loading,
+        needsProfile,
+        needsOnboarding,
         signUp,
         signIn,
+        signInWithApple,
+        signInWithOAuth,
+        completeProfile,
         signOut,
         refreshProfile,
         refreshTraining,

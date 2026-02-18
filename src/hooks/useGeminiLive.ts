@@ -24,9 +24,18 @@ export function useGeminiLive() {
   const [error, setError] = useState<string | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [highlights, setHighlights] = useState<EquipmentHighlight[]>([]);
+  const [lastAiText, setLastAiText] = useState<string>('');
   const transcriptRef = useRef<ConversationMessage[]>([]);
   const confirmedEquipmentRef = useRef<EquipmentHighlight[]>([]);
   let msgIdCounter = useRef(0);
+  const aiTextBufferRef = useRef<string>('');
+  const aiTextFlushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reconnectAttempts = useRef(0);
+  const lastTrainingRef = useRef<ElectricianTraining | undefined>(undefined);
+  const lastLearningRef = useRef<AILearningData | undefined>(undefined);
+  const lastVoiceRef = useRef<string | undefined>(undefined);
+  const intentionalDisconnect = useRef(false);
+  const hasGreeted = useRef(false);
 
   const appendTranscript = useCallback((role: ConversationMessage['role'], text: string) => {
     msgIdCounter.current += 1;
@@ -57,8 +66,14 @@ export function useGeminiLive() {
     return clientRef.current;
   }, []);
 
-  const connect = useCallback(async (training?: ElectricianTraining, learning?: AILearningData) => {
+  const connect = useCallback(async (training?: ElectricianTraining, learning?: AILearningData, voiceName?: string) => {
     const client = getClient();
+    intentionalDisconnect.current = false;
+    reconnectAttempts.current = 0;
+    hasGreeted.current = false;
+    lastTrainingRef.current = training;
+    lastLearningRef.current = learning;
+    lastVoiceRef.current = voiceName;
     setConnecting(true);
     setError(null);
     setQuote(null);
@@ -74,10 +89,11 @@ export function useGeminiLive() {
       return false;
     }
 
-    console.log('[Gemini] Connecting to', MODEL_NAME);
-    const config = buildLiveConfig(training, learning);
+    console.log('[Gemini] Connecting to', MODEL_NAME, 'voice:', voiceName || 'default');
+    const config = buildLiveConfig(training, learning, voiceName);
     try {
       const success = await client.connect(MODEL_NAME, config);
+      console.log('[Gemini] Connection result:', success ? 'CONNECTED' : 'FAILED');
       setConnecting(false);
       if (success) {
         setConnected(true);
@@ -95,6 +111,7 @@ export function useGeminiLive() {
   }, [getClient]);
 
   const disconnect = useCallback(() => {
+    intentionalDisconnect.current = true;
     const client = clientRef.current;
     if (client) {
       client.disconnect();
@@ -161,7 +178,42 @@ export function useGeminiLive() {
     const client = getClient();
 
     const onSetupComplete = () => {
-      console.log('[Gemini] Setup complete');
+      console.log('[Gemini] Setup complete — session is live');
+      // Only greet on the first connection, not on auto-reconnects
+      if (!hasGreeted.current) {
+        hasGreeted.current = true;
+        // Trigger the AI to greet the customer.
+        // Camera frames are delayed by 2s so this won't conflict with realtime input.
+        setTimeout(() => {
+          try {
+            client.send(
+              [{ text: 'Hi' }],
+              true,
+            );
+            console.log('[Gemini] Greeting trigger sent');
+          } catch (e) {
+            console.log('[Gemini] Greeting trigger failed:', e);
+          }
+        }, 600);
+      } else {
+        console.log('[Gemini] Skipping greeting (reconnect)');
+        // Tell the AI this is a resumed session so it doesn't re-introduce itself
+        setTimeout(() => {
+          try {
+            client.send(
+              [{ text: '[SYSTEM: Session reconnected. Do NOT re-introduce yourself. Continue the conversation naturally from where you left off.]' }],
+              true,
+            );
+            console.log('[Gemini] Resume context sent');
+          } catch (e) {
+            console.log('[Gemini] Resume context failed:', e);
+          }
+        }, 600);
+      }
+    };
+
+    const onOpen = () => {
+      console.log('[Gemini] WebSocket opened');
     };
 
     const onToolCall = (toolCall: LiveServerToolCall) => {
@@ -190,7 +242,7 @@ export function useGeminiLive() {
           total_estimate_low: args.total_estimate_low as number,
           total_estimate_high: args.total_estimate_high as number,
           notes: args.notes as string,
-          urgency: args.urgency as string,
+          urgency: (args.urgency as string) || 'routine',
           timestamp: new Date().toLocaleString(),
         };
         setQuote(newQuote);
@@ -254,30 +306,80 @@ export function useGeminiLive() {
         for (const part of data.modelTurn.parts) {
           if (part.text) {
             appendTranscript('ai', part.text);
+            // Buffer AI text and flush as subtitle
+            aiTextBufferRef.current += part.text;
+            if (aiTextFlushTimer.current) clearTimeout(aiTextFlushTimer.current);
+            aiTextFlushTimer.current = setTimeout(() => {
+              setLastAiText(aiTextBufferRef.current);
+              aiTextBufferRef.current = '';
+            }, 150);
           }
         }
       }
     };
 
+    const onTurnComplete = () => {
+      // Clear subtitle after AI finishes speaking (with delay)
+      setTimeout(() => setLastAiText(''), 5000);
+    };
+
     const onError = (e: ErrorEvent) => {
-      console.error('[Gemini] Error:', e.message);
+      console.error('[Gemini] Error event:', e.message || e);
       setError(e.message || 'Connection error');
     };
 
-    const onClose = () => {
+    const onClose = (e: any) => {
+      const code = e?.code;
+      console.log('[Gemini] Connection closed:', e?.reason || 'no reason', 'code:', code);
       setConnected(false);
+
+      // Auto-reconnect on server errors (1008, 1011, 1006) unless user disconnected intentionally
+      if (!intentionalDisconnect.current && (code === 1011 || code === 1008 || code === 1006)) {
+        if (reconnectAttempts.current < 5) {
+          reconnectAttempts.current += 1;
+          const delay = Math.min(1000 * reconnectAttempts.current, 5000);
+          console.log(`[Gemini] Auto-reconnecting in ${delay}ms (attempt ${reconnectAttempts.current}/5)`);
+          setTimeout(async () => {
+            if (intentionalDisconnect.current) return;
+            // Reuse the same client so all event listeners stay attached
+            const existingClient = clientRef.current;
+            if (!existingClient) return;
+            setConnecting(true);
+            try {
+              const config = buildLiveConfig(lastTrainingRef.current, lastLearningRef.current, lastVoiceRef.current);
+              const success = await existingClient.connect(MODEL_NAME, config);
+              setConnecting(false);
+              if (success) {
+                setConnected(true);
+                reconnectAttempts.current = 0;
+                console.log('[Gemini] Reconnected successfully');
+              }
+            } catch (err: any) {
+              console.error('[Gemini] Reconnect failed:', err?.message);
+              setConnecting(false);
+            }
+          }, delay);
+        } else {
+          console.log('[Gemini] Max reconnect attempts reached');
+          setError('Connection lost. Please try again.');
+        }
+      }
     };
 
+    client.on('open', onOpen);
     client.on('setupcomplete', onSetupComplete);
     client.on('toolcall', onToolCall);
     client.on('content', onContent);
+    client.on('turncomplete', onTurnComplete);
     client.on('error', onError);
     client.on('close', onClose);
 
     return () => {
+      client.off('open', onOpen);
       client.off('setupcomplete', onSetupComplete);
       client.off('toolcall', onToolCall);
       client.off('content', onContent);
+      client.off('turncomplete', onTurnComplete);
       client.off('error', onError);
       client.off('close', onClose);
     };
@@ -295,6 +397,7 @@ export function useGeminiLive() {
     confirmHighlight,
     dismissHighlight,
     clearStaleHighlights,
+    lastAiText,
     getTranscript,
     addTranscriptMessage,
     getConfirmedEquipment,

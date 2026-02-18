@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,9 +35,10 @@ export default function CustomerWelcomeScreen({ navigation }: { navigation: any 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={styles.header}>
-          <View style={styles.logoCircle}>
-            <Ionicons name="flash" size={32} color={colors.accent} />
-          </View>
+          <Image
+            source={require('../../assets/icon.png')}
+            style={styles.logo}
+          />
           <Text style={styles.brand}>QuotePilot</Text>
           <Text style={styles.tagline}>Get an instant quote for your electrical work</Text>
         </View>
@@ -123,13 +125,10 @@ const styles = StyleSheet.create({
     paddingTop: 32,
     marginBottom: 32,
   },
-  logoCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: `${colors.accent}15`,
-    justifyContent: 'center',
-    alignItems: 'center',
+  logo: {
+    width: 72,
+    height: 72,
+    borderRadius: 16,
     marginBottom: 16,
   },
   brand: {

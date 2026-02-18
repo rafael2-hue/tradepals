@@ -52,7 +52,7 @@ export async function registerPushToken(electricianId: string): Promise<string |
   }
 
   const tokenData = await Notifications.getExpoPushTokenAsync({
-    projectId: process.env.EXPO_PUBLIC_PROJECT_ID,
+    projectId: 'a89d827c-a3a4-43ab-ae27-9617557a008b',
   });
   const token = tokenData.data;
 
@@ -82,7 +82,7 @@ export async function removePushToken(electricianId: string): Promise<void> {
   if (!Notifications) return;
   try {
     const tokenData = await Notifications.getExpoPushTokenAsync({
-      projectId: process.env.EXPO_PUBLIC_PROJECT_ID,
+      projectId: 'a89d827c-a3a4-43ab-ae27-9617557a008b',
     });
     await supabase
       .from('push_tokens')

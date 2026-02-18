@@ -67,7 +67,7 @@ export default function JobDetailScreen({
     );
   }
 
-  const urgency = urgencyColors[job.quote.urgency] || urgencyColors.routine;
+  const urgency = urgencyColors[job.quote.urgency ?? 'routine'] || urgencyColors.routine;
   const isHeld = job.paymentStatus === 'held';
   const isReleased = job.paymentStatus === 'released';
 
@@ -165,7 +165,7 @@ export default function JobDetailScreen({
           <View style={styles.badgeRow}>
             <View style={[styles.urgencyBadge, { backgroundColor: urgency.bg }]}>
               <Text style={[styles.urgencyText, { color: urgency.text }]}>
-                {job.quote.urgency.charAt(0).toUpperCase() + job.quote.urgency.slice(1)}
+                {(job.quote.urgency ?? 'routine').charAt(0).toUpperCase() + (job.quote.urgency ?? 'routine').slice(1)}
               </Text>
             </View>
             <View style={[styles.paymentBadge, { backgroundColor: ps.bg }]}>
