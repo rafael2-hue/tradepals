@@ -22,6 +22,7 @@
         "NSLocationWhenInUseUsageDescription": "QuotePilot may use your location to provide accurate service area pricing for your quote.",
         "ITSAppUsesNonExemptEncryption": false
       },
+      "buildNumber": "2",
       "bundleIdentifier": "com.quotepilot.app",
       "usesAppleSignIn": true,
       "associatedDomains": ["applinks:quotepilot.com"],
