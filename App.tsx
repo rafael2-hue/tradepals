@@ -286,13 +286,15 @@ function AppContent() {
   );
 }
 
-function ElectricianAuthScreen() {
+function ElectricianAuthScreen({ navigation }: { navigation: any }) {
   const [screen, setScreen] = useState<'login' | 'signup'>('login');
 
+  const handleBack = () => navigation.goBack();
+
   if (screen === 'signup') {
-    return <SignUpScreen onSwitchToLogin={() => setScreen('login')} />;
+    return <SignUpScreen onSwitchToLogin={() => setScreen('login')} onBack={handleBack} />;
   }
-  return <LoginScreen onSwitchToSignUp={() => setScreen('signup')} />;
+  return <LoginScreen onSwitchToSignUp={() => setScreen('signup')} onBack={handleBack} />;
 }
 
 const stripePublishableKey =

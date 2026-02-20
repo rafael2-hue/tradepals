@@ -21,4 +21,6 @@ export type Job = {
   createdAt: number;
   completedAt?: number;
   source: 'live' | 'manual';
+  customerPhone?: string;
+  customerEmail?: string;
 };

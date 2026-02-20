@@ -36,6 +36,8 @@ function dbToJob(row: DbJob): Job {
     createdAt: new Date(row.created_at).getTime(),
     completedAt: row.completed_at ? new Date(row.completed_at).getTime() : undefined,
     source: row.source,
+    customerPhone: row.customer_phone ?? undefined,
+    customerEmail: row.customer_email ?? undefined,
   };
 }
 

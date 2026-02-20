@@ -97,8 +97,8 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         <Text style={styles.sectionHeader}>YOUR LINK</Text>
         <View style={styles.group}>
           <SettingRow
-            label="Share Your Quote Link"
-            value={electrician?.slug ? `quotepilot.com/${electrician.slug}` : undefined}
+            label="Your Quote Code"
+            value={electrician?.slug ?? undefined}
             onPress={() => {
               if (electrician?.slug) {
                 Share.share({
@@ -115,9 +115,27 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
 
         <Text style={styles.sectionHeader}>ACCOUNT</Text>
         <View style={styles.group}>
-          <SettingRow label="Your Details" onPress={() => {}} />
+          <SettingRow
+            label="Your Details"
+            onPress={() => {
+              Alert.alert(
+                'Your Details',
+                [
+                  `Business: ${electrician?.business_name ?? 'Not set'}`,
+                  `Name: ${electrician?.contact_name ?? 'Not set'}`,
+                  `Email: ${electrician?.email ?? 'Not set'}`,
+                  `Phone: ${electrician?.phone ?? 'Not set'}`,
+                ].join('\n'),
+              );
+            }}
+          />
           <View style={styles.separator} />
-          <SettingRow label="Saved Addresses" onPress={() => {}} />
+          <SettingRow
+            label="Saved Addresses"
+            onPress={() => {
+              Alert.alert('Coming Soon', 'Saved addresses will be available in a future update.');
+            }}
+          />
         </View>
 
         <Text style={styles.sectionHeader}>NOTIFICATIONS</Text>
@@ -134,9 +152,9 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
 
         <Text style={styles.sectionHeader}>ABOUT</Text>
         <View style={styles.group}>
-          <SettingRow label="Terms of Service" onPress={() => {}} />
+          <SettingRow label="Terms of Service" onPress={() => Linking.openURL('https://quotepilot.com/terms')} />
           <View style={styles.separator} />
-          <SettingRow label="Privacy Policy" onPress={() => {}} />
+          <SettingRow label="Privacy Policy" onPress={() => Linking.openURL('https://quotepilot.com/privacy')} />
           <View style={styles.separator} />
           <SettingRow label="Version" value="1.0.0" />
         </View>

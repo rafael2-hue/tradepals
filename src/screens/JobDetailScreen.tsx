@@ -6,6 +6,8 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Linking,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -144,6 +146,44 @@ export default function JobDetailScreen({
       ],
     );
   };
+
+  const handleRemindCustomer = () => {
+    const name = job.quote.customer_name?.split(' ')[0] || 'there';
+    const message = `Hi ${name}, just a friendly reminder about your electrical quote from QuotePilot. Please take a moment to review and pay your deposit if you'd like to proceed. Thanks!`;
+
+    const options: Array<{ text: string; onPress?: () => void; style?: 'cancel' | 'default' }> = [];
+
+    if (job.customerPhone) {
+      options.push({
+        text: 'Send SMS',
+        onPress: () => {
+          const smsUrl = `sms:${job.customerPhone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(message)}`;
+          Linking.openURL(smsUrl);
+        },
+      });
+    }
+
+    if (job.customerEmail) {
+      options.push({
+        text: 'Send Email',
+        onPress: () => {
+          const subject = encodeURIComponent('Reminder: Your Electrical Quote');
+          const body = encodeURIComponent(message);
+          Linking.openURL(`mailto:${job.customerEmail}?subject=${subject}&body=${body}`);
+        },
+      });
+    }
+
+    if (options.length === 0) {
+      Alert.alert('No Contact Info', 'No phone number or email is available for this customer.');
+      return;
+    }
+
+    options.push({ text: 'Cancel', style: 'cancel' });
+    Alert.alert('Remind Customer', 'How would you like to contact the customer?', options);
+  };
+
+  const showRemindButton = job.paymentStatus === 'unpaid' || job.paymentStatus === 'held';
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -332,6 +372,19 @@ export default function JobDetailScreen({
               <Text style={styles.releaseButtonText}>
                 {releasing ? 'Releasing...' : 'Mark Complete & Release Funds'}
               </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Remind Customer */}
+        {showRemindButton && (
+          <View style={styles.remindSection}>
+            <TouchableOpacity
+              style={styles.remindButton}
+              onPress={handleRemindCustomer}
+            >
+              <Ionicons name="notifications-outline" size={20} color={colors.accent} style={{ marginRight: 8 }} />
+              <Text style={styles.remindButtonText}>Remind Customer</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -604,5 +657,22 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '600',
     color: colors.white,
+  },
+  remindSection: {
+    marginTop: 16,
+  },
+  remindButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.accent,
+  },
+  remindButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.accent,
   },
 });

@@ -16,7 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
 import { useAuth } from '../contexts/AuthContext';
 
-export default function LoginScreen({ onSwitchToSignUp }: { onSwitchToSignUp: () => void }) {
+export default function LoginScreen({ onSwitchToSignUp, onBack }: { onSwitchToSignUp: () => void; onBack?: () => void }) {
   const { signIn, signInWithApple, signInWithOAuth } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -70,6 +70,12 @@ export default function LoginScreen({ onSwitchToSignUp }: { onSwitchToSignUp: ()
           contentContainerStyle={styles.inner}
           keyboardShouldPersistTaps="handled"
         >
+          {onBack && (
+            <TouchableOpacity onPress={onBack} style={styles.backButton}>
+              <Ionicons name="chevron-back" size={28} color={colors.text.primary} />
+            </TouchableOpacity>
+          )}
+
           <View style={styles.header}>
             <Text style={styles.logo}>QuotePilot</Text>
             <Text style={styles.subtitle}>Sign in to your account</Text>
@@ -207,6 +213,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     justifyContent: 'center',
     paddingVertical: 40,
+  },
+  backButton: {
+    position: 'absolute',
+    top: 12,
+    left: 0,
+    padding: 4,
   },
   header: {
     alignItems: 'center',

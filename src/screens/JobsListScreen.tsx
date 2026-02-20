@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,13 +6,15 @@ import {
   FlatList,
   TouchableOpacity,
   RefreshControl,
+  Alert,
 } from 'react-native';
+import { Swipeable } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors } from '../constants/colors';
 import { Job } from '../types/job';
-import { loadJobs } from '../lib/storage';
+import { loadJobs, deleteJob } from '../lib/storage';
 import { useAuth } from '../contexts/AuthContext';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
@@ -44,6 +46,39 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     setRefreshing(false);
   };
 
+  const swipeableRefs = useRef<Map<string, Swipeable>>(new Map());
+
+  const handleDelete = (job: Job) => {
+    Alert.alert(
+      'Delete Job',
+      `Are you sure you want to delete the job for ${job.quote.customer_name}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await deleteJob(job.id);
+            swipeableRefs.current.get(job.id)?.close();
+            fetchJobs();
+          },
+        },
+      ],
+    );
+  };
+
+  const renderRightActions = (job: Job) => {
+    return (
+      <TouchableOpacity
+        style={styles.deleteAction}
+        onPress={() => handleDelete(job)}
+      >
+        <Ionicons name="trash-outline" size={22} color={colors.white} />
+        <Text style={styles.deleteActionText}>Delete</Text>
+      </TouchableOpacity>
+    );
+  };
+
   const formatDate = (ts: number) => {
     return new Date(ts).toLocaleDateString('en-GB', {
       day: 'numeric',
@@ -64,45 +99,53 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     const ps = statusConfig[item.paymentStatus] || statusConfig.unpaid;
 
     return (
-      <TouchableOpacity
-        style={styles.card}
-        onPress={() => navigation.navigate('JobDetail', { job: item })}
-        activeOpacity={0.7}
+      <Swipeable
+        ref={(ref: Swipeable | null) => {
+          if (ref) swipeableRefs.current.set(item.id, ref);
+        }}
+        renderRightActions={() => renderRightActions(item)}
+        overshootRight={false}
       >
-        <View style={styles.cardTop}>
-          <Text style={styles.customerName}>{item.quote.customer_name}</Text>
-          <View style={[styles.paymentBadge, { backgroundColor: ps.bg }]}>
-            <Text style={[styles.paymentBadgeText, { color: ps.text }]}>
-              {ps.label}
-            </Text>
-          </View>
-        </View>
-
-        <Text style={styles.jobSummary} numberOfLines={2}>
-          {item.quote.job_summary}
-        </Text>
-
-        <View style={styles.cardBottom}>
-          <Text style={styles.dateText}>{formatDate(item.createdAt)}</Text>
-          <View style={styles.cardBottomRight}>
-            <View style={[styles.urgencyBadge, { backgroundColor: urgency.bg }]}>
-              <Text style={[styles.urgencyText, { color: urgency.text }]}>
-                {item.quote.urgency.charAt(0).toUpperCase() + item.quote.urgency.slice(1)}
+        <TouchableOpacity
+          style={styles.card}
+          onPress={() => navigation.navigate('JobDetail', { job: item })}
+          activeOpacity={0.7}
+        >
+          <View style={styles.cardTop}>
+            <Text style={styles.customerName}>{item.quote.customer_name}</Text>
+            <View style={[styles.paymentBadge, { backgroundColor: ps.bg }]}>
+              <Text style={[styles.paymentBadgeText, { color: ps.text }]}>
+                {ps.label}
               </Text>
             </View>
-            <Text style={styles.estimateText}>
-              {'\u00A3'}{item.quote.total_estimate_low.toLocaleString()} - {'\u00A3'}{item.quote.total_estimate_high.toLocaleString()}
-            </Text>
           </View>
-        </View>
 
-        {item.source === 'manual' && (
-          <View style={styles.sourceBadge}>
-            <Ionicons name="create-outline" size={10} color={colors.text.secondary} />
-            <Text style={styles.sourceText}>Manual</Text>
+          <Text style={styles.jobSummary} numberOfLines={2}>
+            {item.quote.job_summary}
+          </Text>
+
+          <View style={styles.cardBottom}>
+            <Text style={styles.dateText}>{formatDate(item.createdAt)}</Text>
+            <View style={styles.cardBottomRight}>
+              <View style={[styles.urgencyBadge, { backgroundColor: urgency.bg }]}>
+                <Text style={[styles.urgencyText, { color: urgency.text }]}>
+                  {item.quote.urgency.charAt(0).toUpperCase() + item.quote.urgency.slice(1)}
+                </Text>
+              </View>
+              <Text style={styles.estimateText}>
+                {'\u00A3'}{item.quote.total_estimate_low.toLocaleString()} - {'\u00A3'}{item.quote.total_estimate_high.toLocaleString()}
+              </Text>
+            </View>
           </View>
-        )}
-      </TouchableOpacity>
+
+          {item.source === 'manual' && (
+            <View style={styles.sourceBadge}>
+              <Ionicons name="create-outline" size={10} color={colors.text.secondary} />
+              <Text style={styles.sourceText}>Manual</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      </Swipeable>
     );
   };
 
@@ -245,6 +288,20 @@ const styles = StyleSheet.create({
   sourceText: {
     fontSize: 11,
     color: colors.text.secondary,
+  },
+  deleteAction: {
+    backgroundColor: colors.status.error,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 80,
+    borderRadius: 12,
+    marginLeft: 8,
+  },
+  deleteActionText: {
+    color: colors.white,
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 4,
   },
   emptyState: {
     flex: 1,
