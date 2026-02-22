@@ -11,6 +11,7 @@ try {
   console.log('[App] expo-linking native module not available');
 }
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 let Notifications: any = null;
@@ -46,6 +47,10 @@ import TrainAIScreen from './src/screens/TrainAIScreen';
 import FeedbackScreen from './src/screens/FeedbackScreen';
 import CompleteProfileScreen from './src/screens/CompleteProfileScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
+import EICRListScreen from './src/screens/EICRListScreen';
+import EICRSectionHubScreen from './src/screens/EICRSectionHubScreen';
+import EICRSessionScreen from './src/screens/EICRSessionScreen';
+import EICRReviewScreen from './src/screens/EICRReviewScreen';
 import { colors } from './src/constants/colors';
 import { extractSlugFromUrl } from './src/lib/deep-link';
 import ErrorBoundary from './src/components/ErrorBoundary';
@@ -64,6 +69,7 @@ const Tab = createBottomTabNavigator();
 const RootStack = createNativeStackNavigator();
 const QuoteStack = createNativeStackNavigator();
 const JobsStack = createNativeStackNavigator();
+const EICRStack = createNativeStackNavigator();
 const SettingsStack = createNativeStackNavigator();
 const CustomerStack = createNativeStackNavigator();
 
@@ -93,6 +99,21 @@ function JobsStackNavigator() {
   );
 }
 
+function EICRStackNavigator() {
+  return (
+    <EICRStack.Navigator screenOptions={{ headerShown: false }}>
+      <EICRStack.Screen name="EICRList" component={EICRListScreen} />
+      <EICRStack.Screen name="EICRSectionHub" component={EICRSectionHubScreen} />
+      <EICRStack.Screen
+        name="EICRSession"
+        component={EICRSessionScreen}
+        options={{ gestureEnabled: false }}
+      />
+      <EICRStack.Screen name="EICRReview" component={EICRReviewScreen} />
+    </EICRStack.Navigator>
+  );
+}
+
 function SettingsStackNavigator() {
   return (
     <SettingsStack.Navigator screenOptions={{ headerShown: false }}>
@@ -104,6 +125,7 @@ function SettingsStackNavigator() {
         options={{ gestureEnabled: false }}
       />
       <SettingsStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
+      <SettingsStack.Screen name="Support" component={SupportScreen} />
     </SettingsStack.Navigator>
   );
 }
@@ -146,7 +168,17 @@ function ElectricianTabs() {
         name="Quote"
         component={QuoteStackNavigator}
         options={{
-          tabBarLabel: 'Get Quote',
+          tabBarLabel: 'Quote',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="cash-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="EICR"
+        component={EICRStackNavigator}
+        options={{
+          tabBarLabel: 'EICR',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="document-text-outline" size={size} color={color} />
           ),
@@ -159,16 +191,6 @@ function ElectricianTabs() {
           tabBarLabel: 'Jobs',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="briefcase-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Support"
-        component={SupportScreen}
-        options={{
-          tabBarLabel: 'Support',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="chatbubbles-outline" size={size} color={color} />
           ),
         }}
       />
@@ -313,20 +335,22 @@ export default function App() {
   );
 
   return (
-    <ErrorBoundary>
-      <SafeAreaProvider>
-        {StripeProvider ? (
-          <StripeProvider
-            publishableKey={stripePublishableKey}
-            merchantIdentifier="merchant.com.quotepilot"
-          >
-            {content}
-          </StripeProvider>
-        ) : (
-          content
-        )}
-      </SafeAreaProvider>
-    </ErrorBoundary>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ErrorBoundary>
+        <SafeAreaProvider>
+          {StripeProvider ? (
+            <StripeProvider
+              publishableKey={stripePublishableKey}
+              merchantIdentifier="merchant.com.quotepilot"
+            >
+              {content}
+            </StripeProvider>
+          ) : (
+            content
+          )}
+        </SafeAreaProvider>
+      </ErrorBoundary>
+    </GestureHandlerRootView>
   );
 }
 
