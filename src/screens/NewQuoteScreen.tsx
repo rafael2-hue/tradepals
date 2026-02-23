@@ -6,12 +6,16 @@ import {
   TouchableOpacity,
   Alert,
   Linking,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
 
 export default function NewQuoteScreen({ navigation }: { navigation: any }) {
   const handleStartSession = async () => {
@@ -46,72 +50,111 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.content}>
-        <View style={styles.iconContainer}>
-          <Ionicons name="camera-outline" size={48} color={colors.text.secondary} />
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Hero section */}
+        <View style={styles.heroSection}>
+          <View style={styles.iconCircle}>
+            <Ionicons name="camera-outline" size={32} color={colors.text.primary} />
+          </View>
+
+          <Text style={styles.title}>AI-Powered{'\n'}Quoting</Text>
+
+          <Text style={styles.description}>
+            Get an instant electrical quote by showing us the work through your camera and describing what you need.
+          </Text>
         </View>
 
-        <Text style={styles.title}>AI-Powered Quoting</Text>
+        {/* Steps */}
+        <View style={styles.stepsSection}>
+          <Text style={styles.stepsLabel}>HOW IT WORKS</Text>
 
-        <Text style={styles.description}>
-          Get an instant electrical quote by showing us the work through your camera and describing what you need.
-        </Text>
-
-        <View style={styles.steps}>
           <View style={styles.stepRow}>
             <View style={styles.stepNumber}>
               <Text style={styles.stepNumberText}>1</Text>
             </View>
-            <Text style={styles.stepText}>
-              Point your camera at the electrical work
-            </Text>
+            <View style={styles.stepContent}>
+              <Text style={styles.stepTitle}>Show the work</Text>
+              <Text style={styles.stepText}>
+                Point your camera at the electrical work
+              </Text>
+            </View>
           </View>
+
+          <View style={styles.stepConnector} />
 
           <View style={styles.stepRow}>
             <View style={styles.stepNumber}>
               <Text style={styles.stepNumberText}>2</Text>
             </View>
-            <Text style={styles.stepText}>
-              Describe what you need to the AI assistant
-            </Text>
+            <View style={styles.stepContent}>
+              <Text style={styles.stepTitle}>Describe your needs</Text>
+              <Text style={styles.stepText}>
+                Speak with the AI assistant about the job
+              </Text>
+            </View>
           </View>
+
+          <View style={styles.stepConnector} />
 
           <View style={styles.stepRow}>
             <View style={styles.stepNumber}>
               <Text style={styles.stepNumberText}>3</Text>
             </View>
-            <Text style={styles.stepText}>
-              Receive a detailed quote with pricing
-            </Text>
+            <View style={styles.stepContent}>
+              <Text style={styles.stepTitle}>Get your quote</Text>
+              <Text style={styles.stepText}>
+                Receive a detailed quote with pricing
+              </Text>
+            </View>
           </View>
         </View>
 
+        {/* Info notice */}
         <View style={styles.infoBox}>
+          <Ionicons
+            name="information-circle-outline"
+            size={18}
+            color={colors.text.tertiary}
+            style={styles.infoIcon}
+          />
           <Text style={styles.infoText}>
             The AI will see your camera feed and listen to your voice in real time. You'll need to allow camera and microphone access.
           </Text>
         </View>
 
-        <TouchableOpacity style={styles.startButton} onPress={handleStartSession}>
+        {/* Primary CTA */}
+        <TouchableOpacity
+          style={styles.startButton}
+          onPress={handleStartSession}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="videocam" size={20} color={colors.text.inverse} />
           <Text style={styles.startButtonText}>Start AI Quote</Text>
         </TouchableOpacity>
 
+        {/* Divider */}
         <View style={styles.divider}>
           <View style={styles.dividerLine} />
           <Text style={styles.dividerText}>or</Text>
           <View style={styles.dividerLine} />
         </View>
 
+        {/* Secondary CTA */}
         <TouchableOpacity
           style={styles.manualButton}
           onPress={() => navigation.navigate('ManualQuote')}
+          activeOpacity={0.85}
         >
           <Text style={styles.manualButtonText}>Submit Manually</Text>
         </TouchableOpacity>
         <Text style={styles.manualSubtext}>
           Upload photos and describe your issue
         </Text>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -119,113 +162,163 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.primary,
+    backgroundColor: colors.bg.screen,
   },
-  content: {
+  scrollView: {
     flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 32,
   },
-  iconContainer: {
+  scrollContent: {
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.xxxl,
+    paddingBottom: spacing.xxxl,
+  },
+
+  // Hero
+  heroSection: {
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: layout.sectionGap,
+  },
+  iconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.bg.input,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
   },
   title: {
-    fontSize: 28,
-    fontWeight: '700',
+    ...typography.display,
     color: colors.text.primary,
     textAlign: 'center',
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
   description: {
-    fontSize: 17,
+    ...typography.body,
     color: colors.text.secondary,
     textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 32,
+    maxWidth: 320,
   },
-  steps: {
-    marginBottom: 32,
+
+  // Steps
+  stepsSection: {
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.lg,
+    padding: layout.cardPadding,
+    marginBottom: spacing.xl,
+  },
+  stepsLabel: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginBottom: spacing.lg,
   },
   stepRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
+    alignItems: 'flex-start',
   },
   stepNumber: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 16,
+    marginRight: spacing.lg,
+    marginTop: 2,
   },
   stepNumberText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.white,
+    ...typography.labelSm,
+    color: colors.text.inverse,
+  },
+  stepContent: {
+    flex: 1,
+  },
+  stepTitle: {
+    ...typography.label,
+    color: colors.text.primary,
+    marginBottom: 2,
   },
   stepText: {
-    fontSize: 16,
-    color: colors.text.primary,
-    flex: 1,
-    lineHeight: 22,
+    ...typography.bodySm,
+    color: colors.text.secondary,
   },
+  stepConnector: {
+    width: 1,
+    height: 16,
+    backgroundColor: colors.border.default,
+    marginLeft: 16,
+    marginVertical: spacing.xs,
+  },
+
+  // Info
   infoBox: {
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 32,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    marginBottom: layout.sectionGap,
+  },
+  infoIcon: {
+    marginRight: spacing.sm,
+    marginTop: 1,
   },
   infoText: {
-    fontSize: 14,
-    color: colors.text.secondary,
-    lineHeight: 20,
-    textAlign: 'center',
+    ...typography.caption,
+    color: colors.text.tertiary,
+    flex: 1,
   },
+
+  // Primary button
   startButton: {
-    backgroundColor: colors.accent,
-    paddingVertical: 14,
-    borderRadius: 14,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.primary,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
   },
   startButtonText: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.white,
+    ...typography.button,
+    color: colors.text.inverse,
   },
+
+  // Divider
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 20,
+    marginVertical: spacing.xl,
   },
   dividerLine: {
     flex: 1,
     height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border.separator,
+    backgroundColor: colors.border.default,
   },
   dividerText: {
-    marginHorizontal: 16,
-    fontSize: 14,
-    color: colors.text.secondary,
+    marginHorizontal: spacing.lg,
+    ...typography.caption,
+    color: colors.text.tertiary,
   },
+
+  // Secondary button
   manualButton: {
-    borderWidth: 2,
-    borderColor: colors.accent,
-    paddingVertical: 14,
-    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.bg.screen,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   manualButtonText: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.accent,
+    ...typography.button,
+    color: colors.primary,
   },
   manualSubtext: {
     textAlign: 'center',
-    fontSize: 13,
-    color: colors.text.secondary,
-    marginTop: 8,
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: spacing.sm,
   },
 });

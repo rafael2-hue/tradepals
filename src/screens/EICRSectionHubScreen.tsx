@@ -11,6 +11,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
 import { EICRCertificate } from '../types/eicr';
 import { saveEICRCertificate } from '../lib/eicr-storage';
 import { useAuth } from '../contexts/AuthContext';
@@ -131,6 +135,14 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
     navigation.navigate('EICRSession', { certificate: cert });
   };
 
+  const handleScanCamera = () => {
+    navigation.navigate('EICRCameraScan', { certificate: cert });
+  };
+
+  const handleSectionScan = (sectionKey: string) => {
+    navigation.navigate('EICRCameraScan', { certificate: cert, targetSection: sectionKey });
+  };
+
   const handleReviewFullForm = () => {
     navigation.navigate('EICRReview', { certificate: cert });
   };
@@ -140,13 +152,14 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   };
 
   const completedCount = SECTIONS.filter((s) => s.hasData(cert)).length;
+  const progressPercent = (completedCount / SECTIONS.length) * 100;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
       <View style={styles.headerBar}>
-        <TouchableOpacity onPress={handleBack} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={24} color={colors.accent} />
+        <TouchableOpacity onPress={handleBack} style={styles.backButton} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{isEditing ? 'Edit EICR' : 'New EICR'}</Text>
         <TouchableOpacity onPress={saveDraft} style={styles.saveButton}>
@@ -154,28 +167,33 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Progress */}
         <View style={styles.progressRow}>
-          <Text style={styles.progressText}>
-            {completedCount} of {SECTIONS.length} sections started
-          </Text>
-          <View style={styles.progressBar}>
-            <View style={[styles.progressFill, { width: `${(completedCount / SECTIONS.length) * 100}%` }]} />
+          <View style={styles.progressBarOuter}>
+            <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
           </View>
+          <Text style={styles.progressText}>
+            {completedCount} of {SECTIONS.length} sections
+          </Text>
         </View>
 
         {/* Action buttons */}
         <View style={styles.actionRow}>
-          <TouchableOpacity style={styles.voiceButton} onPress={handleFillAllVoice} activeOpacity={0.8}>
-            <Ionicons name="mic" size={20} color={colors.white} />
-            <Text style={styles.voiceButtonText}>Fill All via Voice</Text>
+          <TouchableOpacity style={styles.primaryButton} onPress={handleFillAllVoice} activeOpacity={0.8}>
+            <Ionicons name="mic" size={18} color={colors.white} />
+            <Text style={styles.primaryButtonText}>Fill via Voice</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.reviewButton} onPress={handleReviewFullForm} activeOpacity={0.8}>
-            <Ionicons name="document-text-outline" size={20} color={colors.accent} />
-            <Text style={styles.reviewButtonText}>Review Full Form</Text>
+          <TouchableOpacity style={styles.primaryButton} onPress={handleScanCamera} activeOpacity={0.8}>
+            <Ionicons name="camera" size={18} color={colors.white} />
+            <Text style={styles.primaryButtonText}>Scan Camera</Text>
           </TouchableOpacity>
         </View>
+
+        <TouchableOpacity style={styles.secondaryButton} onPress={handleReviewFullForm} activeOpacity={0.8}>
+          <Ionicons name="document-text-outline" size={18} color={colors.text.primary} />
+          <Text style={styles.secondaryButtonText}>Review Full Form</Text>
+        </TouchableOpacity>
 
         {/* Section Cards Grid */}
         <View style={styles.grid}>
@@ -194,15 +212,26 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
                   <View style={[styles.iconCircle, filled && styles.iconCircleFilled]}>
                     <Ionicons
                       name={section.icon}
-                      size={22}
+                      size={20}
                       color={filled ? colors.white : colors.text.secondary}
                     />
                   </View>
-                  {filled ? (
-                    <Ionicons name="checkmark-circle" size={20} color={colors.status.success} />
-                  ) : (
-                    <Ionicons name="ellipse-outline" size={20} color={colors.text.tertiary} />
-                  )}
+                  <View style={styles.cardTopRight}>
+                    <TouchableOpacity
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        handleSectionScan(section.key);
+                      }}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Ionicons name="camera-outline" size={16} color={colors.text.tertiary} />
+                    </TouchableOpacity>
+                    {filled ? (
+                      <Ionicons name="checkmark-circle" size={18} color={colors.status.success} />
+                    ) : (
+                      <View style={styles.emptyCircle} />
+                    )}
+                  </View>
                 </View>
                 <Text style={styles.cardLabel} numberOfLines={2}>
                   {section.label}
@@ -222,27 +251,25 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.grouped,
+    backgroundColor: colors.bg.screen,
   },
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
-    backgroundColor: colors.white,
+    borderBottomColor: colors.border.default,
   },
   backButton: {
     width: 40,
     height: 40,
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   headerTitle: {
-    fontSize: 17,
-    fontWeight: '600',
+    ...typography.h3,
     color: colors.text.primary,
   },
   saveButton: {
@@ -252,119 +279,130 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   saveButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.accent,
+    ...typography.labelSm,
+    color: colors.text.primary,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 40,
+    padding: layout.screenPadding,
+    paddingBottom: spacing.xxxl,
   },
+
+  // Progress
   progressRow: {
-    marginBottom: 16,
+    marginBottom: spacing.xl,
   },
-  progressText: {
-    fontSize: 13,
-    color: colors.text.secondary,
-    marginBottom: 6,
-  },
-  progressBar: {
-    height: 6,
+  progressBarOuter: {
+    height: 4,
     backgroundColor: colors.border.light,
-    borderRadius: 3,
+    borderRadius: 2,
     overflow: 'hidden',
+    marginBottom: spacing.sm,
   },
   progressFill: {
-    height: 6,
-    backgroundColor: colors.status.success,
-    borderRadius: 3,
+    height: 4,
+    backgroundColor: colors.primary,
+    borderRadius: 2,
   },
+  progressText: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+  },
+
+  // Action buttons
   actionRow: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 20,
+    gap: spacing.md,
+    marginBottom: spacing.md,
   },
-  voiceButton: {
+  primaryButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: colors.accent,
+    gap: spacing.sm,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
+    backgroundColor: colors.primary,
   },
-  voiceButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
+  primaryButtonText: {
+    ...typography.button,
     color: colors.white,
   },
-  reviewButton: {
-    flex: 1,
+  secondaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
+    gap: spacing.sm,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
     borderWidth: 1.5,
-    borderColor: colors.accent,
-    backgroundColor: colors.white,
+    borderColor: colors.border.default,
+    backgroundColor: colors.bg.card,
+    marginBottom: layout.sectionGap,
   },
-  reviewButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.accent,
+  secondaryButtonText: {
+    ...typography.button,
+    color: colors.text.primary,
   },
+
+  // Grid
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: spacing.md,
   },
   card: {
     width: '47.5%',
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    padding: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 2,
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.border.default,
   },
   cardFilled: {
-    borderWidth: 1.5,
-    borderColor: '#C8E6C9',
+    borderColor: colors.status.success,
+    backgroundColor: colors.statusBg.success,
   },
   cardTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: spacing.md,
+  },
+  cardTopRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.bg.grouped,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.bg.input,
     justifyContent: 'center',
     alignItems: 'center',
   },
   iconCircleFilled: {
-    backgroundColor: colors.status.success,
+    backgroundColor: colors.primary,
+  },
+  emptyCircle: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    borderColor: colors.border.default,
   },
   cardLabel: {
-    fontSize: 14,
-    fontWeight: '600',
+    ...typography.labelSm,
     color: colors.text.primary,
     lineHeight: 18,
   },
   cardCount: {
-    fontSize: 12,
-    color: colors.text.secondary,
+    ...typography.caption,
+    color: colors.text.tertiary,
     marginTop: 2,
   },
 });

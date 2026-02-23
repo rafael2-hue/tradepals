@@ -13,6 +13,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
 import {
   EICRCertificate,
   EICRCircuit,
@@ -27,22 +30,22 @@ import { generateEICRPdf, shareEICRPdf } from '../lib/eicr-pdf';
 import { useAuth } from '../contexts/AuthContext';
 
 const codeColors: Record<EICRObservationCode, { bg: string; text: string }> = {
-  'C1': { bg: '#FFE5E5', text: '#CC0000' },
-  'C2': { bg: '#FFF3E0', text: '#CC7A00' },
-  'C3': { bg: '#FFFDE7', text: '#F9A825' },
-  'FI': { bg: '#E3F2FD', text: '#1565C0' },
-  'N/A': { bg: '#F5F5F5', text: '#757575' },
+  'C1': { bg: colors.statusBg.error, text: colors.status.error },
+  'C2': { bg: colors.statusBg.warning, text: colors.status.warning },
+  'C3': { bg: '#FFF8E1', text: '#BF8F00' },
+  'FI': { bg: colors.statusBg.info, text: colors.text.secondary },
+  'N/A': { bg: colors.bg.input, text: colors.text.tertiary },
 };
 
 const outcomeColors: Record<EICRInspectionOutcome, { bg: string; text: string }> = {
-  '\u2713': { bg: '#E8F5E9', text: '#2E7D32' },
-  'C1': { bg: '#FFE5E5', text: '#CC0000' },
-  'C2': { bg: '#FFF3E0', text: '#CC7A00' },
-  'C3': { bg: '#FFFDE7', text: '#BF8F00' },
-  'FI': { bg: '#E3F2FD', text: '#1565C0' },
-  'N/A': { bg: '#F5F5F5', text: '#757575' },
+  '\u2713': { bg: colors.statusBg.success, text: colors.status.success },
+  'C1': { bg: colors.statusBg.error, text: colors.status.error },
+  'C2': { bg: colors.statusBg.warning, text: colors.status.warning },
+  'C3': { bg: '#FFF8E1', text: '#BF8F00' },
+  'FI': { bg: colors.statusBg.info, text: colors.text.secondary },
+  'N/A': { bg: colors.bg.input, text: colors.text.tertiary },
   'LIM': { bg: '#F3E5F5', text: '#7B1FA2' },
-  'N/V': { bg: '#ECEFF1', text: '#546E7A' },
+  'N/V': { bg: colors.bg.input, text: colors.text.secondary },
 };
 
 const ALL_OUTCOMES: EICRInspectionOutcome[] = ['\u2713', 'C1', 'C2', 'C3', 'FI', 'N/A', 'LIM', 'N/V'];
@@ -86,7 +89,7 @@ function CollapsibleSection({
         onPress={() => setExpanded(!expanded)}
         activeOpacity={0.7}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+        <View style={sectionStyles.headerLeft}>
           <Text style={sectionStyles.title}>{title}</Text>
           {badge ? (
             <View style={sectionStyles.badgePill}>
@@ -96,8 +99,8 @@ function CollapsibleSection({
         </View>
         <Ionicons
           name={expanded ? 'chevron-up' : 'chevron-down'}
-          size={20}
-          color={colors.text.secondary}
+          size={18}
+          color={colors.text.tertiary}
         />
       </TouchableOpacity>
       {expanded && <View style={sectionStyles.content}>{children}</View>}
@@ -107,36 +110,43 @@ function CollapsibleSection({
 
 const sectionStyles = StyleSheet.create({
   container: {
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    marginBottom: 12,
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border.default,
     overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
+    padding: layout.cardPadding,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flex: 1,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...typography.label,
     color: colors.text.primary,
   },
   content: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingHorizontal: layout.cardPadding,
+    paddingBottom: layout.cardPadding,
   },
   badgePill: {
-    backgroundColor: '#CC7A00',
-    paddingHorizontal: 8,
+    backgroundColor: colors.status.warning,
+    paddingHorizontal: spacing.sm,
     paddingVertical: 2,
-    borderRadius: 10,
+    borderRadius: radii.pill,
   },
   badgeText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '700',
+    color: colors.white,
+    ...typography.overline,
+    fontSize: 10,
   },
 });
 
@@ -175,28 +185,29 @@ function FieldRow({
 
 const fieldStyles = StyleSheet.create({
   container: {
-    marginBottom: 12,
+    marginBottom: spacing.lg,
   },
   label: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...typography.overline,
     color: colors.text.secondary,
-    marginBottom: 4,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
+    marginBottom: spacing.sm,
   },
   input: {
     borderWidth: 1,
-    borderColor: colors.border.light,
-    borderRadius: 8,
-    padding: 10,
-    fontSize: 15,
+    borderColor: colors.border.default,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    ...typography.bodySm,
     color: colors.text.primary,
-    backgroundColor: colors.bg.grouped,
+    backgroundColor: colors.bg.input,
+    height: layout.inputHeight,
   },
   multiline: {
-    minHeight: 60,
+    minHeight: 72,
+    height: undefined,
     textAlignVertical: 'top',
+    paddingTop: spacing.md,
   },
 });
 
@@ -213,13 +224,14 @@ function CodeBadge({ code }: { code: EICRObservationCode }) {
 
 const badgeStyles = StyleSheet.create({
   badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 10,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.pill,
   },
   text: {
-    fontSize: 13,
-    fontWeight: '700',
+    ...typography.overline,
+    fontSize: 11,
+    letterSpacing: 0.5,
   },
 });
 
@@ -291,7 +303,7 @@ function InspectionScheduleSection({
                           >
                             <Text style={[
                               schedStyles.pickerText,
-                              isSelected && { color: c.text, fontWeight: '700' },
+                              isSelected && { color: c.text, fontFamily: 'Mulish_700Bold' },
                             ]}>{o}</Text>
                           </TouchableOpacity>
                         );
@@ -310,56 +322,54 @@ function InspectionScheduleSection({
 
 const schedStyles = StyleSheet.create({
   itemRow: {
-    marginBottom: 6,
+    marginBottom: spacing.sm,
   },
   itemHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 4,
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   itemId: {
-    fontSize: 13,
-    fontWeight: '700',
+    ...typography.labelSm,
     color: colors.text.primary,
     width: 36,
   },
   itemDesc: {
-    fontSize: 13,
+    ...typography.caption,
     color: colors.text.secondary,
     flex: 1,
   },
   outcomeBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.sm,
     minWidth: 36,
     alignItems: 'center',
   },
   outcomeText: {
-    fontSize: 12,
-    fontWeight: '700',
+    ...typography.overline,
+    fontSize: 11,
   },
   pickerRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 6,
+    gap: spacing.sm,
+    marginTop: spacing.sm,
     marginLeft: 44,
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   pickerItem: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.sm,
     borderWidth: 1,
-    borderColor: colors.border.light,
-    backgroundColor: colors.white,
+    borderColor: colors.border.default,
+    backgroundColor: colors.bg.card,
   },
   pickerText: {
-    fontSize: 12,
+    ...typography.caption,
     color: colors.text.secondary,
-    fontWeight: '500',
   },
 });
 
@@ -544,14 +554,15 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             navigation.navigate('EICRSectionHub', { updatedCertificate: cert });
           }}
           style={styles.backButton}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="chevron-back" size={24} color={colors.accent} />
+          <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>EICR Review</Text>
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView ref={scrollViewRef} style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView ref={scrollViewRef} style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Certificate Number */}
         <CollapsibleSection title="Certificate" defaultExpanded={false} sectionKey="certificate" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'certificate'}>
           <FieldRow label="Certificate Number" value={cert.certificateNumber || ''} onChangeText={(v) => updateField('certificateNumber', v)} placeholder="Auto-generated if left blank" />
@@ -579,7 +590,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <FieldRow label="Estimated Age of Wiring" value={cert.estimatedAgeOfWiring || ''} onChangeText={(v) => updateField('estimatedAgeOfWiring', v)} placeholder="e.g. Circa 1985" />
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Evidence of Alterations</Text>
-            <Switch value={cert.evidenceOfAlterations ?? false} onValueChange={(v) => updateField('evidenceOfAlterations', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+            <Switch value={cert.evidenceOfAlterations ?? false} onValueChange={(v) => updateField('evidenceOfAlterations', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
           </View>
           {cert.evidenceOfAlterations && (
             <FieldRow label="Age of Alterations" value={cert.alterationsAge || ''} onChangeText={(v) => updateField('alterationsAge', v)} />
@@ -588,7 +599,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <FieldRow label="Previous Certificate Number" value={cert.previousCertificateNumber || ''} onChangeText={(v) => updateField('previousCertificateNumber', v)} />
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Installation Records Available</Text>
-            <Switch value={cert.installationRecordsAvailable ?? false} onValueChange={(v) => updateField('installationRecordsAvailable', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+            <Switch value={cert.installationRecordsAvailable ?? false} onValueChange={(v) => updateField('installationRecordsAvailable', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
           </View>
           {cert.installationRecordsAvailable && (
             <FieldRow label="Records Held By" value={cert.recordsHeldBy || ''} onChangeText={(v) => updateField('recordsHeldBy', v)} />
@@ -629,11 +640,11 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         <CollapsibleSection title="Confirmations" sectionKey="confirmations" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'confirmations'}>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Supply Polarity Confirmed</Text>
-            <Switch value={cert.supplyPolarityConfirmed ?? false} onValueChange={(v) => updateField('supplyPolarityConfirmed', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+            <Switch value={cert.supplyPolarityConfirmed ?? false} onValueChange={(v) => updateField('supplyPolarityConfirmed', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Phase Sequence Confirmed</Text>
-            <Switch value={cert.phaseSequenceConfirmed ?? false} onValueChange={(v) => updateField('phaseSequenceConfirmed', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+            <Switch value={cert.phaseSequenceConfirmed ?? false} onValueChange={(v) => updateField('phaseSequenceConfirmed', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
           </View>
         </CollapsibleSection>
 
@@ -648,23 +659,23 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <FieldRow label="Bonding Conductor CSA" value={cert.bondingConductorCsa || ''} onChangeText={(v) => updateField('bondingConductorCsa', v)} />
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Water Bonded</Text>
-            <Switch value={cert.waterBonded ?? false} onValueChange={(v) => updateField('waterBonded', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+            <Switch value={cert.waterBonded ?? false} onValueChange={(v) => updateField('waterBonded', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Gas Bonded</Text>
-            <Switch value={cert.gasBonded ?? false} onValueChange={(v) => updateField('gasBonded', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+            <Switch value={cert.gasBonded ?? false} onValueChange={(v) => updateField('gasBonded', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Oil Bonded</Text>
-            <Switch value={cert.oilBonded ?? false} onValueChange={(v) => updateField('oilBonded', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+            <Switch value={cert.oilBonded ?? false} onValueChange={(v) => updateField('oilBonded', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Structural Steel Bonded</Text>
-            <Switch value={cert.structuralSteelBonded ?? false} onValueChange={(v) => updateField('structuralSteelBonded', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+            <Switch value={cert.structuralSteelBonded ?? false} onValueChange={(v) => updateField('structuralSteelBonded', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Lightning Protection Bonded</Text>
-            <Switch value={cert.lightningProtectionBonded ?? false} onValueChange={(v) => updateField('lightningProtectionBonded', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+            <Switch value={cert.lightningProtectionBonded ?? false} onValueChange={(v) => updateField('lightningProtectionBonded', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
           </View>
           <FieldRow label="Additional Bonding / Other Services" value={cert.additionalBondingOtherServices || cert.otherBonding || ''} onChangeText={(v) => updateField('additionalBondingOtherServices', v)} />
         </CollapsibleSection>
@@ -687,10 +698,10 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <FieldRow label="Conductor Material" value={cert.mainSwitchConductorMaterial || ''} onChangeText={(v) => updateField('mainSwitchConductorMaterial', v)} placeholder="e.g. Copper" />
           <FieldRow label="Conductor CSA" value={cert.mainSwitchConductorCsa || ''} onChangeText={(v) => updateField('mainSwitchConductorCsa', v)} placeholder="e.g. 25mm\u00B2" />
 
-          <Text style={[fieldStyles.label, { marginTop: 12 }]}>FRONT END RCD</Text>
+          <Text style={[fieldStyles.label, { marginTop: spacing.lg }]}>FRONT END RCD</Text>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>RCD Present</Text>
-            <Switch value={cert.frontEndRcdPresent ?? false} onValueChange={(v) => updateField('frontEndRcdPresent', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+            <Switch value={cert.frontEndRcdPresent ?? false} onValueChange={(v) => updateField('frontEndRcdPresent', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
           </View>
           {cert.frontEndRcdPresent && (
             <>
@@ -699,7 +710,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
               <FieldRow label="Operating Time (ms)" value={cert.frontEndRcdOperatingTime?.toString() || ''} onChangeText={(v) => updateField('frontEndRcdOperatingTime', parseInt(v) || undefined)} keyboardType="numeric" />
               <View style={styles.toggleRow}>
                 <Text style={styles.toggleLabel}>S-Type (Time Delayed)</Text>
-                <Switch value={cert.frontEndRcdSType ?? false} onValueChange={(v) => updateField('frontEndRcdSType', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+                <Switch value={cert.frontEndRcdSType ?? false} onValueChange={(v) => updateField('frontEndRcdSType', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
               </View>
             </>
           )}
@@ -711,8 +722,8 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             <View key={index} style={styles.circuitCard}>
               <View style={styles.circuitHeader}>
                 <Text style={styles.circuitTitle}>Circuit {circuit.circuitNumber}</Text>
-                <TouchableOpacity onPress={() => removeCircuit(index)}>
-                  <Ionicons name="trash-outline" size={18} color={colors.status.error} />
+                <TouchableOpacity onPress={() => removeCircuit(index)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Ionicons name="trash-outline" size={16} color={colors.status.error} />
                 </TouchableOpacity>
               </View>
               <FieldRow label="Designation" value={circuit.circuitDesignation} onChangeText={(v) => updateCircuit(index, 'circuitDesignation', v)} placeholder="e.g. Lighting GF" />
@@ -721,7 +732,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
               <FieldRow label="Rating (A)" value={circuit.overcurrentRating?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'overcurrentRating', parseFloat(v) || 0)} keyboardType="numeric" />
               <View style={styles.toggleRow}>
                 <Text style={styles.toggleLabel}>RCD Present</Text>
-                <Switch value={circuit.rcdPresent} onValueChange={(v) => updateCircuit(index, 'rcdPresent', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+                <Switch value={circuit.rcdPresent} onValueChange={(v) => updateCircuit(index, 'rcdPresent', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
               </View>
               <FieldRow label="Insulation L-N (M\u03A9)" value={circuit.insulationResistanceLN?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'insulationResistanceLN', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
               <FieldRow label="Insulation L-PE (M\u03A9)" value={circuit.insulationResistanceLPE?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'insulationResistanceLPE', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
@@ -729,7 +740,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
               <FieldRow label="Zs (\u03A9)" value={circuit.zs?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'zs', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
               <View style={styles.toggleRow}>
                 <Text style={styles.toggleLabel}>Polarity Confirmed</Text>
-                <Switch value={circuit.polarity} onValueChange={(v) => updateCircuit(index, 'polarity', v)} trackColor={{ false: colors.border.light, true: colors.status.success }} />
+                <Switch value={circuit.polarity} onValueChange={(v) => updateCircuit(index, 'polarity', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
               </View>
               {circuit.observationCode && (
                 <View style={styles.circuitObsRow}>
@@ -740,7 +751,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             </View>
           ))}
           <TouchableOpacity style={styles.addButton} onPress={addCircuit}>
-            <Ionicons name="add-circle-outline" size={20} color={colors.accent} />
+            <Ionicons name="add-circle-outline" size={18} color={colors.text.primary} />
             <Text style={styles.addButtonText}>Add Circuit</Text>
           </TouchableOpacity>
         </CollapsibleSection>
@@ -754,8 +765,8 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
                   <Text style={styles.observationNumber}>{obs.itemNumber}</Text>
                   <CodeBadge code={obs.code} />
                 </View>
-                <TouchableOpacity onPress={() => removeObservation(index)}>
-                  <Ionicons name="trash-outline" size={18} color={colors.status.error} />
+                <TouchableOpacity onPress={() => removeObservation(index)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Ionicons name="trash-outline" size={16} color={colors.status.error} />
                 </TouchableOpacity>
               </View>
               <FieldRow label="Observation" value={obs.observation} onChangeText={(v) => updateObservation(index, 'observation', v)} multiline />
@@ -773,7 +784,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
                   >
                     <Text style={[
                       styles.codeSelectorText,
-                      obs.code === code && { color: codeColors[code].text, fontWeight: '700' },
+                      obs.code === code && { color: codeColors[code].text, fontFamily: 'Mulish_700Bold' },
                     ]}>{code}</Text>
                   </TouchableOpacity>
                 ))}
@@ -781,7 +792,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             </View>
           ))}
           <TouchableOpacity style={styles.addButton} onPress={addObservation}>
-            <Ionicons name="add-circle-outline" size={20} color={colors.accent} />
+            <Ionicons name="add-circle-outline" size={18} color={colors.text.primary} />
             <Text style={styles.addButtonText}>Add Observation</Text>
           </TouchableOpacity>
         </CollapsibleSection>
@@ -823,12 +834,12 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             >
               <Ionicons
                 name={cert.overallCondition === 'satisfactory' ? 'checkmark-circle' : 'ellipse-outline'}
-                size={20}
-                color={cert.overallCondition === 'satisfactory' ? '#2E7D32' : colors.text.secondary}
+                size={18}
+                color={cert.overallCondition === 'satisfactory' ? colors.status.success : colors.text.tertiary}
               />
               <Text style={[
                 styles.conditionOptionText,
-                cert.overallCondition === 'satisfactory' && { color: '#2E7D32', fontWeight: '700' },
+                cert.overallCondition === 'satisfactory' && { color: colors.status.success, fontFamily: 'Mulish_700Bold' },
               ]}>Satisfactory</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -840,12 +851,12 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             >
               <Ionicons
                 name={cert.overallCondition === 'unsatisfactory' ? 'checkmark-circle' : 'ellipse-outline'}
-                size={20}
-                color={cert.overallCondition === 'unsatisfactory' ? '#CC0000' : colors.text.secondary}
+                size={18}
+                color={cert.overallCondition === 'unsatisfactory' ? colors.status.error : colors.text.tertiary}
               />
               <Text style={[
                 styles.conditionOptionText,
-                cert.overallCondition === 'unsatisfactory' && { color: '#CC0000', fontWeight: '700' },
+                cert.overallCondition === 'unsatisfactory' && { color: colors.status.error, fontFamily: 'Mulish_700Bold' },
               ]}>Unsatisfactory</Text>
             </TouchableOpacity>
           </View>
@@ -858,12 +869,13 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             style={styles.saveDraftButton}
             onPress={handleSaveDraft}
             disabled={saving}
+            activeOpacity={0.8}
           >
             {saving ? (
-              <ActivityIndicator color={colors.accent} />
+              <ActivityIndicator color={colors.text.primary} />
             ) : (
               <>
-                <Ionicons name="save-outline" size={20} color={colors.accent} />
+                <Ionicons name="save-outline" size={18} color={colors.text.primary} />
                 <Text style={styles.saveDraftText}>Save Draft</Text>
               </>
             )}
@@ -873,12 +885,13 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             style={styles.completeButton}
             onPress={handleComplete}
             disabled={saving || exporting}
+            activeOpacity={0.8}
           >
             {exporting ? (
               <ActivityIndicator color={colors.white} />
             ) : (
               <>
-                <Ionicons name="checkmark-circle-outline" size={20} color={colors.white} />
+                <Ionicons name="checkmark-circle-outline" size={18} color={colors.white} />
                 <Text style={styles.completeButtonText}>Complete & Export</Text>
               </>
             )}
@@ -888,13 +901,14 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             style={styles.shareButton}
             onPress={handleSharePdf}
             disabled={exporting}
+            activeOpacity={0.8}
           >
-            <Ionicons name="share-outline" size={20} color={colors.accent} />
+            <Ionicons name="share-outline" size={18} color={colors.text.primary} />
             <Text style={styles.shareButtonText}>Share PDF</Text>
           </TouchableOpacity>
         </View>
 
-        <View style={{ height: 40 }} />
+        <View style={{ height: spacing.xxxl }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -903,211 +917,204 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.grouped,
+    backgroundColor: colors.bg.screen,
   },
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
-    backgroundColor: colors.white,
+    borderBottomColor: colors.border.default,
   },
   backButton: {
     width: 40,
     height: 40,
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   headerTitle: {
-    fontSize: 17,
-    fontWeight: '600',
+    ...typography.h3,
     color: colors.text.primary,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
+    padding: layout.screenPadding,
   },
   toggleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: spacing.lg,
   },
   toggleLabel: {
-    fontSize: 14,
+    ...typography.bodySm,
     color: colors.text.primary,
+    flex: 1,
+    marginRight: spacing.md,
   },
 
   // Circuits
   circuitCard: {
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 12,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
   },
   circuitHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: spacing.md,
   },
   circuitTitle: {
-    fontSize: 15,
-    fontWeight: '600',
+    ...typography.label,
     color: colors.text.primary,
   },
   circuitObsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
+    gap: spacing.sm,
+    marginTop: spacing.sm,
   },
   circuitObsText: {
-    fontSize: 13,
+    ...typography.caption,
     color: colors.text.secondary,
     flex: 1,
   },
 
   // Observations
   observationCard: {
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 12,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
   },
   observationHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: spacing.md,
   },
   observationHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
   observationNumber: {
-    fontSize: 15,
-    fontWeight: '700',
+    ...typography.label,
     color: colors.text.primary,
   },
   codeSelector: {
     flexDirection: 'row',
-    gap: 6,
-    marginTop: 4,
+    gap: spacing.sm,
+    marginTop: spacing.sm,
   },
   codeSelectorItem: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.sm,
     borderWidth: 1,
-    borderColor: colors.border.light,
-    backgroundColor: colors.white,
+    borderColor: colors.border.default,
+    backgroundColor: colors.bg.card,
   },
   codeSelectorText: {
-    fontSize: 13,
+    ...typography.caption,
     color: colors.text.secondary,
-    fontWeight: '500',
   },
 
   // Add buttons
   addButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 10,
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
   },
   addButtonText: {
-    fontSize: 15,
-    color: colors.accent,
-    fontWeight: '600',
+    ...typography.labelSm,
+    color: colors.text.primary,
   },
 
   // Overall condition toggle
   conditionToggle: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 16,
+    gap: spacing.md,
+    marginBottom: spacing.xl,
   },
   conditionOption: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 10,
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.md,
     borderWidth: 1.5,
-    borderColor: colors.border.light,
-    backgroundColor: colors.bg.grouped,
+    borderColor: colors.border.default,
+    backgroundColor: colors.bg.card,
   },
   conditionOptionSatisfactory: {
-    borderColor: '#2E7D32',
-    backgroundColor: '#E8F5E9',
+    borderColor: colors.status.success,
+    backgroundColor: colors.statusBg.success,
   },
   conditionOptionUnsatisfactory: {
-    borderColor: '#CC0000',
-    backgroundColor: '#FFE5E5',
+    borderColor: colors.status.error,
+    backgroundColor: colors.statusBg.error,
   },
   conditionOptionText: {
-    fontSize: 15,
+    ...typography.bodySm,
     color: colors.text.secondary,
   },
 
   // Action buttons
   actions: {
-    gap: 12,
-    marginTop: 8,
+    gap: spacing.md,
+    marginTop: spacing.lg,
   },
   saveDraftButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
+    gap: spacing.sm,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
     borderWidth: 1.5,
-    borderColor: colors.accent,
-    backgroundColor: colors.white,
+    borderColor: colors.border.default,
+    backgroundColor: colors.bg.card,
   },
   saveDraftText: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.accent,
+    ...typography.button,
+    color: colors.text.primary,
   },
   completeButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: colors.accent,
+    gap: spacing.sm,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
+    backgroundColor: colors.primary,
   },
   completeButtonText: {
-    fontSize: 17,
-    fontWeight: '600',
+    ...typography.button,
     color: colors.white,
   },
   shareButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
+    gap: spacing.sm,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
     borderWidth: 1.5,
-    borderColor: colors.border.light,
-    backgroundColor: colors.white,
+    borderColor: colors.border.default,
+    backgroundColor: colors.bg.card,
   },
   shareButtonText: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.accent,
+    ...typography.button,
+    color: colors.text.primary,
   },
 });

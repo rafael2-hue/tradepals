@@ -7,20 +7,25 @@ import {
   TouchableOpacity,
   RefreshControl,
   Alert,
+  Linking,
+  Platform,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
 import { Job } from '../types/job';
 import { loadJobs, deleteJob } from '../lib/storage';
 import { useAuth } from '../contexts/AuthContext';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
-  urgent: { bg: '#FFE5E5', text: '#CC0000' },
-  soon: { bg: '#FFF3E0', text: '#CC7A00' },
-  routine: { bg: '#E8F5E9', text: '#2E7D32' },
+  urgent: { bg: colors.statusBg.error, text: colors.status.error },
+  soon: { bg: colors.statusBg.warning, text: colors.status.warning },
+  routine: { bg: colors.statusBg.success, text: colors.status.success },
 };
 
 export default function JobsListScreen({ navigation }: { navigation: any }) {
@@ -58,24 +63,70 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            await deleteJob(job.id);
+            setJobs((prev) => prev.filter((j) => j.id !== job.id));
             swipeableRefs.current.get(job.id)?.close();
-            fetchJobs();
+            await deleteJob(job.id);
           },
         },
       ],
     );
   };
 
+  const handleRemind = (job: Job) => {
+    const name = job.quote.customer_name?.split(' ')[0] || 'there';
+    const message = `Hi ${name}, just a friendly reminder about your electrical quote from QuotePilot. Please take a moment to review and pay your deposit if you'd like to proceed. Thanks!`;
+
+    const options: Array<{ text: string; onPress?: () => void; style?: 'cancel' | 'default' }> = [];
+
+    if (job.customerPhone) {
+      options.push({
+        text: 'Send SMS',
+        onPress: () => {
+          const smsUrl = `sms:${job.customerPhone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(message)}`;
+          Linking.openURL(smsUrl);
+        },
+      });
+    }
+
+    if (job.customerEmail) {
+      options.push({
+        text: 'Send Email',
+        onPress: () => {
+          const subject = encodeURIComponent('Reminder: Your Electrical Quote');
+          const body = encodeURIComponent(message);
+          Linking.openURL(`mailto:${job.customerEmail}?subject=${subject}&body=${body}`);
+        },
+      });
+    }
+
+    if (options.length === 0) {
+      Alert.alert('No Contact Info', 'No phone number or email is available for this customer.');
+      return;
+    }
+
+    swipeableRefs.current.get(job.id)?.close();
+    options.push({ text: 'Cancel', style: 'cancel' });
+    Alert.alert('Remind Customer', 'How would you like to contact the customer?', options);
+  };
+
   const renderRightActions = (job: Job) => {
     return (
-      <TouchableOpacity
-        style={styles.deleteAction}
-        onPress={() => handleDelete(job)}
-      >
-        <Ionicons name="trash-outline" size={22} color={colors.white} />
-        <Text style={styles.deleteActionText}>Delete</Text>
-      </TouchableOpacity>
+      <View style={styles.swipeActions}>
+        <TouchableOpacity
+          style={styles.remindAction}
+          onPress={() => handleRemind(job)}
+        >
+          <Ionicons name="notifications-outline" size={20} color={colors.white} />
+          <Text style={styles.swipeActionText}>Remind</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.deleteAction}
+          onPress={() => handleDelete(job)}
+        >
+          <Ionicons name="trash-outline" size={20} color={colors.white} />
+          <Text style={styles.swipeActionText}>Delete</Text>
+        </TouchableOpacity>
+      </View>
     );
   };
 
@@ -90,11 +141,11 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
   const renderJob = ({ item }: { item: Job }) => {
     const urgency = urgencyColors[item.quote.urgency] || urgencyColors.routine;
     const statusConfig: Record<string, { bg: string; text: string; label: string }> = {
-      unpaid: { bg: '#FFF3E0', text: '#CC7A00', label: 'Unpaid' },
-      held: { bg: '#E3F2FD', text: '#1565C0', label: 'Deposit Held' },
-      captured: { bg: '#E8F5E9', text: '#2E7D32', label: 'Paid' },
-      released: { bg: '#F5F5F5', text: '#757575', label: 'Released' },
-      refunded: { bg: '#FCE4EC', text: '#C62828', label: 'Refunded' },
+      unpaid: { bg: colors.statusBg.warning, text: colors.status.warning, label: 'Unpaid' },
+      held: { bg: colors.statusBg.info, text: colors.status.info, label: 'Deposit Held' },
+      captured: { bg: colors.statusBg.success, text: colors.status.success, label: 'Paid' },
+      released: { bg: colors.statusBg.success, text: colors.status.success, label: 'Released' },
+      refunded: { bg: colors.statusBg.error, text: colors.status.error, label: 'Refunded' },
     };
     const ps = statusConfig[item.paymentStatus] || statusConfig.unpaid;
 
@@ -111,19 +162,27 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           onPress={() => navigation.navigate('JobDetail', { job: item })}
           activeOpacity={0.7}
         >
+          {/* Top row: customer name + payment badge */}
           <View style={styles.cardTop}>
-            <Text style={styles.customerName}>{item.quote.customer_name}</Text>
-            <View style={[styles.paymentBadge, { backgroundColor: ps.bg }]}>
-              <Text style={[styles.paymentBadgeText, { color: ps.text }]}>
+            <Text style={styles.customerName} numberOfLines={1}>
+              {item.quote.customer_name}
+            </Text>
+            <View style={[styles.statusBadge, { backgroundColor: ps.bg }]}>
+              <Text style={[styles.statusBadgeText, { color: ps.text }]}>
                 {ps.label}
               </Text>
             </View>
           </View>
 
+          {/* Job summary */}
           <Text style={styles.jobSummary} numberOfLines={2}>
             {item.quote.job_summary}
           </Text>
 
+          {/* Divider */}
+          <View style={styles.cardDivider} />
+
+          {/* Bottom row: date, urgency, estimate */}
           <View style={styles.cardBottom}>
             <Text style={styles.dateText}>{formatDate(item.createdAt)}</Text>
             <View style={styles.cardBottomRight}>
@@ -133,15 +192,16 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
                 </Text>
               </View>
               <Text style={styles.estimateText}>
-                {'\u00A3'}{item.quote.total_estimate_low.toLocaleString()} - {'\u00A3'}{item.quote.total_estimate_high.toLocaleString()}
+                {'\u00A3'}{item.quote.total_estimate_low.toLocaleString()} – {'\u00A3'}{item.quote.total_estimate_high.toLocaleString()}
               </Text>
             </View>
           </View>
 
+          {/* Source indicator */}
           {item.source === 'manual' && (
             <View style={styles.sourceBadge}>
-              <Ionicons name="create-outline" size={10} color={colors.text.secondary} />
-              <Text style={styles.sourceText}>Manual</Text>
+              <Ionicons name="create-outline" size={11} color={colors.text.tertiary} />
+              <Text style={styles.sourceText}>Manual entry</Text>
             </View>
           )}
         </TouchableOpacity>
@@ -153,9 +213,11 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     <SafeAreaView style={styles.container} edges={['top']}>
       {jobs.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.listTitle}>Jobs</Text>
+          <Text style={styles.screenTitle}>Jobs</Text>
           <View style={styles.emptyState}>
-            <Ionicons name="briefcase-outline" size={64} color={colors.text.tertiary} />
+            <View style={styles.emptyIconContainer}>
+              <Ionicons name="briefcase-outline" size={48} color={colors.text.tertiary} />
+            </View>
             <Text style={styles.emptyTitle}>No Jobs Yet</Text>
             <Text style={styles.emptyMessage}>
               Completed sessions and quotes will appear here
@@ -168,10 +230,17 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           keyExtractor={(item) => item.id}
           renderItem={renderJob}
           contentContainerStyle={styles.listContent}
-          ListHeaderComponent={<Text style={styles.listTitle}>Jobs</Text>}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          ListHeaderComponent={
+            <Text style={styles.screenTitle}>Jobs</Text>
           }
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.text.tertiary}
+            />
+          }
+          ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
         />
       )}
     </SafeAreaView>
@@ -181,72 +250,60 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.grouped,
+    backgroundColor: colors.bg.screen,
   },
-  listTitle: {
-    fontSize: 17,
-    fontWeight: '600',
+  screenTitle: {
+    ...typography.h1,
     color: colors.text.primary,
-    marginBottom: 12,
+    marginBottom: spacing.xl,
   },
   emptyContainer: {
     flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: layout.screenPadding,
   },
   listContent: {
-    padding: 16,
-    gap: 12,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: layout.screenPadding,
+    paddingBottom: layout.screenPadding,
   },
   card: {
-    backgroundColor: colors.bg.primary,
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    padding: layout.cardPadding,
+    borderWidth: 1,
+    borderColor: colors.border.light,
   },
   cardTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   customerName: {
-    fontSize: 17,
-    fontWeight: '600',
+    ...typography.h3,
     color: colors.text.primary,
     flex: 1,
+    marginRight: spacing.md,
   },
-  paymentBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 10,
-    marginLeft: 8,
+  statusBadge: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 1,
+    borderRadius: radii.pill,
   },
-  paidBadge: {
-    backgroundColor: '#E8F5E9',
-  },
-  unpaidBadge: {
-    backgroundColor: '#FFF3E0',
-  },
-  paymentBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  paidText: {
-    color: '#2E7D32',
-  },
-  unpaidText: {
-    color: '#CC7A00',
+  statusBadgeText: {
+    ...typography.labelSm,
+    fontSize: 11,
   },
   jobSummary: {
-    fontSize: 14,
+    ...typography.bodySm,
     color: colors.text.secondary,
     lineHeight: 20,
-    marginBottom: 12,
+  },
+  cardDivider: {
+    height: 1,
+    backgroundColor: colors.border.light,
+    marginVertical: spacing.md,
   },
   cardBottom: {
     flexDirection: 'row',
@@ -254,72 +311,89 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dateText: {
-    fontSize: 13,
+    ...typography.caption,
     color: colors.text.tertiary,
   },
   cardBottomRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
   urgencyBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
+    borderRadius: radii.sm,
   },
   urgencyText: {
+    ...typography.labelSm,
     fontSize: 11,
-    fontWeight: '700',
   },
   estimateText: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...typography.labelSm,
     color: colors.text.primary,
   },
   sourceBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 8,
-    paddingTop: 8,
+    gap: spacing.xs,
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border.light,
   },
   sourceText: {
-    fontSize: 11,
-    color: colors.text.secondary,
+    ...typography.caption,
+    color: colors.text.tertiary,
+  },
+  swipeActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginLeft: spacing.md,
+  },
+  remindAction: {
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 72,
+    borderRadius: radii.lg,
   },
   deleteAction: {
     backgroundColor: colors.status.error,
     justifyContent: 'center',
     alignItems: 'center',
-    width: 80,
-    borderRadius: 12,
-    marginLeft: 8,
+    width: 72,
+    borderRadius: radii.lg,
   },
-  deleteActionText: {
+  swipeActionText: {
+    ...typography.labelSm,
+    fontSize: 11,
     color: colors.white,
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 4,
+    marginTop: spacing.xs,
   },
   emptyState: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 40,
+    paddingHorizontal: spacing.xxxl,
+  },
+  emptyIconContainer: {
+    width: 96,
+    height: 96,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bg.input,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
   },
   emptyTitle: {
-    fontSize: 20,
-    fontWeight: '600',
+    ...typography.h2,
     color: colors.text.primary,
-    marginTop: 16,
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   emptyMessage: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.text.secondary,
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: 24,
   },
 });

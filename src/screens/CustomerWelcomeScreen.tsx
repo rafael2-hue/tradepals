@@ -13,6 +13,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
 import { useGuest } from '../contexts/GuestContext';
 
 export default function CustomerWelcomeScreen({ navigation }: { navigation: any }) {
@@ -34,21 +37,27 @@ export default function CustomerWelcomeScreen({ navigation }: { navigation: any 
         style={styles.inner}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        {/* Brand */}
         <View style={styles.header}>
           <Image
             source={require('../../assets/icon.png')}
             style={styles.logo}
           />
           <Text style={styles.brand}>QuotePilot</Text>
-          <Text style={styles.tagline}>Get an instant quote for your electrical work</Text>
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Enter your electrician's code</Text>
-          <Text style={styles.cardDesc}>
-            Your electrician should have shared a link or code with you. Enter it below to get started.
+        {/* Hero text */}
+        <View style={styles.hero}>
+          <Text style={styles.heroTitle}>
+            Get an instant quote{'\n'}for your electrical work
           </Text>
+          <Text style={styles.heroSubtitle}>
+            Enter the code your electrician shared with you to get started.
+          </Text>
+        </View>
 
+        {/* Input area */}
+        <View style={styles.inputSection}>
           <View style={styles.inputRow}>
             <TextInput
               style={styles.input}
@@ -82,28 +91,29 @@ export default function CustomerWelcomeScreen({ navigation }: { navigation: any 
           )}
         </View>
 
-        <View style={styles.howItWorks}>
-          <Text style={styles.howTitle}>How it works</Text>
+        {/* How it works */}
+        <View style={styles.steps}>
+          <Text style={styles.stepsLabel}>HOW IT WORKS</Text>
           {[
-            { icon: 'videocam-outline' as const, text: 'Show the AI your electrical work via camera' },
-            { icon: 'document-text-outline' as const, text: 'Receive a detailed quote with pricing' },
-            { icon: 'card-outline' as const, text: 'Pay a deposit to book the job' },
-          ].map((step, index) => (
-            <View key={index} style={styles.howRow}>
-              <View style={styles.howIcon}>
-                <Ionicons name={step.icon} size={20} color={colors.accent} />
-              </View>
-              <Text style={styles.howText}>{step.text}</Text>
+            { num: '01', text: 'Show the AI your electrical work via camera' },
+            { num: '02', text: 'Receive a detailed quote with pricing' },
+            { num: '03', text: 'Pay a deposit to book the job' },
+          ].map((step, i) => (
+            <View key={i} style={styles.stepRow}>
+              <Text style={styles.stepNum}>{step.num}</Text>
+              <Text style={styles.stepText}>{step.text}</Text>
             </View>
           ))}
         </View>
 
+        {/* Electrician link */}
         <TouchableOpacity
           style={styles.electricianLink}
           onPress={() => navigation.navigate('ElectricianAuth')}
         >
           <Text style={styles.electricianLinkText}>
-            Are you an electrician? <Text style={styles.electricianLinkBold}>Sign in here</Text>
+            Are you an electrician?{' '}
+            <Text style={styles.electricianLinkBold}>Sign in here</Text>
           </Text>
         </TouchableOpacity>
       </KeyboardAvoidingView>
@@ -114,132 +124,116 @@ export default function CustomerWelcomeScreen({ navigation }: { navigation: any 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.primary,
+    backgroundColor: colors.bg.screen,
   },
   inner: {
     flex: 1,
-    paddingHorizontal: 24,
+    paddingHorizontal: layout.screenPadding,
+    justifyContent: 'center',
   },
   header: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 32,
-    marginBottom: 32,
+    gap: spacing.md,
+    marginBottom: spacing.xxxl,
   },
   logo: {
-    width: 72,
-    height: 72,
-    borderRadius: 16,
-    marginBottom: 16,
+    width: 40,
+    height: 40,
+    borderRadius: radii.sm,
   },
   brand: {
-    fontSize: 28,
-    fontWeight: '800',
+    ...typography.h2,
     color: colors.text.primary,
-    letterSpacing: -0.5,
   },
-  tagline: {
-    fontSize: 16,
-    color: colors.text.secondary,
-    marginTop: 6,
-    textAlign: 'center',
+  hero: {
+    marginBottom: spacing.xxl,
   },
-  card: {
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 28,
-  },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+  heroTitle: {
+    ...typography.display,
     color: colors.text.primary,
-    marginBottom: 6,
+    marginBottom: spacing.md,
   },
-  cardDesc: {
-    fontSize: 14,
+  heroSubtitle: {
+    ...typography.body,
     color: colors.text.secondary,
-    lineHeight: 20,
-    marginBottom: 16,
+  },
+  inputSection: {
+    marginBottom: spacing.xxxl,
   },
   inputRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing.sm,
   },
   input: {
     flex: 1,
-    height: 48,
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    fontSize: 16,
+    height: layout.inputHeight,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    ...typography.body,
     color: colors.text.primary,
-    borderWidth: 1,
-    borderColor: colors.border.light,
   },
   goButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: colors.accent,
+    width: layout.inputHeight,
+    height: layout.inputHeight,
+    borderRadius: radii.md,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   goButtonDisabled: {
-    opacity: 0.5,
+    opacity: 0.3,
   },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 12,
-    padding: 10,
-    backgroundColor: `${colors.status.error}10`,
-    borderRadius: 8,
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.statusBg.error,
+    borderRadius: radii.sm,
   },
   errorText: {
-    fontSize: 13,
+    ...typography.caption,
     color: colors.status.error,
     flex: 1,
   },
-  howItWorks: {
-    marginBottom: 32,
+  steps: {
+    marginBottom: spacing.xxxl,
   },
-  howTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text.primary,
-    marginBottom: 16,
+  stepsLabel: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginBottom: spacing.xl,
   },
-  howRow: {
+  stepRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 14,
+    alignItems: 'flex-start',
+    marginBottom: spacing.xl,
+    gap: spacing.lg,
   },
-  howIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: `${colors.accent}10`,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 14,
+  stepNum: {
+    ...typography.h2,
+    color: colors.text.tertiary,
   },
-  howText: {
-    fontSize: 15,
+  stepText: {
+    ...typography.body,
     color: colors.text.primary,
     flex: 1,
-    lineHeight: 21,
+    paddingTop: 2,
   },
   electricianLink: {
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: spacing.lg,
   },
   electricianLinkText: {
-    fontSize: 14,
+    ...typography.bodySm,
     color: colors.text.secondary,
   },
   electricianLinkBold: {
-    color: colors.accent,
-    fontWeight: '600',
+    color: colors.text.primary,
+    fontFamily: 'Mulish_600SemiBold',
+    textDecorationLine: 'underline',
   },
 });

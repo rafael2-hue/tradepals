@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -10,10 +10,22 @@ try {
 } catch {
   console.log('[App] expo-linking native module not available');
 }
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
+import * as SplashScreen from 'expo-splash-screen';
+import {
+  useFonts,
+  Mulish_300Light,
+  Mulish_400Regular,
+  Mulish_500Medium,
+  Mulish_600SemiBold,
+  Mulish_700Bold,
+  Mulish_800ExtraBold,
+  Mulish_900Black,
+} from '@expo-google-fonts/mulish';
 let Notifications: any = null;
 try {
   Notifications = require('expo-notifications');
@@ -51,9 +63,12 @@ import EICRListScreen from './src/screens/EICRListScreen';
 import EICRSectionHubScreen from './src/screens/EICRSectionHubScreen';
 import EICRSessionScreen from './src/screens/EICRSessionScreen';
 import EICRReviewScreen from './src/screens/EICRReviewScreen';
+import EICRCameraScanScreen from './src/screens/EICRCameraScanScreen';
 import { colors } from './src/constants/colors';
 import { extractSlugFromUrl } from './src/lib/deep-link';
 import ErrorBoundary from './src/components/ErrorBoundary';
+
+SplashScreen.preventAutoHideAsync();
 
 Notifications?.setNotificationHandler?.({
   handleNotification: async () => ({
@@ -110,6 +125,11 @@ function EICRStackNavigator() {
         options={{ gestureEnabled: false }}
       />
       <EICRStack.Screen name="EICRReview" component={EICRReviewScreen} />
+      <EICRStack.Screen
+        name="EICRCameraScan"
+        component={EICRCameraScanScreen}
+        options={{ gestureEnabled: false }}
+      />
     </EICRStack.Navigator>
   );
 }
@@ -127,6 +147,16 @@ function SettingsStackNavigator() {
       <SettingsStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
       <SettingsStack.Screen name="Support" component={SupportScreen} />
     </SettingsStack.Navigator>
+  );
+}
+
+function TabBarBackground() {
+  return (
+    <BlurView
+      intensity={80}
+      tint={Platform.OS === 'ios' ? 'systemChromeMaterial' : 'light'}
+      style={StyleSheet.absoluteFill}
+    />
   );
 }
 
@@ -148,19 +178,21 @@ function ElectricianTabs() {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.text.secondary,
+        tabBarActiveTintColor: colors.nav.activeIcon,
+        tabBarInactiveTintColor: colors.nav.inactiveIcon,
+        tabBarBackground: () => <TabBarBackground />,
         tabBarStyle: {
-          backgroundColor: colors.white,
-          borderTopColor: colors.border.light,
-          borderTopWidth: StyleSheet.hairlineWidth,
+          position: 'absolute',
+          backgroundColor: 'transparent',
+          borderTopWidth: 0,
+          elevation: 0,
           height: 84,
           paddingBottom: 28,
           paddingTop: 8,
         },
         tabBarLabelStyle: {
           fontSize: 10,
-          fontWeight: '500',
+          fontFamily: 'Mulish_600SemiBold',
         },
       }}
     >
@@ -265,7 +297,7 @@ function AppContent() {
   if (authLoading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color={colors.accent} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -323,6 +355,26 @@ const stripePublishableKey =
   process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '';
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    Mulish_300Light,
+    Mulish_400Regular,
+    Mulish_500Medium,
+    Mulish_600SemiBold,
+    Mulish_700Bold,
+    Mulish_800ExtraBold,
+    Mulish_900Black,
+  });
+
+  const onLayoutRootView = useCallback(async () => {
+    if (fontsLoaded) {
+      await SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded]);
+
+  if (!fontsLoaded) {
+    return null;
+  }
+
   const content = (
     <AuthProvider>
       <GuestProvider>
@@ -335,7 +387,7 @@ export default function App() {
   );
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }} onLayout={onLayoutRootView}>
       <ErrorBoundary>
         <SafeAreaProvider>
           {StripeProvider ? (
@@ -359,6 +411,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.bg.primary,
+    backgroundColor: colors.bg.screen,
   },
 });

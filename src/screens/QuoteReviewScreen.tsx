@@ -17,6 +17,9 @@ try {
   console.log('[QuoteReview] Stripe not available (Expo Go mode)');
 }
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
 import { Quote } from '../types/quote';
 import { Job, ConversationMessage } from '../types/job';
 import { EquipmentHighlight } from '../types/detection';
@@ -27,9 +30,9 @@ import { calculateDeposit, createPaymentIntent } from '../lib/stripe';
 import { sendPushNotification } from '../lib/notifications';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
-  urgent: { bg: '#FFE5E5', text: '#CC0000' },
-  soon: { bg: '#FFF3E0', text: '#CC7A00' },
-  routine: { bg: '#E8F5E9', text: '#2E7D32' },
+  urgent: { bg: colors.statusBg.error, text: colors.status.error },
+  soon: { bg: colors.statusBg.warning, text: colors.status.warning },
+  routine: { bg: colors.statusBg.success, text: colors.status.success },
 };
 
 export default function QuoteReviewScreen({
@@ -75,19 +78,20 @@ export default function QuoteReviewScreen({
   if (!quote) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
-          <Ionicons name="alert-circle-outline" size={48} color="#C62828" />
-          <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text.primary, marginTop: 16, marginBottom: 8 }}>
-            Quote Not Found
-          </Text>
-          <Text style={{ fontSize: 15, color: colors.text.secondary, textAlign: 'center', marginBottom: 24 }}>
+        <View style={styles.errorContainer}>
+          <View style={styles.errorIconCircle}>
+            <Ionicons name="alert-circle-outline" size={32} color={colors.status.error} />
+          </View>
+          <Text style={styles.errorTitle}>Quote Not Found</Text>
+          <Text style={styles.errorMessage}>
             The quote data could not be loaded. Please go back and try again.
           </Text>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
-            style={{ backgroundColor: colors.accent, paddingVertical: 14, paddingHorizontal: 32, borderRadius: 12 }}
+            style={styles.primaryButton}
+            activeOpacity={0.8}
           >
-            <Text style={{ fontSize: 17, fontWeight: '600', color: colors.white }}>Go Back</Text>
+            <Text style={styles.primaryButtonText}>Go Back</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -167,12 +171,13 @@ export default function QuoteReviewScreen({
     navigation.popToTop();
   };
 
+  // ─── Success State ─────────────────────────────────────────
   if (depositHeld) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.successContainer}>
           <View style={styles.successCircle}>
-            <Ionicons name="checkmark" size={44} color={colors.white} />
+            <Ionicons name="checkmark" size={36} color={colors.white} />
           </View>
           <Text style={styles.successTitle}>Deposit Held</Text>
           <Text style={styles.successMessage}>
@@ -184,49 +189,60 @@ export default function QuoteReviewScreen({
             {'\u00A3'}
             {depositAmount.toLocaleString()}
           </Text>
-          <TouchableOpacity
-            style={styles.feedbackButton}
-            onPress={() =>
-              navigation.navigate('Feedback', {
-                jobId: jobRef.current?.id,
-                electricianId,
-              })
-            }
-          >
-            <Ionicons name="chatbox-ellipses-outline" size={18} color={colors.accent} style={{ marginRight: 8 }} />
-            <Text style={styles.feedbackButtonText}>Share Your Experience</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.newRequestButton}
-            onPress={handleNewRequest}
-          >
-            <Text style={styles.newRequestButtonText}>New Request</Text>
-          </TouchableOpacity>
+
+          <View style={styles.successActions}>
+            <TouchableOpacity
+              style={styles.secondaryButton}
+              onPress={() =>
+                navigation.navigate('Feedback', {
+                  jobId: jobRef.current?.id,
+                  electricianId,
+                })
+              }
+              activeOpacity={0.7}
+            >
+              <Ionicons name="chatbox-ellipses-outline" size={18} color={colors.primary} style={{ marginRight: spacing.sm }} />
+              <Text style={styles.secondaryButtonText}>Share Your Experience</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.primaryButton}
+              onPress={handleNewRequest}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.primaryButtonText}>New Request</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </SafeAreaView>
     );
   }
 
+  // ─── Main Quote View ───────────────────────────────────────
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backButton}
+          activeOpacity={0.6}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Your Quote</Text>
+        <View style={{ width: 22 }} />
+      </View>
+
       <ScrollView
         style={styles.scroll}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color={colors.accent} />
-          </TouchableOpacity>
-          <Text style={styles.pageTitle}>Your Quote</Text>
-        </View>
-
-        {/* Urgency badge + summary */}
-        <View style={styles.quoteHeader}>
-          <View
-            style={[styles.urgencyBadge, { backgroundColor: urgency.bg }]}
-          >
+        {/* Urgency + Timestamp Row */}
+        <View style={styles.metaRow}>
+          <View style={[styles.urgencyBadge, { backgroundColor: urgency.bg }]}>
             <Text style={[styles.urgencyText, { color: urgency.text }]}>
               {(quote.urgency || 'routine').charAt(0).toUpperCase() + (quote.urgency || 'routine').slice(1)}
             </Text>
@@ -234,45 +250,12 @@ export default function QuoteReviewScreen({
           <Text style={styles.timestamp}>{quote.timestamp}</Text>
         </View>
 
+        {/* Customer Name */}
         <Text style={styles.customerName}>
-          For: {quote.customer_name}
+          For {quote.customer_name}
         </Text>
 
-        {/* Job Summary */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Assessment</Text>
-          <Text style={styles.sectionBody}>{quote.job_summary}</Text>
-        </View>
-
-        {/* Line Items */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Breakdown</Text>
-          <View style={styles.tableHeader}>
-            <Text style={[styles.tableHeaderText, styles.colDescription]}>
-              Description
-            </Text>
-            <Text style={[styles.tableHeaderText, styles.colHours]}>
-              Hours
-            </Text>
-            <Text style={[styles.tableHeaderText, styles.colCost]}>Cost</Text>
-          </View>
-          {quote.line_items.map((item, i) => (
-            <View key={i} style={styles.tableRow}>
-              <Text style={[styles.tableCell, styles.colDescription]}>
-                {item.description}
-              </Text>
-              <Text style={[styles.tableCell, styles.colHours]}>
-                {item.estimated_hours}h
-              </Text>
-              <Text style={[styles.tableCell, styles.colCost]}>
-                {'\u00A3'}
-                {item.estimated_cost.toLocaleString()}
-              </Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Total */}
+        {/* Total Estimate — prominent */}
         <View style={styles.totalCard}>
           <Text style={styles.totalLabel}>Estimated Total</Text>
           <Text style={styles.totalRange}>
@@ -282,10 +265,46 @@ export default function QuoteReviewScreen({
           </Text>
         </View>
 
+        {/* Assessment */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>ASSESSMENT</Text>
+          <Text style={styles.sectionBody}>{quote.job_summary}</Text>
+        </View>
+
+        {/* Line Items / Breakdown */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>BREAKDOWN</Text>
+          <View style={styles.tableHeader}>
+            <Text style={[styles.tableHeaderText, styles.colDescription]}>
+              Description
+            </Text>
+            <Text style={[styles.tableHeaderText, styles.colHours]}>
+              Hours
+            </Text>
+            <Text style={[styles.tableHeaderText, styles.colCost]}>
+              Cost
+            </Text>
+          </View>
+          {quote.line_items.map((item, i) => (
+            <View key={i} style={styles.tableRow}>
+              <Text style={[styles.tableCell, styles.colDescription]}>
+                {item.description}
+              </Text>
+              <Text style={[styles.tableCellMono, styles.colHours]}>
+                {item.estimated_hours}h
+              </Text>
+              <Text style={[styles.tableCellMono, styles.colCost]}>
+                {'\u00A3'}
+                {item.estimated_cost.toLocaleString()}
+              </Text>
+            </View>
+          ))}
+        </View>
+
         {/* Notes */}
         {quote.notes ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Notes</Text>
+            <Text style={styles.sectionLabel}>NOTES</Text>
             <Text style={styles.sectionBody}>{quote.notes}</Text>
           </View>
         ) : null}
@@ -296,21 +315,25 @@ export default function QuoteReviewScreen({
           pricing may vary following an on-site inspection.
         </Text>
 
+        {/* Divider */}
+        <View style={styles.divider} />
+
         {/* Test Mode Banner or Deposit Hold */}
         {testMode ? (
           <View style={styles.testModeSection}>
             <View style={styles.testModeHeader}>
-              <Ionicons name="flask-outline" size={22} color={colors.status.warning} />
+              <Ionicons name="flask-outline" size={20} color={colors.status.warning} />
               <Text style={styles.testModeTitle}>Test Quote</Text>
             </View>
             <Text style={styles.testModeDesc}>
               This is a preview of what your customers will see. No job was created and no payment will be taken.
             </Text>
             <TouchableOpacity
-              style={styles.testModeButton}
+              style={styles.primaryButton}
               onPress={() => navigation.popToTop()}
+              activeOpacity={0.8}
             >
-              <Text style={styles.testModeButtonText}>Back to Settings</Text>
+              <Text style={styles.primaryButtonText}>Back to Settings</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -325,24 +348,29 @@ export default function QuoteReviewScreen({
             </Text>
 
             <TouchableOpacity
-              style={[styles.applePayButton, holdLoading && { opacity: 0.6 }]}
+              style={[styles.primaryButton, holdLoading && styles.buttonDisabled]}
               onPress={handleHoldDeposit}
               disabled={holdLoading}
+              activeOpacity={0.8}
             >
-              <Ionicons name="card" size={20} color={colors.white} style={{ marginRight: 8 }} />
-              <Text style={styles.applePayText}>
-                {holdLoading ? 'Processing...' : `Hold \u00A3${depositAmount.toLocaleString()} Deposit`}
-              </Text>
+              <View style={styles.buttonInner}>
+                <Ionicons name="card" size={20} color={colors.text.inverse} style={{ marginRight: spacing.sm }} />
+                <Text style={styles.primaryButtonText}>
+                  {holdLoading ? 'Processing...' : `Hold \u00A3${depositAmount.toLocaleString()} Deposit`}
+                </Text>
+              </View>
             </TouchableOpacity>
 
-            <Text style={styles.paymentSecure}>
-              Your payment is secure. The hold will be released if the job is
-              cancelled.
-            </Text>
+            <View style={styles.secureRow}>
+              <Ionicons name="lock-closed-outline" size={14} color={colors.text.tertiary} style={{ marginRight: spacing.xs }} />
+              <Text style={styles.paymentSecure}>
+                Secure payment. The hold will be released if the job is cancelled.
+              </Text>
+            </View>
           </View>
         )}
 
-        <View style={{ height: 40 }} />
+        <View style={{ height: spacing.xxxl }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -351,92 +379,130 @@ export default function QuoteReviewScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.primary,
+    backgroundColor: colors.bg.screen,
   },
-  headerRow: {
+
+  // ─── Header ─────────────────────────────────────────────
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
+    justifyContent: 'space-between',
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.light,
   },
   backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.sm,
+    backgroundColor: colors.bg.input,
+    alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 2,
   },
-  pageTitle: {
-    fontSize: 17,
-    fontWeight: '400',
-    color: colors.accent,
+  headerTitle: {
+    ...typography.label,
+    color: colors.text.primary,
   },
+
+  // ─── Scroll ─────────────────────────────────────────────
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 20,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.xl,
   },
-  quoteHeader: {
+
+  // ─── Meta Row ───────────────────────────────────────────
+  metaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   urgencyBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radii.pill,
   },
   urgencyText: {
-    fontSize: 13,
-    fontWeight: '700',
+    ...typography.captionBold,
   },
   timestamp: {
-    fontSize: 13,
+    ...typography.caption,
     color: colors.text.tertiary,
   },
   customerName: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.text.secondary,
-    marginBottom: 20,
+    marginBottom: spacing.xl,
   },
-  section: {
-    marginBottom: 24,
+
+  // ─── Total Card ─────────────────────────────────────────
+  totalCard: {
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.lg,
+    paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.xl,
+    alignItems: 'center',
+    marginBottom: layout.sectionGap,
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+  totalLabel: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginBottom: spacing.sm,
+  },
+  totalRange: {
+    ...typography.display,
     color: colors.text.primary,
-    marginBottom: 8,
+  },
+
+  // ─── Sections ───────────────────────────────────────────
+  section: {
+    marginBottom: layout.sectionGap,
+  },
+  sectionLabel: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginBottom: spacing.md,
   },
   sectionBody: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.text.primary,
-    lineHeight: 22,
+    lineHeight: 24,
   },
+
+  // ─── Table ──────────────────────────────────────────────
   tableHeader: {
     flexDirection: 'row',
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.separator,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.default,
   },
   tableHeaderText: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...typography.labelSm,
     color: colors.text.secondary,
   },
   tableRow: {
     flexDirection: 'row',
-    paddingVertical: 10,
+    paddingVertical: spacing.lg,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border.light,
+    alignItems: 'flex-start',
   },
   tableCell: {
-    fontSize: 15,
+    ...typography.bodySm,
     color: colors.text.primary,
+  },
+  tableCellMono: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
   },
   colDescription: {
     flex: 1,
-    paddingRight: 8,
+    paddingRight: spacing.sm,
   },
   colHours: {
     width: 50,
@@ -446,167 +512,178 @@ const styles = StyleSheet.create({
     width: 70,
     textAlign: 'right',
   },
-  totalCard: {
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 12,
-    padding: 20,
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  totalLabel: {
-    fontSize: 14,
-    color: colors.text.secondary,
-    marginBottom: 4,
-  },
-  totalRange: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: colors.text.primary,
-  },
+
+  // ─── Disclaimer ─────────────────────────────────────────
   disclaimer: {
-    fontSize: 13,
+    ...typography.caption,
     color: colors.text.tertiary,
     textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 32,
+    marginBottom: spacing.xxl,
+    lineHeight: 20,
   },
+
+  // ─── Divider ────────────────────────────────────────────
+  divider: {
+    height: 1,
+    backgroundColor: colors.border.light,
+    marginBottom: layout.sectionGap,
+  },
+
+  // ─── Payment Section ───────────────────────────────────
   paymentSection: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border.light,
-    paddingTop: 24,
+    alignItems: 'center',
   },
   depositHeading: {
-    fontSize: 22,
-    fontWeight: '700',
+    ...typography.h1,
     color: colors.text.primary,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   paymentNote: {
-    fontSize: 14,
+    ...typography.bodySm,
     color: colors.text.secondary,
     textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 20,
+    marginBottom: spacing.xl,
+    lineHeight: 22,
   },
-  applePayButton: {
-    backgroundColor: colors.accent,
-    paddingVertical: 16,
-    borderRadius: 12,
+  secureRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
-    marginBottom: 16,
-  },
-  applePayText: {
-    fontSize: 19,
-    fontWeight: '600',
-    color: colors.white,
+    marginTop: spacing.md,
   },
   paymentSecure: {
-    fontSize: 13,
+    ...typography.caption,
     color: colors.text.tertiary,
-    textAlign: 'center',
-    lineHeight: 18,
   },
-  // Test mode
-  testModeSection: {
-    backgroundColor: `${colors.status.warning}12`,
-    borderRadius: 16,
-    padding: 20,
+
+  // ─── Buttons ────────────────────────────────────────────
+  primaryButton: {
+    backgroundColor: colors.primary,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
     alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'stretch',
+    paddingHorizontal: spacing.xl,
+  },
+  primaryButtonText: {
+    ...typography.button,
+    color: colors.text.inverse,
+  },
+  secondaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: `${colors.status.warning}30`,
+    borderColor: colors.border.default,
+    backgroundColor: colors.white,
+    alignSelf: 'stretch',
+    paddingHorizontal: spacing.xl,
+  },
+  secondaryButtonText: {
+    ...typography.button,
+    color: colors.primary,
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+  buttonInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  // ─── Test Mode ──────────────────────────────────────────
+  testModeSection: {
+    backgroundColor: colors.statusBg.warning,
+    borderRadius: radii.md,
+    padding: spacing.xl,
+    alignItems: 'center',
   },
   testModeHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
   },
   testModeTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    ...typography.h3,
     color: colors.status.warning,
   },
   testModeDesc: {
-    fontSize: 14,
+    ...typography.bodySm,
     color: colors.text.secondary,
     textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 16,
+    marginBottom: spacing.xl,
+    lineHeight: 22,
   },
-  testModeButton: {
-    backgroundColor: colors.accent,
-    paddingVertical: 14,
-    paddingHorizontal: 32,
-    borderRadius: 12,
-  },
-  testModeButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.white,
-  },
-  // Success state
+
+  // ─── Success State ──────────────────────────────────────
   successContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 40,
+    paddingHorizontal: layout.screenPadding + spacing.lg,
   },
   successCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.status.success,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: spacing.xl,
   },
   successTitle: {
-    fontSize: 24,
-    fontWeight: '700',
+    ...typography.displaySm,
     color: colors.text.primary,
-    marginBottom: 8,
+    marginBottom: spacing.md,
   },
   successMessage: {
-    fontSize: 17,
+    ...typography.body,
     color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: 24,
-    marginBottom: 16,
+    marginBottom: spacing.xl,
   },
   successAmount: {
-    fontSize: 28,
-    fontWeight: '700',
+    ...typography.display,
     color: colors.text.primary,
-    marginBottom: 32,
+    marginBottom: spacing.xxxl,
   },
-  feedbackButton: {
-    flexDirection: 'row',
+  successActions: {
+    alignSelf: 'stretch',
+    gap: spacing.md,
+  },
+
+  // ─── Error State ────────────────────────────────────────
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: layout.screenPadding + spacing.lg,
+  },
+  errorIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.statusBg.error,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 32,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.accent,
-    marginBottom: 12,
+    marginBottom: spacing.xl,
   },
-  feedbackButtonText: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.accent,
+  errorTitle: {
+    ...typography.h2,
+    color: colors.text.primary,
+    marginBottom: spacing.sm,
   },
-  newRequestButton: {
-    backgroundColor: colors.accent,
-    paddingVertical: 14,
-    paddingHorizontal: 32,
-    borderRadius: 12,
-  },
-  newRequestButtonText: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.white,
+  errorMessage: {
+    ...typography.body,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    marginBottom: layout.sectionGap,
+    lineHeight: 24,
   },
 });

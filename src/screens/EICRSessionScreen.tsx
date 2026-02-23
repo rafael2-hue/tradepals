@@ -5,20 +5,21 @@ import {
   StyleSheet,
   TouchableOpacity,
   Pressable,
-  Animated,
   ActivityIndicator,
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
+import { VoiceBars, ShimmerText, StatusPill } from '../components/ui';
 import { useEICRSession } from '../hooks/useEICRSession';
 import { useAudioSession } from '../hooks/useAudioSession';
 import { useAuth } from '../contexts/AuthContext';
 import { DEFAULT_VOICE } from '../lib/gemini-config';
 import PCMPlayer from '../../modules/pcm-player';
-
-const NUM_BARS = 24;
 
 const SECTION_LABELS: Record<string, string> = {
   installation: 'Installation Details',
@@ -34,102 +35,6 @@ const SECTION_LABELS: Record<string, string> = {
   declaration: 'Declaration',
   overall: 'Overall Assessment',
 };
-
-// ── Voice Bars Visualizer ──────────────────────────────────────────────
-
-function VoiceBars({ color = colors.accent }: { color?: string }) {
-  const anims = useRef(
-    Array.from({ length: NUM_BARS }, () => new Animated.Value(0.2))
-  ).current;
-
-  useEffect(() => {
-    const animations = anims.map((anim) => {
-      const duration = 300 + Math.random() * 400;
-      return Animated.loop(
-        Animated.sequence([
-          Animated.timing(anim, {
-            toValue: 0.3 + Math.random() * 0.7,
-            duration,
-            useNativeDriver: false,
-          }),
-          Animated.timing(anim, {
-            toValue: 0.15 + Math.random() * 0.25,
-            duration: duration * 0.8,
-            useNativeDriver: false,
-          }),
-        ])
-      );
-    });
-    Animated.stagger(40, animations).start();
-    return () => animations.forEach((a) => a.stop());
-  }, []);
-
-  return (
-    <View style={styles.barsContainer}>
-      {anims.map((anim, i) => (
-        <Animated.View
-          key={i}
-          style={[
-            styles.bar,
-            {
-              backgroundColor: color,
-              height: anim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [3, 22],
-              }),
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
-
-// ── Shimmer Text ──────────────────────────────────────────────────────
-
-function ShimmerText({ text, style }: { text: string; style?: any }) {
-  const chars = text.split('');
-  const anims = useRef(chars.map(() => new Animated.Value(0))).current;
-
-  useEffect(() => {
-    const loop = () => {
-      anims.forEach((a) => a.setValue(0));
-      const stagger = Animated.stagger(
-        60,
-        anims.map((anim) =>
-          Animated.sequence([
-            Animated.timing(anim, { toValue: 1, duration: 300, useNativeDriver: false }),
-            Animated.timing(anim, { toValue: 0, duration: 400, useNativeDriver: false }),
-          ])
-        )
-      );
-      stagger.start(() => setTimeout(loop, 200));
-    };
-    loop();
-    return () => anims.forEach((a) => a.stopAnimation());
-  }, []);
-
-  return (
-    <View style={{ flexDirection: 'row' }}>
-      {chars.map((char, i) => (
-        <Animated.Text
-          key={i}
-          style={[
-            style,
-            {
-              color: anims[i].interpolate({
-                inputRange: [0, 1],
-                outputRange: ['#999999', '#FFFFFF'],
-              }),
-            },
-          ]}
-        >
-          {char}
-        </Animated.Text>
-      ))}
-    </View>
-  );
-}
 
 // ── Section Progress Indicator ────────────────────────────────────────
 
@@ -155,8 +60,8 @@ function SectionProgress({
                 styles.progressSegment,
                 isCompleted && styles.progressSegmentCompleted,
                 isCurrent && !isCompleted && styles.progressSegmentCurrent,
-                i === 0 && { borderTopLeftRadius: 4, borderBottomLeftRadius: 4 },
-                i === sectionOrder.length - 1 && { borderTopRightRadius: 4, borderBottomRightRadius: 4 },
+                i === 0 && { borderTopLeftRadius: radii.xs, borderBottomLeftRadius: radii.xs },
+                i === sectionOrder.length - 1 && { borderTopRightRadius: radii.xs, borderBottomRightRadius: radii.xs },
               ]}
             />
           );
@@ -224,9 +129,9 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
             backgroundColor: colors.white,
             borderTopColor: colors.border.light,
             borderTopWidth: StyleSheet.hairlineWidth,
-            height: 84,
+            height: layout.tabBarHeight,
             paddingBottom: 28,
-            paddingTop: 8,
+            paddingTop: spacing.sm,
           },
         });
       };
@@ -332,7 +237,7 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
   if (!permissionsReady) {
     return (
       <View style={styles.centeredContainer}>
-        <ActivityIndicator size="large" color={colors.accent} />
+        <ActivityIndicator size="large" color={colors.session.accent} />
         <Text style={styles.infoText}>Requesting permissions...</Text>
       </View>
     );
@@ -360,7 +265,7 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
   }
 
   // ── Status ──
-  let statusDotColor = '#999';
+  let statusDotColor = colors.session.textSecondary;
   let statusLabel = 'Offline';
   let isThinking = false;
 
@@ -371,11 +276,11 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
     statusDotColor = '#EF5350';
     statusLabel = 'Disconnected';
   } else if (aiThinking) {
-    statusDotColor = '#999';
+    statusDotColor = colors.session.textSecondary;
     statusLabel = 'Thinking';
     isThinking = true;
   } else if (holdListening) {
-    statusDotColor = colors.accent;
+    statusDotColor = colors.session.accent;
     statusLabel = 'Hold — Listening';
   } else if (aiSpeaking || audioPlaying) {
     statusDotColor = '#66BB6A';
@@ -411,7 +316,7 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
 
       {/* Current section indicator */}
       <View style={styles.sectionIndicator}>
-        <Ionicons name="document-text" size={32} color={colors.accent} />
+        <Ionicons name="document-text" size={32} color={colors.session.accent} />
         <Text style={styles.sectionTitle}>
           {SECTION_LABELS[currentSection] || 'EICR'}
         </Text>
@@ -432,7 +337,7 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
       {/* Voice bars */}
       {(aiSpeaking || audioPlaying) && (
         <View style={styles.voiceContainer}>
-          <VoiceBars color={colors.accent} />
+          <VoiceBars color={colors.session.accent} />
         </View>
       )}
 
@@ -445,7 +350,7 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
           <Ionicons
             name={muted ? 'mic-off' : 'mic'}
             size={26}
-            color={colors.white}
+            color={colors.session.text}
           />
           <Text style={styles.controlLabel}>
             {muted ? 'Unmute' : 'Mute'}
@@ -453,7 +358,7 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.endButton} onPress={handleEnd}>
-          <Ionicons name="checkmark" size={28} color={colors.white} />
+          <Ionicons name="checkmark" size={28} color={colors.session.text} />
           <Text style={styles.controlLabel}>Done</Text>
         </TouchableOpacity>
       </View>
@@ -464,141 +369,140 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#1A1A2E',
+    backgroundColor: colors.session.bg,
   },
   centeredContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#1A1A2E',
+    backgroundColor: colors.session.bg,
     padding: 40,
   },
   infoText: {
-    color: colors.white,
-    fontSize: 17,
-    marginTop: 16,
+    color: colors.session.text,
+    ...typography.label,
+    marginTop: spacing.lg,
     textAlign: 'center',
     lineHeight: 24,
   },
   actionButton: {
-    marginTop: 20,
-    backgroundColor: colors.accent,
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 14,
+    marginTop: spacing.xl,
+    backgroundColor: colors.session.accent,
+    paddingHorizontal: spacing.xxxl,
+    height: layout.buttonHeight,
+    justifyContent: 'center',
+    borderRadius: radii.md,
     minWidth: 200,
     alignItems: 'center',
   },
   actionButtonText: {
-    color: colors.white,
-    fontSize: 17,
-    fontWeight: '600',
+    color: colors.session.text,
+    ...typography.button,
   },
   secondaryButton: {
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: colors.session.border,
   },
   secondaryButtonText: {
-    color: 'rgba(255,255,255,0.7)',
+    color: colors.session.textSecondary,
   },
 
   // Header
   header: {
     paddingTop: 60,
-    paddingHorizontal: 20,
+    paddingHorizontal: layout.screenPadding,
     alignItems: 'center',
   },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.pill,
+    backgroundColor: colors.session.surface,
   },
   statusDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    marginRight: 8,
+    marginRight: spacing.sm,
   },
   statusLabel: {
-    color: colors.white,
-    fontSize: 14,
+    color: colors.session.text,
+    ...typography.bodySm,
     fontWeight: '600',
   },
 
   // Progress
   progressContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.xl,
   },
   progressBar: {
     flexDirection: 'row',
     height: 6,
     gap: 2,
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   progressSegment: {
     flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: colors.session.border,
     borderRadius: 1,
   },
   progressSegmentCompleted: {
     backgroundColor: colors.status.success,
   },
   progressSegmentCurrent: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.session.accent,
   },
   progressLabel: {
-    color: colors.white,
-    fontSize: 15,
+    color: colors.session.text,
+    ...typography.bodySm,
     fontWeight: '600',
   },
   progressCount: {
-    color: 'rgba(255,255,255,0.5)',
-    fontSize: 13,
+    color: colors.session.textSecondary,
+    ...typography.caption,
     marginTop: 2,
   },
 
   // Section indicator
   sectionIndicator: {
     alignItems: 'center',
-    paddingTop: 28,
-    gap: 8,
+    paddingTop: spacing.xxxl,
+    gap: spacing.sm,
   },
   sectionTitle: {
-    color: colors.white,
-    fontSize: 22,
-    fontWeight: '700',
+    color: colors.session.text,
+    ...typography.h1,
   },
 
   // Data panel
   dataPanel: {
     flex: 1,
-    marginHorizontal: 20,
-    marginTop: 20,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 12,
-    padding: 12,
+    marginHorizontal: layout.screenPadding,
+    marginTop: spacing.xl,
+    backgroundColor: colors.session.surface,
+    borderRadius: radii.md,
+    padding: spacing.md,
     maxHeight: 180,
   },
   dataRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 6,
+    paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.08)',
+    borderBottomColor: colors.session.border,
   },
   dataLabel: {
-    color: 'rgba(255,255,255,0.5)',
-    fontSize: 13,
+    color: colors.session.textSecondary,
+    ...typography.caption,
     fontWeight: '500',
   },
   dataValue: {
-    color: colors.white,
-    fontSize: 13,
+    color: colors.session.text,
+    ...typography.caption,
     fontWeight: '600',
     maxWidth: '60%',
     textAlign: 'right',
@@ -606,13 +510,13 @@ const styles = StyleSheet.create({
 
   // Subtitle
   subtitleContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.lg,
     alignItems: 'center',
   },
   subtitleText: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 15,
+    color: colors.session.textSecondary,
+    ...typography.bodySm,
     textAlign: 'center',
     lineHeight: 22,
   },
@@ -620,21 +524,7 @@ const styles = StyleSheet.create({
   // Voice bars
   voiceContainer: {
     alignItems: 'center',
-    paddingTop: 16,
-  },
-  barsContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 40,
-    gap: 3,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 24,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  bar: {
-    width: 3,
-    borderRadius: 2,
+    paddingTop: spacing.lg,
   },
 
   // Controls
@@ -646,13 +536,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 32,
+    gap: spacing.xxxl,
   },
   controlButton: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: colors.session.surface,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -660,7 +550,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EF5350',
   },
   controlLabel: {
-    color: colors.white,
+    color: colors.session.text,
     fontSize: 10,
     marginTop: 2,
     fontWeight: '500',

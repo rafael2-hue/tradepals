@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Pressable,
-  Animated,
   ActivityIndicator,
   DimensionValue,
   Modal,
@@ -15,6 +14,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Audio } from 'expo-av';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
+import { VoiceBars, ShimmerText, StatusPill } from '../components/ui';
 import { useGeminiLive } from '../hooks/useGeminiLive';
 import { useCameraFrames } from '../hooks/useCameraFrames';
 import { useAudioSession } from '../hooks/useAudioSession';
@@ -27,8 +30,6 @@ import PCMPlayer from '../../modules/pcm-player';
 // quality + base64 natively. VisionCamera's takePhoto produces full-res images
 // (~3.7MB) with no compression option, and takeSnapshot is unreliable.
 
-const NUM_BARS = 24;
-
 const regionPositions: Record<string, { top?: DimensionValue; bottom?: DimensionValue; left?: DimensionValue; right?: DimensionValue }> = {
   'centre':       { top: '25%', left: '15%' },
   'top':          { top: '5%',  left: '15%' },
@@ -40,180 +41,6 @@ const regionPositions: Record<string, { top?: DimensionValue; bottom?: Dimension
   'bottom-left':  { top: '55%', left: '2%' },
   'bottom-right': { top: '55%', left: '45%' },
 };
-
-// ── Voice Bars Visualizer ──────────────────────────────────────────────
-
-function VoiceBars({ color = colors.accent }: { color?: string }) {
-  const anims = useRef(
-    Array.from({ length: NUM_BARS }, () => new Animated.Value(0.2))
-  ).current;
-
-  useEffect(() => {
-    const animations = anims.map((anim) => {
-      const duration = 300 + Math.random() * 400;
-      return Animated.loop(
-        Animated.sequence([
-          Animated.timing(anim, {
-            toValue: 0.3 + Math.random() * 0.7,
-            duration,
-            useNativeDriver: false,
-          }),
-          Animated.timing(anim, {
-            toValue: 0.15 + Math.random() * 0.25,
-            duration: duration * 0.8,
-            useNativeDriver: false,
-          }),
-        ])
-      );
-    });
-    Animated.stagger(40, animations).start();
-    return () => animations.forEach((a) => a.stop());
-  }, []);
-
-  return (
-    <View style={styles.barsContainer}>
-      {anims.map((anim, i) => (
-        <Animated.View
-          key={i}
-          style={[
-            styles.bar,
-            {
-              backgroundColor: color,
-              height: anim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [3, 22],
-              }),
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
-
-// ── Shimmer Text (for "Thinking" state) ──────────────────────────────
-
-function ShimmerText({ text, style }: { text: string; style?: any }) {
-  const chars = text.split('');
-  const anims = useRef(chars.map(() => new Animated.Value(0))).current;
-
-  useEffect(() => {
-    const loop = () => {
-      // Reset all to 0
-      anims.forEach((a) => a.setValue(0));
-      // Stagger: each character lights up in sequence
-      const stagger = Animated.stagger(
-        60,
-        anims.map((anim) =>
-          Animated.sequence([
-            Animated.timing(anim, {
-              toValue: 1,
-              duration: 300,
-              useNativeDriver: false,
-            }),
-            Animated.timing(anim, {
-              toValue: 0,
-              duration: 400,
-              useNativeDriver: false,
-            }),
-          ])
-        )
-      );
-      stagger.start(() => {
-        // Brief pause then repeat
-        setTimeout(loop, 200);
-      });
-    };
-    loop();
-    return () => anims.forEach((a) => a.stopAnimation());
-  }, []);
-
-  return (
-    <View style={{ flexDirection: 'row' }}>
-      {chars.map((char, i) => (
-        <Animated.Text
-          key={i}
-          style={[
-            style,
-            {
-              color: anims[i].interpolate({
-                inputRange: [0, 1],
-                outputRange: ['#999999', '#FFFFFF'],
-              }),
-            },
-          ]}
-        >
-          {char}
-        </Animated.Text>
-      ))}
-    </View>
-  );
-}
-
-// ── Status Pill ────────────────────────────────────────────────────────
-
-function StatusPill({
-  connected,
-  connecting,
-  aiSpeaking,
-  audioPlaying,
-  holdListening,
-  aiThinking,
-  muted,
-}: {
-  connected: boolean;
-  connecting: boolean;
-  aiSpeaking: boolean;
-  audioPlaying: boolean;
-  holdListening: boolean;
-  aiThinking: boolean;
-  muted: boolean;
-}) {
-  let dotColor = '#999';
-  let label = 'Offline';
-  let bgColor = 'rgba(0,0,0,0.6)';
-  let isThinking = false;
-
-  if (connecting) {
-    dotColor = '#FFB300';
-    label = 'Connecting...';
-  } else if (!connected) {
-    dotColor = '#EF5350';
-    label = 'Disconnected';
-  } else if (aiThinking) {
-    dotColor = '#999';
-    label = 'Thinking';
-    isThinking = true;
-    bgColor = 'rgba(0,0,0,0.7)';
-  } else if (holdListening) {
-    dotColor = colors.accent;
-    label = 'Hold — Listening';
-    bgColor = 'rgba(0,0,0,0.7)';
-  } else if (aiSpeaking || audioPlaying) {
-    dotColor = '#66BB6A';
-    label = 'AI Speaking';
-    bgColor = 'rgba(0,0,0,0.7)';
-  } else if (muted) {
-    dotColor = '#EF5350';
-    label = 'Muted';
-  } else {
-    dotColor = '#66BB6A';
-    label = 'Listening';
-  }
-
-  return (
-    <View style={styles.statusBar}>
-      <View style={[styles.statusPill, { backgroundColor: bgColor }]}>
-        <View style={[styles.statusDot, { backgroundColor: dotColor }]} />
-        {isThinking ? (
-          <ShimmerText text={label} style={styles.statusLabel} />
-        ) : (
-          <Text style={styles.statusLabel}>{label}</Text>
-        )}
-      </View>
-    </View>
-  );
-}
 
 // ── Equipment Highlight ────────────────────────────────────────────────
 
@@ -255,10 +82,10 @@ function HighlightOverlay({
       </View>
       <View style={styles.detectionActions}>
         <TouchableOpacity style={styles.confirmBtn} onPress={onConfirm}>
-          <Ionicons name="checkmark" size={22} color="#fff" />
+          <Ionicons name="checkmark" size={22} color={colors.session.text} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.dismissBtn} onPress={onDismiss}>
-          <Ionicons name="close" size={22} color="#fff" />
+          <Ionicons name="close" size={22} color={colors.session.text} />
         </TouchableOpacity>
       </View>
     </View>
@@ -291,69 +118,84 @@ function SettingsModal({
           {/* Header */}
           <View style={modalStyles.header}>
             <TouchableOpacity onPress={onClose} style={modalStyles.closeBtn}>
-              <Ionicons name="close" size={24} color={colors.text.secondary} />
+              <Ionicons name="close" size={22} color={colors.text.primary} />
             </TouchableOpacity>
-            <Text style={modalStyles.title}>Session settings</Text>
-            <View style={{ width: 36 }} />
+            <Text style={modalStyles.title}>Settings</Text>
+            <View style={{ width: 40 }} />
           </View>
-          <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
 
-          {/* Voice */}
-          <Text style={modalStyles.sectionLabel}>AI Voice</Text>
-          {AVAILABLE_VOICES.map((voice) => (
+          <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+            {/* Voice */}
+            <Text style={modalStyles.sectionLabel}>AI VOICE</Text>
+            {AVAILABLE_VOICES.map((voice) => {
+              const selected = voiceName === voice.id;
+              return (
+                <TouchableOpacity
+                  key={voice.id}
+                  style={[
+                    modalStyles.optionRow,
+                    selected && modalStyles.optionRowSelected,
+                  ]}
+                  onPress={() => onChangeVoice(voice.id)}
+                  activeOpacity={0.7}
+                >
+                  <View style={modalStyles.optionText}>
+                    <Text style={[modalStyles.optionTitle, selected && modalStyles.optionTitleSelected]}>
+                      {voice.label}
+                    </Text>
+                    <Text style={modalStyles.optionDesc}>{voice.desc}</Text>
+                  </View>
+                  {selected && (
+                    <View style={modalStyles.checkCircle}>
+                      <Ionicons name="checkmark" size={14} color={colors.text.inverse} />
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+
+            {/* Activation */}
+            <Text style={[modalStyles.sectionLabel, { marginTop: spacing.xxl }]}>ACTIVATION</Text>
             <TouchableOpacity
-              key={voice.id}
               style={[
                 modalStyles.optionRow,
-                voiceName === voice.id && modalStyles.optionRowSelected,
+                activationMode === 'hands_free' && modalStyles.optionRowSelected,
               ]}
-              onPress={() => onChangeVoice(voice.id)}
+              onPress={() => onChangeActivation('hands_free')}
               activeOpacity={0.7}
             >
               <View style={modalStyles.optionText}>
-                <Text style={modalStyles.optionTitle}>{voice.label}</Text>
-                <Text style={modalStyles.optionDesc}>{voice.desc}</Text>
+                <Text style={[modalStyles.optionTitle, activationMode === 'hands_free' && modalStyles.optionTitleSelected]}>
+                  Hands free
+                </Text>
+                <Text style={modalStyles.optionDesc}>Best for quiet environments</Text>
               </View>
-              {voiceName === voice.id && (
-                <Ionicons name="checkmark" size={22} color={colors.accent} />
+              {activationMode === 'hands_free' && (
+                <View style={modalStyles.checkCircle}>
+                  <Ionicons name="checkmark" size={14} color={colors.text.inverse} />
+                </View>
               )}
             </TouchableOpacity>
-          ))}
-
-          {/* Activation */}
-          <Text style={[modalStyles.sectionLabel, { marginTop: 20 }]}>Activation</Text>
-          <TouchableOpacity
-            style={[
-              modalStyles.optionRow,
-              activationMode === 'hands_free' && modalStyles.optionRowSelected,
-            ]}
-            onPress={() => onChangeActivation('hands_free')}
-            activeOpacity={0.7}
-          >
-            <View style={modalStyles.optionText}>
-              <Text style={modalStyles.optionTitle}>Hands free</Text>
-              <Text style={modalStyles.optionDesc}>Best for quiet environments</Text>
-            </View>
-            {activationMode === 'hands_free' && (
-              <Ionicons name="checkmark" size={22} color={colors.accent} />
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              modalStyles.optionRow,
-              activationMode === 'push_to_talk' && modalStyles.optionRowSelected,
-            ]}
-            onPress={() => onChangeActivation('push_to_talk')}
-            activeOpacity={0.7}
-          >
-            <View style={modalStyles.optionText}>
-              <Text style={modalStyles.optionTitle}>Push to talk</Text>
-              <Text style={modalStyles.optionDesc}>Hold to speak, release to send</Text>
-            </View>
-            {activationMode === 'push_to_talk' && (
-              <Ionicons name="checkmark" size={22} color={colors.accent} />
-            )}
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                modalStyles.optionRow,
+                activationMode === 'push_to_talk' && modalStyles.optionRowSelected,
+              ]}
+              onPress={() => onChangeActivation('push_to_talk')}
+              activeOpacity={0.7}
+            >
+              <View style={modalStyles.optionText}>
+                <Text style={[modalStyles.optionTitle, activationMode === 'push_to_talk' && modalStyles.optionTitleSelected]}>
+                  Push to talk
+                </Text>
+                <Text style={modalStyles.optionDesc}>Hold to speak, release to send</Text>
+              </View>
+              {activationMode === 'push_to_talk' && (
+                <View style={modalStyles.checkCircle}>
+                  <Ionicons name="checkmark" size={14} color={colors.text.inverse} />
+                </View>
+              )}
+            </TouchableOpacity>
           </ScrollView>
         </View>
       </View>
@@ -508,7 +350,7 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
   if (!permissionsReady) {
     return (
       <View style={styles.centeredContainer}>
-        <ActivityIndicator size="large" color={colors.accent} />
+        <ActivityIndicator size="large" color={colors.session.accent} />
         <Text style={styles.infoText}>Requesting permissions...</Text>
       </View>
     );
@@ -518,13 +360,16 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
   if (!cameraPermission?.granted) {
     return (
       <View style={styles.centeredContainer}>
-        <Ionicons name="camera-outline" size={48} color={colors.white} />
-        <Text style={styles.infoText}>Camera access is required for the AI assistant</Text>
+        <View style={styles.permissionIconCircle}>
+          <Ionicons name="camera-outline" size={32} color={colors.session.text} />
+        </View>
+        <Text style={styles.infoTitle}>Camera Access Required</Text>
+        <Text style={styles.infoText}>The AI assistant needs your camera to inspect electrical work.</Text>
         <TouchableOpacity style={styles.actionButton} onPress={requestCameraPermission}>
           <Text style={styles.actionButtonText}>Grant Camera Access</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.actionButton, styles.secondaryButton]} onPress={() => navigation.goBack()}>
-          <Text style={[styles.actionButtonText, styles.secondaryButtonText]}>Go Back</Text>
+        <TouchableOpacity style={styles.secondaryButton} onPress={() => navigation.goBack()}>
+          <Text style={styles.secondaryButtonText}>Go Back</Text>
         </TouchableOpacity>
       </View>
     );
@@ -534,13 +379,16 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
   if (error && !connected) {
     return (
       <View style={styles.centeredContainer}>
-        <Ionicons name="warning-outline" size={48} color="#EF5350" />
+        <View style={styles.errorIconCircle}>
+          <Ionicons name="warning-outline" size={32} color="#EF5350" />
+        </View>
+        <Text style={styles.infoTitle}>Connection Error</Text>
         <Text style={styles.infoText}>{error}</Text>
         <TouchableOpacity style={styles.actionButton} onPress={() => connect(geminiTraining, learningData ?? undefined)}>
           <Text style={styles.actionButtonText}>Retry Connection</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.actionButton, styles.secondaryButton]} onPress={() => navigation.goBack()}>
-          <Text style={[styles.actionButtonText, styles.secondaryButtonText]}>Go Back</Text>
+        <TouchableOpacity style={styles.secondaryButton} onPress={() => navigation.goBack()}>
+          <Text style={styles.secondaryButtonText}>Go Back</Text>
         </TouchableOpacity>
       </View>
     );
@@ -554,6 +402,9 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
         style={StyleSheet.absoluteFill}
         facing="back"
       />
+
+      {/* Subtle vignette overlay for UI contrast */}
+      <View style={styles.vignette} pointerEvents="none" />
 
       {/* Equipment highlights */}
       {highlights.map((hl) => (
@@ -579,8 +430,8 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
       {/* Test mode banner */}
       {testMode && (
         <View style={styles.testBanner}>
-          <Ionicons name="flask-outline" size={14} color={colors.white} />
-          <Text style={styles.testBannerText}>TEST MODE — This session won't be saved</Text>
+          <Ionicons name="flask-outline" size={14} color={colors.session.bg} />
+          <Text style={styles.testBannerText}>TEST MODE</Text>
         </View>
       )}
 
@@ -589,13 +440,13 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
         style={styles.settingsButton}
         onPress={() => setShowSettings(true)}
       >
-        <Ionicons name="settings-outline" size={22} color={colors.white} />
+        <Ionicons name="settings-outline" size={22} color={colors.session.text} />
       </TouchableOpacity>
 
-      {/* Voice visualizer — shown while AI audio is playing */}
+      {/* Voice visualizer -- shown while AI audio is playing */}
       {(aiSpeaking || audioPlaying) && (
         <View style={styles.voiceContainer}>
-          <VoiceBars color={colors.white} />
+          <VoiceBars color={colors.session.text} />
         </View>
       )}
 
@@ -603,7 +454,7 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
       {holdListening && (
         <View style={styles.holdIndicator}>
           <View style={styles.holdPill}>
-            <Ionicons name="ear-outline" size={18} color={colors.white} />
+            <Ionicons name="ear-outline" size={18} color={colors.session.text} />
             <Text style={styles.holdLabel}>Listening... release when done</Text>
           </View>
         </View>
@@ -617,8 +468,8 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
         >
           <Ionicons
             name={muted ? 'mic-off' : 'mic'}
-            size={26}
-            color={colors.white}
+            size={24}
+            color={colors.session.text}
           />
           <Text style={[styles.controlLabel, muted && styles.controlLabelMuted]}>
             {muted ? 'Unmute' : 'Mute'}
@@ -636,8 +487,8 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
           >
             <Ionicons
               name="hand-left"
-              size={26}
-              color={colors.white}
+              size={24}
+              color={colors.session.text}
             />
             <Text style={[styles.controlLabel, holdListening && styles.controlLabelMuted]}>
               Hold
@@ -646,7 +497,7 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
         )}
 
         <TouchableOpacity style={styles.endButton} onPress={handleEnd}>
-          <Ionicons name="close" size={28} color={colors.white} />
+          <Ionicons name="close" size={26} color={colors.session.text} />
         </TouchableOpacity>
       </View>
 
@@ -666,95 +517,86 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.black,
+    backgroundColor: colors.session.bg,
   },
   centeredContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.black,
-    padding: 40,
+    backgroundColor: colors.session.bg,
+    paddingHorizontal: spacing.xxxl,
+  },
+  vignette: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    // Subtle darkening around edges for UI legibility
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.3,
+    shadowRadius: 80,
+  },
+
+  // ── Permission / error states ──
+  permissionIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.session.surface,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+  },
+  errorIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: 'rgba(239, 83, 80, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+  },
+  infoTitle: {
+    ...typography.h1,
+    color: colors.session.text,
+    textAlign: 'center',
+    marginBottom: spacing.sm,
   },
   infoText: {
-    color: colors.white,
-    fontSize: 17,
-    marginTop: 16,
+    color: colors.session.textSecondary,
+    ...typography.body,
     textAlign: 'center',
     lineHeight: 24,
   },
   actionButton: {
-    marginTop: 20,
-    backgroundColor: colors.accent,
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 14,
-    minWidth: 200,
+    marginTop: spacing.xxl,
+    backgroundColor: colors.session.accent,
+    paddingHorizontal: spacing.xxxl,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
+    minWidth: 220,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   actionButtonText: {
-    color: colors.white,
-    fontSize: 17,
-    fontWeight: '600',
+    color: colors.session.bg,
+    ...typography.button,
   },
   secondaryButton: {
+    marginTop: spacing.md,
     backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderWidth: 1.5,
+    borderColor: colors.session.border,
+    paddingHorizontal: spacing.xxxl,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
+    minWidth: 220,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   secondaryButtonText: {
-    color: 'rgba(255,255,255,0.7)',
-  },
-
-  // ── Status pill ──
-  statusBar: {
-    position: 'absolute',
-    top: 60,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  statusDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: 8,
-  },
-  statusLabel: {
-    color: colors.white,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-
-  // ── Voice bars ──
-  voiceContainer: {
-    position: 'absolute',
-    bottom: 190,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  barsContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 40,
-    gap: 3,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    paddingHorizontal: 24,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  bar: {
-    width: 3,
-    borderRadius: 2,
+    color: colors.session.textSecondary,
+    ...typography.button,
   },
 
   // ── Detection boxes ──
@@ -763,7 +605,7 @@ const styles = StyleSheet.create({
     width: '50%',
     height: '30%',
     borderWidth: 2,
-    borderRadius: 8,
+    borderRadius: radii.md,
     backgroundColor: 'rgba(128, 128, 128, 0.1)',
   },
   detectionLabel: {
@@ -771,34 +613,33 @@ const styles = StyleSheet.create({
     bottom: -1,
     left: -1,
     right: -1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderBottomLeftRadius: 7,
-    borderBottomRightRadius: 7,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomLeftRadius: radii.md - 2,
+    borderBottomRightRadius: radii.md - 2,
   },
   detectionLabelText: {
     color: 'rgba(255, 255, 255, 0.95)',
-    fontSize: 14,
-    fontWeight: '600',
+    ...typography.buttonSm,
   },
   detectionDescription: {
-    color: 'rgba(255, 255, 255, 0.55)',
-    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.5)',
+    ...typography.tiny,
     marginTop: 2,
   },
   detectionConfirmedText: {
     color: 'rgba(80, 200, 120, 0.95)',
-    fontSize: 11,
-    fontWeight: '600',
+    ...typography.tiny,
+    fontFamily: 'Mulish_600SemiBold',
     marginTop: 2,
   },
   detectionActions: {
     position: 'absolute',
-    top: 8,
-    right: 8,
+    top: spacing.sm,
+    right: spacing.sm,
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
   },
   confirmBtn: {
     width: 36,
@@ -820,48 +661,51 @@ const styles = StyleSheet.create({
   // ── Controls ──
   controlBar: {
     position: 'absolute',
-    bottom: 40,
+    bottom: 48,
     left: 0,
     right: 0,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 32,
+    gap: spacing.xxl,
     zIndex: 10,
   },
   controlButton: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   controlButtonMuted: {
     backgroundColor: '#EF5350',
+    borderColor: '#EF5350',
   },
   controlLabel: {
-    color: colors.white,
-    fontSize: 10,
+    color: colors.session.text,
+    ...typography.tiny,
     marginTop: 2,
-    fontWeight: '500',
+    fontFamily: 'Mulish_500Medium',
   },
   controlLabelMuted: {
-    color: colors.white,
+    color: colors.session.text,
   },
   holdButton: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.25)',
   },
   holdButtonActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
+    backgroundColor: colors.session.accent,
+    borderColor: colors.session.accent,
   },
   holdIndicator: {
     position: 'absolute',
@@ -874,16 +718,17 @@ const styles = StyleSheet.create({
   holdPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 20,
-    gap: 8,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.md,
+    borderRadius: radii.pill,
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   holdLabel: {
-    color: colors.white,
-    fontSize: 14,
-    fontWeight: '600',
+    color: colors.session.text,
+    ...typography.buttonSm,
   },
   endButton: {
     width: 64,
@@ -896,14 +741,16 @@ const styles = StyleSheet.create({
   settingsButton: {
     position: 'absolute',
     top: 62,
-    right: 20,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    right: layout.screenPadding,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.12)',
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   testBanner: {
     position: 'absolute',
@@ -911,18 +758,26 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255, 149, 0, 0.85)',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
+    gap: spacing.xs,
+    backgroundColor: colors.session.accent,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radii.pill,
     zIndex: 12,
   },
   testBannerText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.white,
-    letterSpacing: 0.3,
+    ...typography.overline,
+    fontSize: 11,
+    color: colors.session.bg,
+    letterSpacing: 1,
+  },
+  voiceContainer: {
+    position: 'absolute',
+    bottom: 190,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 10,
   },
 });
 
@@ -930,72 +785,80 @@ const modalStyles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
   sheet: {
-    backgroundColor: colors.white,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingBottom: 40,
-    paddingHorizontal: 20,
+    backgroundColor: colors.bg.card,
+    borderTopLeftRadius: radii.lg + 4,
+    borderTopRightRadius: radii.lg + 4,
+    paddingBottom: 44,
+    paddingHorizontal: layout.screenPadding,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.lg,
+    borderBottomWidth: 1,
     borderBottomColor: colors.border.light,
-    marginBottom: 8,
+    marginBottom: spacing.lg,
   },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.bg.grouped,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.bg.input,
     justifyContent: 'center',
     alignItems: 'center',
   },
   title: {
+    ...typography.h2,
     color: colors.text.primary,
-    fontSize: 17,
-    fontWeight: '600',
   },
   sectionLabel: {
-    color: colors.text.secondary,
-    fontSize: 13,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 12,
-    marginBottom: 10,
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginTop: spacing.lg,
+    marginBottom: spacing.md,
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.bg.grouped,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 12,
-    marginBottom: 6,
+    backgroundColor: colors.bg.input,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    borderRadius: radii.md,
+    marginBottom: spacing.sm,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
   optionRowSelected: {
-    backgroundColor: 'rgba(0,122,255,0.08)',
-    borderWidth: 1.5,
-    borderColor: colors.accent,
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primary,
   },
   optionText: {
     flex: 1,
   },
   optionTitle: {
+    ...typography.label,
     color: colors.text.primary,
-    fontSize: 16,
-    fontWeight: '500',
+  },
+  optionTitleSelected: {
+    color: colors.primary,
   },
   optionDesc: {
+    ...typography.caption,
     color: colors.text.secondary,
-    fontSize: 13,
     marginTop: 2,
+  },
+  checkCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

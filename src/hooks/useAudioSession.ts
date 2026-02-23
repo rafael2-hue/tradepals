@@ -182,16 +182,16 @@ export function useAudioSession(
                   bitRate: 128000,
                 },
                 ios: {
-                  extension: '.wav',
-                  outputFormat: 'linearPCM' as any,
-                  audioQuality: 0x7f,
+                  extension: '.caf',
+                  outputFormat: 'lpcm',
+                  audioQuality: 0x20,
                   sampleRate: 16000,
                   numberOfChannels: 1,
                   bitRate: 128000,
                   linearPCMBitDepth: 16,
                   linearPCMIsBigEndian: false,
                   linearPCMIsFloat: false,
-                },
+                } as any,
                 web: { mimeType: 'audio/wav', bitsPerSecond: 128000 },
               });
               expoRecordingRef.current = recording;
@@ -222,6 +222,8 @@ export function useAudioSession(
               }
             } catch (e: any) {
               console.log('[Audio] Expo recording chunk error:', e?.message || e);
+              // Backoff on error to prevent log spam
+              await new Promise(res => setTimeout(res, 2000));
             }
           };
 

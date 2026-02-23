@@ -1,0 +1,143 @@
+import React from 'react';
+import {
+  TouchableOpacity,
+  Text,
+  ActivityIndicator,
+  StyleSheet,
+  ViewStyle,
+  TextStyle,
+  View,
+} from 'react-native';
+import { colors } from '../../constants/colors';
+import { typography } from '../../constants/typography';
+import { radii } from '../../constants/radii';
+import { layout } from '../../constants/spacing';
+
+type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+type ButtonSize = 'sm' | 'md' | 'lg';
+
+interface ButtonProps {
+  title: string;
+  onPress: () => void;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  disabled?: boolean;
+  loading?: boolean;
+  iconLeft?: React.ReactNode;
+  iconRight?: React.ReactNode;
+  style?: ViewStyle;
+  textStyle?: TextStyle;
+  fullWidth?: boolean;
+}
+
+const sizeStyles: Record<ButtonSize, { height: number; paddingHorizontal: number; text: TextStyle }> = {
+  sm: { height: 36, paddingHorizontal: 14, text: typography.buttonSm },
+  md: { height: 44, paddingHorizontal: 20, text: typography.button },
+  lg: { height: layout.buttonHeight, paddingHorizontal: 24, text: typography.button },
+};
+
+function getVariantStyles(variant: ButtonVariant, disabled: boolean) {
+  const opacity = disabled ? 0.3 : 1;
+
+  switch (variant) {
+    case 'primary':
+      return {
+        container: { backgroundColor: colors.primary, opacity } as ViewStyle,
+        text: { color: colors.white } as TextStyle,
+        spinner: colors.white,
+      };
+    case 'secondary':
+      return {
+        container: { backgroundColor: colors.primaryLight, opacity } as ViewStyle,
+        text: { color: colors.primary } as TextStyle,
+        spinner: colors.primary,
+      };
+    case 'outline':
+      return {
+        container: {
+          backgroundColor: 'transparent',
+          borderWidth: 1,
+          borderColor: colors.border.default,
+          opacity,
+        } as ViewStyle,
+        text: { color: colors.text.primary } as TextStyle,
+        spinner: colors.text.primary,
+      };
+    case 'ghost':
+      return {
+        container: { backgroundColor: 'transparent', opacity } as ViewStyle,
+        text: { color: colors.primary } as TextStyle,
+        spinner: colors.primary,
+      };
+    case 'danger':
+      return {
+        container: { backgroundColor: colors.status.error, opacity } as ViewStyle,
+        text: { color: colors.white } as TextStyle,
+        spinner: colors.white,
+      };
+  }
+}
+
+export default function Button({
+  title,
+  onPress,
+  variant = 'primary',
+  size = 'lg',
+  disabled = false,
+  loading = false,
+  iconLeft,
+  iconRight,
+  style,
+  textStyle,
+  fullWidth = true,
+}: ButtonProps) {
+  const sizeConfig = sizeStyles[size];
+  const variantConfig = getVariantStyles(variant, disabled || loading);
+
+  return (
+    <TouchableOpacity
+      style={[
+        styles.base,
+        { height: sizeConfig.height, paddingHorizontal: sizeConfig.paddingHorizontal },
+        variantConfig.container,
+        fullWidth && styles.fullWidth,
+        style,
+      ]}
+      onPress={onPress}
+      disabled={disabled || loading}
+      activeOpacity={0.7}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={variantConfig.spinner} />
+      ) : (
+        <View style={styles.content}>
+          {iconLeft && <View style={styles.iconLeft}>{iconLeft}</View>}
+          <Text style={[sizeConfig.text, variantConfig.text, textStyle]}>{title}</Text>
+          {iconRight && <View style={styles.iconRight}>{iconRight}</View>}
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+  },
+  fullWidth: {
+    width: '100%',
+  },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  iconLeft: {
+    marginRight: 8,
+  },
+  iconRight: {
+    marginLeft: 8,
+  },
+});

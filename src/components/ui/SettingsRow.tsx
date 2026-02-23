@@ -1,0 +1,100 @@
+import React from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Switch } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { colors } from '../../constants/colors';
+import { typography } from '../../constants/typography';
+import { spacing } from '../../constants/spacing';
+
+interface SettingsRowProps {
+  label: string;
+  value?: string;
+  onPress?: () => void;
+  showChevron?: boolean;
+  icon?: React.ReactNode;
+  destructive?: boolean;
+  switchValue?: boolean;
+  onSwitchChange?: (value: boolean) => void;
+  separator?: boolean;
+}
+
+export default function SettingsRow({
+  label,
+  value,
+  onPress,
+  showChevron = true,
+  icon,
+  destructive = false,
+  switchValue,
+  onSwitchChange,
+  separator = true,
+}: SettingsRowProps) {
+  const content = (
+    <View style={[styles.row, separator && styles.separator]}>
+      {icon && <View style={styles.icon}>{icon}</View>}
+      <View style={styles.labelContainer}>
+        <Text style={[styles.label, destructive && styles.destructive]}>{label}</Text>
+      </View>
+      {onSwitchChange !== undefined ? (
+        <Switch
+          value={switchValue}
+          onValueChange={onSwitchChange}
+          trackColor={{ false: colors.border.default, true: colors.primary }}
+          thumbColor={colors.white}
+        />
+      ) : (
+        <View style={styles.rightContent}>
+          {value && <Text style={styles.value}>{value}</Text>}
+          {showChevron && onPress && (
+            <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+          )}
+        </View>
+      )}
+    </View>
+  );
+
+  if (onPress && !onSwitchChange) {
+    return (
+      <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
+        {content}
+      </TouchableOpacity>
+    );
+  }
+
+  return content;
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 52,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.lg,
+  },
+  separator: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.light,
+  },
+  icon: {
+    marginRight: spacing.md,
+  },
+  labelContainer: {
+    flex: 1,
+  },
+  label: {
+    ...typography.body,
+    color: colors.text.primary,
+  },
+  destructive: {
+    color: colors.status.error,
+  },
+  rightContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  value: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
+  },
+});

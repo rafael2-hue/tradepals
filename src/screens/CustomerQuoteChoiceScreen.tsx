@@ -4,12 +4,16 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
 import { useGuest } from '../contexts/GuestContext';
 
 export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: any }) {
@@ -27,16 +31,29 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.content}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Back button */}
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+          activeOpacity={0.7}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
         </TouchableOpacity>
 
+        {/* Electrician badge */}
         <View style={styles.electricianBadge}>
-          <View style={styles.electricianIcon}>
-            <Ionicons name="person" size={20} color={colors.accent} />
+          <View style={styles.electricianAvatar}>
+            <Text style={styles.electricianInitial}>
+              {electrician?.business_name?.charAt(0)?.toUpperCase() || 'E'}
+            </Text>
           </View>
-          <View>
+          <View style={styles.electricianInfo}>
             <Text style={styles.electricianName}>{electrician?.business_name}</Text>
             {electrician?.service_area && (
               <Text style={styles.electricianArea}>{electrician.service_area}</Text>
@@ -44,51 +61,67 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
           </View>
         </View>
 
-        <Text style={styles.title}>How would you like to get your quote?</Text>
+        {/* Heading */}
+        <Text style={styles.title}>How would you like{'\n'}to get your quote?</Text>
         <Text style={styles.subtitle}>
           Choose the method that works best for you. Both give you a detailed, itemised quote.
         </Text>
 
-        <TouchableOpacity style={styles.optionCard} onPress={handleStartLiveSession}>
-          <View style={styles.optionIconContainer}>
-            <Ionicons name="videocam" size={28} color={colors.white} />
-          </View>
-          <View style={styles.optionTextContainer}>
-            <Text style={styles.optionTitle}>Live AI Session</Text>
-            <Text style={styles.optionDesc}>
-              Point your camera at the work and talk to the AI assistant in real time
-            </Text>
-            <View style={styles.recommendedBadge}>
-              <Ionicons name="star" size={12} color={colors.status.warning} />
-              <Text style={styles.recommendedText}>Recommended — most accurate</Text>
+        {/* Live AI option - Primary */}
+        <TouchableOpacity
+          style={styles.optionCardPrimary}
+          onPress={handleStartLiveSession}
+          activeOpacity={0.85}
+        >
+          <View style={styles.optionHeader}>
+            <View style={styles.optionIconPrimary}>
+              <Ionicons name="videocam" size={24} color={colors.text.inverse} />
+            </View>
+            <View style={styles.recommendedTag}>
+              <Text style={styles.recommendedTagText}>RECOMMENDED</Text>
             </View>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
+          <Text style={styles.optionTitlePrimary}>Live AI Session</Text>
+          <Text style={styles.optionDescPrimary}>
+            Point your camera at the work and talk to the AI assistant in real time
+          </Text>
+          <View style={styles.optionArrowRow}>
+            <Text style={styles.optionActionText}>Start session</Text>
+            <Ionicons name="arrow-forward" size={16} color={colors.text.inverse} />
+          </View>
         </TouchableOpacity>
 
+        {/* Upload photos option - Secondary */}
         <TouchableOpacity
-          style={[styles.optionCard, styles.optionCardSecondary]}
+          style={styles.optionCardSecondary}
           onPress={() => navigation.navigate('ManualQuote')}
+          activeOpacity={0.85}
         >
-          <View style={[styles.optionIconContainer, styles.optionIconSecondary]}>
-            <Ionicons name="images" size={28} color={colors.accent} />
+          <View style={styles.optionHeaderSecondary}>
+            <View style={styles.optionIconSecondary}>
+              <Ionicons name="images" size={24} color={colors.text.primary} />
+            </View>
           </View>
-          <View style={styles.optionTextContainer}>
-            <Text style={styles.optionTitle}>Upload Photos</Text>
-            <Text style={styles.optionDesc}>
-              Upload photos and describe the work in text — great for when you can't be on camera
-            </Text>
+          <Text style={styles.optionTitleSecondary}>Upload Photos</Text>
+          <Text style={styles.optionDescSecondary}>
+            Upload photos and describe the work in text -- great for when you can't be on camera
+          </Text>
+          <View style={styles.optionArrowRowSecondary}>
+            <Text style={styles.optionActionTextSecondary}>Upload photos</Text>
+            <Ionicons name="arrow-forward" size={16} color={colors.text.primary} />
           </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
         </TouchableOpacity>
 
+        {/* Trust row */}
         <View style={styles.trustRow}>
-          <Ionicons name="shield-checkmark" size={16} color={colors.status.success} />
+          <View style={styles.trustIconCircle}>
+            <Ionicons name="shield-checkmark" size={14} color={colors.status.success} />
+          </View>
           <Text style={styles.trustText}>
             Your camera feed is processed in real time and never stored
           </Text>
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -96,118 +129,186 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.primary,
+    backgroundColor: colors.bg.screen,
   },
-  content: {
+  scrollView: {
     flex: 1,
-    paddingHorizontal: 24,
   },
+  scrollContent: {
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: spacing.xxxl,
+  },
+
+  // Back
   backButton: {
-    marginTop: 8,
-    marginBottom: 16,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xl,
     width: 40,
     height: 40,
+    borderRadius: radii.sm,
+    backgroundColor: colors.bg.input,
     justifyContent: 'center',
+    alignItems: 'center',
   },
+
+  // Electrician badge
   electricianBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: colors.bg.grouped,
-    padding: 14,
-    borderRadius: 12,
-    marginBottom: 28,
+    gap: spacing.md,
+    backgroundColor: colors.bg.input,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: layout.cardPadding,
+    borderRadius: radii.md,
+    marginBottom: layout.sectionGap,
   },
-  electricianIcon: {
+  electricianAvatar: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: `${colors.accent}15`,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  electricianInitial: {
+    ...typography.h3,
+    color: colors.text.inverse,
+  },
+  electricianInfo: {
+    flex: 1,
+  },
   electricianName: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...typography.label,
     color: colors.text.primary,
   },
   electricianArea: {
-    fontSize: 13,
+    ...typography.caption,
     color: colors.text.secondary,
     marginTop: 2,
   },
+
+  // Heading
   title: {
-    fontSize: 26,
-    fontWeight: '800',
+    ...typography.displaySm,
     color: colors.text.primary,
-    letterSpacing: -0.3,
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   subtitle: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.text.secondary,
-    lineHeight: 22,
-    marginBottom: 28,
+    marginBottom: layout.sectionGap,
   },
-  optionCard: {
+
+  // Primary option card (dark)
+  optionCardPrimary: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.lg,
+    padding: layout.cardPadding,
+    marginBottom: spacing.lg,
+  },
+  optionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    backgroundColor: colors.bg.primary,
-    borderWidth: 2,
-    borderColor: colors.accent,
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 14,
+    justifyContent: 'space-between',
+    marginBottom: spacing.lg,
   },
-  optionCardSecondary: {
-    borderColor: colors.border.light,
-  },
-  optionIconContainer: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: colors.accent,
+  optionIconPrimary: {
+    width: 48,
+    height: 48,
+    borderRadius: radii.md,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  optionIconSecondary: {
-    backgroundColor: `${colors.accent}12`,
+  recommendedTag: {
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radii.xs,
   },
-  optionTextContainer: {
-    flex: 1,
+  recommendedTagText: {
+    ...typography.overline,
+    color: colors.text.inverse,
+    fontSize: 10,
   },
-  optionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.text.primary,
-    marginBottom: 4,
+  optionTitlePrimary: {
+    ...typography.h2,
+    color: colors.text.inverse,
+    marginBottom: spacing.xs,
   },
-  optionDesc: {
-    fontSize: 13,
-    color: colors.text.secondary,
-    lineHeight: 18,
+  optionDescPrimary: {
+    ...typography.bodySm,
+    color: 'rgba(255, 255, 255, 0.7)',
+    marginBottom: spacing.lg,
   },
-  recommendedBadge: {
+  optionArrowRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 6,
+    gap: spacing.xs,
   },
-  recommendedText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.status.warning,
+  optionActionText: {
+    ...typography.labelSm,
+    color: colors.text.inverse,
   },
+
+  // Secondary option card (light)
+  optionCardSecondary: {
+    backgroundColor: colors.bg.screen,
+    borderWidth: 1.5,
+    borderColor: colors.border.default,
+    borderRadius: radii.lg,
+    padding: layout.cardPadding,
+    marginBottom: spacing.xl,
+  },
+  optionHeaderSecondary: {
+    marginBottom: spacing.lg,
+  },
+  optionIconSecondary: {
+    width: 48,
+    height: 48,
+    borderRadius: radii.md,
+    backgroundColor: colors.bg.input,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  optionTitleSecondary: {
+    ...typography.h2,
+    color: colors.text.primary,
+    marginBottom: spacing.xs,
+  },
+  optionDescSecondary: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
+    marginBottom: spacing.lg,
+  },
+  optionArrowRowSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  optionActionTextSecondary: {
+    ...typography.labelSm,
+    color: colors.text.primary,
+  },
+
+  // Trust
   trustRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
     justifyContent: 'center',
-    marginTop: 24,
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  trustIconCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.statusBg.success,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   trustText: {
-    fontSize: 13,
-    color: colors.text.secondary,
+    ...typography.caption,
+    color: colors.text.tertiary,
   },
 });

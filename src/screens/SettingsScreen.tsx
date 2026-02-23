@@ -9,11 +9,16 @@ import {
   Alert,
   Share,
   Linking,
+  Clipboard,
 } from 'react-native';
 import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
 import { useAuth } from '../contexts/AuthContext';
 
 function SettingRow({ label, value, onPress }: { label: string; value?: string; onPress?: () => void }) {
@@ -22,11 +27,19 @@ function SettingRow({ label, value, onPress }: { label: string; value?: string; 
       style={styles.row}
       onPress={onPress}
       disabled={!onPress}
+      activeOpacity={onPress ? 0.5 : 1}
     >
       <Text style={styles.rowLabel}>{label}</Text>
       <View style={styles.rowRight}>
         {value !== undefined && <Text style={styles.rowValue}>{value}</Text>}
-        {onPress && <Text style={styles.chevron}>&rsaquo;</Text>}
+        {onPress && (
+          <Ionicons
+            name="chevron-forward"
+            size={18}
+            color={colors.text.tertiary}
+            style={{ marginLeft: spacing.xs }}
+          />
+        )}
       </View>
     </TouchableOpacity>
   );
@@ -39,12 +52,16 @@ function ToggleRow({ label, value, onToggle }: { label: string; value: boolean; 
       <Switch
         value={value}
         onValueChange={onToggle}
-        trackColor={{ false: colors.border.light, true: colors.status.success }}
+        trackColor={{ false: '#E8E8E8', true: '#181818' }}
         thumbColor={colors.white}
-        ios_backgroundColor={colors.border.light}
+        ios_backgroundColor="#E8E8E8"
       />
     </View>
   );
+}
+
+function SectionTitle({ children }: { children: string }) {
+  return <Text style={styles.sectionHeader}>{children}</Text>;
 }
 
 export default function SettingsScreen({ navigation }: { navigation: any }) {
@@ -53,10 +70,17 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Page Title */}
         <Text style={styles.pageTitle}>Settings</Text>
-        <Text style={styles.sectionHeader}>AI</Text>
-        <View style={styles.group}>
+
+        {/* AI Section */}
+        <SectionTitle>AI</SectionTitle>
+        <View style={styles.card}>
           <SettingRow label="Train Your AI" onPress={() => navigation.navigate('TrainAI')} />
           <View style={styles.separator} />
           <SettingRow
@@ -94,17 +118,33 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           Set pricing, deposit rules, services, and custom instructions. Test how your AI performs before sharing with customers.
         </Text>
 
-        <Text style={styles.sectionHeader}>YOUR LINK</Text>
-        <View style={styles.group}>
+        {/* Your Link Section */}
+        <SectionTitle>YOUR LINK</SectionTitle>
+        <View style={styles.card}>
           <SettingRow
             label="Your Quote Code"
             value={electrician?.slug ?? undefined}
             onPress={() => {
               if (electrician?.slug) {
-                Share.share({
-                  message: `Get a free instant quote for your electrical work: https://quotepilot.com/${electrician.slug}`,
-                  url: `https://quotepilot.com/${electrician.slug}`,
-                });
+                Alert.alert('Quote Code', electrician.slug, [
+                  {
+                    text: 'Copy Code',
+                    onPress: () => {
+                      Clipboard.setString(electrician.slug!);
+                      Alert.alert('Copied!', 'Quote code copied to clipboard.');
+                    },
+                  },
+                  {
+                    text: 'Share Link',
+                    onPress: () => {
+                      Share.share({
+                        message: `Get a free instant quote for your electrical work: https://quotepilot.com/${electrician.slug}`,
+                        url: `https://quotepilot.com/${electrician.slug}`,
+                      });
+                    },
+                  },
+                  { text: 'Cancel', style: 'cancel' },
+                ]);
               }
             }}
           />
@@ -113,8 +153,9 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           Share this link with customers so they can get an instant AI quote.
         </Text>
 
-        <Text style={styles.sectionHeader}>ACCOUNT</Text>
-        <View style={styles.group}>
+        {/* Account Section */}
+        <SectionTitle>ACCOUNT</SectionTitle>
+        <View style={styles.card}>
           <SettingRow
             label="Your Details"
             onPress={() => {
@@ -138,8 +179,9 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           />
         </View>
 
-        <Text style={styles.sectionHeader}>NOTIFICATIONS</Text>
-        <View style={styles.group}>
+        {/* Notifications Section */}
+        <SectionTitle>NOTIFICATIONS</SectionTitle>
+        <View style={styles.card}>
           <ToggleRow
             label="Push Notifications"
             value={notifications}
@@ -150,8 +192,15 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           Get notified when your quote is ready.
         </Text>
 
-        <Text style={styles.sectionHeader}>ABOUT</Text>
-        <View style={styles.group}>
+        {/* Help Section */}
+        <SectionTitle>HELP</SectionTitle>
+        <View style={styles.card}>
+          <SettingRow label="Help & Support" onPress={() => navigation.navigate('Support')} />
+        </View>
+
+        {/* About Section */}
+        <SectionTitle>ABOUT</SectionTitle>
+        <View style={styles.card}>
           <SettingRow label="Terms of Service" onPress={() => Linking.openURL('https://quotepilot.com/terms')} />
           <View style={styles.separator} />
           <SettingRow label="Privacy Policy" onPress={() => Linking.openURL('https://quotepilot.com/privacy')} />
@@ -159,23 +208,24 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           <SettingRow label="Version" value="1.0.0" />
         </View>
 
-        <View style={{ marginTop: 32 }}>
-          <View style={styles.group}>
-            <TouchableOpacity
-              style={styles.row}
-              onPress={() => Alert.alert('Sign Out', 'Are you sure?', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Sign Out', style: 'destructive', onPress: signOut },
-              ])}
-            >
-              <Text style={styles.signOut}>Sign Out</Text>
-            </TouchableOpacity>
-          </View>
+        {/* Sign Out */}
+        <View style={{ marginTop: spacing.xxxl }}>
+          <TouchableOpacity
+            style={styles.signOutButton}
+            activeOpacity={0.7}
+            onPress={() => Alert.alert('Sign Out', 'Are you sure?', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Sign Out', style: 'destructive', onPress: signOut },
+            ])}
+          >
+            <Text style={styles.signOutText}>Sign Out</Text>
+          </TouchableOpacity>
         </View>
 
+        {/* Footer */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>{electrician?.business_name ?? 'My Business'}</Text>
-          <Text style={styles.footerSub}>Powered by QuotePilot</Text>
+          <Text style={styles.footerBusiness}>{electrician?.business_name ?? 'My Business'}</Text>
+          <Text style={styles.footerPowered}>Powered by QuotePilot</Text>
         </View>
 
         <View style={{ height: 40 }} />
@@ -187,47 +237,45 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.grouped,
+    backgroundColor: colors.bg.screen,
   },
   scroll: {
     flex: 1,
-    backgroundColor: colors.bg.grouped,
   },
   scrollContent: {
-    paddingTop: 16,
+    paddingTop: spacing.xxl,
+    paddingBottom: spacing.xxxl,
   },
   pageTitle: {
-    fontSize: 17,
-    fontWeight: '600',
+    ...typography.h1,
     color: colors.text.primary,
-    paddingHorizontal: 20,
-    marginBottom: 8,
+    paddingHorizontal: layout.screenPadding,
+    marginBottom: spacing.sm,
   },
   sectionHeader: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text.secondary,
-    letterSpacing: 0.5,
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 8,
+    ...typography.overline,
+    color: colors.text.tertiary,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: layout.sectionGap,
+    paddingBottom: spacing.md,
   },
-  group: {
-    backgroundColor: colors.white,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  card: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    marginHorizontal: layout.screenPadding,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border.light,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    minHeight: 44,
+    paddingHorizontal: layout.cardPadding,
+    paddingVertical: spacing.lg,
+    minHeight: 52,
   },
   rowLabel: {
-    fontSize: 17,
+    ...typography.body,
     color: colors.text.primary,
   },
   rowRight: {
@@ -235,42 +283,46 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   rowValue: {
-    fontSize: 17,
+    ...typography.bodySm,
     color: colors.text.secondary,
-    marginRight: 4,
-  },
-  chevron: {
-    fontSize: 24,
-    color: colors.text.tertiary,
-    fontWeight: '300',
   },
   separator: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border.light,
-    marginLeft: 20,
+    marginLeft: layout.cardPadding,
   },
   footnote: {
-    fontSize: 13,
-    color: colors.text.secondary,
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    ...typography.caption,
+    color: colors.text.tertiary,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.sm,
+    lineHeight: 19,
   },
-  signOut: {
-    fontSize: 17,
+  signOutButton: {
+    marginHorizontal: layout.screenPadding,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.status.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.bg.screen,
+  },
+  signOutText: {
+    ...typography.button,
     color: colors.status.error,
   },
   footer: {
     alignItems: 'center',
-    paddingTop: 32,
+    paddingTop: spacing.xxxl,
   },
-  footerText: {
-    fontSize: 15,
-    fontWeight: '600',
+  footerBusiness: {
+    ...typography.labelSm,
     color: colors.text.secondary,
   },
-  footerSub: {
-    fontSize: 13,
+  footerPowered: {
+    ...typography.caption,
     color: colors.text.tertiary,
-    marginTop: 4,
+    marginTop: spacing.xs,
   },
 });

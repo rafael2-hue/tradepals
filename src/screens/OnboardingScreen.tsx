@@ -17,6 +17,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 
@@ -146,42 +150,55 @@ export default function OnboardingScreen() {
     }
   };
 
-  const renderProgressDots = () => (
+  const renderProgressBar = () => (
     <View style={styles.progressContainer}>
       {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
         <View
           key={i}
           style={[
-            styles.progressDot,
-            i === step && styles.progressDotActive,
-            i < step && styles.progressDotCompleted,
+            styles.progressSegment,
+            i <= step && styles.progressSegmentFilled,
           ]}
         />
       ))}
     </View>
   );
 
+  const renderStepIndicator = () => (
+    <View style={styles.stepIndicatorWrap}>
+      <Text style={styles.stepIndicatorText}>
+        {step + 1} of {TOTAL_STEPS}
+      </Text>
+    </View>
+  );
+
   const renderWelcome = () => (
     <View style={styles.stepContent}>
+      <View style={styles.welcomeSpacerTop} />
+
       <View style={styles.iconCircle}>
-        <Ionicons name="flash" size={40} color={colors.accent} />
+        <Ionicons name="flash" size={36} color={colors.primary} />
       </View>
-      <Text style={styles.stepTitle}>Let's set up your AI</Text>
-      <Text style={styles.stepDescription}>
-        We'll walk you through a few quick steps to configure your AI quoting assistant.
-        This takes about 2 minutes.
+
+      <Text style={styles.heroTitle}>Let's set up{'\n'}your AI</Text>
+      <Text style={styles.heroSubtitle}>
+        We'll walk you through a few quick steps to configure your AI quoting assistant. This takes about 2 minutes.
       </Text>
+
       <View style={styles.benefitsList}>
         {[
-          { icon: 'cash-outline' as const, text: 'Set your pricing and rates' },
-          { icon: 'shield-checkmark-outline' as const, text: 'Configure deposit requirements' },
-          { icon: 'construct-outline' as const, text: 'Choose which services you offer' },
+          { icon: 'cash-outline' as const, label: 'Pricing', text: 'Set your rates' },
+          { icon: 'shield-checkmark-outline' as const, label: 'Deposits', text: 'Configure requirements' },
+          { icon: 'construct-outline' as const, label: 'Services', text: 'Choose what you offer' },
         ].map((item, i) => (
           <View key={i} style={styles.benefitRow}>
             <View style={styles.benefitIcon}>
-              <Ionicons name={item.icon} size={20} color={colors.accent} />
+              <Ionicons name={item.icon} size={20} color={colors.primary} />
             </View>
-            <Text style={styles.benefitText}>{item.text}</Text>
+            <View style={styles.benefitTextWrap}>
+              <Text style={styles.benefitLabel}>{item.label}</Text>
+              <Text style={styles.benefitText}>{item.text}</Text>
+            </View>
           </View>
         ))}
       </View>
@@ -190,6 +207,7 @@ export default function OnboardingScreen() {
 
   const renderPricing = () => (
     <View style={styles.stepContent}>
+      <Text style={styles.overlineLabel}>STEP 2</Text>
       <Text style={styles.stepTitle}>Your pricing</Text>
       <Text style={styles.stepDescription}>
         Set your base rates. The AI uses these to calculate accurate quotes for your customers.
@@ -197,10 +215,10 @@ export default function OnboardingScreen() {
 
       <View style={styles.formGroup}>
         <Text style={styles.fieldLabel}>Hourly Rate</Text>
-        <View style={styles.currencyInputRow}>
+        <View style={styles.inputRow}>
           <Text style={styles.currencySymbol}>{'\u00A3'}</Text>
           <TextInput
-            style={styles.currencyInput}
+            style={styles.inputField}
             value={data.hourly_rate}
             onChangeText={(v) => setData({ ...data, hourly_rate: v })}
             keyboardType="decimal-pad"
@@ -208,16 +226,16 @@ export default function OnboardingScreen() {
             placeholderTextColor={colors.text.tertiary}
             autoFocus
           />
-          <Text style={styles.perHour}>/ hour</Text>
+          <Text style={styles.inputSuffix}>/ hour</Text>
         </View>
       </View>
 
       <View style={styles.formGroup}>
         <Text style={styles.fieldLabel}>Callout Fee</Text>
-        <View style={styles.currencyInputRow}>
+        <View style={styles.inputRow}>
           <Text style={styles.currencySymbol}>{'\u00A3'}</Text>
           <TextInput
-            style={styles.currencyInput}
+            style={styles.inputField}
             value={data.callout_fee}
             onChangeText={(v) => setData({ ...data, callout_fee: v })}
             keyboardType="decimal-pad"
@@ -225,7 +243,7 @@ export default function OnboardingScreen() {
             placeholderTextColor={colors.text.tertiary}
           />
         </View>
-        <Text style={styles.fieldHint}>Optional — charged for attending site</Text>
+        <Text style={styles.fieldHint}>Optional -- charged for attending site</Text>
       </View>
 
       <View style={styles.formGroup}>
@@ -237,9 +255,9 @@ export default function OnboardingScreen() {
           <Switch
             value={data.vat_registered}
             onValueChange={(v) => setData({ ...data, vat_registered: v })}
-            trackColor={{ false: colors.border.light, true: colors.status.success }}
+            trackColor={{ false: colors.border.default, true: colors.primary }}
             thumbColor={colors.white}
-            ios_backgroundColor={colors.border.light}
+            ios_backgroundColor={colors.border.default}
           />
         </View>
       </View>
@@ -247,19 +265,20 @@ export default function OnboardingScreen() {
       <View style={styles.formGroup}>
         <Text style={styles.fieldLabel}>Service Area</Text>
         <TextInput
-          style={styles.textInputFull}
+          style={styles.textInput}
           value={data.service_area}
           onChangeText={(v) => setData({ ...data, service_area: v })}
           placeholder="e.g. London, Surrey, Kent"
           placeholderTextColor={colors.text.tertiary}
         />
-        <Text style={styles.fieldHint}>Optional — helps the AI give location context</Text>
+        <Text style={styles.fieldHint}>Optional -- helps the AI give location context</Text>
       </View>
     </View>
   );
 
   const renderDeposit = () => (
     <View style={styles.stepContent}>
+      <Text style={styles.overlineLabel}>STEP 3</Text>
       <Text style={styles.stepTitle}>Deposit settings</Text>
       <Text style={styles.stepDescription}>
         How much should customers pay upfront to secure their booking?
@@ -272,10 +291,11 @@ export default function OnboardingScreen() {
             data.deposit_type === 'percentage' && styles.depositOptionActive,
           ]}
           onPress={() => setData({ ...data, deposit_type: 'percentage' })}
+          activeOpacity={0.7}
         >
           <Ionicons
             name="pie-chart-outline"
-            size={20}
+            size={18}
             color={data.deposit_type === 'percentage' ? colors.white : colors.text.secondary}
           />
           <Text
@@ -293,10 +313,11 @@ export default function OnboardingScreen() {
             data.deposit_type === 'fixed' && styles.depositOptionActive,
           ]}
           onPress={() => setData({ ...data, deposit_type: 'fixed' })}
+          activeOpacity={0.7}
         >
           <Ionicons
             name="cash-outline"
-            size={20}
+            size={18}
             color={data.deposit_type === 'fixed' ? colors.white : colors.text.secondary}
           />
           <Text
@@ -314,12 +335,12 @@ export default function OnboardingScreen() {
         <Text style={styles.fieldLabel}>
           {data.deposit_type === 'percentage' ? 'Deposit Percentage' : 'Deposit Amount'}
         </Text>
-        <View style={styles.currencyInputRow}>
+        <View style={styles.inputRow}>
           {data.deposit_type === 'fixed' && (
             <Text style={styles.currencySymbol}>{'\u00A3'}</Text>
           )}
           <TextInput
-            style={styles.currencyInput}
+            style={styles.inputField}
             value={data.deposit_value}
             onChangeText={(v) => setData({ ...data, deposit_value: v })}
             keyboardType="decimal-pad"
@@ -327,7 +348,7 @@ export default function OnboardingScreen() {
             placeholderTextColor={colors.text.tertiary}
           />
           {data.deposit_type === 'percentage' && (
-            <Text style={styles.percentSymbol}>%</Text>
+            <Text style={styles.inputSuffix}>%</Text>
           )}
         </View>
         <Text style={styles.fieldHint}>
@@ -337,12 +358,12 @@ export default function OnboardingScreen() {
         </Text>
       </View>
 
-      <View style={styles.exampleBox}>
-        <Ionicons name="information-circle-outline" size={18} color={colors.accent} />
-        <Text style={styles.exampleText}>
+      <View style={styles.infoBox}>
+        <Ionicons name="information-circle-outline" size={18} color={colors.text.secondary} />
+        <Text style={styles.infoBoxText}>
           {data.deposit_type === 'percentage'
-            ? `For a £500 quote, your customer would pay £${Math.round(500 * (parseFloat(data.deposit_value) || 50) / 100)} deposit`
-            : `Your customer would pay £${parseFloat(data.deposit_value) || 100} deposit on each job`}
+            ? `For a \u00A3500 quote, your customer would pay \u00A3${Math.round(500 * (parseFloat(data.deposit_value) || 50) / 100)} deposit`
+            : `Your customer would pay \u00A3${parseFloat(data.deposit_value) || 100} deposit on each job`}
         </Text>
       </View>
     </View>
@@ -350,6 +371,7 @@ export default function OnboardingScreen() {
 
   const renderServices = () => (
     <View style={styles.stepContent}>
+      <Text style={styles.overlineLabel}>STEP 4</Text>
       <Text style={styles.stepTitle}>Services you offer</Text>
       <Text style={styles.stepDescription}>
         Select the services you provide. The AI will only quote for these.
@@ -363,11 +385,12 @@ export default function OnboardingScreen() {
               key={service}
               style={[styles.serviceChip, active && styles.serviceChipActive]}
               onPress={() => toggleService(service)}
+              activeOpacity={0.7}
             >
               <Ionicons
                 name={active ? 'checkmark-circle' : 'add-circle-outline'}
-                size={18}
-                color={active ? colors.white : colors.text.secondary}
+                size={16}
+                color={active ? colors.white : colors.text.tertiary}
               />
               <Text
                 style={[styles.serviceChipText, active && styles.serviceChipTextActive]}
@@ -388,17 +411,21 @@ export default function OnboardingScreen() {
 
   const renderDone = () => (
     <View style={styles.stepContent}>
-      <View style={styles.iconCircle}>
-        <Ionicons name="checkmark-done" size={40} color={colors.status.success} />
+      <View style={styles.welcomeSpacerTop} />
+
+      <View style={styles.doneIconCircle}>
+        <Ionicons name="checkmark" size={36} color={colors.white} />
       </View>
-      <Text style={styles.stepTitle}>You're all set!</Text>
-      <Text style={styles.stepDescription}>
+
+      <Text style={styles.heroTitle}>You're all set</Text>
+      <Text style={styles.heroSubtitle}>
         Your AI assistant is ready to start generating quotes for{' '}
         {electrician?.business_name || 'your business'}.
       </Text>
 
       <View style={styles.summaryCard}>
         <Text style={styles.summaryTitle}>Quick summary</Text>
+        <View style={styles.summaryDivider} />
         <View style={styles.summaryRow}>
           <Text style={styles.summaryLabel}>Hourly rate</Text>
           <Text style={styles.summaryValue}>
@@ -432,7 +459,7 @@ export default function OnboardingScreen() {
       </View>
 
       <Text style={styles.doneHint}>
-        You can fine-tune everything later in Settings → Train Your AI
+        You can fine-tune everything later in Settings
       </Text>
     </View>
   );
@@ -456,28 +483,31 @@ export default function OnboardingScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          {step > 0 && step < TOTAL_STEPS - 1 ? (
-            <TouchableOpacity onPress={handleBack} style={styles.headerButton}>
-              <Ionicons name="arrow-back" size={22} color={colors.accent} />
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.headerButton} />
-          )}
-          {renderProgressDots()}
-          {step === 0 ? (
-            <TouchableOpacity onPress={signOut} style={styles.headerButton}>
-              <Text style={styles.signOutText}>Sign out</Text>
-            </TouchableOpacity>
-          ) : step < TOTAL_STEPS - 1 ? (
-            <TouchableOpacity
-              onPress={() => animateTransition(TOTAL_STEPS - 1)}
-              style={styles.headerButton}
-            >
-              <Text style={styles.skipText}>Skip</Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.headerButton} />
-          )}
+          <View style={styles.headerRow}>
+            {step > 0 && step < TOTAL_STEPS - 1 ? (
+              <TouchableOpacity onPress={handleBack} style={styles.headerBackButton} activeOpacity={0.6}>
+                <Ionicons name="arrow-back" size={22} color={colors.primary} />
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.headerBackButton} />
+            )}
+            {step === 0 ? (
+              <TouchableOpacity onPress={signOut} style={styles.headerAction} activeOpacity={0.6}>
+                <Text style={styles.signOutText}>Sign out</Text>
+              </TouchableOpacity>
+            ) : step < TOTAL_STEPS - 1 ? (
+              <TouchableOpacity
+                onPress={() => animateTransition(TOTAL_STEPS - 1)}
+                style={styles.headerAction}
+                activeOpacity={0.6}
+              >
+                <Text style={styles.skipText}>Skip</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.headerAction} />
+            )}
+          </View>
+          {renderProgressBar()}
         </View>
 
         {/* Step Content */}
@@ -496,27 +526,29 @@ export default function OnboardingScreen() {
         <View style={styles.bottomBar}>
           {step < TOTAL_STEPS - 1 ? (
             <TouchableOpacity
-              style={[styles.nextButton, !canProceed() && styles.nextButtonDisabled]}
+              style={[styles.primaryButton, !canProceed() && styles.buttonDisabled]}
               onPress={handleNext}
               disabled={!canProceed()}
+              activeOpacity={0.8}
             >
-              <Text style={styles.nextButtonText}>
+              <Text style={styles.primaryButtonText}>
                 {step === 0 ? "Let's go" : 'Continue'}
               </Text>
-              <Ionicons name="arrow-forward" size={20} color={colors.white} />
+              <Ionicons name="arrow-forward" size={18} color={colors.white} />
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
-              style={[styles.nextButton, styles.finishButton, saving && { opacity: 0.6 }]}
+              style={[styles.primaryButton, saving && { opacity: 0.5 }]}
               onPress={handleFinish}
               disabled={saving}
+              activeOpacity={0.8}
             >
               {saving ? (
                 <ActivityIndicator color={colors.white} />
               ) : (
                 <>
-                  <Text style={styles.nextButtonText}>Start Quoting</Text>
-                  <Ionicons name="rocket-outline" size={20} color={colors.white} />
+                  <Text style={styles.primaryButtonText}>Start Quoting</Text>
+                  <Ionicons name="arrow-forward" size={18} color={colors.white} />
                 </>
               )}
             </TouchableOpacity>
@@ -528,320 +560,356 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
+  // ── Layout ──────────────────────────────────────────────
   container: {
     flex: 1,
-    backgroundColor: colors.bg.primary,
+    backgroundColor: colors.bg.screen,
   },
   header: {
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.lg,
+  },
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    marginBottom: spacing.lg,
   },
-  headerButton: {
-    minWidth: 60,
+  headerBackButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.sm,
+    justifyContent: 'center',
     alignItems: 'center',
   },
+  headerAction: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+  },
   signOutText: {
-    fontSize: 14,
+    ...typography.bodySm,
     color: colors.text.tertiary,
   },
   skipText: {
-    fontSize: 14,
-    color: colors.accent,
-    fontWeight: '500',
+    ...typography.label,
+    color: colors.text.secondary,
   },
+
+  // ── Progress ────────────────────────────────────────────
   progressContainer: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.xs,
   },
-  progressDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+  progressSegment: {
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
     backgroundColor: colors.border.light,
   },
-  progressDotActive: {
-    backgroundColor: colors.accent,
-    width: 24,
+  progressSegmentFilled: {
+    backgroundColor: colors.primary,
   },
-  progressDotCompleted: {
-    backgroundColor: colors.accent,
-  },
+
+  // ── Scroll ──────────────────────────────────────────────
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 24,
-    paddingBottom: 20,
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: layout.screenPadding,
   },
   stepContent: {
-    paddingTop: 16,
+    paddingTop: spacing.sm,
+  },
+
+  // ── Welcome / Done hero ─────────────────────────────────
+  welcomeSpacerTop: {
+    height: spacing.xl,
   },
   iconCircle: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: `${colors.accent}12`,
+    backgroundColor: colors.primaryLight,
     justifyContent: 'center',
     alignItems: 'center',
     alignSelf: 'center',
-    marginBottom: 24,
+    marginBottom: spacing.xxl,
   },
-  stepTitle: {
-    fontSize: 26,
-    fontWeight: '800',
+  doneIconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
+    marginBottom: spacing.xxl,
+  },
+  heroTitle: {
+    ...typography.display,
     color: colors.text.primary,
     textAlign: 'center',
-    marginBottom: 10,
-    letterSpacing: -0.3,
+    marginBottom: spacing.md,
   },
-  stepDescription: {
-    fontSize: 16,
+  heroSubtitle: {
+    ...typography.body,
     color: colors.text.secondary,
     textAlign: 'center',
-    lineHeight: 23,
-    marginBottom: 28,
+    lineHeight: 26,
+    marginBottom: spacing.xxxl,
+    paddingHorizontal: spacing.sm,
   },
+
+  // ── Welcome benefits ────────────────────────────────────
   benefitsList: {
-    marginTop: 8,
+    gap: spacing.lg,
   },
   benefitRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    padding: spacing.lg,
   },
   benefitIcon: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: `${colors.accent}10`,
+    backgroundColor: colors.white,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 14,
+    marginRight: spacing.lg,
+  },
+  benefitTextWrap: {
+    flex: 1,
+  },
+  benefitLabel: {
+    ...typography.label,
+    color: colors.text.primary,
+    marginBottom: 2,
   },
   benefitText: {
-    fontSize: 16,
-    color: colors.text.primary,
-    fontWeight: '500',
-    flex: 1,
+    ...typography.bodySm,
+    color: colors.text.secondary,
   },
-  // Form styles
+
+  // ── Step headers ────────────────────────────────────────
+  overlineLabel: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginBottom: spacing.sm,
+  },
+  stepTitle: {
+    ...typography.displaySm,
+    color: colors.text.primary,
+    marginBottom: spacing.sm,
+  },
+  stepDescription: {
+    ...typography.body,
+    color: colors.text.secondary,
+    lineHeight: 26,
+    marginBottom: layout.sectionGap,
+  },
+  stepIndicatorWrap: {
+    alignSelf: 'center',
+  },
+  stepIndicatorText: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+  },
+
+  // ── Form ────────────────────────────────────────────────
   formGroup: {
-    marginBottom: 20,
+    marginBottom: layout.screenPadding,
   },
   fieldLabel: {
-    fontSize: 15,
-    fontWeight: '600',
+    ...typography.labelSm,
     color: colors.text.primary,
-    marginBottom: 8,
+    marginBottom: spacing.sm,
+    letterSpacing: 0.2,
   },
   fieldHint: {
-    fontSize: 13,
-    color: colors.text.secondary,
-    marginTop: 6,
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: spacing.sm,
   },
-  currencyInputRow: {
+  inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    height: layout.inputHeight,
   },
   currencySymbol: {
-    fontSize: 20,
-    fontWeight: '600',
+    ...typography.h2,
     color: colors.text.secondary,
-    marginRight: 4,
+    marginRight: spacing.xs,
   },
-  currencyInput: {
+  inputField: {
     flex: 1,
-    fontSize: 20,
-    fontWeight: '600',
+    ...typography.h3,
     color: colors.text.primary,
     paddingVertical: 0,
   },
-  perHour: {
-    fontSize: 15,
-    color: colors.text.secondary,
+  inputSuffix: {
+    ...typography.bodySm,
+    color: colors.text.tertiary,
+    marginLeft: spacing.xs,
   },
-  percentSymbol: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: colors.text.secondary,
-    marginLeft: 4,
-  },
-  textInputFull: {
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 17,
+  textInput: {
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    height: layout.inputHeight,
+    ...typography.body,
     color: colors.text.primary,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
   },
   switchRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    padding: spacing.lg,
   },
   switchLabelWrap: {
     flex: 1,
-    marginRight: 12,
+    marginRight: spacing.md,
   },
-  // Deposit styles
+
+  // ── Deposit ─────────────────────────────────────────────
   depositToggle: {
     flexDirection: 'row',
-    gap: 10,
-    marginBottom: 24,
+    gap: spacing.md,
+    marginBottom: layout.sectionGap,
   },
   depositOption: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 12,
-    backgroundColor: colors.bg.grouped,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
+    gap: spacing.sm,
+    height: layout.inputHeight,
+    borderRadius: radii.md,
+    backgroundColor: colors.bg.input,
   },
   depositOptionActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
+    backgroundColor: colors.primary,
   },
   depositOptionText: {
-    fontSize: 15,
-    fontWeight: '600',
+    ...typography.labelSm,
     color: colors.text.secondary,
   },
   depositOptionTextActive: {
     color: colors.white,
   },
-  exampleBox: {
+  infoBox: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 14,
-    backgroundColor: `${colors.accent}08`,
-    borderRadius: 12,
-    marginTop: 8,
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    padding: spacing.lg,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    marginTop: spacing.xs,
   },
-  exampleText: {
-    fontSize: 14,
+  infoBoxText: {
+    ...typography.bodySm,
     color: colors.text.secondary,
     flex: 1,
-    lineHeight: 20,
+    lineHeight: 21,
   },
-  // Services styles
+
+  // ── Services ────────────────────────────────────────────
   servicesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: spacing.sm,
   },
   serviceChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: colors.bg.grouped,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bg.input,
   },
   serviceChipActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
+    backgroundColor: colors.primary,
   },
   serviceChipText: {
-    fontSize: 14,
-    fontWeight: '500',
+    ...typography.bodySm,
     color: colors.text.primary,
   },
   serviceChipTextActive: {
     color: colors.white,
   },
   servicesCount: {
-    fontSize: 14,
-    color: colors.text.secondary,
+    ...typography.caption,
+    color: colors.text.tertiary,
     textAlign: 'center',
-    marginTop: 20,
-    fontWeight: '500',
+    marginTop: layout.screenPadding,
   },
-  // Done step
+
+  // ── Summary card ────────────────────────────────────────
   summaryCard: {
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 16,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.lg,
+    padding: layout.cardPadding,
+    marginBottom: spacing.xl,
   },
   summaryTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text.primary,
-    marginBottom: 14,
+    ...typography.overline,
+    color: colors.text.tertiary,
+  },
+  summaryDivider: {
+    height: 1,
+    backgroundColor: colors.border.default,
+    marginVertical: spacing.lg,
   },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
+    paddingVertical: spacing.md,
   },
   summaryLabel: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.text.secondary,
   },
   summaryValue: {
-    fontSize: 15,
-    fontWeight: '600',
+    ...typography.label,
     color: colors.text.primary,
   },
   doneHint: {
-    fontSize: 14,
-    color: colors.text.secondary,
+    ...typography.caption,
+    color: colors.text.tertiary,
     textAlign: 'center',
-    lineHeight: 20,
   },
-  // Bottom bar
+
+  // ── Bottom bar ──────────────────────────────────────────
   bottomBar: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border.light,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
   },
-  nextButton: {
-    backgroundColor: colors.accent,
+  primaryButton: {
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 16,
-    borderRadius: 14,
+    gap: spacing.sm,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
   },
-  nextButtonDisabled: {
-    opacity: 0.4,
+  buttonDisabled: {
+    opacity: 0.3,
   },
-  nextButtonText: {
-    fontSize: 17,
-    fontWeight: '700',
+  primaryButtonText: {
+    ...typography.button,
     color: colors.white,
-  },
-  finishButton: {
-    backgroundColor: colors.status.success,
   },
 });

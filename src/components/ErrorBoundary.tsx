@@ -2,6 +2,9 @@ import React, { Component, ReactNode } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { radii } from '../constants/radii';
+import { spacing } from '../constants/spacing';
 
 type Props = { children: ReactNode };
 type State = { hasError: boolean; error: Error | null };
@@ -46,32 +49,30 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 32,
-    backgroundColor: colors.bg.primary,
+    padding: spacing.xxxl,
+    backgroundColor: colors.bg.screen,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '700',
+    ...typography.h2,
     color: colors.text.primary,
-    marginTop: 16,
-    marginBottom: 8,
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   message: {
-    fontSize: 15,
+    ...typography.bodySm,
     color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: 22,
-    marginBottom: 24,
+    marginBottom: spacing.xxl,
   },
   button: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.primary,
     paddingVertical: 14,
     paddingHorizontal: 32,
-    borderRadius: 12,
+    borderRadius: radii.md,
   },
   buttonText: {
-    fontSize: 17,
-    fontWeight: '600',
+    ...typography.button,
     color: colors.white,
   },
 });

@@ -13,6 +13,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
 import { submitFeedback, QuoteFeedback } from '../lib/feedback';
 
 type AccuracyRating = QuoteFeedback['quote_accuracy_rating'];
@@ -52,19 +55,19 @@ export default function FeedbackScreen({
   if (!jobId || !electricianId) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
-          <Ionicons name="alert-circle-outline" size={48} color="#C62828" />
-          <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text.primary, marginTop: 16, marginBottom: 8 }}>
-            Unable to Load Feedback
-          </Text>
-          <Text style={{ fontSize: 15, color: colors.text.secondary, textAlign: 'center', marginBottom: 24 }}>
-            Missing job or electrician information. Please go back and try again.
+        <View style={styles.errorContainer}>
+          <View style={styles.errorIconCircle}>
+            <Ionicons name="alert-circle-outline" size={32} color={colors.status.error} />
+          </View>
+          <Text style={styles.errorTitle}>Unable to Load Feedback</Text>
+          <Text style={styles.errorSub}>
+            Missing job or electrician information.{'\n'}Please go back and try again.
           </Text>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
-            style={{ backgroundColor: colors.accent, paddingVertical: 14, paddingHorizontal: 32, borderRadius: 12 }}
+            style={styles.primaryButton}
           >
-            <Text style={{ fontSize: 17, fontWeight: '600', color: colors.white }}>Go Back</Text>
+            <Text style={styles.primaryButtonText}>Go Back</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -93,17 +96,19 @@ export default function FeedbackScreen({
   if (submitted) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.thankYou}>
-          <Ionicons name="heart" size={48} color={colors.status.success} />
-          <Text style={styles.thankYouTitle}>Thank you!</Text>
-          <Text style={styles.thankYouSub}>
-            Your feedback helps us improve the quoting experience.
+        <View style={styles.successContainer}>
+          <View style={styles.successIconCircle}>
+            <Ionicons name="checkmark" size={36} color={colors.text.inverse} />
+          </View>
+          <Text style={styles.successTitle}>Thank you!</Text>
+          <Text style={styles.successSub}>
+            Your feedback helps us improve{'\n'}the quoting experience.
           </Text>
           <TouchableOpacity
-            style={styles.doneButton}
+            style={styles.primaryButton}
             onPress={() => navigation.goBack()}
           >
-            <Text style={styles.doneButtonText}>Done</Text>
+            <Text style={styles.primaryButtonText}>Done</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -120,34 +125,41 @@ export default function FeedbackScreen({
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.title}>How was your experience?</Text>
-          <Text style={styles.subtitle}>
-            Quick feedback helps us improve quotes for everyone.
-          </Text>
+          {/* Header */}
+          <View style={styles.headerSection}>
+            <Text style={styles.overline}>FEEDBACK</Text>
+            <Text style={styles.title}>How was your{'\n'}experience?</Text>
+            <Text style={styles.subtitle}>
+              Quick feedback helps us improve quotes for everyone.
+            </Text>
+          </View>
 
           {/* Question 1: Quote Accuracy */}
           <View style={styles.questionSection}>
-            <Text style={styles.questionText}>
-              How accurate was the quote?
-            </Text>
-            <View style={styles.optionsRow}>
+            <Text style={styles.questionLabel}>Quote accuracy</Text>
+            <Text style={styles.questionHint}>How close was the quote to expectations?</Text>
+            <View style={styles.optionsColumn}>
               {accuracyOptions.map((opt) => {
                 const selected = accuracy === opt.value;
                 return (
                   <TouchableOpacity
                     key={opt.value}
                     style={[
-                      styles.optionChip,
-                      selected && styles.optionChipSelected,
+                      styles.optionCard,
+                      selected && styles.optionCardSelected,
                     ]}
                     onPress={() => setAccuracy(opt.value)}
+                    activeOpacity={0.7}
                   >
-                    <Ionicons
-                      name={opt.icon as any}
-                      size={20}
-                      color={selected ? colors.white : colors.text.secondary}
-                    />
+                    <View style={[styles.optionIconCircle, selected && styles.optionIconCircleSelected]}>
+                      <Ionicons
+                        name={opt.icon as any}
+                        size={20}
+                        color={selected ? colors.text.inverse : colors.text.tertiary}
+                      />
+                    </View>
                     <Text
                       style={[
                         styles.optionLabel,
@@ -156,34 +168,44 @@ export default function FeedbackScreen({
                     >
                       {opt.label}
                     </Text>
+                    {selected && (
+                      <View style={styles.selectedCheck}>
+                        <Ionicons name="checkmark" size={16} color={colors.text.inverse} />
+                      </View>
+                    )}
                   </TouchableOpacity>
                 );
               })}
             </View>
           </View>
 
+          {/* Divider */}
+          <View style={styles.divider} />
+
           {/* Question 2: AI Helpfulness */}
           <View style={styles.questionSection}>
-            <Text style={styles.questionText}>
-              Was the AI able to assist you?
-            </Text>
-            <View style={styles.optionsRow}>
+            <Text style={styles.questionLabel}>AI helpfulness</Text>
+            <Text style={styles.questionHint}>Was the AI assistant able to help you?</Text>
+            <View style={styles.optionsColumn}>
               {helpfulnessOptions.map((opt) => {
                 const selected = helpfulness === opt.value;
                 return (
                   <TouchableOpacity
                     key={opt.value}
                     style={[
-                      styles.optionChip,
-                      selected && styles.optionChipSelected,
+                      styles.optionCard,
+                      selected && styles.optionCardSelected,
                     ]}
                     onPress={() => setHelpfulness(opt.value)}
+                    activeOpacity={0.7}
                   >
-                    <Ionicons
-                      name={opt.icon as any}
-                      size={20}
-                      color={selected ? colors.white : colors.text.secondary}
-                    />
+                    <View style={[styles.optionIconCircle, selected && styles.optionIconCircleSelected]}>
+                      <Ionicons
+                        name={opt.icon as any}
+                        size={20}
+                        color={selected ? colors.text.inverse : colors.text.tertiary}
+                      />
+                    </View>
                     <Text
                       style={[
                         styles.optionLabel,
@@ -192,22 +214,29 @@ export default function FeedbackScreen({
                     >
                       {opt.label}
                     </Text>
+                    {selected && (
+                      <View style={styles.selectedCheck}>
+                        <Ionicons name="checkmark" size={16} color={colors.text.inverse} />
+                      </View>
+                    )}
                   </TouchableOpacity>
                 );
               })}
             </View>
           </View>
 
+          {/* Divider */}
+          <View style={styles.divider} />
+
           {/* Question 3: Free text */}
           <View style={styles.questionSection}>
-            <Text style={styles.questionText}>
-              Anything we could improve? (optional)
-            </Text>
+            <Text style={styles.questionLabel}>Anything else?</Text>
+            <Text style={styles.questionHint}>Optional -- tell us what could be better</Text>
             <TextInput
               style={styles.textInput}
               value={freeText}
               onChangeText={setFreeText}
-              placeholder="Tell us what could be better..."
+              placeholder="Share your thoughts..."
               placeholderTextColor={colors.text.tertiary}
               multiline
               numberOfLines={4}
@@ -215,28 +244,31 @@ export default function FeedbackScreen({
             />
           </View>
 
-          {/* Submit */}
-          <TouchableOpacity
-            style={[
-              styles.submitButton,
-              (!canSubmit || submitting) && styles.submitButtonDisabled,
-            ]}
-            onPress={handleSubmit}
-            disabled={!canSubmit || submitting}
-          >
-            <Text style={styles.submitButtonText}>
-              {submitting ? 'Submitting...' : 'Submit Feedback'}
-            </Text>
-          </TouchableOpacity>
+          {/* Actions */}
+          <View style={styles.actionSection}>
+            <TouchableOpacity
+              style={[
+                styles.primaryButton,
+                styles.submitButton,
+                (!canSubmit || submitting) && styles.buttonDisabled,
+              ]}
+              onPress={handleSubmit}
+              disabled={!canSubmit || submitting}
+            >
+              <Text style={styles.primaryButtonText}>
+                {submitting ? 'Submitting...' : 'Submit Feedback'}
+              </Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.skipButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Text style={styles.skipText}>Skip</Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.ghostButton}
+              onPress={() => navigation.goBack()}
+            >
+              <Text style={styles.ghostButtonText}>Skip</Text>
+            </TouchableOpacity>
+          </View>
 
-          <View style={{ height: 40 }} />
+          <View style={{ height: spacing.xxxl }} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -246,126 +278,207 @@ export default function FeedbackScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.primary,
+    backgroundColor: colors.bg.screen,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 24,
-    paddingTop: 32,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.xxl,
+    paddingBottom: spacing.xxxl,
+  },
+
+  // ── Header ──
+  headerSection: {
+    marginBottom: spacing.xxxl,
+  },
+  overline: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginBottom: spacing.md,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '700',
+    ...typography.display,
     color: colors.text.primary,
-    marginBottom: 8,
+    marginBottom: spacing.md,
   },
   subtitle: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.text.secondary,
-    lineHeight: 22,
-    marginBottom: 32,
+    lineHeight: 24,
   },
+
+  // ── Questions ──
   questionSection: {
-    marginBottom: 28,
+    marginBottom: spacing.xxl,
   },
-  questionText: {
-    fontSize: 17,
-    fontWeight: '600',
+  questionLabel: {
+    ...typography.h2,
     color: colors.text.primary,
-    marginBottom: 12,
+    marginBottom: spacing.xs,
   },
-  optionsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
+  questionHint: {
+    ...typography.bodySm,
+    color: colors.text.tertiary,
+    marginBottom: spacing.lg,
   },
-  optionChip: {
+  divider: {
+    height: 1,
+    backgroundColor: colors.border.light,
+    marginBottom: spacing.xxl,
+  },
+
+  // ── Option cards ──
+  optionsColumn: {
+    gap: spacing.sm,
+  },
+  optionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: colors.bg.grouped,
-    borderWidth: 1,
-    borderColor: colors.border.light,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    borderRadius: radii.md,
+    backgroundColor: colors.bg.input,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    gap: spacing.md,
   },
-  optionChipSelected: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
+  optionCardSelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  optionIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.border.default,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  optionIconCircleSelected: {
+    backgroundColor: 'rgba(255,255,255,0.2)',
   },
   optionLabel: {
-    fontSize: 14,
-    fontWeight: '500',
+    ...typography.label,
     color: colors.text.primary,
+    flex: 1,
   },
   optionLabelSelected: {
-    color: colors.white,
+    color: colors.text.inverse,
   },
-  textInput: {
-    backgroundColor: colors.bg.grouped,
+  selectedCheck: {
+    width: 24,
+    height: 24,
     borderRadius: 12,
-    padding: 16,
-    fontSize: 15,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  // ── Text input ──
+  textInput: {
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.lg,
+    ...typography.body,
     color: colors.text.primary,
-    minHeight: 100,
-    borderWidth: 1,
-    borderColor: colors.border.light,
+    minHeight: 120,
+    borderWidth: 1.5,
+    borderColor: colors.border.default,
+  },
+
+  // ── Actions ──
+  actionSection: {
+    marginTop: spacing.xl,
+    gap: spacing.sm,
+  },
+  primaryButton: {
+    backgroundColor: colors.primary,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xxxl,
   },
   submitButton: {
-    backgroundColor: colors.accent,
-    paddingVertical: 16,
-    borderRadius: 12,
+    width: '100%',
+  },
+  primaryButtonText: {
+    ...typography.button,
+    color: colors.text.inverse,
+  },
+  buttonDisabled: {
+    opacity: 0.35,
+  },
+  ghostButton: {
+    height: layout.buttonHeight,
     alignItems: 'center',
-    marginTop: 8,
+    justifyContent: 'center',
   },
-  submitButtonDisabled: {
-    opacity: 0.5,
+  ghostButtonText: {
+    ...typography.button,
+    color: colors.text.tertiary,
   },
-  submitButtonText: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.white,
-  },
-  skipButton: {
-    alignItems: 'center',
-    paddingVertical: 16,
-  },
-  skipText: {
-    fontSize: 15,
-    color: colors.text.secondary,
-  },
-  thankYou: {
+
+  // ── Success state ──
+  successContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 32,
+    paddingHorizontal: spacing.xxxl,
   },
-  thankYouTitle: {
-    fontSize: 24,
-    fontWeight: '700',
+  successIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+  },
+  successTitle: {
+    ...typography.display,
     color: colors.text.primary,
-    marginTop: 16,
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
-  thankYouSub: {
-    fontSize: 15,
+  successSub: {
+    ...typography.body,
     color: colors.text.secondary,
     textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 32,
+    lineHeight: 24,
+    marginBottom: spacing.xxxl,
   },
-  doneButton: {
-    backgroundColor: colors.accent,
-    paddingHorizontal: 48,
-    paddingVertical: 14,
-    borderRadius: 12,
+
+  // ── Error state ──
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: spacing.xxxl,
   },
-  doneButtonText: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.white,
+  errorIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.statusBg.error,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+  },
+  errorTitle: {
+    ...typography.h1,
+    color: colors.text.primary,
+    marginBottom: spacing.sm,
+    textAlign: 'center',
+  },
+  errorSub: {
+    ...typography.body,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: spacing.xxxl,
   },
 });

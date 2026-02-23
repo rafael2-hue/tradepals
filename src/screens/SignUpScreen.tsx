@@ -14,6 +14,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLogin: () => void; onBack?: () => void }) {
@@ -84,15 +87,16 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
         >
           {onBack && (
             <TouchableOpacity onPress={onBack} style={styles.backButton}>
-              <Ionicons name="chevron-back" size={28} color={colors.text.primary} />
+              <Ionicons name="arrow-back" size={24} color={colors.text.primary} />
             </TouchableOpacity>
           )}
 
           <View style={styles.header}>
-            <Text style={styles.logo}>QuotePilot</Text>
-            <Text style={styles.subtitle}>Create your account</Text>
+            <Text style={styles.title}>Create your{'\n'}account</Text>
+            <Text style={styles.subtitle}>Start generating AI-powered quotes today.</Text>
           </View>
 
+          {/* Social buttons */}
           <View style={styles.socialButtons}>
             {Platform.OS === 'ios' && (
               <TouchableOpacity
@@ -104,8 +108,8 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
                   <ActivityIndicator color="#fff" />
                 ) : (
                   <>
-                    <Ionicons name="logo-apple" size={22} color="#fff" />
-                    <Text style={[styles.socialButtonText, styles.appleButtonText]}>
+                    <Ionicons name="logo-apple" size={20} color="#fff" />
+                    <Text style={[styles.socialButtonText, { color: '#fff' }]}>
                       Continue with Apple
                     </Text>
                   </>
@@ -114,7 +118,7 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
             )}
 
             <TouchableOpacity
-              style={[styles.socialButton, styles.googleButton]}
+              style={[styles.socialButton, styles.outlineButton]}
               onPress={handleGoogle}
               disabled={socialLoading !== null}
             >
@@ -122,45 +126,43 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
                 <ActivityIndicator color={colors.text.primary} />
               ) : (
                 <>
-                  <Ionicons name="logo-google" size={20} color="#4285F4" />
-                  <Text style={[styles.socialButtonText, styles.googleButtonText]}>
-                    Continue with Google
-                  </Text>
+                  <Ionicons name="logo-google" size={18} color="#4285F4" />
+                  <Text style={styles.socialButtonText}>Continue with Google</Text>
                 </>
               )}
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.socialButton, styles.facebookButton]}
+              style={[styles.socialButton, styles.outlineButton]}
               onPress={handleFacebook}
               disabled={socialLoading !== null}
             >
               {socialLoading === 'facebook' ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={colors.text.primary} />
               ) : (
                 <>
-                  <Ionicons name="logo-facebook" size={22} color="#fff" />
-                  <Text style={[styles.socialButtonText, styles.facebookButtonText]}>
-                    Continue with Facebook
-                  </Text>
+                  <Ionicons name="logo-facebook" size={20} color="#1877F2" />
+                  <Text style={styles.socialButtonText}>Continue with Facebook</Text>
                 </>
               )}
             </TouchableOpacity>
           </View>
 
+          {/* Divider */}
           <View style={styles.divider}>
             <View style={styles.dividerLine} />
             <Text style={styles.dividerText}>or</Text>
             <View style={styles.dividerLine} />
           </View>
 
+          {/* Email form toggle */}
           {!showEmailForm ? (
             <TouchableOpacity
-              style={styles.emailToggle}
+              style={[styles.socialButton, styles.outlineButton]}
               onPress={() => setShowEmailForm(true)}
             >
-              <Ionicons name="mail-outline" size={20} color={colors.text.secondary} />
-              <Text style={styles.emailToggleText}>Sign up with email</Text>
+              <Ionicons name="mail-outline" size={18} color={colors.text.secondary} />
+              <Text style={styles.socialButtonText}>Sign up with email</Text>
             </TouchableOpacity>
           ) : (
             <View style={styles.form}>
@@ -207,14 +209,14 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
               />
 
               <TouchableOpacity
-                style={[styles.button, loading && styles.buttonDisabled]}
+                style={[styles.primaryButton, loading && styles.buttonDisabled]}
                 onPress={handleSignUp}
                 disabled={loading}
               >
                 {loading ? (
                   <ActivityIndicator color={colors.white} />
                 ) : (
-                  <Text style={styles.buttonText}>Create Account</Text>
+                  <Text style={styles.primaryButtonText}>Create Account</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -235,150 +237,118 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.primary,
+    backgroundColor: colors.bg.screen,
   },
   flex: {
     flex: 1,
   },
   inner: {
     flexGrow: 1,
-    paddingHorizontal: 24,
+    paddingHorizontal: layout.screenPadding,
     justifyContent: 'center',
-    paddingVertical: 40,
+    paddingVertical: spacing.xxxl,
   },
   backButton: {
     position: 'absolute',
-    top: 12,
+    top: spacing.lg,
     left: 0,
-    padding: 4,
+    padding: spacing.sm,
   },
   header: {
-    alignItems: 'center',
-    marginBottom: 36,
+    marginBottom: spacing.xxxl,
   },
-  logo: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: colors.accent,
-    marginBottom: 8,
+  title: {
+    ...typography.display,
+    color: colors.text.primary,
+    marginBottom: spacing.sm,
   },
   subtitle: {
-    fontSize: 17,
+    ...typography.body,
     color: colors.text.secondary,
   },
   socialButtons: {
-    gap: 12,
-    marginBottom: 24,
+    gap: spacing.md,
+    marginBottom: spacing.xl,
   },
   socialButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 15,
-    borderRadius: 14,
-    gap: 10,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
+    gap: spacing.md,
   },
   appleButton: {
     backgroundColor: '#000',
   },
-  googleButton: {
-    backgroundColor: colors.bg.primary,
+  outlineButton: {
     borderWidth: 1,
-    borderColor: colors.border.light,
-  },
-  facebookButton: {
-    backgroundColor: '#1877F2',
+    borderColor: colors.border.default,
   },
   socialButtonText: {
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  appleButtonText: {
-    color: '#fff',
-  },
-  googleButtonText: {
+    ...typography.button,
     color: colors.text.primary,
-  },
-  facebookButtonText: {
-    color: '#fff',
   },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: spacing.xl,
   },
   dividerLine: {
     flex: 1,
     height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border.light,
+    backgroundColor: colors.border.default,
   },
   dividerText: {
+    ...typography.caption,
     color: colors.text.tertiary,
-    fontSize: 14,
-    paddingHorizontal: 16,
-  },
-  emailToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 15,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border.light,
-    gap: 8,
-    marginBottom: 24,
-  },
-  emailToggleText: {
-    fontSize: 16,
-    color: colors.text.secondary,
-    fontWeight: '500',
+    paddingHorizontal: spacing.lg,
   },
   form: {
-    marginBottom: 24,
+    marginBottom: spacing.xxl,
   },
   label: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text.primary,
-    marginBottom: 6,
-    marginTop: 16,
+    ...typography.labelSm,
+    color: colors.text.secondary,
+    marginBottom: spacing.sm,
+    marginTop: spacing.xl,
   },
   input: {
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 17,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    height: layout.inputHeight,
+    ...typography.body,
     color: colors.text.primary,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
   },
-  button: {
-    backgroundColor: colors.accent,
-    paddingVertical: 16,
-    borderRadius: 14,
+  primaryButton: {
+    backgroundColor: colors.primary,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
     alignItems: 'center',
-    marginTop: 24,
+    justifyContent: 'center',
+    marginTop: spacing.xxl,
   },
   buttonDisabled: {
-    opacity: 0.6,
+    opacity: 0.3,
   },
-  buttonText: {
-    fontSize: 17,
-    fontWeight: '700',
+  primaryButtonText: {
+    ...typography.button,
     color: colors.white,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
+    marginTop: spacing.xl,
   },
   footerText: {
-    fontSize: 15,
+    ...typography.bodySm,
     color: colors.text.secondary,
   },
   footerLink: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.accent,
+    ...typography.bodySm,
+    fontFamily: 'Mulish_600SemiBold',
+    color: colors.text.primary,
+    textDecorationLine: 'underline',
   },
 });

@@ -12,26 +12,29 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
 import { Job } from '../types/job';
 import { capturePayment } from '../lib/stripe';
 import { updateLearningFromJob } from '../lib/learning';
 import { useAuth } from '../contexts/AuthContext';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
-  urgent: { bg: '#FFE5E5', text: '#CC0000' },
-  soon: { bg: '#FFF3E0', text: '#CC7A00' },
-  routine: { bg: '#E8F5E9', text: '#2E7D32' },
+  urgent: { bg: colors.statusBg.error, text: colors.status.error },
+  soon: { bg: colors.statusBg.warning, text: colors.status.warning },
+  routine: { bg: colors.statusBg.success, text: colors.status.success },
 };
 
 const concernColors: Record<string, string> = {
   none: colors.text.secondary,
-  minor: '#CC7A00',
-  serious: '#CC0000',
+  minor: colors.status.warning,
+  serious: colors.status.error,
 };
 
 const roleLabels: Record<string, { label: string; color: string }> = {
-  user: { label: 'Customer', color: colors.accent },
-  ai: { label: 'AI Assistant', color: '#2E7D32' },
+  user: { label: 'Customer', color: colors.text.primary },
+  ai: { label: 'AI Assistant', color: colors.text.secondary },
   system: { label: 'System', color: colors.text.tertiary },
 };
 
@@ -50,19 +53,20 @@ export default function JobDetailScreen({
   if (!job) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
-          <Ionicons name="alert-circle-outline" size={48} color={colors.status.error} />
-          <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text.primary, marginTop: 16, marginBottom: 8 }}>
-            Job Not Found
-          </Text>
-          <Text style={{ fontSize: 15, color: colors.text.secondary, textAlign: 'center', marginBottom: 24 }}>
+        <View style={styles.notFoundContainer}>
+          <View style={styles.notFoundIconContainer}>
+            <Ionicons name="alert-circle-outline" size={40} color={colors.status.error} />
+          </View>
+          <Text style={styles.notFoundTitle}>Job Not Found</Text>
+          <Text style={styles.notFoundMessage}>
             The job data could not be loaded. Please go back and try again.
           </Text>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
-            style={{ backgroundColor: colors.accent, paddingVertical: 14, paddingHorizontal: 32, borderRadius: 12 }}
+            style={styles.notFoundButton}
+            activeOpacity={0.8}
           >
-            <Text style={{ fontSize: 17, fontWeight: '600', color: colors.white }}>Go Back</Text>
+            <Text style={styles.notFoundButtonText}>Go Back</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -74,11 +78,11 @@ export default function JobDetailScreen({
   const isReleased = job.paymentStatus === 'released';
 
   const statusLabel: Record<string, { label: string; color: string; bg: string }> = {
-    unpaid: { label: 'Unpaid', color: '#CC7A00', bg: '#FFF3E0' },
-    held: { label: 'Deposit Held', color: '#1565C0', bg: '#E3F2FD' },
-    captured: { label: 'Paid', color: '#2E7D32', bg: '#E8F5E9' },
-    released: { label: 'Funds Released', color: '#2E7D32', bg: '#E8F5E9' },
-    refunded: { label: 'Refunded', color: '#C62828', bg: '#FCE4EC' },
+    unpaid: { label: 'Unpaid', color: colors.status.warning, bg: colors.statusBg.warning },
+    held: { label: 'Deposit Held', color: colors.status.info, bg: colors.statusBg.info },
+    captured: { label: 'Paid', color: colors.status.success, bg: colors.statusBg.success },
+    released: { label: 'Funds Released', color: colors.status.success, bg: colors.statusBg.success },
+    refunded: { label: 'Refunded', color: colors.status.error, bg: colors.statusBg.error },
   };
   const ps = statusLabel[job.paymentStatus] || statusLabel.unpaid;
 
@@ -192,34 +196,38 @@ export default function JobDetailScreen({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color={colors.accent} />
-          </TouchableOpacity>
-          <Text style={styles.pageTitle}>Job Detail</Text>
-        </View>
+        {/* Header Navigation */}
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backButton}
+          activeOpacity={0.6}
+        >
+          <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
+          <Text style={styles.backLabel}>Jobs</Text>
+        </TouchableOpacity>
+
+        {/* Job Header */}
         <View style={styles.jobHeader}>
           <Text style={styles.customerName}>{job.quote.customer_name}</Text>
           <Text style={styles.dateText}>{formatDate(job.createdAt)}</Text>
           <View style={styles.badgeRow}>
-            <View style={[styles.urgencyBadge, { backgroundColor: urgency.bg }]}>
-              <Text style={[styles.urgencyText, { color: urgency.text }]}>
+            <View style={[styles.badge, { backgroundColor: urgency.bg }]}>
+              <Text style={[styles.badgeText, { color: urgency.text }]}>
                 {(job.quote.urgency ?? 'routine').charAt(0).toUpperCase() + (job.quote.urgency ?? 'routine').slice(1)}
               </Text>
             </View>
-            <View style={[styles.paymentBadge, { backgroundColor: ps.bg }]}>
-              <Text style={[styles.paymentBadgeText, { color: ps.color }]}>
+            <View style={[styles.badge, { backgroundColor: ps.bg }]}>
+              <Text style={[styles.badgeText, { color: ps.color }]}>
                 {ps.label}
               </Text>
             </View>
-            <View style={styles.sourceBadge}>
+            <View style={[styles.badge, { backgroundColor: colors.bg.input }]}>
               <Ionicons
                 name={job.source === 'live' ? 'videocam-outline' : 'create-outline'}
                 size={12}
                 color={colors.text.secondary}
               />
-              <Text style={styles.sourceText}>
+              <Text style={[styles.badgeText, { color: colors.text.secondary, marginLeft: spacing.xs }]}>
                 {job.source === 'live' ? 'Live Session' : 'Manual'}
               </Text>
             </View>
@@ -293,7 +301,7 @@ export default function JobDetailScreen({
                 {eq.concern_level && eq.concern_level !== 'none' && (
                   <View style={[
                     styles.concernBadge,
-                    { backgroundColor: eq.concern_level === 'serious' ? '#FFE5E5' : '#FFF3E0' },
+                    { backgroundColor: eq.concern_level === 'serious' ? colors.statusBg.error : colors.statusBg.warning },
                   ]}>
                     <Text style={[
                       styles.concernText,
@@ -338,7 +346,8 @@ export default function JobDetailScreen({
                     -{'\u00A3'}{job.commissionAmount.toLocaleString()}
                   </Text>
                 </View>
-                <View style={[styles.paymentRow, styles.payoutRow]}>
+                <View style={styles.paymentDivider} />
+                <View style={styles.paymentRow}>
                   <Text style={styles.payoutLabel}>Your Payout</Text>
                   <Text style={styles.payoutValue}>
                     {'\u00A3'}{((job.amountPaid ?? 0) - job.commissionAmount).toLocaleString()}
@@ -357,19 +366,20 @@ export default function JobDetailScreen({
 
         {/* Release Funds Action */}
         {isHeld && job.paymentIntentId && (
-          <View style={styles.releaseSection}>
-            <Text style={styles.releaseNote}>
+          <View style={styles.actionSection}>
+            <Text style={styles.actionNote}>
               The customer's deposit of {'\u00A3'}{job.amountPaid?.toLocaleString() ?? '0'} is
               currently held. Once the job is complete, release the funds to
               finalise payment.
             </Text>
             <TouchableOpacity
-              style={[styles.releaseButton, releasing && { opacity: 0.6 }]}
+              style={[styles.primaryButton, releasing && { opacity: 0.5 }]}
               onPress={handleReleaseFunds}
               disabled={releasing}
+              activeOpacity={0.8}
             >
-              <Ionicons name="checkmark-circle" size={20} color={colors.white} style={{ marginRight: 8 }} />
-              <Text style={styles.releaseButtonText}>
+              <Ionicons name="checkmark-circle" size={20} color={colors.white} style={{ marginRight: spacing.sm }} />
+              <Text style={styles.primaryButtonText}>
                 {releasing ? 'Releasing...' : 'Mark Complete & Release Funds'}
               </Text>
             </TouchableOpacity>
@@ -378,18 +388,19 @@ export default function JobDetailScreen({
 
         {/* Remind Customer */}
         {showRemindButton && (
-          <View style={styles.remindSection}>
+          <View style={styles.actionSection}>
             <TouchableOpacity
-              style={styles.remindButton}
+              style={styles.secondaryButton}
               onPress={handleRemindCustomer}
+              activeOpacity={0.8}
             >
-              <Ionicons name="notifications-outline" size={20} color={colors.accent} style={{ marginRight: 8 }} />
-              <Text style={styles.remindButtonText}>Remind Customer</Text>
+              <Ionicons name="notifications-outline" size={20} color={colors.primary} style={{ marginRight: spacing.sm }} />
+              <Text style={styles.secondaryButtonText}>Remind Customer</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        <View style={{ height: 40 }} />
+        <View style={{ height: spacing.xxxl }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -398,139 +409,154 @@ export default function JobDetailScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.primary,
+    backgroundColor: colors.bg.screen,
   },
-  headerRow: {
-    flexDirection: 'row',
+  notFoundContainer: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
+    paddingHorizontal: spacing.xxxl,
+  },
+  notFoundIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: radii.pill,
+    backgroundColor: colors.statusBg.error,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+  },
+  notFoundTitle: {
+    ...typography.h2,
+    color: colors.text.primary,
+    marginBottom: spacing.sm,
+  },
+  notFoundMessage: {
+    ...typography.body,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    marginBottom: layout.sectionGap,
+    lineHeight: 24,
+  },
+  notFoundButton: {
+    backgroundColor: colors.primary,
+    height: layout.buttonHeight,
+    paddingHorizontal: spacing.xxxl,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notFoundButtonText: {
+    ...typography.button,
+    color: colors.text.inverse,
   },
   backButton: {
-    justifyContent: 'center',
-    marginRight: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+    alignSelf: 'flex-start',
   },
-  pageTitle: {
-    fontSize: 17,
-    fontWeight: '400',
-    color: colors.accent,
+  backLabel: {
+    ...typography.label,
+    color: colors.text.primary,
+    marginLeft: spacing.xs,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 20,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.lg,
+    paddingBottom: layout.screenPadding,
   },
   jobHeader: {
-    marginBottom: 24,
+    marginBottom: layout.sectionGap,
   },
   customerName: {
-    fontSize: 24,
-    fontWeight: '700',
+    ...typography.displaySm,
     color: colors.text.primary,
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   dateText: {
-    fontSize: 14,
-    color: colors.text.secondary,
-    marginBottom: 12,
+    ...typography.bodySm,
+    color: colors.text.tertiary,
+    marginBottom: spacing.lg,
   },
   badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
     flexWrap: 'wrap',
   },
-  urgencyBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  urgencyText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  paymentBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  paymentBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  sourceBadge: {
+  badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.bg.grouped,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 1,
+    borderRadius: radii.pill,
   },
-  sourceText: {
+  badgeText: {
+    ...typography.labelSm,
     fontSize: 12,
-    color: colors.text.secondary,
-    fontWeight: '500',
   },
   section: {
-    marginBottom: 24,
+    marginBottom: layout.sectionGap,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text.primary,
-    marginBottom: 12,
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginBottom: spacing.lg,
   },
   conversationCard: {
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 12,
-    padding: 16,
-    gap: 12,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.lg,
+    padding: layout.cardPadding,
+    gap: spacing.lg,
   },
   messageRow: {
-    gap: 2,
+    gap: spacing.xs,
   },
   roleLabel: {
+    ...typography.labelSm,
     fontSize: 12,
-    fontWeight: '700',
   },
   messageText: {
+    ...typography.body,
     fontSize: 15,
     color: colors.text.primary,
     lineHeight: 22,
   },
   jobSummary: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.text.primary,
-    lineHeight: 22,
-    marginBottom: 16,
+    lineHeight: 24,
+    marginBottom: spacing.xl,
   },
   tableHeader: {
     flexDirection: 'row',
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.separator,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.default,
   },
   tableHeaderText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text.secondary,
+    ...typography.overline,
+    fontSize: 11,
+    color: colors.text.tertiary,
   },
   tableRow: {
     flexDirection: 'row',
-    paddingVertical: 10,
+    paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border.light,
   },
   tableCell: {
+    ...typography.body,
     fontSize: 15,
     color: colors.text.primary,
   },
   colDescription: {
     flex: 1,
-    paddingRight: 8,
+    paddingRight: spacing.sm,
   },
   colHours: {
     width: 50,
@@ -541,66 +567,66 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   totalCard: {
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 12,
-    padding: 20,
+    backgroundColor: colors.primary,
+    borderRadius: radii.lg,
+    padding: layout.screenPadding,
     alignItems: 'center',
-    marginTop: 16,
-    marginBottom: 12,
+    marginTop: spacing.xl,
+    marginBottom: spacing.md,
   },
   totalLabel: {
-    fontSize: 14,
-    color: colors.text.secondary,
-    marginBottom: 4,
+    ...typography.bodySm,
+    color: colors.text.inverse,
+    opacity: 0.7,
+    marginBottom: spacing.xs,
   },
   totalRange: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: colors.text.primary,
+    ...typography.displaySm,
+    color: colors.text.inverse,
   },
   notesText: {
-    fontSize: 14,
+    ...typography.bodySm,
     color: colors.text.secondary,
-    lineHeight: 20,
     fontStyle: 'italic',
+    lineHeight: 21,
   },
   equipmentRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 8,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    marginBottom: spacing.sm,
   },
   equipmentInfo: {
     flex: 1,
-    marginRight: 8,
+    marginRight: spacing.md,
   },
   equipmentName: {
+    ...typography.label,
     fontSize: 15,
-    fontWeight: '600',
     color: colors.text.primary,
   },
   equipmentDesc: {
-    fontSize: 13,
+    ...typography.caption,
     color: colors.text.secondary,
-    marginTop: 2,
+    marginTop: spacing.xs,
   },
   concernBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 1,
+    borderRadius: radii.pill,
   },
   concernText: {
+    ...typography.labelSm,
     fontSize: 11,
-    fontWeight: '700',
   },
   paymentCard: {
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 12,
-    padding: 16,
-    gap: 10,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.lg,
+    padding: layout.cardPadding,
+    gap: spacing.lg,
   },
   paymentRow: {
     flexDirection: 'row',
@@ -608,71 +634,61 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   paymentLabel: {
+    ...typography.body,
     fontSize: 15,
     color: colors.text.secondary,
   },
   paymentValue: {
+    ...typography.label,
     fontSize: 15,
-    fontWeight: '600',
     color: colors.text.primary,
   },
-  payoutRow: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border.separator,
-    paddingTop: 10,
-    marginTop: 4,
+  paymentDivider: {
+    height: 1,
+    backgroundColor: colors.border.default,
   },
   payoutLabel: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...typography.h3,
     color: colors.text.primary,
   },
   payoutValue: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.status.success,
+    ...typography.h2,
+    color: colors.text.primary,
   },
-  releaseSection: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border.light,
-    paddingTop: 24,
-    marginBottom: 8,
+  actionSection: {
+    marginBottom: spacing.lg,
   },
-  releaseNote: {
-    fontSize: 14,
+  actionNote: {
+    ...typography.bodySm,
     color: colors.text.secondary,
     textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 16,
+    lineHeight: 21,
+    marginBottom: spacing.lg,
   },
-  releaseButton: {
-    backgroundColor: colors.status.success,
-    paddingVertical: 16,
-    borderRadius: 12,
+  primaryButton: {
+    backgroundColor: colors.primary,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
   },
-  releaseButtonText: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.white,
+  primaryButtonText: {
+    ...typography.button,
+    color: colors.text.inverse,
   },
-  remindSection: {
-    marginTop: 16,
-  },
-  remindButton: {
+  secondaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.accent,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.white,
   },
-  remindButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.accent,
+  secondaryButtonText: {
+    ...typography.button,
+    color: colors.primary,
   },
 });

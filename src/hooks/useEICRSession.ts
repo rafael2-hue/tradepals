@@ -51,6 +51,8 @@ export function useEICRSession() {
   const reconnectAttempts = useRef(0);
   const lastElectricianRef = useRef<{ businessName: string; contactName: string; registration?: string } | undefined>(undefined);
   const lastVoiceRef = useRef<string | undefined>(undefined);
+  const cameraModeRef = useRef(false);
+  const targetSectionRef = useRef<string | undefined>(undefined);
   const intentionalDisconnect = useRef(false);
   const hasGreeted = useRef(false);
 
@@ -75,17 +77,39 @@ export function useEICRSession() {
     return clientRef.current;
   }, []);
 
-  const connect = useCallback(async (electrician?: { businessName: string; contactName: string; registration?: string }, voiceName?: string) => {
+  const connect = useCallback(async (
+    electrician?: { businessName: string; contactName: string; registration?: string },
+    voiceName?: string,
+    options?: {
+      cameraMode?: boolean;
+      targetSection?: string;
+      initialCertificate?: Partial<EICRCertificate>;
+    },
+  ) => {
     const client = getClient();
     intentionalDisconnect.current = false;
     reconnectAttempts.current = 0;
     hasGreeted.current = false;
     lastElectricianRef.current = electrician;
     lastVoiceRef.current = voiceName;
+    cameraModeRef.current = options?.cameraMode ?? false;
+    targetSectionRef.current = options?.targetSection;
     setConnecting(true);
     setError(null);
     setIsComplete(false);
-    setCertificate({ circuits: [], observations: [], inspectionOutcomes: {} });
+
+    // Use initial certificate if provided (camera scan building on existing data), otherwise blank
+    if (options?.initialCertificate) {
+      setCertificate({
+        ...options.initialCertificate,
+        circuits: options.initialCertificate.circuits ?? [],
+        observations: options.initialCertificate.observations ?? [],
+        inspectionOutcomes: options.initialCertificate.inspectionOutcomes ?? {},
+      });
+    } else {
+      setCertificate({ circuits: [], observations: [], inspectionOutcomes: {} });
+    }
+
     setCompletedSections(new Set());
     setCurrentSection('installation');
     transcriptRef.current = [];
@@ -98,8 +122,13 @@ export function useEICRSession() {
       return false;
     }
 
-    console.log('[EICR] Connecting to', MODEL_NAME, 'voice:', voiceName || 'default');
+    const isCameraMode = options?.cameraMode ?? false;
+    // Always use the regular EICR config — the native audio model rejects system
+    // instructions containing camera/vision references (code 1007). Camera frames
+    // are sent via sendRealtimeInput regardless, and the model processes them.
+    // Camera-specific context is conveyed through the greeting message instead.
     const config = buildEICRLiveConfig(electrician, voiceName);
+    console.log('[EICR] Connecting to', MODEL_NAME, 'voice:', voiceName || 'default', isCameraMode ? '(camera mode)' : '');
     try {
       const success = await client.connect(MODEL_NAME, config);
       console.log('[EICR] Connection result:', success ? 'CONNECTED' : 'FAILED');
@@ -233,7 +262,15 @@ export function useEICRSession() {
         hasGreeted.current = true;
         setTimeout(() => {
           try {
-            client.send([{ text: 'Hi, ready to start the EICR.' }], true);
+            let greeting: string;
+            if (cameraModeRef.current) {
+              greeting = targetSectionRef.current
+                ? `I am pointing my camera at the installation. Focus on the ${targetSectionRef.current.replace(/_/g, ' ')} section. You will receive camera frames every few seconds. Be proactive, describe what you see, read any labels or test instrument displays, and call update_eicr_section immediately when you identify data.`
+                : 'I am pointing my camera at the installation. You will receive camera frames every few seconds. Be proactive, describe what you see, read any labels, MCB ratings, test instrument displays, and call update_eicr_section immediately when you identify EICR data. Combine what you see with what I tell you.';
+            } else {
+              greeting = 'Hi, ready to start the EICR.';
+            }
+            client.send([{ text: greeting }], true);
             console.log('[EICR] Greeting trigger sent');
           } catch (e) {
             console.log('[EICR] Greeting trigger failed:', e);
@@ -324,7 +361,7 @@ export function useEICRSession() {
       console.log('[EICR] Connection closed:', e?.reason || 'no reason', 'code:', code);
       setConnected(false);
 
-      if (!intentionalDisconnect.current && (code === 1011 || code === 1008 || code === 1006)) {
+      if (!intentionalDisconnect.current && (code === 1011 || code === 1008 || code === 1006 || code === 1007)) {
         if (reconnectAttempts.current < 5) {
           reconnectAttempts.current += 1;
           const delay = Math.min(1000 * reconnectAttempts.current, 5000);

@@ -16,6 +16,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
 import { generateManualQuote } from '../lib/gemini-manual';
 
 export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
@@ -85,64 +88,84 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={styles.backButton}
+            activeOpacity={0.6}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
+            <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Manual Quote</Text>
+          <View style={{ width: 22 }} />
+        </View>
+
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          {/* Header */}
-          <View style={styles.headerRow}>
-            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-              <Ionicons name="arrow-back" size={24} color={colors.accent} />
-            </TouchableOpacity>
-            <Text style={styles.pageTitle}>Manual Quote</Text>
-          </View>
+          {/* Headline */}
+          <Text style={styles.headline}>Tell us about{'\n'}your project</Text>
+          <Text style={styles.subtitle}>
+            Fill in the details below and we will generate an instant quote for you.
+          </Text>
 
           {/* Contact Details */}
-          <Text style={styles.sectionTitle}>Contact Details</Text>
-          <View style={styles.card}>
-            <TextInput
-              style={styles.input}
-              placeholder="Your Name"
-              placeholderTextColor={colors.text.tertiary}
-              value={name}
-              onChangeText={setName}
-              autoCapitalize="words"
-            />
-            <View style={styles.inputSeparator} />
-            <TextInput
-              style={styles.input}
-              placeholder="Phone Number"
-              placeholderTextColor={colors.text.tertiary}
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-            />
-            <View style={styles.inputSeparator} />
-            <TextInput
-              style={styles.input}
-              placeholder="Email Address"
-              placeholderTextColor={colors.text.tertiary}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-            <View style={styles.inputSeparator} />
-            <TextInput
-              style={styles.input}
-              placeholder="Property Address"
-              placeholderTextColor={colors.text.tertiary}
-              value={address}
-              onChangeText={setAddress}
-              autoCapitalize="words"
-            />
+          <Text style={styles.sectionLabel}>CONTACT DETAILS</Text>
+          <View style={styles.inputGroup}>
+            <View style={styles.inputWrapper}>
+              <TextInput
+                style={styles.input}
+                placeholder="Your Name"
+                placeholderTextColor={colors.text.tertiary}
+                value={name}
+                onChangeText={setName}
+                autoCapitalize="words"
+              />
+            </View>
+            <View style={styles.inputWrapper}>
+              <TextInput
+                style={styles.input}
+                placeholder="Phone Number"
+                placeholderTextColor={colors.text.tertiary}
+                value={phone}
+                onChangeText={setPhone}
+                keyboardType="phone-pad"
+              />
+            </View>
+            <View style={styles.inputWrapper}>
+              <TextInput
+                style={styles.input}
+                placeholder="Email Address"
+                placeholderTextColor={colors.text.tertiary}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+              />
+            </View>
+            <View style={styles.inputWrapper}>
+              <TextInput
+                style={styles.input}
+                placeholder="Property Address"
+                placeholderTextColor={colors.text.tertiary}
+                value={address}
+                onChangeText={setAddress}
+                autoCapitalize="words"
+              />
+            </View>
           </View>
 
           {/* Photos */}
-          <Text style={styles.sectionTitle}>Photos</Text>
-          <TouchableOpacity style={styles.photoBox} onPress={handleAddPhotos}>
-            <Ionicons name="camera-outline" size={32} color={colors.text.secondary} />
+          <Text style={styles.sectionLabel}>PHOTOS</Text>
+          <TouchableOpacity style={styles.photoBox} onPress={handleAddPhotos} activeOpacity={0.7}>
+            <View style={styles.photoIconCircle}>
+              <Ionicons name="camera-outline" size={24} color={colors.text.primary} />
+            </View>
             <Text style={styles.photoBoxText}>Tap to add photos</Text>
             <Text style={styles.photoBoxSubtext}>
               Show the electrical work, consumer unit, or any issues
@@ -162,8 +185,11 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
                   <TouchableOpacity
                     style={styles.photoRemove}
                     onPress={() => handleRemovePhoto(index)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Ionicons name="close-circle" size={22} color={colors.status.error} />
+                    <View style={styles.photoRemoveCircle}>
+                      <Ionicons name="close" size={14} color={colors.white} />
+                    </View>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -171,8 +197,8 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
           )}
 
           {/* Description */}
-          <Text style={styles.sectionTitle}>Describe the Work Needed</Text>
-          <View style={styles.card}>
+          <Text style={styles.sectionLabel}>DESCRIBE THE WORK</Text>
+          <View style={styles.descriptionWrapper}>
             <TextInput
               style={styles.descriptionInput}
               placeholder="E.g. I need 3 new sockets installed in my kitchen, the wiring looks old and I'm not sure if the consumer unit needs replacing..."
@@ -189,10 +215,11 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
             style={[styles.submitButton, submitting && styles.submitButtonDisabled]}
             onPress={handleSubmit}
             disabled={submitting}
+            activeOpacity={0.8}
           >
             {submitting ? (
               <View style={styles.submitRow}>
-                <ActivityIndicator size="small" color={colors.white} style={{ marginRight: 10 }} />
+                <ActivityIndicator size="small" color={colors.white} style={{ marginRight: spacing.md }} />
                 <Text style={styles.submitText}>Generating Quote...</Text>
               </View>
             ) : (
@@ -200,7 +227,7 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
             )}
           </TouchableOpacity>
 
-          <View style={{ height: 40 }} />
+          <View style={{ height: spacing.xxxl }} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -210,85 +237,102 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.grouped,
+    backgroundColor: colors.bg.screen,
   },
-  headerRow: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
+    justifyContent: 'space-between',
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.light,
   },
   backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.sm,
+    backgroundColor: colors.bg.input,
+    alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 2,
   },
-  pageTitle: {
-    fontSize: 17,
-    fontWeight: '400',
-    color: colors.accent,
+  headerTitle: {
+    ...typography.label,
+    color: colors.text.primary,
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: layout.sectionGap,
   },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
+  headline: {
+    ...typography.displaySm,
+    color: colors.text.primary,
+    marginBottom: spacing.md,
+  },
+  subtitle: {
+    ...typography.body,
     color: colors.text.secondary,
-    textTransform: 'uppercase',
-    marginBottom: 8,
-    marginLeft: 4,
+    marginBottom: spacing.xxxl,
   },
-  card: {
-    backgroundColor: colors.bg.primary,
-    borderRadius: 12,
-    marginBottom: 24,
-    overflow: 'hidden',
+  sectionLabel: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginBottom: spacing.md,
+  },
+  inputGroup: {
+    gap: spacing.md,
+    marginBottom: layout.sectionGap,
+  },
+  inputWrapper: {
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
   },
   input: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
+    height: layout.inputHeight,
+    paddingHorizontal: layout.cardPadding,
+    ...typography.body,
     color: colors.text.primary,
   },
-  inputSeparator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border.light,
-    marginLeft: 16,
-  },
   photoBox: {
-    backgroundColor: colors.bg.primary,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: colors.border.light,
-    borderStyle: 'dashed',
-    paddingVertical: 32,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingVertical: spacing.xxxl,
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: spacing.lg,
+  },
+  photoIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
   },
   photoBoxText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text.secondary,
-    marginTop: 8,
+    ...typography.label,
+    color: colors.text.primary,
+    marginBottom: spacing.xs,
   },
   photoBoxSubtext: {
-    fontSize: 13,
+    ...typography.caption,
     color: colors.text.tertiary,
-    marginTop: 4,
   },
   photoRow: {
-    marginBottom: 24,
+    marginBottom: layout.sectionGap,
   },
   photoRowContent: {
-    gap: 10,
+    gap: spacing.md,
   },
   photoThumb: {
     width: 80,
     height: 80,
-    borderRadius: 8,
+    borderRadius: radii.md,
     overflow: 'hidden',
   },
   photoImage: {
@@ -297,32 +341,46 @@ const styles = StyleSheet.create({
   },
   photoRemove: {
     position: 'absolute',
-    top: 2,
-    right: 2,
+    top: spacing.xs,
+    right: spacing.xs,
+  },
+  photoRemoveCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  descriptionWrapper: {
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    marginBottom: layout.sectionGap,
   },
   descriptionInput: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
+    paddingHorizontal: layout.cardPadding,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.lg,
+    ...typography.body,
     color: colors.text.primary,
-    minHeight: 120,
+    minHeight: 140,
   },
   submitButton: {
-    backgroundColor: colors.accent,
-    paddingVertical: 18,
-    borderRadius: 14,
+    backgroundColor: colors.primary,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   submitButtonDisabled: {
-    opacity: 0.7,
+    opacity: 0.5,
   },
   submitRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   submitText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.white,
+    ...typography.button,
+    color: colors.text.inverse,
   },
 });

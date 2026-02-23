@@ -13,18 +13,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
 import { EICRCertificate } from '../types/eicr';
 import { loadEICRCertificates, deleteEICRCertificate } from '../lib/eicr-storage';
 import { useAuth } from '../contexts/AuthContext';
 
 const conditionColors: Record<string, { bg: string; text: string; label: string }> = {
-  satisfactory: { bg: '#E8F5E9', text: '#2E7D32', label: 'Satisfactory' },
-  unsatisfactory: { bg: '#FFE5E5', text: '#CC0000', label: 'Unsatisfactory' },
+  satisfactory: { bg: colors.statusBg.success, text: colors.status.success, label: 'Satisfactory' },
+  unsatisfactory: { bg: colors.statusBg.error, text: colors.status.error, label: 'Unsatisfactory' },
 };
 
 const statusColors: Record<string, { bg: string; text: string; label: string }> = {
-  in_progress: { bg: '#FFF3E0', text: '#CC7A00', label: 'In Progress' },
-  completed: { bg: '#E8F5E9', text: '#2E7D32', label: 'Completed' },
+  in_progress: { bg: colors.statusBg.warning, text: colors.status.warning, label: 'In Progress' },
+  completed: { bg: colors.statusBg.success, text: colors.status.success, label: 'Completed' },
 };
 
 export default function EICRListScreen({ navigation }: { navigation: any }) {
@@ -78,7 +82,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           style={styles.deleteAction}
           onPress={() => handleDelete(cert)}
         >
-          <Ionicons name="trash-outline" size={22} color={colors.white} />
+          <Ionicons name="trash-outline" size={20} color={colors.white} />
           <Text style={styles.swipeActionText}>Delete</Text>
         </TouchableOpacity>
       </View>
@@ -112,6 +116,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           onPress={() => navigation.navigate('EICRSectionHub', { certificate: item })}
           activeOpacity={0.7}
         >
+          {/* Top: Address + Status */}
           <View style={styles.cardTop}>
             <Text style={styles.address} numberOfLines={1}>
               {item.installationAddress || 'No address'}
@@ -123,10 +128,12 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
             </View>
           </View>
 
+          {/* Client name */}
           {item.clientName ? (
             <Text style={styles.clientName}>{item.clientName}</Text>
           ) : null}
 
+          {/* Bottom: Date + Condition + Circuits */}
           <View style={styles.cardBottom}>
             <Text style={styles.dateText}>{formatDate(item.createdAt)}</Text>
             <View style={styles.cardBottomRight}>
@@ -145,9 +152,10 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
             </View>
           </View>
 
+          {/* Reason */}
           {item.reasonForInspection ? (
             <View style={styles.reasonRow}>
-              <Ionicons name="information-circle-outline" size={12} color={colors.text.secondary} />
+              <Ionicons name="information-circle-outline" size={13} color={colors.text.tertiary} />
               <Text style={styles.reasonText}>{item.reasonForInspection}</Text>
             </View>
           ) : null}
@@ -162,16 +170,18 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
         <View style={styles.emptyContainer}>
           <Text style={styles.listTitle}>EICR Certificates</Text>
           <View style={styles.emptyState}>
-            <Ionicons name="document-text-outline" size={64} color={colors.text.tertiary} />
-            <Text style={styles.emptyTitle}>No EICR Certificates Yet</Text>
+            <View style={styles.emptyIconCircle}>
+              <Ionicons name="document-text-outline" size={40} color={colors.text.tertiary} />
+            </View>
+            <Text style={styles.emptyTitle}>No Certificates Yet</Text>
             <Text style={styles.emptyMessage}>
               Start a new EICR certificate and choose which sections to fill in.
             </Text>
             <TouchableOpacity
               style={styles.startButton}
               onPress={() => navigation.navigate('EICRSectionHub')}
+              activeOpacity={0.8}
             >
-              <Ionicons name="add-circle-outline" size={20} color={colors.white} />
               <Text style={styles.startButtonText}>Start EICR</Text>
             </TouchableOpacity>
           </View>
@@ -183,9 +193,15 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
             keyExtractor={(item) => item.id}
             renderItem={renderCertificate}
             contentContainerStyle={styles.listContent}
-            ListHeaderComponent={<Text style={styles.listTitle}>EICR Certificates</Text>}
+            ListHeaderComponent={
+              <Text style={styles.listTitle}>EICR Certificates</Text>
+            }
             refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={colors.text.tertiary}
+              />
             }
           />
           <TouchableOpacity
@@ -204,168 +220,167 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.grouped,
+    backgroundColor: colors.bg.screen,
   },
   listTitle: {
-    fontSize: 17,
-    fontWeight: '600',
+    ...typography.h1,
     color: colors.text.primary,
-    marginBottom: 12,
+    marginBottom: spacing.xl,
   },
   emptyContainer: {
     flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.xxl,
   },
   listContent: {
-    padding: 16,
-    gap: 12,
-    paddingBottom: 100,
+    padding: layout.screenPadding,
+    paddingBottom: 120,
   },
   card: {
-    backgroundColor: colors.bg.primary,
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    padding: layout.cardPadding,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border.default,
   },
   cardTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   address: {
-    fontSize: 17,
-    fontWeight: '600',
+    ...typography.label,
     color: colors.text.primary,
     flex: 1,
-    marginRight: 8,
+    marginRight: spacing.md,
   },
   statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 10,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.pill,
   },
   statusBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
+    ...typography.overline,
+    fontSize: 10,
+    letterSpacing: 0.5,
   },
   clientName: {
-    fontSize: 14,
+    ...typography.bodySm,
     color: colors.text.secondary,
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   cardBottom: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: spacing.md,
   },
   dateText: {
-    fontSize: 13,
+    ...typography.caption,
     color: colors.text.tertiary,
   },
   cardBottomRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
   conditionBadge: {
-    paddingHorizontal: 8,
+    paddingHorizontal: spacing.sm,
     paddingVertical: 2,
-    borderRadius: 8,
+    borderRadius: radii.sm,
   },
   conditionText: {
-    fontSize: 11,
-    fontWeight: '700',
+    ...typography.overline,
+    fontSize: 10,
   },
   circuitCount: {
-    fontSize: 13,
-    color: colors.text.secondary,
+    ...typography.caption,
+    color: colors.text.tertiary,
   },
   reasonRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 8,
-    paddingTop: 8,
+    gap: spacing.xs,
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border.light,
   },
   reasonText: {
-    fontSize: 11,
-    color: colors.text.secondary,
+    ...typography.caption,
+    color: colors.text.tertiary,
   },
   swipeActions: {
     flexDirection: 'row',
-    gap: 8,
-    marginLeft: 8,
+    gap: spacing.sm,
+    marginLeft: spacing.sm,
+    marginBottom: spacing.md,
   },
   deleteAction: {
     backgroundColor: colors.status.error,
     justifyContent: 'center',
     alignItems: 'center',
     width: 76,
-    borderRadius: 12,
+    borderRadius: radii.lg,
   },
   swipeActionText: {
     color: colors.white,
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 4,
+    ...typography.overline,
+    fontSize: 10,
+    marginTop: spacing.xs,
   },
   emptyState: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 40,
+    paddingHorizontal: spacing.xxl,
+  },
+  emptyIconCircle: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: colors.bg.input,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
   },
   emptyTitle: {
-    fontSize: 20,
-    fontWeight: '600',
+    ...typography.h2,
     color: colors.text.primary,
-    marginTop: 16,
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   emptyMessage: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.text.secondary,
     textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 24,
+    lineHeight: 24,
+    marginBottom: layout.sectionGap,
   },
   startButton: {
-    flexDirection: 'row',
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.xxxl,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: colors.accent,
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 14,
+    minWidth: 200,
   },
   startButtonText: {
+    ...typography.button,
     color: colors.white,
-    fontSize: 17,
-    fontWeight: '600',
   },
   fab: {
     position: 'absolute',
-    bottom: 24,
-    right: 24,
+    bottom: spacing.xxl,
+    right: layout.screenPadding,
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 6,
+    ...shadows.lg,
   },
 });

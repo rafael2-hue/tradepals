@@ -12,6 +12,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function CompleteProfileScreen() {
@@ -44,8 +47,8 @@ export default function CompleteProfileScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.header}>
-          <Text style={styles.logo}>QuotePilot</Text>
-          <Text style={styles.title}>Set up your business</Text>
+          <Text style={styles.overline}>SETUP</Text>
+          <Text style={styles.title}>Set up your{'\n'}business</Text>
           <Text style={styles.subtitle}>
             Just a couple of details so your AI assistant knows who it's working for.
           </Text>
@@ -97,75 +100,69 @@ export default function CompleteProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.primary,
+    backgroundColor: colors.bg.screen,
   },
   inner: {
     flex: 1,
-    paddingHorizontal: 24,
+    paddingHorizontal: layout.screenPadding,
     justifyContent: 'center',
   },
   header: {
-    alignItems: 'center',
-    marginBottom: 36,
+    marginBottom: spacing.xxxl,
   },
-  logo: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: colors.accent,
-    marginBottom: 12,
+  overline: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginBottom: spacing.md,
   },
   title: {
-    fontSize: 22,
-    fontWeight: '700',
+    ...typography.display,
     color: colors.text.primary,
-    marginBottom: 8,
+    marginBottom: spacing.md,
   },
   subtitle: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.text.secondary,
-    textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: 24,
   },
   form: {
-    marginBottom: 32,
+    marginBottom: spacing.xxxl,
   },
   label: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text.primary,
-    marginBottom: 6,
-    marginTop: 16,
+    ...typography.labelSm,
+    color: colors.text.secondary,
+    marginBottom: spacing.sm,
+    marginTop: spacing.xl,
   },
   input: {
-    backgroundColor: colors.bg.grouped,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 17,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    height: layout.inputHeight,
+    ...typography.body,
     color: colors.text.primary,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
   },
   button: {
-    backgroundColor: colors.accent,
-    paddingVertical: 16,
-    borderRadius: 14,
+    backgroundColor: colors.primary,
+    height: layout.buttonHeight,
+    borderRadius: radii.md,
     alignItems: 'center',
-    marginTop: 24,
+    justifyContent: 'center',
+    marginTop: spacing.xxl,
   },
   buttonDisabled: {
-    opacity: 0.6,
+    opacity: 0.3,
   },
   buttonText: {
-    fontSize: 17,
-    fontWeight: '700',
+    ...typography.button,
     color: colors.white,
   },
   signOutButton: {
     alignItems: 'center',
   },
   signOutText: {
-    fontSize: 15,
+    ...typography.bodySm,
     color: colors.text.tertiary,
+    textDecorationLine: 'underline',
   },
 });
