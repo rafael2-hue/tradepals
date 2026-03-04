@@ -197,23 +197,24 @@ export default function ReminderScreen({ navigation, route }: { navigation: any;
             placeholderTextColor={colors.text.tertiary}
           />
         </View>
-        {/* Send button */}
-        <View style={{ marginTop: spacing.xl }}>
-          <Button
-            title={timing === 'now' ? 'Send Reminder' : 'Schedule Reminder'}
-            onPress={handleSend}
-            iconLeft={
-              <Ionicons
-                name={timing === 'now' ? 'send' : 'time-outline'}
-                size={18}
-                color={colors.white}
-              />
-            }
-          />
-        </View>
-
-        <View style={{ height: 100 }} />
+        <View style={{ height: 200 }} />
       </ScrollView>
+
+      {/* Floating action button (above tab pill) */}
+      <View style={styles.floatingCard}>
+        <Button
+          title={timing === 'now' ? 'Send Reminder' : 'Schedule Reminder'}
+          size="sm"
+          onPress={handleSend}
+          iconLeft={
+            <Ionicons
+              name={timing === 'now' ? 'send' : 'time-outline'}
+              size={14}
+              color={colors.white}
+            />
+          }
+        />
+      </View>
     </ScreenContainer>
   );
 }
@@ -349,4 +350,11 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
 
+  // Floating card (above tab pill)
+  floatingCard: {
+    position: 'absolute',
+    bottom: 108,
+    left: 44,
+    right: 44,
+  },
 });
