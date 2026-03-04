@@ -30,13 +30,9 @@ export function useElectricianContext() {
     ? guest.electrician?.contact_name ?? null
     : auth.electrician?.contact_name ?? null;
 
-  const depositType: 'fixed' | 'percentage' = isGuestMode
-    ? guest.training?.deposit_type ?? 'percentage'
-    : auth.aiTraining?.deposit_type ?? 'percentage';
-
-  const depositValue: number = isGuestMode
-    ? guest.training?.deposit_value ?? 50
-    : auth.aiTraining?.deposit_value ?? 50;
+  const calloutFee: number = isGuestMode
+    ? guest.training?.callout_fee ?? 0
+    : auth.aiTraining?.callout_fee ?? 0;
 
   const [learningData, setLearningData] = useState<AILearningData | null>(null);
 
@@ -69,8 +65,7 @@ export function useElectricianContext() {
     electricianId,
     businessName,
     contactName,
-    depositType,
-    depositValue,
+    calloutFee,
     geminiTraining,
     learningData,
   };

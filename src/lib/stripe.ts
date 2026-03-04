@@ -1,36 +1,39 @@
 import { supabase } from './supabase';
 
 /**
- * Calculate the deposit amount based on the electrician's training config.
- *
- * - 'fixed': deposit is a flat £ amount (capped at the quote total)
- * - 'percentage': deposit is a percentage of the low-end estimate
- *
- * Returns amount in pounds (£).
+ * Calculate the deposit amount based on the electrician's settings.
  */
 export function calculateDeposit(
-  quoteTotalLow: number,
-  depositType: 'fixed' | 'percentage',
-  depositValue: number,
+  quoteLow: number,
+  depositType: string | undefined,
+  depositValue: number | undefined,
 ): number {
-  if (depositType === 'fixed') {
-    return Math.min(depositValue, quoteTotalLow);
+  if (!depositType || !depositValue) return 75; // default £75
+  if (depositType === 'percentage') {
+    return Math.round(quoteLow * (depositValue / 100));
   }
-  return Math.round((depositValue / 100) * quoteTotalLow);
+  return depositValue;
 }
 
+export type PaymentIntentResult = {
+  clientSecret: string;
+  paymentIntentId: string;
+  commissionAmount: number;
+  commissionRate: number;
+};
+
 /**
- * Call the Supabase Edge Function to create a Stripe PaymentIntent
- * with capture_method: 'manual' (authorise only, no charge).
+ * Call the Supabase Edge Function to create a Stripe PaymentIntent.
+ * The customer's card is charged immediately (no manual capture).
  *
- * Returns the clientSecret needed for the payment sheet and the
- * paymentIntentId to store against the job.
+ * Returns the clientSecret for the payment sheet, the paymentIntentId,
+ * and the pre-calculated commission data to store on the job.
  */
 export async function createPaymentIntent(
   amountPounds: number,
   jobId: string,
   electricianId: string,
-): Promise<{ clientSecret: string; paymentIntentId: string }> {
+): Promise<PaymentIntentResult> {
   const amountPence = Math.round(amountPounds * 100);
 
   const { data, error } = await supabase.functions.invoke(
@@ -56,6 +59,8 @@ export async function createPaymentIntent(
   return {
     clientSecret: data.clientSecret,
     paymentIntentId: data.paymentIntentId,
+    commissionAmount: data.commissionAmount,
+    commissionRate: data.commissionRate,
   };
 }
 

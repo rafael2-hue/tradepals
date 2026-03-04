@@ -1,8 +1,10 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, ViewStyle, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, ScrollView, StyleSheet, ViewStyle, KeyboardAvoidingView, Platform, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../../constants/colors';
 import { layout } from '../../constants/spacing';
+
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface ScreenContainerProps {
   children: React.ReactNode;
@@ -12,6 +14,8 @@ interface ScreenContainerProps {
   style?: ViewStyle;
   contentContainerStyle?: ViewStyle;
   keyboardAvoiding?: boolean;
+  heroColor?: string;
+  scrollViewStyle?: ViewStyle;
 }
 
 export default function ScreenContainer({
@@ -22,16 +26,20 @@ export default function ScreenContainer({
   style,
   contentContainerStyle,
   keyboardAvoiding = false,
+  heroColor,
+  scrollViewStyle,
 }: ScreenContainerProps) {
   const content = scroll ? (
     <ScrollView
-      style={styles.flex}
+      style={[styles.flex, scrollViewStyle]}
       contentContainerStyle={[
         padded && styles.padded,
+        heroColor && styles.heroContentContainer,
         contentContainerStyle,
       ]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets={keyboardAvoiding}
     >
       {children}
     </ScrollView>
@@ -41,7 +49,9 @@ export default function ScreenContainer({
     </View>
   );
 
-  const wrapped = keyboardAvoiding ? (
+  // Only use KeyboardAvoidingView for non-scroll mode;
+  // scroll mode uses automaticallyAdjustKeyboardInsets instead
+  const wrapped = keyboardAvoiding && !scroll ? (
     <KeyboardAvoidingView
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -53,7 +63,10 @@ export default function ScreenContainer({
   );
 
   return (
-    <SafeAreaView edges={edges} style={[styles.container, style]}>
+    <SafeAreaView edges={edges} style={[styles.container, heroColor && { backgroundColor: heroColor }, style]}>
+      {heroColor && (
+        <View style={[styles.heroBg, { backgroundColor: heroColor }]} pointerEvents="none" />
+      )}
       {wrapped}
     </SafeAreaView>
   );
@@ -69,5 +82,15 @@ const styles = StyleSheet.create({
   },
   padded: {
     paddingHorizontal: layout.screenPadding,
+  },
+  heroBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: SCREEN_HEIGHT * 0.35,
+  },
+  heroContentContainer: {
+    paddingTop: 0,
   },
 });

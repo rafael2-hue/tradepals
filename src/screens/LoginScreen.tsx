@@ -3,24 +3,34 @@ import {
   View,
   Text,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
   Alert,
   ScrollView,
+  Dimensions,
+  StatusBar,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { useAuth } from '../contexts/AuthContext';
+import { AppTextInput, Button } from '../components/ui';
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const IMAGE_HEIGHT = SCREEN_HEIGHT * 0.50;
+const DARK_BG = '#111214';
+const FOOTER_BG = '#1A1C1F';
 
 export default function LoginScreen({ onSwitchToSignUp, onBack }: { onSwitchToSignUp: () => void; onBack?: () => void }) {
   const { signIn, signInWithApple, signInWithOAuth } = useAuth();
+  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -32,14 +42,10 @@ export default function LoginScreen({ onSwitchToSignUp, onBack }: { onSwitchToSi
       Alert.alert('Missing fields', 'Please enter your email and password.');
       return;
     }
-
     setLoading(true);
     const { error } = await signIn(email.trim().toLowerCase(), password);
     setLoading(false);
-
-    if (error) {
-      Alert.alert('Sign in failed', error);
-    }
+    if (error) Alert.alert('Sign in failed', error);
   };
 
   const handleApple = async () => {
@@ -56,267 +62,308 @@ export default function LoginScreen({ onSwitchToSignUp, onBack }: { onSwitchToSi
     if (error) Alert.alert('Sign in failed', error);
   };
 
-  const handleFacebook = async () => {
-    setSocialLoading('facebook');
-    const { error } = await signInWithOAuth('facebook');
-    setSocialLoading(null);
-    if (error) Alert.alert('Sign in failed', error);
-  };
-
-  return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.inner}
-          keyboardShouldPersistTaps="handled"
+  // ── Email form view (no image, full dark background) ──
+  if (showEmailForm) {
+    return (
+      <View style={styles.root}>
+        <StatusBar barStyle="light-content" />
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          {onBack && (
-            <TouchableOpacity onPress={onBack} style={styles.backButton}>
-              <Ionicons name="arrow-back" size={24} color={colors.text.primary} />
-            </TouchableOpacity>
-          )}
-
-          <View style={styles.header}>
-            <Text style={styles.title}>Welcome back</Text>
-            <Text style={styles.subtitle}>Sign in to your account</Text>
-          </View>
-
-          {/* Social buttons */}
-          <View style={styles.socialButtons}>
-            {Platform.OS === 'ios' && (
-              <TouchableOpacity
-                style={[styles.socialButton, styles.appleButton]}
-                onPress={handleApple}
-                disabled={socialLoading !== null}
-              >
-                {socialLoading === 'apple' ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <>
-                    <Ionicons name="logo-apple" size={20} color="#fff" />
-                    <Text style={[styles.socialButtonText, { color: '#fff' }]}>
-                      Continue with Apple
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            )}
-
+          <ScrollView
+            contentContainerStyle={[styles.formScrollContent, { paddingTop: insets.top + spacing.md }]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
             <TouchableOpacity
-              style={[styles.socialButton, styles.outlineButton]}
-              onPress={handleGoogle}
-              disabled={socialLoading !== null}
+              onPress={() => setShowEmailForm(false)}
+              style={styles.formBackBtn}
+              activeOpacity={0.7}
             >
-              {socialLoading === 'google' ? (
-                <ActivityIndicator color={colors.text.primary} />
-              ) : (
-                <>
-                  <Ionicons name="logo-google" size={18} color="#4285F4" />
-                  <Text style={styles.socialButtonText}>Continue with Google</Text>
-                </>
-              )}
+              <Ionicons name="chevron-back" size={20} color="rgba(255,255,255,0.6)" />
+              <Text style={styles.formBackText}>Back</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.socialButton, styles.outlineButton]}
-              onPress={handleFacebook}
-              disabled={socialLoading !== null}
-            >
-              {socialLoading === 'facebook' ? (
-                <ActivityIndicator color={colors.text.primary} />
-              ) : (
-                <>
-                  <Ionicons name="logo-facebook" size={20} color="#1877F2" />
-                  <Text style={styles.socialButtonText}>Continue with Facebook</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
+            <View style={styles.brandRow}>
+              <Image source={require('../../assets/icon.png')} style={styles.brandIcon} />
+              <Text style={styles.brandName}>QuotePilot</Text>
+            </View>
+            <Text style={styles.formHeadline}>Welcome back</Text>
 
-          {/* Divider */}
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
-          </View>
+            <AppTextInput
+              label="Email"
+              placeholder="you@example.com"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              autoCorrect={false}
+              dark
+            />
+            <AppTextInput
+              label="Password"
+              placeholder="Your password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              containerStyle={{ marginTop: spacing.md }}
+              dark
+            />
+            <Button
+              title="Sign In"
+              variant="primary"
+              onPress={handleLogin}
+              loading={loading}
+              style={{ marginTop: spacing.xl }}
+            />
+          </ScrollView>
 
-          {/* Email toggle / form */}
-          {!showEmailForm ? (
-            <TouchableOpacity
-              style={[styles.socialButton, styles.outlineButton]}
-              onPress={() => setShowEmailForm(true)}
-            >
-              <Ionicons name="mail-outline" size={18} color={colors.text.secondary} />
-              <Text style={styles.socialButtonText}>Sign in with email</Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.form}>
-              <Text style={styles.label}>Email</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="you@example.com"
-                placeholderTextColor={colors.text.tertiary}
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                autoCorrect={false}
-              />
-
-              <Text style={styles.label}>Password</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Your password"
-                placeholderTextColor={colors.text.tertiary}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-              />
-
-              <TouchableOpacity
-                style={[styles.primaryButton, loading && styles.buttonDisabled]}
-                onPress={handleLogin}
-                disabled={loading}
-              >
-                {loading ? (
-                  <ActivityIndicator color={colors.white} />
-                ) : (
-                  <Text style={styles.primaryButtonText}>Sign In</Text>
-                )}
+          <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
+            <View style={styles.footerInner}>
+              <Text style={styles.footerText}>Don't have an account? </Text>
+              <TouchableOpacity onPress={onSwitchToSignUp}>
+                <Text style={styles.footerLink}>Create one</Text>
               </TouchableOpacity>
             </View>
-          )}
-
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Don't have an account?</Text>
-            <TouchableOpacity onPress={onSwitchToSignUp}>
-              <Text style={styles.footerLink}> Create one</Text>
-            </TouchableOpacity>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </KeyboardAvoidingView>
+      </View>
+    );
+  }
+
+  // ── Landing view (image + social pills) ──
+  return (
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" />
+
+      {/* Hero image with real gradient */}
+      <View style={styles.imageContainer}>
+        <Image
+          source={require('../../assets/auth-hero.jpg')}
+          style={styles.heroImage}
+          resizeMode="cover"
+        />
+        <LinearGradient
+          colors={['transparent', DARK_BG]}
+          style={styles.imageGradient}
+        />
+
+        {onBack && (
+          <TouchableOpacity onPress={onBack} style={[styles.backButton, { top: insets.top + spacing.sm }]} activeOpacity={0.7}>
+            <Ionicons name="chevron-back" size={22} color={colors.white} />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Dark content area */}
+      <View style={styles.darkSection}>
+        <View style={styles.brandRow}>
+          <Image source={require('../../assets/icon.png')} style={styles.brandIcon} />
+          <Text style={styles.brandName}>QuotePilot</Text>
+        </View>
+        <Text style={styles.tagline}>Welcome back</Text>
+
+        <View style={styles.socialRow}>
+          {Platform.OS === 'ios' && (
+            <TouchableOpacity
+              style={styles.socialPill}
+              onPress={handleApple}
+              disabled={socialLoading !== null}
+              activeOpacity={0.8}
+            >
+              {socialLoading === 'apple' ? (
+                <ActivityIndicator size="small" color="#000" />
+              ) : (
+                <Ionicons name="logo-apple" size={22} color="#000" />
+              )}
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={styles.socialPill}
+            onPress={handleGoogle}
+            disabled={socialLoading !== null}
+            activeOpacity={0.8}
+          >
+            {socialLoading === 'google' ? (
+              <ActivityIndicator size="small" color="#4285F4" />
+            ) : (
+              <Ionicons name="logo-google" size={20} color="#4285F4" />
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.socialPill}
+            onPress={() => setShowEmailForm(true)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="mail" size={20} color={colors.text.secondary} />
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity onPress={() => setShowEmailForm(true)} activeOpacity={0.7}>
+          <Text style={styles.moreOptions}>More Options</Text>
+        </TouchableOpacity>
+
+        <Text style={styles.termsText}>
+          By continuing, you agree to QuotePilot's{' '}
+          <Text style={styles.termsLink}>Terms of Use</Text> and{' '}
+          <Text style={styles.termsLink}>Privacy Policy</Text>
+        </Text>
+      </View>
+
+      {/* Footer */}
+      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
+        <View style={styles.footerInner}>
+          <Text style={styles.footerText}>Don't have an account? </Text>
+          <TouchableOpacity onPress={onSwitchToSignUp}>
+            <Text style={styles.footerLink}>Create one</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
-    backgroundColor: colors.bg.screen,
+    backgroundColor: DARK_BG,
   },
   flex: {
     flex: 1,
   },
-  inner: {
-    flexGrow: 1,
-    paddingHorizontal: layout.screenPadding,
-    justifyContent: 'center',
-    paddingVertical: spacing.xxxl,
+
+  // ─── Hero image ───
+  imageContainer: {
+    height: IMAGE_HEIGHT,
+    width: SCREEN_WIDTH,
+  },
+  heroImage: {
+    width: '100%',
+    height: '100%',
+  },
+  imageGradient: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: IMAGE_HEIGHT * 0.5,
   },
   backButton: {
     position: 'absolute',
-    top: spacing.lg,
-    left: 0,
-    padding: spacing.sm,
+    left: layout.screenPadding,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  header: {
-    marginBottom: spacing.xxxl,
-  },
-  title: {
-    ...typography.display,
-    color: colors.text.primary,
-    marginBottom: spacing.sm,
-  },
-  subtitle: {
-    ...typography.body,
-    color: colors.text.secondary,
-  },
-  socialButtons: {
-    gap: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  socialButton: {
-    flexDirection: 'row',
+
+  // ─── Dark section ───
+  darkSection: {
+    flex: 1,
+    backgroundColor: DARK_BG,
+    paddingHorizontal: layout.screenPadding,
     alignItems: 'center',
     justifyContent: 'center',
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    gap: spacing.md,
   },
-  appleButton: {
-    backgroundColor: '#000',
-  },
-  outlineButton: {
-    borderWidth: 1,
-    borderColor: colors.border.default,
-  },
-  socialButtonText: {
-    ...typography.button,
-    color: colors.text.primary,
-  },
-  divider: {
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.xl,
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
   },
-  dividerLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border.default,
+  brandIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
   },
-  dividerText: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-    paddingHorizontal: spacing.lg,
+  brandName: {
+    ...typography.h1,
+    color: colors.white,
+    lineHeight: 32,
   },
-  form: {
+  tagline: {
+    ...typography.body,
+    color: 'rgba(255,255,255,0.5)',
+    textAlign: 'center',
     marginBottom: spacing.xxl,
   },
-  label: {
-    ...typography.labelSm,
-    color: colors.text.secondary,
-    marginBottom: spacing.sm,
-    marginTop: spacing.xl,
-  },
-  input: {
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.lg,
-    height: layout.inputHeight,
-    ...typography.body,
-    color: colors.text.primary,
-  },
-  primaryButton: {
-    backgroundColor: colors.primary,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.xxl,
-  },
-  buttonDisabled: {
-    opacity: 0.3,
-  },
-  primaryButtonText: {
-    ...typography.button,
-    color: colors.white,
-  },
-  footer: {
+
+  // ─── Social pills ───
+  socialRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: spacing.xl,
+    gap: spacing.md,
+    marginBottom: spacing.xl,
+  },
+  socialPill: {
+    width: 80,
+    height: 52,
+    borderRadius: radii.pill,
+    backgroundColor: colors.white,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  moreOptions: {
+    ...typography.label,
+    color: colors.white,
+    marginBottom: spacing.xxl,
+  },
+
+  // ─── Terms ───
+  termsText: {
+    ...typography.caption,
+    color: 'rgba(255,255,255,0.35)',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  termsLink: {
+    color: 'rgba(255,255,255,0.6)',
+    ...typography.captionBold,
+  },
+
+  // ─── Footer ───
+  footer: {
+    backgroundColor: FOOTER_BG,
+  },
+  footerInner: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: spacing.lg,
   },
   footerText: {
     ...typography.bodySm,
-    color: colors.text.secondary,
+    color: 'rgba(255,255,255,0.45)',
   },
   footerLink: {
+    ...typography.label,
+    fontSize: 14,
+    color: colors.white,
+  },
+
+  // ─── Email form view ───
+  formScrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: layout.screenPadding,
+  },
+  formBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginBottom: spacing.xxl,
+    alignSelf: 'flex-start',
+  },
+  formBackText: {
     ...typography.bodySm,
-    fontFamily: 'Mulish_600SemiBold',
-    color: colors.text.primary,
-    textDecorationLine: 'underline',
+    color: 'rgba(255,255,255,0.6)',
+  },
+  formHeadline: {
+    ...typography.h2,
+    color: colors.white,
+    marginBottom: spacing.xxl,
   },
 });

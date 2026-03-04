@@ -1,47 +1,62 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
-  TouchableOpacity,
   Linking,
+  TouchableOpacity,
+  ScrollView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { useAuth } from '../contexts/AuthContext';
+import {
+  ScreenContainer,
+  SectionHeader,
+  SettingsGroup,
+  SettingsRow,
+} from '../components/ui';
 
-function Row({ icon, label, value, onPress }: { icon?: string; label: string; value: string; onPress?: () => void }) {
+const FAQ_ITEMS = [
+  {
+    question: 'How do I share my quote link?',
+    answer:
+      "Go to Settings and tap 'Share Your Quote Link'. You'll get a unique URL to share with customers.",
+  },
+  {
+    question: 'Can I change my pricing?',
+    answer:
+      'Yes! Go to Settings > Train Your AI to update your hourly rate, callout fee, and other pricing.',
+  },
+  {
+    question: 'How does the callout fee work?',
+    answer:
+      'Customers pay your callout fee when they accept a quote. This confirms the booking and is deducted from the final job cost.',
+  },
+];
+
+function FAQItem({ question, answer }: { question: string; answer: string }) {
+  const [expanded, setExpanded] = useState(false);
+
   return (
     <TouchableOpacity
-      style={styles.row}
-      onPress={onPress}
-      disabled={!onPress}
-      activeOpacity={onPress ? 0.5 : 1}
+      style={styles.faqItem}
+      onPress={() => setExpanded(!expanded)}
+      activeOpacity={0.7}
     >
-      <View style={styles.rowLeft}>
-        {icon && (
-          <View style={styles.rowIconWrap}>
-            <Ionicons name={icon as any} size={18} color={colors.text.secondary} />
-          </View>
-        )}
-        <Text style={styles.rowLabel}>{label}</Text>
+      <View style={styles.faqHeader}>
+        <Text style={styles.faqQuestion}>{question}</Text>
+        <Ionicons
+          name={expanded ? 'chevron-up' : 'chevron-down'}
+          size={18}
+          color={colors.text.tertiary}
+        />
       </View>
-      <View style={styles.rowRight}>
-        <Text style={[styles.rowValue, onPress && styles.rowValueTappable]}>{value}</Text>
-        {onPress && (
-          <Ionicons
-            name="chevron-forward"
-            size={16}
-            color={colors.text.tertiary}
-            style={{ marginLeft: spacing.xs }}
-          />
-        )}
-      </View>
+      {expanded && <Text style={styles.faqAnswer}>{answer}</Text>}
     </TouchableOpacity>
   );
 }
@@ -50,41 +65,54 @@ export default function SupportScreen() {
   const { electrician } = useAuth();
   const phone = electrician?.phone;
   const email = electrician?.email;
-  const businessName = electrician?.business_name ?? 'QuotePilot';
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <ScreenContainer
+      scroll={false}
+      padded={false}
+      edges={['top']}
+    >
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Page Title */}
         <Text style={styles.pageTitle}>Support</Text>
-        <Text style={styles.subtitle}>
-          We're here to help. Reach out anytime.
-        </Text>
+        <Text style={styles.subtitle}>We're here to help. Reach out anytime.</Text>
+
+        {/* FAQ Section */}
+        <SectionHeader
+          title="FREQUENTLY ASKED QUESTIONS"
+          style={{ paddingTop: layout.sectionGap }}
+        />
+        <View style={styles.faqCard}>
+          {FAQ_ITEMS.map((item, index) => (
+            <React.Fragment key={index}>
+              {index > 0 && <View style={styles.faqDivider} />}
+              <FAQItem question={item.question} answer={item.answer} />
+            </React.Fragment>
+          ))}
+        </View>
 
         {/* Contact Section */}
-        <Text style={styles.sectionHeader}>CONTACT</Text>
-        <View style={styles.card}>
+        <SectionHeader title="CONTACT" style={{ paddingTop: layout.sectionGap }} />
+        <SettingsGroup>
           {phone ? (
-            <>
-              <Row
-                icon="call-outline"
-                label="Phone"
-                value={phone}
-                onPress={() => Linking.openURL(`tel:${phone.replace(/\s/g, '')}`)}
-              />
-              <View style={styles.separator} />
-            </>
+            <SettingsRow
+              label="Phone"
+              value={phone}
+              onPress={() => Linking.openURL(`tel:${phone.replace(/\s/g, '')}`)}
+              separator={!!email}
+            />
           ) : null}
           {email ? (
-            <Row
-              icon="mail-outline"
+            <SettingsRow
               label="Email"
               value={email}
               onPress={() => Linking.openURL(`mailto:${email}`)}
+              separator={false}
             />
           ) : null}
           {!phone && !email && (
@@ -92,125 +120,89 @@ export default function SupportScreen() {
               <Text style={styles.emptyText}>No contact details set</Text>
             </View>
           )}
-        </View>
+        </SettingsGroup>
 
         {/* Help Section */}
-        <Text style={styles.sectionHeader}>HELP</Text>
-        <View style={styles.card}>
-          <Row
-            icon="information-circle-outline"
+        <SectionHeader title="HELP" style={{ paddingTop: layout.sectionGap }} />
+        <SettingsGroup>
+          <SettingsRow
             label="App Version"
             value="1.0.0"
+            showChevron={false}
           />
-          <View style={styles.separator} />
-          <Row
-            icon="flag-outline"
+          <SettingsRow
             label="Report an Issue"
-            value=""
             onPress={() => Linking.openURL('mailto:support@quotepilot.com?subject=App%20Issue')}
+            separator={false}
           />
-        </View>
+        </SettingsGroup>
         <Text style={styles.footnote}>
           Need help? Email us and we'll get back to you within 24 hours.
         </Text>
 
-        {/* CTA */}
-        <TouchableOpacity
-          style={styles.ctaButton}
-          activeOpacity={0.8}
-          onPress={() => Linking.openURL('mailto:support@quotepilot.com')}
-        >
-          <Ionicons name="chatbubble-outline" size={18} color={colors.text.inverse} style={{ marginRight: spacing.sm }} />
-          <Text style={styles.ctaText}>Contact Support</Text>
-        </TouchableOpacity>
-
-        <View style={{ height: 40 }} />
       </ScrollView>
-    </SafeAreaView>
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg.screen,
-  },
   scroll: {
     flex: 1,
   },
   scrollContent: {
     paddingTop: spacing.xxl,
     paddingBottom: spacing.xxxl,
+    paddingHorizontal: layout.screenPadding,
   },
   pageTitle: {
     ...typography.h1,
     color: colors.text.primary,
-    paddingHorizontal: layout.screenPadding,
     marginBottom: spacing.xs,
   },
   subtitle: {
-    ...typography.bodySm,
+    ...typography.body,
     color: colors.text.secondary,
-    paddingHorizontal: layout.screenPadding,
-    lineHeight: 22,
+    marginBottom: spacing.md,
   },
-  sectionHeader: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: layout.sectionGap,
-    paddingBottom: spacing.md,
-  },
-  card: {
+
+  /* FAQ */
+  faqCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    marginHorizontal: layout.screenPadding,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border.light,
+    overflow: 'hidden',
   },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: layout.cardPadding,
+  faqItem: {
+    paddingHorizontal: spacing.xl,
     paddingVertical: spacing.lg,
-    minHeight: 52,
   },
-  rowLeft: {
+  faqHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  rowIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: radii.sm,
-    backgroundColor: colors.bg.input,
-    alignItems: 'center',
-    justifyContent: 'center',
+  faqQuestion: {
+    ...typography.label,
+    color: colors.text.primary,
+    flex: 1,
     marginRight: spacing.md,
   },
-  rowLabel: {
-    ...typography.body,
-    color: colors.text.primary,
-  },
-  rowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  rowValue: {
+  faqAnswer: {
     ...typography.bodySm,
     color: colors.text.secondary,
+    marginTop: spacing.sm,
+    lineHeight: 22,
   },
-  rowValueTappable: {
-    color: colors.text.primary,
-  },
-  separator: {
+  faqDivider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border.light,
-    marginLeft: layout.cardPadding,
+    marginLeft: spacing.xl,
   },
+
+  /* Empty state */
   emptyRow: {
-    paddingHorizontal: layout.cardPadding,
+    paddingHorizontal: spacing.xl,
     paddingVertical: spacing.lg,
     minHeight: 52,
     justifyContent: 'center',
@@ -219,25 +211,13 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.text.tertiary,
   },
+
+  /* Footnote */
   footnote: {
     ...typography.caption,
     color: colors.text.tertiary,
-    paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.sm,
     lineHeight: 19,
   },
-  ctaButton: {
-    flexDirection: 'row',
-    backgroundColor: colors.primary,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginHorizontal: layout.screenPadding,
-    marginTop: spacing.xxxl,
-  },
-  ctaText: {
-    ...typography.button,
-    color: colors.text.inverse,
-  },
+
 });

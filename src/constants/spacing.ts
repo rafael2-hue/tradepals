@@ -13,6 +13,6 @@ export const layout = {
   cardPadding: 20,
   inputHeight: 52,
   buttonHeight: 56,
-  sectionGap: 32,
-  tabBarHeight: 84,
+  sectionGap: 36,
+  tabBarHeight: 72,
 };

@@ -1,42 +1,37 @@
-import React, { useEffect, useRef, useCallback, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CameraView, useCameraPermissions } from 'expo-camera';
-import { Audio } from 'expo-av';
+import * as ImagePicker from 'expo-image-picker';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
-import { VoiceBars, ShimmerText, StatusPill } from '../components/ui';
-import { useEICRSession } from '../hooks/useEICRSession';
-import { useCameraFrames } from '../hooks/useCameraFrames';
-import { useAudioSession } from '../hooks/useAudioSession';
-import { useElectricianContext } from '../hooks/useElectricianContext';
+import { shadows } from '../constants/shadows';
+import { TAB_BAR_DEFAULT_STYLE } from '../constants/navigation';
+import {
+  SECTION_LABELS,
+  CAMERA_ELIGIBLE_SECTIONS,
+  CAMERA_INSTRUCTIONS,
+} from '../constants/eicr-fields';
+import { extractFieldsFromPhoto } from '../lib/eicr-camera-extract';
 import { EICRCertificate } from '../types/eicr';
+import { ScreenContainer, ScreenHeader } from '../components/ui';
 
-// Section key to human-readable label
-const SECTION_LABELS: Record<string, string> = {
-  contractor: 'Contractor',
-  client: 'Client',
-  installation: 'Installation',
-  supply: 'Supply',
-  earthing: 'Earthing',
-  consumer_unit: 'Consumer Unit',
-  main_switch: 'Main Switch & RCD',
-  circuit: 'Circuits',
-  observation: 'Observations',
-  inspection_schedule: 'Inspection Schedule',
-  declaration: 'Declaration',
-  overall: 'Overall Assessment',
+const SECTION_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  supply: 'flash',
+  earthing: 'globe',
+  consumer_unit: 'grid',
+  main_switch: 'toggle',
 };
 
-// ── Main Screen ────────────────────────────────────────────────────────
+const ELIGIBLE_SECTIONS = Array.from(CAMERA_ELIGIBLE_SECTIONS);
 
 export default function EICRCameraScanScreen({
   navigation,
@@ -45,435 +40,198 @@ export default function EICRCameraScanScreen({
   navigation: any;
   route: any;
 }) {
-  const cameraRef = useRef<any>(null);
-  const initialCertificate = route.params?.certificate as EICRCertificate;
+  const certificate = route.params?.certificate as EICRCertificate;
   const targetSection = route.params?.targetSection as string | undefined;
 
-  const { geminiTraining } = useElectricianContext();
-  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
-  const [permissionsReady, setPermissionsReady] = useState(false);
-  const [aiThinking, setAiThinking] = useState(false);
+  const [extracting, setExtracting] = useState(false);
 
-  // Extract electrician info for EICR config
-  const electricianInfo = geminiTraining
-    ? {
-        businessName: geminiTraining.businessName,
-        contactName: geminiTraining.contactName,
-      }
-    : undefined;
-
-  // Hide the bottom tab bar
+  // Hide the bottom tab bar while on this screen
   useEffect(() => {
     const parent = navigation.getParent?.();
     if (parent) {
       parent.setOptions({ tabBarStyle: { display: 'none' } });
       return () => {
-        parent.setOptions({
-          tabBarStyle: {
-            backgroundColor: colors.white,
-            borderTopColor: colors.border.light,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            height: layout.tabBarHeight,
-            paddingBottom: 28,
-            paddingTop: spacing.sm,
-          },
-        });
+        parent.setOptions({ tabBarStyle: TAB_BAR_DEFAULT_STYLE });
       };
     }
   }, [navigation]);
 
-  // Request permissions on mount
+  // If called with a specific targetSection, go straight to camera
   useEffect(() => {
-    (async () => {
-      await requestCameraPermission();
-      await Audio.requestPermissionsAsync();
-      setPermissionsReady(true);
-    })();
+    if (targetSection && CAMERA_ELIGIBLE_SECTIONS.has(targetSection)) {
+      launchCameraForSection(targetSection);
+    }
   }, []);
 
-  const {
-    client,
-    connected,
-    connecting,
-    error,
-    connect,
-    disconnect,
-    certificate,
-    lastAiText,
-    currentSection,
-    completedSections,
-    sectionOrder,
-  } = useEICRSession();
+  const launchCameraForSection = async (sectionKey: string) => {
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Camera Required', 'Camera permission is needed to scan EICR sections.');
+        if (targetSection) navigation.goBack();
+        return;
+      }
 
-  // Camera frames — send every 5s to Gemini
-  useCameraFrames(cameraRef, client, connected);
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: 'images',
+        quality: 0.8,
+        base64: true,
+      });
 
-  // Audio session — mic input + AI audio output
-  const { muted, toggleMute, aiSpeaking, audioPlaying } = useAudioSession(
-    client,
-    connected,
-  );
+      if (result.canceled || !result.assets?.[0]?.base64) {
+        // User cancelled — if we came with targetSection, go back
+        if (targetSection) navigation.goBack();
+        return;
+      }
 
-  const hasAiSpokenOnce = useRef(false);
+      setExtracting(true);
+      const extracted = await extractFieldsFromPhoto(result.assets[0].base64, sectionKey);
+      setExtracting(false);
 
-  // Track when AI has spoken
-  useEffect(() => {
-    if (aiSpeaking || audioPlaying) {
-      hasAiSpokenOnce.current = true;
+      if (Object.keys(extracted).length === 0) {
+        Alert.alert(
+          'No Fields Found',
+          'Could not extract any values from the photo. Try again with a clearer photo.',
+        );
+        return;
+      }
+
+      navigation.navigate('EICRFieldFill', {
+        certificate,
+        mode: 'camera',
+        targetSection: sectionKey,
+        cameraResults: extracted,
+      });
+    } catch (e: any) {
+      setExtracting(false);
+      Alert.alert('Error', e?.message || 'Failed to process photo');
     }
-  }, [aiSpeaking, audioPlaying]);
+  };
 
-  // Clear thinking when AI speaks
-  useEffect(() => {
-    if (aiSpeaking || audioPlaying) {
-      setAiThinking(false);
-    }
-  }, [aiSpeaking, audioPlaying]);
-
-  // Show "Thinking" after AI finishes speaking
-  useEffect(() => {
-    if (!connected || !hasAiSpokenOnce.current) return;
-    if (aiSpeaking || audioPlaying) return;
-
-    const timer = setTimeout(() => {
-      setAiThinking(true);
-    }, 2500);
-    return () => clearTimeout(timer);
-  }, [aiSpeaking, audioPlaying, connected]);
-
-  // Connect on mount with camera mode
-  useEffect(() => {
-    hasAiSpokenOnce.current = false;
-    connect(electricianInfo, undefined, {
-      cameraMode: true,
-      targetSection,
-      initialCertificate,
-    });
-    return () => {
-      disconnect();
-    };
-  }, []);
-
-  const handleDone = useCallback(() => {
-    disconnect();
-    // Navigate back to SectionHub with the updated certificate
-    navigation.navigate('EICRSectionHub', { updatedCertificate: certificate });
-  }, [disconnect, navigation, certificate]);
-
-  // Compute progress
-  const totalSections = sectionOrder.length;
-  const completedCount = completedSections.size;
-  const sectionLabel = targetSection
-    ? SECTION_LABELS[targetSection] || targetSection
-    : SECTION_LABELS[currentSection] || currentSection;
-
-  // ── Loading: waiting for permissions ──
-  if (!permissionsReady) {
+  // Extracting overlay
+  if (extracting) {
     return (
-      <View style={styles.centeredContainer}>
-        <ActivityIndicator size="large" color={colors.session.accent} />
-        <Text style={styles.infoText}>Requesting permissions...</Text>
-      </View>
-    );
-  }
-
-  // ── Camera permission denied ──
-  if (!cameraPermission?.granted) {
-    return (
-      <View style={styles.centeredContainer}>
-        <Ionicons name="camera-outline" size={48} color={colors.session.text} />
-        <Text style={styles.infoText}>
-          Camera access is required to scan the installation
-        </Text>
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={requestCameraPermission}
-        >
-          <Text style={styles.actionButtonText}>Grant Camera Access</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.actionButton, styles.secondaryButton]}
-          onPress={() => navigation.goBack()}
-        >
-          <Text style={[styles.actionButtonText, styles.secondaryButtonText]}>
-            Go Back
+      <ScreenContainer scroll={false} padded={false} edges={['top']}>
+        <View style={styles.extractingContainer}>
+          <ActivityIndicator size="large" color={colors.accent} />
+          <Text style={styles.extractingText}>Extracting details...</Text>
+          <Text style={styles.extractingSubtext}>
+            Analysing photo for field values
           </Text>
-        </TouchableOpacity>
-      </View>
+        </View>
+      </ScreenContainer>
     );
   }
 
-  // ── Error state ──
-  if (error && !connected) {
-    return (
-      <View style={styles.centeredContainer}>
-        <Ionicons name="warning-outline" size={48} color="#EF5350" />
-        <Text style={styles.infoText}>{error}</Text>
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={() =>
-            connect(electricianInfo, undefined, {
-              cameraMode: true,
-              targetSection,
-              initialCertificate,
-            })
-          }
-        >
-          <Text style={styles.actionButtonText}>Retry Connection</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.actionButton, styles.secondaryButton]}
-          onPress={() => navigation.goBack()}
-        >
-          <Text style={[styles.actionButtonText, styles.secondaryButtonText]}>
-            Go Back
-          </Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
+  // Section picker — show the 4 camera-eligible sections
   return (
-    <View style={styles.container}>
-      {/* Camera */}
-      <CameraView
-        ref={cameraRef}
-        style={StyleSheet.absoluteFill}
-        facing="back"
-      />
+    <ScreenContainer scroll={false} padded={false} edges={['top']}>
+      <ScreenHeader title="Camera Scan" onBack={() => navigation.goBack()} />
 
-      {/* Status pill */}
-      <StatusPill
-        connected={connected}
-        connecting={connecting}
-        aiSpeaking={aiSpeaking}
-        audioPlaying={audioPlaying}
-        aiThinking={aiThinking}
-        muted={muted}
-      />
+      <View style={styles.content}>
+        <Text style={styles.heading}>What are you photographing?</Text>
+        <Text style={styles.subheading}>
+          Take a photo of the label plate or panel and we'll extract the details automatically.
+        </Text>
 
-      {/* Section focus label */}
-      <View style={styles.sectionBadge}>
-        <Ionicons name="scan-outline" size={14} color={colors.session.text} />
-        <Text style={styles.sectionBadgeText}>{sectionLabel}</Text>
+        <View style={styles.cards}>
+          {ELIGIBLE_SECTIONS.map((sectionKey) => (
+            <TouchableOpacity
+              key={sectionKey}
+              style={styles.card}
+              activeOpacity={0.7}
+              onPress={() => launchCameraForSection(sectionKey)}
+            >
+              <View style={styles.cardIconCircle}>
+                <Ionicons
+                  name={SECTION_ICONS[sectionKey] || 'camera'}
+                  size={24}
+                  color={colors.white}
+                />
+              </View>
+              <View style={styles.cardText}>
+                <Text style={styles.cardTitle}>
+                  {SECTION_LABELS[sectionKey] || sectionKey}
+                </Text>
+                <Text style={styles.cardDesc} numberOfLines={2}>
+                  {CAMERA_INSTRUCTIONS[sectionKey]}
+                </Text>
+              </View>
+              <Ionicons name="camera-outline" size={20} color={colors.text.tertiary} />
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
-
-      {/* Progress bar */}
-      {completedCount > 0 && (
-        <View style={styles.progressContainer}>
-          <View style={styles.progressTrack}>
-            <View
-              style={[
-                styles.progressFill,
-                { width: `${(completedCount / totalSections) * 100}%` },
-              ]}
-            />
-          </View>
-          <Text style={styles.progressLabel}>
-            {completedCount}/{totalSections} sections
-          </Text>
-        </View>
-      )}
-
-      {/* AI subtitle text */}
-      {lastAiText ? (
-        <View style={styles.subtitleContainer}>
-          <Text style={styles.subtitleText} numberOfLines={3}>
-            {lastAiText}
-          </Text>
-        </View>
-      ) : null}
-
-      {/* Voice visualizer */}
-      {(aiSpeaking || audioPlaying) && (
-        <View style={styles.voiceContainer}>
-          <VoiceBars color={colors.session.text} />
-        </View>
-      )}
-
-      {/* Bottom controls */}
-      <View style={styles.controlBar}>
-        <TouchableOpacity
-          style={[styles.controlButton, muted && styles.controlButtonMuted]}
-          onPress={toggleMute}
-        >
-          <Ionicons
-            name={muted ? 'mic-off' : 'mic'}
-            size={26}
-            color={colors.session.text}
-          />
-          <Text style={styles.controlLabel}>
-            {muted ? 'Unmute' : 'Mute'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.doneButton} onPress={handleDone}>
-          <Ionicons name="checkmark" size={28} color={colors.session.text} />
-          <Text style={styles.controlLabel}>Done</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  content: {
     flex: 1,
-    backgroundColor: colors.session.bg,
+    padding: layout.screenPadding,
   },
-  centeredContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.session.bg,
-    padding: 40,
+  heading: {
+    ...typography.h2,
+    color: colors.text.primary,
+    marginBottom: spacing.sm,
   },
-  infoText: {
-    color: colors.session.text,
-    ...typography.label,
-    marginTop: spacing.lg,
-    textAlign: 'center',
+  subheading: {
+    ...typography.body,
+    color: colors.text.secondary,
     lineHeight: 24,
+    marginBottom: spacing.xl,
   },
-  actionButton: {
-    marginTop: spacing.xl,
-    backgroundColor: colors.session.accent,
-    paddingHorizontal: spacing.xxxl,
-    height: layout.buttonHeight,
-    justifyContent: 'center',
-    borderRadius: radii.md,
-    minWidth: 200,
+  cards: {
+    gap: spacing.md,
+  },
+  card: {
+    flexDirection: 'row',
     alignItems: 'center',
-  },
-  actionButtonText: {
-    color: colors.session.text,
-    ...typography.button,
-  },
-  secondaryButton: {
-    backgroundColor: 'transparent',
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.session.border,
+    borderColor: colors.border.default,
+    padding: spacing.lg,
+    ...shadows.sm,
   },
-  secondaryButtonText: {
-    color: colors.session.textSecondary,
-  },
-
-  // ── Status pill ──
-  // StatusPill is now an imported component; these styles kept for local overrides if needed
-
-  // ── Section badge ──
-  sectionBadge: {
-    position: 'absolute',
-    top: 100,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+  cardIconCircle: {
+    width: 48,
+    height: 48,
     borderRadius: radii.pill,
-    zIndex: 10,
-  },
-  sectionBadgeText: {
-    color: colors.session.text,
-    ...typography.captionBold,
-  },
-
-  // ── Progress ──
-  progressContainer: {
-    position: 'absolute',
-    top: 136,
-    left: 40,
-    right: 40,
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  progressTrack: {
-    width: '100%',
-    height: 4,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: 4,
-    backgroundColor: colors.status.success,
-    borderRadius: 2,
-  },
-  progressLabel: {
-    color: colors.session.textSecondary,
-    fontSize: 11,
-    marginTop: spacing.xs,
-  },
-
-  // ── Subtitle ──
-  subtitleContainer: {
-    position: 'absolute',
-    bottom: 200,
-    left: layout.screenPadding,
-    right: layout.screenPadding,
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  subtitleText: {
-    color: colors.session.text,
-    ...typography.bodySm,
-    fontWeight: '500',
-    textAlign: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radii.md,
-    overflow: 'hidden',
-    lineHeight: 21,
-  },
-
-  // ── Voice bars ──
-  voiceContainer: {
-    position: 'absolute',
-    bottom: 160,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    zIndex: 10,
-  },
-
-  // ── Controls ──
-  controlBar: {
-    position: 'absolute',
-    bottom: 40,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: spacing.xxxl,
-    zIndex: 10,
+    marginRight: spacing.lg,
   },
-  controlButton: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+  cardText: {
+    flex: 1,
+    marginRight: spacing.md,
+  },
+  cardTitle: {
+    ...typography.label,
+    color: colors.text.primary,
+    marginBottom: 2,
+  },
+  cardDesc: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    lineHeight: 18,
+  },
+  extractingContainer: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: spacing.xxl,
   },
-  controlButtonMuted: {
-    backgroundColor: '#EF5350',
+  extractingText: {
+    ...typography.h3,
+    color: colors.text.primary,
+    marginTop: spacing.xl,
   },
-  controlLabel: {
-    color: colors.session.text,
-    fontSize: 10,
-    marginTop: 2,
-    fontWeight: '500',
-  },
-  doneButton: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.status.success,
-    justifyContent: 'center',
-    alignItems: 'center',
+  extractingSubtext: {
+    ...typography.body,
+    color: colors.text.secondary,
+    marginTop: spacing.sm,
   },
 });

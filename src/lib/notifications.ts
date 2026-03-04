@@ -56,6 +56,18 @@ export async function registerPushToken(electricianId: string): Promise<string |
   });
   const token = tokenData.data;
 
+  // Verify electrician row exists before upserting (FK constraint)
+  const { data: elec } = await supabase
+    .from('electricians')
+    .select('id')
+    .eq('id', electricianId)
+    .single();
+
+  if (!elec) {
+    console.log('[Notifications] Electrician row not found — skipping push token save');
+    return token;
+  }
+
   // Upsert to push_tokens table
   const { error } = await supabase.from('push_tokens').upsert(
     {

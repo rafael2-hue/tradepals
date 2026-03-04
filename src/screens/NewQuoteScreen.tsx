@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,313 +12,275 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
+import { HelpWalkthrough } from '../components/ui';
+import type { HelpSlide } from '../components/ui';
+
+const NEW_QUOTE_HELP_KEY = 'new_quote_help_onboarded';
+
+const HELP_SLIDES: HelpSlide[] = [
+  {
+    icon: 'options',
+    title: 'Choose an Option',
+    subtitle: 'Show the work on camera, describe it by voice, or type the details — pick whichever is fastest for the job at hand.',
+  },
+  {
+    icon: 'flash',
+    title: 'AI Generates the Quote',
+    subtitle: 'Your AI analyses the description using your trained pricing rules and generates a detailed quote with line items in seconds.',
+  },
+  {
+    icon: 'send',
+    title: 'Send to Your Customer',
+    subtitle: 'Review the quote, tweak anything if needed, and share it with your customer to collect a deposit.',
+  },
+];
 
 export default function NewQuoteScreen({ navigation }: { navigation: any }) {
-  const handleStartSession = async () => {
-    const cameraResult = await Camera.requestCameraPermissionsAsync();
-    if (!cameraResult.granted) {
-      Alert.alert(
-        'Camera Required',
-        'QuotePilot needs camera access so the AI can see your electrical work. Please enable it in Settings.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Open Settings', onPress: () => Linking.openSettings() },
-        ],
-      );
-      return;
-    }
+  const [showHelp, setShowHelp] = useState(false);
 
-    const micResult = await Audio.requestPermissionsAsync();
-    if (!micResult.granted) {
-      Alert.alert(
-        'Microphone Required',
-        'QuotePilot needs microphone access so you can speak with the AI assistant. Please enable it in Settings.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Open Settings', onPress: () => Linking.openSettings() },
-        ],
-      );
-      return;
-    }
+  // Auto-show help on first visit
+  useEffect(() => {
+    AsyncStorage.getItem(NEW_QUOTE_HELP_KEY).then((val) => {
+      if (!val) setShowHelp(true);
+    });
+  }, []);
 
-    navigation.navigate('LiveSession');
+  const handleDismissHelp = () => {
+    AsyncStorage.setItem(NEW_QUOTE_HELP_KEY, 'true');
+    setShowHelp(false);
+  };
+
+  const requestCameraAndMic = async (): Promise<boolean> => {
+    const cam = await Camera.requestCameraPermissionsAsync();
+    if (!cam.granted) {
+      Alert.alert('Camera Required', 'QuotePilot needs camera access so the AI can see the electrical work.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+      ]);
+      return false;
+    }
+    const mic = await Audio.requestPermissionsAsync();
+    if (!mic.granted) {
+      Alert.alert('Microphone Required', 'QuotePilot needs microphone access so you can speak with the AI.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+      ]);
+      return false;
+    }
+    return true;
+  };
+
+  const requestMic = async (): Promise<boolean> => {
+    const mic = await Audio.requestPermissionsAsync();
+    if (!mic.granted) {
+      Alert.alert('Microphone Required', 'QuotePilot needs microphone access so you can describe the job.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+      ]);
+      return false;
+    }
+    return true;
+  };
+
+  const handleLiveSession = async () => {
+    const ok = await requestCameraAndMic();
+    if (ok) navigation.navigate('LiveSession');
+  };
+
+  const handleVoiceQuote = async () => {
+    const ok = await requestMic();
+    if (ok) navigation.navigate('VoiceQuote');
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
-        style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero section */}
-        <View style={styles.heroSection}>
-          <View style={styles.iconCircle}>
-            <Ionicons name="camera-outline" size={32} color={colors.text.primary} />
-          </View>
-
-          <Text style={styles.title}>AI-Powered{'\n'}Quoting</Text>
-
-          <Text style={styles.description}>
-            Get an instant electrical quote by showing us the work through your camera and describing what you need.
-          </Text>
+        {/* Header row: help only */}
+        <View style={styles.headerRow}>
+          <View style={{ flex: 1 }} />
+          <TouchableOpacity
+            onPress={() => setShowHelp(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="help-circle-outline" size={24} color={colors.text.tertiary} />
+          </TouchableOpacity>
         </View>
 
-        {/* Steps */}
-        <View style={styles.stepsSection}>
-          <Text style={styles.stepsLabel}>HOW IT WORKS</Text>
-
-          <View style={styles.stepRow}>
-            <View style={styles.stepNumber}>
-              <Text style={styles.stepNumberText}>1</Text>
-            </View>
-            <View style={styles.stepContent}>
-              <Text style={styles.stepTitle}>Show the work</Text>
-              <Text style={styles.stepText}>
-                Point your camera at the electrical work
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.stepConnector} />
-
-          <View style={styles.stepRow}>
-            <View style={styles.stepNumber}>
-              <Text style={styles.stepNumberText}>2</Text>
-            </View>
-            <View style={styles.stepContent}>
-              <Text style={styles.stepTitle}>Describe your needs</Text>
-              <Text style={styles.stepText}>
-                Speak with the AI assistant about the job
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.stepConnector} />
-
-          <View style={styles.stepRow}>
-            <View style={styles.stepNumber}>
-              <Text style={styles.stepNumberText}>3</Text>
-            </View>
-            <View style={styles.stepContent}>
-              <Text style={styles.stepTitle}>Get your quote</Text>
-              <Text style={styles.stepText}>
-                Receive a detailed quote with pricing
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Info notice */}
-        <View style={styles.infoBox}>
-          <Ionicons
-            name="information-circle-outline"
-            size={18}
-            color={colors.text.tertiary}
-            style={styles.infoIcon}
-          />
-          <Text style={styles.infoText}>
-            The AI will see your camera feed and listen to your voice in real time. You'll need to allow camera and microphone access.
-          </Text>
-        </View>
-
-        {/* Primary CTA */}
-        <TouchableOpacity
-          style={styles.startButton}
-          onPress={handleStartSession}
-          activeOpacity={0.85}
-        >
-          <Ionicons name="videocam" size={20} color={colors.text.inverse} />
-          <Text style={styles.startButtonText}>Start AI Quote</Text>
-        </TouchableOpacity>
-
-        {/* Divider */}
-        <View style={styles.divider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>or</Text>
-          <View style={styles.dividerLine} />
-        </View>
-
-        {/* Secondary CTA */}
-        <TouchableOpacity
-          style={styles.manualButton}
-          onPress={() => navigation.navigate('ManualQuote')}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.manualButtonText}>Submit Manually</Text>
-        </TouchableOpacity>
-        <Text style={styles.manualSubtext}>
-          Upload photos and describe your issue
+        {/* Title */}
+        <Text style={styles.pageTitle}>New Quote</Text>
+        <Text style={styles.pageSubtitle}>
+          Choose how you'd like to describe the work and get an instant quote
         </Text>
+
+        {/* Orange row — Voice Quote + Manual Quote */}
+        <View style={styles.cardsRow}>
+          <TouchableOpacity
+            style={styles.cardAccent}
+            onPress={handleVoiceQuote}
+            activeOpacity={0.85}
+          >
+            <View style={styles.iconAccent}>
+              <Ionicons name="mic" size={24} color={colors.white} />
+            </View>
+            <Text style={styles.cardAccentTitle}>Voice{'\n'}Quote</Text>
+            <Text style={styles.cardAccentDesc}>Describe by voice</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.cardAccent}
+            onPress={() => navigation.navigate('ManualQuote')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.iconAccent}>
+              <Ionicons name="create-outline" size={24} color={colors.white} />
+            </View>
+            <Text style={styles.cardAccentTitle}>Manual{'\n'}Quote</Text>
+            <Text style={styles.cardAccentDesc}>Photos + text</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Full-width white card — Live Session */}
+        <TouchableOpacity
+          style={styles.cardLightFull}
+          onPress={handleLiveSession}
+          activeOpacity={0.85}
+        >
+          <View style={styles.iconLight}>
+            <Ionicons name="videocam" size={24} color={colors.text.primary} />
+          </View>
+          <Text style={styles.cardLightTitle}>Live Session</Text>
+          <Text style={styles.cardLightDesc}>Point your camera at the job</Text>
+          <View style={styles.betaBadge}>
+            <Text style={styles.betaText}>Beta</Text>
+          </View>
+        </TouchableOpacity>
       </ScrollView>
+
+      <HelpWalkthrough
+        visible={showHelp}
+        onDismiss={handleDismissHelp}
+        slides={HELP_SLIDES}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
     backgroundColor: colors.bg.screen,
-  },
-  scrollView: {
-    flex: 1,
   },
   scrollContent: {
     paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.xxxl,
+    paddingTop: spacing.md,
     paddingBottom: spacing.xxxl,
   },
 
-  // Hero
-  heroSection: {
+  // Header row
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
     alignItems: 'center',
-    marginBottom: layout.sectionGap,
-  },
-  iconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.bg.input,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: spacing.xl,
-  },
-  title: {
-    ...typography.display,
-    color: colors.text.primary,
-    textAlign: 'center',
-    marginBottom: spacing.md,
-  },
-  description: {
-    ...typography.body,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    maxWidth: 320,
-  },
-
-  // Steps
-  stepsSection: {
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.lg,
-    padding: layout.cardPadding,
-    marginBottom: spacing.xl,
-  },
-  stepsLabel: {
-    ...typography.overline,
-    color: colors.text.tertiary,
     marginBottom: spacing.lg,
   },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  stepNumber: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: spacing.lg,
-    marginTop: 2,
-  },
-  stepNumberText: {
-    ...typography.labelSm,
-    color: colors.text.inverse,
-  },
-  stepContent: {
-    flex: 1,
-  },
-  stepTitle: {
-    ...typography.label,
+
+  // Title
+  pageTitle: {
+    ...typography.h1,
     color: colors.text.primary,
-    marginBottom: 2,
+    marginBottom: spacing.sm,
   },
-  stepText: {
-    ...typography.bodySm,
+  pageSubtitle: {
+    ...typography.body,
     color: colors.text.secondary,
-  },
-  stepConnector: {
-    width: 1,
-    height: 16,
-    backgroundColor: colors.border.default,
-    marginLeft: 16,
-    marginVertical: spacing.xs,
+    marginBottom: spacing.xxl,
   },
 
-  // Info
-  infoBox: {
+  // Card grid
+  cardsRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
+    gap: spacing.md,
+    marginBottom: spacing.md,
+  },
+
+  // Orange cards
+  cardAccent: {
+    flex: 1,
+    backgroundColor: colors.accent,
+    borderRadius: radii.lg,
     padding: spacing.lg,
-    marginBottom: layout.sectionGap,
+    height: 170,
+    justifyContent: 'flex-end',
+    ...shadows.lg,
   },
-  infoIcon: {
-    marginRight: spacing.sm,
-    marginTop: 1,
+  iconAccent: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.md,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.md,
   },
-  infoText: {
+  cardAccentTitle: {
+    ...typography.h3,
+    color: colors.white,
+    marginBottom: spacing.xs,
+  },
+  cardAccentDesc: {
     ...typography.caption,
-    color: colors.text.tertiary,
-    flex: 1,
+    color: 'rgba(255,255,255,0.8)',
   },
 
-  // Primary button
-  startButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  // Full-width white card
+  cardLightFull: {
+    backgroundColor: colors.bg.card,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    ...shadows.md,
+  },
+  iconLight: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.md,
+    backgroundColor: colors.bg.input,
     justifyContent: 'center',
-    gap: spacing.sm,
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  cardLightTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+    marginBottom: spacing.xs,
+  },
+  cardLightDesc: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+  },
+  betaBadge: {
+    alignSelf: 'flex-start',
     backgroundColor: colors.primary,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-  },
-  startButtonText: {
-    ...typography.button,
-    color: colors.text.inverse,
-  },
-
-  // Divider
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: spacing.xl,
-  },
-  dividerLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border.default,
-  },
-  dividerText: {
-    marginHorizontal: spacing.lg,
-    ...typography.caption,
-    color: colors.text.tertiary,
-  },
-
-  // Secondary button
-  manualButton: {
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    backgroundColor: colors.bg.screen,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  manualButtonText: {
-    ...typography.button,
-    color: colors.primary,
-  },
-  manualSubtext: {
-    textAlign: 'center',
-    ...typography.caption,
-    color: colors.text.tertiary,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
     marginTop: spacing.sm,
+  },
+  betaText: {
+    ...typography.caption,
+    color: colors.white,
+    fontFamily: typography.label.fontFamily,
+    fontSize: 11,
   },
 });

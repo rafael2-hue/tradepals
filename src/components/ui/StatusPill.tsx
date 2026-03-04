@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { colors } from '../../constants/colors';
+import { typography } from '../../constants/typography';
 import ShimmerText from './ShimmerText';
 
 interface StatusPillProps {
@@ -22,19 +23,19 @@ export default function StatusPill({
   aiThinking,
   muted,
 }: StatusPillProps) {
-  let dotColor = '#999';
+  let dotColor = colors.accent;
   let label = 'Offline';
   let bgColor = 'rgba(0,0,0,0.6)';
   let isThinking = false;
 
   if (connecting) {
-    dotColor = '#FFB300';
+    dotColor = colors.status.warning;
     label = 'Connecting...';
   } else if (!connected) {
-    dotColor = '#EF5350';
+    dotColor = colors.status.error;
     label = 'Disconnected';
   } else if (aiThinking) {
-    dotColor = '#999';
+    dotColor = colors.accent;
     label = 'Thinking';
     isThinking = true;
     bgColor = 'rgba(0,0,0,0.7)';
@@ -43,14 +44,14 @@ export default function StatusPill({
     label = 'Hold \u2014 Listening';
     bgColor = 'rgba(0,0,0,0.7)';
   } else if (aiSpeaking || audioPlaying) {
-    dotColor = '#66BB6A';
+    dotColor = colors.status.success;
     label = 'AI Speaking';
     bgColor = 'rgba(0,0,0,0.7)';
   } else if (muted) {
-    dotColor = '#EF5350';
+    dotColor = colors.status.error;
     label = 'Muted';
   } else {
-    dotColor = '#66BB6A';
+    dotColor = colors.status.success;
     label = 'Listening';
   }
 
@@ -92,7 +93,6 @@ const styles = StyleSheet.create({
   },
   statusLabel: {
     color: colors.white,
-    fontSize: 14,
-    fontFamily: 'Mulish_600SemiBold',
+    ...typography.buttonSm,
   },
 });

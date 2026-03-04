@@ -18,10 +18,10 @@ function shadow(
   }) as ViewStyle;
 }
 
-// Subtle, premium shadows — not heavy, just enough depth
+// Visible, modern shadows — enough depth to create clear layering
 export const shadows = {
-  sm: shadow({ x: 0, y: 1, blur: 4, opacity: 0.04 }, 1),
-  md: shadow({ x: 0, y: 2, blur: 12, opacity: 0.06 }, 2),
-  lg: shadow({ x: 0, y: 6, blur: 20, opacity: 0.08 }, 4),
-  xl: shadow({ x: 0, y: 12, blur: 32, opacity: 0.12 }, 8),
+  sm: shadow({ x: 0, y: 1, blur: 3, opacity: 0.08 }, 2),
+  md: shadow({ x: 0, y: 4, blur: 12, opacity: 0.12 }, 4),
+  lg: shadow({ x: 0, y: 8, blur: 24, opacity: 0.15 }, 6),
+  xl: shadow({ x: 0, y: 14, blur: 36, opacity: 0.18 }, 10),
 };

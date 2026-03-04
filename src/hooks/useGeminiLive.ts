@@ -12,8 +12,7 @@ import {
 import { Quote, LineItem } from '../types/quote';
 import { EquipmentHighlight } from '../types/detection';
 import { ConversationMessage } from '../types/job';
-
-const API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '';
+import { getGeminiApiKey } from '../lib/api-keys';
 
 let highlightIdCounter = 0;
 
@@ -27,7 +26,7 @@ export function useGeminiLive() {
   const [lastAiText, setLastAiText] = useState<string>('');
   const transcriptRef = useRef<ConversationMessage[]>([]);
   const confirmedEquipmentRef = useRef<EquipmentHighlight[]>([]);
-  let msgIdCounter = useRef(0);
+  const msgIdCounter = useRef(0);
   const aiTextBufferRef = useRef<string>('');
   const aiTextFlushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttempts = useRef(0);
@@ -59,15 +58,16 @@ export function useGeminiLive() {
     return [...confirmedEquipmentRef.current];
   }, []);
 
-  const getClient = useCallback(() => {
+  const getClient = useCallback(async () => {
     if (!clientRef.current) {
-      clientRef.current = new GenAILiveClient(API_KEY);
+      const apiKey = await getGeminiApiKey();
+      if (!apiKey) throw new Error('No Gemini API key available');
+      clientRef.current = new GenAILiveClient(apiKey);
     }
     return clientRef.current;
   }, []);
 
   const connect = useCallback(async (training?: ElectricianTraining, learning?: AILearningData, voiceName?: string) => {
-    const client = getClient();
     intentionalDisconnect.current = false;
     reconnectAttempts.current = 0;
     hasGreeted.current = false;
@@ -82,8 +82,11 @@ export function useGeminiLive() {
     confirmedEquipmentRef.current = [];
     msgIdCounter.current = 0;
 
-    if (!API_KEY) {
-      console.error('[Gemini] No API key found in EXPO_PUBLIC_GEMINI_API_KEY');
+    let client: GenAILiveClient;
+    try {
+      client = await getClient();
+    } catch (e: any) {
+      console.error('[Gemini] Failed to get API key:', e.message);
       setError('No API key configured');
       setConnecting(false);
       return false;
@@ -175,7 +178,8 @@ export function useGeminiLive() {
 
   // Wire up event listeners
   useEffect(() => {
-    const client = getClient();
+    const client = clientRef.current;
+    if (!client) return;
 
     const onSetupComplete = () => {
       console.log('[Gemini] Setup complete — session is live');
@@ -383,10 +387,10 @@ export function useGeminiLive() {
       client.off('error', onError);
       client.off('close', onClose);
     };
-  }, [getClient]);
+  }, [connected]);
 
   return {
-    client: getClient(),
+    client: clientRef.current,
     connected,
     connecting,
     error,

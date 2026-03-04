@@ -4,12 +4,9 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-// Try to import Stripe (unavailable in Expo Go)
 let useStripe: any = () => ({ initPaymentSheet: async () => ({ error: { message: 'Stripe unavailable in Expo Go' } }), presentPaymentSheet: async () => ({ error: { message: 'Stripe unavailable in Expo Go' } }) });
 try {
   useStripe = require('@stripe/stripe-react-native').useStripe;
@@ -20,14 +17,16 @@ import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
 import { Quote } from '../types/quote';
 import { Job, ConversationMessage } from '../types/job';
 import { EquipmentHighlight } from '../types/detection';
 import { saveJob, updateJobPaymentStatus } from '../lib/storage';
 import { generateUUID } from '../lib/utils';
 import { useElectricianContext } from '../hooks/useElectricianContext';
-import { calculateDeposit, createPaymentIntent } from '../lib/stripe';
+import { createPaymentIntent } from '../lib/stripe';
 import { sendPushNotification } from '../lib/notifications';
+import { ScreenContainer, ScreenHeader, Button, Divider } from '../components/ui';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
   urgent: { bg: colors.statusBg.error, text: colors.status.error },
@@ -45,20 +44,20 @@ export default function QuoteReviewScreen({
   const quote: Quote | undefined = route.params?.quote;
   const transcript: ConversationMessage[] = route.params?.transcript || [];
   const equipment: EquipmentHighlight[] = route.params?.equipment || [];
-  const source: 'live' | 'manual' = route.params?.source || 'live';
+  const source: 'live' | 'manual' | 'voice' = route.params?.source || 'live';
   const testMode: boolean = route.params?.testMode === true;
+  const customerPhone: string | undefined = route.params?.customerPhone;
+  const customerEmail: string | undefined = route.params?.customerEmail;
   const [depositHeld, setDepositHeld] = useState(false);
   const [holdLoading, setHoldLoading] = useState(false);
   const jobRef = useRef<Job | null>(null);
-  const { electricianId, businessName, isGuestMode, depositType, depositValue } =
+  const { electricianId, businessName, isGuestMode, calloutFee } =
     useElectricianContext();
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
   const urgency = quote ? (urgencyColors[quote.urgency ?? 'routine'] || urgencyColors.routine) : urgencyColors.routine;
 
-  const depositAmount = quote
-    ? calculateDeposit(quote.total_estimate_low, depositType, depositValue)
-    : 0;
+  const depositAmount = calloutFee;
 
   useEffect(() => {
     if (!quote || testMode) return;
@@ -70,14 +69,36 @@ export default function QuoteReviewScreen({
       paymentStatus: 'unpaid',
       createdAt: Date.now(),
       source,
+      customerPhone,
+      customerEmail,
     };
     jobRef.current = job;
-    if (electricianId) saveJob(job, electricianId);
+    console.log('[QuoteReview] Saving job | electricianId:', electricianId, '| guest:', isGuestMode, '| id:', job.id);
+    if (electricianId) {
+      saveJob(job, electricianId).then((ok) => {
+        if (!ok) {
+          console.error('[QuoteReview] saveJob FAILED for job:', job.id);
+          return;
+        }
+        console.log('[QuoteReview] Job saved successfully');
+
+        // Notify electrician that a new quote was generated
+        const sourceLabel = source === 'live' ? 'Live Session' : source === 'voice' ? 'Voice Quote' : 'Manual Quote';
+        sendPushNotification(
+          electricianId,
+          'New Quote Generated',
+          `${quote.customer_name} requested a quote via ${sourceLabel}: ${quote.job_summary.slice(0, 80)}`,
+          { jobId: job.id, source },
+        );
+      });
+    } else {
+      console.warn('[QuoteReview] No electricianId — job NOT saved');
+    }
   }, []);
 
   if (!quote) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <ScreenContainer scroll={false} edges={['top']}>
         <View style={styles.errorContainer}>
           <View style={styles.errorIconCircle}>
             <Ionicons name="alert-circle-outline" size={32} color={colors.status.error} />
@@ -86,31 +107,24 @@ export default function QuoteReviewScreen({
           <Text style={styles.errorMessage}>
             The quote data could not be loaded. Please go back and try again.
           </Text>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.primaryButton}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.primaryButtonText}>Go Back</Text>
-          </TouchableOpacity>
+          <Button title="Go Back" onPress={() => navigation.goBack()} />
         </View>
-      </SafeAreaView>
+      </ScreenContainer>
     );
   }
 
-  const handleHoldDeposit = async () => {
+  const handlePayDeposit = async () => {
     if (!jobRef.current || !electricianId) return;
 
     setHoldLoading(true);
     try {
-      // 1. Create a PaymentIntent on the server (authorise only, no charge)
-      const { clientSecret, paymentIntentId } = await createPaymentIntent(
-        depositAmount,
-        jobRef.current.id,
-        electricianId,
-      );
+      const { clientSecret, paymentIntentId, commissionAmount, commissionRate } =
+        await createPaymentIntent(
+          depositAmount,
+          jobRef.current.id,
+          electricianId,
+        );
 
-      // 2. Initialise the Stripe payment sheet
       const { error: initError } = await initPaymentSheet({
         paymentIntentClientSecret: clientSecret,
         merchantDisplayName: businessName || 'QuotePilot',
@@ -125,7 +139,6 @@ export default function QuoteReviewScreen({
         return;
       }
 
-      // 3. Present the payment sheet to the customer
       const { error: presentError } = await presentPaymentSheet();
 
       if (presentError) {
@@ -136,26 +149,28 @@ export default function QuoteReviewScreen({
         return;
       }
 
-      // 4. Payment authorised — update job status
       setDepositHeld(true);
-      jobRef.current.paymentStatus = 'held';
+      jobRef.current.paymentStatus = 'captured';
       jobRef.current.amountPaid = depositAmount;
+      jobRef.current.commissionAmount = commissionAmount;
+      jobRef.current.commissionRate = commissionRate;
 
-      // 5. Notify the electrician
       if (electricianId) {
         sendPushNotification(
           electricianId,
-          'New Deposit Received',
-          `${quote.customer_name} placed a \u00A3${depositAmount.toLocaleString()} deposit for: ${quote.job_summary.slice(0, 60)}`,
+          'Callout Fee Paid',
+          `${quote.customer_name} paid a \u00A3${depositAmount.toLocaleString()} callout fee for: ${quote.job_summary.slice(0, 60)}`,
           { jobId: jobRef.current.id },
         );
       }
 
       await updateJobPaymentStatus(
         jobRef.current.id,
-        'held',
+        'captured',
         paymentIntentId,
         depositAmount,
+        commissionAmount,
+        commissionRate,
       );
     } catch (err: any) {
       Alert.alert(
@@ -174,16 +189,15 @@ export default function QuoteReviewScreen({
   // ─── Success State ─────────────────────────────────────────
   if (depositHeld) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <ScreenContainer scroll={false} edges={['top']}>
         <View style={styles.successContainer}>
           <View style={styles.successCircle}>
             <Ionicons name="checkmark" size={36} color={colors.white} />
           </View>
-          <Text style={styles.successTitle}>Deposit Held</Text>
+          <Text style={styles.successTitle}>Callout Fee Paid</Text>
           <Text style={styles.successMessage}>
-            Your card has been authorised for the amount below. You won't be
-            charged until the work is complete. An electrician will be in touch
-            within 24 hours.
+            Your callout fee has been paid successfully. An electrician will be in
+            touch within 24 hours to arrange the work.
           </Text>
           <Text style={styles.successAmount}>
             {'\u00A3'}
@@ -191,112 +205,72 @@ export default function QuoteReviewScreen({
           </Text>
 
           <View style={styles.successActions}>
-            <TouchableOpacity
-              style={styles.secondaryButton}
+            <Button
+              variant="outline"
+              title="Share Your Experience"
               onPress={() =>
                 navigation.navigate('Feedback', {
                   jobId: jobRef.current?.id,
                   electricianId,
                 })
               }
-              activeOpacity={0.7}
-            >
-              <Ionicons name="chatbox-ellipses-outline" size={18} color={colors.primary} style={{ marginRight: spacing.sm }} />
-              <Text style={styles.secondaryButtonText}>Share Your Experience</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.primaryButton}
-              onPress={handleNewRequest}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.primaryButtonText}>New Request</Text>
-            </TouchableOpacity>
+              iconLeft={
+                <Ionicons name="chatbox-ellipses-outline" size={18} color={colors.primary} />
+              }
+            />
+            <Button title="New Request" onPress={handleNewRequest} />
           </View>
         </View>
-      </SafeAreaView>
+      </ScreenContainer>
     );
   }
 
-  // ─── Main Quote View ───────────────────────────────────────
+  // ─── Main Quote View ─── Navy total hero + sticky deposit bar
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-          activeOpacity={0.6}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
-          <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Your Quote</Text>
-        <View style={{ width: 22 }} />
-      </View>
+    <ScreenContainer scroll={false} padded={false} edges={['top']}>
+      <ScreenHeader title="Your Quote" onBack={() => navigation.goBack()} />
 
       <ScrollView
-        style={styles.scroll}
+        style={styles.scrollFlex}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={styles.scrollPadded}
       >
-        {/* Urgency + Timestamp Row */}
-        <View style={styles.metaRow}>
-          <View style={[styles.urgencyBadge, { backgroundColor: urgency.bg }]}>
-            <Text style={[styles.urgencyText, { color: urgency.text }]}>
-              {(quote.urgency || 'routine').charAt(0).toUpperCase() + (quote.urgency || 'routine').slice(1)}
-            </Text>
+        {/* Navy hero card with total */}
+        <View style={styles.totalHero}>
+          <View style={styles.totalHeroMeta}>
+            <View style={[styles.urgencyBadge, { backgroundColor: urgency.bg }]}>
+              <Text style={[styles.urgencyText, { color: urgency.text }]}>
+                {(quote.urgency || 'routine').charAt(0).toUpperCase() + (quote.urgency || 'routine').slice(1)}
+              </Text>
+            </View>
+            <Text style={styles.timestampWhite}>{quote.timestamp}</Text>
           </View>
-          <Text style={styles.timestamp}>{quote.timestamp}</Text>
-        </View>
-
-        {/* Customer Name */}
-        <Text style={styles.customerName}>
-          For {quote.customer_name}
-        </Text>
-
-        {/* Total Estimate — prominent */}
-        <View style={styles.totalCard}>
+          <Text style={styles.customerNameWhite}>For {quote.customer_name}</Text>
           <Text style={styles.totalLabel}>Estimated Total</Text>
           <Text style={styles.totalRange}>
-            {'\u00A3'}
-            {quote.total_estimate_low.toLocaleString()} {'\u2013'} {'\u00A3'}
-            {quote.total_estimate_high.toLocaleString()}
+            {'\u00A3'}{quote.total_estimate_low.toLocaleString()} {'\u2013'} {'\u00A3'}{quote.total_estimate_high.toLocaleString()}
           </Text>
         </View>
 
-        {/* Assessment */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>ASSESSMENT</Text>
-          <Text style={styles.sectionBody}>{quote.job_summary}</Text>
+        {/* Assessment card with left amber border */}
+        <View style={styles.assessmentCard}>
+          <Text style={styles.assessmentLabel}>ASSESSMENT</Text>
+          <Text style={styles.assessmentBody}>{quote.job_summary}</Text>
         </View>
 
-        {/* Line Items / Breakdown */}
+        {/* Breakdown table with alternating row colors */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>BREAKDOWN</Text>
           <View style={styles.tableHeader}>
-            <Text style={[styles.tableHeaderText, styles.colDescription]}>
-              Description
-            </Text>
-            <Text style={[styles.tableHeaderText, styles.colHours]}>
-              Hours
-            </Text>
-            <Text style={[styles.tableHeaderText, styles.colCost]}>
-              Cost
-            </Text>
+            <Text style={[styles.tableHeaderText, styles.colDescription]}>Description</Text>
+            <Text style={[styles.tableHeaderText, styles.colHours]}>Hours</Text>
+            <Text style={[styles.tableHeaderText, styles.colCost]}>Cost</Text>
           </View>
           {quote.line_items.map((item, i) => (
-            <View key={i} style={styles.tableRow}>
-              <Text style={[styles.tableCell, styles.colDescription]}>
-                {item.description}
-              </Text>
-              <Text style={[styles.tableCellMono, styles.colHours]}>
-                {item.estimated_hours}h
-              </Text>
-              <Text style={[styles.tableCellMono, styles.colCost]}>
-                {'\u00A3'}
-                {item.estimated_cost.toLocaleString()}
-              </Text>
+            <View key={i} style={[styles.tableRow, i % 2 === 1 && styles.tableRowAlt]}>
+              <Text style={[styles.tableCell, styles.colDescription]}>{item.description}</Text>
+              <Text style={[styles.tableCellMono, styles.colHours]}>{item.estimated_hours}h</Text>
+              <Text style={[styles.tableCellMono, styles.colCost]}>{'\u00A3'}{item.estimated_cost.toLocaleString()}</Text>
             </View>
           ))}
         </View>
@@ -315,11 +289,8 @@ export default function QuoteReviewScreen({
           pricing may vary following an on-site inspection.
         </Text>
 
-        {/* Divider */}
-        <View style={styles.divider} />
-
-        {/* Test Mode Banner or Deposit Hold */}
-        {testMode ? (
+        {/* Test Mode Banner */}
+        {testMode && (
           <View style={styles.testModeSection}>
             <View style={styles.testModeHeader}>
               <Ionicons name="flask-outline" size={20} color={colors.status.warning} />
@@ -328,99 +299,71 @@ export default function QuoteReviewScreen({
             <Text style={styles.testModeDesc}>
               This is a preview of what your customers will see. No job was created and no payment will be taken.
             </Text>
-            <TouchableOpacity
-              style={styles.primaryButton}
-              onPress={() => navigation.popToTop()}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.primaryButtonText}>Back to Settings</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <View style={styles.paymentSection}>
-            <Text style={styles.depositHeading}>
-              Deposit: {'\u00A3'}{depositAmount.toLocaleString()}
-            </Text>
-            <Text style={styles.paymentNote}>
-              Your card will be authorised for {'\u00A3'}
-              {depositAmount.toLocaleString()}. You won't be charged
-              until the work is complete.
-            </Text>
-
-            <TouchableOpacity
-              style={[styles.primaryButton, holdLoading && styles.buttonDisabled]}
-              onPress={handleHoldDeposit}
-              disabled={holdLoading}
-              activeOpacity={0.8}
-            >
-              <View style={styles.buttonInner}>
-                <Ionicons name="card" size={20} color={colors.text.inverse} style={{ marginRight: spacing.sm }} />
-                <Text style={styles.primaryButtonText}>
-                  {holdLoading ? 'Processing...' : `Hold \u00A3${depositAmount.toLocaleString()} Deposit`}
-                </Text>
-              </View>
-            </TouchableOpacity>
-
-            <View style={styles.secureRow}>
-              <Ionicons name="lock-closed-outline" size={14} color={colors.text.tertiary} style={{ marginRight: spacing.xs }} />
-              <Text style={styles.paymentSecure}>
-                Secure payment. The hold will be released if the job is cancelled.
-              </Text>
-            </View>
+            <Button title="Back to Settings" onPress={() => navigation.popToTop()} />
           </View>
         )}
 
-        <View style={{ height: spacing.xxxl }} />
+        {/* Space for floating callout bar + tab pill */}
+        <View style={{ height: !testMode ? 200 : 100 }} />
       </ScrollView>
-    </SafeAreaView>
+
+      {/* Callout fee extension — grows out of the tab pill */}
+      {!testMode && (
+        <View style={styles.calloutExtension}>
+          <Text style={styles.calloutFeeText} numberOfLines={1}>
+            Callout Fee{' '}
+            <Text style={styles.calloutFeeAmount}>{'\u00A3'}{depositAmount.toLocaleString()}</Text>
+          </Text>
+          <Button
+            title={holdLoading ? '...' : 'Pay'}
+            onPress={handlePayDeposit}
+            disabled={holdLoading}
+            loading={holdLoading}
+            size="sm"
+            fullWidth={false}
+            style={{ paddingHorizontal: 36 }}
+            iconLeft={
+              !holdLoading ? (
+                <Ionicons name="card" size={14} color={colors.text.inverse} />
+              ) : undefined
+            }
+            iconRight={
+              !holdLoading ? (
+                <Ionicons name="chevron-forward" size={14} color={colors.text.inverse} />
+              ) : undefined
+            }
+          />
+        </View>
+      )}
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg.screen,
-  },
-
-  // ─── Header ─────────────────────────────────────────────
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: layout.screenPadding,
-    paddingVertical: spacing.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.sm,
-    backgroundColor: colors.bg.input,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    ...typography.label,
-    color: colors.text.primary,
-  },
-
-  // ─── Scroll ─────────────────────────────────────────────
-  scroll: {
+  scrollFlex: {
     flex: 1,
   },
-  scrollContent: {
+  scrollPadded: {
     paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.xl,
+    paddingTop: spacing.lg,
     paddingBottom: spacing.xl,
   },
 
-  // ─── Meta Row ───────────────────────────────────────────
-  metaRow: {
+  // ─── Navy hero card ──────────────────────────────────────
+  totalHero: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.lg,
+    padding: layout.cardPadding,
+    marginBottom: spacing.xl,
+    alignItems: 'center',
+    ...shadows.lg,
+  },
+  totalHeroMeta: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.sm,
+    width: '100%',
+    marginBottom: spacing.md,
   },
   urgencyBadge: {
     paddingHorizontal: spacing.md,
@@ -430,38 +373,49 @@ const styles = StyleSheet.create({
   urgencyText: {
     ...typography.captionBold,
   },
-  timestamp: {
+  timestampWhite: {
     ...typography.caption,
-    color: colors.text.tertiary,
+    color: 'rgba(255,255,255,0.7)',
   },
-  customerName: {
+  customerNameWhite: {
     ...typography.body,
-    color: colors.text.secondary,
-    marginBottom: spacing.xl,
-  },
-
-  // ─── Total Card ─────────────────────────────────────────
-  totalCard: {
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.lg,
-    paddingVertical: spacing.xxl,
-    paddingHorizontal: spacing.xl,
-    alignItems: 'center',
-    marginBottom: layout.sectionGap,
+    color: 'rgba(255,255,255,0.7)',
+    marginBottom: spacing.lg,
   },
   totalLabel: {
     ...typography.overline,
-    color: colors.text.tertiary,
+    color: 'rgba(255,255,255,0.7)',
     marginBottom: spacing.sm,
   },
   totalRange: {
     ...typography.display,
-    color: colors.text.primary,
+    color: colors.white,
   },
 
-  // ─── Sections ───────────────────────────────────────────
+  // ─── Assessment card with amber border ──────────────────
+  assessmentCard: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.md,
+    padding: layout.cardPadding,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.accent,
+    marginBottom: spacing.xl,
+    ...shadows.sm,
+  },
+  assessmentLabel: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginBottom: spacing.sm,
+  },
+  assessmentBody: {
+    ...typography.body,
+    color: colors.text.primary,
+    lineHeight: 24,
+  },
+
+  // ─── Sections ────────────────────────────────────────────
   section: {
-    marginBottom: layout.sectionGap,
+    marginBottom: spacing.xl,
   },
   sectionLabel: {
     ...typography.overline,
@@ -474,7 +428,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
 
-  // ─── Table ──────────────────────────────────────────────
+  // ─── Table with alternating rows ─────────────────────────
   tableHeader: {
     flexDirection: 'row',
     paddingVertical: spacing.md,
@@ -488,9 +442,11 @@ const styles = StyleSheet.create({
   tableRow: {
     flexDirection: 'row',
     paddingVertical: spacing.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
     alignItems: 'flex-start',
+  },
+  tableRowAlt: {
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.xs,
   },
   tableCell: {
     ...typography.bodySm,
@@ -513,7 +469,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
 
-  // ─── Disclaimer ─────────────────────────────────────────
+  // ─── Disclaimer ──────────────────────────────────────────
   disclaimer: {
     ...typography.caption,
     color: colors.text.tertiary,
@@ -522,85 +478,38 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // ─── Divider ────────────────────────────────────────────
-  divider: {
-    height: 1,
-    backgroundColor: colors.border.light,
-    marginBottom: layout.sectionGap,
-  },
-
-  // ─── Payment Section ───────────────────────────────────
-  paymentSection: {
-    alignItems: 'center',
-  },
-  depositHeading: {
-    ...typography.h1,
-    color: colors.text.primary,
-    textAlign: 'center',
-    marginBottom: spacing.sm,
-  },
-  paymentNote: {
-    ...typography.bodySm,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    marginBottom: spacing.xl,
-    lineHeight: 22,
-  },
-  secureRow: {
+  // ─── Callout fee bar (detached, above tab pill) ────────
+  calloutExtension: {
+    position: 'absolute',
+    bottom: 108,
+    left: 44,
+    right: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: spacing.md,
+    gap: spacing.md,
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    padding: spacing.sm,
+    ...shadows.md,
   },
-  paymentSecure: {
+  calloutFeeText: {
     ...typography.caption,
     color: colors.text.tertiary,
   },
-
-  // ─── Buttons ────────────────────────────────────────────
-  primaryButton: {
-    backgroundColor: colors.primary,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'stretch',
-    paddingHorizontal: spacing.xl,
-  },
-  primaryButtonText: {
-    ...typography.button,
-    color: colors.text.inverse,
-  },
-  secondaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    backgroundColor: colors.white,
-    alignSelf: 'stretch',
-    paddingHorizontal: spacing.xl,
-  },
-  secondaryButtonText: {
-    ...typography.button,
-    color: colors.primary,
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-  buttonInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  calloutFeeAmount: {
+    ...typography.labelSm,
+    color: colors.text.primary,
+    fontWeight: '700',
   },
 
-  // ─── Test Mode ──────────────────────────────────────────
+  // ─── Test Mode ────────────────────────────────────────────
   testModeSection: {
     backgroundColor: colors.statusBg.warning,
     borderRadius: radii.md,
     padding: spacing.xl,
     alignItems: 'center',
+    marginBottom: spacing.xl,
   },
   testModeHeader: {
     flexDirection: 'row',
@@ -620,7 +529,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
 
-  // ─── Success State ──────────────────────────────────────
+  // ─── Success State ────────────────────────────────────────
   successContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -630,8 +539,8 @@ const styles = StyleSheet.create({
   successCircle: {
     width: 72,
     height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    backgroundColor: colors.status.success,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: spacing.xl,
@@ -658,7 +567,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
 
-  // ─── Error State ────────────────────────────────────────
+  // ─── Error State ──────────────────────────────────────────
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -668,7 +577,7 @@ const styles = StyleSheet.create({
   errorIconCircle: {
     width: 64,
     height: 64,
-    borderRadius: 32,
+    borderRadius: radii.pill,
     backgroundColor: colors.statusBg.error,
     alignItems: 'center',
     justifyContent: 'center',

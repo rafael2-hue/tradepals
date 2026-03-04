@@ -7,6 +7,7 @@ import {
   Pressable,
   ActivityIndicator,
   ScrollView,
+  StatusBar,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
@@ -19,24 +20,11 @@ import { useEICRSession } from '../hooks/useEICRSession';
 import { useAudioSession } from '../hooks/useAudioSession';
 import { useAuth } from '../contexts/AuthContext';
 import { DEFAULT_VOICE } from '../lib/gemini-config';
+import { TAB_BAR_DEFAULT_STYLE } from '../constants/navigation';
 import PCMPlayer from '../../modules/pcm-player';
+import { SECTION_LABELS, SECTION_FIELDS, DYNAMIC_SECTIONS } from '../constants/eicr-fields';
 
-const SECTION_LABELS: Record<string, string> = {
-  installation: 'Installation Details',
-  client: 'Client Details',
-  contractor: 'Contractor Details',
-  supply: 'Supply Characteristics',
-  earthing: 'Earthing Arrangements',
-  main_switch: 'Main Switch & RCD',
-  consumer_unit: 'Consumer Unit',
-  circuit: 'Circuits',
-  inspection_schedule: 'Inspection Schedule',
-  observation: 'Observations',
-  declaration: 'Declaration',
-  overall: 'Overall Assessment',
-};
-
-// ── Section Progress Indicator ────────────────────────────────────────
+// ── Labeled Section Progress Segments ────────────────────────────────
 
 function SectionProgress({
   sectionOrder,
@@ -49,6 +37,7 @@ function SectionProgress({
 }) {
   return (
     <View style={styles.progressContainer}>
+      {/* Segment bar */}
       <View style={styles.progressBar}>
         {sectionOrder.map((section, i) => {
           const isCompleted = completedSections.has(section);
@@ -67,44 +56,93 @@ function SectionProgress({
           );
         })}
       </View>
-      <Text style={styles.progressLabel}>
-        {SECTION_LABELS[currentSection] || currentSection}
-      </Text>
-      <Text style={styles.progressCount}>
-        {completedSections.size} / {sectionOrder.length} sections
-      </Text>
+      {/* Label row */}
+      <View style={styles.progressLabelRow}>
+        <Text style={styles.progressLabel}>
+          {SECTION_LABELS[currentSection] || currentSection}
+        </Text>
+        <Text style={styles.progressCount}>
+          {completedSections.size} / {sectionOrder.length}
+        </Text>
+      </View>
     </View>
   );
 }
 
 // ── Live Data Display ────────────────────────────────────────────────
 
-function LiveDataPanel({ certificate }: { certificate: any }) {
-  const entries: Array<{ label: string; value: string }> = [];
+// ── Section Fields Checklist ─────────────────────────────────────────────────────
 
-  if (certificate.installationAddress) entries.push({ label: 'Address', value: certificate.installationAddress });
-  if (certificate.clientName) entries.push({ label: 'Client', value: certificate.clientName });
-  if (certificate.reasonForInspection) entries.push({ label: 'Reason', value: certificate.reasonForInspection });
-  if (certificate.supplyType) entries.push({ label: 'Supply', value: certificate.supplyType });
-  if (certificate.externalLoopImpedance != null) entries.push({ label: 'Ze', value: `${certificate.externalLoopImpedance} \u03A9` });
-  if (certificate.prospectiveFaultCurrent != null) entries.push({ label: 'Ipf', value: `${certificate.prospectiveFaultCurrent} kA` });
-  if (certificate.earthingType) entries.push({ label: 'Earthing', value: certificate.earthingType });
-  if (certificate.consumerUnitType) entries.push({ label: 'CU Type', value: certificate.consumerUnitType });
-  if (certificate.circuits?.length > 0) entries.push({ label: 'Circuits', value: `${certificate.circuits.length} recorded` });
-  if (certificate.observations?.length > 0) entries.push({ label: 'Observations', value: `${certificate.observations.length} noted` });
-  const scheduleIssues = certificate.inspectionOutcomes ? Object.values(certificate.inspectionOutcomes).filter((v) => String(v) !== '\u2713').length : 0;
-  if (scheduleIssues > 0) entries.push({ label: 'Schedule', value: `${scheduleIssues} item${scheduleIssues === 1 ? '' : 's'} flagged` });
+function SectionFieldsList({
+  section,
+  certificate,
+}: {
+  section: string;
+  certificate: Record<string, any>;
+}) {
+  // Dynamic sections: show a count summary
+  if (DYNAMIC_SECTIONS.has(section)) {
+    let count = 0;
+    let noun = 'item';
+    if (section === 'circuit') {
+      count = certificate.circuits?.length ?? 0;
+      noun = 'circuit';
+    } else if (section === 'observation') {
+      count = certificate.observations?.length ?? 0;
+      noun = 'observation';
+    } else if (section === 'inspection_schedule') {
+      const outcomes = certificate.inspectionOutcomes ?? {};
+      count = Object.keys(outcomes).length;
+      noun = 'item';
+    }
+    return (
+      <ScrollView style={styles.fieldsPanel} showsVerticalScrollIndicator={false}>
+        <View style={styles.fieldRow}>
+          <Ionicons
+            name={count > 0 ? 'checkmark-circle' : 'ellipse-outline'}
+            size={16}
+            color={count > 0 ? colors.session.accent : colors.session.textSecondary}
+          />
+          <Text style={[styles.fieldLabel, count > 0 && styles.fieldLabelFilled]}>
+            {SECTION_LABELS[section]}
+          </Text>
+          <Text style={styles.fieldValue} numberOfLines={1}>
+            {count} {noun}{count !== 1 ? 's' : ''} recorded
+          </Text>
+        </View>
+      </ScrollView>
+    );
+  }
 
-  if (entries.length === 0) return null;
+  const fields = SECTION_FIELDS[section];
+  if (!fields) return null;
 
   return (
-    <ScrollView style={styles.dataPanel} showsVerticalScrollIndicator={false}>
-      {entries.map((entry, i) => (
-        <View key={i} style={styles.dataRow}>
-          <Text style={styles.dataLabel}>{entry.label}</Text>
-          <Text style={styles.dataValue} numberOfLines={1}>{entry.value}</Text>
-        </View>
-      ))}
+    <ScrollView style={styles.fieldsPanel} showsVerticalScrollIndicator={false}>
+      {fields.map((f) => {
+        const raw = (certificate as any)[f.field];
+        const populated = raw != null && raw !== '' && raw !== false;
+        const displayValue = populated
+          ? typeof raw === 'boolean'
+            ? 'Yes'
+            : String(raw)
+          : '';
+        return (
+          <View key={f.field} style={styles.fieldRow}>
+            <Ionicons
+              name={populated ? 'checkmark-circle' : 'ellipse-outline'}
+              size={16}
+              color={populated ? colors.session.accent : colors.session.textSecondary}
+            />
+            <Text style={[styles.fieldLabel, populated && styles.fieldLabelFilled]}>
+              {f.label}
+            </Text>
+            {populated ? (
+              <Text style={styles.fieldValue} numberOfLines={1}>{displayValue}</Text>
+            ) : null}
+          </View>
+        );
+      })}
     </ScrollView>
   );
 }
@@ -124,16 +162,7 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
     if (parent) {
       parent.setOptions({ tabBarStyle: { display: 'none' } });
       return () => {
-        parent.setOptions({
-          tabBarStyle: {
-            backgroundColor: colors.white,
-            borderTopColor: colors.border.light,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            height: layout.tabBarHeight,
-            paddingBottom: 28,
-            paddingTop: spacing.sm,
-          },
-        });
+        parent.setOptions({ tabBarStyle: TAB_BAR_DEFAULT_STYLE });
       };
     }
   }, [navigation]);
@@ -233,6 +262,35 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
     }
   }, [disconnect, navigation, certificate, getTranscript, electrician]);
 
+  // ── Status ──
+  let statusDotColor = colors.session.textSecondary;
+  let statusLabel = 'Offline';
+  let isThinking = false;
+
+  if (connecting) {
+    statusDotColor = colors.status.warning;
+    statusLabel = 'Connecting...';
+  } else if (!connected) {
+    statusDotColor = colors.status.error;
+    statusLabel = 'Disconnected';
+  } else if (aiThinking) {
+    statusDotColor = colors.session.textSecondary;
+    statusLabel = 'Thinking';
+    isThinking = true;
+  } else if (holdListening) {
+    statusDotColor = colors.session.accent;
+    statusLabel = 'Hold — Listening';
+  } else if (aiSpeaking || audioPlaying) {
+    statusDotColor = colors.status.success;
+    statusLabel = 'AI Speaking';
+  } else if (muted) {
+    statusDotColor = colors.status.error;
+    statusLabel = 'Muted';
+  } else {
+    statusDotColor = colors.status.success;
+    statusLabel = 'Listening';
+  }
+
   // ── Loading ──
   if (!permissionsReady) {
     return (
@@ -247,7 +305,7 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
   if (error && !connected) {
     return (
       <View style={styles.centeredContainer}>
-        <Ionicons name="warning-outline" size={48} color="#EF5350" />
+        <Ionicons name="warning-outline" size={48} color={colors.status.error} />
         <Text style={styles.infoText}>{error}</Text>
         <TouchableOpacity style={styles.actionButton} onPress={() => {
           const elec = electrician
@@ -264,50 +322,27 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
     );
   }
 
-  // ── Status ──
-  let statusDotColor = colors.session.textSecondary;
-  let statusLabel = 'Offline';
-  let isThinking = false;
-
-  if (connecting) {
-    statusDotColor = '#FFB300';
-    statusLabel = 'Connecting...';
-  } else if (!connected) {
-    statusDotColor = '#EF5350';
-    statusLabel = 'Disconnected';
-  } else if (aiThinking) {
-    statusDotColor = colors.session.textSecondary;
-    statusLabel = 'Thinking';
-    isThinking = true;
-  } else if (holdListening) {
-    statusDotColor = colors.session.accent;
-    statusLabel = 'Hold — Listening';
-  } else if (aiSpeaking || audioPlaying) {
-    statusDotColor = '#66BB6A';
-    statusLabel = 'AI Speaking';
-  } else if (muted) {
-    statusDotColor = '#EF5350';
-    statusLabel = 'Muted';
-  } else {
-    statusDotColor = '#66BB6A';
-    statusLabel = 'Listening';
-  }
-
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.statusPill}>
-          <View style={[styles.statusDot, { backgroundColor: statusDotColor }]} />
-          {isThinking ? (
-            <ShimmerText text={statusLabel} style={styles.statusLabel} />
-          ) : (
-            <Text style={styles.statusLabel}>{statusLabel}</Text>
-          )}
+      <StatusBar barStyle="light-content" />
+      {/* Frosted glass top bar (consolidated) */}
+      <View style={styles.topBar}>
+        <View style={styles.topBarContent}>
+          <View style={styles.statusPill}>
+            <View style={[styles.statusDot, { backgroundColor: statusDotColor }]} />
+            {isThinking ? (
+              <ShimmerText text={statusLabel} style={styles.statusLabel} />
+            ) : (
+              <Text style={styles.statusLabel}>{statusLabel}</Text>
+            )}
+          </View>
+          <Text style={styles.topBarSection} numberOfLines={1}>
+            {SECTION_LABELS[currentSection] || 'EICR'}
+          </Text>
         </View>
       </View>
 
-      {/* Section Progress */}
+      {/* Section Progress with labeled segments */}
       <SectionProgress
         sectionOrder={sectionOrder}
         completedSections={completedSections}
@@ -322,8 +357,8 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
         </Text>
       </View>
 
-      {/* Live data panel */}
-      <LiveDataPanel certificate={certificate} />
+      {/* Section fields checklist */}
+      <SectionFieldsList section={currentSection} certificate={certificate} />
 
       {/* AI subtitle */}
       {lastAiText ? (
@@ -341,26 +376,24 @@ export default function EICRSessionScreen({ navigation }: { navigation: any }) {
         </View>
       )}
 
-      {/* Controls */}
-      <View style={styles.controlBar}>
-        <TouchableOpacity
-          style={[styles.controlButton, muted && styles.controlButtonMuted]}
-          onPress={toggleMute}
-        >
-          <Ionicons
-            name={muted ? 'mic-off' : 'mic'}
-            size={26}
-            color={colors.session.text}
-          />
-          <Text style={styles.controlLabel}>
-            {muted ? 'Unmute' : 'Mute'}
-          </Text>
-        </TouchableOpacity>
+      {/* Frosted glass control pill at bottom */}
+      <View style={styles.controlPillWrapper}>
+        <View style={styles.controlPill}>
+          <TouchableOpacity
+            style={[styles.controlButton, muted && styles.controlButtonMuted]}
+            onPress={toggleMute}
+          >
+            <Ionicons
+              name={muted ? 'mic-off' : 'mic'}
+              size={24}
+              color={colors.session.text}
+            />
+          </TouchableOpacity>
 
-        <TouchableOpacity style={styles.endButton} onPress={handleEnd}>
-          <Ionicons name="checkmark" size={28} color={colors.session.text} />
-          <Text style={styles.controlLabel}>Done</Text>
-        </TouchableOpacity>
+          <TouchableOpacity style={styles.endButton} onPress={handleEnd}>
+            <Ionicons name="checkmark" size={26} color={colors.session.text} />
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );
@@ -408,19 +441,27 @@ const styles = StyleSheet.create({
     color: colors.session.textSecondary,
   },
 
-  // Header
-  header: {
-    paddingTop: 60,
-    paddingHorizontal: layout.screenPadding,
+  // ── Frosted glass top bar ──
+  topBar: {
+    position: 'absolute',
+    top: 44,
+    left: spacing.lg,
+    right: spacing.lg,
+    zIndex: 11,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    borderRadius: radii.pill,
+    overflow: 'hidden',
+  },
+  topBarContent: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.pill,
-    backgroundColor: colors.session.surface,
   },
   statusDot: {
     width: 10,
@@ -433,11 +474,16 @@ const styles = StyleSheet.create({
     ...typography.bodySm,
     fontWeight: '600',
   },
+  topBarSection: {
+    color: colors.session.textSecondary,
+    ...typography.caption,
+    maxWidth: '50%',
+  },
 
   // Progress
   progressContainer: {
     paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.xl,
+    paddingTop: 100,
   },
   progressBar: {
     flexDirection: 'row',
@@ -456,6 +502,11 @@ const styles = StyleSheet.create({
   progressSegmentCurrent: {
     backgroundColor: colors.session.accent,
   },
+  progressLabelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   progressLabel: {
     color: colors.session.text,
     ...typography.bodySm,
@@ -464,7 +515,6 @@ const styles = StyleSheet.create({
   progressCount: {
     color: colors.session.textSecondary,
     ...typography.caption,
-    marginTop: 2,
   },
 
   // Section indicator
@@ -478,33 +528,35 @@ const styles = StyleSheet.create({
     ...typography.h1,
   },
 
-  // Data panel
-  dataPanel: {
+  // Fields checklist
+  fieldsPanel: {
     flex: 1,
     marginHorizontal: layout.screenPadding,
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
     backgroundColor: colors.session.surface,
     borderRadius: radii.md,
-    padding: spacing.md,
-    maxHeight: 180,
-  },
-  dataRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.session.border,
+    maxHeight: 260,
   },
-  dataLabel: {
+  fieldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    gap: spacing.sm,
+  },
+  fieldLabel: {
+    color: colors.session.textSecondary,
+    ...typography.bodySm,
+    flex: 1,
+  },
+  fieldLabelFilled: {
+    color: colors.session.text,
+  },
+  fieldValue: {
     color: colors.session.textSecondary,
     ...typography.caption,
-    fontWeight: '500',
-  },
-  dataValue: {
-    color: colors.session.text,
-    ...typography.caption,
-    fontWeight: '600',
-    maxWidth: '60%',
+    maxWidth: '45%',
     textAlign: 'right',
   },
 
@@ -527,38 +579,40 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
   },
 
-  // Controls
-  controlBar: {
+  // ── Frosted glass control pill ──
+  controlPillWrapper: {
     position: 'absolute',
-    bottom: 40,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
+    bottom: 44,
+    left: spacing.xxl,
+    right: spacing.xxl,
+    zIndex: 10,
     alignItems: 'center',
-    gap: spacing.xxxl,
+  },
+  controlPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xl,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.xxl,
+    paddingVertical: spacing.lg,
   },
   controlButton: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.session.surface,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255,255,255,0.12)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   controlButtonMuted: {
-    backgroundColor: '#EF5350',
-  },
-  controlLabel: {
-    color: colors.session.text,
-    fontSize: 10,
-    marginTop: 2,
-    fontWeight: '500',
+    backgroundColor: colors.status.error,
   },
   endButton: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: colors.status.success,
     justifyContent: 'center',
     alignItems: 'center',

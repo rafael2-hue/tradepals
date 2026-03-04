@@ -193,7 +193,7 @@ function dbToEICR(row: DbEICR): EICRCertificate {
     // Data
     circuits: row.circuits ?? [],
     observations: row.observations ?? [],
-    overallCondition: (row.overall_condition as EICRCertificate['overallCondition']) ?? 'satisfactory',
+    overallCondition: (row.overall_condition as EICRCertificate['overallCondition']) ?? undefined,
     overallComments: row.overall_comments ?? undefined,
     // Declaration
     inspectorName: row.inspector_name ?? undefined,
@@ -367,13 +367,38 @@ export async function updateEICRCertificate(certId: string, updates: Partial<EIC
   }
 }
 
-export async function deleteEICRCertificate(certId: string): Promise<void> {
-  const { error } = await supabase
+export async function deleteEICRCertificate(certId: string, electricianId?: string): Promise<boolean> {
+  let query = supabase
     .from('eicr_certificates')
     .delete()
     .eq('id', certId);
 
-  if (error) {
-    console.error('Failed to delete EICR certificate:', error.message);
+  if (electricianId) {
+    query = query.eq('electrician_id', electricianId);
   }
+
+  // Use .select() to verify rows were actually deleted (RLS can silently block)
+  const { data, error } = await query.select('id');
+
+  if (error) {
+    console.error('[deleteEICR] Supabase error:', error.message);
+    return false;
+  }
+
+  if (!data || data.length === 0) {
+    console.warn('[deleteEICR] No rows deleted — RLS policy may be blocking. Cert ID:', certId);
+    // Retry without electrician_id filter
+    if (electricianId) {
+      const retry = await supabase.from('eicr_certificates').delete().eq('id', certId).select('id');
+      if (retry.data && retry.data.length > 0) {
+        console.log('[deleteEICR] Retry without electrician_id succeeded');
+        return true;
+      }
+    }
+    console.error('[deleteEICR] Delete failed — check RLS policies on eicr_certificates table');
+    return false;
+  }
+
+  console.log('[deleteEICR] Successfully deleted certificate:', certId);
+  return true;
 }

@@ -6,11 +6,11 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "splash": {
-      "image": "./assets/icon.png",
+      "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1a6de3"
+      "backgroundColor": "#F96900"
     },
     "scheme": "quotepilot",
     "ios": {
@@ -20,20 +20,26 @@
         "NSCameraUsageDescription": "QuotePilot needs camera access so the AI can see your electrical work and provide an accurate quote.",
         "NSMicrophoneUsageDescription": "QuotePilot needs microphone access so you can speak with the AI quoting assistant.",
         "NSLocationWhenInUseUsageDescription": "QuotePilot may use your location to provide accurate service area pricing for your quote.",
+        "NSSpeechRecognitionUsageDescription": "QuotePilot uses speech recognition to fill EICR form fields by voice.",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "2",
+      "buildNumber": "14",
       "bundleIdentifier": "com.quotepilot.app",
       "usesAppleSignIn": true,
-      "associatedDomains": ["applinks:quotepilot.com"],
+      "associatedDomains": [
+        "applinks:quotepilot.com"
+      ],
       "entitlements": {
-        "com.apple.developer.applesignin": ["Default"]
-      }
+        "com.apple.developer.applesignin": [
+          "Default"
+        ]
+      },
+      "appleTeamId": "452KJ8UXA2"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0055CC"
+        "backgroundColor": "#F96900"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -87,7 +93,9 @@
       ],
       "expo-font",
       "expo-apple-authentication",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-speech-recognition",
+      "@sentry/react-native"
     ],
     "extra": {
       "eas": {

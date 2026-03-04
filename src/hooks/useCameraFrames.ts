@@ -7,7 +7,7 @@ const MAX_FRAME_KB = 250; // Skip frames larger than this (base64 KB)
 
 export function useCameraFrames(
   cameraRef: React.RefObject<any>,
-  client: GenAILiveClient,
+  client: GenAILiveClient | null,
   connected: boolean,
   onNewFrame?: () => void,
 ) {
@@ -65,7 +65,7 @@ export function useCameraFrames(
           );
         }
 
-        client.sendRealtimeInput([
+        client?.sendRealtimeInput([
           { mimeType: 'image/jpeg', data: base64 },
         ]);
       } catch (e: any) {

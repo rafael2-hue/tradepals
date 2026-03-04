@@ -8,10 +8,12 @@ import {
   TextStyle,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { radii } from '../../constants/radii';
 import { layout } from '../../constants/spacing';
+import { shadows } from '../../constants/shadows';
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -42,15 +44,15 @@ function getVariantStyles(variant: ButtonVariant, disabled: boolean) {
   switch (variant) {
     case 'primary':
       return {
-        container: { backgroundColor: colors.primary, opacity } as ViewStyle,
+        container: { backgroundColor: colors.accent, opacity, ...shadows.lg } as ViewStyle,
         text: { color: colors.white } as TextStyle,
         spinner: colors.white,
       };
     case 'secondary':
       return {
-        container: { backgroundColor: colors.primaryLight, opacity } as ViewStyle,
-        text: { color: colors.primary } as TextStyle,
-        spinner: colors.primary,
+        container: { backgroundColor: colors.statusBg.warning, opacity } as ViewStyle,
+        text: { color: colors.accent } as TextStyle,
+        spinner: colors.accent,
       };
     case 'outline':
       return {
@@ -66,8 +68,8 @@ function getVariantStyles(variant: ButtonVariant, disabled: boolean) {
     case 'ghost':
       return {
         container: { backgroundColor: 'transparent', opacity } as ViewStyle,
-        text: { color: colors.primary } as TextStyle,
-        spinner: colors.primary,
+        text: { color: colors.text.primary } as TextStyle,
+        spinner: colors.text.primary,
       };
     case 'danger':
       return {
@@ -113,7 +115,13 @@ export default function Button({
         <View style={styles.content}>
           {iconLeft && <View style={styles.iconLeft}>{iconLeft}</View>}
           <Text style={[sizeConfig.text, variantConfig.text, textStyle]}>{title}</Text>
-          {iconRight && <View style={styles.iconRight}>{iconRight}</View>}
+          {iconRight ? (
+            <View style={styles.iconRight}>{iconRight}</View>
+          ) : variant === 'primary' ? (
+            <View style={styles.iconRight}>
+              <Ionicons name="chevron-forward" size={18} color={colors.white} />
+            </View>
+          ) : null}
         </View>
       )}
     </TouchableOpacity>

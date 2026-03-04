@@ -14,7 +14,7 @@ interface BadgeProps {
 
 const variantColors: Record<BadgeVariant, { bg: string; text: string }> = {
   success: { bg: colors.statusBg.success, text: colors.status.success },
-  warning: { bg: colors.statusBg.warning, text: '#92400E' },
+  warning: { bg: colors.statusBg.warning, text: colors.statusText.warning },
   error: { bg: colors.statusBg.error, text: colors.status.error },
   info: { bg: colors.statusBg.info, text: colors.status.info },
   neutral: { bg: colors.bg.input, text: colors.text.secondary },

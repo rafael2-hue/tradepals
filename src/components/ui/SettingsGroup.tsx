@@ -37,5 +37,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border.light,
     overflow: 'hidden',
+    ...shadows.sm,
   },
 });

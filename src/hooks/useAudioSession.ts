@@ -19,7 +19,7 @@ try {
 }
 
 export function useAudioSession(
-  client: GenAILiveClient,
+  client: GenAILiveClient | null,
   connected: boolean,
 ) {
   const [muted, setMuted] = useState(false);
@@ -46,7 +46,7 @@ export function useAudioSession(
   const startHoldListening = useCallback(() => {
     holdListeningRef.current = true;
     setHoldListening(true);
-    client.send([
+    client?.send([
       { text: '[HOLD_START: Stay silent, just listen.]' },
     ], true);
   }, [client]);
@@ -54,7 +54,7 @@ export function useAudioSession(
   const endHoldListening = useCallback(() => {
     holdListeningRef.current = false;
     setHoldListening(false);
-    client.send([
+    client?.send([
       { text: '[HOLD_END: Respond now.]' },
     ], true);
   }, [client]);
@@ -124,7 +124,7 @@ export function useAudioSession(
 
       LiveAudioStream.on('data', (base64Data: string) => {
         if (!muted && connected && !isMicBlocked()) {
-          client.sendRealtimeInput([
+          client?.sendRealtimeInput([
             { mimeType: 'audio/pcm;rate=16000', data: base64Data },
           ]);
         }
@@ -213,7 +213,7 @@ export function useAudioSession(
                   const result = reader.result as string;
                   const base64 = result.split(',')[1] || result;
                   if (base64 && !cancelled && !isMicBlocked()) {
-                    client.sendRealtimeInput([
+                    client?.sendRealtimeInput([
                       { mimeType: 'audio/wav', data: base64 },
                     ]);
                   }
@@ -351,6 +351,8 @@ export function useAudioSession(
         } catch {}
       }
     };
+
+    if (!client) return;
 
     client.on('audio', onAudio);
     client.on('turncomplete', onTurnComplete);

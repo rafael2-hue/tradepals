@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,6 @@ import {
   Alert,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors } from '../constants/colors';
@@ -17,6 +16,7 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
+import { ScreenContainer, ScreenHeader, EmptyState, TabFilter, ListRow } from '../components/ui';
 import { EICRCertificate } from '../types/eicr';
 import { loadEICRCertificates, deleteEICRCertificate } from '../lib/eicr-storage';
 import { useAuth } from '../contexts/AuthContext';
@@ -31,15 +31,29 @@ const statusColors: Record<string, { bg: string; text: string; label: string }> 
   completed: { bg: colors.statusBg.success, text: colors.status.success, label: 'Completed' },
 };
 
+const TAB_ALL = 'All';
+const TAB_IN_PROGRESS = 'In Progress';
+const TAB_COMPLETED = 'Completed';
+const TABS = [TAB_ALL, TAB_IN_PROGRESS, TAB_COMPLETED];
+
 export default function EICRListScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
   const [certificates, setCertificates] = useState<EICRCertificate[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState(TAB_ALL);
+
+  // Persist deleted IDs for the session — prevents reappearance on tab switch
+  const deletedIdsRef = useRef<Set<string>>(new Set());
 
   const fetchCertificates = useCallback(async () => {
     if (!user?.id) return;
     const loaded = await loadEICRCertificates(user.id);
-    setCertificates(loaded);
+    const deleted = deletedIdsRef.current;
+    if (deleted.size > 0) {
+      setCertificates(loaded.filter((c) => !deleted.has(c.id)));
+    } else {
+      setCertificates(loaded);
+    }
   }, [user?.id]);
 
   useFocusEffect(
@@ -66,9 +80,15 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
+            deletedIdsRef.current.add(cert.id);
             setCertificates((prev) => prev.filter((c) => c.id !== cert.id));
             swipeableRefs.current.get(cert.id)?.close();
-            await deleteEICRCertificate(cert.id);
+            const success = await deleteEICRCertificate(cert.id, user?.id);
+            if (!success) {
+              // Server delete failed — remove from deleted set and refetch
+              deletedIdsRef.current.delete(cert.id);
+              fetchCertificates();
+            }
           },
         },
       ],
@@ -97,11 +117,24 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     });
   };
 
+  const filteredCertificates = useMemo(() => {
+    if (activeTab === TAB_ALL) return certificates;
+    if (activeTab === TAB_IN_PROGRESS) return certificates.filter((c) => c.status === 'in_progress');
+    if (activeTab === TAB_COMPLETED) return certificates.filter((c) => c.status === 'completed');
+    return certificates;
+  }, [certificates, activeTab]);
+
+  const getStatusColor = (status: string): string => {
+    if (status === 'in_progress') return colors.status.warning;
+    if (status === 'completed') return colors.status.success;
+    return colors.border.default;
+  };
+
   const renderCertificate = ({ item }: { item: EICRCertificate }) => {
     const status = statusColors[item.status] || statusColors.in_progress;
-    const condition = item.status === 'completed' && item.overallCondition
-      ? conditionColors[item.overallCondition]
-      : null;
+    const circuitText = item.circuits.length > 0
+      ? `${item.circuits.length} circuit${item.circuits.length !== 1 ? 's' : ''}`
+      : undefined;
 
     return (
       <Swipeable
@@ -111,90 +144,56 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
         renderRightActions={() => renderRightActions(item)}
         overshootRight={false}
       >
-        <TouchableOpacity
-          style={styles.card}
-          onPress={() => navigation.navigate('EICRSectionHub', { certificate: item })}
-          activeOpacity={0.7}
-        >
-          {/* Top: Address + Status */}
-          <View style={styles.cardTop}>
-            <Text style={styles.address} numberOfLines={1}>
-              {item.installationAddress || 'No address'}
-            </Text>
+        <ListRow
+          title={item.installationAddress || 'No address'}
+          subtitle={item.clientName || undefined}
+          rightLabel={circuitText}
+          rightSublabel={formatDate(item.createdAt)}
+          statusColor={getStatusColor(item.status)}
+          badge={
             <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
               <Text style={[styles.statusBadgeText, { color: status.text }]}>
                 {status.label}
               </Text>
             </View>
-          </View>
-
-          {/* Client name */}
-          {item.clientName ? (
-            <Text style={styles.clientName}>{item.clientName}</Text>
-          ) : null}
-
-          {/* Bottom: Date + Condition + Circuits */}
-          <View style={styles.cardBottom}>
-            <Text style={styles.dateText}>{formatDate(item.createdAt)}</Text>
-            <View style={styles.cardBottomRight}>
-              {condition && (
-                <View style={[styles.conditionBadge, { backgroundColor: condition.bg }]}>
-                  <Text style={[styles.conditionText, { color: condition.text }]}>
-                    {condition.label}
-                  </Text>
-                </View>
-              )}
-              {item.circuits.length > 0 && (
-                <Text style={styles.circuitCount}>
-                  {item.circuits.length} circuit{item.circuits.length !== 1 ? 's' : ''}
-                </Text>
-              )}
-            </View>
-          </View>
-
-          {/* Reason */}
-          {item.reasonForInspection ? (
-            <View style={styles.reasonRow}>
-              <Ionicons name="information-circle-outline" size={13} color={colors.text.tertiary} />
-              <Text style={styles.reasonText}>{item.reasonForInspection}</Text>
-            </View>
-          ) : null}
-        </TouchableOpacity>
+          }
+          onPress={() => navigation.navigate('EICRSectionHub', { certificate: item })}
+          separator={true}
+        />
       </Swipeable>
     );
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <ScreenContainer scroll={false} padded={false} edges={['top']}>
       {certificates.length === 0 ? (
-        <View style={styles.emptyContainer}>
+        <View style={styles.emptyWrapper}>
           <Text style={styles.listTitle}>EICR Certificates</Text>
-          <View style={styles.emptyState}>
-            <View style={styles.emptyIconCircle}>
-              <Ionicons name="document-text-outline" size={40} color={colors.text.tertiary} />
-            </View>
-            <Text style={styles.emptyTitle}>No Certificates Yet</Text>
-            <Text style={styles.emptyMessage}>
-              Start a new EICR certificate and choose which sections to fill in.
-            </Text>
-            <TouchableOpacity
-              style={styles.startButton}
-              onPress={() => navigation.navigate('EICRSectionHub')}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.startButtonText}>Start EICR</Text>
-            </TouchableOpacity>
-          </View>
+          <EmptyState
+            icon="document-text-outline"
+            title="No Certificates Yet"
+            message="Start a new EICR certificate and choose which sections to fill in."
+            actionTitle="Start EICR"
+            onAction={() => navigation.navigate('EICRSectionHub')}
+          />
         </View>
       ) : (
         <>
           <FlatList
-            data={certificates}
+            data={filteredCertificates}
             keyExtractor={(item) => item.id}
             renderItem={renderCertificate}
             contentContainerStyle={styles.listContent}
             ListHeaderComponent={
-              <Text style={styles.listTitle}>EICR Certificates</Text>
+              <View style={styles.headerContainer}>
+                <Text style={styles.listTitle}>EICR Certificates</Text>
+                <TabFilter
+                  tabs={TABS}
+                  activeTab={activeTab}
+                  onTabChange={setActiveTab}
+                />
+                <View style={{ height: spacing.lg }} />
+              </View>
             }
             refreshControl={
               <RefreshControl
@@ -204,6 +203,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
               />
             }
           />
+          {/* Amber FAB */}
           <TouchableOpacity
             style={styles.fab}
             onPress={() => navigation.navigate('EICRSectionHub')}
@@ -213,52 +213,32 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           </TouchableOpacity>
         </>
       )}
-    </SafeAreaView>
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg.screen,
-  },
-  listTitle: {
-    ...typography.h1,
-    color: colors.text.primary,
-    marginBottom: spacing.xl,
-  },
-  emptyContainer: {
+  emptyWrapper: {
     flex: 1,
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.xxl,
   },
+  headerContainer: {
+    paddingBottom: spacing.xs,
+  },
+  listTitle: {
+    ...typography.h1,
+    color: colors.text.primary,
+    marginBottom: spacing.lg,
+  },
   listContent: {
-    padding: layout.screenPadding,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: layout.screenPadding,
     paddingBottom: 120,
   },
-  card: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    padding: layout.cardPadding,
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.xs,
-  },
-  address: {
-    ...typography.label,
-    color: colors.text.primary,
-    flex: 1,
-    marginRight: spacing.md,
-  },
   statusBadge: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
     borderRadius: radii.pill,
   },
   statusBadgeText: {
@@ -266,64 +246,17 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 0.5,
   },
-  clientName: {
-    ...typography.bodySm,
-    color: colors.text.secondary,
-    marginBottom: spacing.sm,
-  },
-  cardBottom: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.md,
-  },
-  dateText: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-  },
-  cardBottomRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  conditionBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radii.sm,
-  },
-  conditionText: {
-    ...typography.overline,
-    fontSize: 10,
-  },
-  circuitCount: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-  },
-  reasonRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border.light,
-  },
-  reasonText: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-  },
   swipeActions: {
     flexDirection: 'row',
     gap: spacing.sm,
     marginLeft: spacing.sm,
-    marginBottom: spacing.md,
   },
   deleteAction: {
     backgroundColor: colors.status.error,
     justifyContent: 'center',
     alignItems: 'center',
     width: 76,
-    borderRadius: radii.lg,
+    borderRadius: radii.xs,
   },
   swipeActionText: {
     color: colors.white,
@@ -331,54 +264,14 @@ const styles = StyleSheet.create({
     fontSize: 10,
     marginTop: spacing.xs,
   },
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: spacing.xxl,
-  },
-  emptyIconCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: colors.bg.input,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: spacing.xl,
-  },
-  emptyTitle: {
-    ...typography.h2,
-    color: colors.text.primary,
-    marginBottom: spacing.sm,
-  },
-  emptyMessage: {
-    ...typography.body,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: layout.sectionGap,
-  },
-  startButton: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.xxxl,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-    minWidth: 200,
-  },
-  startButtonText: {
-    ...typography.button,
-    color: colors.white,
-  },
   fab: {
     position: 'absolute',
-    bottom: spacing.xxl,
+    bottom: 100,
     right: layout.screenPadding,
     width: 60,
     height: 60,
-    borderRadius: 30,
-    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accent,
     justifyContent: 'center',
     alignItems: 'center',
     ...shadows.lg,

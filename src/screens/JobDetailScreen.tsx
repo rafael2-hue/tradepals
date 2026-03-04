@@ -3,21 +3,18 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
   Alert,
-  Linking,
-  Platform,
+  ScrollView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
+import { ScreenContainer, Button, Divider } from '../components/ui';
 import { Job } from '../types/job';
-import { capturePayment } from '../lib/stripe';
-import { updateLearningFromJob } from '../lib/learning';
 import { useAuth } from '../contexts/AuthContext';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
@@ -48,11 +45,11 @@ export default function JobDetailScreen({
   const { user } = useAuth();
   const passedJob: Job | undefined = route.params?.job;
   const [job, setJob] = useState<Job | null>(passedJob ?? null);
-  const [releasing, setReleasing] = useState(false);
+  const [conversationOpen, setConversationOpen] = useState(false);
 
   if (!job) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <ScreenContainer scroll={false} edges={['top']}>
         <View style={styles.notFoundContainer}>
           <View style={styles.notFoundIconContainer}>
             <Ionicons name="alert-circle-outline" size={40} color={colors.status.error} />
@@ -61,27 +58,21 @@ export default function JobDetailScreen({
           <Text style={styles.notFoundMessage}>
             The job data could not be loaded. Please go back and try again.
           </Text>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.notFoundButton}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.notFoundButtonText}>Go Back</Text>
-          </TouchableOpacity>
+          <Button title="Go Back" onPress={() => navigation.goBack()} />
         </View>
-      </SafeAreaView>
+      </ScreenContainer>
     );
   }
 
   const urgency = urgencyColors[job.quote.urgency ?? 'routine'] || urgencyColors.routine;
-  const isHeld = job.paymentStatus === 'held';
-  const isReleased = job.paymentStatus === 'released';
+  const isPaid = job.paymentStatus === 'captured';
+  const isComplete = job.paymentStatus === 'released';
 
   const statusLabel: Record<string, { label: string; color: string; bg: string }> = {
     unpaid: { label: 'Unpaid', color: colors.status.warning, bg: colors.statusBg.warning },
     held: { label: 'Deposit Held', color: colors.status.info, bg: colors.statusBg.info },
-    captured: { label: 'Paid', color: colors.status.success, bg: colors.statusBg.success },
-    released: { label: 'Funds Released', color: colors.status.success, bg: colors.statusBg.success },
+    captured: { label: 'Deposit Paid', color: colors.status.success, bg: colors.statusBg.success },
+    released: { label: 'Completed', color: colors.status.success, bg: colors.statusBg.success },
     refunded: { label: 'Refunded', color: colors.status.error, bg: colors.statusBg.error },
   };
   const ps = statusLabel[job.paymentStatus] || statusLabel.unpaid;
@@ -96,163 +87,109 @@ export default function JobDetailScreen({
     });
   };
 
-  const handleReleaseFunds = () => {
-    if (!job.paymentIntentId) {
-      Alert.alert('Error', 'No payment intent found for this job.');
-      return;
-    }
-
-    Alert.alert(
-      'Release Funds',
-      `This will charge the customer's card for \u00A3${job.amountPaid?.toLocaleString() ?? '0'}. A commission fee will be deducted from your payout.\n\nAre you sure the job is complete?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Yes, Release Funds',
-          style: 'default',
-          onPress: async () => {
-            setReleasing(true);
-            try {
-              const result = await capturePayment(
-                job.paymentIntentId!,
-                job.id,
-              );
-              const updatedJob: Job = {
-                ...job,
-                paymentStatus: 'released',
-                commissionAmount: result.commissionAmount,
-                commissionRate: result.commissionRate,
-                completedAt: Date.now(),
-              };
-              setJob(updatedJob);
-
-              // Update AI learning data from this completed job
-              if (user?.id) {
-                updateLearningFromJob(user.id, updatedJob).catch((err) =>
-                  console.warn('Learning update failed:', err),
-                );
-              }
-
-              Alert.alert(
-                'Funds Released',
-                `\u00A3${result.amountCaptured.toLocaleString()} has been charged.\nCommission: \u00A3${result.commissionAmount.toLocaleString()}\nYour payout: \u00A3${result.electricianPayout.toLocaleString()}`,
-              );
-            } catch (err: any) {
-              Alert.alert(
-                'Release Failed',
-                err.message || 'Something went wrong. Please try again.',
-              );
-            } finally {
-              setReleasing(false);
-            }
-          },
-        },
-      ],
-    );
-  };
-
   const handleRemindCustomer = () => {
-    const name = job.quote.customer_name?.split(' ')[0] || 'there';
-    const message = `Hi ${name}, just a friendly reminder about your electrical quote from QuotePilot. Please take a moment to review and pay your deposit if you'd like to proceed. Thanks!`;
-
-    const options: Array<{ text: string; onPress?: () => void; style?: 'cancel' | 'default' }> = [];
-
-    if (job.customerPhone) {
-      options.push({
-        text: 'Send SMS',
-        onPress: () => {
-          const smsUrl = `sms:${job.customerPhone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(message)}`;
-          Linking.openURL(smsUrl);
-        },
-      });
-    }
-
-    if (job.customerEmail) {
-      options.push({
-        text: 'Send Email',
-        onPress: () => {
-          const subject = encodeURIComponent('Reminder: Your Electrical Quote');
-          const body = encodeURIComponent(message);
-          Linking.openURL(`mailto:${job.customerEmail}?subject=${subject}&body=${body}`);
-        },
-      });
-    }
-
-    if (options.length === 0) {
+    if (!job.customerPhone && !job.customerEmail) {
       Alert.alert('No Contact Info', 'No phone number or email is available for this customer.');
       return;
     }
-
-    options.push({ text: 'Cancel', style: 'cancel' });
-    Alert.alert('Remind Customer', 'How would you like to contact the customer?', options);
+    navigation.navigate('Reminder', { job });
   };
 
-  const showRemindButton = job.paymentStatus === 'unpaid' || job.paymentStatus === 'held';
+  const showRemindButton = job.paymentStatus === 'unpaid' || job.paymentStatus === 'held' || job.paymentStatus === 'captured';
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView
-        style={styles.scroll}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {/* Header Navigation */}
+    <ScreenContainer scroll={false} padded={false} edges={['top']}>
+      {/* Header */}
+      <View style={styles.screenHeader}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           style={styles.backButton}
           activeOpacity={0.6}
         >
-          <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
+          <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
           <Text style={styles.backLabel}>Jobs</Text>
         </TouchableOpacity>
+        <Text style={styles.headerCustomerName}>{job.quote.customer_name}</Text>
+        <Text style={styles.headerDate}>{formatDate(job.createdAt)}</Text>
+      </View>
 
-        {/* Job Header */}
-        <View style={styles.jobHeader}>
-          <Text style={styles.customerName}>{job.quote.customer_name}</Text>
-          <Text style={styles.dateText}>{formatDate(job.createdAt)}</Text>
-          <View style={styles.badgeRow}>
-            <View style={[styles.badge, { backgroundColor: urgency.bg }]}>
-              <Text style={[styles.badgeText, { color: urgency.text }]}>
-                {(job.quote.urgency ?? 'routine').charAt(0).toUpperCase() + (job.quote.urgency ?? 'routine').slice(1)}
-              </Text>
+      <ScrollView
+        style={styles.scrollFlex}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Payment section — moved to TOP (most important) */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Payment</Text>
+          <View style={styles.paymentCard}>
+            <View style={styles.paymentRow}>
+              <Text style={styles.paymentLabel}>Status</Text>
+              <View style={[styles.statusPill, { backgroundColor: ps.bg }]}>
+                <Text style={[styles.statusPillText, { color: ps.color }]}>{ps.label}</Text>
+              </View>
             </View>
-            <View style={[styles.badge, { backgroundColor: ps.bg }]}>
-              <Text style={[styles.badgeText, { color: ps.color }]}>
-                {ps.label}
-              </Text>
-            </View>
-            <View style={[styles.badge, { backgroundColor: colors.bg.input }]}>
-              <Ionicons
-                name={job.source === 'live' ? 'videocam-outline' : 'create-outline'}
-                size={12}
-                color={colors.text.secondary}
-              />
-              <Text style={[styles.badgeText, { color: colors.text.secondary, marginLeft: spacing.xs }]}>
-                {job.source === 'live' ? 'Live Session' : 'Manual'}
-              </Text>
-            </View>
+            {job.amountPaid != null && (
+              <View style={styles.paymentRow}>
+                <Text style={styles.paymentLabel}>Deposit</Text>
+                <Text style={styles.paymentValue}>
+                  {'\u00A3'}{job.amountPaid.toLocaleString()}
+                </Text>
+              </View>
+            )}
+            {(isPaid || isComplete) && job.commissionAmount != null && (
+              <>
+                <View style={styles.paymentRow}>
+                  <Text style={styles.paymentLabel}>
+                    Commission ({Math.round((job.commissionRate ?? 0) * 100)}%)
+                  </Text>
+                  <Text style={[styles.paymentValue, { color: colors.text.secondary }]}>
+                    -{'\u00A3'}{job.commissionAmount.toLocaleString()}
+                  </Text>
+                </View>
+                <Divider />
+                <View style={styles.paymentRow}>
+                  <Text style={styles.payoutLabel}>Your Payout</Text>
+                  <Text style={styles.payoutValue}>
+                    {'\u00A3'}{((job.amountPaid ?? 0) - job.commissionAmount).toLocaleString()}
+                  </Text>
+                </View>
+              </>
+            )}
+            {job.completedAt && (
+              <View style={styles.paymentRow}>
+                <Text style={styles.paymentLabel}>Completed</Text>
+                <Text style={styles.paymentValue}>{formatDate(job.completedAt)}</Text>
+              </View>
+            )}
           </View>
         </View>
 
-        {/* Conversation */}
-        {job.conversation.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Conversation</Text>
-            <View style={styles.conversationCard}>
-              {job.conversation.map((msg) => {
-                const roleInfo = roleLabels[msg.role] || roleLabels.system;
-                return (
-                  <View key={msg.id} style={styles.messageRow}>
-                    <Text style={[styles.roleLabel, { color: roleInfo.color }]}>
-                      {roleInfo.label}
-                    </Text>
-                    <Text style={styles.messageText}>{msg.text}</Text>
-                  </View>
-                );
-              })}
-            </View>
+        {/* Badges row */}
+        <View style={styles.badgeRow}>
+          <View style={[styles.badge, { backgroundColor: urgency.bg }]}>
+            <Text style={[styles.badgeText, { color: urgency.text }]}>
+              {(job.quote.urgency ?? 'routine').charAt(0).toUpperCase() + (job.quote.urgency ?? 'routine').slice(1)}
+            </Text>
           </View>
-        )}
+          <View style={[styles.badge, { backgroundColor: colors.bg.input }]}>
+            <Ionicons
+              name={job.source === 'live' ? 'videocam-outline' : job.source === 'voice' ? 'mic-outline' : 'create-outline'}
+              size={12}
+              color={colors.text.secondary}
+            />
+            <Text style={[styles.badgeText, { color: colors.text.secondary, marginLeft: spacing.xs }]}>
+              {job.source === 'live' ? 'Live Session' : job.source === 'voice' ? 'Voice Quote' : 'Manual'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Total as inline navy pill */}
+        <View style={styles.totalPill}>
+          <Text style={styles.totalPillLabel}>Estimate</Text>
+          <Text style={styles.totalPillRange}>
+            {'\u00A3'}{job.quote.total_estimate_low.toLocaleString()} {'\u2013'} {'\u00A3'}{job.quote.total_estimate_high.toLocaleString()}
+          </Text>
+        </View>
 
         {/* Quote Breakdown */}
         <View style={styles.section}>
@@ -265,7 +202,7 @@ export default function JobDetailScreen({
             <Text style={[styles.tableHeaderText, styles.colCost]}>Cost</Text>
           </View>
           {job.quote.line_items.map((item, i) => (
-            <View key={i} style={styles.tableRow}>
+            <View key={i} style={[styles.tableRow, i % 2 === 1 && styles.tableRowAlt]}>
               <Text style={[styles.tableCell, styles.colDescription]}>{item.description}</Text>
               <Text style={[styles.tableCell, styles.colHours]}>{item.estimated_hours}h</Text>
               <Text style={[styles.tableCell, styles.colCost]}>
@@ -273,13 +210,6 @@ export default function JobDetailScreen({
               </Text>
             </View>
           ))}
-
-          <View style={styles.totalCard}>
-            <Text style={styles.totalLabel}>Estimated Total</Text>
-            <Text style={styles.totalRange}>
-              {'\u00A3'}{job.quote.total_estimate_low.toLocaleString()} {'\u2013'} {'\u00A3'}{job.quote.total_estimate_high.toLocaleString()}
-            </Text>
-          </View>
 
           {job.quote.notes ? (
             <Text style={styles.notesText}>{job.quote.notes}</Text>
@@ -316,101 +246,58 @@ export default function JobDetailScreen({
           </View>
         )}
 
-        {/* Payment */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Payment</Text>
-          <View style={styles.paymentCard}>
-            <View style={styles.paymentRow}>
-              <Text style={styles.paymentLabel}>Status</Text>
-              <Text style={[styles.paymentValue, { color: ps.color }]}>
-                {ps.label}
-              </Text>
-            </View>
-            {job.amountPaid != null && (
-              <View style={styles.paymentRow}>
-                <Text style={styles.paymentLabel}>
-                  {isReleased ? 'Amount Charged' : isHeld ? 'Amount Held' : 'Amount'}
-                </Text>
-                <Text style={styles.paymentValue}>
-                  {'\u00A3'}{job.amountPaid.toLocaleString()}
-                </Text>
-              </View>
-            )}
-            {isReleased && job.commissionAmount != null && (
-              <>
-                <View style={styles.paymentRow}>
-                  <Text style={styles.paymentLabel}>
-                    Commission ({Math.round((job.commissionRate ?? 0) * 100)}%)
-                  </Text>
-                  <Text style={[styles.paymentValue, { color: colors.text.secondary }]}>
-                    -{'\u00A3'}{job.commissionAmount.toLocaleString()}
-                  </Text>
-                </View>
-                <View style={styles.paymentDivider} />
-                <View style={styles.paymentRow}>
-                  <Text style={styles.payoutLabel}>Your Payout</Text>
-                  <Text style={styles.payoutValue}>
-                    {'\u00A3'}{((job.amountPaid ?? 0) - job.commissionAmount).toLocaleString()}
-                  </Text>
-                </View>
-              </>
-            )}
-            {job.completedAt && (
-              <View style={styles.paymentRow}>
-                <Text style={styles.paymentLabel}>Completed</Text>
-                <Text style={styles.paymentValue}>{formatDate(job.completedAt)}</Text>
+        {/* Conversation — collapsible, default collapsed */}
+        {job.conversation.length > 0 && (
+          <View style={styles.section}>
+            <TouchableOpacity
+              style={styles.collapsibleHeader}
+              onPress={() => setConversationOpen(!conversationOpen)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.sectionTitle}>Conversation</Text>
+              <Ionicons
+                name={conversationOpen ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color={colors.text.tertiary}
+              />
+            </TouchableOpacity>
+            {conversationOpen && (
+              <View style={styles.conversationCard}>
+                {job.conversation.map((msg) => {
+                  const roleInfo = roleLabels[msg.role] || roleLabels.system;
+                  return (
+                    <View key={msg.id} style={styles.messageRow}>
+                      <Text style={[styles.roleLabel, { color: roleInfo.color }]}>
+                        {roleInfo.label}
+                      </Text>
+                      <Text style={styles.messageText}>{msg.text}</Text>
+                    </View>
+                  );
+                })}
               </View>
             )}
           </View>
-        </View>
-
-        {/* Release Funds Action */}
-        {isHeld && job.paymentIntentId && (
-          <View style={styles.actionSection}>
-            <Text style={styles.actionNote}>
-              The customer's deposit of {'\u00A3'}{job.amountPaid?.toLocaleString() ?? '0'} is
-              currently held. Once the job is complete, release the funds to
-              finalise payment.
-            </Text>
-            <TouchableOpacity
-              style={[styles.primaryButton, releasing && { opacity: 0.5 }]}
-              onPress={handleReleaseFunds}
-              disabled={releasing}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="checkmark-circle" size={20} color={colors.white} style={{ marginRight: spacing.sm }} />
-              <Text style={styles.primaryButtonText}>
-                {releasing ? 'Releasing...' : 'Mark Complete & Release Funds'}
-              </Text>
-            </TouchableOpacity>
-          </View>
         )}
 
-        {/* Remind Customer */}
-        {showRemindButton && (
-          <View style={styles.actionSection}>
-            <TouchableOpacity
-              style={styles.secondaryButton}
-              onPress={handleRemindCustomer}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="notifications-outline" size={20} color={colors.primary} style={{ marginRight: spacing.sm }} />
-              <Text style={styles.secondaryButtonText}>Remind Customer</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        <View style={{ height: spacing.xxxl }} />
+        <View style={{ height: showRemindButton ? 200 : 100 }} />
       </ScrollView>
-    </SafeAreaView>
+
+      {/* Floating action card (above tab pill) */}
+      {showRemindButton && (
+        <View style={styles.floatingCard}>
+          <Button
+            title="Remind"
+            size="sm"
+            onPress={handleRemindCustomer}
+            iconLeft={<Ionicons name="notifications-outline" size={14} color={colors.white} />}
+          />
+        </View>
+      )}
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg.screen,
-  },
   notFoundContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -438,22 +325,18 @@ const styles = StyleSheet.create({
     marginBottom: layout.sectionGap,
     lineHeight: 24,
   },
-  notFoundButton: {
-    backgroundColor: colors.primary,
-    height: layout.buttonHeight,
-    paddingHorizontal: spacing.xxxl,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notFoundButtonText: {
-    ...typography.button,
-    color: colors.text.inverse,
+
+  // Header
+  screenHeader: {
+    backgroundColor: colors.bg.screen,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
   },
   backButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.xl,
+    marginBottom: spacing.lg,
     alignSelf: 'flex-start',
   },
   backLabel: {
@@ -461,32 +344,33 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     marginLeft: spacing.xs,
   },
-  scroll: {
+  headerCustomerName: {
+    ...typography.h2,
+    color: colors.text.primary,
+    marginBottom: spacing.xs,
+  },
+  headerDate: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
+  },
+
+  // Scroll
+  scrollFlex: {
     flex: 1,
   },
   scrollContent: {
     paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.lg,
-    paddingBottom: layout.screenPadding,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.xl,
   },
-  jobHeader: {
-    marginBottom: layout.sectionGap,
-  },
-  customerName: {
-    ...typography.displaySm,
-    color: colors.text.primary,
-    marginBottom: spacing.xs,
-  },
-  dateText: {
-    ...typography.bodySm,
-    color: colors.text.tertiary,
-    marginBottom: spacing.lg,
-  },
+
+  // Badges
   badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     flexWrap: 'wrap',
+    marginBottom: spacing.lg,
   },
   badge: {
     flexDirection: 'row',
@@ -499,32 +383,36 @@ const styles = StyleSheet.create({
     ...typography.labelSm,
     fontSize: 12,
   },
+
+  // Total navy pill
+  totalPill: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.md,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.xl,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+    ...shadows.lg,
+  },
+  totalPillLabel: {
+    ...typography.labelSm,
+    color: 'rgba(255,255,255,0.7)',
+  },
+  totalPillRange: {
+    ...typography.h3,
+    color: colors.white,
+  },
+
+  // Sections
   section: {
-    marginBottom: layout.sectionGap,
+    marginBottom: spacing.xl,
   },
   sectionTitle: {
     ...typography.overline,
     color: colors.text.tertiary,
     marginBottom: spacing.lg,
-  },
-  conversationCard: {
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.lg,
-    padding: layout.cardPadding,
-    gap: spacing.lg,
-  },
-  messageRow: {
-    gap: spacing.xs,
-  },
-  roleLabel: {
-    ...typography.labelSm,
-    fontSize: 12,
-  },
-  messageText: {
-    ...typography.body,
-    fontSize: 15,
-    color: colors.text.primary,
-    lineHeight: 22,
   },
   jobSummary: {
     ...typography.body,
@@ -532,6 +420,19 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     marginBottom: spacing.xl,
   },
+
+  // Status pill
+  statusPill: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 1,
+    borderRadius: radii.pill,
+  },
+  statusPillText: {
+    ...typography.labelSm,
+    fontSize: 12,
+  },
+
+  // Table
   tableHeader: {
     flexDirection: 'row',
     paddingVertical: spacing.md,
@@ -546,8 +447,11 @@ const styles = StyleSheet.create({
   tableRow: {
     flexDirection: 'row',
     paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
+  },
+  tableRowAlt: {
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.md,
   },
   tableCell: {
     ...typography.body,
@@ -566,30 +470,15 @@ const styles = StyleSheet.create({
     width: 70,
     textAlign: 'right',
   },
-  totalCard: {
-    backgroundColor: colors.primary,
-    borderRadius: radii.lg,
-    padding: layout.screenPadding,
-    alignItems: 'center',
-    marginTop: spacing.xl,
-    marginBottom: spacing.md,
-  },
-  totalLabel: {
-    ...typography.bodySm,
-    color: colors.text.inverse,
-    opacity: 0.7,
-    marginBottom: spacing.xs,
-  },
-  totalRange: {
-    ...typography.displaySm,
-    color: colors.text.inverse,
-  },
   notesText: {
     ...typography.bodySm,
     color: colors.text.secondary,
     fontStyle: 'italic',
     lineHeight: 21,
+    marginTop: spacing.lg,
   },
+
+  // Equipment
   equipmentRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -622,11 +511,14 @@ const styles = StyleSheet.create({
     ...typography.labelSm,
     fontSize: 11,
   },
+
+  // Payment card
   paymentCard: {
-    backgroundColor: colors.bg.input,
+    backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
     padding: layout.cardPadding,
     gap: spacing.lg,
+    ...shadows.md,
   },
   paymentRow: {
     flexDirection: 'row',
@@ -643,10 +535,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.text.primary,
   },
-  paymentDivider: {
-    height: 1,
-    backgroundColor: colors.border.default,
-  },
   payoutLabel: {
     ...typography.h3,
     color: colors.text.primary,
@@ -655,40 +543,40 @@ const styles = StyleSheet.create({
     ...typography.h2,
     color: colors.text.primary,
   },
-  actionSection: {
-    marginBottom: spacing.lg,
-  },
-  actionNote: {
-    ...typography.bodySm,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    lineHeight: 21,
-    marginBottom: spacing.lg,
-  },
-  primaryButton: {
-    backgroundColor: colors.primary,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
+
+  // Collapsible conversation
+  collapsibleHeader: {
     flexDirection: 'row',
-  },
-  primaryButtonText: {
-    ...typography.button,
-    color: colors.text.inverse,
-  },
-  secondaryButton: {
-    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    justifyContent: 'center',
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    backgroundColor: colors.white,
   },
-  secondaryButtonText: {
-    ...typography.button,
-    color: colors.primary,
+  conversationCard: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    padding: layout.cardPadding,
+    gap: spacing.lg,
+    marginTop: spacing.md,
+    ...shadows.sm,
+  },
+  messageRow: {
+    gap: spacing.xs,
+  },
+  roleLabel: {
+    ...typography.labelSm,
+    fontSize: 12,
+  },
+  messageText: {
+    ...typography.body,
+    fontSize: 15,
+    color: colors.text.primary,
+    lineHeight: 22,
+  },
+
+  // Floating card (above tab pill)
+  floatingCard: {
+    position: 'absolute',
+    bottom: 108,
+    left: 44,
+    right: 44,
   },
 });

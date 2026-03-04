@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
-import { spacing, layout } from '../../constants/spacing';
+import { spacing } from '../../constants/spacing';
 
 interface ScreenHeaderProps {
   title: string;
@@ -51,8 +51,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   right: {
-    width: 40,
+    minWidth: 40,
     alignItems: 'flex-end',
+    flexShrink: 0,
   },
   title: {
     flex: 1,

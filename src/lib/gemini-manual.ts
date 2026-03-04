@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import {
   STANDARD_MODEL,
   PRICING_GUIDELINES,
@@ -6,6 +6,7 @@ import {
   BRITISH_STYLE,
   generateQuoteDeclaration,
 } from './gemini-config';
+import { callGeminiProxy, getGeminiApiKey } from './api-keys';
 import type { Quote, LineItem } from '../types/quote';
 
 export type ManualQuoteInput = {
@@ -20,11 +21,6 @@ export type ManualQuoteInput = {
 export async function generateManualQuote(
   input: ManualQuoteInput,
 ): Promise<Quote> {
-  const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
-  if (!apiKey) throw new Error('Missing EXPO_PUBLIC_GEMINI_API_KEY');
-
-  const ai = new GoogleGenAI({ apiKey });
-
   const prompt = `You are an expert electrical assessment assistant for a professional electrician's business based in the United Kingdom.
 
 A customer has submitted a manual quote request with the following details:
@@ -59,16 +55,32 @@ Based on ALL information provided (customer details, description, and any photos
     });
   }
 
-  const response = await ai.models.generateContent({
-    model: STANDARD_MODEL,
-    contents: [{ role: 'user', parts }],
-    config: {
+  let responseData: any;
+
+  try {
+    // Try server-side proxy first (API key stays on server)
+    responseData = await callGeminiProxy({
+      model: STANDARD_MODEL,
+      contents: [{ role: 'user', parts }],
       tools: [{ functionDeclarations: [generateQuoteDeclaration] }],
-    },
-  });
+    });
+  } catch {
+    // Fallback: direct call (local dev or proxy not deployed)
+    const apiKey = await getGeminiApiKey();
+    if (!apiKey) throw new Error('No Gemini API key available');
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: STANDARD_MODEL,
+      contents: [{ role: 'user', parts }],
+      config: {
+        tools: [{ functionDeclarations: [generateQuoteDeclaration] }],
+      },
+    });
+    responseData = { candidates: response.candidates };
+  }
 
   // Extract function call from response
-  const candidate = response.candidates?.[0];
+  const candidate = responseData.candidates?.[0];
   const responseParts = candidate?.content?.parts ?? [];
 
   for (const part of responseParts) {

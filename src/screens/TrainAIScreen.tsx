@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,15 +9,14 @@ import {
   Switch,
   Alert,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenContainer, ScreenHeader, Button, Divider, SettingsGroup, SettingsRow, SectionHeader, Card } from '../components/ui';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 
@@ -39,8 +38,6 @@ const SERVICE_CATEGORIES = [
 type TrainingState = {
   hourly_rate: string;
   callout_fee: string;
-  deposit_type: 'fixed' | 'percentage';
-  deposit_value: string;
   service_area: string;
   vat_registered: boolean;
   certifications: string;
@@ -55,8 +52,6 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
   const [training, setTraining] = useState<TrainingState>({
     hourly_rate: '',
     callout_fee: '',
-    deposit_type: 'percentage',
-    deposit_value: '50',
     service_area: '',
     vat_registered: false,
     certifications: '',
@@ -64,9 +59,20 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
     custom_instructions: '',
   });
 
+  // Track the initial state for dirty detection
+  const initialTraining = useRef<TrainingState | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
+
   useEffect(() => {
     loadTraining();
   }, []);
+
+  // Dirty check: compare current training to initial
+  useEffect(() => {
+    if (!initialTraining.current) return;
+    const changed = JSON.stringify(training) !== JSON.stringify(initialTraining.current);
+    setIsDirty(changed);
+  }, [training]);
 
   const loadTraining = async () => {
     if (!user) return;
@@ -77,17 +83,19 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
       .single();
 
     if (data) {
-      setTraining({
+      const loaded: TrainingState = {
         hourly_rate: data.hourly_rate?.toString() ?? '',
         callout_fee: data.callout_fee?.toString() ?? '',
-        deposit_type: data.deposit_type ?? 'percentage',
-        deposit_value: data.deposit_value?.toString() ?? '50',
         service_area: data.service_area ?? '',
         vat_registered: data.vat_registered ?? false,
         certifications: (data.certifications ?? []).join(', '),
         services_offered: data.services_offered ?? {},
         custom_instructions: data.custom_instructions ?? '',
-      });
+      };
+      setTraining(loaded);
+      initialTraining.current = loaded;
+    } else {
+      initialTraining.current = { ...training };
     }
     setLoading(false);
   };
@@ -103,15 +111,12 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
 
     const hourlyRate = parseFloat(training.hourly_rate) || null;
     const calloutFee = parseFloat(training.callout_fee) || null;
-    const depositValue = parseFloat(training.deposit_value) || 50;
 
     const { error } = await supabase
       .from('ai_training')
       .update({
         hourly_rate: hourlyRate,
         callout_fee: calloutFee,
-        deposit_type: training.deposit_type,
-        deposit_value: depositValue,
         service_area: training.service_area || null,
         vat_registered: training.vat_registered,
         certifications: certs,
@@ -151,24 +156,8 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.backButton}
-            activeOpacity={0.6}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
-            <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Train Your AI</Text>
-          <View style={{ width: 34 }} />
-        </View>
+    <ScreenContainer scroll={false} keyboardAvoiding padded={false} edges={['top']}>
+      <ScreenHeader title="Train Your AI" onBack={() => navigation.goBack()} />
 
         <ScrollView
           style={styles.scroll}
@@ -177,14 +166,17 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
           keyboardShouldPersistTaps="handled"
         >
           <Text style={styles.intro}>
-            Set your pricing, deposit rules, and custom instructions. The AI will use these to generate accurate quotes for your customers.
+            Set your pricing, callout fee, and custom instructions. The AI will use these to generate accurate quotes for your customers.
           </Text>
 
-          {/* Pricing */}
-          <Text style={styles.sectionHeader}>PRICING</Text>
-          <View style={styles.card}>
-            <View style={styles.inputRow}>
-              <Text style={styles.inputLabel}>Hourly Rate</Text>
+          {/* Pricing — iOS-style SettingsGroup rows */}
+          <SectionHeader
+            title="PRICING"
+            style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+          />
+          <SettingsGroup>
+            <View style={styles.settingsInputRow}>
+              <Text style={styles.settingsInputLabel}>Hourly Rate</Text>
               <View style={styles.currencyInputWrap}>
                 <Text style={styles.currencySymbol}>{'\u00A3'}</Text>
                 <TextInput
@@ -197,9 +189,9 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
                 />
               </View>
             </View>
-            <View style={styles.separator} />
-            <View style={styles.inputRow}>
-              <Text style={styles.inputLabel}>Callout Fee</Text>
+            <Divider inset />
+            <View style={styles.settingsInputRow}>
+              <Text style={styles.settingsInputLabel}>Callout Fee</Text>
               <View style={styles.currencyInputWrap}>
                 <Text style={styles.currencySymbol}>{'\u00A3'}</Text>
                 <TextInput
@@ -212,91 +204,23 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
                 />
               </View>
             </View>
-            <View style={styles.separator} />
-            <View style={styles.inputRow}>
-              <Text style={styles.inputLabel}>VAT Registered</Text>
-              <Switch
-                value={training.vat_registered}
-                onValueChange={(v) => setTraining({ ...training, vat_registered: v })}
-                trackColor={{ false: '#E8E8E8', true: '#181818' }}
-                thumbColor={colors.white}
-                ios_backgroundColor="#E8E8E8"
-              />
-            </View>
-          </View>
-
-          {/* Deposit */}
-          <Text style={styles.sectionHeader}>DEPOSIT</Text>
-          <View style={styles.card}>
-            <View style={styles.depositTypeRow}>
-              <TouchableOpacity
-                style={[
-                  styles.depositOption,
-                  training.deposit_type === 'percentage' && styles.depositOptionActive,
-                ]}
-                onPress={() => setTraining({ ...training, deposit_type: 'percentage' })}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.depositOptionText,
-                    training.deposit_type === 'percentage' && styles.depositOptionTextActive,
-                  ]}
-                >
-                  Percentage
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.depositOption,
-                  training.deposit_type === 'fixed' && styles.depositOptionActive,
-                ]}
-                onPress={() => setTraining({ ...training, deposit_type: 'fixed' })}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.depositOptionText,
-                    training.deposit_type === 'fixed' && styles.depositOptionTextActive,
-                  ]}
-                >
-                  Fixed Amount
-                </Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.separator} />
-            <View style={styles.inputRow}>
-              <Text style={styles.inputLabel}>
-                {training.deposit_type === 'percentage' ? 'Deposit %' : 'Deposit Amount'}
-              </Text>
-              <View style={styles.currencyInputWrap}>
-                {training.deposit_type === 'fixed' && (
-                  <Text style={styles.currencySymbol}>{'\u00A3'}</Text>
-                )}
-                <TextInput
-                  style={styles.currencyTextInput}
-                  value={training.deposit_value}
-                  onChangeText={(v) => setTraining({ ...training, deposit_value: v })}
-                  keyboardType="decimal-pad"
-                  placeholder={training.deposit_type === 'percentage' ? 'e.g. 50' : 'e.g. 100'}
-                  placeholderTextColor={colors.text.tertiary}
-                />
-                {training.deposit_type === 'percentage' && (
-                  <Text style={styles.currencySymbol}>%</Text>
-                )}
-              </View>
-            </View>
-          </View>
-          <Text style={styles.footnote}>
-            {training.deposit_type === 'percentage'
-              ? 'Percentage of the quoted low estimate charged as deposit.'
-              : 'Fixed amount charged as deposit, capped at the quote total.'}
-          </Text>
+            <Divider inset />
+            <SettingsRow
+              label="VAT Registered"
+              switchValue={training.vat_registered}
+              onSwitchChange={(v) => setTraining({ ...training, vat_registered: v })}
+              showChevron={false}
+              separator={false}
+            />
+          </SettingsGroup>
 
           {/* Service Area */}
-          <Text style={styles.sectionHeader}>SERVICE AREA</Text>
-          <View style={styles.card}>
-            <View style={styles.inputRow}>
+          <SectionHeader
+            title="SERVICE AREA"
+            style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+          />
+          <SettingsGroup>
+            <View style={styles.settingsInputRow}>
               <TextInput
                 style={styles.fullWidthInput}
                 value={training.service_area}
@@ -305,42 +229,49 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
                 placeholderTextColor={colors.text.tertiary}
               />
             </View>
-          </View>
+          </SettingsGroup>
 
-          {/* Services Offered */}
-          <Text style={styles.sectionHeader}>SERVICES OFFERED</Text>
-          <View style={styles.card}>
-            {SERVICE_CATEGORIES.map((service, i) => (
-              <React.Fragment key={service}>
-                {i > 0 && <View style={styles.separator} />}
+          {/* Services Offered — 2-column card grid */}
+          <SectionHeader
+            title="SERVICES OFFERED"
+            style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+          />
+          <View style={styles.serviceGrid}>
+            {SERVICE_CATEGORIES.map((service) => {
+              const isActive = !!training.services_offered[service];
+              return (
                 <TouchableOpacity
-                  style={styles.serviceRow}
+                  key={service}
+                  style={[styles.serviceCard, isActive && styles.serviceCardActive]}
                   onPress={() => toggleService(service)}
                   activeOpacity={0.6}
                 >
-                  <Text style={styles.serviceLabel}>{service}</Text>
-                  <View
-                    style={[
-                      styles.checkbox,
-                      training.services_offered[service] && styles.checkboxActive,
-                    ]}
-                  >
-                    {training.services_offered[service] && (
+                  <View style={[styles.serviceCheckCircle, isActive && styles.serviceCheckCircleActive]}>
+                    {isActive && (
                       <Ionicons name="checkmark" size={14} color={colors.white} />
                     )}
                   </View>
+                  <Text
+                    style={[styles.serviceCardLabel, isActive && styles.serviceCardLabelActive]}
+                    numberOfLines={2}
+                  >
+                    {service}
+                  </Text>
                 </TouchableOpacity>
-              </React.Fragment>
-            ))}
+              );
+            })}
           </View>
           <Text style={styles.footnote}>
             The AI will only quote for services you've enabled.
           </Text>
 
           {/* Certifications */}
-          <Text style={styles.sectionHeader}>CERTIFICATIONS</Text>
-          <View style={styles.card}>
-            <View style={styles.inputRow}>
+          <SectionHeader
+            title="CERTIFICATIONS"
+            style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+          />
+          <SettingsGroup>
+            <View style={styles.settingsInputRow}>
               <TextInput
                 style={styles.fullWidthInput}
                 value={training.certifications}
@@ -349,12 +280,15 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
                 placeholderTextColor={colors.text.tertiary}
               />
             </View>
-          </View>
+          </SettingsGroup>
           <Text style={styles.footnote}>Separate with commas.</Text>
 
-          {/* Custom Instructions */}
-          <Text style={styles.sectionHeader}>CUSTOM RULES</Text>
-          <View style={styles.card}>
+          {/* Custom Instructions — navy border textarea */}
+          <SectionHeader
+            title="CUSTOM RULES"
+            style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+          />
+          <View style={styles.customRulesCard}>
             <TextInput
               style={styles.multilineInput}
               value={training.custom_instructions}
@@ -376,55 +310,32 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
             These instructions override the AI's default behaviour for your quotes. Be as specific as you like.
           </Text>
 
-          {/* Save Button */}
-          <TouchableOpacity
-            style={[styles.saveButton, saving && { opacity: 0.5 }]}
-            onPress={handleSave}
-            disabled={saving}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.saveButtonText}>
-              {saving ? 'Saving...' : 'Save Training'}
-            </Text>
-          </TouchableOpacity>
-
-          <View style={{ height: 40 }} />
+          {/* Bottom spacer so content isn't hidden behind sticky bar */}
+          <View style={{ height: isDirty ? 200 : 100 }} />
         </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+
+      {/* Save button — only visible when dirty */}
+      {isDirty && (
+        <View style={styles.floatingCard}>
+          <Button
+            title={saving ? 'Saving...' : 'Save'}
+            size="sm"
+            onPress={handleSave}
+            loading={saving}
+            iconLeft={<Ionicons name="save-outline" size={14} color={colors.white} />}
+          />
+        </View>
+      )}
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg.screen,
-  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: colors.bg.screen,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: layout.screenPadding,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
-  },
-  backButton: {
-    width: 34,
-    height: 34,
-    borderRadius: radii.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    ...typography.h3,
-    color: colors.text.primary,
   },
   scroll: {
     flex: 1,
@@ -440,34 +351,17 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
     lineHeight: 22,
   },
-  sectionHeader: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: layout.sectionGap,
-    paddingBottom: spacing.md,
-  },
-  card: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    marginHorizontal: layout.screenPadding,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border.light,
-    marginLeft: layout.cardPadding,
-  },
-  inputRow: {
+
+  /* iOS-style settings input rows */
+  settingsInputRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: layout.cardPadding,
+    paddingHorizontal: spacing.xl,
     paddingVertical: spacing.lg,
     minHeight: 52,
   },
-  inputLabel: {
+  settingsInputLabel: {
     ...typography.body,
     color: colors.text.primary,
     flex: 1,
@@ -478,25 +372,36 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg.input,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
+    height: 40,
   },
   currencySymbol: {
     ...typography.body,
-    fontFamily: 'Mulish_500Medium',
     color: colors.text.secondary,
+    lineHeight: 20,
   },
   currencyTextInput: {
     ...typography.body,
     color: colors.text.primary,
-    minWidth: 60,
+    minWidth: 40,
     textAlign: 'right',
     paddingVertical: 0,
+    marginLeft: spacing.xs,
+    lineHeight: 20,
   },
   fullWidthInput: {
     ...typography.body,
     color: colors.text.primary,
     flex: 1,
     paddingVertical: 0,
+  },
+
+  /* Custom rules textarea with navy border */
+  customRulesCard: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    marginHorizontal: layout.screenPadding,
+    borderWidth: 1,
+    borderColor: colors.border.default,
   },
   multilineInput: {
     ...typography.bodySm,
@@ -514,68 +419,61 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     lineHeight: 19,
   },
-  depositTypeRow: {
+
+  /* 2-column service card grid */
+  serviceGrid: {
     flexDirection: 'row',
-    paddingHorizontal: layout.cardPadding,
-    paddingVertical: spacing.lg,
+    flexWrap: 'wrap',
+    paddingHorizontal: layout.screenPadding,
     gap: spacing.md,
   },
-  depositOption: {
-    flex: 1,
-    paddingVertical: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: colors.bg.input,
+  serviceCard: {
+    width: '47.5%',
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    padding: spacing.lg,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 90,
+    ...shadows.sm,
   },
-  depositOptionActive: {
-    backgroundColor: colors.primary,
+  serviceCardActive: {
+    borderColor: colors.selected,
+    borderWidth: 2,
+    backgroundColor: colors.selectedLight,
   },
-  depositOptionText: {
-    ...typography.buttonSm,
-    color: colors.text.secondary,
-  },
-  depositOptionTextActive: {
-    color: colors.text.inverse,
-  },
-  serviceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: layout.cardPadding,
-    paddingVertical: spacing.lg,
-    minHeight: 52,
-  },
-  serviceLabel: {
-    ...typography.body,
-    color: colors.text.primary,
-    flex: 1,
-    marginRight: spacing.md,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: radii.xs + 2,
+  serviceCheckCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: radii.xl,
     borderWidth: 1.5,
     borderColor: colors.border.default,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.bg.screen,
+    marginBottom: spacing.sm,
   },
-  checkboxActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  serviceCheckCircleActive: {
+    backgroundColor: colors.selected,
+    borderColor: colors.selected,
   },
-  saveButton: {
-    backgroundColor: colors.primary,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginHorizontal: layout.screenPadding,
-    marginTop: spacing.xxxl,
+  serviceCardLabel: {
+    ...typography.labelSm,
+    color: colors.text.primary,
+    textAlign: 'center',
+    lineHeight: 18,
   },
-  saveButtonText: {
-    ...typography.button,
-    color: colors.text.inverse,
+  serviceCardLabelActive: {
+    color: colors.primary,
+  },
+
+  /* Floating card (above tab pill) */
+  floatingCard: {
+    position: 'absolute',
+    bottom: 108,
+    left: 44,
+    right: 44,
   },
 });

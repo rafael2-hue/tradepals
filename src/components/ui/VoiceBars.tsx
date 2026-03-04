@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     height: 40,
     gap: 3,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(27, 45, 79, 0.6)',
     paddingHorizontal: 24,
     paddingVertical: 8,
     borderRadius: 20,

@@ -6,17 +6,20 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Image,
+  Dimensions,
+  ScrollView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
 import { useGuest } from '../contexts/GuestContext';
+
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 export default function CustomerWelcomeScreen({ navigation }: { navigation: any }) {
   const { electrician, loading, error, loadElectricianBySlug } = useGuest();
@@ -32,78 +35,61 @@ export default function CustomerWelcomeScreen({ navigation }: { navigation: any 
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <KeyboardAvoidingView
-        style={styles.inner}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        {/* Brand */}
-        <View style={styles.header}>
+        {/* Navy hero - top 40% */}
+        <View style={styles.hero}>
           <Image
             source={require('../../assets/icon.png')}
             style={styles.logo}
           />
-          <Text style={styles.brand}>QuotePilot</Text>
-        </View>
-
-        {/* Hero text */}
-        <View style={styles.hero}>
           <Text style={styles.heroTitle}>
-            Get an instant quote{'\n'}for your electrical work
+            Get an instant{'\n'}quote
           </Text>
           <Text style={styles.heroSubtitle}>
-            Enter the code your electrician shared with you to get started.
+            Enter your electrician's code to get started with an AI-powered quote
           </Text>
         </View>
 
-        {/* Input area */}
-        <View style={styles.inputSection}>
-          <View style={styles.inputRow}>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. dave-sparks"
-              placeholderTextColor={colors.text.tertiary}
-              value={slug}
-              onChangeText={setSlug}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="go"
-              onSubmitEditing={handleLookup}
-            />
-            <TouchableOpacity
-              style={[styles.goButton, (!slug.trim() || loading) && styles.goButtonDisabled]}
-              onPress={handleLookup}
-              disabled={!slug.trim() || loading}
-            >
-              {loading ? (
-                <ActivityIndicator size="small" color={colors.white} />
-              ) : (
-                <Ionicons name="arrow-forward" size={20} color={colors.white} />
-              )}
-            </TouchableOpacity>
+        {/* Input at navy/white boundary */}
+        <View style={styles.inputWrapper}>
+          <View style={styles.inputCard}>
+            <View style={styles.inputRow}>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. dave-sparks"
+                placeholderTextColor={colors.text.tertiary}
+                value={slug}
+                onChangeText={setSlug}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="go"
+                onSubmitEditing={handleLookup}
+              />
+              <TouchableOpacity
+                style={[styles.goButton, (!slug.trim() || loading) && styles.goButtonDisabled]}
+                onPress={handleLookup}
+                disabled={!slug.trim() || loading}
+              >
+                {loading ? (
+                  <ActivityIndicator size="small" color={colors.white} />
+                ) : (
+                  <Ionicons name="chevron-forward" size={18} color={colors.white} />
+                )}
+              </TouchableOpacity>
+            </View>
+
+            {error && (
+              <View style={styles.errorBox}>
+                <Ionicons name="alert-circle" size={16} color={colors.status.error} />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            )}
           </View>
-
-          {error && (
-            <View style={styles.errorBox}>
-              <Ionicons name="alert-circle" size={16} color={colors.status.error} />
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          )}
-        </View>
-
-        {/* How it works */}
-        <View style={styles.steps}>
-          <Text style={styles.stepsLabel}>HOW IT WORKS</Text>
-          {[
-            { num: '01', text: 'Show the AI your electrical work via camera' },
-            { num: '02', text: 'Receive a detailed quote with pricing' },
-            { num: '03', text: 'Pay a deposit to book the job' },
-          ].map((step, i) => (
-            <View key={i} style={styles.stepRow}>
-              <Text style={styles.stepNum}>{step.num}</Text>
-              <Text style={styles.stepText}>{step.text}</Text>
-            </View>
-          ))}
         </View>
 
         {/* Electrician link */}
@@ -116,50 +102,58 @@ export default function CustomerWelcomeScreen({ navigation }: { navigation: any 
             <Text style={styles.electricianLinkBold}>Sign in here</Text>
           </Text>
         </TouchableOpacity>
-      </KeyboardAvoidingView>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
     backgroundColor: colors.bg.screen,
   },
-  inner: {
-    flex: 1,
-    paddingHorizontal: layout.screenPadding,
-    justifyContent: 'center',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.xxxl,
-  },
-  logo: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.sm,
-  },
-  brand: {
-    ...typography.h2,
-    color: colors.text.primary,
+  scrollContent: {
+    flexGrow: 1,
+    backgroundColor: colors.bg.screen,
   },
   hero: {
-    marginBottom: spacing.xxl,
+    backgroundColor: colors.bg.screen,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.xxxl,
+    paddingBottom: spacing.xxl,
+    alignItems: 'center',
+  },
+  logo: {
+    width: 56,
+    height: 56,
+    borderRadius: radii.md,
+    marginBottom: spacing.xl,
   },
   heroTitle: {
     ...typography.display,
     color: colors.text.primary,
+    textAlign: 'center',
     marginBottom: spacing.md,
   },
   heroSubtitle: {
     ...typography.body,
     color: colors.text.secondary,
+    textAlign: 'center',
+    paddingHorizontal: spacing.lg,
   },
-  inputSection: {
-    marginBottom: spacing.xxxl,
+
+  // Input section
+  inputWrapper: {
+    backgroundColor: colors.bg.screen,
+    paddingTop: spacing.lg,
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: spacing.xl,
+  },
+  inputCard: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    ...shadows.md,
   },
   inputRow: {
     flexDirection: 'row',
@@ -178,7 +172,7 @@ const styles = StyleSheet.create({
     width: layout.inputHeight,
     height: layout.inputHeight,
     borderRadius: radii.md,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.accent,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -199,41 +193,21 @@ const styles = StyleSheet.create({
     color: colors.status.error,
     flex: 1,
   },
-  steps: {
-    marginBottom: spacing.xxxl,
-  },
-  stepsLabel: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    marginBottom: spacing.xl,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: spacing.xl,
-    gap: spacing.lg,
-  },
-  stepNum: {
-    ...typography.h2,
-    color: colors.text.tertiary,
-  },
-  stepText: {
-    ...typography.body,
-    color: colors.text.primary,
-    flex: 1,
-    paddingTop: 2,
-  },
+
+  // Electrician link
   electricianLink: {
+    backgroundColor: colors.bg.screen,
     alignItems: 'center',
     paddingVertical: spacing.lg,
+    paddingBottom: spacing.xxxl,
   },
   electricianLinkText: {
     ...typography.bodySm,
     color: colors.text.secondary,
   },
   electricianLinkBold: {
-    color: colors.text.primary,
-    fontFamily: 'Mulish_600SemiBold',
-    textDecorationLine: 'underline',
+    color: colors.text.link,
+    ...typography.label,
+    fontSize: 14,
   },
 });

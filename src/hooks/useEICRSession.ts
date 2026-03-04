@@ -9,25 +9,8 @@ import {
 } from '../lib/gemini-config';
 import { EICRCertificate, EICRCircuit, EICRObservation, EICRInspectionOutcome } from '../types/eicr';
 import { ConversationMessage } from '../types/job';
-
-const API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '';
-
-type EICRSection = 'contractor' | 'client' | 'installation' | 'supply' | 'earthing' | 'consumer_unit' | 'main_switch' | 'circuit' | 'observation' | 'inspection_schedule' | 'declaration' | 'overall';
-
-const SECTION_ORDER: EICRSection[] = [
-  'installation',
-  'client',
-  'contractor',
-  'supply',
-  'earthing',
-  'main_switch',
-  'consumer_unit',
-  'circuit',
-  'inspection_schedule',
-  'observation',
-  'declaration',
-  'overall',
-];
+import { EICRSection, SECTION_ORDER } from '../constants/eicr-fields';
+import { getGeminiApiKey } from '../lib/api-keys';
 
 export function useEICRSession() {
   const clientRef = useRef<GenAILiveClient | null>(null);
@@ -45,7 +28,7 @@ export function useEICRSession() {
   const [completedSections, setCompletedSections] = useState<Set<EICRSection>>(new Set());
 
   const transcriptRef = useRef<ConversationMessage[]>([]);
-  let msgIdCounter = useRef(0);
+  const msgIdCounter = useRef(0);
   const aiTextBufferRef = useRef<string>('');
   const aiTextFlushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttempts = useRef(0);
@@ -70,9 +53,11 @@ export function useEICRSession() {
     return [...transcriptRef.current];
   }, []);
 
-  const getClient = useCallback(() => {
+  const getClient = useCallback(async () => {
     if (!clientRef.current) {
-      clientRef.current = new GenAILiveClient(API_KEY);
+      const apiKey = await getGeminiApiKey();
+      if (!apiKey) throw new Error('No Gemini API key available');
+      clientRef.current = new GenAILiveClient(apiKey);
     }
     return clientRef.current;
   }, []);
@@ -86,7 +71,6 @@ export function useEICRSession() {
       initialCertificate?: Partial<EICRCertificate>;
     },
   ) => {
-    const client = getClient();
     intentionalDisconnect.current = false;
     reconnectAttempts.current = 0;
     hasGreeted.current = false;
@@ -115,8 +99,11 @@ export function useEICRSession() {
     transcriptRef.current = [];
     msgIdCounter.current = 0;
 
-    if (!API_KEY) {
-      console.error('[EICR] No API key found in EXPO_PUBLIC_GEMINI_API_KEY');
+    let client: GenAILiveClient;
+    try {
+      client = await getClient();
+    } catch (e: any) {
+      console.error('[EICR] Failed to get API key:', e.message);
       setError('No API key configured');
       setConnecting(false);
       return false;
@@ -221,13 +208,22 @@ export function useEICRSession() {
         return updated;
       });
 
-      // Track section completion
+      // Track section completion & auto-advance to next uncompleted section
       setCompletedSections((prev) => {
         const next = new Set(prev);
         next.add(section);
+
+        // Auto-advance: find the next uncompleted section after this one
+        const currentIdx = SECTION_ORDER.indexOf(section);
+        const nextSection = SECTION_ORDER.slice(currentIdx + 1).find(s => !next.has(s));
+        if (nextSection) {
+          setCurrentSection(nextSection);
+        } else {
+          setCurrentSection(section);
+        }
+
         return next;
       });
-      setCurrentSection(section);
     } catch (e) {
       console.error('[EICR] Failed to parse section data:', e);
     }
@@ -254,7 +250,8 @@ export function useEICRSession() {
 
   // Wire up event listeners
   useEffect(() => {
-    const client = getClient();
+    const client = clientRef.current;
+    if (!client) return;
 
     const onSetupComplete = () => {
       console.log('[EICR] Setup complete — session is live');
@@ -407,10 +404,10 @@ export function useEICRSession() {
       client.off('error', onError);
       client.off('close', onClose);
     };
-  }, [getClient, handleSectionUpdate, handleComplete]);
+  }, [connected, handleSectionUpdate, handleComplete]);
 
   return {
-    client: getClient(),
+    client: clientRef.current,
     connected,
     connecting,
     error,

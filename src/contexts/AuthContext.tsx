@@ -8,7 +8,9 @@ import { supabase } from '../lib/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
 
-const redirectTo = makeRedirectUri({ scheme: 'quotepilot', path: 'auth/callback' });
+// Auto-detect scheme: uses exp:// in Expo Go, quotepilot:// in dev builds
+const redirectTo = makeRedirectUri({ path: 'auth/callback' });
+console.log('[Auth] OAuth redirect URI:', redirectTo);
 
 type Electrician = {
   id: string;
@@ -133,6 +135,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (authError) return { error: authError.message };
     if (!authData.user) return { error: 'Sign up failed' };
 
+    // Ensure a session is established before inserting profile rows (RLS requires auth.uid()).
+    // signUp may return no session when email confirmation is enabled — sign in to get one.
+    if (!authData.session) {
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (signInError) return { error: signInError.message };
+    }
+
     const result = await createProfile(authData.user.id, email, businessName, contactName);
     return result;
   }
@@ -197,6 +209,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (error) return { error: error.message };
+
+      // Apple only provides fullName on the FIRST sign-in — capture it now
+      const givenName = credential.fullName?.givenName;
+      const familyName = credential.fullName?.familyName;
+      if (givenName || familyName) {
+        const fullName = [givenName, familyName].filter(Boolean).join(' ');
+        await supabase.auth.updateUser({
+          data: { full_name: fullName },
+        });
+      }
+
       return { error: null };
     } catch (e: any) {
       if (e.code === 'ERR_REQUEST_CANCELED') return { error: null };
@@ -256,6 +279,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setElectrician(null);
     setAiTraining(null);
     setNeedsProfile(false);
+    // Clear cached API keys on sign out
+    try {
+      const { clearKeyCache } = require('../lib/api-keys');
+      clearKeyCache();
+    } catch {}
   }
 
   async function refreshProfile() {

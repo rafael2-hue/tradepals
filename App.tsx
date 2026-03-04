@@ -1,8 +1,27 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import * as Sentry from '@sentry/react-native';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
+
+let sentryInitialized = false;
+try {
+  const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN ?? '';
+  if (dsn && !__DEV__) {
+    Sentry.init({
+      dsn,
+      tracesSampleRate: 0.2,
+      enableAutoSessionTracking: true,
+      enableNativeFramesTracking: false,
+      enabled: true,
+    });
+    sentryInitialized = true;
+  }
+} catch (e) {
+  console.warn('[Sentry] Init failed:', e);
+}
 // Try to import expo-linking (may fail if Expo Go version doesn't match SDK)
 let Linking: any = { createURL: (path: string) => path, addEventListener: () => ({ remove: () => {} }), getInitialURL: async () => null };
 try {
@@ -10,22 +29,20 @@ try {
 } catch {
   console.log('[App] expo-linking native module not available');
 }
-import { ActivityIndicator, Platform, StyleSheet, View, Text } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
 import * as SplashScreen from 'expo-splash-screen';
 import {
   useFonts,
-  Mulish_300Light,
-  Mulish_400Regular,
-  Mulish_500Medium,
-  Mulish_600SemiBold,
-  Mulish_700Bold,
-  Mulish_800ExtraBold,
-  Mulish_900Black,
-} from '@expo-google-fonts/mulish';
+  Inter_300Light,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_800ExtraBold,
+  Inter_900Black,
+} from '@expo-google-fonts/inter';
 let Notifications: any = null;
 try {
   Notifications = require('expo-notifications');
@@ -55,18 +72,24 @@ import SupportScreen from './src/screens/SupportScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import JobsListScreen from './src/screens/JobsListScreen';
 import JobDetailScreen from './src/screens/JobDetailScreen';
+import ReminderScreen from './src/screens/ReminderScreen';
 import TrainAIScreen from './src/screens/TrainAIScreen';
 import FeedbackScreen from './src/screens/FeedbackScreen';
 import CompleteProfileScreen from './src/screens/CompleteProfileScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
+import WalkthroughScreen from './src/screens/WalkthroughScreen';
 import EICRListScreen from './src/screens/EICRListScreen';
 import EICRSectionHubScreen from './src/screens/EICRSectionHubScreen';
 import EICRSessionScreen from './src/screens/EICRSessionScreen';
 import EICRReviewScreen from './src/screens/EICRReviewScreen';
 import EICRCameraScanScreen from './src/screens/EICRCameraScanScreen';
+import EICRFieldFillScreen from './src/screens/EICRFieldFillScreen';
+import EICRVoiceCaptureScreen from './src/screens/EICRVoiceCaptureScreen';
+import CustomerVoiceQuoteScreen from './src/screens/CustomerVoiceQuoteScreen';
 import { colors } from './src/constants/colors';
 import { extractSlugFromUrl } from './src/lib/deep-link';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import FloatingTabBar from './src/components/FloatingTabBar';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -86,8 +109,6 @@ const QuoteStack = createNativeStackNavigator();
 const JobsStack = createNativeStackNavigator();
 const EICRStack = createNativeStackNavigator();
 const SettingsStack = createNativeStackNavigator();
-const CustomerStack = createNativeStackNavigator();
-
 // ═══════ Electrician Flow (authenticated) ═══════
 
 function QuoteStackNavigator() {
@@ -97,6 +118,11 @@ function QuoteStackNavigator() {
       <QuoteStack.Screen
         name="LiveSession"
         component={LiveSessionScreen}
+        options={{ gestureEnabled: false }}
+      />
+      <QuoteStack.Screen
+        name="VoiceQuote"
+        component={CustomerVoiceQuoteScreen}
         options={{ gestureEnabled: false }}
       />
       <QuoteStack.Screen name="ManualQuote" component={ManualQuoteScreen} />
@@ -110,6 +136,7 @@ function JobsStackNavigator() {
     <JobsStack.Navigator screenOptions={{ headerShown: false }}>
       <JobsStack.Screen name="JobsList" component={JobsListScreen} />
       <JobsStack.Screen name="JobDetail" component={JobDetailScreen} />
+      <JobsStack.Screen name="Reminder" component={ReminderScreen} />
     </JobsStack.Navigator>
   );
 }
@@ -125,6 +152,16 @@ function EICRStackNavigator() {
         options={{ gestureEnabled: false }}
       />
       <EICRStack.Screen name="EICRReview" component={EICRReviewScreen} />
+      <EICRStack.Screen
+        name="EICRVoiceCapture"
+        component={EICRVoiceCaptureScreen}
+        options={{ gestureEnabled: false }}
+      />
+      <EICRStack.Screen
+        name="EICRFieldFill"
+        component={EICRFieldFillScreen}
+        options={{ gestureEnabled: false }}
+      />
       <EICRStack.Screen
         name="EICRCameraScan"
         component={EICRCameraScanScreen}
@@ -150,16 +187,6 @@ function SettingsStackNavigator() {
   );
 }
 
-function TabBarBackground() {
-  return (
-    <BlurView
-      intensity={80}
-      tint={Platform.OS === 'ios' ? 'systemChromeMaterial' : 'light'}
-      style={StyleSheet.absoluteFill}
-    />
-  );
-}
-
 function ElectricianTabs() {
   const { user } = useAuth();
 
@@ -176,111 +203,51 @@ function ElectricianTabs() {
 
   return (
     <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.nav.activeIcon,
-        tabBarInactiveTintColor: colors.nav.inactiveIcon,
-        tabBarBackground: () => <TabBarBackground />,
-        tabBarStyle: {
-          position: 'absolute',
-          backgroundColor: 'transparent',
-          borderTopWidth: 0,
-          elevation: 0,
-          height: 84,
-          paddingBottom: 28,
-          paddingTop: 8,
-        },
-        tabBarLabelStyle: {
-          fontSize: 10,
-          fontFamily: 'Mulish_600SemiBold',
-        },
-      }}
+      tabBar={(props) => <FloatingTabBar {...props} />}
+      screenOptions={{ headerShown: false }}
     >
-      <Tab.Screen
-        name="Quote"
-        component={QuoteStackNavigator}
-        options={{
-          tabBarLabel: 'Quote',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="cash-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="EICR"
-        component={EICRStackNavigator}
-        options={{
-          tabBarLabel: 'EICR',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="document-text-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Jobs"
-        component={JobsStackNavigator}
-        options={{
-          tabBarLabel: 'Jobs',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="briefcase-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Settings"
-        component={SettingsStackNavigator}
-        options={{
-          tabBarLabel: 'Settings',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" size={size} color={color} />
-          ),
-        }}
-      />
+      <Tab.Screen name="Quote" component={QuoteStackNavigator} />
+      <Tab.Screen name="EICR" component={EICRStackNavigator} />
+      <Tab.Screen name="Jobs" component={JobsStackNavigator} />
+      <Tab.Screen name="Settings" component={SettingsStackNavigator} />
     </Tab.Navigator>
   );
 }
 
-// ═══════ Customer Guest Flow (no auth) ═══════
-
-function CustomerGuestStack() {
-  return (
-    <CustomerStack.Navigator screenOptions={{ headerShown: false }}>
-      <CustomerStack.Screen name="CustomerQuoteChoice" component={CustomerQuoteChoiceScreen} />
-      <CustomerStack.Screen
-        name="LiveSession"
-        component={LiveSessionScreen}
-        options={{ gestureEnabled: false }}
-      />
-      <CustomerStack.Screen name="ManualQuote" component={ManualQuoteScreen} />
-      <CustomerStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
-      <CustomerStack.Screen name="Feedback" component={FeedbackScreen} />
-    </CustomerStack.Navigator>
-  );
-}
-
-// ═══════ Auth Gate (login/signup for electricians) ═══════
-
-function AuthGate({ onSwitchToCustomer }: { onSwitchToCustomer: () => void }) {
-  const [screen, setScreen] = useState<'login' | 'signup'>('login');
-
-  if (screen === 'signup') {
-    return <SignUpScreen onSwitchToLogin={() => setScreen('login')} />;
-  }
-  return <LoginScreen onSwitchToSignUp={() => setScreen('signup')} />;
-}
-
 // ═══════ Root App Logic ═══════
 
-function AppContent() {
-  const { session, loading: authLoading, needsProfile, needsOnboarding } = useAuth();
-  const { isGuest, loadElectricianBySlug } = useGuest();
+function AppContent({ navigationRef }: { navigationRef: any }) {
+  const { session, loading: authLoading, needsProfile, needsOnboarding, user } = useAuth();
+  const { loadElectricianBySlug } = useGuest();
+  const [needsWalkthrough, setNeedsWalkthrough] = useState<boolean | null>(null);
+
+  // Check walkthrough status when user is available
+  useEffect(() => {
+    if (!user?.id) {
+      setNeedsWalkthrough(null);
+      return;
+    }
+    AsyncStorage.getItem(`@quotepilot:walkthrough_seen:${user.id}`).then((value) => {
+      setNeedsWalkthrough(value !== 'true');
+    });
+  }, [user?.id]);
+
+  const handleWalkthroughComplete = useCallback(async () => {
+    if (user?.id) {
+      await AsyncStorage.setItem(`@quotepilot:walkthrough_seen:${user.id}`, 'true');
+    }
+    setNeedsWalkthrough(false);
+  }, [user?.id]);
 
   // Handle deep links: quotepilot.com/<slug> or quotepilot://<slug>
   useEffect(() => {
-    function handleDeepLink(event: { url: string }) {
+    async function handleDeepLink(event: { url: string }) {
       const slug = extractSlugFromUrl(event.url);
       if (slug && !session) {
-        loadElectricianBySlug(slug);
+        const found = await loadElectricianBySlug(slug);
+        if (found && navigationRef.current) {
+          navigationRef.current.navigate('CustomerQuoteChoice');
+        }
       }
     }
 
@@ -302,34 +269,23 @@ function AppContent() {
     );
   }
 
-  // Signed in but needs to complete profile (social auth first-time user)
-  if (session && needsProfile) {
-    return <CompleteProfileScreen />;
-  }
+  if (session && needsProfile) return <CompleteProfileScreen />;
+  if (session && needsOnboarding) return <OnboardingScreen />;
+  if (session && needsWalkthrough) return <WalkthroughScreen onComplete={handleWalkthroughComplete} />;
+  if (session) return <ElectricianTabs />;
 
-  // Signed in but hasn't completed onboarding wizard
-  if (session && needsOnboarding) {
-    return <OnboardingScreen />;
-  }
-
-  // Electrician is logged in → show electrician dashboard
-  if (session) {
-    return <ElectricianTabs />;
-  }
-
-  // Customer has loaded an electrician → show guest quote flow
-  if (isGuest) {
-    return <CustomerGuestStack />;
-  }
-
-  // No session, no guest → show welcome screen (entry point for both flows)
   return (
-    <RootStack.Navigator screenOptions={{ headerShown: false }}>
+    <RootStack.Navigator screenOptions={{ headerShown: false }} initialRouteName="CustomerWelcome">
       <RootStack.Screen name="CustomerWelcome" component={CustomerWelcomeScreen} />
       <RootStack.Screen name="CustomerQuoteChoice" component={CustomerQuoteChoiceScreen} />
       <RootStack.Screen
         name="LiveSession"
         component={LiveSessionScreen}
+        options={{ gestureEnabled: false }}
+      />
+      <RootStack.Screen
+        name="CustomerVoiceQuote"
+        component={CustomerVoiceQuoteScreen}
         options={{ gestureEnabled: false }}
       />
       <RootStack.Screen name="ManualQuote" component={ManualQuoteScreen} />
@@ -354,17 +310,17 @@ function ElectricianAuthScreen({ navigation }: { navigation: any }) {
 const stripePublishableKey =
   process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '';
 
-export default function App() {
+function App() {
   const [fontsLoaded] = useFonts({
-    Mulish_300Light,
-    Mulish_400Regular,
-    Mulish_500Medium,
-    Mulish_600SemiBold,
-    Mulish_700Bold,
-    Mulish_800ExtraBold,
-    Mulish_900Black,
+    Inter_300Light,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+    Inter_900Black,
   });
-
+  const navigationRef = useNavigationContainerRef();
   const onLayoutRootView = useCallback(async () => {
     if (fontsLoaded) {
       await SplashScreen.hideAsync();
@@ -378,33 +334,37 @@ export default function App() {
   const content = (
     <AuthProvider>
       <GuestProvider>
-        <NavigationContainer>
+        <NavigationContainer ref={navigationRef}>
           <StatusBar style="dark" />
-          <AppContent />
+          <AppContent navigationRef={navigationRef} />
         </NavigationContainer>
       </GuestProvider>
     </AuthProvider>
   );
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }} onLayout={onLayoutRootView}>
-      <ErrorBoundary>
-        <SafeAreaProvider>
-          {StripeProvider ? (
-            <StripeProvider
-              publishableKey={stripePublishableKey}
-              merchantIdentifier="merchant.com.quotepilot"
-            >
-              {content}
-            </StripeProvider>
-          ) : (
-            content
-          )}
-        </SafeAreaProvider>
-      </ErrorBoundary>
-    </GestureHandlerRootView>
+    <View style={{ flex: 1 }} onLayout={onLayoutRootView}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <ErrorBoundary>
+          <SafeAreaProvider>
+            {StripeProvider ? (
+              <StripeProvider
+                publishableKey={stripePublishableKey}
+                merchantIdentifier="merchant.com.quotepilot"
+              >
+                {content}
+              </StripeProvider>
+            ) : (
+              content
+            )}
+          </SafeAreaProvider>
+        </ErrorBoundary>
+      </GestureHandlerRootView>
+    </View>
   );
 }
+
+export default sentryInitialized ? Sentry.wrap(App) : App;
 
 const styles = StyleSheet.create({
   loading: {

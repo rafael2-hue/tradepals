@@ -264,7 +264,7 @@ export type EICRCertificate = {
   observations: EICRObservation[];
 
   // Section 9: Overall assessment
-  overallCondition: EICROverallCondition;
+  overallCondition?: EICROverallCondition;
   overallComments?: string;
 
   // Declaration

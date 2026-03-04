@@ -1,168 +1,237 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
+  Alert,
+  Linking,
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
 import { useGuest } from '../contexts/GuestContext';
+import { HelpWalkthrough } from '../components/ui';
+import type { HelpSlide } from '../components/ui';
+
+const CUSTOMER_QUOTE_HELP_KEY = 'customer_quote_help_onboarded';
+
+const HELP_SLIDES: HelpSlide[] = [
+  {
+    icon: 'options',
+    title: 'Choose an Option',
+    subtitle: 'Speak, type, or show us the work — pick whichever way is easiest to describe what you need done.',
+  },
+  {
+    icon: 'flash',
+    title: 'AI Generates Your Quote',
+    subtitle: 'Our AI analyses your description and creates a detailed quote with pricing in seconds.',
+  },
+  {
+    icon: 'card',
+    title: 'Book Your Electrician',
+    subtitle: 'Happy with the quote? Pay a small deposit to secure your appointment.',
+  },
+];
 
 export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: any }) {
   const { electrician } = useGuest();
+  const [showHelp, setShowHelp] = useState(false);
 
-  const handleStartLiveSession = async () => {
-    const cameraResult = await Camera.requestCameraPermissionsAsync();
-    if (!cameraResult.granted) return;
+  const initial = electrician?.business_name?.charAt(0)?.toUpperCase() || 'E';
 
-    const micResult = await Audio.requestPermissionsAsync();
-    if (!micResult.granted) return;
+  // Auto-show help on first visit
+  useEffect(() => {
+    AsyncStorage.getItem(CUSTOMER_QUOTE_HELP_KEY).then((val) => {
+      if (!val) setShowHelp(true);
+    });
+  }, []);
 
-    navigation.navigate('LiveSession');
+  const handleDismissHelp = () => {
+    AsyncStorage.setItem(CUSTOMER_QUOTE_HELP_KEY, 'true');
+    setShowHelp(false);
+  };
+
+  const requestCameraAndMic = async (): Promise<boolean> => {
+    const cam = await Camera.requestCameraPermissionsAsync();
+    if (!cam.granted) {
+      Alert.alert('Camera Required', 'We need camera access so the AI can see your electrical work.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+      ]);
+      return false;
+    }
+    const mic = await Audio.requestPermissionsAsync();
+    if (!mic.granted) {
+      Alert.alert('Microphone Required', 'We need microphone access so you can speak with the AI.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+      ]);
+      return false;
+    }
+    return true;
+  };
+
+  const requestMic = async (): Promise<boolean> => {
+    const mic = await Audio.requestPermissionsAsync();
+    if (!mic.granted) {
+      Alert.alert('Microphone Required', 'We need microphone access so you can describe your situation.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+      ]);
+      return false;
+    }
+    return true;
+  };
+
+  const handleShowTheWork = async () => {
+    const ok = await requestCameraAndMic();
+    if (ok) navigation.navigate('LiveSession');
+  };
+
+  const handleSpeakToQuote = async () => {
+    const ok = await requestMic();
+    if (ok) navigation.navigate('CustomerVoiceQuote');
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
-        style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Back button */}
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.7}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
-          <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
-        </TouchableOpacity>
+        {/* Header row: back + help */}
+        <View style={styles.headerRow}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={styles.backButton}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setShowHelp(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="help-circle-outline" size={24} color={colors.text.tertiary} />
+          </TouchableOpacity>
+        </View>
 
         {/* Electrician badge */}
         <View style={styles.electricianBadge}>
-          <View style={styles.electricianAvatar}>
-            <Text style={styles.electricianInitial}>
-              {electrician?.business_name?.charAt(0)?.toUpperCase() || 'E'}
-            </Text>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initial}</Text>
           </View>
           <View style={styles.electricianInfo}>
-            <Text style={styles.electricianName}>{electrician?.business_name}</Text>
-            {electrician?.service_area && (
-              <Text style={styles.electricianArea}>{electrician.service_area}</Text>
-            )}
+            <Text style={styles.businessName} numberOfLines={1}>
+              {electrician?.business_name}
+            </Text>
+            {electrician?.service_area ? (
+              <Text style={styles.serviceArea} numberOfLines={1}>{electrician.service_area}</Text>
+            ) : null}
           </View>
         </View>
 
-        {/* Heading */}
-        <Text style={styles.title}>How would you like{'\n'}to get your quote?</Text>
-        <Text style={styles.subtitle}>
-          Choose the method that works best for you. Both give you a detailed, itemised quote.
+        {/* Title */}
+        <Text style={styles.pageTitle}>Get a Quote</Text>
+        <Text style={styles.pageSubtitle}>
+          Choose how you'd like to describe the work and get an instant quote
         </Text>
 
-        {/* Live AI option - Primary */}
-        <TouchableOpacity
-          style={styles.optionCardPrimary}
-          onPress={handleStartLiveSession}
-          activeOpacity={0.85}
-        >
-          <View style={styles.optionHeader}>
-            <View style={styles.optionIconPrimary}>
-              <Ionicons name="videocam" size={24} color={colors.text.inverse} />
-            </View>
-            <View style={styles.recommendedTag}>
-              <Text style={styles.recommendedTagText}>RECOMMENDED</Text>
-            </View>
-          </View>
-          <Text style={styles.optionTitlePrimary}>Live AI Session</Text>
-          <Text style={styles.optionDescPrimary}>
-            Point your camera at the work and talk to the AI assistant in real time
-          </Text>
-          <View style={styles.optionArrowRow}>
-            <Text style={styles.optionActionText}>Start session</Text>
-            <Ionicons name="arrow-forward" size={16} color={colors.text.inverse} />
-          </View>
-        </TouchableOpacity>
+        {/* ─── Option cards ─── */}
 
-        {/* Upload photos option - Secondary */}
-        <TouchableOpacity
-          style={styles.optionCardSecondary}
-          onPress={() => navigation.navigate('ManualQuote')}
-          activeOpacity={0.85}
-        >
-          <View style={styles.optionHeaderSecondary}>
-            <View style={styles.optionIconSecondary}>
-              <Ionicons name="images" size={24} color={colors.text.primary} />
+        {/* Orange row — Speak + Type */}
+        <View style={styles.cardsRow}>
+          <TouchableOpacity
+            style={styles.cardAccent}
+            onPress={handleSpeakToQuote}
+            activeOpacity={0.85}
+          >
+            <View style={styles.iconAccent}>
+              <Ionicons name="mic" size={24} color={colors.white} />
             </View>
-          </View>
-          <Text style={styles.optionTitleSecondary}>Upload Photos</Text>
-          <Text style={styles.optionDescSecondary}>
-            Upload photos and describe the work in text -- great for when you can't be on camera
-          </Text>
-          <View style={styles.optionArrowRowSecondary}>
-            <Text style={styles.optionActionTextSecondary}>Upload photos</Text>
-            <Ionicons name="arrow-forward" size={16} color={colors.text.primary} />
-          </View>
-        </TouchableOpacity>
+            <Text style={styles.cardAccentTitle}>Speak to{'\n'}Get a Quote</Text>
+            <Text style={styles.cardAccentDesc}>Describe your situation by voice</Text>
+          </TouchableOpacity>
 
-        {/* Trust row */}
-        <View style={styles.trustRow}>
-          <View style={styles.trustIconCircle}>
-            <Ionicons name="shield-checkmark" size={14} color={colors.status.success} />
-          </View>
-          <Text style={styles.trustText}>
-            Your camera feed is processed in real time and never stored
-          </Text>
+          <TouchableOpacity
+            style={styles.cardAccent}
+            onPress={() => navigation.navigate('ManualQuote')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.iconAccent}>
+              <Ionicons name="create-outline" size={24} color={colors.white} />
+            </View>
+            <Text style={styles.cardAccentTitle}>Type to{'\n'}Get a Quote</Text>
+            <Text style={styles.cardAccentDesc}>Write what you need done</Text>
+          </TouchableOpacity>
         </View>
+
+        {/* Full-width white card — Show the Work */}
+        <TouchableOpacity
+          style={styles.cardLightFull}
+          onPress={handleShowTheWork}
+          activeOpacity={0.85}
+        >
+          <View style={styles.iconLight}>
+            <Ionicons name="videocam" size={24} color={colors.text.primary} />
+          </View>
+          <Text style={styles.cardLightTitle}>Show the Work</Text>
+          <Text style={styles.cardLightDesc}>Point your camera at the job</Text>
+          <View style={styles.betaBadge}>
+            <Text style={styles.betaText}>Beta</Text>
+          </View>
+        </TouchableOpacity>
       </ScrollView>
+
+      <HelpWalkthrough
+        visible={showHelp}
+        onDismiss={handleDismissHelp}
+        slides={HELP_SLIDES}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
     backgroundColor: colors.bg.screen,
   },
-  scrollView: {
-    flex: 1,
-  },
   scrollContent: {
     paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md,
     paddingBottom: spacing.xxxl,
   },
 
-  // Back
-  backButton: {
-    marginTop: spacing.sm,
-    marginBottom: spacing.xl,
-    width: 40,
-    height: 40,
-    borderRadius: radii.sm,
-    backgroundColor: colors.bg.input,
-    justifyContent: 'center',
+  // ─── Header row ───
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  backButton: {
+    padding: spacing.xs,
+    marginLeft: -spacing.xs,
   },
 
-  // Electrician badge
+  // ─── Electrician badge ───
   electricianBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.bg.input,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: layout.cardPadding,
-    borderRadius: radii.md,
-    marginBottom: layout.sectionGap,
+    marginBottom: spacing.xl,
   },
-  electricianAvatar: {
+  avatar: {
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -170,145 +239,111 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  electricianInitial: {
+  avatarText: {
     ...typography.h3,
-    color: colors.text.inverse,
+    color: colors.white,
   },
   electricianInfo: {
     flex: 1,
   },
-  electricianName: {
+  businessName: {
     ...typography.label,
     color: colors.text.primary,
   },
-  electricianArea: {
+  serviceArea: {
     ...typography.caption,
-    color: colors.text.secondary,
+    color: colors.text.tertiary,
     marginTop: 2,
   },
 
-  // Heading
-  title: {
-    ...typography.displaySm,
+  // ─── Title ───
+  pageTitle: {
+    ...typography.display,
     color: colors.text.primary,
     marginBottom: spacing.sm,
   },
-  subtitle: {
+  pageSubtitle: {
     ...typography.body,
     color: colors.text.secondary,
-    marginBottom: layout.sectionGap,
+    marginBottom: spacing.xxl,
   },
 
-  // Primary option card (dark)
-  optionCardPrimary: {
-    backgroundColor: colors.primary,
-    borderRadius: radii.lg,
-    padding: layout.cardPadding,
-    marginBottom: spacing.lg,
-  },
-  optionHeader: {
+  // ─── Card grid ───
+  cardsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.lg,
-  },
-  optionIconPrimary: {
-    width: 48,
-    height: 48,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  recommendedTag: {
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radii.xs,
-  },
-  recommendedTagText: {
-    ...typography.overline,
-    color: colors.text.inverse,
-    fontSize: 10,
-  },
-  optionTitlePrimary: {
-    ...typography.h2,
-    color: colors.text.inverse,
-    marginBottom: spacing.xs,
-  },
-  optionDescPrimary: {
-    ...typography.bodySm,
-    color: 'rgba(255, 255, 255, 0.7)',
-    marginBottom: spacing.lg,
-  },
-  optionArrowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  optionActionText: {
-    ...typography.labelSm,
-    color: colors.text.inverse,
+    gap: spacing.md,
+    marginBottom: spacing.md,
   },
 
-  // Secondary option card (light)
-  optionCardSecondary: {
-    backgroundColor: colors.bg.screen,
-    borderWidth: 1.5,
-    borderColor: colors.border.default,
+  // Full-width white card (Show the Work)
+  cardLightFull: {
+    backgroundColor: colors.bg.card,
+    borderWidth: 1,
+    borderColor: colors.border.light,
     borderRadius: radii.lg,
-    padding: layout.cardPadding,
-    marginBottom: spacing.xl,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    ...shadows.md,
   },
-  optionHeaderSecondary: {
-    marginBottom: spacing.lg,
-  },
-  optionIconSecondary: {
-    width: 48,
-    height: 48,
+  iconLight: {
+    width: 44,
+    height: 44,
     borderRadius: radii.md,
     backgroundColor: colors.bg.input,
     justifyContent: 'center',
     alignItems: 'center',
+    marginBottom: spacing.md,
   },
-  optionTitleSecondary: {
-    ...typography.h2,
+  cardLightTitle: {
+    ...typography.h3,
     color: colors.text.primary,
     marginBottom: spacing.xs,
   },
-  optionDescSecondary: {
-    ...typography.bodySm,
-    color: colors.text.secondary,
-    marginBottom: spacing.lg,
-  },
-  optionArrowRowSecondary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  optionActionTextSecondary: {
-    ...typography.labelSm,
-    color: colors.text.primary,
-  },
-
-  // Trust
-  trustRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  trustIconCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.statusBg.success,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  trustText: {
+  cardLightDesc: {
     ...typography.caption,
     color: colors.text.tertiary,
+  },
+  betaBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.primary,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    marginTop: spacing.sm,
+  },
+  betaText: {
+    ...typography.caption,
+    color: colors.white,
+    fontFamily: typography.label.fontFamily,
+    fontSize: 11,
+  },
+
+  // Orange cards
+  cardAccent: {
+    flex: 1,
+    backgroundColor: colors.accent,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    height: 170,
+    justifyContent: 'flex-end',
+    ...shadows.lg,
+  },
+  iconAccent: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.md,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  cardAccentTitle: {
+    ...typography.h3,
+    color: colors.white,
+    marginBottom: spacing.xs,
+  },
+  cardAccentDesc: {
+    ...typography.caption,
+    color: 'rgba(255,255,255,0.8)',
   },
 });

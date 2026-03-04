@@ -129,45 +129,102 @@ Customer taps electrician's link
 
 ```
 sitepilot-mobile/
-├── App.tsx                          # Root: navigation setup, auth flow
+├── App.tsx                          # Root: navigation setup, auth flow, DevScreenContext
 ├── index.ts                         # Entry point
-├── app.json                         # Expo config (permissions, plugins, EAS)
-├── .env                             # EXPO_PUBLIC_GEMINI_API_KEY (needs Supabase keys too)
+├── app.json                         # Expo config (permissions, plugins, EAS, deep link scheme)
+├── .env                             # API keys (Gemini, Supabase, Stripe)
 ├── supabase/
-│   └── migrations/
-│       └── 001_initial_schema.sql   # Full DB schema with RLS policies
+│   ├── migrations/
+│   │   ├── 001_initial_schema.sql   # Full DB schema with RLS policies
+│   │   └── 002_extended_schema.sql  # Extended ai_training, ai_learning, quote_feedback
+│   └── functions/
+│       ├── capture-payment/         # Stripe fund release + tiered commission
+│       ├── create-payment-intent/   # Stripe deposit hold (capture_method: manual)
+│       └── send-push-notification/  # Expo Push API wrapper
 └── src/
     ├── types/
     │   ├── job.ts                   # Job, ConversationMessage
     │   ├── quote.ts                 # Quote, LineItem
-    │   └── detection.ts             # EquipmentHighlight
+    │   ├── detection.ts             # EquipmentHighlight
+    │   └── eicr.ts                  # EICR report, sections, observations
     ├── contexts/
-    │   └── AuthContext.tsx           # Auth state, user profile, AI training data
+    │   ├── AuthContext.tsx           # Auth state, user profile, AI training data
+    │   └── GuestContext.tsx          # Customer guest flow, electrician loading by slug
     ├── constants/
-    │   └── colors.ts                # Design tokens (teal/blue accent)
+    │   ├── colors.ts                # Design tokens: navy (#1B2D4F), amber (#F59E0B), slate
+    │   ├── theme.ts                 # Composed theme object (colours + spacing + radii)
+    │   ├── typography.ts            # Font sizes, weights, line heights
+    │   ├── spacing.ts               # Spacing scale
+    │   ├── radii.ts                 # Border radius tokens
+    │   ├── shadows.ts               # Shadow presets
+    │   └── navigation.ts            # Screen name constants
+    ├── components/
+    │   ├── ErrorBoundary.tsx        # Top-level React error boundary
+    │   └── ui/                      # Shared design-system components
+    │       ├── index.ts             # Barrel export
+    │       ├── Button.tsx
+    │       ├── Card.tsx
+    │       ├── AppTextInput.tsx
+    │       ├── Badge.tsx
+    │       ├── Divider.tsx
+    │       ├── EmptyState.tsx
+    │       ├── ListRow.tsx
+    │       ├── ScreenContainer.tsx
+    │       ├── ScreenHeader.tsx
+    │       ├── SectionHeader.tsx
+    │       ├── SettingsGroup.tsx
+    │       ├── SettingsRow.tsx
+    │       ├── ShimmerText.tsx
+    │       ├── SocialAuthButtons.tsx
+    │       ├── StatusPill.tsx
+    │       ├── TabFilter.tsx
+    │       └── VoiceBars.tsx
     ├── screens/
+    │   ├── — Auth —
     │   ├── LoginScreen.tsx
     │   ├── SignUpScreen.tsx
-    │   ├── NewQuoteScreen.tsx       # Hub: choose Live or Manual
-    │   ├── LiveSessionScreen.tsx    # Camera + AI voice session
-    │   ├── ManualQuoteScreen.tsx    # Photo upload + text form
-    │   ├── QuoteReviewScreen.tsx    # Quote breakdown + deposit payment
-    │   ├── JobsListScreen.tsx       # All past quotes/jobs
-    │   ├── JobDetailScreen.tsx      # Single job detail
+    │   ├── CompleteProfileScreen.tsx # Post-signup profile completion
+    │   ├── OnboardingScreen.tsx      # First-run onboarding for new electricians
+    │   ├── — Electrician (main app) —
+    │   ├── NewQuoteScreen.tsx        # Hub: choose Live or Manual
+    │   ├── LiveSessionScreen.tsx     # Camera + AI voice session
+    │   ├── ManualQuoteScreen.tsx     # Photo upload + text form
+    │   ├── QuoteReviewScreen.tsx     # Quote breakdown + Stripe deposit payment
+    │   ├── JobsListScreen.tsx        # All past quotes/jobs
+    │   ├── JobDetailScreen.tsx       # Single job: fund release, commission breakdown
+    │   ├── TrainAIScreen.tsx         # Electrician AI training (pricing, rules, services)
+    │   ├── FeedbackScreen.tsx        # Post-job customer survey (3 questions)
     │   ├── SupportScreen.tsx
-    │   └── SettingsScreen.tsx
+    │   ├── SettingsScreen.tsx        # Profile, share link, logout
+    │   ├── — Customer (guest flow) —
+    │   ├── CustomerWelcomeScreen.tsx       # Landing after tapping electrician link
+    │   ├── CustomerQuoteChoiceScreen.tsx   # Choose Live AI vs Manual
+    │   ├── — EICR (Electrical Installation Condition Report) —
+    │   ├── EICRListScreen.tsx        # All EICR reports for electrician
+    │   ├── EICRSessionScreen.tsx     # Live AI-assisted EICR session
+    │   ├── EICRSectionHubScreen.tsx  # EICR section navigator
+    │   ├── EICRCameraScanScreen.tsx  # Camera scan for individual EICR items
+    │   └── EICRReviewScreen.tsx      # Final EICR report review + PDF export
     ├── hooks/
-    │   ├── useGeminiLive.ts         # Gemini WebSocket, tool calls, transcript
-    │   ├── useCameraFrames.ts       # Captures frames every 2.5s → Gemini
-    │   └── useAudioSession.ts       # Mic input + AI audio output (PCM→WAV)
+    │   ├── useGeminiLive.ts          # Gemini WebSocket, tool calls, transcript
+    │   ├── useCameraFrames.ts        # Captures frames every 2.5s → Gemini
+    │   ├── useAudioSession.ts        # Mic input + AI audio output (PCM→WAV)
+    │   ├── useElectricianContext.ts  # Dual-mode hook: electrician (auth) or guest slug lookup
+    │   └── useEICRSession.ts         # EICR session state management
     └── lib/
         ├── supabase.ts              # Supabase client init
         ├── gemini-live-client.ts    # WebSocket wrapper for Gemini Live API
-        ├── gemini-config.ts         # System prompts, tool declarations, pricing
+        ├── gemini-config.ts         # System prompts, tool declarations, pricing (820+ lines)
         ├── gemini-manual.ts         # Non-streaming quote generation
         ├── storage.ts               # Supabase job CRUD
         ├── utils.ts                 # Base64 helpers
-        └── coco-labels.ts           # Object detection labels (unused)
+        ├── deep-link.ts             # URL parser for quotepilot.com/<slug> deep links
+        ├── learning.ts              # AI learning: equipment patterns, pricing history
+        ├── feedback.ts              # Customer quote_feedback table writes
+        ├── notifications.ts         # Push token registration + Expo Push API
+        ├── stripe.ts                # Stripe client helpers
+        ├── eicr-storage.ts          # Supabase EICR report CRUD
+        └── eicr-pdf.ts              # EICR PDF generation + export
 ```
 
 ---

@@ -11,6 +11,7 @@ interface CardProps {
   children: React.ReactNode;
   onPress?: () => void;
   padding?: CardPadding;
+  dark?: boolean;
   style?: ViewStyle;
 }
 
@@ -20,10 +21,11 @@ const paddingMap: Record<CardPadding, number> = {
   lg: spacing.xl,
 };
 
-export default function Card({ children, onPress, padding = 'md', style }: CardProps) {
+export default function Card({ children, onPress, padding = 'md', dark, style }: CardProps) {
   const cardStyle = [
     styles.card,
     { padding: paddingMap[padding] },
+    dark && styles.darkCard,
     style,
   ];
 
@@ -44,5 +46,10 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border.light,
+    ...shadows.md,
+  },
+  darkCard: {
+    backgroundColor: colors.session.bg,
+    borderColor: colors.session.border,
   },
 });

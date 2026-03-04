@@ -11,6 +11,35 @@ const corsHeaders = {
     'authorization, x-client-info, apikey, content-type',
 };
 
+/**
+ * Commission tiers — scales with job size.
+ * Calculated on the deposit amount in pence.
+ */
+function calculateCommission(amountPence: number): {
+  rate: number;
+  amount: number;
+} {
+  let rate: number;
+  if (amountPence < 20000) {
+    // Under £200
+    rate = 0.1;
+  } else if (amountPence < 50000) {
+    // £200 – £500
+    rate = 0.08;
+  } else if (amountPence < 100000) {
+    // £500 – £1,000
+    rate = 0.06;
+  } else {
+    // Over £1,000
+    rate = 0.05;
+  }
+
+  return {
+    rate,
+    amount: Math.round(amountPence * rate),
+  };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -30,12 +59,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    // capture_method: 'manual' authorises the card but does NOT charge.
-    // We capture later when the customer confirms "Job Completed".
+    // Charge immediately — no manual capture.
     const paymentIntent = await stripe.paymentIntents.create({
       amount, // in pence
       currency,
-      capture_method: 'manual',
       metadata: {
         job_id,
         electrician_id,
@@ -43,10 +70,15 @@ Deno.serve(async (req) => {
       },
     });
 
+    // Calculate commission so the client can store it on the job
+    const { rate, amount: commissionPence } = calculateCommission(amount);
+
     return new Response(
       JSON.stringify({
         clientSecret: paymentIntent.client_secret,
         paymentIntentId: paymentIntent.id,
+        commissionAmount: commissionPence / 100, // in pounds
+        commissionRate: rate,
       }),
       {
         status: 200,

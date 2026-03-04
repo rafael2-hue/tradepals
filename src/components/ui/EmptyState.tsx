@@ -31,7 +31,7 @@ export default function EmptyState({
           <Button
             title={actionTitle}
             onPress={onAction}
-            variant="secondary"
+            variant="primary"
             size="md"
             fullWidth={false}
           />

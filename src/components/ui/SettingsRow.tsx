@@ -15,6 +15,7 @@ interface SettingsRowProps {
   switchValue?: boolean;
   onSwitchChange?: (value: boolean) => void;
   separator?: boolean;
+  rightContent?: React.ReactNode;
 }
 
 export default function SettingsRow({
@@ -27,6 +28,7 @@ export default function SettingsRow({
   switchValue,
   onSwitchChange,
   separator = true,
+  rightContent,
 }: SettingsRowProps) {
   const content = (
     <View style={[styles.row, separator && styles.separator]}>
@@ -38,9 +40,11 @@ export default function SettingsRow({
         <Switch
           value={switchValue}
           onValueChange={onSwitchChange}
-          trackColor={{ false: colors.border.default, true: colors.primary }}
+          trackColor={{ false: colors.border.default, true: colors.accent }}
           thumbColor={colors.white}
         />
+      ) : rightContent ? (
+        <View style={styles.rightContent}>{rightContent}</View>
       ) : (
         <View style={styles.rightContent}>
           {value && <Text style={styles.value}>{value}</Text>}

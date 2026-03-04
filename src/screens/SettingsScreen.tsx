@@ -3,245 +3,237 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Switch,
   Alert,
   Share,
   Linking,
-  Clipboard,
+  TouchableOpacity,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Ionicons } from '@expo/vector-icons';
 import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
 import { useAuth } from '../contexts/AuthContext';
-
-function SettingRow({ label, value, onPress }: { label: string; value?: string; onPress?: () => void }) {
-  return (
-    <TouchableOpacity
-      style={styles.row}
-      onPress={onPress}
-      disabled={!onPress}
-      activeOpacity={onPress ? 0.5 : 1}
-    >
-      <Text style={styles.rowLabel}>{label}</Text>
-      <View style={styles.rowRight}>
-        {value !== undefined && <Text style={styles.rowValue}>{value}</Text>}
-        {onPress && (
-          <Ionicons
-            name="chevron-forward"
-            size={18}
-            color={colors.text.tertiary}
-            style={{ marginLeft: spacing.xs }}
-          />
-        )}
-      </View>
-    </TouchableOpacity>
-  );
-}
-
-function ToggleRow({ label, value, onToggle }: { label: string; value: boolean; onToggle: () => void }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Switch
-        value={value}
-        onValueChange={onToggle}
-        trackColor={{ false: '#E8E8E8', true: '#181818' }}
-        thumbColor={colors.white}
-        ios_backgroundColor="#E8E8E8"
-      />
-    </View>
-  );
-}
-
-function SectionTitle({ children }: { children: string }) {
-  return <Text style={styles.sectionHeader}>{children}</Text>;
-}
+import { ScreenContainer, SectionHeader, SettingsGroup, SettingsRow } from '../components/ui';
 
 export default function SettingsScreen({ navigation }: { navigation: any }) {
   const { electrician, signOut } = useAuth();
   const [notifications, setNotifications] = useState(true);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Page Title */}
-        <Text style={styles.pageTitle}>Settings</Text>
+    <ScreenContainer
+      edges={['top']}
+      contentContainerStyle={styles.scrollContent}
+    >
+      {/* Page Title */}
+      <Text style={styles.pageTitle}>Settings</Text>
 
-        {/* AI Section */}
-        <SectionTitle>AI</SectionTitle>
-        <View style={styles.card}>
-          <SettingRow label="Train Your AI" onPress={() => navigation.navigate('TrainAI')} />
-          <View style={styles.separator} />
-          <SettingRow
-            label="Test Your AI"
-            onPress={async () => {
-              const camResult = await Camera.requestCameraPermissionsAsync();
-              if (!camResult.granted) {
-                Alert.alert(
-                  'Camera Required',
-                  'Camera access is needed for the AI session.',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Open Settings', onPress: () => Linking.openSettings() },
-                  ],
-                );
-                return;
-              }
-              const micResult = await Audio.requestPermissionsAsync();
-              if (!micResult.granted) {
-                Alert.alert(
-                  'Microphone Required',
-                  'Microphone access is needed for the AI session.',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Open Settings', onPress: () => Linking.openSettings() },
-                  ],
-                );
-                return;
-              }
-              navigation.navigate('TestLiveSession', { testMode: true });
-            }}
-          />
+      {/* Navy Profile Card */}
+      <View style={styles.profileCard}>
+        <View style={styles.profileInfo}>
+          <Text style={styles.profileBusiness}>
+            {electrician?.business_name ?? 'My Business'}
+          </Text>
+          <Text style={styles.profileContact}>
+            {electrician?.contact_name ?? 'Not set'}
+          </Text>
+          {electrician?.slug ? (
+            <Text style={styles.slugText} numberOfLines={1}>
+              {electrician.slug}
+            </Text>
+          ) : null}
         </View>
-        <Text style={styles.footnote}>
-          Set pricing, deposit rules, services, and custom instructions. Test how your AI performs before sharing with customers.
-        </Text>
+        <TouchableOpacity
+          style={styles.shareButton}
+          activeOpacity={0.7}
+          onPress={() => {
+            if (electrician?.slug) {
+              Share.share({
+                message: `Get a free instant quote for your electrical work: https://quotepilot.com/${electrician.slug}`,
+                url: `https://quotepilot.com/${electrician.slug}`,
+              });
+            }
+          }}
+        >
+          <Ionicons name="share-outline" size={16} color={colors.white} />
+          <Text style={styles.shareButtonText}>Share Link</Text>
+        </TouchableOpacity>
+      </View>
 
-        {/* Your Link Section */}
-        <SectionTitle>YOUR LINK</SectionTitle>
-        <View style={styles.card}>
-          <SettingRow
-            label="Your Quote Code"
-            value={electrician?.slug ?? undefined}
-            onPress={() => {
-              if (electrician?.slug) {
-                Alert.alert('Quote Code', electrician.slug, [
-                  {
-                    text: 'Copy Code',
-                    onPress: () => {
-                      Clipboard.setString(electrician.slug!);
-                      Alert.alert('Copied!', 'Quote code copied to clipboard.');
-                    },
-                  },
-                  {
-                    text: 'Share Link',
-                    onPress: () => {
-                      Share.share({
-                        message: `Get a free instant quote for your electrical work: https://quotepilot.com/${electrician.slug}`,
-                        url: `https://quotepilot.com/${electrician.slug}`,
-                      });
-                    },
-                  },
-                  { text: 'Cancel', style: 'cancel' },
-                ]);
-              }
-            }}
-          />
-        </View>
-        <Text style={styles.footnote}>
-          Share this link with customers so they can get an instant AI quote.
-        </Text>
-
-        {/* Account Section */}
-        <SectionTitle>ACCOUNT</SectionTitle>
-        <View style={styles.card}>
-          <SettingRow
-            label="Your Details"
-            onPress={() => {
+      {/* AI Section */}
+      <SectionHeader
+        title="AI"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        <SettingsRow label="Train Your AI" onPress={() => navigation.navigate('TrainAI')} />
+        <SettingsRow
+          label="Test Your AI"
+          separator={false}
+          onPress={async () => {
+            const camResult = await Camera.requestCameraPermissionsAsync();
+            if (!camResult.granted) {
               Alert.alert(
-                'Your Details',
+                'Camera Required',
+                'Camera access is needed for the AI session.',
                 [
-                  `Business: ${electrician?.business_name ?? 'Not set'}`,
-                  `Name: ${electrician?.contact_name ?? 'Not set'}`,
-                  `Email: ${electrician?.email ?? 'Not set'}`,
-                  `Phone: ${electrician?.phone ?? 'Not set'}`,
-                ].join('\n'),
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Open Settings', onPress: () => Linking.openSettings() },
+                ],
               );
-            }}
-          />
-          <View style={styles.separator} />
-          <SettingRow
-            label="Saved Addresses"
-            onPress={() => {
-              Alert.alert('Coming Soon', 'Saved addresses will be available in a future update.');
-            }}
-          />
-        </View>
+              return;
+            }
+            const micResult = await Audio.requestPermissionsAsync();
+            if (!micResult.granted) {
+              Alert.alert(
+                'Microphone Required',
+                'Microphone access is needed for the AI session.',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Open Settings', onPress: () => Linking.openSettings() },
+                ],
+              );
+              return;
+            }
+            navigation.navigate('TestLiveSession', { testMode: true });
+          }}
+        />
+      </SettingsGroup>
+      <Text style={styles.footnote}>
+        Set pricing, deposit rules, services, and custom instructions. Test how your AI performs before sharing with customers.
+      </Text>
 
-        {/* Notifications Section */}
-        <SectionTitle>NOTIFICATIONS</SectionTitle>
-        <View style={styles.card}>
-          <ToggleRow
-            label="Push Notifications"
-            value={notifications}
-            onToggle={() => setNotifications(!notifications)}
-          />
-        </View>
-        <Text style={styles.footnote}>
-          Get notified when your quote is ready.
-        </Text>
+      {/* Your Link Section */}
+      <SectionHeader
+        title="YOUR LINK"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        <SettingsRow
+          label="Your Quote Code"
+          value={electrician?.slug ?? undefined}
+          separator={false}
+          onPress={() => {
+            if (electrician?.slug) {
+              Alert.alert('Quote Code', electrician.slug, [
+                {
+                  text: 'Copy Code',
+                  onPress: () => {
+                    Clipboard.setStringAsync(electrician.slug!);
+                    Alert.alert('Copied!', 'Quote code copied to clipboard.');
+                  },
+                },
+                {
+                  text: 'Share Link',
+                  onPress: () => {
+                    Share.share({
+                      message: `Get a free instant quote for your electrical work: https://quotepilot.com/${electrician.slug}`,
+                      url: `https://quotepilot.com/${electrician.slug}`,
+                    });
+                  },
+                },
+                { text: 'Cancel', style: 'cancel' },
+              ]);
+            }
+          }}
+        />
+      </SettingsGroup>
+      <Text style={styles.footnote}>
+        Share this link with customers so they can get an instant AI quote.
+      </Text>
 
-        {/* Help Section */}
-        <SectionTitle>HELP</SectionTitle>
-        <View style={styles.card}>
-          <SettingRow label="Help & Support" onPress={() => navigation.navigate('Support')} />
-        </View>
+      {/* Account Section — now includes Sign Out */}
+      <SectionHeader
+        title="ACCOUNT"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        <SettingsRow
+          label="Your Details"
+          onPress={() => {
+            Alert.alert(
+              'Your Details',
+              [
+                `Business: ${electrician?.business_name ?? 'Not set'}`,
+                `Name: ${electrician?.contact_name ?? 'Not set'}`,
+                `Email: ${electrician?.email ?? 'Not set'}`,
+                `Phone: ${electrician?.phone ?? 'Not set'}`,
+              ].join('\n'),
+            );
+          }}
+        />
+        <SettingsRow
+          label="Saved Addresses"
+          onPress={() => {
+            Alert.alert('Coming Soon', 'Saved addresses will be available in a future update.');
+          }}
+        />
+        <SettingsRow
+          label="Sign Out"
+          destructive
+          onPress={() => Alert.alert('Sign Out', 'Are you sure?', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Sign Out', style: 'destructive', onPress: signOut },
+          ])}
+          showChevron={false}
+          separator={false}
+        />
+      </SettingsGroup>
 
-        {/* About Section */}
-        <SectionTitle>ABOUT</SectionTitle>
-        <View style={styles.card}>
-          <SettingRow label="Terms of Service" onPress={() => Linking.openURL('https://quotepilot.com/terms')} />
-          <View style={styles.separator} />
-          <SettingRow label="Privacy Policy" onPress={() => Linking.openURL('https://quotepilot.com/privacy')} />
-          <View style={styles.separator} />
-          <SettingRow label="Version" value="1.0.0" />
-        </View>
+      {/* Notifications Section */}
+      <SectionHeader
+        title="NOTIFICATIONS"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        <SettingsRow
+          label="Push Notifications"
+          switchValue={notifications}
+          onSwitchChange={() => setNotifications(!notifications)}
+          showChevron={false}
+          separator={false}
+        />
+      </SettingsGroup>
+      <Text style={styles.footnote}>
+        Get notified when your quote is ready.
+      </Text>
 
-        {/* Sign Out */}
-        <View style={{ marginTop: spacing.xxxl }}>
-          <TouchableOpacity
-            style={styles.signOutButton}
-            activeOpacity={0.7}
-            onPress={() => Alert.alert('Sign Out', 'Are you sure?', [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Sign Out', style: 'destructive', onPress: signOut },
-            ])}
-          >
-            <Text style={styles.signOutText}>Sign Out</Text>
-          </TouchableOpacity>
-        </View>
+      {/* Help Section */}
+      <SectionHeader
+        title="HELP"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        <SettingsRow label="Help & Support" separator={false} onPress={() => navigation.navigate('Support')} />
+      </SettingsGroup>
 
-        {/* Footer */}
-        <View style={styles.footer}>
-          <Text style={styles.footerBusiness}>{electrician?.business_name ?? 'My Business'}</Text>
-          <Text style={styles.footerPowered}>Powered by QuotePilot</Text>
-        </View>
+      {/* About Section */}
+      <SectionHeader
+        title="ABOUT"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        <SettingsRow label="Terms of Service" onPress={() => Linking.openURL('https://quotepilot.com/terms')} />
+        <SettingsRow label="Privacy Policy" onPress={() => Linking.openURL('https://quotepilot.com/privacy')} />
+        <SettingsRow label="Version" value="1.0.0" separator={false} />
+      </SettingsGroup>
 
-        <View style={{ height: 40 }} />
-      </ScrollView>
-    </SafeAreaView>
+      {/* Footer */}
+      <View style={styles.footer}>
+        <Text style={styles.footerBusiness}>{electrician?.business_name ?? 'My Business'}</Text>
+        <Text style={styles.footerPowered}>Powered by QuotePilot</Text>
+      </View>
+
+      <View style={{ height: 40 }} />
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg.screen,
-  },
-  scroll: {
-    flex: 1,
-  },
   scrollContent: {
     paddingTop: spacing.xxl,
     paddingBottom: spacing.xxxl,
@@ -249,69 +241,62 @@ const styles = StyleSheet.create({
   pageTitle: {
     ...typography.h1,
     color: colors.text.primary,
-    paddingHorizontal: layout.screenPadding,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.lg,
   },
-  sectionHeader: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: layout.sectionGap,
-    paddingBottom: spacing.md,
-  },
-  card: {
+
+  /* Profile Card */
+  profileCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    marginHorizontal: layout.screenPadding,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
-  },
-  row: {
+    padding: layout.cardPadding,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: layout.cardPadding,
-    paddingVertical: spacing.lg,
-    minHeight: 52,
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    ...shadows.md,
   },
-  rowLabel: {
-    ...typography.body,
+  profileInfo: {
+    flex: 1,
+    marginRight: spacing.md,
+  },
+  profileBusiness: {
+    ...typography.h3,
     color: colors.text.primary,
   },
-  rowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  rowValue: {
+  profileContact: {
     ...typography.bodySm,
     color: colors.text.secondary,
+    marginTop: spacing.xs,
   },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border.light,
-    marginLeft: layout.cardPadding,
+  slugText: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: spacing.sm,
   },
+  shareButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.accent,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radii.md,
+    gap: spacing.sm,
+  },
+  shareButtonText: {
+    ...typography.buttonSm,
+    color: colors.white,
+  },
+
+  /* Footnote */
   footnote: {
     ...typography.caption,
     color: colors.text.tertiary,
-    paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.sm,
     lineHeight: 19,
   },
-  signOutButton: {
-    marginHorizontal: layout.screenPadding,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.status.error,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.bg.screen,
-  },
-  signOutText: {
-    ...typography.button,
-    color: colors.status.error,
-  },
+
+  /* Footer */
   footer: {
     alignItems: 'center',
     paddingTop: spacing.xxxl,

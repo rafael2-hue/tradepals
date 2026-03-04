@@ -8,14 +8,18 @@ import {
   TextInput,
   Alert,
   Switch,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StackActions } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
+import { ScreenHeader, Button, HelpWalkthrough } from '../components/ui';
+import type { HelpSlide } from '../components/ui';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   EICRCertificate,
   EICRCircuit,
@@ -32,7 +36,7 @@ import { useAuth } from '../contexts/AuthContext';
 const codeColors: Record<EICRObservationCode, { bg: string; text: string }> = {
   'C1': { bg: colors.statusBg.error, text: colors.status.error },
   'C2': { bg: colors.statusBg.warning, text: colors.status.warning },
-  'C3': { bg: '#FFF8E1', text: '#BF8F00' },
+  'C3': { bg: colors.eicr.c3Bg, text: colors.eicr.c3Text },
   'FI': { bg: colors.statusBg.info, text: colors.text.secondary },
   'N/A': { bg: colors.bg.input, text: colors.text.tertiary },
 };
@@ -41,16 +45,36 @@ const outcomeColors: Record<EICRInspectionOutcome, { bg: string; text: string }>
   '\u2713': { bg: colors.statusBg.success, text: colors.status.success },
   'C1': { bg: colors.statusBg.error, text: colors.status.error },
   'C2': { bg: colors.statusBg.warning, text: colors.status.warning },
-  'C3': { bg: '#FFF8E1', text: '#BF8F00' },
+  'C3': { bg: colors.eicr.c3Bg, text: colors.eicr.c3Text },
   'FI': { bg: colors.statusBg.info, text: colors.text.secondary },
   'N/A': { bg: colors.bg.input, text: colors.text.tertiary },
-  'LIM': { bg: '#F3E5F5', text: '#7B1FA2' },
+  'LIM': { bg: colors.eicr.limBg, text: colors.eicr.limText },
   'N/V': { bg: colors.bg.input, text: colors.text.secondary },
 };
 
 const ALL_OUTCOMES: EICRInspectionOutcome[] = ['\u2713', 'C1', 'C2', 'C3', 'FI', 'N/A', 'LIM', 'N/V'];
 
-// ── Collapsible Section ──────────────────────────────────────────────
+const EICR_REVIEW_HELP_KEY = 'eicr_review_help_onboarded';
+
+const REVIEW_HELP_SLIDES: HelpSlide[] = [
+  {
+    icon: 'create',
+    title: 'Edit Any Field',
+    subtitle: 'Tap any section to expand it, then edit fields directly. Changes are kept in memory until you save.',
+  },
+  {
+    icon: 'save',
+    title: 'Save Draft',
+    subtitle: 'Tap the save icon on the right to save your progress. You can come back and continue editing later.',
+  },
+  {
+    icon: 'checkmark-circle',
+    title: 'Complete & Export',
+    subtitle: 'When all sections are filled, tap the tick icon to mark the EICR as complete. Use the share icon to export a PDF.',
+  },
+];
+
+// ── Collapsible Section with left color indicator ─────────────────────
 
 function CollapsibleSection({
   title,
@@ -60,6 +84,7 @@ function CollapsibleSection({
   sectionKey,
   onLayout,
   forceExpanded,
+  hasData = false,
 }: {
   title: string;
   defaultExpanded?: boolean;
@@ -68,12 +93,15 @@ function CollapsibleSection({
   sectionKey?: string;
   onLayout?: (sectionKey: string, y: number) => void;
   forceExpanded?: boolean;
+  hasData?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded || forceExpanded === true);
 
   useEffect(() => {
     if (forceExpanded) setExpanded(true);
   }, [forceExpanded]);
+
+  const indicatorColor = hasData ? colors.status.success : colors.border.default;
 
   return (
     <View
@@ -84,6 +112,8 @@ function CollapsibleSection({
         }
       }}
     >
+      {/* Left color indicator */}
+      <View style={[sectionStyles.leftIndicator, { backgroundColor: indicatorColor }]} />
       <TouchableOpacity
         style={sectionStyles.header}
         onPress={() => setExpanded(!expanded)}
@@ -117,11 +147,22 @@ const sectionStyles = StyleSheet.create({
     borderColor: colors.border.default,
     overflow: 'hidden',
   },
+  leftIndicator: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 4,
+    borderTopLeftRadius: radii.lg,
+    borderBottomLeftRadius: radii.lg,
+    zIndex: 1,
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: layout.cardPadding,
+    paddingLeft: layout.cardPadding + 4,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -135,6 +176,7 @@ const sectionStyles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: layout.cardPadding,
+    paddingLeft: layout.cardPadding + 4,
     paddingBottom: layout.cardPadding,
   },
   badgePill: {
@@ -266,6 +308,7 @@ function InspectionScheduleSection({
             key={sectionNum}
             title={`${sectionNum}. ${items[0].sectionTitle}`}
             badge={issueCount > 0 ? `${issueCount}` : undefined}
+            hasData={issueCount > 0}
           >
             {items.map((item) => {
               const outcome: EICRInspectionOutcome = (outcomes[item.id] as EICRInspectionOutcome) || '\u2713';
@@ -303,7 +346,7 @@ function InspectionScheduleSection({
                           >
                             <Text style={[
                               schedStyles.pickerText,
-                              isSelected && { color: c.text, fontFamily: 'Mulish_700Bold' },
+                              isSelected && { color: c.text, ...typography.captionBold },
                             ]}>{o}</Text>
                           </TouchableOpacity>
                         );
@@ -373,6 +416,32 @@ const schedStyles = StyleSheet.create({
   },
 });
 
+// ── Numbered Item helper ─────────────────────────────────────────────
+
+function NumberedLabel({ number }: { number: number }) {
+  const formatted = number < 10 ? `0${number}` : `${number}`;
+  return (
+    <View style={numberedStyles.container}>
+      <Text style={numberedStyles.number}>{formatted}</Text>
+    </View>
+  );
+}
+
+const numberedStyles = StyleSheet.create({
+  container: {
+    width: 36,
+    marginRight: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingTop: spacing.xs,
+  },
+  number: {
+    ...typography.h2,
+    color: colors.border.default,
+    ...typography.h2,
+  },
+});
+
 // ── Main Screen ────────────────────────────────────────────────────────
 
 export default function EICRReviewScreen({ navigation, route }: { navigation: any; route: any }) {
@@ -384,10 +453,17 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
     circuits: initialCert.circuits || [],
     observations: initialCert.observations || [],
     inspectionOutcomes: initialCert.inspectionOutcomes || {},
-    overallCondition: initialCert.overallCondition || 'satisfactory',
+    overallCondition: initialCert.overallCondition,
   });
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(EICR_REVIEW_HELP_KEY).then((val) => {
+      if (!val) setShowHelp(true);
+    });
+  }, []);
 
   const scrollViewRef = useRef<ScrollView>(null);
   const sectionOffsets = useRef<Record<string, number>>({});
@@ -545,31 +621,56 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
   // Count schedule issues for badge
   const scheduleIssueCount = Object.values(cert.inspectionOutcomes || {}).filter(v => v !== '\u2713').length;
 
+  // Helper to check if a section has data
+  const sectionHasData = (key: string): boolean => {
+    switch (key) {
+      case 'certificate': return !!cert.certificateNumber;
+      case 'installation': return !!cert.installationAddress;
+      case 'extent': return !!cert.extentOfInstallation;
+      case 'history': return !!cert.estimatedAgeOfWiring;
+      case 'client': return !!cert.clientName;
+      case 'contractor': return !!cert.contractorName;
+      case 'supply': return !!cert.supplyType;
+      case 'confirmations': return cert.supplyPolarityConfirmed === true;
+      case 'earthing': return !!cert.earthingType;
+      case 'consumer_unit': return !!cert.consumerUnitLocation;
+      case 'main_switch': return !!cert.mainSwitchLocation;
+      case 'circuits': return cert.circuits.length > 0;
+      case 'observations': return cert.observations.length > 0;
+      case 'inspection': return scheduleIssueCount > 0;
+      case 'declaration': return !!cert.inspectorName;
+      case 'overall': return !!cert.overallCondition;
+      default: return false;
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.headerBar}>
-        <TouchableOpacity
-          onPress={() => {
-            // Pass updated certificate back to Section Hub
-            navigation.navigate('EICRSectionHub', { updatedCertificate: cert });
-          }}
-          style={styles.backButton}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>EICR Review</Text>
-        <View style={{ width: 40 }} />
-      </View>
+      <ScreenHeader
+        title="EICR Review"
+        onBack={() => {
+          navigation.dispatch(
+            StackActions.popTo('EICRSectionHub', { updatedCertificate: cert }),
+          );
+        }}
+        rightAction={
+          <TouchableOpacity
+            onPress={() => setShowHelp(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="help-circle-outline" size={22} color={colors.text.tertiary} />
+          </TouchableOpacity>
+        }
+      />
 
-      <ScrollView ref={scrollViewRef} style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollViewRef} style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {/* Certificate Number */}
-        <CollapsibleSection title="Certificate" defaultExpanded={false} sectionKey="certificate" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'certificate'}>
+        <CollapsibleSection title="Certificate" defaultExpanded={false} sectionKey="certificate" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'certificate'} hasData={sectionHasData('certificate')}>
           <FieldRow label="Certificate Number" value={cert.certificateNumber || ''} onChangeText={(v) => updateField('certificateNumber', v)} placeholder="Auto-generated if left blank" />
         </CollapsibleSection>
 
         {/* Installation Details */}
-        <CollapsibleSection title="Installation Details" defaultExpanded={true} sectionKey="installation" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'installation'}>
+        <CollapsibleSection title="Installation Details" defaultExpanded={true} sectionKey="installation" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'installation'} hasData={sectionHasData('installation')}>
           <FieldRow label="Address" value={cert.installationAddress || ''} onChangeText={(v) => updateField('installationAddress', v)} />
           <FieldRow label="Description" value={cert.installationDescription || ''} onChangeText={(v) => updateField('installationDescription', v)} placeholder="e.g. 3-bed semi-detached house" />
           <FieldRow label="Occupier" value={cert.installationOccupier || ''} onChangeText={(v) => updateField('installationOccupier', v)} />
@@ -579,18 +680,18 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         </CollapsibleSection>
 
         {/* Extent & Limitations */}
-        <CollapsibleSection title="Extent & Limitations" sectionKey="extent" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'extent'}>
+        <CollapsibleSection title="Extent & Limitations" sectionKey="extent" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'extent'} hasData={sectionHasData('extent')}>
           <FieldRow label="Extent of Installation" value={cert.extentOfInstallation || ''} onChangeText={(v) => updateField('extentOfInstallation', v)} placeholder="e.g. The whole of the installation" multiline />
           <FieldRow label="Agreed Limitations" value={cert.agreedLimitations || ''} onChangeText={(v) => updateField('agreedLimitations', v)} placeholder="e.g. Floor coverings not lifted" multiline />
           <FieldRow label="Operational Limitations" value={cert.operationalLimitations || ''} onChangeText={(v) => updateField('operationalLimitations', v)} multiline />
         </CollapsibleSection>
 
         {/* Installation History */}
-        <CollapsibleSection title="Installation History" sectionKey="history" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'history'}>
+        <CollapsibleSection title="Installation History" sectionKey="history" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'history'} hasData={sectionHasData('history')}>
           <FieldRow label="Estimated Age of Wiring" value={cert.estimatedAgeOfWiring || ''} onChangeText={(v) => updateField('estimatedAgeOfWiring', v)} placeholder="e.g. Circa 1985" />
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Evidence of Alterations</Text>
-            <Switch value={cert.evidenceOfAlterations ?? false} onValueChange={(v) => updateField('evidenceOfAlterations', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
+            <Switch value={cert.evidenceOfAlterations ?? false} onValueChange={(v) => updateField('evidenceOfAlterations', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
           </View>
           {cert.evidenceOfAlterations && (
             <FieldRow label="Age of Alterations" value={cert.alterationsAge || ''} onChangeText={(v) => updateField('alterationsAge', v)} />
@@ -599,7 +700,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <FieldRow label="Previous Certificate Number" value={cert.previousCertificateNumber || ''} onChangeText={(v) => updateField('previousCertificateNumber', v)} />
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Installation Records Available</Text>
-            <Switch value={cert.installationRecordsAvailable ?? false} onValueChange={(v) => updateField('installationRecordsAvailable', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
+            <Switch value={cert.installationRecordsAvailable ?? false} onValueChange={(v) => updateField('installationRecordsAvailable', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
           </View>
           {cert.installationRecordsAvailable && (
             <FieldRow label="Records Held By" value={cert.recordsHeldBy || ''} onChangeText={(v) => updateField('recordsHeldBy', v)} />
@@ -607,7 +708,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         </CollapsibleSection>
 
         {/* Client Details */}
-        <CollapsibleSection title="Client Details" sectionKey="client" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'client'}>
+        <CollapsibleSection title="Client Details" sectionKey="client" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'client'} hasData={sectionHasData('client')}>
           <FieldRow label="Client Name" value={cert.clientName || ''} onChangeText={(v) => updateField('clientName', v)} />
           <FieldRow label="Client Address" value={cert.clientAddress || ''} onChangeText={(v) => updateField('clientAddress', v)} />
           <FieldRow label="Client Phone" value={cert.clientPhone || ''} onChangeText={(v) => updateField('clientPhone', v)} keyboardType="default" />
@@ -615,7 +716,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         </CollapsibleSection>
 
         {/* Contractor Details */}
-        <CollapsibleSection title="Contractor Details" sectionKey="contractor" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'contractor'}>
+        <CollapsibleSection title="Contractor Details" sectionKey="contractor" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'contractor'} hasData={sectionHasData('contractor')}>
           <FieldRow label="Contractor Name" value={cert.contractorName || ''} onChangeText={(v) => updateField('contractorName', v)} />
           <FieldRow label="Address" value={cert.contractorAddress || ''} onChangeText={(v) => updateField('contractorAddress', v)} />
           <FieldRow label="Phone" value={cert.contractorPhone || ''} onChangeText={(v) => updateField('contractorPhone', v)} />
@@ -624,7 +725,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         </CollapsibleSection>
 
         {/* Supply Characteristics */}
-        <CollapsibleSection title="Supply Characteristics" sectionKey="supply" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'supply'}>
+        <CollapsibleSection title="Supply Characteristics" sectionKey="supply" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'supply'} hasData={sectionHasData('supply')}>
           <FieldRow label="Supply Type" value={cert.supplyType || ''} onChangeText={(v) => updateField('supplyType', v)} placeholder="e.g. TN-C-S, TN-S, TT" />
           <FieldRow label="Voltage (V)" value={cert.supplyVoltage?.toString() || ''} onChangeText={(v) => updateField('supplyVoltage', parseFloat(v) || undefined)} keyboardType="numeric" />
           <FieldRow label="Frequency (Hz)" value={cert.supplyFrequency?.toString() || ''} onChangeText={(v) => updateField('supplyFrequency', parseFloat(v) || undefined)} keyboardType="numeric" />
@@ -637,19 +738,19 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         </CollapsibleSection>
 
         {/* Confirmation Flags */}
-        <CollapsibleSection title="Confirmations" sectionKey="confirmations" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'confirmations'}>
+        <CollapsibleSection title="Confirmations" sectionKey="confirmations" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'confirmations'} hasData={sectionHasData('confirmations')}>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Supply Polarity Confirmed</Text>
-            <Switch value={cert.supplyPolarityConfirmed ?? false} onValueChange={(v) => updateField('supplyPolarityConfirmed', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
+            <Switch value={cert.supplyPolarityConfirmed ?? false} onValueChange={(v) => updateField('supplyPolarityConfirmed', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Phase Sequence Confirmed</Text>
-            <Switch value={cert.phaseSequenceConfirmed ?? false} onValueChange={(v) => updateField('phaseSequenceConfirmed', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
+            <Switch value={cert.phaseSequenceConfirmed ?? false} onValueChange={(v) => updateField('phaseSequenceConfirmed', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
           </View>
         </CollapsibleSection>
 
         {/* Earthing */}
-        <CollapsibleSection title="Earthing Arrangements" sectionKey="earthing" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'earthing'}>
+        <CollapsibleSection title="Earthing Arrangements" sectionKey="earthing" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'earthing'} hasData={sectionHasData('earthing')}>
           <FieldRow label="Earthing Type" value={cert.earthingType || ''} onChangeText={(v) => updateField('earthingType', v)} placeholder="e.g. TN-C-S (PME)" />
           <FieldRow label="Main Earth Conductor" value={cert.mainEarthConductorSize || ''} onChangeText={(v) => updateField('mainEarthConductorSize', v)} placeholder="e.g. 16mm\u00B2" />
           <FieldRow label="Main Bonding Conductor" value={cert.mainBondingConductorSize || ''} onChangeText={(v) => updateField('mainBondingConductorSize', v)} placeholder="e.g. 10mm\u00B2" />
@@ -659,36 +760,36 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <FieldRow label="Bonding Conductor CSA" value={cert.bondingConductorCsa || ''} onChangeText={(v) => updateField('bondingConductorCsa', v)} />
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Water Bonded</Text>
-            <Switch value={cert.waterBonded ?? false} onValueChange={(v) => updateField('waterBonded', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
+            <Switch value={cert.waterBonded ?? false} onValueChange={(v) => updateField('waterBonded', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Gas Bonded</Text>
-            <Switch value={cert.gasBonded ?? false} onValueChange={(v) => updateField('gasBonded', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
+            <Switch value={cert.gasBonded ?? false} onValueChange={(v) => updateField('gasBonded', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Oil Bonded</Text>
-            <Switch value={cert.oilBonded ?? false} onValueChange={(v) => updateField('oilBonded', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
+            <Switch value={cert.oilBonded ?? false} onValueChange={(v) => updateField('oilBonded', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Structural Steel Bonded</Text>
-            <Switch value={cert.structuralSteelBonded ?? false} onValueChange={(v) => updateField('structuralSteelBonded', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
+            <Switch value={cert.structuralSteelBonded ?? false} onValueChange={(v) => updateField('structuralSteelBonded', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Lightning Protection Bonded</Text>
-            <Switch value={cert.lightningProtectionBonded ?? false} onValueChange={(v) => updateField('lightningProtectionBonded', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
+            <Switch value={cert.lightningProtectionBonded ?? false} onValueChange={(v) => updateField('lightningProtectionBonded', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
           </View>
           <FieldRow label="Additional Bonding / Other Services" value={cert.additionalBondingOtherServices || cert.otherBonding || ''} onChangeText={(v) => updateField('additionalBondingOtherServices', v)} />
         </CollapsibleSection>
 
         {/* Consumer Unit */}
-        <CollapsibleSection title="Consumer Unit" sectionKey="consumer_unit" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'consumer_unit'}>
+        <CollapsibleSection title="Consumer Unit" sectionKey="consumer_unit" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'consumer_unit'} hasData={sectionHasData('consumer_unit')}>
           <FieldRow label="Location" value={cert.consumerUnitLocation || ''} onChangeText={(v) => updateField('consumerUnitLocation', v)} placeholder="e.g. Under stairs" />
           <FieldRow label="Type" value={cert.consumerUnitType || ''} onChangeText={(v) => updateField('consumerUnitType', v)} placeholder="e.g. 18th Edition dual RCD" />
           <FieldRow label="Condition" value={cert.consumerUnitCondition || ''} onChangeText={(v) => updateField('consumerUnitCondition', v)} placeholder="e.g. Good, Fair, Poor" />
         </CollapsibleSection>
 
         {/* Main Switch & Front End RCD */}
-        <CollapsibleSection title="Main Switch & RCD" sectionKey="main_switch" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'main_switch'}>
+        <CollapsibleSection title="Main Switch & RCD" sectionKey="main_switch" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'main_switch'} hasData={sectionHasData('main_switch')}>
           <FieldRow label="Main Switch Location" value={cert.mainSwitchLocation || ''} onChangeText={(v) => updateField('mainSwitchLocation', v)} />
           <FieldRow label="BS/EN Standard" value={cert.mainSwitchBsStandard || ''} onChangeText={(v) => updateField('mainSwitchBsStandard', v)} placeholder="e.g. BS EN 60947-3" />
           <FieldRow label="Number of Poles" value={cert.mainSwitchNumberOfPoles?.toString() || ''} onChangeText={(v) => updateField('mainSwitchNumberOfPoles', parseInt(v) || undefined)} keyboardType="numeric" />
@@ -701,7 +802,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <Text style={[fieldStyles.label, { marginTop: spacing.lg }]}>FRONT END RCD</Text>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>RCD Present</Text>
-            <Switch value={cert.frontEndRcdPresent ?? false} onValueChange={(v) => updateField('frontEndRcdPresent', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
+            <Switch value={cert.frontEndRcdPresent ?? false} onValueChange={(v) => updateField('frontEndRcdPresent', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
           </View>
           {cert.frontEndRcdPresent && (
             <>
@@ -710,44 +811,47 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
               <FieldRow label="Operating Time (ms)" value={cert.frontEndRcdOperatingTime?.toString() || ''} onChangeText={(v) => updateField('frontEndRcdOperatingTime', parseInt(v) || undefined)} keyboardType="numeric" />
               <View style={styles.toggleRow}>
                 <Text style={styles.toggleLabel}>S-Type (Time Delayed)</Text>
-                <Switch value={cert.frontEndRcdSType ?? false} onValueChange={(v) => updateField('frontEndRcdSType', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
+                <Switch value={cert.frontEndRcdSType ?? false} onValueChange={(v) => updateField('frontEndRcdSType', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
               </View>
             </>
           )}
         </CollapsibleSection>
 
-        {/* Circuits */}
-        <CollapsibleSection title={`Circuits (${cert.circuits.length})`} sectionKey="circuits" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'circuits'}>
+        {/* Circuits — with numbered items */}
+        <CollapsibleSection title={`Circuits (${cert.circuits.length})`} sectionKey="circuits" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'circuits'} hasData={sectionHasData('circuits')}>
           {cert.circuits.map((circuit, index) => (
-            <View key={index} style={styles.circuitCard}>
-              <View style={styles.circuitHeader}>
-                <Text style={styles.circuitTitle}>Circuit {circuit.circuitNumber}</Text>
-                <TouchableOpacity onPress={() => removeCircuit(index)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Ionicons name="trash-outline" size={16} color={colors.status.error} />
-                </TouchableOpacity>
-              </View>
-              <FieldRow label="Designation" value={circuit.circuitDesignation} onChangeText={(v) => updateCircuit(index, 'circuitDesignation', v)} placeholder="e.g. Lighting GF" />
-              <FieldRow label="Wiring Type" value={circuit.typeOfWiring} onChangeText={(v) => updateCircuit(index, 'typeOfWiring', v)} placeholder="e.g. T&E PVC/PVC" />
-              <FieldRow label="Overcurrent Device" value={circuit.overcurrentDevice} onChangeText={(v) => updateCircuit(index, 'overcurrentDevice', v)} placeholder="e.g. MCB Type B" />
-              <FieldRow label="Rating (A)" value={circuit.overcurrentRating?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'overcurrentRating', parseFloat(v) || 0)} keyboardType="numeric" />
-              <View style={styles.toggleRow}>
-                <Text style={styles.toggleLabel}>RCD Present</Text>
-                <Switch value={circuit.rcdPresent} onValueChange={(v) => updateCircuit(index, 'rcdPresent', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
-              </View>
-              <FieldRow label="Insulation L-N (M\u03A9)" value={circuit.insulationResistanceLN?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'insulationResistanceLN', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
-              <FieldRow label="Insulation L-PE (M\u03A9)" value={circuit.insulationResistanceLPE?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'insulationResistanceLPE', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
-              <FieldRow label="R1+R2 (\u03A9)" value={circuit.continuityR1R2?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'continuityR1R2', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
-              <FieldRow label="Zs (\u03A9)" value={circuit.zs?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'zs', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
-              <View style={styles.toggleRow}>
-                <Text style={styles.toggleLabel}>Polarity Confirmed</Text>
-                <Switch value={circuit.polarity} onValueChange={(v) => updateCircuit(index, 'polarity', v)} trackColor={{ false: colors.border.default, true: colors.primary }} thumbColor={colors.white} />
-              </View>
-              {circuit.observationCode && (
-                <View style={styles.circuitObsRow}>
-                  <CodeBadge code={circuit.observationCode} />
-                  {circuit.observations && <Text style={styles.circuitObsText}>{circuit.observations}</Text>}
+            <View key={index} style={styles.numberedItem}>
+              <NumberedLabel number={index + 1} />
+              <View style={styles.numberedContent}>
+                <View style={styles.circuitHeader}>
+                  <Text style={styles.circuitTitle}>Circuit {circuit.circuitNumber}</Text>
+                  <TouchableOpacity onPress={() => removeCircuit(index)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Ionicons name="trash-outline" size={16} color={colors.status.error} />
+                  </TouchableOpacity>
                 </View>
-              )}
+                <FieldRow label="Designation" value={circuit.circuitDesignation} onChangeText={(v) => updateCircuit(index, 'circuitDesignation', v)} placeholder="e.g. Lighting GF" />
+                <FieldRow label="Wiring Type" value={circuit.typeOfWiring} onChangeText={(v) => updateCircuit(index, 'typeOfWiring', v)} placeholder="e.g. T&E PVC/PVC" />
+                <FieldRow label="Overcurrent Device" value={circuit.overcurrentDevice} onChangeText={(v) => updateCircuit(index, 'overcurrentDevice', v)} placeholder="e.g. MCB Type B" />
+                <FieldRow label="Rating (A)" value={circuit.overcurrentRating?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'overcurrentRating', parseFloat(v) || 0)} keyboardType="numeric" />
+                <View style={styles.toggleRow}>
+                  <Text style={styles.toggleLabel}>RCD Present</Text>
+                  <Switch value={circuit.rcdPresent} onValueChange={(v) => updateCircuit(index, 'rcdPresent', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+                </View>
+                <FieldRow label="Insulation L-N (M\u03A9)" value={circuit.insulationResistanceLN?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'insulationResistanceLN', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
+                <FieldRow label="Insulation L-PE (M\u03A9)" value={circuit.insulationResistanceLPE?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'insulationResistanceLPE', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
+                <FieldRow label="R1+R2 (\u03A9)" value={circuit.continuityR1R2?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'continuityR1R2', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
+                <FieldRow label="Zs (\u03A9)" value={circuit.zs?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'zs', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
+                <View style={styles.toggleRow}>
+                  <Text style={styles.toggleLabel}>Polarity Confirmed</Text>
+                  <Switch value={circuit.polarity} onValueChange={(v) => updateCircuit(index, 'polarity', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+                </View>
+                {circuit.observationCode && (
+                  <View style={styles.circuitObsRow}>
+                    <CodeBadge code={circuit.observationCode} />
+                    {circuit.observations && <Text style={styles.circuitObsText}>{circuit.observations}</Text>}
+                  </View>
+                )}
+              </View>
             </View>
           ))}
           <TouchableOpacity style={styles.addButton} onPress={addCircuit}>
@@ -756,38 +860,40 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           </TouchableOpacity>
         </CollapsibleSection>
 
-        {/* Observations */}
-        <CollapsibleSection title={`Observations (${cert.observations.length})`} sectionKey="observations" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'observations'}>
+        {/* Observations — with numbered items */}
+        <CollapsibleSection title={`Observations (${cert.observations.length})`} sectionKey="observations" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'observations'} hasData={sectionHasData('observations')}>
           {cert.observations.map((obs, index) => (
-            <View key={obs.id} style={styles.observationCard}>
-              <View style={styles.observationHeader}>
-                <View style={styles.observationHeaderLeft}>
-                  <Text style={styles.observationNumber}>{obs.itemNumber}</Text>
-                  <CodeBadge code={obs.code} />
-                </View>
-                <TouchableOpacity onPress={() => removeObservation(index)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Ionicons name="trash-outline" size={16} color={colors.status.error} />
-                </TouchableOpacity>
-              </View>
-              <FieldRow label="Observation" value={obs.observation} onChangeText={(v) => updateObservation(index, 'observation', v)} multiline />
-              <FieldRow label="Location" value={obs.location || ''} onChangeText={(v) => updateObservation(index, 'location', v)} />
-              <FieldRow label="Recommendation" value={obs.recommendation || ''} onChangeText={(v) => updateObservation(index, 'recommendation', v)} multiline />
-              <View style={styles.codeSelector}>
-                {(['C1', 'C2', 'C3', 'FI', 'N/A'] as EICRObservationCode[]).map((code) => (
-                  <TouchableOpacity
-                    key={code}
-                    style={[
-                      styles.codeSelectorItem,
-                      obs.code === code && { backgroundColor: codeColors[code].bg, borderColor: codeColors[code].text },
-                    ]}
-                    onPress={() => updateObservation(index, 'code', code)}
-                  >
-                    <Text style={[
-                      styles.codeSelectorText,
-                      obs.code === code && { color: codeColors[code].text, fontFamily: 'Mulish_700Bold' },
-                    ]}>{code}</Text>
+            <View key={obs.id} style={styles.numberedItem}>
+              <NumberedLabel number={index + 1} />
+              <View style={styles.numberedContent}>
+                <View style={styles.observationHeader}>
+                  <View style={styles.observationHeaderLeft}>
+                    <CodeBadge code={obs.code} />
+                  </View>
+                  <TouchableOpacity onPress={() => removeObservation(index)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Ionicons name="trash-outline" size={16} color={colors.status.error} />
                   </TouchableOpacity>
-                ))}
+                </View>
+                <FieldRow label="Observation" value={obs.observation} onChangeText={(v) => updateObservation(index, 'observation', v)} multiline />
+                <FieldRow label="Location" value={obs.location || ''} onChangeText={(v) => updateObservation(index, 'location', v)} />
+                <FieldRow label="Recommendation" value={obs.recommendation || ''} onChangeText={(v) => updateObservation(index, 'recommendation', v)} multiline />
+                <View style={styles.codeSelector}>
+                  {(['C1', 'C2', 'C3', 'FI', 'N/A'] as EICRObservationCode[]).map((code) => (
+                    <TouchableOpacity
+                      key={code}
+                      style={[
+                        styles.codeSelectorItem,
+                        obs.code === code && { backgroundColor: codeColors[code].bg, borderColor: codeColors[code].text },
+                      ]}
+                      onPress={() => updateObservation(index, 'code', code)}
+                    >
+                      <Text style={[
+                        styles.codeSelectorText,
+                        obs.code === code && { color: codeColors[code].text, ...typography.captionBold },
+                      ]}>{code}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
               </View>
             </View>
           ))}
@@ -804,6 +910,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           sectionKey="inspection"
           onLayout={handleSectionLayout}
           forceExpanded={scrollToSection === 'inspection'}
+          hasData={sectionHasData('inspection')}
         >
           <InspectionScheduleSection
             outcomes={cert.inspectionOutcomes || {}}
@@ -812,7 +919,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         </CollapsibleSection>
 
         {/* Declaration */}
-        <CollapsibleSection title="Declaration" sectionKey="declaration" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'declaration'}>
+        <CollapsibleSection title="Declaration" sectionKey="declaration" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'declaration'} hasData={sectionHasData('declaration')}>
           <FieldRow label="Inspector Name" value={cert.inspectorName || ''} onChangeText={(v) => updateField('inspectorName', v)} placeholder={cert.contractorName || 'Inspector name'} />
           <FieldRow label="Inspector Position" value={cert.inspectorPosition || ''} onChangeText={(v) => updateField('inspectorPosition', v)} placeholder="e.g. Qualified Supervisor" />
           <FieldRow label="Inspector Signature Date" value={cert.inspectorSignatureDate || ''} onChangeText={(v) => updateField('inspectorSignatureDate', v)} placeholder="YYYY-MM-DD" />
@@ -822,7 +929,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         </CollapsibleSection>
 
         {/* Overall Assessment */}
-        <CollapsibleSection title="Overall Assessment" defaultExpanded={true} sectionKey="overall" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'overall'}>
+        <CollapsibleSection title="Overall Assessment" defaultExpanded={true} sectionKey="overall" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'overall'} hasData={sectionHasData('overall')}>
           <Text style={fieldStyles.label}>OVERALL CONDITION</Text>
           <View style={styles.conditionToggle}>
             <TouchableOpacity
@@ -839,7 +946,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
               />
               <Text style={[
                 styles.conditionOptionText,
-                cert.overallCondition === 'satisfactory' && { color: colors.status.success, fontFamily: 'Mulish_700Bold' },
+                cert.overallCondition === 'satisfactory' && { color: colors.status.success, ...typography.captionBold },
               ]}>Satisfactory</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -856,60 +963,59 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
               />
               <Text style={[
                 styles.conditionOptionText,
-                cert.overallCondition === 'unsatisfactory' && { color: colors.status.error, fontFamily: 'Mulish_700Bold' },
+                cert.overallCondition === 'unsatisfactory' && { color: colors.status.error, ...typography.captionBold },
               ]}>Unsatisfactory</Text>
             </TouchableOpacity>
           </View>
           <FieldRow label="Overall Comments" value={cert.overallComments || ''} onChangeText={(v) => updateField('overallComments', v)} multiline />
         </CollapsibleSection>
 
-        {/* Action Buttons */}
-        <View style={styles.actions}>
-          <TouchableOpacity
-            style={styles.saveDraftButton}
-            onPress={handleSaveDraft}
-            disabled={saving}
-            activeOpacity={0.8}
-          >
-            {saving ? (
-              <ActivityIndicator color={colors.text.primary} />
-            ) : (
-              <>
-                <Ionicons name="save-outline" size={18} color={colors.text.primary} />
-                <Text style={styles.saveDraftText}>Save Draft</Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.completeButton}
-            onPress={handleComplete}
-            disabled={saving || exporting}
-            activeOpacity={0.8}
-          >
-            {exporting ? (
-              <ActivityIndicator color={colors.white} />
-            ) : (
-              <>
-                <Ionicons name="checkmark-circle-outline" size={18} color={colors.white} />
-                <Text style={styles.completeButtonText}>Complete & Export</Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.shareButton}
-            onPress={handleSharePdf}
-            disabled={exporting}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="share-outline" size={18} color={colors.text.primary} />
-            <Text style={styles.shareButtonText}>Share PDF</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ height: spacing.xxxl }} />
+        {/* Extra bottom spacing for floating tab bar */}
+        <View style={{ height: 90 }} />
       </ScrollView>
+
+      {/* Floating action pill — right edge */}
+      <View style={styles.fabPill}>
+        <TouchableOpacity
+          style={styles.fabBtn}
+          onPress={handleSaveDraft}
+          disabled={saving}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="save-outline" size={20} color={colors.white} />
+        </TouchableOpacity>
+
+        <View style={styles.fabDivider} />
+
+        <TouchableOpacity
+          style={styles.fabBtn}
+          onPress={handleComplete}
+          disabled={saving || exporting}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="checkmark-circle" size={20} color={colors.white} />
+        </TouchableOpacity>
+
+        <View style={styles.fabDivider} />
+
+        <TouchableOpacity
+          style={styles.fabBtn}
+          onPress={handleSharePdf}
+          disabled={exporting}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="share-outline" size={20} color={colors.white} />
+        </TouchableOpacity>
+      </View>
+
+      <HelpWalkthrough
+        visible={showHelp}
+        onDismiss={() => {
+          AsyncStorage.setItem(EICR_REVIEW_HELP_KEY, 'true');
+          setShowHelp(false);
+        }}
+        slides={REVIEW_HELP_SLIDES}
+      />
     </SafeAreaView>
   );
 }
@@ -918,25 +1024,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.screen,
-  },
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: layout.screenPadding,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.default,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
-  headerTitle: {
-    ...typography.h3,
-    color: colors.text.primary,
   },
   scroll: {
     flex: 1,
@@ -957,13 +1044,19 @@ const styles = StyleSheet.create({
     marginRight: spacing.md,
   },
 
-  // Circuits
-  circuitCard: {
+  // Numbered items (circuits, observations)
+  numberedItem: {
+    flexDirection: 'row',
+    marginBottom: spacing.md,
+  },
+  numberedContent: {
+    flex: 1,
     backgroundColor: colors.bg.input,
     borderRadius: radii.md,
     padding: spacing.lg,
-    marginBottom: spacing.md,
   },
+
+  // Circuits
   circuitHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -987,12 +1080,6 @@ const styles = StyleSheet.create({
   },
 
   // Observations
-  observationCard: {
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-  },
   observationHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1003,10 +1090,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-  },
-  observationNumber: {
-    ...typography.label,
-    color: colors.text.primary,
   },
   codeSelector: {
     flexDirection: 'row',
@@ -1069,52 +1152,25 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
   },
 
-  // Action buttons
-  actions: {
-    gap: spacing.md,
-    marginTop: spacing.lg,
-  },
-  saveDraftButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.border.default,
-    backgroundColor: colors.bg.card,
-  },
-  saveDraftText: {
-    ...typography.button,
-    color: colors.text.primary,
-  },
-  completeButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
+  // Sticky bottom action bar
+  fabPill: {
+    position: 'absolute',
+    right: 14,
+    bottom: 100,
     backgroundColor: colors.primary,
+    borderRadius: 28,
+    paddingVertical: 4,
+    ...shadows.lg,
   },
-  completeButtonText: {
-    ...typography.button,
-    color: colors.white,
-  },
-  shareButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  fabBtn: {
+    width: 52,
+    height: 48,
     justifyContent: 'center',
-    gap: spacing.sm,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.border.default,
-    backgroundColor: colors.bg.card,
+    alignItems: 'center',
   },
-  shareButtonText: {
-    ...typography.button,
-    color: colors.text.primary,
+  fabDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 12,
+    backgroundColor: 'rgba(255,255,255,0.2)',
   },
 });

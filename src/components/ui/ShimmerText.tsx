@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Animated, TextStyle } from 'react-native';
+import { colors } from '../../constants/colors';
 
 interface ShimmerTextProps {
   text: string;
@@ -11,7 +12,7 @@ interface ShimmerTextProps {
 export default function ShimmerText({
   text,
   style,
-  dimColor = '#999999',
+  dimColor = colors.session.textSecondary,
   brightColor = '#FFFFFF',
 }: ShimmerTextProps) {
   const chars = text.split('');

@@ -8,7 +8,7 @@ type DbJob = {
   customer_name: string | null;
   customer_phone: string | null;
   customer_email: string | null;
-  source: 'live' | 'manual';
+  source: 'live' | 'manual' | 'voice';
   quote: Quote;
   equipment: any[];
   conversation: any[];
@@ -56,40 +56,71 @@ export async function loadJobs(electricianId: string): Promise<Job[]> {
   return (data ?? []).map(dbToJob);
 }
 
-export async function saveJob(job: Job, electricianId: string): Promise<void> {
-  const row = {
-    id: job.id,
-    electrician_id: electricianId,
-    customer_name: job.quote.customer_name || null,
-    source: job.source,
-    quote: job.quote,
-    equipment: job.equipment,
-    conversation: job.conversation,
-    payment_status: job.paymentStatus,
-    amount_held: job.amountPaid ?? null,
-    urgency: job.quote.urgency || null,
-    created_at: new Date(job.createdAt).toISOString(),
-    completed_at: job.completedAt ? new Date(job.completedAt).toISOString() : null,
-  };
+export async function saveJob(job: Job, electricianId: string): Promise<boolean> {
+  console.log('[saveJob] Saving job:', job.id, 'for electrician:', electricianId);
 
-  const { error } = await supabase
-    .from('jobs')
-    .upsert(row, { onConflict: 'id' });
+  // Use RPC function (SECURITY DEFINER) to bypass RLS — works for both
+  // authenticated electricians and anonymous guest customers
+  const { error } = await supabase.rpc('create_guest_job', {
+    p_id: job.id,
+    p_electrician_id: electricianId,
+    p_customer_name: job.quote.customer_name || null,
+    p_customer_phone: job.customerPhone ?? null,
+    p_customer_email: job.customerEmail ?? null,
+    p_source: job.source,
+    p_quote: job.quote,
+    p_equipment: job.equipment,
+    p_conversation: job.conversation,
+    p_payment_status: job.paymentStatus,
+    p_amount_held: job.amountPaid ?? null,
+    p_urgency: job.quote.urgency || null,
+    p_created_at: new Date(job.createdAt).toISOString(),
+    p_completed_at: job.completedAt ? new Date(job.completedAt).toISOString() : null,
+  });
 
   if (error) {
-    console.error('Failed to save job:', error.message);
+    console.error('[saveJob] RPC error:', error.code, error.message);
+    return false;
   }
+
+  console.log('[saveJob] Job saved:', job.id);
+  return true;
 }
 
-export async function deleteJob(id: string): Promise<void> {
-  const { error } = await supabase
+export async function deleteJob(id: string, electricianId?: string): Promise<boolean> {
+  let query = supabase
     .from('jobs')
     .delete()
     .eq('id', id);
 
-  if (error) {
-    console.error('Failed to delete job:', error.message);
+  if (electricianId) {
+    query = query.eq('electrician_id', electricianId);
   }
+
+  // Use .select() to get back deleted rows — if RLS blocks it, data is empty but error is null
+  const { data, error } = await query.select('id');
+
+  if (error) {
+    console.error('[deleteJob] Supabase error:', error.message);
+    return false;
+  }
+
+  if (!data || data.length === 0) {
+    console.warn('[deleteJob] No rows deleted — RLS policy may be blocking. Job ID:', id);
+    // Fall back: try without electrician_id filter in case of mismatch
+    if (electricianId) {
+      const retry = await supabase.from('jobs').delete().eq('id', id).select('id');
+      if (retry.data && retry.data.length > 0) {
+        console.log('[deleteJob] Retry without electrician_id succeeded');
+        return true;
+      }
+    }
+    console.error('[deleteJob] Delete failed — check RLS policies on jobs table');
+    return false;
+  }
+
+  console.log('[deleteJob] Successfully deleted job:', id);
+  return true;
 }
 
 export async function updateJobPaymentStatus(
@@ -97,11 +128,16 @@ export async function updateJobPaymentStatus(
   status: string,
   paymentIntentId?: string,
   amountHeld?: number,
+  commissionAmount?: number,
+  commissionRate?: number,
 ): Promise<void> {
   const updates: Record<string, any> = { payment_status: status };
   if (paymentIntentId) updates.payment_intent_id = paymentIntentId;
   if (amountHeld !== undefined) updates.amount_held = amountHeld;
-  if (status === 'captured') updates.completed_at = new Date().toISOString();
+  if (commissionAmount !== undefined) updates.commission_amount = commissionAmount;
+  if (commissionRate !== undefined) updates.commission_rate = commissionRate;
+  // Only set completed_at when the job is marked complete ('released'), not when paid ('captured')
+  if (status === 'released') updates.completed_at = new Date().toISOString();
 
   const { error } = await supabase
     .from('jobs')
@@ -111,4 +147,25 @@ export async function updateJobPaymentStatus(
   if (error) {
     console.error('Failed to update job payment status:', error.message);
   }
+}
+
+/**
+ * Mark a paid job as complete. Sets payment_status to 'released' and
+ * records the completion timestamp. No fund movement — the card was
+ * already charged at deposit time.
+ */
+export async function markJobComplete(jobId: string): Promise<boolean> {
+  const { error } = await supabase
+    .from('jobs')
+    .update({
+      payment_status: 'released',
+      completed_at: new Date().toISOString(),
+    })
+    .eq('id', jobId);
+
+  if (error) {
+    console.error('Failed to mark job complete:', error.message);
+    return false;
+  }
+  return true;
 }

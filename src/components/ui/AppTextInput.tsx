@@ -17,6 +17,7 @@ interface AppTextInputProps extends Omit<RNTextInputProps, 'style'> {
   error?: string;
   containerStyle?: ViewStyle;
   inputStyle?: ViewStyle;
+  dark?: boolean;
 }
 
 export default function AppTextInput({
@@ -25,22 +26,24 @@ export default function AppTextInput({
   containerStyle,
   inputStyle,
   multiline,
+  dark,
   ...props
 }: AppTextInputProps) {
   const [focused, setFocused] = useState(false);
 
   return (
     <View style={containerStyle}>
-      {label && <Text style={styles.label}>{label}</Text>}
+      {label && <Text style={[styles.label, dark && styles.labelDark]}>{label}</Text>}
       <RNTextInput
         style={[
           styles.input,
-          focused && styles.inputFocused,
+          dark && styles.inputDark,
+          focused && (dark ? styles.inputFocusedDark : styles.inputFocused),
           error && styles.inputError,
           multiline && styles.multiline,
           inputStyle,
         ]}
-        placeholderTextColor={colors.text.tertiary}
+        placeholderTextColor={dark ? 'rgba(255,255,255,0.3)' : colors.text.tertiary}
         onFocus={(e) => {
           setFocused(true);
           props.onFocus?.(e);
@@ -68,12 +71,25 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg.input,
     borderRadius: radii.md,
     paddingHorizontal: spacing.lg,
-    fontSize: 16,
-    fontFamily: 'Mulish_400Regular',
+    ...typography.body,
     color: colors.text.primary,
   },
   inputFocused: {
     backgroundColor: colors.border.light,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.accent,
+  },
+  labelDark: {
+    color: 'rgba(255,255,255,0.6)',
+  },
+  inputDark: {
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    color: colors.white,
+  },
+  inputFocusedDark: {
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderBottomWidth: 2,
+    borderBottomColor: colors.accent,
   },
   inputError: {
     borderColor: colors.status.error,

@@ -3,19 +3,22 @@ import {
   View,
   Text,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
+  Alert,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
-  Alert,
+  ScrollView,
+  StatusBar,
+  Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { useAuth } from '../contexts/AuthContext';
+import { AppTextInput, Button } from '../components/ui';
 
 export default function CompleteProfileScreen() {
   const { completeProfile, signOut, user } = useAuth();
@@ -41,128 +44,130 @@ export default function CompleteProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView
-        style={styles.inner}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.header}>
-          <Text style={styles.overline}>SETUP</Text>
-          <Text style={styles.title}>Set up your{'\n'}business</Text>
-          <Text style={styles.subtitle}>
-            Just a couple of details so your AI assistant knows who it's working for.
-          </Text>
-        </View>
-
-        <View style={styles.form}>
-          <Text style={styles.label}>Business Name</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. Smith Electrical Services"
-            placeholderTextColor={colors.text.tertiary}
-            value={businessName}
-            onChangeText={setBusinessName}
-            autoCorrect={false}
-            autoFocus
-          />
-
-          <Text style={styles.label}>Your Name</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. John Smith"
-            placeholderTextColor={colors.text.tertiary}
-            value={contactName}
-            onChangeText={setContactName}
-            autoCorrect={false}
-          />
-
-          <TouchableOpacity
-            style={[styles.button, loading && styles.buttonDisabled]}
-            onPress={handleComplete}
-            disabled={loading}
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" />
+      <SafeAreaView style={styles.safeAreaTop} edges={['top']} />
+      <SafeAreaView style={styles.safeAreaBottom} edges={['bottom']}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
-            {loading ? (
-              <ActivityIndicator color={colors.white} />
-            ) : (
-              <Text style={styles.buttonText}>Get Started</Text>
-            )}
-          </TouchableOpacity>
-        </View>
+            {/* Navy hero */}
+            <View style={styles.hero}>
+              <View style={styles.iconCircle}>
+                <Ionicons name="briefcase" size={32} color={colors.primary} />
+              </View>
+              <Text style={styles.heroTitle}>Set up your business</Text>
+              <Text style={styles.heroSubtitle}>
+                Just a couple of details so your AI assistant knows who it's working for
+              </Text>
+            </View>
 
-        <TouchableOpacity onPress={signOut} style={styles.signOutButton}>
-          <Text style={styles.signOutText}>Sign out</Text>
-        </TouchableOpacity>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+            {/* Form area */}
+            <View style={styles.formArea}>
+              <AppTextInput
+                label="Business Name"
+                placeholder="e.g. Smith Electrical Services"
+                value={businessName}
+                onChangeText={setBusinessName}
+                autoCorrect={false}
+                autoFocus
+              />
+
+              <AppTextInput
+                label="Your Name"
+                placeholder="e.g. John Smith"
+                value={contactName}
+                onChangeText={setContactName}
+                autoCorrect={false}
+                containerStyle={{ marginTop: spacing.lg }}
+              />
+
+              <Button
+                variant="primary"
+                title="Get Started"
+                onPress={handleComplete}
+                loading={loading}
+                style={{ marginTop: spacing.xxl }}
+              />
+
+              <TouchableOpacity onPress={signOut} style={styles.signOutButton}>
+                <Text style={styles.signOutText}>Sign out</Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
+    flex: 1,
+  },
+  safeAreaTop: {
+    backgroundColor: colors.primary,
+  },
+  safeAreaBottom: {
     flex: 1,
     backgroundColor: colors.bg.screen,
   },
-  inner: {
+  flex: {
     flex: 1,
-    paddingHorizontal: layout.screenPadding,
-    justifyContent: 'center',
   },
-  header: {
-    marginBottom: spacing.xxxl,
-  },
-  overline: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    marginBottom: spacing.md,
-  },
-  title: {
-    ...typography.display,
-    color: colors.text.primary,
-    marginBottom: spacing.md,
-  },
-  subtitle: {
-    ...typography.body,
-    color: colors.text.secondary,
-    lineHeight: 24,
-  },
-  form: {
-    marginBottom: spacing.xxxl,
-  },
-  label: {
-    ...typography.labelSm,
-    color: colors.text.secondary,
-    marginBottom: spacing.sm,
-    marginTop: spacing.xl,
-  },
-  input: {
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.lg,
-    height: layout.inputHeight,
-    ...typography.body,
-    color: colors.text.primary,
-  },
-  button: {
+  scrollContent: {
+    flexGrow: 1,
     backgroundColor: colors.primary,
-    height: layout.buttonHeight,
-    borderRadius: radii.md,
+  },
+  hero: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.xxxl + spacing.xl,
+    paddingBottom: spacing.xxxl,
     alignItems: 'center',
+  },
+  iconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accent,
     justifyContent: 'center',
-    marginTop: spacing.xxl,
+    alignItems: 'center',
+    marginBottom: spacing.xl,
   },
-  buttonDisabled: {
-    opacity: 0.3,
-  },
-  buttonText: {
-    ...typography.button,
+  heroTitle: {
+    ...typography.display,
     color: colors.white,
+    textAlign: 'center',
+    marginBottom: spacing.md,
+  },
+  heroSubtitle: {
+    ...typography.body,
+    color: 'rgba(255,255,255,0.7)',
+    textAlign: 'center',
+    lineHeight: 24,
+    paddingHorizontal: spacing.lg,
+  },
+  formArea: {
+    flex: 1,
+    backgroundColor: colors.bg.screen,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.xxxl,
+    paddingBottom: spacing.xl,
   },
   signOutButton: {
     alignItems: 'center',
+    marginTop: spacing.xxxl,
   },
   signOutText: {
     ...typography.bodySm,
     color: colors.text.tertiary,
-    textDecorationLine: 'underline',
+    textDecorationLine: 'none',
   },
 });
