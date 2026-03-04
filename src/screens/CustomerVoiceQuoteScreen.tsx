@@ -59,7 +59,7 @@ export default function CustomerVoiceQuoteScreen({
   navigation: any;
 }) {
   const insets = useSafeAreaInsets();
-  const [screenState, setScreenState] = useState<ScreenState>('onboarding');
+  const [screenState, setScreenState] = useState<ScreenState>('idle');
   const [currentSlide, setCurrentSlide] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   const scrollX = useRef(new Animated.Value(0)).current;

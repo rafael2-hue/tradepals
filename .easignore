@@ -31,6 +31,9 @@ yarn-error.*
 .DS_Store
 *.pem
 
+# Build artifacts
+*.ipa
+
 # Next.js (leftover)
 .next/
 
