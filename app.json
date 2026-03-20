@@ -23,7 +23,7 @@
         "NSSpeechRecognitionUsageDescription": "QuotePilot uses speech recognition to fill EICR form fields by voice.",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "19",
+      "buildNumber": "20",
       "bundleIdentifier": "com.quotepilot.app",
       "usesAppleSignIn": true,
       "associatedDomains": [

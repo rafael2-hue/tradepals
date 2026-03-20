@@ -4,9 +4,7 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  FlatList,
   Alert,
-  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
@@ -14,15 +12,14 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { Quote, Material } from '../types/quote';
+import { Quote } from '../types/quote';
 import { Job, ConversationMessage } from '../types/job';
 import { EquipmentHighlight } from '../types/detection';
 import { saveJob, updateJobPaymentStatus, saveCustomerPushToken } from '../lib/storage';
 import { generateUUID } from '../lib/utils';
 import { useElectricianContext } from '../hooks/useElectricianContext';
 import { sendPushNotification, getDevicePushToken } from '../lib/notifications';
-import { ScreenContainer, ScreenHeader, Button, Divider } from '../components/ui';
-import PartCard from '../components/ui/PartCard';
+import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
   urgent: { bg: colors.statusBg.error, text: colors.status.error },
@@ -189,82 +186,38 @@ export default function QuoteReviewScreen({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollPadded}
       >
-        {/* Navy hero card with total */}
+        {/* Total hero — compact */}
         <View style={styles.totalHero}>
-          <View style={styles.totalHeroMeta}>
-            <View style={[styles.urgencyBadge, { backgroundColor: urgency.bg }]}>
-              <Text style={[styles.urgencyText, { color: urgency.text }]}>
-                {(quote.urgency || 'routine').charAt(0).toUpperCase() + (quote.urgency || 'routine').slice(1)}
-              </Text>
-            </View>
-            <Text style={styles.timestampWhite}>{quote.timestamp}</Text>
-          </View>
-          <Text style={styles.customerNameWhite}>For {quote.customer_name}</Text>
           <Text style={styles.totalLabel}>Estimated Total</Text>
           <Text style={styles.totalRange}>
             {'\u00A3'}{quote.total_estimate_low.toLocaleString()} {'\u2013'} {'\u00A3'}{quote.total_estimate_high.toLocaleString()}
           </Text>
+          <Text style={styles.customerNameWhite}>{quote.customer_name}</Text>
         </View>
 
-        {/* Estimate notice */}
+        {/* Estimate badge */}
         <View style={styles.estimateNotice}>
-          <Ionicons name="information-circle-outline" size={18} color={colors.text.secondary} />
+          <Ionicons name="information-circle-outline" size={16} color={colors.text.secondary} />
           <Text style={styles.estimateNoticeText}>
-            This is an initial estimate. A final quote will be provided after a site visit.
+            Estimate only — final price after site visit.
           </Text>
         </View>
 
-        {/* Assessment card with left amber border */}
-        <View style={styles.assessmentCard}>
-          <Text style={styles.assessmentLabel}>ASSESSMENT</Text>
-          <Text style={styles.assessmentBody}>{quote.job_summary}</Text>
-        </View>
+        {/* What's needed — compact summary */}
+        <Text style={styles.assessmentBody}>{quote.job_summary}</Text>
 
-        {/* Breakdown table with alternating row colors */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>BREAKDOWN</Text>
-          <View style={styles.tableHeader}>
-            <Text style={[styles.tableHeaderText, styles.colDescription]}>Description</Text>
-            <Text style={[styles.tableHeaderText, styles.colHours]}>Hours</Text>
-            <Text style={[styles.tableHeaderText, styles.colCost]}>Cost</Text>
+        {/* Line items — clean list */}
+        {quote.line_items.map((item, i) => (
+          <View key={i} style={styles.lineItemRow}>
+            <Text style={styles.lineItemDesc} numberOfLines={1}>{item.description}</Text>
+            <Text style={styles.lineItemCost}>{'\u00A3'}{item.estimated_cost.toLocaleString()}</Text>
           </View>
-          {quote.line_items.map((item, i) => (
-            <View key={i} style={[styles.tableRow, i % 2 === 1 && styles.tableRowAlt]}>
-              <Text style={[styles.tableCell, styles.colDescription]}>{item.description}</Text>
-              <Text style={[styles.tableCellMono, styles.colHours]}>{item.estimated_hours}h</Text>
-              <Text style={[styles.tableCellMono, styles.colCost]}>{'\u00A3'}{item.estimated_cost.toLocaleString()}</Text>
-            </View>
-          ))}
-        </View>
+        ))}
 
-        {/* Parts Needed — horizontal swipeable cards */}
-        {quote.materials && quote.materials.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>PARTS NEEDED</Text>
-            <FlatList
-              data={quote.materials}
-              keyExtractor={(_, i) => `mat-${i}`}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.materialsScroll}
-              renderItem={({ item }) => <PartCard material={item} preferredSupplier={undefined} />}
-            />
-          </View>
-        )}
-
-        {/* Notes */}
+        {/* Notes — only if short */}
         {quote.notes ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>NOTES</Text>
-            <Text style={styles.sectionBody}>{quote.notes}</Text>
-          </View>
+          <Text style={styles.notesCompact}>{quote.notes}</Text>
         ) : null}
-
-        {/* Disclaimer */}
-        <Text style={styles.disclaimer}>
-          * This is an estimate based on visual assessment via camera. Final
-          pricing may vary following an on-site inspection.
-        </Text>
 
         {/* Test Mode Banner */}
         {testMode && (
@@ -316,47 +269,28 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
 
-  // ─── Navy hero card ──────────────────────────────────────
+  // ─── Total hero — compact ────────────────────────────────
   totalHero: {
     backgroundColor: colors.primary,
     borderRadius: radii.lg,
-    padding: layout.cardPadding,
-    marginBottom: spacing.lg,
+    padding: spacing.xl,
+    marginBottom: spacing.md,
     alignItems: 'center',
     ...shadows.lg,
   },
-  totalHeroMeta: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    width: '100%',
-    marginBottom: spacing.md,
-  },
-  urgencyBadge: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radii.pill,
-  },
-  urgencyText: {
-    ...typography.captionBold,
-  },
-  timestampWhite: {
-    ...typography.caption,
-    color: 'rgba(255,255,255,0.7)',
-  },
-  customerNameWhite: {
-    ...typography.body,
-    color: 'rgba(255,255,255,0.7)',
-    marginBottom: spacing.lg,
-  },
   totalLabel: {
-    ...typography.overline,
-    color: 'rgba(255,255,255,0.7)',
-    marginBottom: spacing.sm,
+    ...typography.caption,
+    color: 'rgba(255,255,255,0.6)',
+    marginBottom: spacing.xs,
   },
   totalRange: {
     ...typography.display,
     color: colors.white,
+    marginBottom: spacing.xs,
+  },
+  customerNameWhite: {
+    ...typography.bodySm,
+    color: 'rgba(255,255,255,0.5)',
   },
 
   // ─── Estimate notice ───────────────────────────────────────
@@ -365,105 +299,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.statusBg.info,
-    borderRadius: radii.md,
-    padding: spacing.lg,
-    marginBottom: spacing.xl,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.lg,
   },
   estimateNoticeText: {
-    ...typography.bodySm,
+    ...typography.caption,
     color: colors.text.secondary,
     flex: 1,
-    lineHeight: 20,
   },
 
-  // ─── Assessment card with amber border ──────────────────
-  assessmentCard: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.md,
-    padding: layout.cardPadding,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.accent,
-    marginBottom: spacing.xl,
-    ...shadows.sm,
-  },
-  assessmentLabel: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    marginBottom: spacing.sm,
-  },
+  // ─── Assessment ──────────────────────────────────────────
   assessmentBody: {
     ...typography.body,
     color: colors.text.primary,
-    lineHeight: 24,
+    lineHeight: 22,
+    marginBottom: spacing.lg,
   },
 
-  // ─── Sections ────────────────────────────────────────────
-  section: {
-    marginBottom: spacing.xl,
+  // ─── Line items — clean rows ──────────────────────────────
+  lineItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.light,
   },
-  sectionLabel: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    marginBottom: spacing.md,
-  },
-  sectionBody: {
+  lineItemDesc: {
     ...typography.body,
     color: colors.text.primary,
-    lineHeight: 24,
+    flex: 1,
+    marginRight: spacing.md,
   },
-
-  // ─── Table with alternating rows ─────────────────────────
-  tableHeader: {
-    flexDirection: 'row',
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border.default,
-  },
-  tableHeaderText: {
-    ...typography.labelSm,
-    color: colors.text.secondary,
-  },
-  tableRow: {
-    flexDirection: 'row',
-    paddingVertical: spacing.lg,
-    alignItems: 'flex-start',
-  },
-  tableRowAlt: {
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.xs,
-  },
-  tableCell: {
-    ...typography.bodySm,
+  lineItemCost: {
+    ...typography.label,
     color: colors.text.primary,
   },
-  tableCellMono: {
-    ...typography.bodySm,
-    color: colors.text.secondary,
-  },
-  colDescription: {
-    flex: 1,
-    paddingRight: spacing.sm,
-  },
-  colHours: {
-    width: 50,
-    textAlign: 'center',
-  },
-  colCost: {
-    width: 70,
-    textAlign: 'right',
-  },
 
-  // ─── Materials carousel ─────────────────────────────────
-  materialsScroll: {
-    gap: spacing.md,
-  },
-
-  // ─── Disclaimer ──────────────────────────────────────────
-  disclaimer: {
+  // ─── Notes compact ────────────────────────────────────────
+  notesCompact: {
     ...typography.caption,
-    color: colors.text.tertiary,
-    textAlign: 'center',
-    marginBottom: spacing.xxl,
+    color: colors.text.secondary,
+    fontStyle: 'italic',
+    marginTop: spacing.lg,
     lineHeight: 20,
   },
 

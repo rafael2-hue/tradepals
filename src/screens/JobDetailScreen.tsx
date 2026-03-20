@@ -157,10 +157,10 @@ export default function JobDetailScreen({
     navigation.navigate('Reminder', { job });
   };
 
-  // Button logic
+  // Button logic — show Create Official Quote for any estimate-only job
   const showAcceptButton = job.paymentStatus === 'requested';
-  const showCreateOfficialButton = !hasOfficialQuote && (job.paymentStatus === 'accepted' || job.paymentStatus === 'requested');
-  const showInvoiceButton = hasOfficialQuote && job.invoiceStatus === 'none' && (job.paymentStatus === 'accepted' || job.paymentStatus === 'requested');
+  const showCreateOfficialButton = !hasOfficialQuote && !['paid', 'released', 'refunded'].includes(job.paymentStatus);
+  const showInvoiceButton = hasOfficialQuote && job.invoiceStatus === 'none';
   const showRemindButton = job.paymentStatus === 'invoiced';
 
   const renderQuoteSection = (quote: Quote, label: string, isOfficial: boolean) => (
@@ -175,29 +175,13 @@ export default function JobDetailScreen({
         )}
       </View>
 
-      {/* AI Description */}
-      {quote.ai_description && (
-        <View style={styles.aiDescCard}>
-          <Text style={styles.aiDescLabel}>AI INTERPRETATION</Text>
-          <Text style={styles.aiDescText}>{quote.ai_description}</Text>
-        </View>
-      )}
+      <Text style={styles.jobSummaryCompact}>{quote.job_summary}</Text>
 
-      <Text style={styles.jobSummary}>{quote.job_summary}</Text>
-
-      {/* Breakdown table */}
-      <View style={styles.tableHeader}>
-        <Text style={[styles.tableHeaderText, styles.colDescription]}>Description</Text>
-        <Text style={[styles.tableHeaderText, styles.colHours]}>Hours</Text>
-        <Text style={[styles.tableHeaderText, styles.colCost]}>Cost</Text>
-      </View>
+      {/* Clean line items */}
       {quote.line_items.map((item, i) => (
-        <View key={i} style={[styles.tableRow, i % 2 === 1 && styles.tableRowAlt]}>
-          <Text style={[styles.tableCell, styles.colDescription]}>{item.description}</Text>
-          <Text style={[styles.tableCell, styles.colHours]}>{item.estimated_hours}h</Text>
-          <Text style={[styles.tableCell, styles.colCost]}>
-            {'\u00A3'}{item.estimated_cost.toLocaleString()}
-          </Text>
+        <View key={i} style={styles.lineItemRow}>
+          <Text style={styles.lineItemDesc} numberOfLines={1}>{item.description}</Text>
+          <Text style={styles.lineItemCost}>{'\u00A3'}{item.estimated_cost.toLocaleString()}</Text>
         </View>
       ))}
 
@@ -703,11 +687,31 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
     marginBottom: spacing.lg,
   },
-  jobSummary: {
+  jobSummaryCompact: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
+    lineHeight: 20,
+    marginBottom: spacing.md,
+  },
+  lineItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.light,
+  },
+  lineItemDesc: {
     ...typography.body,
     color: colors.text.primary,
-    lineHeight: 24,
-    marginBottom: spacing.xl,
+    flex: 1,
+    marginRight: spacing.md,
+    fontSize: 15,
+  },
+  lineItemCost: {
+    ...typography.label,
+    color: colors.text.primary,
+    fontSize: 15,
   },
 
   // Status pill
@@ -721,35 +725,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 
-  // Table
-  tableHeader: {
-    flexDirection: 'row',
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border.default,
-  },
-  tableHeaderText: {
-    ...typography.overline,
-    fontSize: 11,
-    color: colors.text.tertiary,
-  },
-  tableRow: {
-    flexDirection: 'row',
-    paddingVertical: spacing.md,
-  },
-  tableRowAlt: {
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.md,
-  },
-  tableCell: {
-    ...typography.body,
-    fontSize: 15,
-    color: colors.text.primary,
-  },
-  colDescription: { flex: 1, paddingRight: spacing.sm },
-  colHours: { width: 50, textAlign: 'center' },
-  colCost: { width: 70, textAlign: 'right' },
   notesText: {
     ...typography.bodySm,
     color: colors.text.secondary,

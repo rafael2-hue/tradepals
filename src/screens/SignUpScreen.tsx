@@ -166,6 +166,17 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
     <View style={styles.root}>
       <StatusBar barStyle="light-content" />
 
+      {/* Back button */}
+      {onBack && (
+        <TouchableOpacity
+          onPress={onBack}
+          style={[styles.backButton, { top: insets.top + spacing.sm }]}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="chevron-back" size={22} color="rgba(255,255,255,0.8)" />
+        </TouchableOpacity>
+      )}
+
       {/* Hero image with real gradient */}
       <View style={styles.imageContainer}>
         <Image
@@ -251,6 +262,17 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: DARK_BG,
+  },
+  backButton: {
+    position: 'absolute',
+    left: spacing.lg,
+    zIndex: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   flex: {
     flex: 1,

@@ -147,7 +147,7 @@ export default function CustomerInboxScreen({ navigation }: { navigation: any })
 
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      <ScreenHeader title="My Quotes" />
+      <ScreenHeader title="My Quotes" onBack={() => navigation.goBack()} />
 
       {jobs.length === 0 ? (
         <View style={styles.emptyContainer}>
@@ -156,7 +156,9 @@ export default function CustomerInboxScreen({ navigation }: { navigation: any })
           </View>
           <Text style={styles.emptyTitle}>No quotes yet</Text>
           <Text style={styles.emptyMessage}>
-            When you request a quote from an electrician, it will appear here.
+            {!pushToken
+              ? 'Enable notifications so we can link your quotes to this device.'
+              : 'When you request a quote from an electrician, it will appear here.'}
           </Text>
         </View>
       ) : (
