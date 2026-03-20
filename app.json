@@ -94,8 +94,7 @@
       "expo-font",
       "expo-apple-authentication",
       "expo-web-browser",
-      "expo-speech-recognition",
-      "@sentry/react-native"
+      "expo-speech-recognition"
     ],
     "extra": {
       "eas": {

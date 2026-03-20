@@ -1,27 +1,9 @@
-import * as Sentry from '@sentry/react-native';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
-
-let sentryInitialized = false;
-try {
-  const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN ?? '';
-  if (dsn && !__DEV__) {
-    Sentry.init({
-      dsn,
-      tracesSampleRate: 0.2,
-      enableAutoSessionTracking: true,
-      enableNativeFramesTracking: false,
-      enabled: true,
-    });
-    sentryInitialized = true;
-  }
-} catch (e) {
-  console.warn('[Sentry] Init failed:', e);
-}
 // Try to import expo-linking (may fail if Expo Go version doesn't match SDK)
 let Linking: any = { createURL: (path: string) => path, addEventListener: () => ({ remove: () => {} }), getInitialURL: async () => null };
 try {
@@ -392,7 +374,7 @@ function App() {
   );
 }
 
-export default sentryInitialized ? Sentry.wrap(App) : App;
+export default App;
 
 const styles = StyleSheet.create({
   loading: {
