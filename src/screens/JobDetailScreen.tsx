@@ -6,6 +6,9 @@ import {
   TouchableOpacity,
   Alert,
   ScrollView,
+  FlatList,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
@@ -14,8 +17,13 @@ import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { ScreenContainer, Button, Divider } from '../components/ui';
-import { Job } from '../types/job';
+import PartCard from '../components/ui/PartCard';
+import { Job, QuoteStage } from '../types/job';
+import { Quote } from '../types/quote';
 import { useAuth } from '../contexts/AuthContext';
+import { updateJobPaymentStatus } from '../lib/storage';
+import { sendInvoice } from '../lib/stripe';
+import { sendPushNotification } from '../lib/notifications';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
   urgent: { bg: colors.statusBg.error, text: colors.status.error },
@@ -35,6 +43,18 @@ const roleLabels: Record<string, { label: string; color: string }> = {
   system: { label: 'System', color: colors.text.tertiary },
 };
 
+const statusLabel: Record<string, { label: string; color: string; bg: string }> = {
+  unpaid: { label: 'Estimate Sent', color: colors.text.tertiary, bg: colors.bg.input },
+  requested: { label: 'Requested', color: colors.status.info, bg: colors.statusBg.info },
+  accepted: { label: 'Accepted', color: colors.status.success, bg: colors.statusBg.success },
+  invoiced: { label: 'Invoice Sent', color: colors.status.warning, bg: colors.statusBg.warning },
+  paid: { label: 'Paid', color: colors.status.success, bg: colors.statusBg.success },
+  held: { label: 'Deposit Held', color: colors.status.info, bg: colors.statusBg.info },
+  captured: { label: 'Deposit Paid', color: colors.status.success, bg: colors.statusBg.success },
+  released: { label: 'Completed', color: colors.status.success, bg: colors.statusBg.success },
+  refunded: { label: 'Refunded', color: colors.status.error, bg: colors.statusBg.error },
+};
+
 export default function JobDetailScreen({
   route,
   navigation,
@@ -42,10 +62,15 @@ export default function JobDetailScreen({
   route: any;
   navigation: any;
 }) {
-  const { user } = useAuth();
+  const { user, aiTraining } = useAuth();
   const passedJob: Job | undefined = route.params?.job;
   const [job, setJob] = useState<Job | null>(passedJob ?? null);
   const [conversationOpen, setConversationOpen] = useState(false);
+  const [invoiceModalVisible, setInvoiceModalVisible] = useState(false);
+  const [invoiceAmount, setInvoiceAmount] = useState('');
+  const [invoiceSending, setInvoiceSending] = useState(false);
+
+  const preferredSupplier = aiTraining?.preferred_supplier ?? undefined;
 
   if (!job) {
     return (
@@ -65,26 +90,63 @@ export default function JobDetailScreen({
   }
 
   const urgency = urgencyColors[job.quote.urgency ?? 'routine'] || urgencyColors.routine;
-  const isPaid = job.paymentStatus === 'captured';
-  const isComplete = job.paymentStatus === 'released';
-
-  const statusLabel: Record<string, { label: string; color: string; bg: string }> = {
-    unpaid: { label: 'Unpaid', color: colors.status.warning, bg: colors.statusBg.warning },
-    held: { label: 'Deposit Held', color: colors.status.info, bg: colors.statusBg.info },
-    captured: { label: 'Deposit Paid', color: colors.status.success, bg: colors.statusBg.success },
-    released: { label: 'Completed', color: colors.status.success, bg: colors.statusBg.success },
-    refunded: { label: 'Refunded', color: colors.status.error, bg: colors.statusBg.error },
-  };
   const ps = statusLabel[job.paymentStatus] || statusLabel.unpaid;
+  const hasOfficialQuote = !!job.officialQuote;
+  const activeQuote: Quote = job.officialQuote ?? job.quote;
 
-  const formatDate = (ts: number) => {
-    return new Date(ts).toLocaleDateString('en-GB', {
+  const formatDate = (ts: number) =>
+    new Date(ts).toLocaleDateString('en-GB', {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
     });
+
+  const handleAcceptJob = async () => {
+    await updateJobPaymentStatus(job.id, 'accepted');
+    setJob({ ...job, paymentStatus: 'accepted' });
+  };
+
+  const handleCreateOfficialQuote = () => {
+    navigation.navigate('OfficialQuote', { job });
+  };
+
+  const handleSendInvoice = async () => {
+    if (!invoiceAmount || !user?.id) return;
+    const amount = parseFloat(invoiceAmount);
+    if (isNaN(amount) || amount <= 0) {
+      Alert.alert('Invalid Amount', 'Please enter a valid invoice amount.');
+      return;
+    }
+    setInvoiceSending(true);
+    try {
+      const result = await sendInvoice(
+        job.id,
+        user.id,
+        amount,
+        job.quote.customer_name,
+        job.customerEmail,
+        job.customerPhone,
+        (job.officialQuote ?? job.quote).job_summary,
+      );
+      setJob({
+        ...job,
+        paymentStatus: 'invoiced',
+        invoiceAmount: amount,
+        invoiceStatus: 'sent',
+        commissionRate: result.commissionRate,
+        commissionAmount: result.commissionAmount,
+      });
+      setInvoiceModalVisible(false);
+      Alert.alert(
+        'Invoice Sent',
+        `Invoice for \u00A3${amount.toLocaleString()} sent.\nPayment link created for the customer.`,
+      );
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to send invoice. Please try again.');
+    }
+    setInvoiceSending(false);
   };
 
   const handleRemindCustomer = () => {
@@ -95,7 +157,55 @@ export default function JobDetailScreen({
     navigation.navigate('Reminder', { job });
   };
 
-  const showRemindButton = job.paymentStatus === 'unpaid' || job.paymentStatus === 'held' || job.paymentStatus === 'captured';
+  // Button logic
+  const showAcceptButton = job.paymentStatus === 'requested';
+  const showCreateOfficialButton = !hasOfficialQuote && (job.paymentStatus === 'accepted' || job.paymentStatus === 'requested');
+  const showInvoiceButton = hasOfficialQuote && job.invoiceStatus === 'none' && (job.paymentStatus === 'accepted' || job.paymentStatus === 'requested');
+  const showRemindButton = job.paymentStatus === 'invoiced';
+
+  const renderQuoteSection = (quote: Quote, label: string, isOfficial: boolean) => (
+    <View style={styles.section}>
+      <View style={styles.quoteLabelRow}>
+        <Text style={styles.sectionTitle}>{label}</Text>
+        {isOfficial && (
+          <View style={styles.officialBadge}>
+            <Ionicons name="checkmark-circle" size={12} color={colors.status.success} />
+            <Text style={styles.officialBadgeText}>Official</Text>
+          </View>
+        )}
+      </View>
+
+      {/* AI Description */}
+      {quote.ai_description && (
+        <View style={styles.aiDescCard}>
+          <Text style={styles.aiDescLabel}>AI INTERPRETATION</Text>
+          <Text style={styles.aiDescText}>{quote.ai_description}</Text>
+        </View>
+      )}
+
+      <Text style={styles.jobSummary}>{quote.job_summary}</Text>
+
+      {/* Breakdown table */}
+      <View style={styles.tableHeader}>
+        <Text style={[styles.tableHeaderText, styles.colDescription]}>Description</Text>
+        <Text style={[styles.tableHeaderText, styles.colHours]}>Hours</Text>
+        <Text style={[styles.tableHeaderText, styles.colCost]}>Cost</Text>
+      </View>
+      {quote.line_items.map((item, i) => (
+        <View key={i} style={[styles.tableRow, i % 2 === 1 && styles.tableRowAlt]}>
+          <Text style={[styles.tableCell, styles.colDescription]}>{item.description}</Text>
+          <Text style={[styles.tableCell, styles.colHours]}>{item.estimated_hours}h</Text>
+          <Text style={[styles.tableCell, styles.colCost]}>
+            {'\u00A3'}{item.estimated_cost.toLocaleString()}
+          </Text>
+        </View>
+      ))}
+
+      {quote.notes ? (
+        <Text style={styles.notesText}>{quote.notes}</Text>
+      ) : null}
+    </View>
+  );
 
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
@@ -118,7 +228,7 @@ export default function JobDetailScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Payment section — moved to TOP (most important) */}
+        {/* Payment Status Card */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Payment</Text>
           <View style={styles.paymentCard}>
@@ -128,15 +238,21 @@ export default function JobDetailScreen({
                 <Text style={[styles.statusPillText, { color: ps.color }]}>{ps.label}</Text>
               </View>
             </View>
-            {job.amountPaid != null && (
+            <View style={styles.paymentRow}>
+              <Text style={styles.paymentLabel}>Quote Stage</Text>
+              <Text style={styles.paymentValue}>
+                {hasOfficialQuote ? 'Official Quote' : 'Estimate Only'}
+              </Text>
+            </View>
+            {job.invoiceAmount != null && (
               <View style={styles.paymentRow}>
-                <Text style={styles.paymentLabel}>Deposit</Text>
+                <Text style={styles.paymentLabel}>Invoice Amount</Text>
                 <Text style={styles.paymentValue}>
-                  {'\u00A3'}{job.amountPaid.toLocaleString()}
+                  {'\u00A3'}{job.invoiceAmount.toLocaleString()}
                 </Text>
               </View>
             )}
-            {(isPaid || isComplete) && job.commissionAmount != null && (
+            {job.invoiceStatus === 'paid' && job.commissionAmount != null && (
               <>
                 <View style={styles.paymentRow}>
                   <Text style={styles.paymentLabel}>
@@ -150,7 +266,7 @@ export default function JobDetailScreen({
                 <View style={styles.paymentRow}>
                   <Text style={styles.payoutLabel}>Your Payout</Text>
                   <Text style={styles.payoutValue}>
-                    {'\u00A3'}{((job.amountPaid ?? 0) - job.commissionAmount).toLocaleString()}
+                    {'\u00A3'}{((job.invoiceAmount ?? 0) - job.commissionAmount).toLocaleString()}
                   </Text>
                 </View>
               </>
@@ -183,38 +299,68 @@ export default function JobDetailScreen({
           </View>
         </View>
 
-        {/* Total as inline navy pill */}
+        {/* Total pill — shows official or estimate */}
         <View style={styles.totalPill}>
-          <Text style={styles.totalPillLabel}>Estimate</Text>
+          <Text style={styles.totalPillLabel}>
+            {hasOfficialQuote ? 'Official Total' : 'Estimate'}
+          </Text>
           <Text style={styles.totalPillRange}>
-            {'\u00A3'}{job.quote.total_estimate_low.toLocaleString()} {'\u2013'} {'\u00A3'}{job.quote.total_estimate_high.toLocaleString()}
+            {hasOfficialQuote
+              ? `\u00A3${activeQuote.total_estimate_high.toLocaleString()}`
+              : `\u00A3${job.quote.total_estimate_low.toLocaleString()} \u2013 \u00A3${job.quote.total_estimate_high.toLocaleString()}`}
           </Text>
         </View>
 
-        {/* Quote Breakdown */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quote Breakdown</Text>
-          <Text style={styles.jobSummary}>{job.quote.job_summary}</Text>
-
-          <View style={styles.tableHeader}>
-            <Text style={[styles.tableHeaderText, styles.colDescription]}>Description</Text>
-            <Text style={[styles.tableHeaderText, styles.colHours]}>Hours</Text>
-            <Text style={[styles.tableHeaderText, styles.colCost]}>Cost</Text>
-          </View>
-          {job.quote.line_items.map((item, i) => (
-            <View key={i} style={[styles.tableRow, i % 2 === 1 && styles.tableRowAlt]}>
-              <Text style={[styles.tableCell, styles.colDescription]}>{item.description}</Text>
-              <Text style={[styles.tableCell, styles.colHours]}>{item.estimated_hours}h</Text>
-              <Text style={[styles.tableCell, styles.colCost]}>
-                {'\u00A3'}{item.estimated_cost.toLocaleString()}
+        {/* Create Official Quote CTA */}
+        {showCreateOfficialButton && (
+          <TouchableOpacity
+            style={styles.createOfficialCta}
+            onPress={handleCreateOfficialQuote}
+            activeOpacity={0.7}
+          >
+            <View style={styles.ctaIconCircle}>
+              <Ionicons name="create-outline" size={24} color={colors.accent} />
+            </View>
+            <View style={styles.ctaTextBlock}>
+              <Text style={styles.ctaTitle}>Create Official Quote</Text>
+              <Text style={styles.ctaDesc}>
+                You've visited the site. Finalise the quote with accurate pricing, tasks, and parts.
               </Text>
             </View>
-          ))}
+            <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
+          </TouchableOpacity>
+        )}
 
-          {job.quote.notes ? (
-            <Text style={styles.notesText}>{job.quote.notes}</Text>
-          ) : null}
-        </View>
+        {/* Official Quote (if exists) — shown first */}
+        {hasOfficialQuote && renderQuoteSection(job.officialQuote!, 'Official Quote', true)}
+
+        {/* Original Estimate — always shown */}
+        {renderQuoteSection(job.quote, hasOfficialQuote ? 'Original Estimate' : 'Quote Breakdown', false)}
+
+        {/* Parts / Materials from active quote */}
+        {activeQuote.materials && activeQuote.materials.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Parts Needed</Text>
+            <FlatList
+              data={activeQuote.materials}
+              keyExtractor={(_, i) => `mat-${i}`}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: spacing.md }}
+              renderItem={({ item }) => (
+                <PartCard
+                  material={item}
+                  preferredSupplier={preferredSupplier}
+                  allocationLabel={
+                    job.partsAllocation?.[item.name] === 'electrician'
+                      ? 'You absorb'
+                      : 'Customer pays'
+                  }
+                />
+              )}
+            />
+          </View>
+        )}
 
         {/* Equipment Identified */}
         {job.equipment.length > 0 && (
@@ -246,7 +392,7 @@ export default function JobDetailScreen({
           </View>
         )}
 
-        {/* Conversation — collapsible, default collapsed */}
+        {/* Conversation — collapsible */}
         {job.conversation.length > 0 && (
           <View style={styles.section}>
             <TouchableOpacity
@@ -279,20 +425,90 @@ export default function JobDetailScreen({
           </View>
         )}
 
-        <View style={{ height: showRemindButton ? 200 : 100 }} />
+        <View style={{ height: 200 }} />
       </ScrollView>
 
-      {/* Floating action card (above tab pill) */}
+      {/* Floating action buttons */}
+      {showAcceptButton && (
+        <View style={styles.floatingCard}>
+          <Button
+            title="Accept Job"
+            size="sm"
+            onPress={handleAcceptJob}
+            iconLeft={<Ionicons name="checkmark-circle-outline" size={14} color={colors.white} />}
+          />
+        </View>
+      )}
+      {showInvoiceButton && (
+        <View style={styles.floatingCard}>
+          <Button
+            title="Send Invoice + Payment Link"
+            size="sm"
+            onPress={() => {
+              const defaultAmount = job.officialQuote?.total_estimate_high ?? job.quote.total_estimate_high;
+              setInvoiceAmount(defaultAmount ? defaultAmount.toString() : '');
+              setInvoiceModalVisible(true);
+            }}
+            iconLeft={<Ionicons name="receipt-outline" size={14} color={colors.white} />}
+          />
+        </View>
+      )}
       {showRemindButton && (
         <View style={styles.floatingCard}>
           <Button
-            title="Remind"
+            title="Remind Customer"
             size="sm"
             onPress={handleRemindCustomer}
             iconLeft={<Ionicons name="notifications-outline" size={14} color={colors.white} />}
           />
         </View>
       )}
+
+      {/* Invoice Modal */}
+      <Modal
+        visible={invoiceModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setInvoiceModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Send Invoice</Text>
+            <Text style={styles.modalSubtitle}>
+              {job.quote.customer_name} — {(job.officialQuote ?? job.quote).job_summary.slice(0, 60)}
+            </Text>
+            <Text style={styles.modalHint}>
+              Customer will receive the invoice + payment link via email & SMS.
+            </Text>
+            <View style={styles.modalInputRow}>
+              <Text style={styles.modalCurrency}>{'\u00A3'}</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={invoiceAmount}
+                onChangeText={setInvoiceAmount}
+                keyboardType="decimal-pad"
+                placeholder="Amount"
+                placeholderTextColor={colors.text.tertiary}
+                autoFocus
+              />
+            </View>
+            <View style={styles.modalActions}>
+              <Button
+                variant="outline"
+                title="Cancel"
+                onPress={() => setInvoiceModalVisible(false)}
+                size="sm"
+              />
+              <Button
+                title={invoiceSending ? 'Sending...' : 'Send Invoice'}
+                onPress={handleSendInvoice}
+                loading={invoiceSending}
+                size="sm"
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScreenContainer>
   );
 }
@@ -355,9 +571,7 @@ const styles = StyleSheet.create({
   },
 
   // Scroll
-  scrollFlex: {
-    flex: 1,
-  },
+  scrollFlex: { flex: 1 },
   scrollContent: {
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.xl,
@@ -384,7 +598,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 
-  // Total navy pill
+  // Total pill
   totalPill: {
     backgroundColor: colors.primary,
     borderRadius: radii.md,
@@ -405,10 +619,85 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
 
-  // Sections
-  section: {
+  // Create Official Quote CTA
+  createOfficialCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.statusBg.warning,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
     marginBottom: spacing.xl,
+    borderWidth: 1.5,
+    borderColor: colors.accent,
   },
+  ctaIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bg.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+  },
+  ctaTextBlock: { flex: 1 },
+  ctaTitle: {
+    ...typography.label,
+    color: colors.text.primary,
+    marginBottom: 2,
+  },
+  ctaDesc: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    lineHeight: 18,
+  },
+
+  // Quote label row
+  quoteLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  officialBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: colors.statusBg.success,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radii.pill,
+  },
+  officialBadgeText: {
+    ...typography.captionBold,
+    color: colors.status.success,
+    fontSize: 10,
+  },
+
+  // AI description
+  aiDescCard: {
+    backgroundColor: colors.bg.card,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.accent,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+    ...shadows.sm,
+  },
+  aiDescLabel: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginBottom: spacing.xs,
+    fontSize: 10,
+  },
+  aiDescText: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
+    lineHeight: 20,
+    fontStyle: 'italic',
+  },
+
+  // Sections
+  section: { marginBottom: spacing.xl },
   sectionTitle: {
     ...typography.overline,
     color: colors.text.tertiary,
@@ -458,18 +747,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.text.primary,
   },
-  colDescription: {
-    flex: 1,
-    paddingRight: spacing.sm,
-  },
-  colHours: {
-    width: 50,
-    textAlign: 'center',
-  },
-  colCost: {
-    width: 70,
-    textAlign: 'right',
-  },
+  colDescription: { flex: 1, paddingRight: spacing.sm },
+  colHours: { width: 50, textAlign: 'center' },
+  colCost: { width: 70, textAlign: 'right' },
   notesText: {
     ...typography.bodySm,
     color: colors.text.secondary,
@@ -488,10 +768,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     marginBottom: spacing.sm,
   },
-  equipmentInfo: {
-    flex: 1,
-    marginRight: spacing.md,
-  },
+  equipmentInfo: { flex: 1, marginRight: spacing.md },
   equipmentName: {
     ...typography.label,
     fontSize: 15,
@@ -558,9 +835,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     ...shadows.sm,
   },
-  messageRow: {
-    gap: spacing.xs,
-  },
+  messageRow: { gap: spacing.xs },
   roleLabel: {
     ...typography.labelSm,
     fontSize: 12,
@@ -572,11 +847,65 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
 
-  // Floating card (above tab pill)
+  // Floating card
   floatingCard: {
     position: 'absolute',
     bottom: 108,
     left: 44,
     right: 44,
+  },
+
+  // Invoice Modal
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  modalContent: {
+    backgroundColor: colors.bg.card,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    padding: layout.cardPadding + spacing.md,
+    paddingBottom: spacing.xxxl,
+  },
+  modalTitle: {
+    ...typography.h2,
+    color: colors.text.primary,
+    marginBottom: spacing.sm,
+  },
+  modalSubtitle: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
+    marginBottom: spacing.sm,
+  },
+  modalHint: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginBottom: spacing.xl,
+    lineHeight: 18,
+  },
+  modalInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.xl,
+    height: 56,
+  },
+  modalCurrency: {
+    ...typography.h2,
+    color: colors.text.secondary,
+    marginRight: spacing.sm,
+  },
+  modalInput: {
+    ...typography.h2,
+    color: colors.text.primary,
+    flex: 1,
+    paddingVertical: 0,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: spacing.md,
   },
 });

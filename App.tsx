@@ -86,6 +86,9 @@ import EICRCameraScanScreen from './src/screens/EICRCameraScanScreen';
 import EICRFieldFillScreen from './src/screens/EICRFieldFillScreen';
 import EICRVoiceCaptureScreen from './src/screens/EICRVoiceCaptureScreen';
 import CustomerVoiceQuoteScreen from './src/screens/CustomerVoiceQuoteScreen';
+import OfficialQuoteScreen from './src/screens/OfficialQuoteScreen';
+import CustomerInvoiceScreen from './src/screens/CustomerInvoiceScreen';
+import CustomerInboxScreen from './src/screens/CustomerInboxScreen';
 import { colors } from './src/constants/colors';
 import { extractSlugFromUrl } from './src/lib/deep-link';
 import ErrorBoundary from './src/components/ErrorBoundary';
@@ -136,6 +139,7 @@ function JobsStackNavigator() {
     <JobsStack.Navigator screenOptions={{ headerShown: false }}>
       <JobsStack.Screen name="JobsList" component={JobsListScreen} />
       <JobsStack.Screen name="JobDetail" component={JobDetailScreen} />
+      <JobsStack.Screen name="OfficialQuote" component={OfficialQuoteScreen} />
       <JobsStack.Screen name="Reminder" component={ReminderScreen} />
     </JobsStack.Navigator>
   );
@@ -207,7 +211,7 @@ function ElectricianTabs() {
       screenOptions={{ headerShown: false }}
     >
       <Tab.Screen name="Quote" component={QuoteStackNavigator} />
-      <Tab.Screen name="EICR" component={EICRStackNavigator} />
+      <Tab.Screen name="Certs" component={EICRStackNavigator} />
       <Tab.Screen name="Jobs" component={JobsStackNavigator} />
       <Tab.Screen name="Settings" component={SettingsStackNavigator} />
     </Tab.Navigator>
@@ -238,6 +242,28 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
     }
     setNeedsWalkthrough(false);
   }, [user?.id]);
+
+  // Handle push notification taps — navigate to the right screen
+  useEffect(() => {
+    if (!Notifications) return;
+
+    const sub = Notifications.addNotificationResponseReceivedListener((response: any) => {
+      const data = response?.notification?.request?.content?.data;
+      if (!data || !navigationRef.current) return;
+
+      if (data.screen === 'CustomerInvoice' && data.jobId) {
+        navigationRef.current.navigate('CustomerInvoice', { jobId: data.jobId });
+      } else if (data.jobId && session) {
+        // Electrician tapped a notification — go to job detail
+        navigationRef.current.navigate('Jobs', {
+          screen: 'JobDetail',
+          params: { job: { id: data.jobId } },
+        });
+      }
+    });
+
+    return () => sub.remove();
+  }, [session]);
 
   // Handle deep links: quotepilot.com/<slug> or quotepilot://<slug>
   useEffect(() => {
@@ -277,6 +303,7 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   return (
     <RootStack.Navigator screenOptions={{ headerShown: false }} initialRouteName="CustomerWelcome">
       <RootStack.Screen name="CustomerWelcome" component={CustomerWelcomeScreen} />
+      <RootStack.Screen name="CustomerInbox" component={CustomerInboxScreen} />
       <RootStack.Screen name="CustomerQuoteChoice" component={CustomerQuoteChoiceScreen} />
       <RootStack.Screen
         name="LiveSession"
@@ -290,6 +317,7 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
       />
       <RootStack.Screen name="ManualQuote" component={ManualQuoteScreen} />
       <RootStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
+      <RootStack.Screen name="CustomerInvoice" component={CustomerInvoiceScreen} />
       <RootStack.Screen name="Feedback" component={FeedbackScreen} />
       <RootStack.Screen name="ElectricianAuth" component={ElectricianAuthScreen} />
     </RootStack.Navigator>

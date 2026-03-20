@@ -67,6 +67,11 @@ export const generateQuoteDeclaration: FunctionDeclaration = {
         description:
           "Urgency level: 'routine', 'soon', or 'urgent' based on safety assessment",
       },
+      materials: {
+        type: Type.STRING,
+        description:
+          'JSON array of key materials/parts needed for the job. Each item: {"name":"Consumer unit 18-way","quantity":1,"estimated_cost":120}. ALWAYS include significant materials that the electrician would need to purchase (consumer units, sockets, cable, switches, EV chargers, light fittings, etc.). Do NOT include minor consumables (screws, tape, connectors). If no significant materials are needed, return an empty array [].',
+      },
     },
     required: [
       'job_summary',
@@ -75,6 +80,7 @@ export const generateQuoteDeclaration: FunctionDeclaration = {
       'total_estimate_high',
       'notes',
       'urgency',
+      'materials',
     ],
   },
 };
@@ -119,7 +125,6 @@ export type ElectricianTraining = {
   businessName: string;
   contactName: string;
   hourlyRate: number | null;
-  calloutFee: number | null;
   services: Array<{
     name: string;
     price_low: number;
@@ -127,6 +132,7 @@ export type ElectricianTraining = {
     duration_hours: number;
   }>;
   customInstructions: string | null;
+  pricingAdjustment: number | null;
 };
 
 // ══════════════════════════════════════════════════════════════════════
@@ -136,89 +142,88 @@ export type ElectricianTraining = {
 const DEFAULT_PRICING = `PRICING GUIDELINES (GBP — use these as reference ranges):
 
 Consumer Units / Fuse Boards:
-- Consumer unit replacement (like-for-like, no additional circuits): £700–£1,200
-- Consumer unit upgrade (adding RCD protection, SPD, AFDD): £900–£1,500
-- Consumer unit replacement with additional circuits: £1,200–£2,000
-- Sub-distribution board installation: £500–£900
-- Individual MCB replacement: £60–£120
-- RCD replacement: £80–£150
-- Surge Protection Device (SPD) installation: £150–£300
+- Consumer unit replacement (like-for-like, no additional circuits): £600–£1,050
+- Consumer unit upgrade (adding RCD protection, SPD, AFDD): £790–£1,320
+- Consumer unit replacement with additional circuits: £1,050–£1,750
+- Sub-distribution board installation: £440–£790
+- Individual MCB replacement: £50–£105
+- RCD replacement: £70–£130
+- Surge Protection Device (SPD) installation: £130–£265
 
 Rewiring:
-- Full rewire (1-bed flat): £2,500–£4,000
-- Full rewire (2-bed house): £3,000–£4,500
-- Full rewire (3-bed house): £3,500–£5,500
-- Full rewire (4-bed house): £5,000–£8,000
-- Partial rewire (single room): £500–£1,200
-- Partial rewire (kitchen or bathroom): £800–£1,500
+- Full rewire (1-bed flat): £2,200–£3,500
+- Full rewire (2-bed house): £2,650–£3,950
+- Full rewire (3-bed house): £3,100–£4,800
+- Full rewire (4-bed house): £4,400–£7,000
+- Partial rewire (single room): £440–£1,050
+- Partial rewire (kitchen or bathroom): £700–£1,320
 
 Sockets:
-- Single socket installation (new point, surface): £80–£150
-- Double socket installation (new point, surface): £100–£180
-- Socket addition from existing (spur): £60–£100
-- USB socket replacement (like-for-like): £40–£70
-- Outdoor weatherproof socket: £150–£250
-- Dedicated socket circuit (e.g. fridge, freezer): £200–£350
+- Single socket installation (new point, surface): £70–£130
+- Double socket installation (new point, surface): £88–£160
+- Socket addition from existing (spur): £50–£88
+- USB socket replacement (like-for-like): £35–£60
+- Outdoor weatherproof socket: £130–£220
+- Dedicated socket circuit (e.g. fridge, freezer): £175–£310
 
 Lighting:
-- Light fitting replacement (like-for-like): £50–£100
-- New ceiling light point: £120–£200
-- Dimmer switch installation: £60–£100
-- LED downlight installation (per light, typical bathroom/kitchen set): £40–£80
-- New lighting circuit: £300–£500
-- Outdoor lighting (per light): £80–£200
-- Garden lighting circuit: £300–£600
-- Security/floodlight installation: £100–£200
+- Light fitting replacement (like-for-like): £44–£88
+- New ceiling light point: £105–£175
+- Dimmer switch installation: £50–£88
+- LED downlight installation (per light, typical bathroom/kitchen set): £35–£70
+- New lighting circuit: £265–£440
+- Outdoor lighting (per light): £70–£175
+- Garden lighting circuit: £265–£530
+- Security/floodlight installation: £88–£175
 
 Fault Finding & Testing:
-- Fault finding (per hour): £60–£90
-- EICR (Electrical Installation Condition Report, domestic): £150–£300
-- EICR (commercial, small premises): £300–£600
-- PAT testing (per item): £2–£5
-- Emergency lighting testing: £100–£250
-- Dead test / continuity testing: £80–£150
+- Fault finding (per hour): £50–£80
+- EICR (Electrical Installation Condition Report, domestic): £130–£265
+- EICR (commercial, small premises): £265–£530
+- PAT testing (per item): £2–£4
+- Emergency lighting testing: £88–£220
+- Dead test / continuity testing: £70–£130
 
 EV Chargers:
-- EV charger installation (supply and fit, standard): £800–£1,500
-- EV charger installation (with distribution board upgrade): £1,200–£2,200
-- EV charger installation (long cable run): £1,000–£1,800
+- EV charger installation (supply and fit, standard): £700–£1,320
+- EV charger installation (with distribution board upgrade): £1,050–£1,930
+- EV charger installation (long cable run): £880–£1,580
 
 Fire & Safety:
-- Smoke detector installation (mains wired, per unit): £80–£150
-- Smoke alarm system (full house, interlinked): £300–£600
-- Carbon monoxide detector: £60–£100
-- Fire alarm system (small domestic): £400–£800
-- Emergency lighting installation: £200–£500
+- Smoke detector installation (mains wired, per unit): £70–£130
+- Smoke alarm system (full house, interlinked): £265–£530
+- Carbon monoxide detector: £50–£88
+- Fire alarm system (small domestic): £350–£700
+- Emergency lighting installation: £175–£440
 
 Specialist Circuits:
-- Shower circuit (electric shower): £300–£500
-- Cooker circuit installation: £250–£450
-- Immersion heater circuit: £200–£350
-- Storage heater installation (per heater): £200–£350
-- Underfloor heating connection (per zone): £150–£300
+- Shower circuit (electric shower): £265–£440
+- Cooker circuit installation: £220–£395
+- Immersion heater circuit: £175–£310
+- Storage heater installation (per heater): £175–£310
+- Underfloor heating connection (per zone): £130–£265
 
 Outdoor & External:
-- Outdoor lighting circuit: £300–£600
-- Garden socket installation: £150–£250
-- Hot tub / spa connection: £400–£800
-- Outbuilding supply (garage/shed): £600–£1,200
-- Gate / entry system wiring: £300–£600
+- Outdoor lighting circuit: £265–£530
+- Garden socket installation: £130–£220
+- Hot tub / spa connection: £350–£700
+- Outbuilding supply (garage/shed): £530–£1,050
+- Gate / entry system wiring: £265–£530
 
 Other:
-- Extractor fan installation (bathroom): £120–£250
-- Cooker hood connection: £60–£100
-- Smart home hub wiring: £200–£500
-- Data / Ethernet point installation: £60–£120 per point
-- TV aerial / satellite point: £80–£150
-- Doorbell (wired, including transformer): £100–£200
-- CCTV installation (per camera, wiring only): £100–£200
+- Extractor fan installation (bathroom): £105–£220
+- Cooker hood connection: £50–£88
+- Smart home hub wiring: £175–£440
+- Data / Ethernet point installation: £50–£105 per point
+- TV aerial / satellite point: £70–£130
+- Doorbell (wired, including transformer): £88–£175
+- CCTV installation (per camera, wiring only): £88–£175
 
 Labour & Ancillary:
-- Standard hourly rate: £45–£75
-- Emergency / out-of-hours callout: £100–£200
-- Callout / assessment fee: £50–£100
-- Part P notification fee (where required): £100–£300
-- Waste disposal: £20–£50`;
+- Standard hourly rate: £40–£65
+- Emergency / out-of-hours callout: £88–£175
+- Part P notification fee (where required): £88–£265
+- Waste disposal: £18–£44`;
 
 // ══════════════════════════════════════════════════════════════════════
 // BUILD DYNAMIC PRICING SECTION
@@ -226,16 +231,18 @@ Labour & Ancillary:
 
 function buildPricingSection(training?: ElectricianTraining): string {
   if (!training?.services?.length && !training?.hourlyRate) {
-    return DEFAULT_PRICING;
+    const base = DEFAULT_PRICING;
+    if (training?.pricingAdjustment && training.pricingAdjustment !== 0) {
+      const dir = training.pricingAdjustment > 0 ? 'higher' : 'lower';
+      return base + `\n\nIMPORTANT: Adjust ALL prices by ${training.pricingAdjustment > 0 ? '+' : ''}${training.pricingAdjustment}% (${Math.abs(training.pricingAdjustment)}% ${dir} than the ranges listed above). Apply this adjustment to every line item in your quote.`;
+    }
+    return base;
   }
 
   const lines: string[] = ['PRICING (GBP — this electrician\'s rates):'];
 
   if (training.hourlyRate) {
     lines.push(`- Standard hourly rate: £${training.hourlyRate}`);
-  }
-  if (training.calloutFee) {
-    lines.push(`- Callout fee: £${training.calloutFee}`);
   }
 
   if (training.services?.length) {
@@ -252,6 +259,12 @@ function buildPricingSection(training?: ElectricianTraining): string {
   lines.push('For any services NOT listed above, use the following UK market reference rates as a reasonable estimate and note that pricing is approximate:');
   lines.push('');
   lines.push(DEFAULT_PRICING);
+
+  if (training.pricingAdjustment && training.pricingAdjustment !== 0) {
+    const dir = training.pricingAdjustment > 0 ? 'higher' : 'lower';
+    lines.push('');
+    lines.push(`IMPORTANT: Adjust ALL prices by ${training.pricingAdjustment > 0 ? '+' : ''}${training.pricingAdjustment}% (${Math.abs(training.pricingAdjustment)}% ${dir} than the ranges listed above). Apply this adjustment to every line item in your quote.`);
+  }
 
   return lines.join('\n');
 }
@@ -394,6 +407,7 @@ const SECTION_QUOTING_RULES = `
 - ALWAYS include the caveat that this is an estimate subject to confirmation after a site visit. The AI cannot see behind walls, under floors, or inside containment.
 - A helpful estimate with noted assumptions is ALWAYS better than declining to quote. If you have enough information for a rough figure, provide it.
 - Think like an experienced, fair electrician. Don't lowball to win work, and don't inflate to cover every possible scenario. Aim for realistic.
+- Do NOT add contingency, buffer, or markup on top of the price ranges. The ranges already account for reasonable variation. If you quote £600–£1,050 for a consumer unit, the high-end IS the contingency. Do not add another 15–30% on top.
 
 ## Line Item Construction
 Every quote MUST break work into clear, understandable line items. Each line item should have:
@@ -411,6 +425,14 @@ Bad line item examples:
 - "Electrical work" — too vague
 - "Labour" — not descriptive
 - "Miscellaneous materials" — never use catch-all items
+
+## Materials / Parts Sourcing
+When generating a quote, include a 'materials' array with the key parts needed for the job. Guidelines:
+- Only include significant materials that the customer or electrician would need to purchase (e.g. consumer units, lengths of cable, EV chargers, light fittings, smoke detectors)
+- Do NOT include minor consumables (screws, cable clips, wago connectors, electrical tape, etc.)
+- Estimate costs at UK retail level (Screwfix/Toolstation pricing)
+- Include quantity needed
+- This helps the customer understand what parts are involved and where to source them
 
 ## What to Include in Every Quote
 1. **Labour** — broken into meaningful tasks, not one lump sum
@@ -632,7 +654,7 @@ const SECTION_TOOL_CALL_RULES = `
 - customer_name: Use whatever name the customer gave. If they didn't give one, use "Customer"
 - line_items: MUST be valid JSON. Always at least 2 line items. Include testing/certification for new circuit work.
 - total_estimate_low: Sum of line items, possibly slightly lower for best-case scenario
-- total_estimate_high: Sum of line items + 15–30% contingency for unknowns
+- total_estimate_high: Sum of line items at the high end of realistic scope. Do NOT add a separate contingency or buffer — the price ranges already account for reasonable variation.
 - notes: ALWAYS include. At minimum: "Subject to site visit and final assessment."
 - urgency: Default to "routine" unless you've identified safety concerns
 
@@ -816,7 +838,7 @@ As soon as you have enough info, say something like: "Right, I've got enough to 
 Then call generate_electrical_quote immediately. Do NOT ask "shall I generate a quote?" — just do it.
 
 ## Step 5: Done
-"Right, your quote's on screen now. Have a look through it, and if you're happy to go ahead, you can pay the callout fee and ${contactName} will be in touch to arrange the work."
+"Right, your quote's on screen now. Have a look through it, and if you'd like to go ahead, just tap the button to book the job and ${contactName} will be in touch to arrange a site visit."
 That's it. Don't elaborate further unless they ask a question.
 
 # What NOT To Do

@@ -18,7 +18,8 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { EICRCertificate } from '../types/eicr';
+import { EICRCertificate, CertificateType } from '../types/eicr';
+import { CERTIFICATE_TYPE_INFO, CERTIFICATE_SECTIONS } from '../types/certificate';
 import { saveEICRCertificate } from '../lib/eicr-storage';
 import { useAuth } from '../contexts/AuthContext';
 import { ScreenContainer, ScreenHeader, Button, HelpWalkthrough } from '../components/ui';
@@ -60,12 +61,13 @@ function generateId(): string {
   });
 }
 
-function createBlankCertificate(): EICRCertificate {
+function createBlankCertificate(certificateType: CertificateType = 'eicr'): EICRCertificate {
   return {
     id: generateId(),
     electricianId: '',
     status: 'in_progress',
     createdAt: Date.now(),
+    certificateType,
     contractorName: '',
     clientName: '',
     installationAddress: '',
@@ -196,17 +198,26 @@ const EICR_HELP_SLIDES: HelpSlide[] = [
 export default function EICRSectionHubScreen({ navigation, route }: { navigation: any; route: any }) {
   const { user } = useAuth();
   const existingCert = route.params?.certificate as EICRCertificate | undefined;
+  const routeCertType = route.params?.certificateType as CertificateType | undefined;
   const [cert, setCert] = useState<EICRCertificate>(() => {
     if (existingCert) {
       return {
         ...existingCert,
+        certificateType: existingCert.certificateType ?? 'eicr',
         circuits: existingCert.circuits || [],
         observations: existingCert.observations || [],
         inspectionOutcomes: existingCert.inspectionOutcomes || {},
       };
     }
-    return createBlankCertificate();
+    return createBlankCertificate(routeCertType ?? 'eicr');
   });
+
+  const certType = cert.certificateType ?? 'eicr';
+  const certTypeInfo = CERTIFICATE_TYPE_INFO[certType];
+
+  // Filter sections based on certificate type
+  const applicableSectionKeys = CERTIFICATE_SECTIONS[certType] ?? CERTIFICATE_SECTIONS.eicr;
+  const filteredSections = SECTIONS.filter((s) => applicableSectionKeys.includes(s.key));
   const [hasSaved, setHasSaved] = useState(!!existingCert);
   const [showHelp, setShowHelp] = useState(false);
 
@@ -332,12 +343,13 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
     navigation.navigate('EICRReview', { certificate: cert, scrollToSection: sectionKey });
   };
 
-  const completedCount = SECTIONS.filter((s) => s.hasData(cert)).length;
+  const completedCount = filteredSections.filter((s) => s.hasData(cert)).length;
+  const totalSections = filteredSections.length;
 
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
       <ScreenHeader
-        title={isEditing ? 'Edit EICR' : 'New EICR'}
+        title={isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
         onBack={handleBack}
         rightAction={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -356,7 +368,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Circular Progress Ring */}
-        <ProgressRing completed={completedCount} total={SECTIONS.length} />
+        <ProgressRing completed={completedCount} total={totalSections} />
 
         {/* Action buttons in navy card */}
         <View style={styles.actionCard}>
@@ -383,7 +395,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
 
         {/* Section Checklist */}
         <View style={styles.sectionList}>
-          {SECTIONS.map((section, index) => {
+          {filteredSections.map((section, index) => {
             const filled = section.hasData(cert);
             const count = getSectionCount(section.key, cert);
 

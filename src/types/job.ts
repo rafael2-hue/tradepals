@@ -1,4 +1,4 @@
-import { Quote } from './quote';
+import { Quote, PartsAllocation } from './quote';
 import { EquipmentHighlight } from './detection';
 
 export type ConversationMessage = {
@@ -8,6 +8,9 @@ export type ConversationMessage = {
   timestamp: number;
 };
 
+export type QuoteStage = 'estimate' | 'final';
+export type InvoiceStatus = 'none' | 'sent' | 'paid';
+
 export type Job = {
   id: string;
   conversation: ConversationMessage[];
@@ -15,13 +18,17 @@ export type Job = {
   equipment: EquipmentHighlight[];
   /**
    * Payment status flow:
-   * - 'unpaid'   — quote generated, no payment yet
-   * - 'captured' — deposit paid (card charged immediately)
-   * - 'released' — job marked complete by electrician (no fund movement, just status)
-   * - 'held'     — legacy: deposit was authorised but not charged (old flow)
-   * - 'refunded' — payment was refunded
+   * - 'unpaid'     — quote generated, no payment yet
+   * - 'requested'  — customer booked the job (no payment taken)
+   * - 'accepted'   — electrician accepted the job
+   * - 'invoiced'   — invoice sent to customer
+   * - 'paid'       — invoice paid
+   * - 'captured'   — legacy: deposit paid (card charged)
+   * - 'released'   — legacy: job marked complete
+   * - 'held'       — legacy: deposit was authorised
+   * - 'refunded'   — payment was refunded
    */
-  paymentStatus: 'unpaid' | 'held' | 'captured' | 'released' | 'refunded';
+  paymentStatus: 'unpaid' | 'requested' | 'accepted' | 'invoiced' | 'paid' | 'held' | 'captured' | 'released' | 'refunded';
   paymentIntentId?: string;
   amountPaid?: number;
   commissionAmount?: number;
@@ -31,4 +38,13 @@ export type Job = {
   source: 'live' | 'manual' | 'voice';
   customerPhone?: string;
   customerEmail?: string;
+  quoteStage: QuoteStage;
+  invoiceAmount?: number;
+  invoiceSentAt?: number;
+  invoicePaidAt?: number;
+  invoiceStatus: InvoiceStatus;
+  officialQuote?: Quote;
+  partsAllocation?: PartsAllocation;
+  customerPhotos?: string[];
+  customerPushToken?: string;
 };

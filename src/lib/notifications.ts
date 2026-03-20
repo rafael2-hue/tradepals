@@ -88,6 +88,66 @@ export async function registerPushToken(electricianId: string): Promise<string |
 }
 
 /**
+ * Get the current device's Expo push token (without saving to DB).
+ * Used for guest/customer flows to attach to jobs.
+ */
+export async function getDevicePushToken(): Promise<string | null> {
+  if (!Notifications || !Device) return null;
+  if (!Device.isDevice) return null;
+
+  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+  let finalStatus = existingStatus;
+
+  if (existingStatus !== 'granted') {
+    const { status } = await Notifications.requestPermissionsAsync();
+    finalStatus = status;
+  }
+
+  if (finalStatus !== 'granted') return null;
+
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('quotes', {
+      name: 'Quotes',
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: 'default',
+    });
+  }
+
+  const tokenData = await Notifications.getExpoPushTokenAsync({
+    projectId: 'a89d827c-a3a4-43ab-ae27-9617557a008b',
+  });
+
+  return tokenData.data;
+}
+
+/**
+ * Send a push notification directly to a specific Expo push token.
+ * Used for customer notifications (invoice sent, job updates).
+ */
+export async function sendPushToToken(
+  token: string,
+  title: string,
+  body: string,
+  data?: Record<string, string>,
+): Promise<void> {
+  try {
+    await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to: token,
+        title,
+        body,
+        data,
+        sound: 'default',
+      }),
+    });
+  } catch (err) {
+    console.warn('[Notifications] Failed to send push to token:', err);
+  }
+}
+
+/**
  * Remove push token when electrician signs out.
  */
 export async function removePushToken(electricianId: string): Promise<void> {

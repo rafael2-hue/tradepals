@@ -9,7 +9,8 @@ import {
   ElectricianTraining,
   AILearningData,
 } from '../lib/gemini-config';
-import { Quote, LineItem } from '../types/quote';
+import { Quote, LineItem, Material } from '../types/quote';
+import { generateSupplierLinks } from '../lib/suppliers';
 import { EquipmentHighlight } from '../types/detection';
 import { ConversationMessage } from '../types/job';
 import { getGeminiApiKey } from '../lib/api-keys';
@@ -239,6 +240,24 @@ export function useGeminiLive() {
           lineItems = [];
         }
 
+        let materials: Material[] | undefined;
+        try {
+          const rawMaterials =
+            typeof args.materials === 'string'
+              ? JSON.parse(args.materials)
+              : (args.materials as any[]) ?? [];
+          if (Array.isArray(rawMaterials) && rawMaterials.length > 0) {
+            materials = rawMaterials.map((m: any) => ({
+              name: m.name || 'Unknown part',
+              quantity: m.quantity || 1,
+              estimated_cost: m.estimated_cost || 0,
+              supplier_suggestions: generateSupplierLinks(m.name || ''),
+            }));
+          }
+        } catch {
+          // materials parsing failed — not critical
+        }
+
         const newQuote: Quote = {
           customer_name: (args.customer_name as string) || 'Customer',
           job_summary: args.job_summary as string,
@@ -248,6 +267,7 @@ export function useGeminiLive() {
           notes: args.notes as string,
           urgency: (args.urgency as string) || 'routine',
           timestamp: new Date().toLocaleString(),
+          materials,
         };
         setQuote(newQuote);
         console.log('[Quote] Generated:', newQuote.job_summary);

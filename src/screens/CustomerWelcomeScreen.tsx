@@ -92,6 +92,15 @@ export default function CustomerWelcomeScreen({ navigation }: { navigation: any 
           </View>
         </View>
 
+        {/* My Quotes inbox */}
+        <TouchableOpacity
+          style={styles.inboxLink}
+          onPress={() => navigation.navigate('CustomerInbox')}
+        >
+          <Ionicons name="receipt-outline" size={16} color={colors.accent} />
+          <Text style={styles.inboxLinkText}>My Quotes & Invoices</Text>
+        </TouchableOpacity>
+
         {/* Electrician link */}
         <TouchableOpacity
           style={styles.electricianLink}
@@ -195,6 +204,19 @@ const styles = StyleSheet.create({
   },
 
   // Electrician link
+  inboxLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.lg,
+    backgroundColor: colors.bg.screen,
+  },
+  inboxLinkText: {
+    ...typography.label,
+    color: colors.accent,
+    fontSize: 14,
+  },
   electricianLink: {
     backgroundColor: colors.bg.screen,
     alignItems: 'center',

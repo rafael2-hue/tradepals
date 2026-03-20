@@ -19,3 +19,4 @@ export { default as LiveWaveform } from './LiveWaveform';
 export { default as CarouselDots } from './CarouselDots';
 export { default as HelpWalkthrough } from './HelpWalkthrough';
 export type { HelpSlide } from './HelpWalkthrough';
+export { default as PartCard } from './PartCard';

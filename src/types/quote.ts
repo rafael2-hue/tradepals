@@ -4,6 +4,19 @@ export type LineItem = {
   estimated_cost: number;
 };
 
+export type SupplierSuggestion = {
+  supplier: string;
+  search_url: string;
+  estimated_price?: number;
+};
+
+export type Material = {
+  name: string;
+  quantity: number;
+  estimated_cost: number;
+  supplier_suggestions: SupplierSuggestion[];
+};
+
 export type Quote = {
   customer_name: string;
   job_summary: string;
@@ -13,4 +26,8 @@ export type Quote = {
   notes: string;
   urgency: string;
   timestamp: string;
+  materials?: Material[];
+  ai_description?: string;
 };
+
+export type PartsAllocation = Record<string, 'customer' | 'electrician'>;

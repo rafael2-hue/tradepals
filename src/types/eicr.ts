@@ -151,12 +151,19 @@ export type EICRObservation = {
   recommendation?: string;
 };
 
+export type CertificateType = 'eicr' | 'eic' | 'meiwc';
+export type CertificationBody = 'NAPIT' | 'NICEIC' | 'ELECSA' | 'other';
+
 export type EICRCertificate = {
   id: string;
   electricianId: string;
   status: 'in_progress' | 'completed';
   createdAt: number;
   completedAt?: number;
+
+  // Certificate type and body
+  certificateType: CertificateType;
+  certificationBody?: CertificationBody;
 
   // Certificate ID
   certificateNumber?: string;
@@ -274,6 +281,28 @@ export type EICRCertificate = {
   authoriserName?: string;
   authoriserPosition?: string;
   authoriserSignatureDate?: string;
+
+  // EIC-specific fields (designer + installer)
+  designerName?: string;
+  designerPosition?: string;
+  designerSignatureDate?: string;
+  installerName?: string;
+  installerPosition?: string;
+  installerSignatureDate?: string;
+  bsEdition?: string;
+
+  // MEIWC-specific fields
+  descriptionOfWork?: string;
+  meiwcCircuitDesignation?: string;
+  meiwcCircuitType?: string;
+  meiwcCircuitRating?: number;
+  meiwcRcdPresent?: boolean;
+  meiwcRcdRating?: number;
+  meiwcRcdTripTime?: number;
+  meiwcInsulationResistance?: number;
+  meiwcContinuity?: number;
+  meiwcPolarity?: boolean;
+  meiwcEarthFaultLoop?: number;
 
   // Inspection Schedule — sparse map: absence = satisfactory (\u2713)
   inspectionOutcomes?: Record<string, EICRInspectionOutcome>;

@@ -8,7 +8,7 @@ import { colors } from '../constants/colors';
 
 const ICON_MAP: Record<string, { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }> = {
   Quote: { active: 'cash', inactive: 'cash-outline' },
-  EICR: { active: 'document-text', inactive: 'document-text-outline' },
+  Certs: { active: 'document-text', inactive: 'document-text-outline' },
   Jobs: { active: 'briefcase', inactive: 'briefcase-outline' },
   Settings: { active: 'settings', inactive: 'settings-outline' },
 };

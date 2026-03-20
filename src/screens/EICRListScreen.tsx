@@ -17,7 +17,8 @@ import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { ScreenContainer, ScreenHeader, EmptyState, TabFilter, ListRow } from '../components/ui';
-import { EICRCertificate } from '../types/eicr';
+import { EICRCertificate, CertificateType } from '../types/eicr';
+import { CERTIFICATE_TYPE_INFO } from '../types/certificate';
 import { loadEICRCertificates, deleteEICRCertificate } from '../lib/eicr-storage';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -32,9 +33,10 @@ const statusColors: Record<string, { bg: string; text: string; label: string }> 
 };
 
 const TAB_ALL = 'All';
-const TAB_IN_PROGRESS = 'In Progress';
-const TAB_COMPLETED = 'Completed';
-const TABS = [TAB_ALL, TAB_IN_PROGRESS, TAB_COMPLETED];
+const TAB_EICR = 'EICR';
+const TAB_EIC = 'EIC';
+const TAB_MEIWC = 'MEIWC';
+const TABS = [TAB_ALL, TAB_EICR, TAB_EIC, TAB_MEIWC];
 
 export default function EICRListScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
@@ -119,8 +121,9 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
 
   const filteredCertificates = useMemo(() => {
     if (activeTab === TAB_ALL) return certificates;
-    if (activeTab === TAB_IN_PROGRESS) return certificates.filter((c) => c.status === 'in_progress');
-    if (activeTab === TAB_COMPLETED) return certificates.filter((c) => c.status === 'completed');
+    if (activeTab === TAB_EICR) return certificates.filter((c) => (c.certificateType ?? 'eicr') === 'eicr');
+    if (activeTab === TAB_EIC) return certificates.filter((c) => c.certificateType === 'eic');
+    if (activeTab === TAB_MEIWC) return certificates.filter((c) => c.certificateType === 'meiwc');
     return certificates;
   }, [certificates, activeTab]);
 
@@ -130,8 +133,26 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     return colors.border.default;
   };
 
+  const handleNewCertificate = (type: CertificateType) => {
+    navigation.navigate('EICRSectionHub', { certificateType: type });
+  };
+
+  const showTypePicker = () => {
+    Alert.alert(
+      'New Certificate',
+      'What type of certificate?',
+      [
+        { text: 'EICR', onPress: () => handleNewCertificate('eicr') },
+        { text: 'EIC', onPress: () => handleNewCertificate('eic') },
+        { text: 'MEIWC', onPress: () => handleNewCertificate('meiwc') },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+    );
+  };
+
   const renderCertificate = ({ item }: { item: EICRCertificate }) => {
     const status = statusColors[item.status] || statusColors.in_progress;
+    const certType = CERTIFICATE_TYPE_INFO[item.certificateType ?? 'eicr'];
     const circuitText = item.circuits.length > 0
       ? `${item.circuits.length} circuit${item.circuits.length !== 1 ? 's' : ''}`
       : undefined;
@@ -147,7 +168,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
         <ListRow
           title={item.installationAddress || 'No address'}
           subtitle={item.clientName || undefined}
-          rightLabel={circuitText}
+          rightLabel={certType.shortLabel}
           rightSublabel={formatDate(item.createdAt)}
           statusColor={getStatusColor(item.status)}
           badge={
@@ -157,7 +178,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
               </Text>
             </View>
           }
-          onPress={() => navigation.navigate('EICRSectionHub', { certificate: item })}
+          onPress={() => navigation.navigate('EICRSectionHub', { certificate: item, certificateType: item.certificateType ?? 'eicr' })}
           separator={true}
         />
       </Swipeable>
@@ -168,13 +189,13 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
       {certificates.length === 0 ? (
         <View style={styles.emptyWrapper}>
-          <Text style={styles.listTitle}>EICR Certificates</Text>
+          <Text style={styles.listTitle}>Certificates</Text>
           <EmptyState
             icon="document-text-outline"
             title="No Certificates Yet"
-            message="Start a new EICR certificate and choose which sections to fill in."
-            actionTitle="Start EICR"
-            onAction={() => navigation.navigate('EICRSectionHub')}
+            message="Start a new certificate — EICR, EIC, or MEIWC."
+            actionTitle="New Certificate"
+            onAction={showTypePicker}
           />
         </View>
       ) : (
@@ -186,7 +207,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
             contentContainerStyle={styles.listContent}
             ListHeaderComponent={
               <View style={styles.headerContainer}>
-                <Text style={styles.listTitle}>EICR Certificates</Text>
+                <Text style={styles.listTitle}>Certificates</Text>
                 <TabFilter
                   tabs={TABS}
                   activeTab={activeTab}
@@ -206,7 +227,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           {/* Amber FAB */}
           <TouchableOpacity
             style={styles.fab}
-            onPress={() => navigation.navigate('EICRSectionHub')}
+            onPress={showTypePicker}
             activeOpacity={0.85}
           >
             <Ionicons name="add" size={26} color={colors.white} />

@@ -35,6 +35,9 @@ type AiTraining = {
     duration_hours: number;
   }>;
   custom_instructions: string | null;
+  pricing_adjustment: number | null;
+  certification_body: string | null;
+  preferred_supplier: string | null;
 };
 
 type AuthContextType = {
@@ -117,6 +120,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         deposit_value: data.deposit_value ?? 50,
         services: data.services ?? [],
         custom_instructions: data.custom_instructions,
+        pricing_adjustment: data.pricing_adjustment ?? null,
+        certification_body: data.certification_body ?? null,
+        preferred_supplier: data.preferred_supplier ?? null,
       });
     }
   }

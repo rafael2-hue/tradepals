@@ -4,15 +4,33 @@
 
 ## What is QuotePilot?
 
-QuotePilot is an AI-powered quoting platform for UK electricians. **The customer (lead) uses the app to get an instant quote** by having a live video + voice conversation with an AI assistant powered by Google Gemini. If they're happy with the quote, they pay a deposit. The electrician gets notified, does the work, and the customer confirms completion to release the funds.
+QuotePilot is a **voice-first AI business assistant for UK electricians**. The entire business cycle — quoting, invoicing, customer communication, and compliance certification — is done through natural conversation. The electrician speaks to their phone and the AI handles everything: generates quotes, sends invoices, reminds customers, and auto-completes official certificates (EICR, EIC, MEIWC).
 
-**This is NOT a tool the electrician uses to create quotes.** The AI creates the quote for the customer autonomously, using the electrician's pricing rules and the visual/audio information from the session.
+The app also serves **customers directly** — they can have a live video + voice conversation with the AI to get an instant quote, then book the job.
+
+The core insight: **every other tool starts with a form and tries to make it easier to fill in. QuotePilot starts with a conversation and lets the documents be a byproduct.** The electrician never thinks "I need to fill in an EICR." They think "I've just inspected this board" — and the paperwork materialises behind the scenes.
 
 ---
 
 ## Vision
 
-An AI assistant that helps **leads/customers** quote electrical jobs instantly using Gemini's live AI video + voice chat. If the customer wants to proceed after reviewing the quote, they put down a deposit that is held by QuotePilot and released when the customer confirms the job is completed.
+**Talk to your phone, run your business. Quote it, invoice it, certify it. All by voice.**
+
+The ultimate interface is a single screen with a **living, animated orb** in the centre of the phone — always listening, always aware of context. The electrician opens the app and speaks naturally:
+
+- "Just done a consumer unit swap at 14 Elm Road for Mrs Patel, 12-way board with SPD and AFDD on bedrooms. Send her the invoice for eight fifty plus VAT." → AI generates invoice, sends it to the customer.
+- "Ze was 0.35, Zs on the ring final 1.2, insulation all above 200 meg, RCD tripped at 18ms. Everything passed." → AI auto-fills the MEIWC/EIC certificate.
+- "Remind Mrs Patel about the outstanding invoice from last week." → AI sends a reminder via SMS/email.
+- "I've got a customer asking about a full rewire on a three-bed semi in Sheffield. Give me a ballpark." → AI generates a quote with materials and labour.
+
+The orb knows what mode it's in — quoting, certifying, invoicing — based on the conversation. No menus, no forms, no typing. Just talk.
+
+**This is a 1 of 1.** Nobody else is building a conversational AI that handles the full electrician business lifecycle end-to-end by voice.
+
+### Two modes of operation:
+
+1. **Electrician mode** — The electrician speaks to the AI to run their business (quote, invoice, certify, manage customers)
+2. **Customer mode** — The customer speaks to the AI to get a quote and book a job (via the electrician's unique link)
 
 ---
 
@@ -27,13 +45,18 @@ An AI assistant that helps **leads/customers** quote electrical jobs instantly u
 - Pays a deposit to book the job (deposit amount is set by the electrician via AI Training)
 - Confirms job completion to release funds to the electrician
 
-### 2. Electrician
+### 2. Electrician — Voice-first business management
 - Signs up via the app (business name, contact info, email, password)
 - Gets a unique branded link/slug to share with customers
 - **Trains their AI** — sets pricing, deposit amount, conditional rules, services offered (see AI Training section)
+- **Speaks to the AI to run their business** — the voice assistant handles the full job lifecycle:
+  - **Quoting** — describe the job, AI generates a quote with materials and labour
+  - **Invoicing** — tell the AI to send an invoice to the customer (email/SMS with payment link)
+  - **Certifying** — dictate test results and observations, AI auto-fills official NAPIT/NICEIC certificates
+  - **Customer management** — ask the AI to remind customers, chase payments, send updates
 - Receives **push notifications** when a new quote is generated or a deposit is paid
-- Views job history and earnings (basic for MVP)
-- **Job completion reminders** — if a customer hasn't confirmed completion, the electrician gets notified and can "remind" the customer or contact them directly (call/email) for unique cases
+- Views job history and earnings
+- **Job completion reminders** — if a customer hasn't confirmed completion, the electrician gets notified and can "remind" the customer or contact them directly
 
 ---
 
@@ -76,18 +99,22 @@ Customer taps electrician's link
 - **Push Notifications** - Notify electrician of new quotes and deposits
 - **Job History** - List of all quotes/jobs with status
 
-### NOT in MVP (future features):
+### Now building (post-MVP, voice-first lifecycle):
+- **Voice-first AI assistant** — The living orb interface. Electrician speaks, AI acts. Context-aware session modes (quoting, invoicing, certifying)
+- **Official compliance certificates** — Auto-populated NAPIT/NICEIC templates (EICR, EIC, MEIWC) using `pdf-lib`. Electrician dictates test results by voice, AI fills the official forms
+- **Invoicing by voice** — "Send Mrs Patel the invoice for eight fifty plus VAT" → AI generates and sends invoice via email/SMS with Stripe payment link
+- **Customer actions by voice** — Remind customers, chase payments, send updates — all triggered by speaking to the AI
+- **Materials with supplier links** — Quote includes swipeable parts cards with direct Screwfix/Toolstation/Google Shopping links
+
+### Future features:
 - AI Receptionist (handling calls, WhatsApp, SMS)
 - Smart Scheduling / Calendar
-- Invoicing system
-- Compliance Certificates (EIC, MEIWC, EICR)
 - CRM & Service Reminders
-- Parts & Materials supplier pricing
 - Regulation Assistant
 - Business Intelligence / Analytics dashboard
 - Directory / Marketplace (customers finding electricians)
 - Multi-trade support (plumbers, gas engineers, HVAC)
-- Finance tool integration (Xero/QuickBooks) — deferred to post-MVP
+- Finance tool integration (Xero/QuickBooks)
 
 ---
 
@@ -348,6 +375,56 @@ The current prompt in `src/lib/gemini-config.ts` (~270 lines) is a solid foundat
 - It injects the electrician's business name, pricing, custom rules, and (future) learning data
 - Static sections live as string constants; dynamic sections are built from the `ElectricianTraining` type and (future) `AILearningData` type
 - The prompt should be **modular** — broken into clearly labelled sections so it's easy to maintain and extend
+
+---
+
+## Voice-First Architecture (The Orb)
+
+QuotePilot's differentiator is that the **entire business cycle runs through voice conversation**. The cognitive load of typing, navigating forms, and managing paperwork is eliminated. The electrician talks, the AI does.
+
+### The Orb — Primary Interface (building towards)
+
+The ultimate UI is a single screen with an **animated living orb** — a pulsing, breathing circle that responds to voice input. It is the electrician's AI assistant, always ready. No tabs, no menus, no forms. Just speak.
+
+The orb is context-aware. It understands what the electrician needs based on what they say:
+- Mentions a new job or customer problem → **Quoting mode**
+- Mentions test results, Ze, Zs, insulation resistance → **Certification mode**
+- Mentions sending, invoicing, charging → **Invoicing mode**
+- Mentions reminding, chasing, contacting → **Customer action mode**
+
+### Voice Session Modes
+
+The AI operates in distinct modes, each with its own Gemini system prompt and tool declarations:
+
+1. **Quote Session** (exists today) — Customer or electrician describes work, AI generates quote with line items, materials, and pricing. Camera can be used for visual assessment.
+
+2. **Certificate Session** (building) — Electrician dictates test results and observations. AI knows the exact structure of EICR/EIC/MEIWC forms and asks for missing fields. Produces official NAPIT/NICEIC PDF.
+   - For small jobs (socket install, light fitting): AI fills MEIWC from a brief voice description
+   - For medium jobs (consumer unit swap, rewire): AI fills EIC with full test results dictated by voice
+   - For inspections (periodic, landlord, commercial): AI fills EICR section by section, circuit by circuit
+   - Commercial jobs (retail, offices): handles multiple distribution boards, hundreds of circuits, three-phase
+
+3. **Invoice Session** (planned) — Electrician says who to invoice, how much, for what. AI generates invoice and sends via email/SMS with Stripe payment link.
+
+4. **Action Session** (planned) — Electrician tells AI to take actions: remind customer, chase payment, send job update, schedule follow-up.
+
+### How voice flows into documents
+
+The key principle: **the electrician describes reality, the AI produces documents.**
+
+- "Consumer unit swap, 12-way with SPD, Mrs Patel, 14 Elm Road" → Quote with line items + Materials list with supplier links
+- "Ze 0.35, Zs ring final 1.2, insulation 200 meg plus, RCD 18ms, all satisfactory" → MEIWC certificate auto-filled
+- "Send her the invoice for eight fifty plus VAT" → Invoice emailed with payment link
+- "Job done, mark it complete" → Funds released, customer notified
+
+### Official Certificate Templates
+
+Certificates MUST use official NAPIT or NICEIC templates — not generic HTML. The approach:
+- Store blank official PDF templates in `assets/certificates/` (NAPIT and NICEIC versions for each cert type)
+- Use `pdf-lib` to overlay electrician's data at exact field coordinates
+- Electrician selects their certification body (NAPIT/NICEIC) in their profile
+- AI maps dictated test results to the correct fields on the official form
+- Supported cert types: EICR, EIC, MEIWC (expandable to more)
 
 ---
 

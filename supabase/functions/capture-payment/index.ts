@@ -17,26 +17,29 @@ const corsHeaders = {
 };
 
 /**
- * Commission tiers — scales with job size.
- * Calculated on the deposit amount (what the customer actually pays).
+ * Commission tiers — 5% to 15% based on payment amount.
+ * Larger jobs get lower commission rates.
  */
 function calculateCommission(depositAmount: number): {
   rate: number;
   amount: number;
 } {
   let rate: number;
-  if (depositAmount < 20000) {
-    // Under £200
-    rate = 0.1;
-  } else if (depositAmount < 50000) {
-    // £200 – £500
-    rate = 0.08;
-  } else if (depositAmount < 100000) {
-    // £500 – £1,000
-    rate = 0.06;
-  } else {
-    // Over £1,000
+  if (depositAmount >= 200000) {
+    // Over £2,000
     rate = 0.05;
+  } else if (depositAmount >= 100000) {
+    // £1,000 – £2,000
+    rate = 0.07;
+  } else if (depositAmount >= 50000) {
+    // £500 – £1,000
+    rate = 0.10;
+  } else if (depositAmount >= 20000) {
+    // £200 – £500
+    rate = 0.12;
+  } else {
+    // Under £200
+    rate = 0.15;
   }
 
   return {

@@ -15,7 +15,6 @@ type ElectricianProfile = {
 
 type TrainingData = {
   hourly_rate: number | null;
-  callout_fee: number | null;
   deposit_type: 'fixed' | 'percentage';
   deposit_value: number;
   services: Array<{
@@ -29,6 +28,8 @@ type TrainingData = {
   service_area: string | null;
   certifications: string[];
   vat_registered: boolean;
+  pricing_adjustment: number | null;
+  certification_body: string | null;
 };
 
 type GuestContextType = {
@@ -77,7 +78,6 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
     if (trainingData) {
       setTraining({
         hourly_rate: trainingData.hourly_rate,
-        callout_fee: trainingData.callout_fee,
         deposit_type: trainingData.deposit_type ?? 'percentage',
         deposit_value: trainingData.deposit_value ?? 50,
         services: trainingData.services ?? [],
@@ -86,6 +86,8 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
         service_area: trainingData.service_area,
         certifications: trainingData.certifications ?? [],
         vat_registered: trainingData.vat_registered ?? false,
+        pricing_adjustment: trainingData.pricing_adjustment ?? null,
+        certification_body: trainingData.certification_body ?? null,
       });
     }
 
@@ -99,9 +101,9 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
       businessName: electrician.business_name,
       contactName: electrician.contact_name,
       hourlyRate: training.hourly_rate,
-      calloutFee: training.callout_fee,
       services: training.services,
       customInstructions: training.custom_instructions,
+      pricingAdjustment: training.pricing_adjustment,
     };
   }, [electrician, training]);
 

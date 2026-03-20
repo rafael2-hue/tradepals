@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { EICRCertificate, EICRInspectionOutcome } from '../types/eicr';
+import { EICRCertificate, EICRInspectionOutcome, CertificateType, CertificationBody } from '../types/eicr';
 
 type DbEICR = {
   id: string;
@@ -98,6 +98,29 @@ type DbEICR = {
   authoriser_signature_date: string | null;
   // Inspection schedule
   inspection_outcomes: Record<string, string> | null;
+  // Certificate type
+  certificate_type: string | null;
+  certification_body: string | null;
+  // EIC fields
+  designer_name: string | null;
+  designer_position: string | null;
+  designer_signature_date: string | null;
+  installer_name: string | null;
+  installer_position: string | null;
+  installer_signature_date: string | null;
+  bs_edition: string | null;
+  // MEIWC fields
+  description_of_work: string | null;
+  meiwc_circuit_designation: string | null;
+  meiwc_circuit_type: string | null;
+  meiwc_circuit_rating: number | null;
+  meiwc_rcd_present: boolean | null;
+  meiwc_rcd_rating: number | null;
+  meiwc_rcd_trip_time: number | null;
+  meiwc_insulation_resistance: number | null;
+  meiwc_continuity: number | null;
+  meiwc_polarity: boolean | null;
+  meiwc_earth_fault_loop: number | null;
   // Meta
   transcript: any[];
   created_at: string;
@@ -204,6 +227,29 @@ function dbToEICR(row: DbEICR): EICRCertificate {
     authoriserSignatureDate: row.authoriser_signature_date ?? undefined,
     // Inspection schedule
     inspectionOutcomes: (row.inspection_outcomes as Record<string, EICRInspectionOutcome> | null) ?? undefined,
+    // Certificate type
+    certificateType: (row.certificate_type as CertificateType) ?? 'eicr',
+    certificationBody: (row.certification_body as CertificationBody) ?? undefined,
+    // EIC fields
+    designerName: row.designer_name ?? undefined,
+    designerPosition: row.designer_position ?? undefined,
+    designerSignatureDate: row.designer_signature_date ?? undefined,
+    installerName: row.installer_name ?? undefined,
+    installerPosition: row.installer_position ?? undefined,
+    installerSignatureDate: row.installer_signature_date ?? undefined,
+    bsEdition: row.bs_edition ?? undefined,
+    // MEIWC fields
+    descriptionOfWork: row.description_of_work ?? undefined,
+    meiwcCircuitDesignation: row.meiwc_circuit_designation ?? undefined,
+    meiwcCircuitType: row.meiwc_circuit_type ?? undefined,
+    meiwcCircuitRating: row.meiwc_circuit_rating ?? undefined,
+    meiwcRcdPresent: row.meiwc_rcd_present ?? undefined,
+    meiwcRcdRating: row.meiwc_rcd_rating ?? undefined,
+    meiwcRcdTripTime: row.meiwc_rcd_trip_time ?? undefined,
+    meiwcInsulationResistance: row.meiwc_insulation_resistance ?? undefined,
+    meiwcContinuity: row.meiwc_continuity ?? undefined,
+    meiwcPolarity: row.meiwc_polarity ?? undefined,
+    meiwcEarthFaultLoop: row.meiwc_earth_fault_loop ?? undefined,
     // Meta
     transcript: row.transcript ?? [],
   };
@@ -308,6 +354,29 @@ function eicrToDb(cert: Partial<EICRCertificate>, electricianId: string): Record
   if (cert.authoriserSignatureDate !== undefined) row.authoriser_signature_date = cert.authoriserSignatureDate || null;
   // Inspection schedule
   if (cert.inspectionOutcomes !== undefined) row.inspection_outcomes = cert.inspectionOutcomes ?? {};
+  // Certificate type
+  if (cert.certificateType !== undefined) row.certificate_type = cert.certificateType;
+  if (cert.certificationBody !== undefined) row.certification_body = cert.certificationBody || null;
+  // EIC fields
+  if (cert.designerName !== undefined) row.designer_name = cert.designerName || null;
+  if (cert.designerPosition !== undefined) row.designer_position = cert.designerPosition || null;
+  if (cert.designerSignatureDate !== undefined) row.designer_signature_date = cert.designerSignatureDate || null;
+  if (cert.installerName !== undefined) row.installer_name = cert.installerName || null;
+  if (cert.installerPosition !== undefined) row.installer_position = cert.installerPosition || null;
+  if (cert.installerSignatureDate !== undefined) row.installer_signature_date = cert.installerSignatureDate || null;
+  if (cert.bsEdition !== undefined) row.bs_edition = cert.bsEdition || null;
+  // MEIWC fields
+  if (cert.descriptionOfWork !== undefined) row.description_of_work = cert.descriptionOfWork || null;
+  if (cert.meiwcCircuitDesignation !== undefined) row.meiwc_circuit_designation = cert.meiwcCircuitDesignation || null;
+  if (cert.meiwcCircuitType !== undefined) row.meiwc_circuit_type = cert.meiwcCircuitType || null;
+  if (cert.meiwcCircuitRating !== undefined) row.meiwc_circuit_rating = cert.meiwcCircuitRating ?? null;
+  if (cert.meiwcRcdPresent !== undefined) row.meiwc_rcd_present = cert.meiwcRcdPresent ?? null;
+  if (cert.meiwcRcdRating !== undefined) row.meiwc_rcd_rating = cert.meiwcRcdRating ?? null;
+  if (cert.meiwcRcdTripTime !== undefined) row.meiwc_rcd_trip_time = cert.meiwcRcdTripTime ?? null;
+  if (cert.meiwcInsulationResistance !== undefined) row.meiwc_insulation_resistance = cert.meiwcInsulationResistance ?? null;
+  if (cert.meiwcContinuity !== undefined) row.meiwc_continuity = cert.meiwcContinuity ?? null;
+  if (cert.meiwcPolarity !== undefined) row.meiwc_polarity = cert.meiwcPolarity ?? null;
+  if (cert.meiwcEarthFaultLoop !== undefined) row.meiwc_earth_fault_loop = cert.meiwcEarthFaultLoop ?? null;
   // Meta
   if (cert.transcript !== undefined) row.transcript = cert.transcript;
   if (cert.completedAt) row.completed_at = new Date(cert.completedAt).toISOString();

@@ -77,6 +77,52 @@ export type CaptureResult = {
  * customer's card. Commission is calculated server-side and deducted
  * before the electrician receives their payout.
  */
+export type SendInvoiceResult = {
+  success: boolean;
+  paymentIntentId: string;
+  clientSecret: string;
+  invoiceAmount: number;
+  commissionRate: number;
+  commissionAmount: number;
+  electricianPayout: number;
+};
+
+/**
+ * Send an invoice to the customer via the send-invoice edge function.
+ * Creates a Stripe payment link, updates the job, and sends push notification.
+ */
+export async function sendInvoice(
+  jobId: string,
+  electricianId: string,
+  amountPounds: number,
+  customerName?: string,
+  customerEmail?: string,
+  customerPhone?: string,
+  jobSummary?: string,
+): Promise<SendInvoiceResult> {
+  const { data, error } = await supabase.functions.invoke('send-invoice', {
+    body: {
+      job_id: jobId,
+      electrician_id: electricianId,
+      amount: amountPounds,
+      customer_name: customerName,
+      customer_email: customerEmail,
+      customer_phone: customerPhone,
+      job_summary: jobSummary,
+    },
+  });
+
+  if (error) {
+    throw new Error(error.message || 'Failed to send invoice');
+  }
+
+  if (!data?.success) {
+    throw new Error(data?.error || 'Invoice sending failed');
+  }
+
+  return data as SendInvoiceResult;
+}
+
 export async function capturePayment(
   paymentIntentId: string,
   jobId: string,

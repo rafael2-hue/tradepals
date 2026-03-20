@@ -30,10 +30,6 @@ export function useElectricianContext() {
     ? guest.electrician?.contact_name ?? null
     : auth.electrician?.contact_name ?? null;
 
-  const calloutFee: number = isGuestMode
-    ? guest.training?.callout_fee ?? 0
-    : auth.aiTraining?.callout_fee ?? 0;
-
   const [learningData, setLearningData] = useState<AILearningData | null>(null);
 
   useEffect(() => {
@@ -54,9 +50,9 @@ export function useElectricianContext() {
           businessName: auth.electrician.business_name,
           contactName: auth.electrician.contact_name,
           hourlyRate: auth.aiTraining?.hourly_rate ?? null,
-          calloutFee: auth.aiTraining?.callout_fee ?? null,
           services: auth.aiTraining?.services ?? [],
           customInstructions: auth.aiTraining?.custom_instructions ?? null,
+          pricingAdjustment: auth.aiTraining?.pricing_adjustment ?? null,
         }
       : undefined;
 
@@ -65,7 +61,6 @@ export function useElectricianContext() {
     electricianId,
     businessName,
     contactName,
-    calloutFee,
     geminiTraining,
     learningData,
   };

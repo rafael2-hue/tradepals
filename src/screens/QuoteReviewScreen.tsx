@@ -4,29 +4,25 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  FlatList,
   Alert,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-let useStripe: any = () => ({ initPaymentSheet: async () => ({ error: { message: 'Stripe unavailable in Expo Go' } }), presentPaymentSheet: async () => ({ error: { message: 'Stripe unavailable in Expo Go' } }) });
-try {
-  useStripe = require('@stripe/stripe-react-native').useStripe;
-} catch {
-  console.log('[QuoteReview] Stripe not available (Expo Go mode)');
-}
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { Quote } from '../types/quote';
+import { Quote, Material } from '../types/quote';
 import { Job, ConversationMessage } from '../types/job';
 import { EquipmentHighlight } from '../types/detection';
-import { saveJob, updateJobPaymentStatus } from '../lib/storage';
+import { saveJob, updateJobPaymentStatus, saveCustomerPushToken } from '../lib/storage';
 import { generateUUID } from '../lib/utils';
 import { useElectricianContext } from '../hooks/useElectricianContext';
-import { createPaymentIntent } from '../lib/stripe';
-import { sendPushNotification } from '../lib/notifications';
+import { sendPushNotification, getDevicePushToken } from '../lib/notifications';
 import { ScreenContainer, ScreenHeader, Button, Divider } from '../components/ui';
+import PartCard from '../components/ui/PartCard';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
   urgent: { bg: colors.statusBg.error, text: colors.status.error },
@@ -48,16 +44,13 @@ export default function QuoteReviewScreen({
   const testMode: boolean = route.params?.testMode === true;
   const customerPhone: string | undefined = route.params?.customerPhone;
   const customerEmail: string | undefined = route.params?.customerEmail;
-  const [depositHeld, setDepositHeld] = useState(false);
-  const [holdLoading, setHoldLoading] = useState(false);
+  const [booked, setBooked] = useState(false);
+  const [bookLoading, setBookLoading] = useState(false);
   const jobRef = useRef<Job | null>(null);
-  const { electricianId, businessName, isGuestMode, calloutFee } =
+  const { electricianId, businessName, contactName, isGuestMode } =
     useElectricianContext();
-  const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
   const urgency = quote ? (urgencyColors[quote.urgency ?? 'routine'] || urgencyColors.routine) : urgencyColors.routine;
-
-  const depositAmount = calloutFee;
 
   useEffect(() => {
     if (!quote || testMode) return;
@@ -71,16 +64,25 @@ export default function QuoteReviewScreen({
       source,
       customerPhone,
       customerEmail,
+      quoteStage: 'estimate',
+      invoiceStatus: 'none',
     };
     jobRef.current = job;
     console.log('[QuoteReview] Saving job | electricianId:', electricianId, '| guest:', isGuestMode, '| id:', job.id);
     if (electricianId) {
-      saveJob(job, electricianId).then((ok) => {
+      saveJob(job, electricianId).then(async (ok) => {
         if (!ok) {
           console.error('[QuoteReview] saveJob FAILED for job:', job.id);
           return;
         }
         console.log('[QuoteReview] Job saved successfully');
+
+        // Register customer's push token on the job for in-app notifications
+        const customerToken = await getDevicePushToken();
+        if (customerToken) {
+          saveCustomerPushToken(job.id, customerToken);
+          console.log('[QuoteReview] Customer push token saved');
+        }
 
         // Notify electrician that a new quote was generated
         const sourceLabel = source === 'live' ? 'Live Session' : source === 'voice' ? 'Voice Quote' : 'Manual Quote';
@@ -113,72 +115,29 @@ export default function QuoteReviewScreen({
     );
   }
 
-  const handlePayDeposit = async () => {
+  const handleBookJob = async () => {
     if (!jobRef.current || !electricianId) return;
 
-    setHoldLoading(true);
+    setBookLoading(true);
     try {
-      const { clientSecret, paymentIntentId, commissionAmount, commissionRate } =
-        await createPaymentIntent(
-          depositAmount,
-          jobRef.current.id,
-          electricianId,
-        );
+      jobRef.current.paymentStatus = 'requested';
+      await updateJobPaymentStatus(jobRef.current.id, 'requested');
 
-      const { error: initError } = await initPaymentSheet({
-        paymentIntentClientSecret: clientSecret,
-        merchantDisplayName: businessName || 'QuotePilot',
-        defaultBillingDetails: {
-          name: quote.customer_name || 'Customer',
-        },
-      });
-
-      if (initError) {
-        Alert.alert('Payment Error', initError.message);
-        setHoldLoading(false);
-        return;
-      }
-
-      const { error: presentError } = await presentPaymentSheet();
-
-      if (presentError) {
-        if (presentError.code !== 'Canceled') {
-          Alert.alert('Payment Error', presentError.message);
-        }
-        setHoldLoading(false);
-        return;
-      }
-
-      setDepositHeld(true);
-      jobRef.current.paymentStatus = 'captured';
-      jobRef.current.amountPaid = depositAmount;
-      jobRef.current.commissionAmount = commissionAmount;
-      jobRef.current.commissionRate = commissionRate;
-
-      if (electricianId) {
-        sendPushNotification(
-          electricianId,
-          'Callout Fee Paid',
-          `${quote.customer_name} paid a \u00A3${depositAmount.toLocaleString()} callout fee for: ${quote.job_summary.slice(0, 60)}`,
-          { jobId: jobRef.current.id },
-        );
-      }
-
-      await updateJobPaymentStatus(
-        jobRef.current.id,
-        'captured',
-        paymentIntentId,
-        depositAmount,
-        commissionAmount,
-        commissionRate,
+      sendPushNotification(
+        electricianId,
+        'Job Booking Request',
+        `${quote.customer_name} wants to book: ${quote.job_summary.slice(0, 60)}`,
+        { jobId: jobRef.current.id },
       );
+
+      setBooked(true);
     } catch (err: any) {
       Alert.alert(
-        'Payment Failed',
+        'Booking Failed',
         err.message || 'Something went wrong. Please try again.',
       );
     } finally {
-      setHoldLoading(false);
+      setBookLoading(false);
     }
   };
 
@@ -187,21 +146,16 @@ export default function QuoteReviewScreen({
   };
 
   // ─── Success State ─────────────────────────────────────────
-  if (depositHeld) {
+  if (booked) {
     return (
       <ScreenContainer scroll={false} edges={['top']}>
         <View style={styles.successContainer}>
           <View style={styles.successCircle}>
             <Ionicons name="checkmark" size={36} color={colors.white} />
           </View>
-          <Text style={styles.successTitle}>Callout Fee Paid</Text>
+          <Text style={styles.successTitle}>Request Sent</Text>
           <Text style={styles.successMessage}>
-            Your callout fee has been paid successfully. An electrician will be in
-            touch within 24 hours to arrange the work.
-          </Text>
-          <Text style={styles.successAmount}>
-            {'\u00A3'}
-            {depositAmount.toLocaleString()}
+            {contactName || 'The electrician'} will review your request and arrange a site visit.
           </Text>
 
           <View style={styles.successActions}>
@@ -225,7 +179,7 @@ export default function QuoteReviewScreen({
     );
   }
 
-  // ─── Main Quote View ─── Navy total hero + sticky deposit bar
+  // ─── Main Quote View ───
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
       <ScreenHeader title="Your Quote" onBack={() => navigation.goBack()} />
@@ -252,6 +206,14 @@ export default function QuoteReviewScreen({
           </Text>
         </View>
 
+        {/* Estimate notice */}
+        <View style={styles.estimateNotice}>
+          <Ionicons name="information-circle-outline" size={18} color={colors.text.secondary} />
+          <Text style={styles.estimateNoticeText}>
+            This is an initial estimate. A final quote will be provided after a site visit.
+          </Text>
+        </View>
+
         {/* Assessment card with left amber border */}
         <View style={styles.assessmentCard}>
           <Text style={styles.assessmentLabel}>ASSESSMENT</Text>
@@ -274,6 +236,21 @@ export default function QuoteReviewScreen({
             </View>
           ))}
         </View>
+
+        {/* Parts Needed — horizontal swipeable cards */}
+        {quote.materials && quote.materials.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>PARTS NEEDED</Text>
+            <FlatList
+              data={quote.materials}
+              keyExtractor={(_, i) => `mat-${i}`}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.materialsScroll}
+              renderItem={({ item }) => <PartCard material={item} preferredSupplier={undefined} />}
+            />
+          </View>
+        )}
 
         {/* Notes */}
         {quote.notes ? (
@@ -303,33 +280,23 @@ export default function QuoteReviewScreen({
           </View>
         )}
 
-        {/* Space for floating callout bar + tab pill */}
+        {/* Space for floating bar + tab pill */}
         <View style={{ height: !testMode ? 200 : 100 }} />
       </ScrollView>
 
-      {/* Callout fee extension — grows out of the tab pill */}
+      {/* Book This Job bar */}
       {!testMode && (
-        <View style={styles.calloutExtension}>
-          <Text style={styles.calloutFeeText} numberOfLines={1}>
-            Callout Fee{' '}
-            <Text style={styles.calloutFeeAmount}>{'\u00A3'}{depositAmount.toLocaleString()}</Text>
-          </Text>
+        <View style={styles.bookExtension}>
           <Button
-            title={holdLoading ? '...' : 'Pay'}
-            onPress={handlePayDeposit}
-            disabled={holdLoading}
-            loading={holdLoading}
+            title={bookLoading ? 'Booking...' : 'Book This Job'}
+            onPress={handleBookJob}
+            disabled={bookLoading}
+            loading={bookLoading}
             size="sm"
-            fullWidth={false}
-            style={{ paddingHorizontal: 36 }}
+            fullWidth
             iconLeft={
-              !holdLoading ? (
-                <Ionicons name="card" size={14} color={colors.text.inverse} />
-              ) : undefined
-            }
-            iconRight={
-              !holdLoading ? (
-                <Ionicons name="chevron-forward" size={14} color={colors.text.inverse} />
+              !bookLoading ? (
+                <Ionicons name="calendar-outline" size={14} color={colors.text.inverse} />
               ) : undefined
             }
           />
@@ -354,7 +321,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderRadius: radii.lg,
     padding: layout.cardPadding,
-    marginBottom: spacing.xl,
+    marginBottom: spacing.lg,
     alignItems: 'center',
     ...shadows.lg,
   },
@@ -390,6 +357,23 @@ const styles = StyleSheet.create({
   totalRange: {
     ...typography.display,
     color: colors.white,
+  },
+
+  // ─── Estimate notice ───────────────────────────────────────
+  estimateNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.statusBg.info,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    marginBottom: spacing.xl,
+  },
+  estimateNoticeText: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
+    flex: 1,
+    lineHeight: 20,
   },
 
   // ─── Assessment card with amber border ──────────────────
@@ -469,6 +453,11 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
 
+  // ─── Materials carousel ─────────────────────────────────
+  materialsScroll: {
+    gap: spacing.md,
+  },
+
   // ─── Disclaimer ──────────────────────────────────────────
   disclaimer: {
     ...typography.caption,
@@ -478,29 +467,16 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // ─── Callout fee bar (detached, above tab pill) ────────
-  calloutExtension: {
+  // ─── Book job bar (above tab pill) ───────────────────────
+  bookExtension: {
     position: 'absolute',
     bottom: 108,
     left: 44,
     right: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.md,
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
     padding: spacing.sm,
     ...shadows.md,
-  },
-  calloutFeeText: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-  },
-  calloutFeeAmount: {
-    ...typography.labelSm,
-    color: colors.text.primary,
-    fontWeight: '700',
   },
 
   // ─── Test Mode ────────────────────────────────────────────
@@ -555,11 +531,6 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: 24,
-    marginBottom: spacing.xl,
-  },
-  successAmount: {
-    ...typography.display,
-    color: colors.text.primary,
     marginBottom: spacing.xxxl,
   },
   successActions: {

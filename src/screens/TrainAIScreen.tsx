@@ -9,6 +9,7 @@ import {
   Switch,
   Alert,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer, ScreenHeader, Button, Divider, SettingsGroup, SettingsRow, SectionHeader, Card } from '../components/ui';
@@ -35,14 +36,18 @@ const SERVICE_CATEGORIES = [
   'Emergency Call Out',
 ];
 
+const SUPPLIER_OPTIONS = ['Screwfix', 'Toolstation', 'Google Shopping'];
+
 type TrainingState = {
   hourly_rate: string;
-  callout_fee: string;
   service_area: string;
   vat_registered: boolean;
   certifications: string;
   services_offered: Record<string, boolean>;
   custom_instructions: string;
+  pricing_adjustment: number;
+  certification_body: string;
+  preferred_supplier: string;
 };
 
 export default function TrainAIScreen({ navigation }: { navigation: any }) {
@@ -51,12 +56,14 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
   const [saving, setSaving] = useState(false);
   const [training, setTraining] = useState<TrainingState>({
     hourly_rate: '',
-    callout_fee: '',
     service_area: '',
     vat_registered: false,
     certifications: '',
     services_offered: {},
     custom_instructions: '',
+    pricing_adjustment: 0,
+    certification_body: '',
+    preferred_supplier: '',
   });
 
   // Track the initial state for dirty detection
@@ -85,12 +92,14 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
     if (data) {
       const loaded: TrainingState = {
         hourly_rate: data.hourly_rate?.toString() ?? '',
-        callout_fee: data.callout_fee?.toString() ?? '',
         service_area: data.service_area ?? '',
         vat_registered: data.vat_registered ?? false,
         certifications: (data.certifications ?? []).join(', '),
         services_offered: data.services_offered ?? {},
         custom_instructions: data.custom_instructions ?? '',
+        pricing_adjustment: data.pricing_adjustment ?? 0,
+        certification_body: data.certification_body ?? '',
+        preferred_supplier: data.preferred_supplier ?? '',
       };
       setTraining(loaded);
       initialTraining.current = loaded;
@@ -110,18 +119,19 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
       .filter(Boolean);
 
     const hourlyRate = parseFloat(training.hourly_rate) || null;
-    const calloutFee = parseFloat(training.callout_fee) || null;
 
     const { error } = await supabase
       .from('ai_training')
       .update({
         hourly_rate: hourlyRate,
-        callout_fee: calloutFee,
         service_area: training.service_area || null,
         vat_registered: training.vat_registered,
         certifications: certs,
         services_offered: training.services_offered,
         custom_instructions: training.custom_instructions || null,
+        pricing_adjustment: training.pricing_adjustment,
+        certification_body: training.certification_body || null,
+        preferred_supplier: training.preferred_supplier || null,
       })
       .eq('electrician_id', user.id);
 
@@ -166,7 +176,7 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
           keyboardShouldPersistTaps="handled"
         >
           <Text style={styles.intro}>
-            Set your pricing, callout fee, and custom instructions. The AI will use these to generate accurate quotes for your customers.
+            Set your pricing and custom instructions. The AI will use these to generate accurate quotes for your customers.
           </Text>
 
           {/* Pricing — iOS-style SettingsGroup rows */}
@@ -190,21 +200,6 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
               </View>
             </View>
             <Divider inset />
-            <View style={styles.settingsInputRow}>
-              <Text style={styles.settingsInputLabel}>Callout Fee</Text>
-              <View style={styles.currencyInputWrap}>
-                <Text style={styles.currencySymbol}>{'\u00A3'}</Text>
-                <TextInput
-                  style={styles.currencyTextInput}
-                  value={training.callout_fee}
-                  onChangeText={(v) => setTraining({ ...training, callout_fee: v })}
-                  keyboardType="decimal-pad"
-                  placeholder="e.g. 80"
-                  placeholderTextColor={colors.text.tertiary}
-                />
-              </View>
-            </View>
-            <Divider inset />
             <SettingsRow
               label="VAT Registered"
               switchValue={training.vat_registered}
@@ -213,6 +208,43 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
               separator={false}
             />
           </SettingsGroup>
+
+          {/* Pricing Adjustment Slider */}
+          <SectionHeader
+            title="PRICING ADJUSTMENT"
+            style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+          />
+          <SettingsGroup>
+            <View style={styles.sliderRow}>
+              <View style={styles.sliderLabelRow}>
+                <Text style={styles.settingsInputLabel}>Adjust AI Prices</Text>
+              </View>
+              <View style={styles.stepperRow}>
+                <TouchableOpacity
+                  style={styles.stepperButton}
+                  onPress={() => setTraining({ ...training, pricing_adjustment: Math.max(-20, training.pricing_adjustment - 1) })}
+                >
+                  <Ionicons name="remove" size={20} color={colors.primary} />
+                </TouchableOpacity>
+                <Text style={[styles.sliderValue, training.pricing_adjustment !== 0 && styles.sliderValueActive]}>
+                  {training.pricing_adjustment > 0 ? '+' : ''}{training.pricing_adjustment}%
+                </Text>
+                <TouchableOpacity
+                  style={styles.stepperButton}
+                  onPress={() => setTraining({ ...training, pricing_adjustment: Math.min(20, training.pricing_adjustment + 1) })}
+                >
+                  <Ionicons name="add" size={20} color={colors.primary} />
+                </TouchableOpacity>
+              </View>
+              <View style={styles.sliderLabelsRow}>
+                <Text style={styles.sliderMinMax}>-20% cheaper</Text>
+                <Text style={styles.sliderMinMax}>+20% higher</Text>
+              </View>
+            </View>
+          </SettingsGroup>
+          <Text style={styles.footnote}>
+            Shift all AI-generated prices up or down. Use this if quotes feel too high or too low for your area.
+          </Text>
 
           {/* Service Area */}
           <SectionHeader
@@ -265,6 +297,32 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
             The AI will only quote for services you've enabled.
           </Text>
 
+          {/* Certification Body */}
+          <SectionHeader
+            title="CERTIFICATION BODY"
+            style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+          />
+          <View style={styles.serviceGrid}>
+            {(['NAPIT', 'NICEIC', 'ELECSA', 'Other'] as const).map((body) => {
+              const isActive = training.certification_body === body;
+              return (
+                <TouchableOpacity
+                  key={body}
+                  style={[styles.serviceCard, { minHeight: 56 }, isActive && styles.serviceCardActive]}
+                  onPress={() => setTraining({ ...training, certification_body: isActive ? '' : body })}
+                  activeOpacity={0.6}
+                >
+                  <Text style={[styles.serviceCardLabel, isActive && styles.serviceCardLabelActive]}>
+                    {body}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Text style={styles.footnote}>
+            Your certification body branding will appear on generated certificates.
+          </Text>
+
           {/* Certifications */}
           <SectionHeader
             title="CERTIFICATIONS"
@@ -283,6 +341,32 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
           </SettingsGroup>
           <Text style={styles.footnote}>Separate with commas.</Text>
 
+          {/* Preferred Supplier */}
+          <SectionHeader
+            title="PREFERRED SUPPLIER"
+            style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+          />
+          <View style={styles.serviceGrid}>
+            {SUPPLIER_OPTIONS.map((supplier) => {
+              const isActive = training.preferred_supplier === supplier;
+              return (
+                <TouchableOpacity
+                  key={supplier}
+                  style={[styles.serviceCard, { minHeight: 56 }, isActive && styles.serviceCardActive]}
+                  onPress={() => setTraining({ ...training, preferred_supplier: isActive ? '' : supplier })}
+                  activeOpacity={0.6}
+                >
+                  <Text style={[styles.serviceCardLabel, isActive && styles.serviceCardLabelActive]}>
+                    {supplier}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Text style={styles.footnote}>
+            Your preferred supplier will be shown first when sourcing parts for a quote.
+          </Text>
+
           {/* Custom Instructions — navy border textarea */}
           <SectionHeader
             title="CUSTOM RULES"
@@ -295,11 +379,14 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
               onChangeText={(v) => setTraining({ ...training, custom_instructions: v })}
               placeholder={
                 'Write any custom rules for the AI:\n\n' +
-                'Examples:\n' +
+                'Pricing examples:\n' +
                 '- IF the job is a full rewire, minimum quote is \u00A33,000\n' +
+                '- Consumer unit replacements should always be \u00A3800+\n' +
+                '- Add 20% for London postcodes\n\n' +
+                'General examples:\n' +
                 '- IF the fuse board is pre-2008, recommend a replacement\n' +
-                '- Always add a 15% contingency for commercial jobs\n' +
-                '- Never quote for gas work'
+                '- Never quote for gas work\n' +
+                '- Always mention free site visit for jobs over \u00A3500'
               }
               placeholderTextColor={colors.text.tertiary}
               multiline
@@ -393,6 +480,47 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     flex: 1,
     paddingVertical: 0,
+  },
+  sliderRow: {
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.lg,
+  },
+  sliderLabelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  sliderValue: {
+    ...typography.label,
+    color: colors.text.tertiary,
+  },
+  sliderValueActive: {
+    color: colors.primary,
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  stepperButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(249,105,0,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sliderLabelsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  sliderMinMax: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    fontSize: 11,
   },
 
   /* Custom rules textarea with navy border */

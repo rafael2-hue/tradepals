@@ -7,7 +7,8 @@ import {
   generateQuoteDeclaration,
 } from './gemini-config';
 import { callGeminiProxy, getGeminiApiKey } from './api-keys';
-import type { Quote, LineItem } from '../types/quote';
+import { generateSupplierLinks } from './suppliers';
+import type { Quote, LineItem, Material } from '../types/quote';
 
 export type ManualQuoteInput = {
   name: string;
@@ -97,6 +98,24 @@ Based on ALL information provided (customer details, description, and any photos
         lineItems = [];
       }
 
+      let materials: Material[] | undefined;
+      try {
+        const rawMaterials =
+          typeof args.materials === 'string'
+            ? JSON.parse(args.materials)
+            : args.materials ?? [];
+        if (Array.isArray(rawMaterials) && rawMaterials.length > 0) {
+          materials = rawMaterials.map((m: any) => ({
+            name: m.name || 'Unknown part',
+            quantity: m.quantity || 1,
+            estimated_cost: m.estimated_cost || 0,
+            supplier_suggestions: generateSupplierLinks(m.name || ''),
+          }));
+        }
+      } catch {
+        // materials parsing failed — not critical
+      }
+
       return {
         customer_name: args.customer_name || input.name || 'Customer',
         job_summary: args.job_summary || '',
@@ -106,6 +125,7 @@ Based on ALL information provided (customer details, description, and any photos
         notes: args.notes || '',
         urgency: args.urgency || 'routine',
         timestamp: new Date().toISOString(),
+        materials,
       };
     }
   }

@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
-import { Job } from '../types/job';
-import { Quote } from '../types/quote';
+import { Job, QuoteStage, InvoiceStatus } from '../types/job';
+import { Quote, PartsAllocation } from '../types/quote';
 
 type DbJob = {
   id: string;
@@ -20,6 +20,15 @@ type DbJob = {
   urgency: string | null;
   created_at: string;
   completed_at: string | null;
+  quote_stage: string | null;
+  invoice_amount: number | null;
+  invoice_sent_at: string | null;
+  invoice_paid_at: string | null;
+  invoice_status: string | null;
+  official_quote: Quote | null;
+  parts_allocation: Record<string, string> | null;
+  customer_photos: string[] | null;
+  customer_push_token: string | null;
 };
 
 function dbToJob(row: DbJob): Job {
@@ -38,6 +47,15 @@ function dbToJob(row: DbJob): Job {
     source: row.source,
     customerPhone: row.customer_phone ?? undefined,
     customerEmail: row.customer_email ?? undefined,
+    quoteStage: (row.quote_stage as QuoteStage) ?? 'estimate',
+    invoiceAmount: row.invoice_amount ?? undefined,
+    invoiceSentAt: row.invoice_sent_at ? new Date(row.invoice_sent_at).getTime() : undefined,
+    invoicePaidAt: row.invoice_paid_at ? new Date(row.invoice_paid_at).getTime() : undefined,
+    invoiceStatus: (row.invoice_status as InvoiceStatus) ?? 'none',
+    officialQuote: row.official_quote ?? undefined,
+    partsAllocation: (row.parts_allocation as PartsAllocation) ?? undefined,
+    customerPhotos: row.customer_photos ?? undefined,
+    customerPushToken: row.customer_push_token ?? undefined,
   };
 }
 
@@ -85,6 +103,41 @@ export async function saveJob(job: Job, electricianId: string): Promise<boolean>
 
   console.log('[saveJob] Job saved:', job.id);
   return true;
+}
+
+/**
+ * Load jobs for a customer by their push token (guest inbox).
+ */
+export async function loadCustomerJobs(pushToken: string): Promise<Job[]> {
+  const { data, error } = await supabase
+    .from('jobs')
+    .select('*')
+    .eq('customer_push_token', pushToken)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Failed to load customer jobs:', error.message);
+    return [];
+  }
+
+  return (data ?? []).map(dbToJob);
+}
+
+/**
+ * Save the customer's push token on a job.
+ */
+export async function saveCustomerPushToken(
+  jobId: string,
+  pushToken: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from('jobs')
+    .update({ customer_push_token: pushToken })
+    .eq('id', jobId);
+
+  if (error) {
+    console.error('Failed to save customer push token:', error.message);
+  }
 }
 
 export async function deleteJob(id: string, electricianId?: string): Promise<boolean> {
@@ -165,6 +218,99 @@ export async function markJobComplete(jobId: string): Promise<boolean> {
 
   if (error) {
     console.error('Failed to mark job complete:', error.message);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Send an invoice for a job — updates invoice fields and payment status.
+ */
+export async function sendJobInvoice(
+  jobId: string,
+  amount: number,
+  paymentIntentId?: string,
+): Promise<boolean> {
+  const updates: Record<string, any> = {
+    payment_status: 'invoiced',
+    invoice_amount: amount,
+    invoice_sent_at: new Date().toISOString(),
+    invoice_status: 'sent',
+  };
+  if (paymentIntentId) updates.payment_intent_id = paymentIntentId;
+
+  const { error } = await supabase
+    .from('jobs')
+    .update(updates)
+    .eq('id', jobId);
+
+  if (error) {
+    console.error('Failed to send invoice:', error.message);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Save the electrician's official quote (stage 2) after site visit.
+ */
+export async function saveOfficialQuote(
+  jobId: string,
+  officialQuote: Quote,
+  partsAllocation?: PartsAllocation,
+): Promise<boolean> {
+  const updates: Record<string, any> = {
+    official_quote: officialQuote,
+    quote_stage: 'final',
+  };
+  if (partsAllocation) updates.parts_allocation = partsAllocation;
+
+  const { error } = await supabase
+    .from('jobs')
+    .update(updates)
+    .eq('id', jobId);
+
+  if (error) {
+    console.error('Failed to save official quote:', error.message);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Update parts allocation for a job (who pays for each material).
+ */
+export async function updatePartsAllocation(
+  jobId: string,
+  partsAllocation: PartsAllocation,
+): Promise<boolean> {
+  const { error } = await supabase
+    .from('jobs')
+    .update({ parts_allocation: partsAllocation })
+    .eq('id', jobId);
+
+  if (error) {
+    console.error('Failed to update parts allocation:', error.message);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Mark an invoice as paid.
+ */
+export async function markInvoicePaid(jobId: string): Promise<boolean> {
+  const { error } = await supabase
+    .from('jobs')
+    .update({
+      payment_status: 'paid',
+      invoice_paid_at: new Date().toISOString(),
+      invoice_status: 'paid',
+    })
+    .eq('id', jobId);
+
+  if (error) {
+    console.error('Failed to mark invoice paid:', error.message);
     return false;
   }
   return true;
