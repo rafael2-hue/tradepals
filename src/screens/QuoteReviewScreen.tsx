@@ -245,13 +245,8 @@ export default function QuoteReviewScreen({
             onPress={handleBookJob}
             disabled={bookLoading}
             loading={bookLoading}
-            size="sm"
+            size="lg"
             fullWidth
-            iconLeft={
-              !bookLoading ? (
-                <Ionicons name="calendar-outline" size={14} color={colors.text.inverse} />
-              ) : undefined
-            }
           />
         </View>
       )}
@@ -350,13 +345,13 @@ const styles = StyleSheet.create({
   // ─── Book job bar (above tab pill) ───────────────────────
   bookExtension: {
     position: 'absolute',
-    bottom: 108,
-    left: 44,
-    right: 44,
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    padding: spacing.sm,
-    ...shadows.md,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 34,
+    backgroundColor: 'transparent',
   },
 
   // ─── Test Mode ────────────────────────────────────────────

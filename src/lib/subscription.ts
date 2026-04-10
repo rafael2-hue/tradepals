@@ -2,29 +2,73 @@ import { supabase } from './supabase';
 
 export type SubscriptionTier = 'free' | 'starter' | 'pro';
 
+export type BillingPeriod = 'monthly' | 'yearly';
+
+export type Feature =
+  | 'official_quotes'
+  | 'invoicing'
+  | 'messaging'
+  | 'ai_training'
+  | 'certificates'
+  | 'customer_link'
+  | 'push_notifications';
+
+const FEATURE_MIN_TIER: Record<Feature, SubscriptionTier> = {
+  official_quotes: 'starter',
+  invoicing: 'starter',
+  messaging: 'starter',
+  ai_training: 'starter',
+  certificates: 'pro',
+  customer_link: 'pro',
+  push_notifications: 'pro',
+};
+
+const TIER_RANK: Record<SubscriptionTier, number> = { free: 0, starter: 1, pro: 2 };
+
+const FEATURE_LABELS: Record<Feature, { name: string; tier: string }> = {
+  official_quotes: { name: 'Official Quotes', tier: 'Starter' },
+  invoicing: { name: 'Invoicing & Payments', tier: 'Starter' },
+  messaging: { name: 'Customer Messaging', tier: 'Starter' },
+  ai_training: { name: 'AI Training', tier: 'Starter' },
+  certificates: { name: 'Compliance Certificates (BS 7671)', tier: 'Pro' },
+  customer_link: { name: 'Customer Portal Link', tier: 'Pro' },
+  push_notifications: { name: 'Push Notifications', tier: 'Pro' },
+};
+
+/** Check if a tier has access to a feature */
+export function hasFeatureAccess(tier: SubscriptionTier, feature: Feature): boolean {
+  return TIER_RANK[tier] >= TIER_RANK[FEATURE_MIN_TIER[feature]];
+}
+
+/** Get the upgrade prompt info for a locked feature */
+export function getFeatureUpgradeInfo(feature: Feature): { name: string; requiredTier: string } {
+  const info = FEATURE_LABELS[feature];
+  return { name: info.name, requiredTier: info.tier };
+}
+
 export const TIER_CONFIG: Record<SubscriptionTier, {
   name: string;
   quoteLimit: number;
-  priceLabel: string;
-  productId: string;
+  monthly: { priceLabel: string; productId: string };
+  yearly: { priceLabel: string; perMonthLabel: string; productId: string; saveLabel: string };
 }> = {
   free: {
     name: 'Free',
     quoteLimit: 5,
-    priceLabel: 'Free',
-    productId: '',
+    monthly: { priceLabel: 'Free', productId: '' },
+    yearly: { priceLabel: 'Free', perMonthLabel: 'Free', productId: '', saveLabel: '' },
   },
   starter: {
     name: 'Starter',
     quoteLimit: 25,
-    priceLabel: '\u00A314.99/month per staff',
-    productId: 'com.quotepilot.starter.monthly',
+    monthly: { priceLabel: '\u00A314.99/month', productId: 'com.quotepilot.starter.monthly' },
+    yearly: { priceLabel: '\u00A3149.99/year', perMonthLabel: '\u00A312.50/month', productId: 'com.quotepilot.starter.yearly', saveLabel: 'Save \u00A330' },
   },
   pro: {
     name: 'Pro',
     quoteLimit: Infinity,
-    priceLabel: '\u00A329.99/month per staff',
-    productId: 'com.quotepilot.pro.monthly',
+    monthly: { priceLabel: '\u00A329.99/month', productId: 'com.quotepilot.pro.monthly' },
+    yearly: { priceLabel: '\u00A3299.99/year', perMonthLabel: '\u00A325.00/month', productId: 'com.quotepilot.pro.yearly', saveLabel: 'Save \u00A360' },
   },
 };
 

@@ -4,6 +4,7 @@ import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
+import { shadows } from '../../constants/shadows';
 
 interface TabFilterProps {
   tabs: string[];
@@ -48,6 +49,7 @@ const styles = StyleSheet.create({
   },
   tabActive: {
     backgroundColor: colors.accent,
+    ...shadows.button,
   },
   tabText: {
     ...typography.labelSm,

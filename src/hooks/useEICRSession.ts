@@ -4,9 +4,12 @@ import { GenAILiveClient } from '../lib/gemini-live-client';
 import {
   MODEL_NAME,
   buildEICRLiveConfig,
+  buildMEIWCLiveConfig,
+  buildEICLiveConfig,
   updateEICRSectionDeclaration,
   completeEICRCertificateDeclaration,
 } from '../lib/gemini-config';
+import { CertificateType } from '../types/eicr';
 import { EICRCertificate, EICRCircuit, EICRObservation, EICRInspectionOutcome } from '../types/eicr';
 import { ConversationMessage } from '../types/job';
 import { EICRSection, SECTION_ORDER } from '../constants/eicr-fields';
@@ -69,6 +72,7 @@ export function useEICRSession() {
       cameraMode?: boolean;
       targetSection?: string;
       initialCertificate?: Partial<EICRCertificate>;
+      certificateType?: CertificateType;
     },
   ) => {
     intentionalDisconnect.current = false;
@@ -110,11 +114,13 @@ export function useEICRSession() {
     }
 
     const isCameraMode = options?.cameraMode ?? false;
-    // Always use the regular EICR config — the native audio model rejects system
-    // instructions containing camera/vision references (code 1007). Camera frames
-    // are sent via sendRealtimeInput regardless, and the model processes them.
-    // Camera-specific context is conveyed through the greeting message instead.
-    const config = buildEICRLiveConfig(electrician, voiceName);
+    const certType = options?.certificateType ?? 'eicr';
+    // Dispatch to the correct live config based on certificate type
+    const config = certType === 'meiwc'
+      ? buildMEIWCLiveConfig(electrician, voiceName)
+      : certType === 'eic'
+        ? buildEICLiveConfig(electrician, voiceName)
+        : buildEICRLiveConfig(electrician, voiceName);
     console.log('[EICR] Connecting to', MODEL_NAME, 'voice:', voiceName || 'default', isCameraMode ? '(camera mode)' : '');
     try {
       const success = await client.connect(MODEL_NAME, config);

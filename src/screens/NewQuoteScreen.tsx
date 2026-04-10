@@ -37,7 +37,7 @@ const HELP_SLIDES: HelpSlide[] = [
   {
     icon: 'send',
     title: 'Send to Your Customer',
-    subtitle: 'Review the quote, tweak anything if needed, and share it with your customer to collect a deposit.',
+    subtitle: 'Review the quote, tweak anything if needed, and share it with your customer to collect payment.',
   },
 ];
 
@@ -109,9 +109,9 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           <View style={{ flex: 1 }} />
           <TouchableOpacity
             onPress={() => setShowHelp(true)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: '#E8EAE9', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 8, elevation: 3 }}
           >
-            <Ionicons name="help-circle-outline" size={24} color={colors.text.tertiary} />
+            <Ionicons name="help-circle" size={20} color="#0E0E0C" />
           </TouchableOpacity>
         </View>
 

@@ -2,6 +2,31 @@
 
 > **Read this document fully before making any changes.** This is the source of truth for what QuotePilot is, how it works, and what we're building.
 
+---
+
+## Five Rules for Working on This Codebase
+
+1. **Only touch what I asked** — Don't refactor, add features, or "improve" code beyond the task. A bug fix is a bug fix, not a cleanup sprint.
+2. **Test before saying done** — Run the app, verify the change works, check for regressions. Don't call it done until it's proven.
+3. **Commit after every task** — Each completed task gets its own commit. Don't batch up unrelated changes.
+4. **Ask if unsure** — If the task is ambiguous or you're about to make a big decision, ask first. Don't guess.
+5. **Work top-down by priority** — Tackle the highest-priority item first. Don't skip ahead to easier tasks.
+
+## How to Handle Any Request
+
+Before starting ANY task I'm asked to do — whether it's a bug fix, new feature, tweak, removal, or idea — follow these steps in order:
+
+1. **Read CLAUDE.md** — Re-read this document to understand the current state, priorities, and what's already built.
+2. **Check the priority list** — Is what I'm being asked to do already on the list? If yes, work on it in its current position. If no, ask me where it should sit in the priority order before starting.
+3. **Check for conflicts** — Does this change break or contradict anything else in the app? Flag it before writing code.
+4. **Scope the task** — Tell me what files you'll touch and what the change involves before making any edits. One sentence is fine.
+5. **Build it** — Make the change. Only the change.
+6. **Test it** — Run the app, verify it works, check nothing else broke.
+7. **Commit it** — Git commit with a clear message.
+8. **Update CLAUDE.md** — Mark it done, update the priority list, and note anything that changed.
+
+If I give you a burst of multiple ideas or requests at once, do NOT start building immediately. Instead: add each one to the priority list, show me the updated list, and ask which one to start with.
+
 ## What is QuotePilot?
 
 QuotePilot is a **voice-first AI business assistant for UK electricians**. The entire business cycle — quoting, invoicing, customer communication, and compliance certification — is done through natural conversation. The electrician speaks to their phone and the AI handles everything: generates quotes, sends invoices, reminds customers, and auto-completes official certificates (EICR, EIC, MEIWC).
@@ -41,26 +66,26 @@ The orb knows what mode it's in — quoting, certifying, invoicing — based on 
 - Opens the QuotePilot app as a **guest** — no signup, no login
 - Opens a live AI video + voice session about their electrical issue
 - OR submits a manual quote (photos + text description) as a fallback
-- Reviews the generated quote
-- Pays a deposit to book the job (deposit amount is set by the electrician via AI Training)
-- Confirms job completion to release funds to the electrician
+- Reviews the generated estimate → books the job
+- Receives official quote + invoice from electrician after site visit
+- Pays invoice via app (Apple Pay, Google Pay, card)
 
 ### 2. Electrician — Voice-first business management
 - Signs up via the app (business name, contact info, email, password)
 - Gets a unique branded link/slug to share with customers
-- **Trains their AI** — sets pricing, deposit amount, conditional rules, services offered (see AI Training section)
+- **Trains their AI** — sets pricing, conditional rules, services offered (see AI Training section)
 - **Speaks to the AI to run their business** — the voice assistant handles the full job lifecycle:
   - **Quoting** — describe the job, AI generates a quote with materials and labour
   - **Invoicing** — tell the AI to send an invoice to the customer (email/SMS with payment link)
   - **Certifying** — dictate test results and observations, AI auto-fills official NAPIT/NICEIC certificates
   - **Customer management** — ask the AI to remind customers, chase payments, send updates
-- Receives **push notifications** when a new quote is generated or a deposit is paid
+- Receives **push notifications** when a new lead comes in or an invoice is paid
 - Views job history and earnings
 - **Job completion reminders** — if a customer hasn't confirmed completion, the electrician gets notified and can "remind" the customer or contact them directly
 
 ---
 
-## Core User Flow (MVP)
+## Core User Flow
 
 ```
 Customer taps electrician's link
@@ -68,18 +93,14 @@ Customer taps electrician's link
     → Chooses: Live AI Session OR Manual Quote
       → LIVE: Points camera at electrical work, speaks with AI
       → MANUAL: Uploads photos, describes work in text
-        → AI generates a detailed quote (line items, labour, materials, total)
-          → Customer reviews quote
-            → Customer pays deposit (amount set by electrician via AI Training)
-              → QuotePilot holds the funds (Stripe)
-                → Electrician is notified, does the work
-                  → Customer confirms "Job Completed"
-                    → QuotePilot deducts commission (scales with job size)
-                      → Remaining funds released to electrician
-                  → OR: Customer doesn't confirm?
-                    → Automation notifies electrician
-                    → Electrician can "Remind" customer
-                    → For unique cases: electrician can call/email customer directly
+        → AI generates a detailed estimate (line items, labour, materials, total)
+          → Customer reviews estimate → books the job
+            → Electrician is notified (new lead)
+              → Electrician visits site → creates official quote
+                → Electrician sends invoice + payment link (email/SMS)
+                  → Customer pays invoice via app (Apple Pay, Google Pay, card)
+                    → QuotePilot deducts commission (5-15% tiered)
+                      → Remaining funds sent to electrician
 ```
 
 ---
@@ -90,20 +111,24 @@ Customer taps electrician's link
 - **Live AI Quote Session** - Camera + voice chat with Gemini 2.5 Flash, real-time equipment detection
 - **Manual Quote** - Photo upload + text description, AI generates quote
 - **Quote Review** - Detailed breakdown (line items, labour, materials, VAT, total)
-- **Deposit Payment** - Stripe integration, customer pays deposit to hold
-- **Fund Release** - Customer confirms job completion, funds released
+- **Invoice Payment** - Customer pays electrician's invoice via Stripe (Apple Pay, Google Pay, card). Commission deducted automatically.
+- **Account Deletion** - Users must be able to delete their account from within the app (App Store requirement)
 - **Electrician Signup/Login** - Supabase auth, profile with slug
 - **AI Training/Pricing** - Electrician sets hourly rate, callout fee, custom instructions
 - **Electrician AI Training Screen** - Dedicated UI where electricians teach the AI their business rules (see AI Training section below)
 - **AI Learning from Quotes** - The AI improves over time by learning from completed quotes (see AI Learning section below)
-- **Push Notifications** - Notify electrician of new quotes and deposits
+- **Push Notifications** - Notify electrician of new leads and invoice payments
 - **Job History** - List of all quotes/jobs with status
 
-### Now building (post-MVP, voice-first lifecycle):
-- **Voice-first AI assistant** — The living orb interface. Electrician speaks, AI acts. Context-aware session modes (quoting, invoicing, certifying)
+### Now building:
+- **Voice-first AI assistant (The Orb)** — Siri-like animated sphere button accessible from anywhere in the app. Tap it to speak and have the AI take any action on your behalf (quoting, invoicing, certs, job management). Context-aware session modes.
+- **Full voice control mode** — Toggle in Settings that switches the entire app to voice-driven workflow. Electrician can run everything — quoting, invoicing, certificates, job management — through voice commands without touching the screen.
+- **Job detail enhancements** — When viewing a lead/job, the page currently has quote breakdown, invoice, and notes tabs. Adding:
+  - **Google Maps** — Show job location on a map, get directions
+  - **Potential parts needed** — AI-suggested parts list with supplier links
+  - **Certification** — Attach/view certificates (EICR, EIC, MEIWC) linked to that job
+- **Lead search** — Search mechanism so electricians can find specific leads and browse their "folder" of jobs/quotes
 - **Official compliance certificates** — Auto-populated NAPIT/NICEIC templates (EICR, EIC, MEIWC) using `pdf-lib`. Electrician dictates test results by voice, AI fills the official forms
-- **Invoicing by voice** — "Send Mrs Patel the invoice for eight fifty plus VAT" → AI generates and sends invoice via email/SMS with Stripe payment link
-- **Customer actions by voice** — Remind customers, chase payments, send updates — all triggered by speaking to the AI
 - **Materials with supplier links** — Quote includes swipeable parts cards with direct Screwfix/Toolstation/Google Shopping links
 
 ### Future features:
@@ -120,10 +145,18 @@ Customer taps electrician's link
 
 ## Revenue Model
 
-- **Monthly subscription** from electricians (pricing TBD — price accordingly for UK sole-trader electricians)
-- **Commission on fund release** — QuotePilot takes a small fee before releasing funds to the electrician. The commission scales with job size (larger jobs = larger commission). This is deducted automatically when the customer confirms "Job Completed" and funds are released.
+Two revenue streams:
 
-> **Note:** The Pricing.tsx component on the marketing site shows 4 tiers (Solo £39, Team £29/user, Business £24/user, Enterprise custom) but these are aspirational/future — they include features far beyond MVP. The actual MVP pricing should be set appropriately for the features we're shipping.
+1. **Subscription (Apple IAP)** — Electricians pay monthly for quote volume:
+   - Free tier: 5 quotes/month
+   - £14.99/month: 25 quotes
+   - £29.99/month: Unlimited quotes
+
+2. **Commission on invoice payments** — When a customer pays an electrician's invoice through the app, QuotePilot takes a percentage (5-15% tiered by job size). The customer pays the full invoice amount using Stripe (Apple Pay, Google Pay, credit/debit card). Commission is deducted before the electrician receives funds.
+
+> **Important:** We do NOT hold deposits. There is no deposit-hold flow. The only payments we collect are:
+> - From electricians: subscription fees (Apple IAP)
+> - From customers: invoice payments (Stripe — Apple Pay, Google Pay, card). Commission is taken from these.
 
 ---
 
@@ -143,10 +176,11 @@ Customer taps electrician's link
 | Language | TypeScript 5.9 |
 | AI | Google Gemini 2.5 Flash (native audio preview) via `@google/genai` |
 | Auth & Database | Supabase (PostgreSQL + Auth + Realtime) |
-| Payments | Stripe (deposit holds, fund release) |
+| Payments | Stripe (invoice payments — Apple Pay, Google Pay, card) + Apple IAP (subscriptions) |
 | Camera | `react-native-vision-camera` 4.7 |
 | Audio | `react-native-live-audio-stream` + `expo-av` |
 | Navigation | React Navigation 7 (bottom tabs + native stack) |
+| Analytics | PostHog (`posthog-react-native`) |
 | Notifications | `expo-notifications` |
 | Image Picking | `expo-image-picker` |
 
@@ -165,8 +199,8 @@ sitepilot-mobile/
 │   │   ├── 001_initial_schema.sql   # Full DB schema with RLS policies
 │   │   └── 002_extended_schema.sql  # Extended ai_training, ai_learning, quote_feedback
 │   └── functions/
-│       ├── capture-payment/         # Stripe fund release + tiered commission
-│       ├── create-payment-intent/   # Stripe deposit hold (capture_method: manual)
+│       ├── capture-payment/         # Stripe payment capture + tiered commission
+│       ├── create-payment-intent/   # Stripe payment intent for invoice payments
 │       └── send-push-notification/  # Expo Push API wrapper
 └── src/
     ├── types/
@@ -216,7 +250,7 @@ sitepilot-mobile/
     │   ├── NewQuoteScreen.tsx        # Hub: choose Live or Manual
     │   ├── LiveSessionScreen.tsx     # Camera + AI voice session
     │   ├── ManualQuoteScreen.tsx     # Photo upload + text form
-    │   ├── QuoteReviewScreen.tsx     # Quote breakdown + Stripe deposit payment
+    │   ├── QuoteReviewScreen.tsx     # Quote breakdown + payment
     │   ├── JobsListScreen.tsx        # All past quotes/jobs
     │   ├── JobDetailScreen.tsx       # Single job: fund release, commission breakdown
     │   ├── TrainAIScreen.tsx         # Electrician AI training (pricing, rules, services)
@@ -263,7 +297,7 @@ sitepilot-mobile/
 | `electricians` | User profiles (business name, contact, slug, service area) |
 | `ai_training` | Per-electrician AI config (hourly_rate, callout_fee, services, custom_instructions, services_offered, working_preferences, personality_settings) |
 | `ai_learning` | **NEW** — Per-electrician learning data (equipment_patterns, pricing_history, common_jobs, quote_accuracy_score, total_completed_quotes) |
-| `jobs` | Quotes + deposits (customer info, quote JSON, equipment, conversation, payment_status) |
+| `jobs` | Quotes + invoices (customer info, quote JSON, equipment, conversation, payment_status) |
 | `push_tokens` | Expo push notification tokens |
 
 **Payment statuses:** `unpaid` → `held` → `released` (or `refunded`)
@@ -273,8 +307,8 @@ sitepilot-mobile/
 ### `ai_training` table (extended for training UI):
 - `hourly_rate` — numeric
 - `callout_fee` — numeric
-- `deposit_type` — text ('fixed' or 'percentage')
-- `deposit_value` — numeric (e.g. 100 for £100, or 50 for 50%)
+- `deposit_type` — text (legacy field, no longer used — deposits removed)
+- `deposit_value` — numeric (legacy field, no longer used — deposits removed)
 - `services` — JSONB array of {name, price_low, price_high, duration_hours}
 - `custom_instructions` — text (free-form IF/THEN rules from electrician)
 - `services_offered` — JSONB object of {service_category: boolean} toggles
@@ -302,51 +336,71 @@ sitepilot-mobile/
 
 ## Current Development Status
 
+**Current version:** Build 23 on TestFlight / App Store Connect (bundle ID: `com.quotepilot.app`)
+**App Store status:** REJECTED (v1.0, reviewed 31 March 2026) — see App Store Rejection Issues below
+
 ### What's built:
-- Full navigation structure (auth flow + tab navigator + stack screens)
-- Login and signup screens (Supabase auth)
+- Full navigation structure (auth flow + tab navigator + stack screens) — 36 screens
+- Login and signup screens (Supabase auth — email, Apple, Google, Facebook)
 - Live AI session screen with camera, voice bars, equipment highlighting
 - Manual quote screen with photo picker and text input
 - Quote review screen with line item breakdown
-- Jobs list and job detail screens
+- Two-stage quoting (customer AI estimate → electrician official quote)
+- Jobs list and job detail screens with invoice sending
 - Gemini integration (WebSocket live session + manual quote generation)
-- Comprehensive AI system prompts with UK electrical pricing
+- Comprehensive AI system prompts (1,660 lines) with UK electrical pricing
 - Supabase client and job CRUD operations
-- Database migration with RLS policies (001 + 002 extended schema)
-- **Supabase project set up** with credentials in `.env`
-- **Customer guest flow** — GuestContext, CustomerWelcomeScreen, CustomerQuoteChoiceScreen, useElectricianContext dual-mode hook
-- **Stripe deposit hold integration** — `@stripe/stripe-react-native` + Supabase Edge Function (`create-payment-intent`) + QuoteReviewScreen with real payment sheet. Deposit amount calculated from electrician's `ai_training.deposit_type` / `deposit_value` config. Uses `capture_method: 'manual'` to authorise without charging.
-- **Fund release mechanism** — Supabase Edge Function (`capture-payment`) captures the held PaymentIntent when electrician marks job complete. Commission calculated server-side with tiered rates (5-10% based on job size). JobDetailScreen shows "Mark Complete & Release Funds" button for held deposits, commission breakdown, and payout amount after release.
-- **Train Your AI screen** — Full electrician training UI at Settings → Train Your AI. Covers: hourly rate, callout fee, VAT, deposit (fixed/percentage), service area, services offered (12 categories with toggles), certifications, and custom IF/THEN rules. Saves to `ai_training` table in Supabase.
-- **AI learning feedback loop** — `src/lib/learning.ts` tracks equipment patterns, pricing history, and common jobs per electrician. After fund release in JobDetailScreen, `updateLearningFromJob()` updates the `ai_learning` table. Learning data is loaded in `useElectricianContext`, passed through `useGeminiLive` → `buildLiveConfig` → `buildSystemInstruction`, and injected as a "Learning Context" section in the Gemini system prompt (common job types, equipment recognition confidence, recent pricing ranges).
-- **Customer feedback survey** — `src/screens/FeedbackScreen.tsx` with 3 questions: quote accuracy (very accurate / somewhat / not), AI helpfulness (yes / partially / no), and optional free text. Submits to `quote_feedback` table via `src/lib/feedback.ts`. Accessible from deposit success screen ("Share Your Experience" button). Data is for analytics, NOT fed into AI prompt.
-- **Push notifications** — `src/lib/notifications.ts` handles token registration (saved to `push_tokens` table), notification listeners, and sending via Edge Function. `ElectricianTabs` registers push token on mount. `QuoteReviewScreen` sends a notification to the electrician when a deposit is placed. Edge Function at `supabase/functions/send-push-notification/` sends via Expo Push API.
-- **Deep linking** — `src/lib/deep-link.ts` extracts slug from `quotepilot.com/<slug>` or `quotepilot://<slug>` URLs. `AppContent` handles initial URLs (cold start) and runtime URL events via `expo-linking`. Loads electrician via `loadElectricianBySlug()` in GuestContext. `app.json` configured with `scheme: "quotepilot"`, iOS `associatedDomains`, and Android `intentFilters`. SettingsScreen has "Share Your Quote Link" with native share sheet.
+- Database schema: 13 migrations with RLS policies
+- Customer guest flow — GuestContext, customer screens, dual-mode hook
+- Stripe invoice payment integration (Apple Pay, Google Pay, card)
+- Train Your AI screen — pricing, services, rules
+- AI learning feedback loop — equipment patterns, pricing history, common jobs fed into Gemini prompt
+- Customer feedback survey — 3-question post-job survey
+- Push notifications — token registration, alerts, deep link routing
+- Deep linking — `quotepilot.com/<slug>` and `quotepilot://<slug>` URLs
+- EICR/EIC/MEIWC certificate workflow with AI voice-fill and PDF generation
+- Invoice PDF generation + email/SMS sending
+- Subscription screen UI (but IAP not wired up — see below)
 
-### What's NOT done yet:
-1. ~~System prompt expansion~~ DONE
-2. ~~AI Learning System~~ DONE
-3. ~~Customer Feedback Survey~~ DONE
-4. ~~Push notifications~~ DONE
-5. ~~Electrician's unique link/slug~~ DONE
+### App Store Rejection Issues (must fix before next submission):
 
-### Stripe setup (requires user action):
-- Stripe publishable key needs to be set in `.env` (`EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY`)
-- Stripe secret key needs to be set as a Supabase Edge Function secret: `supabase secrets set STRIPE_SECRET_KEY=sk_test_...`
-- The Edge Function at `supabase/functions/create-payment-intent/index.ts` needs to be deployed: `supabase functions deploy create-payment-intent`
-- Apple Pay merchant ID (`merchant.com.quotepilot`) configured in app.json; needs Apple Developer account setup for production
+**1. Guideline 5.1.2(i) — App Tracking Transparency**
+- Privacy labels in App Store Connect say the app tracks users (Product Interaction, Crash Data, Performance Data, Other Diagnostic Data)
+- But the app does NOT use AppTrackingTransparency framework to request permission
+- **Fix:** Either update the privacy labels in App Store Connect to indicate we don't track (if true), OR implement ATT permission prompt if we do track. Most likely we just need to correct the privacy labels since we don't actually track users for advertising.
 
-### Priority order for remaining work:
-1. ~~Set up Supabase project and add credentials~~ DONE
-2. ~~Implement the customer guest flow~~ DONE
-3. ~~Integrate Stripe for deposit holds~~ DONE
-4. ~~Build the fund release mechanism~~ DONE
-5. ~~Build the "Train Your AI" screen for electricians~~ DONE
-6. ~~Expand the Gemini system prompt to production quality~~ DONE (270 → 820 lines, all 12 sections)
-7. ~~Build the AI learning feedback loop~~ DONE (learning.ts + wired into JobDetailScreen, useElectricianContext, gemini-config.ts)
-8. ~~Build customer post-job feedback survey~~ DONE (FeedbackScreen.tsx + feedback.ts, accessible from deposit success screen)
-9. ~~Add push notifications~~ DONE (notifications.ts + send-push-notification edge function, token registration in ElectricianTabs, deposit notification from QuoteReviewScreen)
-10. ~~Implement deep linking for electrician slugs~~ DONE (deep-link.ts URL parser, AppContent handles initial + runtime deep links, app.json with scheme/associatedDomains/intentFilters, "Share Your Link" in SettingsScreen)
+**2. Guideline 2.1(b) — In-App Purchase products not submitted**
+- The app references subscription tiers but the IAP products haven't been created/submitted in App Store Connect
+- **Fix:** Create the IAP subscription products in App Store Connect (Free/5, £14.99/25, £29.99/unlimited), add screenshots, and submit them for review alongside the binary.
+
+**3. Guideline 5.1.1(v) — No account deletion option**
+- The app supports account creation but has no way to delete an account
+- **Fix:** Add account deletion flow in Settings. Must fully delete the account (not just deactivate). Can include a confirmation step but cannot require contacting support. Need to record a demo video for App Review showing the full flow.
+
+### What's NOT done yet (priority order):
+1. ~~Account deletion~~ DONE — `delete-account` edge function + Delete Account button in SettingsScreen
+2. ~~App Tracking Transparency fix~~ DONE — Privacy labels updated in App Store Connect
+3. ~~Apple IAP subscription products~~ DONE — Products created in App Store Connect + code wired with receipt validation
+4. ~~Deposit/callout cleanup~~ DONE — All deposit, callout fee, and fund release references removed from code
+5. ~~PostHog analytics~~ DONE — PostHogProvider wrapping app, autocapture enabled, custom event helpers in analytics.ts
+6. **The Orb (voice AI button)** — Siri-like sphere accessible from anywhere, takes any action by voice
+5. **Full voice control mode** — Settings toggle for hands-free workflow
+6. **Job detail enhancements** — Google Maps, potential parts, certification tabs
+7. **Lead search** — Search/filter across all leads and jobs
+8. **Quote counter/limits per subscription tier**
+
+### Stripe setup:
+- Stripe publishable key set in `.env` (`EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY`) ✅
+- Stripe secret key set as Supabase Edge Function secret ✅
+- Edge Functions deployed for payment processing ✅
+- Apple Pay merchant ID (`merchant.com.quotepilot`) configured in app.json ✅
+
+### Build & Upload Rules:
+- **NEVER use EAS Build** or any third-party cloud build service
+- **Always build locally** using Xcode
+- **Upload directly to TestFlight/App Store Connect** using Xcode's Organizer or `xcrun altool`
+- The process is: `npx expo prebuild --platform ios` → Open `ios/` in Xcode → Archive → Upload to App Store Connect
+- No middleman. No Expo servers. Direct to Apple.
 
 ---
 
@@ -354,7 +408,7 @@ sitepilot-mobile/
 
 **Reference standard:** The system prompts in https://github.com/x1xhlol/system-prompts-and-models-of-ai-tools (Cursor, Lovable, Claude Code, etc.) contain thousands of lines of exhaustive instructions covering every edge case, conversation flow, error recovery, tool usage, and behavioural rule. **QuotePilot's Gemini system prompt must match this level of detail.**
 
-The current prompt in `src/lib/gemini-config.ts` (~270 lines) is a solid foundation but needs to be expanded significantly. The system prompt should be treated as a **living document** — the most important file in the codebase — and should cover:
+The system prompt in `src/lib/gemini-config.ts` is now **1,660 lines** with all 12 sections implemented. It is dynamically built by `buildSystemInstruction()` and should be treated as a **living document** — the most important file in the codebase. It covers:
 
 ### What the system prompt MUST include:
 1. **Identity & Role** - Who the AI is, who it represents, what it can/cannot do
@@ -382,15 +436,19 @@ The current prompt in `src/lib/gemini-config.ts` (~270 lines) is a solid foundat
 
 QuotePilot's differentiator is that the **entire business cycle runs through voice conversation**. The cognitive load of typing, navigating forms, and managing paperwork is eliminated. The electrician talks, the AI does.
 
-### The Orb — Primary Interface (building towards)
+### The Orb — Primary Interface (NOW BUILDING)
 
-The ultimate UI is a single screen with an **animated living orb** — a pulsing, breathing circle that responds to voice input. It is the electrician's AI assistant, always ready. No tabs, no menus, no forms. Just speak.
+A **Siri-like animated sphere button** accessible from anywhere in the app. Tap it to activate voice mode — the AI can take any action on the electrician's behalf. The orb is a pulsing, breathing circle that responds to voice input. It is the electrician's AI assistant, always ready.
 
 The orb is context-aware. It understands what the electrician needs based on what they say:
 - Mentions a new job or customer problem → **Quoting mode**
 - Mentions test results, Ze, Zs, insulation resistance → **Certification mode**
 - Mentions sending, invoicing, charging → **Invoicing mode**
 - Mentions reminding, chasing, contacting → **Customer action mode**
+
+### Full Voice Control Mode (NOW BUILDING)
+
+A toggle in Settings that switches the entire app to voice-driven workflow. When enabled, the electrician can run everything — quoting, invoicing, certificates, job management — through voice commands without needing to touch the screen. The Orb becomes the primary interface and the app listens continuously for commands.
 
 ### Voice Session Modes
 
@@ -415,7 +473,7 @@ The key principle: **the electrician describes reality, the AI produces document
 - "Consumer unit swap, 12-way with SPD, Mrs Patel, 14 Elm Road" → Quote with line items + Materials list with supplier links
 - "Ze 0.35, Zs ring final 1.2, insulation 200 meg plus, RCD 18ms, all satisfactory" → MEIWC certificate auto-filled
 - "Send her the invoice for eight fifty plus VAT" → Invoice emailed with payment link
-- "Job done, mark it complete" → Funds released, customer notified
+- "Job done, mark it complete" → Job status updated, customer notified
 
 ### Official Certificate Templates
 
@@ -493,10 +551,9 @@ Don't overwhelm electricians with options. Every setting must directly affect qu
 
 ### What electricians can configure:
 
-#### 1. Pricing & Deposit
+#### 1. Pricing
 - **Hourly rate** — base rate for labour
 - **Callout fee** — fixed fee for attending site
-- **Deposit amount** — how much the customer pays upfront (fixed amount OR percentage of quote). This is what the AI tells the customer to pay when presenting the quote.
 - **Service-specific pricing** — custom prices for specific job types (overrides defaults)
 - **VAT registered?** — whether to include VAT in quotes
 
@@ -526,7 +583,7 @@ The electrician should be able to add plain-English rules that the AI follows. E
 
 ### How training data flows into the prompt:
 All of this feeds into `buildSystemInstruction()`:
-- Pricing + deposit rules → `PRICING` section
+- Pricing rules → `PRICING` section
 - Conditional rules → `BUSINESS-SPECIFIC RULES` section
 - Services → `SERVICES OFFERED` section
 - Service area + certifications → `WORKING PREFERENCES` section

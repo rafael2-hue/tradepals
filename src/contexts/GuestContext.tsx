@@ -15,8 +15,6 @@ type ElectricianProfile = {
 
 type TrainingData = {
   hourly_rate: number | null;
-  deposit_type: 'fixed' | 'percentage';
-  deposit_value: number;
   services: Array<{
     name: string;
     price_low: number;
@@ -78,8 +76,6 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
     if (trainingData) {
       setTraining({
         hourly_rate: trainingData.hourly_rate,
-        deposit_type: trainingData.deposit_type ?? 'percentage',
-        deposit_value: trainingData.deposit_value ?? 50,
         services: trainingData.services ?? [],
         custom_instructions: trainingData.custom_instructions,
         services_offered: trainingData.services_offered ?? {},

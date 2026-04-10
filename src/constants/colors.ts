@@ -3,7 +3,7 @@ export const colors = {
   primary: '#0E0E0C',
   primaryLight: '#E9EBE3',
 
-  // Accent — Pumpkin Spice (buttons, CTAs, active states)
+  // Accent — Slate Blue (buttons, CTAs, active states)
   accent: '#F96900',
 
   // Selected — Dusty Olive (active/selected states)
@@ -37,7 +37,7 @@ export const colors = {
   // Status
   status: {
     success: '#646F4B',
-    warning: '#F96900',
+    warning: '#E6930A',
     error: '#931621',
     info: '#0E0E0C',
   },
@@ -45,14 +45,14 @@ export const colors = {
   // Status backgrounds
   statusBg: {
     success: '#E9EBE3',
-    warning: '#FFF0E5',
+    warning: '#FFF5E6',
     error: '#F4E2E4',
     info: '#F2F4F3',
   },
 
   // Status text
   statusText: {
-    warning: '#F96900',
+    warning: '#E6930A',
   },
 
   // Navigation
@@ -83,8 +83,8 @@ export const colors = {
 
   // EICR observation code colors
   eicr: {
-    c3Bg: '#FFF0E5',
-    c3Text: '#F96900',
+    c3Bg: '#FFF8E1',
+    c3Text: '#E6930A',
     limBg: '#F3E5F5',
     limText: '#7B1FA2',
   },

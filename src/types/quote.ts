@@ -19,6 +19,7 @@ export type Material = {
 
 export type Quote = {
   customer_name: string;
+  customer_address?: string;
   job_summary: string;
   line_items: LineItem[];
   total_estimate_low: number;

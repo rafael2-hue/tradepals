@@ -16,6 +16,7 @@ import { radii } from '../constants/radii';
 import { useAuth } from '../contexts/AuthContext';
 import {
   ScreenContainer,
+  ScreenHeader,
   SectionHeader,
   SettingsGroup,
   SettingsRow,
@@ -30,12 +31,12 @@ const FAQ_ITEMS = [
   {
     question: 'Can I change my pricing?',
     answer:
-      'Yes! Go to Settings > Train Your AI to update your hourly rate, callout fee, and other pricing.',
+      'Yes! Go to Settings > Train Your AI to update your hourly rate, services, and other pricing.',
   },
   {
-    question: 'How does the callout fee work?',
+    question: 'How does payment work?',
     answer:
-      'Customers pay your callout fee when they accept a quote. This confirms the booking and is deducted from the final job cost.',
+      'You send an invoice to the customer after the job. They pay through the app using Apple Pay, Google Pay, or card. QuotePilot takes a small commission from the payment.',
   },
 ];
 
@@ -61,7 +62,7 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
   );
 }
 
-export default function SupportScreen() {
+export default function SupportScreen({ navigation }: { navigation: any }) {
   const { electrician } = useAuth();
   const phone = electrician?.phone;
   const email = electrician?.email;
@@ -72,14 +73,13 @@ export default function SupportScreen() {
       padded={false}
       edges={['top']}
     >
+      <ScreenHeader title="Support" onBack={() => navigation.goBack()} />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Page Title */}
-        <Text style={styles.pageTitle}>Support</Text>
         <Text style={styles.subtitle}>We're here to help. Reach out anytime.</Text>
 
         {/* FAQ Section */}

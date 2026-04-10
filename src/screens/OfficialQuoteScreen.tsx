@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
@@ -20,13 +21,16 @@ import { shadows } from '../constants/shadows';
 import { Job } from '../types/job';
 import { Quote, LineItem, Material, PartsAllocation } from '../types/quote';
 import { saveOfficialQuote } from '../lib/storage';
-import { sendInvoice } from '../lib/stripe';
 import { generateSupplierLinks } from '../lib/suppliers';
+import { sendQuoteViaEmail, sendQuoteViaSMS, previewQuotePdf } from '../lib/invoice-pdf';
 import { useAuth } from '../contexts/AuthContext';
 import { incrementQuoteCount, getSubscriptionStatus, SubscriptionStatus } from '../lib/subscription';
-import { ScreenContainer, ScreenHeader, Button, Divider } from '../components/ui';
+import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
+import LiveWaveform from '../components/ui/LiveWaveform';
 import PartCard from '../components/ui/PartCard';
 import PaywallScreen from './PaywallScreen';
+import { useVoiceCapture } from '../hooks/useVoiceCapture';
+import { parseVoiceToQuote } from '../lib/voice-quote-parser';
 
 type EditableLineItem = LineItem & { id: string };
 type EditableMaterial = Material & { id: string };
@@ -39,7 +43,7 @@ export default function OfficialQuoteScreen({
   navigation: any;
 }) {
   const job: Job = route.params?.job;
-  const { user, aiTraining } = useAuth();
+  const { user, aiTraining, electrician } = useAuth();
   const preferredSupplier = aiTraining?.preferred_supplier ?? undefined;
   const [showPaywall, setShowPaywall] = useState(false);
   const [subStatus, setSubStatus] = useState<SubscriptionStatus | null>(null);
@@ -63,6 +67,63 @@ export default function OfficialQuoteScreen({
   );
   const [partsAllocation, setPartsAllocation] = useState<PartsAllocation>({});
   const [saving, setSaving] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const [voiceMode, setVoiceMode] = useState(false);
+
+  const handleVoiceProcess = useCallback(async (transcript: string) => {
+    const parsed = await parseVoiceToQuote(transcript);
+    if (parsed.jobSummary) setJobSummary(parsed.jobSummary);
+    if (parsed.customerName) setCustomerName(parsed.customerName);
+    if (parsed.lineItems.length > 0) {
+      setLineItems(parsed.lineItems.map((li, i) => ({
+        id: `li-${Date.now()}-${i}`,
+        description: li.description,
+        estimated_hours: li.estimated_hours,
+        estimated_cost: li.estimated_cost,
+      })));
+    }
+    if (parsed.materials.length > 0) {
+      setMaterials(parsed.materials.map((m, i) => ({
+        id: `mat-${Date.now()}-${i}`,
+        name: m.name,
+        quantity: m.quantity,
+        estimated_cost: m.estimated_cost,
+        supplier_suggestions: generateSupplierLinks(m.name),
+      })));
+    }
+    if (parsed.notes) setNotes(parsed.notes);
+    setVoiceMode(false);
+    return parsed;
+  }, []);
+
+  const voice = useVoiceCapture({ onProcess: handleVoiceProcess });
+
+  const handlePreview = async () => {
+    if (lineItems.length === 0) {
+      Alert.alert('No Line Items', 'Add at least one task to preview the quote.');
+      return;
+    }
+    setPreviewing(true);
+    await previewQuotePdf({
+      electricianName: electrician?.business_name ?? 'Electrician',
+      electricianPhone: electrician?.phone ?? undefined,
+      electricianEmail: user?.email ?? undefined,
+      customerName: customerName || 'Customer',
+      customerAddress: job?.quote?.customer_address ?? undefined,
+      jobSummary: jobSummary || 'Electrical work',
+      lineItems: lineItems.map(({ id, ...rest }) => rest),
+      materials: materials
+        .filter((m) => partsAllocation[m.id] !== 'electrician')
+        .map(({ id, ...rest }) => rest),
+      totalAmount: total + materials
+        .filter((m) => partsAllocation[m.id] !== 'electrician')
+        .reduce((sum, m) => sum + m.estimated_cost * m.quantity, 0),
+      quoteDate: new Date().toISOString(),
+      jobId: job?.id ?? 'preview',
+      notes: notes || undefined,
+    });
+    setPreviewing(false);
+  };
 
   const total = useMemo(
     () => lineItems.reduce((sum, li) => sum + (li.estimated_cost || 0), 0),
@@ -206,32 +267,58 @@ export default function OfficialQuoteScreen({
     setSaving(false);
 
     if (ok) {
-      Alert.alert(
-        'Official Quote Saved',
-        'Send the invoice to the customer?',
-        [
-          { text: 'Later', style: 'cancel', onPress: () => navigation.goBack() },
-          {
-            text: 'Send Invoice',
-            onPress: async () => {
-              try {
-                await sendInvoice(
-                  job.id,
-                  user.id,
-                  grandTotal,
-                  customerName,
-                  job.customerEmail,
-                  job.customerPhone,
-                  jobSummary,
-                );
-                Alert.alert('Invoice Sent', `Invoice for \u00A3${grandTotal.toLocaleString()} sent to ${customerName}.`);
-              } catch (err: any) {
-                Alert.alert('Invoice Error', err.message || 'Failed to send invoice.');
-              }
-              navigation.goBack();
-            },
+      const sendParams = {
+        recipientEmail: job.customerEmail ?? '',
+        electricianName: electrician?.business_name ?? 'Electrician',
+        electricianPhone: electrician?.phone ?? undefined,
+        electricianEmail: user?.email ?? undefined,
+        customerName,
+        customerAddress: job.quote?.customer_address ?? undefined,
+        jobSummary,
+        lineItems: lineItems.map(({ id, ...rest }) => rest),
+        materials: materials
+          .filter((m) => partsAllocation[m.id] !== 'electrician')
+          .map(({ id, ...rest }) => rest),
+        totalAmount: grandTotal,
+        quoteDate: new Date().toISOString(),
+        jobId: job.id,
+        notes: notes || undefined,
+      };
+
+      const buttons: any[] = [];
+
+      if (job.customerEmail) {
+        buttons.push({
+          text: 'Send via Email',
+          onPress: async () => {
+            await sendQuoteViaEmail(sendParams);
+            navigation.goBack();
           },
-        ],
+        });
+      }
+
+      if (job.customerPhone) {
+        buttons.push({
+          text: 'Send via SMS',
+          onPress: () => {
+            sendQuoteViaSMS({
+              phone: job.customerPhone!,
+              electricianName: electrician?.business_name ?? 'Electrician',
+              customerName,
+              totalAmount: grandTotal,
+              jobSummary,
+            });
+            navigation.goBack();
+          },
+        });
+      }
+
+      buttons.push({ text: 'Later', style: 'cancel' as const, onPress: () => navigation.goBack() });
+
+      Alert.alert(
+        'Quote Saved',
+        `Send this \u00A3${grandTotal.toLocaleString()} quote to ${customerName}?`,
+        buttons,
       );
     } else {
       Alert.alert('Error', 'Failed to save the official quote. Please try again.');
@@ -270,7 +357,87 @@ export default function OfficialQuoteScreen({
 
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      <ScreenHeader title="Official Quote" onBack={() => navigation.goBack()} />
+      <ScreenHeader
+        title="Official Quote"
+        onBack={() => {
+          if (voiceMode) { voice.cancel(); setVoiceMode(false); }
+          else navigation.goBack();
+        }}
+        rightAction={
+          <TouchableOpacity
+            onPress={() => {
+              if (voiceMode) { voice.cancel(); setVoiceMode(false); }
+              else setVoiceMode(true);
+            }}
+            style={{ padding: spacing.xs }}
+          >
+            <Ionicons
+              name={voiceMode ? 'create-outline' : 'mic-outline'}
+              size={22}
+              color={colors.accent}
+            />
+          </TouchableOpacity>
+        }
+      />
+
+      {/* Voice Mode Overlay */}
+      {voiceMode && (
+        <View style={styles.voiceOverlay}>
+          <View style={styles.voiceContent}>
+            <Text style={styles.voiceTitle}>
+              {voice.isProcessing ? 'Processing...' : voice.isRecording ? 'Listening...' : 'Tap to start dictating'}
+            </Text>
+            <Text style={styles.voiceHint}>
+              {voice.isRecording
+                ? 'Describe the job, tasks, costs, and materials'
+                : voice.isProcessing
+                  ? 'AI is parsing your quote'
+                  : 'Press the mic button below to dictate your official quote'}
+            </Text>
+
+            {voice.isRecording && (
+              <LiveWaveform amplitude={voice.amplitude} isActive={voice.isRecording} />
+            )}
+
+            {voice.isProcessing && (
+              <ActivityIndicator size="large" color={colors.accent} style={{ marginVertical: spacing.xl }} />
+            )}
+
+            {(voice.transcript || voice.partialTranscript) && (
+              <View style={styles.voiceTranscriptCard}>
+                <Text style={styles.voiceTranscriptText}>
+                  {voice.transcript}
+                  {voice.partialTranscript ? ` ${voice.partialTranscript}` : ''}
+                </Text>
+              </View>
+            )}
+
+            {voice.error && (
+              <Text style={styles.voiceError}>{voice.error}</Text>
+            )}
+
+            {voice.isRecording && (
+              <Text style={styles.voiceDuration}>
+                {Math.floor(voice.duration / 60).toString().padStart(2, '0')}:{(voice.duration % 60).toString().padStart(2, '0')}
+              </Text>
+            )}
+          </View>
+
+          <View style={styles.voiceActions}>
+            {!voice.isRecording && !voice.isProcessing && (
+              <TouchableOpacity style={styles.voiceMicButton} onPress={voice.startRecording} activeOpacity={0.7}>
+                <Ionicons name="mic" size={32} color={colors.white} />
+              </TouchableOpacity>
+            )}
+            {voice.isRecording && (
+              <TouchableOpacity style={styles.voiceDoneButton} onPress={voice.finish} activeOpacity={0.7}>
+                <Ionicons name="checkmark" size={24} color={colors.white} />
+                <Text style={styles.voiceDoneText}>Done</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      )}
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -283,71 +450,60 @@ export default function OfficialQuoteScreen({
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Reference: Original Estimate */}
-          <View style={styles.estimateRef}>
-            <Ionicons name="document-text-outline" size={16} color={colors.text.secondary} />
-            <Text style={styles.estimateRefText}>
-              Original estimate: {'\u00A3'}{estimate?.total_estimate_low?.toLocaleString()} {'\u2013'} {'\u00A3'}{estimate?.total_estimate_high?.toLocaleString()}
-            </Text>
+          {/* Estimate reference — subtle inline */}
+          <Text style={styles.estimateRefText}>
+            Original estimate: {'\u00A3'}{estimate?.total_estimate_low?.toLocaleString()} {'\u2013'} {'\u00A3'}{estimate?.total_estimate_high?.toLocaleString()}
+          </Text>
+
+          {/* Customer + Job Description — grouped form card */}
+          <View style={styles.formCard}>
+            <TextInput
+              style={styles.formInput}
+              value={customerName}
+              onChangeText={setCustomerName}
+              placeholder="Customer name"
+              placeholderTextColor={colors.text.tertiary}
+              autoCapitalize="words"
+            />
+            <View style={styles.formDivider} />
+            <TextInput
+              style={[styles.formInput, { minHeight: 80, textAlignVertical: 'top' }]}
+              value={jobSummary}
+              onChangeText={setJobSummary}
+              placeholder="Job description"
+              placeholderTextColor={colors.text.tertiary}
+              multiline
+            />
           </View>
 
-          {/* AI Description */}
-          {estimate?.job_summary && (
-            <View style={styles.aiCard}>
-              <Text style={styles.aiLabel}>AI ASSESSMENT</Text>
-              <Text style={styles.aiBody}>{estimate.job_summary}</Text>
-            </View>
-          )}
-
-          {/* Customer Name */}
-          <Text style={styles.fieldLabel}>Customer</Text>
-          <TextInput
-            style={styles.input}
-            value={customerName}
-            onChangeText={setCustomerName}
-            placeholder="Customer name"
-            placeholderTextColor={colors.text.tertiary}
-          />
-
-          {/* Job Summary */}
-          <Text style={styles.fieldLabel}>Job Description</Text>
-          <TextInput
-            style={[styles.input, styles.multiline]}
-            value={jobSummary}
-            onChangeText={setJobSummary}
-            placeholder="Describe the work after your site visit..."
-            placeholderTextColor={colors.text.tertiary}
-            multiline
-          />
-
-          {/* Line Items */}
+          {/* Tasks & Labour */}
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionLabel}>TASKS & LABOUR</Text>
+            <Text style={styles.sectionLabel}>Tasks & Labour</Text>
             <TouchableOpacity onPress={addLineItem} activeOpacity={0.7}>
               <Ionicons name="add-circle-outline" size={22} color={colors.accent} />
             </TouchableOpacity>
           </View>
 
           {lineItems.map((li, i) => (
-            <View key={li.id} style={styles.lineItemCard}>
+            <View key={li.id} style={styles.formCard}>
               <View style={styles.lineItemHeader}>
-                <Text style={styles.lineItemNum}>#{i + 1}</Text>
-                <TouchableOpacity onPress={() => removeLineItem(li.id)}>
-                  <Ionicons name="close-circle" size={20} color={colors.text.tertiary} />
+                <TextInput
+                  style={[styles.formInput, { flex: 1 }]}
+                  value={li.description}
+                  onChangeText={(v) => updateLineItem(li.id, 'description', v)}
+                  placeholder="Task description"
+                  placeholderTextColor={colors.text.tertiary}
+                />
+                <TouchableOpacity onPress={() => removeLineItem(li.id)} style={{ padding: spacing.md }}>
+                  <Ionicons name="close" size={18} color={colors.text.tertiary} />
                 </TouchableOpacity>
               </View>
-              <TextInput
-                style={styles.lineInput}
-                value={li.description}
-                onChangeText={(v) => updateLineItem(li.id, 'description', v)}
-                placeholder="Task description"
-                placeholderTextColor={colors.text.tertiary}
-              />
+              <View style={styles.formDivider} />
               <View style={styles.lineItemRow}>
                 <View style={styles.lineItemField}>
                   <Text style={styles.lineItemFieldLabel}>Hours</Text>
                   <TextInput
-                    style={styles.lineInputSmall}
+                    style={styles.formInput}
                     value={li.estimated_hours ? li.estimated_hours.toString() : ''}
                     onChangeText={(v) => updateLineItem(li.id, 'estimated_hours', v)}
                     keyboardType="decimal-pad"
@@ -355,10 +511,11 @@ export default function OfficialQuoteScreen({
                     placeholderTextColor={colors.text.tertiary}
                   />
                 </View>
+                <View style={styles.lineFieldDivider} />
                 <View style={styles.lineItemField}>
-                  <Text style={styles.lineItemFieldLabel}>Cost ({'\u00A3'})</Text>
+                  <Text style={styles.lineItemFieldLabel}>{'\u00A3'} Cost</Text>
                   <TextInput
-                    style={styles.lineInputSmall}
+                    style={styles.formInput}
                     value={li.estimated_cost ? li.estimated_cost.toString() : ''}
                     onChangeText={(v) => updateLineItem(li.id, 'estimated_cost', v)}
                     keyboardType="decimal-pad"
@@ -371,15 +528,15 @@ export default function OfficialQuoteScreen({
           ))}
 
           {lineItems.length === 0 && (
-            <TouchableOpacity style={styles.emptyAdd} onPress={addLineItem}>
-              <Ionicons name="add-outline" size={20} color={colors.accent} />
-              <Text style={styles.emptyAddText}>Add a task</Text>
+            <TouchableOpacity style={styles.addBtn} onPress={addLineItem} activeOpacity={0.7}>
+              <Ionicons name="add" size={18} color={colors.accent} />
+              <Text style={styles.addBtnText}>Add a task</Text>
             </TouchableOpacity>
           )}
 
-          {/* Materials / Parts */}
+          {/* Parts & Materials */}
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionLabel}>PARTS & MATERIALS</Text>
+            <Text style={styles.sectionLabel}>Parts & Materials</Text>
             <TouchableOpacity onPress={addMaterial} activeOpacity={0.7}>
               <Ionicons name="add-circle-outline" size={22} color={colors.accent} />
             </TouchableOpacity>
@@ -416,24 +573,25 @@ export default function OfficialQuoteScreen({
           )}
 
           {materials.length === 0 && (
-            <TouchableOpacity style={styles.emptyAdd} onPress={addMaterial}>
-              <Ionicons name="add-outline" size={20} color={colors.accent} />
-              <Text style={styles.emptyAddText}>Add a part</Text>
+            <TouchableOpacity style={styles.addBtn} onPress={addMaterial} activeOpacity={0.7}>
+              <Ionicons name="add" size={18} color={colors.accent} />
+              <Text style={styles.addBtnText}>Add a part</Text>
             </TouchableOpacity>
           )}
 
           {/* Notes */}
-          <Text style={styles.fieldLabel}>Notes</Text>
-          <TextInput
-            style={[styles.input, styles.multiline]}
-            value={notes}
-            onChangeText={setNotes}
-            placeholder="Any additional notes..."
-            placeholderTextColor={colors.text.tertiary}
-            multiline
-          />
+          <View style={styles.formCard}>
+            <TextInput
+              style={[styles.formInput, { minHeight: 80, textAlignVertical: 'top' }]}
+              value={notes}
+              onChangeText={setNotes}
+              placeholder="Notes (optional)"
+              placeholderTextColor={colors.text.tertiary}
+              multiline
+            />
+          </View>
 
-          {/* Totals Summary */}
+          {/* Totals */}
           <View style={styles.totalsCard}>
             <View style={styles.totalsRow}>
               <Text style={styles.totalsLabel}>Labour & Tasks</Text>
@@ -443,31 +601,43 @@ export default function OfficialQuoteScreen({
               <Text style={styles.totalsLabel}>Parts (customer)</Text>
               <Text style={styles.totalsValue}>{'\u00A3'}{materialsCostToCustomer.toLocaleString()}</Text>
             </View>
-            <Divider />
+            <View style={styles.totalsDivider} />
             <View style={styles.totalsRow}>
               <Text style={styles.grandTotalLabel}>Total</Text>
               <Text style={styles.grandTotalValue}>{'\u00A3'}{grandTotal.toLocaleString()}</Text>
             </View>
           </View>
 
-          <View style={{ height: 160 }} />
+          <View style={{ height: 120 }} />
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Floating Save & Send */}
-      <View style={styles.floatingBar}>
-        <Button
-          title={saving ? 'Saving...' : 'Save & Send Invoice'}
+      {/* Bottom bar */}
+      <View style={styles.bottomBar}>
+        <TouchableOpacity
+          style={styles.bottomBtnOutline}
+          onPress={handlePreview}
+          disabled={previewing}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="eye-outline" size={18} color={colors.text.secondary} />
+          <Text style={styles.bottomBtnOutlineText}>{previewing ? 'Loading...' : 'Preview'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.bottomBtnPrimary}
           onPress={handleSave}
           disabled={saving}
-          loading={saving}
-          fullWidth
-          iconLeft={
-            !saving ? (
-              <Ionicons name="send-outline" size={16} color={colors.text.inverse} />
-            ) : undefined
-          }
-        />
+          activeOpacity={0.7}
+        >
+          {saving ? (
+            <ActivityIndicator size="small" color={colors.white} />
+          ) : (
+            <>
+              <Text style={styles.bottomBtnPrimaryText}>Save & Send</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.white} />
+            </>
+          )}
+        </TouchableOpacity>
       </View>
     </ScreenContainer>
   );
@@ -491,60 +661,31 @@ const styles = StyleSheet.create({
   },
 
   // Estimate reference
-  estimateRef: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-  },
   estimateRefText: {
     ...typography.bodySm,
-    color: colors.text.secondary,
-    flex: 1,
+    color: colors.text.tertiary,
+    marginBottom: spacing.lg,
   },
 
-  // AI card
-  aiCard: {
+  // Form card (grouped inputs)
+  formCard: {
     backgroundColor: colors.bg.card,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.accent,
-    borderRadius: radii.md,
-    padding: layout.cardPadding,
-    marginBottom: spacing.xl,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    marginBottom: spacing.md,
     ...shadows.sm,
   },
-  aiLabel: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    marginBottom: spacing.sm,
-  },
-  aiBody: {
+  formInput: {
     ...typography.body,
     color: colors.text.primary,
-    lineHeight: 24,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md + 2,
   },
-
-  // Form fields
-  fieldLabel: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    marginBottom: spacing.sm,
-    marginTop: spacing.md,
-  },
-  input: {
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
-    padding: spacing.lg,
-    ...typography.body,
-    color: colors.text.primary,
-    marginBottom: spacing.md,
-  },
-  multiline: {
-    minHeight: 80,
-    textAlignVertical: 'top',
+  formDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border.light,
+    marginLeft: spacing.lg,
   },
 
   // Section headers
@@ -552,44 +693,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
     marginBottom: spacing.md,
   },
   sectionLabel: {
-    ...typography.overline,
-    color: colors.text.tertiary,
+    ...typography.label,
+    color: colors.text.primary,
   },
 
   // Line items
-  lineItemCard: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.md,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border.light,
-  },
   lineItemHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
-  lineItemNum: {
-    ...typography.captionBold,
-    color: colors.text.tertiary,
-  },
-  lineInput: {
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.sm,
-    padding: spacing.md,
-    ...typography.body,
-    color: colors.text.primary,
-    marginBottom: spacing.sm,
   },
   lineItemRow: {
     flexDirection: 'row',
-    gap: spacing.md,
   },
   lineItemField: {
     flex: 1,
@@ -597,30 +715,29 @@ const styles = StyleSheet.create({
   lineItemFieldLabel: {
     ...typography.caption,
     color: colors.text.tertiary,
-    marginBottom: spacing.xs,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
   },
-  lineInputSmall: {
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.sm,
-    padding: spacing.md,
-    ...typography.body,
-    color: colors.text.primary,
+  lineFieldDivider: {
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border.light,
   },
 
-  // Empty state
-  emptyAdd: {
+  // Add button
+  addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    borderWidth: 1.5,
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    paddingVertical: spacing.md,
+    borderWidth: 1,
     borderColor: colors.border.light,
-    borderStyle: 'dashed',
-    borderRadius: radii.md,
-    padding: spacing.xl,
     marginBottom: spacing.md,
+    ...shadows.sm,
   },
-  emptyAddText: {
+  addBtnText: {
     ...typography.label,
     color: colors.accent,
   },
@@ -634,41 +751,170 @@ const styles = StyleSheet.create({
 
   // Totals
   totalsCard: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
     padding: layout.cardPadding,
-    marginTop: spacing.xl,
-    gap: spacing.md,
-    ...shadows.lg,
+    marginTop: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    ...shadows.sm,
   },
   totalsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingVertical: spacing.xs,
   },
   totalsLabel: {
-    ...typography.body,
-    color: 'rgba(255,255,255,0.7)',
+    ...typography.bodySm,
+    color: colors.text.secondary,
   },
   totalsValue: {
+    ...typography.bodySm,
+    color: colors.text.primary,
+  },
+  totalsDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border.light,
+    marginVertical: spacing.sm,
+  },
+  grandTotalLabel: {
+    ...typography.label,
+    color: colors.text.primary,
+  },
+  grandTotalValue: {
+    fontSize: 24,
+    fontFamily: typography.display.fontFamily,
+    color: colors.text.primary,
+  },
+
+  // Voice mode
+  voiceOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    top: 52,
+    backgroundColor: colors.bg.screen,
+    zIndex: 10,
+    justifyContent: 'space-between',
+    paddingBottom: 140,
+  },
+  voiceContent: {
+    flex: 1,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.xxxl,
+    alignItems: 'center',
+  },
+  voiceTitle: {
+    ...typography.h2,
+    color: colors.text.primary,
+    marginBottom: spacing.sm,
+    textAlign: 'center',
+  },
+  voiceHint: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    marginBottom: spacing.xl,
+    lineHeight: 20,
+  },
+  voiceTranscriptCard: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    padding: layout.cardPadding,
+    marginTop: spacing.xl,
+    width: '100%',
+    maxHeight: 200,
+    ...shadows.sm,
+  },
+  voiceTranscriptText: {
+    ...typography.body,
+    color: colors.text.primary,
+    lineHeight: 24,
+  },
+  voiceError: {
+    ...typography.bodySm,
+    color: colors.status.error,
+    marginTop: spacing.md,
+    textAlign: 'center',
+  },
+  voiceDuration: {
+    ...typography.h3,
+    color: colors.text.tertiary,
+    marginTop: spacing.lg,
+  },
+  voiceActions: {
+    alignItems: 'center',
+    paddingBottom: spacing.xl,
+  },
+  voiceMicButton: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.accent,
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...shadows.lg,
+  },
+  voiceDoneButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.status.success,
+    paddingHorizontal: spacing.xxxl,
+    paddingVertical: spacing.lg,
+    borderRadius: radii.pill,
+    ...shadows.md,
+  },
+  voiceDoneText: {
     ...typography.label,
     color: colors.white,
   },
-  grandTotalLabel: {
-    ...typography.h3,
-    color: colors.white,
-  },
-  grandTotalValue: {
-    ...typography.h2,
-    color: colors.white,
-  },
 
-  // Floating bar
-  floatingBar: {
-    position: 'absolute',
-    bottom: 108,
-    left: 44,
-    right: 44,
-    ...shadows.md,
+  // Bottom bar
+  bottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md,
+    paddingBottom: 34,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.light,
+    backgroundColor: colors.bg.screen,
+  },
+  bottomBtnOutline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.md + 2,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radii.lg,
+    backgroundColor: colors.bg.card,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+  },
+  bottomBtnOutlineText: {
+    ...typography.labelSm,
+    color: colors.text.secondary,
+  },
+  bottomBtnPrimary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.md + 2,
+    borderRadius: radii.lg,
+    backgroundColor: colors.accent,
+    ...shadows.sm,
+  },
+  bottomBtnPrimaryText: {
+    ...typography.label,
+    color: colors.white,
+  },
+  previewBtnText: {
+    ...typography.captionBold,
+    color: colors.accent,
+    fontSize: 11,
   },
 });

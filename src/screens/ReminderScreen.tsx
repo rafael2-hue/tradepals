@@ -35,7 +35,7 @@ export default function ReminderScreen({ navigation, route }: { navigation: any;
   const [method, setMethod] = useState<SendMethod | null>(null);
   const [timing, setTiming] = useState('now');
   const [message, setMessage] = useState(
-    `Hi ${customerName}, just a friendly reminder about your electrical quote from QuotePilot. Please take a moment to review and pay your deposit if you'd like to proceed. Thanks!`,
+    `Hi ${customerName}, just a friendly reminder about your electrical quote from QuotePilot. Please take a moment to review and pay your invoice if you'd like to proceed. Thanks!`,
   );
 
   const hasEmail = !!job?.customerEmail;
@@ -85,8 +85,7 @@ export default function ReminderScreen({ navigation, route }: { navigation: any;
           style={styles.backButton}
           activeOpacity={0.6}
         >
-          <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
-          <Text style={styles.backLabel}>Back</Text>
+          <Ionicons name="chevron-back" size={24} color="#0E0E0C" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Send Reminder</Text>
         <Text style={styles.headerSubtitle}>to {job?.quote?.customer_name || 'Customer'}</Text>
@@ -204,15 +203,9 @@ export default function ReminderScreen({ navigation, route }: { navigation: any;
       <View style={styles.floatingCard}>
         <Button
           title={timing === 'now' ? 'Send Reminder' : 'Schedule Reminder'}
-          size="sm"
+          size="lg"
+          fullWidth
           onPress={handleSend}
-          iconLeft={
-            <Ionicons
-              name={timing === 'now' ? 'send' : 'time-outline'}
-              size={14}
-              color={colors.white}
-            />
-          }
         />
       </View>
     </ScreenContainer>
@@ -227,15 +220,21 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.lg,
   },
   backButton: {
-    flexDirection: 'row',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: spacing.lg,
     alignSelf: 'flex-start',
-  },
-  backLabel: {
-    ...typography.label,
-    color: colors.text.primary,
-    marginLeft: spacing.xs,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E8EAE9',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 3,
   },
   headerTitle: {
     ...typography.h2,
@@ -353,8 +352,12 @@ const styles = StyleSheet.create({
   // Floating card (above tab pill)
   floatingCard: {
     position: 'absolute',
-    bottom: 108,
-    left: 44,
-    right: 44,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 34,
+    backgroundColor: 'transparent',
   },
 });

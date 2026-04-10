@@ -88,7 +88,7 @@ function buildSystemTypeCheckboxes(supplyType?: string): string {
   const normalised = (supplyType || '').toUpperCase().replace(/[^A-Z-]/g, '');
   return types.map(t => {
     const checked = normalised.includes(t.replace(/-/g, ''));
-    return `<span class="checkbox">${checked ? '\u2611' : '\u2610'} ${t}</span>`;
+    return `<span class="checkbox">${checked ? '<span style="font-family:serif;">&#9746;</span>' : '<span style="font-family:serif;">&#9744;</span>'} ${t}</span>`;
   }).join(' ');
 }
 
@@ -165,663 +165,302 @@ function buildObservationRows(observations: EICRObservation[]): string {
 // ── Main HTML builder ────────────────────────────────────────────────
 
 function buildEICRHtml(cert: EICRCertificate): string {
-  const overallColor = cert.overallCondition === 'satisfactory' ? '#2E7D32' : '#CC0000';
   const overallLabel = cert.overallCondition === 'satisfactory' ? 'SATISFACTORY' : 'UNSATISFACTORY';
-  const overallBg = cert.overallCondition === 'satisfactory' ? '#E8F5E9' : '#FFE5E5';
-  const certNum = cert.certificateNumber || `CERT-${new Date(cert.createdAt).getFullYear()}-${cert.id?.slice(-6)?.toUpperCase() || '000000'}`;
-  const inspectionDate = formatDate(cert.dateOfInspection);
+  const wrongLabel = cert.overallCondition === 'satisfactory' ? 'UNSATISFACTORY' : 'SATISFACTORY';
+  const certNum = cert.certificateNumber || `EICR-${new Date(cert.createdAt).getFullYear()}-${cert.id?.slice(-6)?.toUpperCase() || '000000'}`;
+  const inspDate = formatDate(cert.dateOfInspection);
   const nextDate = formatDate(cert.dateOfNextInspection);
+  const chk = (v: boolean | undefined) => v ? '<span style="font-family:serif;">&#9746;</span>' : '<span style="font-family:serif;">&#9744;</span>';
+  const fv = (v: string | number | boolean | undefined | null, fb: string = ''): string => {
+    const s = (v === undefined || v === null || v === '') ? fb : String(v);
+    if (!s) return '<span style="border-bottom:1px dotted #000;display:inline-block;min-width:60px;">&nbsp;</span>';
+    return `<strong>${esc(s)}</strong>`;
+  };
 
-  // Count schedule issues
-  const scheduleIssues = Object.values(cert.inspectionOutcomes || {}).filter(v => v !== '\u2713').length;
+  // Premises type
+  const descL = (cert.installationDescription || '').toLowerCase();
+  const isResidential = descL.includes('residential') || descL.includes('house') || descL.includes('flat') || descL.includes('domestic');
+  const isCommercial = descL.includes('commercial') || descL.includes('office') || descL.includes('shop');
+  const isIndustrial = descL.includes('industrial') || descL.includes('factory') || descL.includes('warehouse');
 
-  return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
-    font-size: 10px;
-    color: #333;
-    line-height: 1.4;
-    padding: 16px;
-  }
+  const css = `@page { margin: 0; size: A4; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #000; line-height: 1.25; background: #fff; padding: 5mm 8mm; }
+table.f { width: 100%; border-collapse: collapse; }
+table.f td, table.f th { border: 1px solid #000; padding: 2px 4px; font-size: 8pt; vertical-align: top; }
+.hdr { background: #f5f5f5; font-weight: bold; font-size: 10pt; padding: 4px 6px; }
+.title-block { border: 1px solid #000; padding: 6px 8px; position: relative; }
+.title-block h1 { font-size: 12pt; font-weight: bold; text-transform: uppercase; margin: 0; }
+.title-block .sub { font-size: 8pt; }
+.title-block .rno { position: absolute; top: 6px; right: 10px; font-size: 8pt; }
+.dots { border-bottom: 1px dotted #000; display: inline-block; min-width: 60px; }
+.ci { font-size: 8pt; margin-right: 6px; white-space: nowrap; }
+.bi { margin-right: 8px; font-size: 8pt; white-space: nowrap; }
+.pb { page-break-after: always; }
+.decl { font-size: 7pt; line-height: 1.35; padding: 3px 5px; border: 1px solid #000; border-top: none; }
+table.sig { width: 100%; border-collapse: collapse; }
+table.sig td { border: 1px solid #000; padding: 1px 4px; font-size: 7.5pt; height: 16px; }
+table.sig .sl { font-size: 7pt; width: 75px; }
+table.obs { width: 100%; border-collapse: collapse; }
+table.obs th { background: #f5f5f5; border: 1px solid #000; padding: 3px 5px; font-size: 7.5pt; text-align: left; font-weight: bold; }
+table.obs td { border: 1px solid #000; padding: 2px 5px; font-size: 7.5pt; }
+table.insp { width: 100%; border-collapse: collapse; }
+table.insp td, table.insp th { border: 1px solid #000; padding: 1px 3px; font-size: 7.5pt; vertical-align: top; }
+table.insp th { background: #f5f5f5; font-weight: bold; font-size: 7pt; text-align: center; }
+table.ct { width: 100%; border-collapse: collapse; font-size: 6.5pt; }
+table.ct th { background: #f5f5f5; border: 1px solid #000; padding: 1px 2px; font-size: 6pt; text-align: center; font-weight: bold; line-height: 1.2; }
+table.ct td { border: 1px solid #000; padding: 1px 2px; text-align: center; font-size: 6.5pt; }
+.footer { text-align: center; margin-top: 6px; font-size: 6pt; color: #888; }
+.strikethrough { text-decoration: line-through; color: #999; }
+.schedule-section-header { background: #f5f5f5; font-weight: bold; font-size: 8pt; padding: 3px 5px; }
+.schedule-id { text-align: center; font-weight: bold; width: 40px; }
+.schedule-desc { font-size: 7pt; }
+.schedule-outcome { width: 50px; text-align: center; }
+.outcome-badge { display: inline-block; padding: 1px 4px; border-radius: 2px; font-size: 7pt; font-weight: bold; min-width: 24px; text-align: center; }
+.checkbox { font-size: 10pt; margin-right: 6px; white-space: nowrap; }`;
 
-  /* Blue section headers */
-  .section-header {
-    background: #1B4B8A;
-    color: white;
-    padding: 6px 10px;
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-top: 12px;
-    margin-bottom: 0;
-  }
-  .section-header:first-child { margin-top: 0; }
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body>
 
-  /* Form table layout */
-  .form-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 0;
-  }
-  .form-table td, .form-table th {
-    border: 1px solid #C0C0C0;
-    padding: 3px 6px;
-    font-size: 10px;
-    vertical-align: top;
-  }
-  .form-table .label-cell {
-    background: #E8EEF4;
-    font-weight: 600;
-    color: #333;
-    width: 180px;
-    min-width: 140px;
-  }
-  .form-table .value-cell {
-    background: white;
-  }
-  .form-table .half { width: 50%; }
-
-  /* Cover page */
-  .cover {
-    text-align: center;
-    padding: 30px 20px;
-    page-break-after: always;
-  }
-  .cover-header {
-    background: #1B4B8A;
-    color: white;
-    padding: 20px;
-    margin: 0 -16px;
-  }
-  .cover-header h1 {
-    font-size: 22px;
-    margin-bottom: 4px;
-    letter-spacing: 1px;
-  }
-  .cover-header p {
-    font-size: 11px;
-    opacity: 0.9;
-  }
-  .cover-details {
-    margin-top: 24px;
-    text-align: left;
-  }
-  .cover-details .form-table .label-cell {
-    width: 200px;
-  }
-  .condition-badge {
-    display: inline-block;
-    padding: 8px 24px;
-    font-size: 16px;
-    font-weight: 700;
-    border-radius: 6px;
-    margin-top: 20px;
-    color: ${overallColor};
-    background: ${overallBg};
-    border: 2px solid ${overallColor};
-  }
-
-  /* Checkbox style for system type */
-  .checkbox {
-    font-size: 12px;
-    margin-right: 12px;
-    white-space: nowrap;
-  }
-
-  /* Outcome badges */
-  .outcome-badge {
-    display: inline-block;
-    padding: 1px 6px;
-    border-radius: 3px;
-    font-size: 9px;
-    font-weight: 700;
-    text-align: center;
-    min-width: 28px;
-  }
-
-  /* Schedule table */
-  .schedule-section-header {
-    background: #1B4B8A !important;
-    color: white !important;
-    font-weight: 700;
-    font-size: 10px;
-    padding: 4px 6px !important;
-  }
-  .schedule-id {
-    width: 40px;
-    text-align: center;
-    font-weight: 600;
-  }
-  .schedule-desc {
-    font-size: 9px;
-  }
-  .schedule-outcome {
-    width: 50px;
-    text-align: center;
-  }
-
-  /* Circuit table */
-  .circuit-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 8px;
-  }
-  .circuit-table th {
-    background: #1B4B8A;
-    color: white;
-    border: 1px solid #C0C0C0;
-    padding: 3px 2px;
-    font-size: 7px;
-    text-align: center;
-    font-weight: 700;
-  }
-  .circuit-table td {
-    border: 1px solid #C0C0C0;
-    padding: 2px 3px;
-    text-align: center;
-    font-size: 8px;
-  }
-
-  /* Observations table */
-  .obs-table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  .obs-table th {
-    background: #E8EEF4;
-    border: 1px solid #C0C0C0;
-    padding: 4px 6px;
-    font-size: 9px;
-    text-align: left;
-    font-weight: 700;
-  }
-  .obs-table td {
-    border: 1px solid #C0C0C0;
-    padding: 3px 6px;
-    font-size: 9px;
-  }
-
-  /* Declaration */
-  .declaration-text {
-    font-size: 9px;
-    line-height: 1.5;
-    margin: 8px 0;
-    padding: 8px;
-    border: 1px solid #C0C0C0;
-    background: #FAFAFA;
-  }
-  .sig-table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  .sig-table td {
-    border: 1px solid #C0C0C0;
-    padding: 4px 8px;
-    font-size: 10px;
-  }
-  .sig-table .label-cell {
-    background: #E8EEF4;
-    font-weight: 600;
-    width: 120px;
-  }
-
-  /* Page breaks */
-  .page-break { page-break-before: always; }
-
-  /* Footer */
-  .footer {
-    text-align: center;
-    margin-top: 16px;
-    padding-top: 8px;
-    border-top: 1px solid #ddd;
-    font-size: 8px;
-    color: #999;
-  }
-
-  /* Bonding list */
-  .bonding-item { margin-right: 16px; font-size: 10px; }
-</style>
-</head>
-<body>
-
-<!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- PAGE 1: COVER -->
-<!-- ═══════════════════════════════════════════════════════════════════ -->
-
-<div class="cover">
-  <div class="cover-header">
-    <h1>ELECTRICAL INSTALLATION CONDITION REPORT</h1>
-    <p>In accordance with BS 7671 \u2014 Requirements for Electrical Installations (IET Wiring Regulations, 18th Edition)</p>
-  </div>
-
-  <div class="cover-details">
-    <table class="form-table">
-      <tr>
-        <td class="label-cell">Certificate Number</td>
-        <td class="value-cell"><strong>${esc(certNum)}</strong></td>
-      </tr>
-      <tr>
-        <td class="label-cell">Contractor</td>
-        <td class="value-cell">${esc(cert.contractorName)}</td>
-      </tr>
-      <tr>
-        <td class="label-cell">Installation Address</td>
-        <td class="value-cell">${esc(cert.installationAddress)}</td>
-      </tr>
-      <tr>
-        <td class="label-cell">Description of Premises</td>
-        <td class="value-cell">${esc(cert.installationDescription)}</td>
-      </tr>
-      <tr>
-        <td class="label-cell">Date of Inspection</td>
-        <td class="value-cell">${inspectionDate}</td>
-      </tr>
-      <tr>
-        <td class="label-cell">Date of Next Inspection</td>
-        <td class="value-cell">${nextDate}</td>
-      </tr>
-      <tr>
-        <td class="label-cell">Reason for Inspection</td>
-        <td class="value-cell">${esc(cert.reasonForInspection)}</td>
-      </tr>
-    </table>
-  </div>
-
-  <div class="condition-badge">${overallLabel}</div>
+<!-- ===== PAGE 1 ===== -->
+<div class="title-block">
+  <span class="rno">Report No.: ${fv(certNum)}</span>
+  <h1>Electrical Installation Condition Report</h1>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- PAGE 2: REPORT DETAILS -->
-<!-- ═══════════════════════════════════════════════════════════════════ -->
-
-<!-- Contractor -->
-<div class="section-header">Details of the Contractor</div>
-<table class="form-table">
-  <tr>
-    <td class="label-cell">Trading Title</td>
-    <td class="value-cell">${esc(cert.contractorName)}</td>
-    <td class="label-cell">Registration No.</td>
-    <td class="value-cell">${esc(cert.contractorRegistration)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Address</td>
-    <td class="value-cell" colspan="3">${esc(cert.contractorAddress)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Telephone</td>
-    <td class="value-cell">${esc(cert.contractorPhone)}</td>
-    <td class="label-cell">Email</td>
-    <td class="value-cell">${esc(cert.contractorEmail)}</td>
-  </tr>
+<table class="f"><tr><td colspan="4" class="hdr">SECTION A. DETAILS OF THE PERSON ORDERING THE REPORT</td></tr>
+<tr><td style="font-size:7pt;width:50px;">Name:</td><td colspan="3">${fv(cert.clientName)}</td></tr>
+<tr><td style="font-size:7pt;">Address:</td><td colspan="3">${fv(cert.clientAddress)}</td></tr>
+${cert.clientPhone ? `<tr><td style="font-size:7pt;">Tel:</td><td>${fv(cert.clientPhone)}</td><td style="font-size:7pt;">Email:</td><td>${fv(cert.clientEmail)}</td></tr>` : ''}
 </table>
 
-<!-- Client -->
-<div class="section-header">Details of the Client</div>
-<table class="form-table">
-  <tr>
-    <td class="label-cell">Name</td>
-    <td class="value-cell" colspan="3">${esc(cert.clientName)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Address</td>
-    <td class="value-cell" colspan="3">${esc(cert.clientAddress)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Telephone</td>
-    <td class="value-cell">${esc(cert.clientPhone)}</td>
-    <td class="label-cell">Email</td>
-    <td class="value-cell">${esc(cert.clientEmail)}</td>
-  </tr>
+<table class="f"><tr><td colspan="4" class="hdr">SECTION B. REASON FOR PRODUCING THIS REPORT</td></tr>
+<tr><td colspan="2">${fv(cert.reasonForInspection)}</td><td style="font-size:7pt;width:200px;">Date(s) on which inspection and testing was carried out:</td><td>${fv(inspDate)}</td></tr>
 </table>
 
-<!-- Installation Details -->
-<div class="section-header">Details of the Installation</div>
-<table class="form-table">
-  <tr>
-    <td class="label-cell">Address</td>
-    <td class="value-cell" colspan="3">${esc(cert.installationAddress)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Description of Premises</td>
-    <td class="value-cell">${esc(cert.installationDescription)}</td>
-    <td class="label-cell">Occupier</td>
-    <td class="value-cell">${esc(cert.installationOccupier)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Date of Inspection</td>
-    <td class="value-cell">${inspectionDate}</td>
-    <td class="label-cell">Reason</td>
-    <td class="value-cell">${esc(cert.reasonForInspection)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Date of Next Inspection</td>
-    <td class="value-cell" colspan="3">${nextDate}</td>
-  </tr>
+<table class="f"><tr><td colspan="4" class="hdr">SECTION C. DETAILS OF THE INSTALLATION</td></tr>
+<tr><td style="font-size:7pt;width:80px;">Occupier:</td><td colspan="3">${fv(cert.installationOccupier)}</td></tr>
+<tr><td style="font-size:7pt;">Address:</td><td colspan="3">${fv(cert.installationAddress)}</td></tr>
+<tr><td colspan="4" style="font-size:7pt;padding:2px 4px;">Description of premises: &nbsp;
+<span class="ci">${chk(isResidential)} Residential</span>
+<span class="ci">${chk(isCommercial)} Commercial</span>
+<span class="ci">${chk(isIndustrial)} Industrial</span>
+<span class="ci">${chk(!isResidential && !isCommercial && !isIndustrial && !!cert.installationDescription)} Other</span>
+</td></tr>
+<tr><td style="font-size:7pt;">Estimated age of wiring:</td><td>${fv(cert.estimatedAgeOfWiring)} years</td><td style="font-size:7pt;">Evidence of additions/alterations?</td><td>Yes ${chk(cert.evidenceOfAlterations === true)}  No ${chk(cert.evidenceOfAlterations === false)}  Not apparent ${chk(cert.evidenceOfAlterations === undefined)}</td></tr>
+<tr><td style="font-size:7pt;">Installation records available?</td><td>Yes ${chk(cert.installationRecordsAvailable === true)}  No ${chk(cert.installationRecordsAvailable === false)}</td><td style="font-size:7pt;">Date of last inspection:</td><td>${fv(formatDate(cert.dateOfLastInspection))}</td></tr>
 </table>
 
-<!-- Extent & Limitations -->
-<div class="section-header">Extent and Limitations</div>
-<table class="form-table">
-  <tr>
-    <td class="label-cell">Extent of Installation</td>
-    <td class="value-cell" colspan="3">${esc(cert.extentOfInstallation) || 'The whole of the installation'}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Agreed Limitations</td>
-    <td class="value-cell" colspan="3">${esc(cert.agreedLimitations)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Operational Limitations</td>
-    <td class="value-cell" colspan="3">${esc(cert.operationalLimitations)}</td>
-  </tr>
+<table class="f"><tr><td colspan="2" class="hdr">SECTION D. EXTENT AND LIMITATIONS</td></tr>
+<tr><td style="font-size:7pt;width:160px;">Extent of the installation covered by this report:</td><td>${fv(cert.extentOfInstallation, 'The whole of the installation')}</td></tr>
+<tr><td style="font-size:7pt;">Agreed limitations:</td><td>${fv(cert.agreedLimitations)}</td></tr>
+<tr><td style="font-size:7pt;">Operational limitations:</td><td>${fv(cert.operationalLimitations)}</td></tr>
 </table>
 
-<!-- Installation History -->
-<div class="section-header">Installation History</div>
-<table class="form-table">
-  <tr>
-    <td class="label-cell">Est. Age of Wiring</td>
-    <td class="value-cell">${esc(cert.estimatedAgeOfWiring)}</td>
-    <td class="label-cell">Evidence of Alterations</td>
-    <td class="value-cell">${cert.evidenceOfAlterations === true ? 'Yes' : cert.evidenceOfAlterations === false ? 'No' : ''}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Age of Alterations</td>
-    <td class="value-cell">${esc(cert.alterationsAge)}</td>
-    <td class="label-cell">Date of Last Inspection</td>
-    <td class="value-cell">${formatDate(cert.dateOfLastInspection)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Previous Cert. No.</td>
-    <td class="value-cell">${esc(cert.previousCertificateNumber)}</td>
-    <td class="label-cell">Records Available</td>
-    <td class="value-cell">${cert.installationRecordsAvailable === true ? 'Yes' : cert.installationRecordsAvailable === false ? 'No' : ''}${cert.recordsHeldBy ? ' \u2014 held by ' + esc(cert.recordsHeldBy) : ''}</td>
-  </tr>
+<table class="f"><tr><td colspan="2" class="hdr">SECTION E. SUMMARY OF THE CONDITION OF THE INSTALLATION</td></tr>
+<tr><td style="font-size:7pt;width:160px;">General condition of the installation:</td><td>${fv(cert.overallComments)}</td></tr>
+<tr><td style="font-size:7pt;">Overall assessment:</td><td style="font-size:10pt;font-weight:bold;">${overallLabel} / <span class="strikethrough">${wrongLabel}</span></td></tr>
 </table>
 
-<!-- Supply Characteristics -->
-<div class="section-header">Supply Characteristics and Earthing Arrangements</div>
-<table class="form-table">
-  <tr>
-    <td class="label-cell">System Type</td>
-    <td class="value-cell" colspan="3">${buildSystemTypeCheckboxes(cert.supplyType)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Nominal Voltage (V)</td>
-    <td class="value-cell">${val(cert.supplyVoltage)}</td>
-    <td class="label-cell">Nominal Frequency (Hz)</td>
-    <td class="value-cell">${val(cert.supplyFrequency)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">No. of Phases</td>
-    <td class="value-cell">${val(cert.supplyPhases)}</td>
-    <td class="label-cell">Protective Device</td>
-    <td class="value-cell">${esc(cert.supplyProtectiveDevice)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Nominal Current (A)</td>
-    <td class="value-cell">${val(cert.supplyNominalCurrent)}</td>
-    <td class="label-cell">Means of Earthing</td>
-    <td class="value-cell">${esc(cert.meansOfEarthing) || esc(cert.earthingType)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Ze (\u03A9)</td>
-    <td class="value-cell">${val(cert.externalLoopImpedance)}</td>
-    <td class="label-cell">Ipf (kA)</td>
-    <td class="value-cell">${val(cert.prospectiveFaultCurrent)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Maximum Demand</td>
-    <td class="value-cell">${esc(cert.maximumDemand)}</td>
-    <td class="label-cell">Method of Fault Protection</td>
-    <td class="value-cell">${esc(cert.methodOfFaultProtection)}</td>
-  </tr>
+<table class="f"><tr><td colspan="2" class="hdr">SECTION F. RECOMMENDATIONS</td></tr>
+<tr><td style="font-size:7pt;width:160px;">Date of next inspection:</td><td>${fv(nextDate)}</td></tr>
+<tr><td style="font-size:7pt;">Recommended interval:</td><td>${cert.dateOfNextInspection && cert.dateOfInspection ? fv(cert.dateOfNextInspection) : '<span class="dots">&nbsp;</span> years/months'}</td></tr>
 </table>
 
-<!-- Earthing & Bonding -->
-<div class="section-header">Earthing and Bonding</div>
-<table class="form-table">
-  <tr>
-    <td class="label-cell">Earthing Conductor</td>
-    <td class="value-cell">Material: ${esc(cert.earthingConductorMaterial) || esc(cert.mainEarthConductorSize) || '-'}</td>
-    <td class="label-cell">CSA</td>
-    <td class="value-cell">${esc(cert.earthingConductorCsa) || esc(cert.mainEarthConductorSize) || '-'}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Bonding Conductor</td>
-    <td class="value-cell">Material: ${esc(cert.bondingConductorMaterial) || '-'}</td>
-    <td class="label-cell">CSA</td>
-    <td class="value-cell">${esc(cert.bondingConductorCsa) || esc(cert.mainBondingConductorSize) || '-'}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Services Bonded</td>
-    <td class="value-cell" colspan="3">
-      <span class="bonding-item">Water: ${cert.waterBonded ? '\u2713' : '\u2717'}</span>
-      <span class="bonding-item">Gas: ${cert.gasBonded ? '\u2713' : '\u2717'}</span>
-      <span class="bonding-item">Oil: ${cert.oilBonded ? '\u2713' : '\u2717'}</span>
-      <span class="bonding-item">Structural Steel: ${cert.structuralSteelBonded ? '\u2713' : '\u2717'}</span>
-      <span class="bonding-item">Lightning Protection: ${cert.lightningProtectionBonded ? '\u2713' : '\u2717'}</span>
-      ${cert.otherBonding || cert.additionalBondingOtherServices ? `<span class="bonding-item">Other: ${esc(cert.additionalBondingOtherServices || cert.otherBonding)}</span>` : ''}
-    </td>
-  </tr>
+<table class="f"><tr><td colspan="4" class="hdr">SECTION G. DECLARATION</td></tr>
+<tr><td colspan="2" style="background:#f5f5f5;font-weight:bold;font-size:7.5pt;">Inspected and tested by:</td><td colspan="2" style="background:#f5f5f5;font-weight:bold;font-size:7.5pt;">Report authorised for issue by:</td></tr>
+<tr><td style="font-size:7pt;width:60px;">Name:</td><td>${fv(cert.inspectorName || cert.contractorName)}</td><td style="font-size:7pt;width:60px;">Name:</td><td>${fv(cert.authoriserName || cert.inspectorName || cert.contractorName)}</td></tr>
+<tr><td style="font-size:7pt;">Signature:</td><td></td><td style="font-size:7pt;">Signature:</td><td></td></tr>
+<tr><td style="font-size:7pt;">Position:</td><td>${fv(cert.inspectorPosition)}</td><td style="font-size:7pt;">Position:</td><td>${fv(cert.authoriserPosition || cert.inspectorPosition)}</td></tr>
+<tr><td style="font-size:7pt;">Date:</td><td>${fv(formatDate(cert.inspectorSignatureDate) || inspDate)}</td><td style="font-size:7pt;">Date:</td><td>${fv(formatDate(cert.authoriserSignatureDate) || formatDate(cert.inspectorSignatureDate) || inspDate)}</td></tr>
+<tr><td style="font-size:7pt;">For and on behalf of:</td><td>${fv(cert.contractorName)}</td><td style="font-size:7pt;">For and on behalf of:</td><td>${fv(cert.contractorName)}</td></tr>
 </table>
 
-<!-- Main Switch -->
-<div class="section-header">Main Switch / Switch-Fuse / Circuit Breaker / RCD</div>
-<table class="form-table">
-  <tr>
-    <td class="label-cell">Location</td>
-    <td class="value-cell">${esc(cert.mainSwitchLocation) || esc(cert.consumerUnitLocation)}</td>
-    <td class="label-cell">BS/EN Standard</td>
-    <td class="value-cell">${esc(cert.mainSwitchBsStandard)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">No. of Poles</td>
-    <td class="value-cell">${val(cert.mainSwitchNumberOfPoles)}</td>
-    <td class="label-cell">Rated Current (A)</td>
-    <td class="value-cell">${val(cert.mainSwitchRatedCurrent)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Rated Voltage (V)</td>
-    <td class="value-cell">${val(cert.mainSwitchRatedVoltage)}</td>
-    <td class="label-cell">Fuse Rating (A)</td>
-    <td class="value-cell">${val(cert.mainSwitchFuseRating)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Supply Conductor Material</td>
-    <td class="value-cell">${esc(cert.mainSwitchConductorMaterial)}</td>
-    <td class="label-cell">Supply Conductor CSA</td>
-    <td class="value-cell">${esc(cert.mainSwitchConductorCsa)}</td>
-  </tr>
+<table class="f"><tr><td class="hdr">SECTION H. SCHEDULE(S)</td></tr>
+<tr><td style="font-size:7pt;padding:3px 5px;">The schedule(s) of inspection, circuit details and test results are attached.</td></tr>
 </table>
 
-<!-- Front End RCD -->
-${cert.frontEndRcdPresent !== undefined ? `
-<div class="section-header">Front End RCD</div>
-<table class="form-table">
-  <tr>
-    <td class="label-cell">RCD Present</td>
-    <td class="value-cell">${cert.frontEndRcdPresent ? 'Yes' : 'No'}</td>
-    <td class="label-cell">Type</td>
-    <td class="value-cell">${esc(cert.frontEndRcdType)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Rated Current (mA)</td>
-    <td class="value-cell">${val(cert.frontEndRcdRatedCurrent)}</td>
-    <td class="label-cell">Operating Time (ms)</td>
-    <td class="value-cell">${val(cert.frontEndRcdOperatingTime)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">S-Type (Time Delayed)</td>
-    <td class="value-cell">${cert.frontEndRcdSType ? 'Yes' : 'No'}</td>
-    <td class="label-cell"></td>
-    <td class="value-cell"></td>
-  </tr>
-</table>
-` : ''}
+<div class="footer">Generated by QuotePilot</div>
+<div class="pb"></div>
 
-<!-- Consumer Unit -->
-<div class="section-header">Consumer Unit / Distribution Board</div>
-<table class="form-table">
-  <tr>
-    <td class="label-cell">Location</td>
-    <td class="value-cell">${esc(cert.consumerUnitLocation)}</td>
-    <td class="label-cell">Type</td>
-    <td class="value-cell">${esc(cert.consumerUnitType)}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Condition</td>
-    <td class="value-cell" colspan="3">${esc(cert.consumerUnitCondition)}</td>
-  </tr>
+<!-- ===== PAGE 2 ===== -->
+<table class="f" style="margin-bottom:0;"><tr><td style="text-align:right;font-size:8pt;padding:2px 5px;">Report No.: ${fv(certNum)}</td></tr></table>
+
+<table class="f"><tr><td colspan="4" class="hdr">SECTION I. SUPPLY CHARACTERISTICS AND EARTHING ARRANGEMENTS</td></tr>
+<tr>
+<th style="background:#f5f5f5;font-weight:bold;font-size:7pt;width:25%;">Earthing arrangements</th>
+<th style="background:#f5f5f5;font-weight:bold;font-size:7pt;width:25%;">Number and Type of Live Conductors</th>
+<th style="background:#f5f5f5;font-weight:bold;font-size:7pt;width:25%;">Nature of Supply Parameters</th>
+<th style="background:#f5f5f5;font-weight:bold;font-size:7pt;width:25%;">Supply Protective Device</th>
+</tr>
+<tr>
+<td style="font-size:7pt;line-height:1.5;">TN-C ${chk(cert.supplyType?.toUpperCase().includes('TN-C') && !cert.supplyType?.toUpperCase().includes('TN-C-S'))}<br>TN-S ${chk(cert.supplyType?.toUpperCase().includes('TN-S'))}<br>TN-C-S ${chk(cert.supplyType?.toUpperCase().includes('TN-C-S'))}<br>TT ${chk(cert.supplyType?.toUpperCase().includes('TT'))}<br>IT ${chk(cert.supplyType?.toUpperCase().includes('IT'))}</td>
+<td style="font-size:7pt;line-height:1.5;">AC ${chk(true)} &nbsp; DC ${chk(false)}<br>1-phase 2-wire ${chk((cert.supplyPhases || 1) === 1)}<br>2-phase 3-wire ${chk(false)}<br>3-phase 3-wire ${chk((cert.supplyPhases || 1) === 3)}<br>3-phase 4-wire ${chk(false)}</td>
+<td style="font-size:7pt;line-height:1.5;">Nominal voltage, U/U<sub>o</sub> (V) ${fv(cert.supplyVoltage)}<br>Nominal frequency, f (Hz) ${fv(cert.supplyFrequency, '50')}<br>Prospective fault current, I<sub>pf</sub> (kA) ${fv(cert.prospectiveFaultCurrent)}<br>External loop impedance, Z<sub>e</sub> (&Omega;) ${fv(cert.externalLoopImpedance)}</td>
+<td style="font-size:7pt;line-height:1.5;">BS (EN) ${fv(cert.mainSwitchBsStandard)}<br>Type ${fv(cert.supplyProtectiveDevice)}<br>Rated current (A) ${fv(cert.supplyNominalCurrent)}</td>
+</tr>
+</table>
+<table class="f" style="margin-top:-1px;"><tr><td style="font-size:7pt;padding:2px 5px;">Confirmation of supply polarity ${chk(cert.supplyPolarityConfirmed)} &nbsp;&nbsp;&nbsp; Other sources of supply ${chk(false)}</td></tr></table>
+
+<table class="f"><tr><td colspan="4" class="hdr">SECTION J. PARTICULARS OF INSTALLATION</td></tr>
+<tr>
+<td style="font-size:7pt;width:150px;">Means of Earthing</td>
+<td><span class="ci">${chk(!!cert.meansOfEarthing?.toLowerCase().includes('distributor'))} Distributor's facility</span> <span class="ci">${chk(!!cert.meansOfEarthing?.toLowerCase().includes('electrode'))} Installation earth electrode</span></td>
+<td style="font-size:7pt;width:120px;">Maximum Demand (A)</td>
+<td>${fv(cert.maximumDemand)}</td>
+</tr>
+<tr><td style="font-size:7pt;">Details of Installation Earth Electrode</td><td colspan="3">${fv(cert.earthingType)}</td></tr>
 </table>
 
-<!-- Confirmation -->
-<div class="section-header">Confirmations</div>
-<table class="form-table">
-  <tr>
-    <td class="label-cell">Supply Polarity Confirmed</td>
-    <td class="value-cell">${cert.supplyPolarityConfirmed ? 'Yes' : cert.supplyPolarityConfirmed === false ? 'No' : ''}</td>
-    <td class="label-cell">Phase Sequence Confirmed</td>
-    <td class="value-cell">${cert.phaseSequenceConfirmed ? 'Yes' : cert.phaseSequenceConfirmed === false ? 'No' : (cert.supplyPhases === 1 ? 'N/A (single phase)' : '')}</td>
-  </tr>
+<table class="f" style="margin-top:-1px;">
+<tr><td colspan="4" style="background:#f5f5f5;font-weight:bold;font-size:7pt;">Main Protective Conductors</td></tr>
+<tr><td style="font-size:7pt;width:180px;">Earthing conductor: material</td><td>${fv(cert.earthingConductorMaterial || cert.mainEarthConductorSize)}</td><td style="font-size:7pt;width:60px;">csa (mm&sup2;)</td><td>${fv(cert.earthingConductorCsa || cert.mainEarthConductorSize)}</td></tr>
+<tr><td style="font-size:7pt;">Main protective bonding conductors: material</td><td>${fv(cert.bondingConductorMaterial)}</td><td style="font-size:7pt;">csa (mm&sup2;)</td><td>${fv(cert.bondingConductorCsa || cert.mainBondingConductorSize)}</td></tr>
+<tr><td colspan="4" style="font-size:7pt;padding:2px 4px;">To: &nbsp; <span class="bi">${chk(cert.waterBonded)} Water</span> <span class="bi">${chk(cert.gasBonded)} Gas</span> <span class="bi">${chk(cert.oilBonded)} Oil</span> <span class="bi">${chk(cert.structuralSteelBonded)} Structural steel</span> <span class="bi">${chk(cert.lightningProtectionBonded)} Lightning protection</span> <span class="bi">${chk(!!cert.additionalBondingOtherServices || !!cert.otherBonding)} Other: ${esc(cert.additionalBondingOtherServices || cert.otherBonding || '')}</span></td></tr>
 </table>
 
-<!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- PAGE 3: DECLARATION + OBSERVATIONS -->
-<!-- ═══════════════════════════════════════════════════════════════════ -->
-
-<div class="page-break"></div>
-
-<div class="section-header">Declaration</div>
-<div class="declaration-text">
-  I/We being the person(s) responsible for the inspection of the electrical installation as indicated by my/our signatures below,
-  confirm that the information in this report, including the observations and the attached schedules, provides an accurate assessment
-  of the condition of the electrical installation taking into account the stated extent and limitations, in accordance with BS 7671.
-</div>
-
-<table class="sig-table">
-  <tr>
-    <td class="label-cell">Inspector</td>
-    <td>${esc(cert.inspectorName) || esc(cert.contractorName)}</td>
-    <td class="label-cell">Position</td>
-    <td>${esc(cert.inspectorPosition) || 'Qualified Supervisor'}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Signature</td>
-    <td style="height:30px;"></td>
-    <td class="label-cell">Date</td>
-    <td>${formatDate(cert.inspectorSignatureDate) || inspectionDate}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Authoriser</td>
-    <td>${esc(cert.authoriserName) || esc(cert.inspectorName) || esc(cert.contractorName)}</td>
-    <td class="label-cell">Position</td>
-    <td>${esc(cert.authoriserPosition) || esc(cert.inspectorPosition) || 'Qualified Supervisor'}</td>
-  </tr>
-  <tr>
-    <td class="label-cell">Signature</td>
-    <td style="height:30px;"></td>
-    <td class="label-cell">Date</td>
-    <td>${formatDate(cert.authoriserSignatureDate) || formatDate(cert.inspectorSignatureDate) || inspectionDate}</td>
-  </tr>
+<table class="f"><tr><td colspan="6" class="hdr">MAIN SWITCH / SWITCH-FUSE / CIRCUIT-BREAKER / RCD</td></tr>
+<tr><td style="font-size:7pt;width:80px;">Location</td><td>${fv(cert.mainSwitchLocation || cert.consumerUnitLocation)}</td><td style="font-size:7pt;width:90px;">Current rating (A)</td><td>${fv(cert.mainSwitchRatedCurrent)}</td><td style="font-size:7pt;width:100px;">Fuse/device rating (A)</td><td>${fv(cert.mainSwitchFuseRating)}</td></tr>
+<tr><td style="font-size:7pt;">BS (EN)</td><td>${fv(cert.mainSwitchBsStandard)}</td><td style="font-size:7pt;">Voltage rating (V)</td><td>${fv(cert.mainSwitchRatedVoltage)}</td><td style="font-size:7pt;">No. of poles</td><td>${fv(cert.mainSwitchNumberOfPoles)}</td></tr>
 </table>
 
-<!-- Observations -->
-<div class="section-header" style="margin-top:16px;">Observations and Recommendations</div>
-<table class="obs-table">
-  <thead>
-    <tr>
-      <th style="width:30px;">No.</th>
-      <th>Observation / Recommendation</th>
-      <th style="width:80px;">Location</th>
-      <th style="width:35px;">Code</th>
-      <th>Remedial Action</th>
-    </tr>
-  </thead>
-  <tbody>
-    ${buildObservationRows(cert.observations)}
-  </tbody>
+${cert.frontEndRcdPresent ? `<table class="f" style="margin-top:-1px;">
+<tr><td colspan="6" style="background:#f5f5f5;font-weight:bold;font-size:7pt;">If RCD main switch</td></tr>
+<tr><td style="font-size:7pt;width:80px;">RCD Type</td><td>${fv(cert.frontEndRcdType)}</td><td style="font-size:7pt;width:160px;">Rated residual operating current, I&Delta;n (mA)</td><td>${fv(cert.frontEndRcdRatedCurrent)}</td><td style="font-size:7pt;width:100px;">Rated time delay</td><td>${cert.frontEndRcdSType ? fv('S-type') : fv('None')}</td></tr>
+<tr><td style="font-size:7pt;">Measured operating time (ms)</td><td colspan="5">${fv(cert.frontEndRcdOperatingTime)}</td></tr>
+</table>` : ''}
+
+<table class="obs"><tr><td colspan="5" class="hdr">SECTION K. OBSERVATIONS</td></tr>
+<tr><th style="width:30px;">No.</th><th>Observation / Recommendation</th><th style="width:80px;">Location</th><th style="width:35px;">Code</th><th>Remedial Action</th></tr>
+${buildObservationRows(cert.observations)}
 </table>
 
-<!-- Overall Assessment -->
-<div class="section-header" style="margin-top:16px;">Overall Assessment of the Installation</div>
-<table class="form-table">
-  <tr>
-    <td class="label-cell">Overall Condition</td>
-    <td class="value-cell" style="text-align:center;">
-      <strong style="color:${overallColor};font-size:13px;">${overallLabel}</strong>
-    </td>
-  </tr>
-  ${cert.overallComments ? `<tr><td class="label-cell">Comments</td><td class="value-cell">${esc(cert.overallComments)}</td></tr>` : ''}
+<table class="f" style="margin-top:4px;">
+<tr><td colspan="4" style="font-size:7pt;padding:2px 5px;"><strong>Classification codes:</strong> &nbsp; C1 = Danger present. Risk of injury. Immediate remedial action required. &nbsp; C2 = Potentially dangerous. Urgent remedial action required. &nbsp; C3 = Improvement recommended. &nbsp; FI = Further investigation required.</td></tr>
 </table>
 
-<!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- PAGE 4-5: INSPECTION SCHEDULE -->
-<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="footer">Generated by QuotePilot</div>
+<div class="pb"></div>
 
-<div class="page-break"></div>
+<!-- ===== PAGE 3-4: INSPECTION SCHEDULE ===== -->
+<table class="f" style="margin-bottom:0;"><tr><td style="text-align:right;font-size:8pt;padding:2px 5px;">Report No.: ${fv(certNum)}</td></tr></table>
 
-<div class="section-header">Schedule of Inspection${scheduleIssues > 0 ? ` \u2014 ${scheduleIssues} item${scheduleIssues === 1 ? '' : 's'} flagged` : ''}</div>
-<table class="form-table">
-  <thead>
-    <tr>
-      <th style="background:#E8EEF4;font-weight:700;width:40px;text-align:center;">Item</th>
-      <th style="background:#E8EEF4;font-weight:700;">Description</th>
-      <th style="background:#E8EEF4;font-weight:700;width:50px;text-align:center;">Outcome</th>
-    </tr>
-  </thead>
-  <tbody>
-    ${buildInspectionScheduleHtml(cert)}
-  </tbody>
+<table class="f"><tr><td colspan="3" class="hdr">CONDITION REPORT INSPECTION SCHEDULE</td></tr></table>
+
+<table class="insp">
+<tr><th style="width:40px;">Item</th><th>Description</th><th style="width:50px;">Outcome</th></tr>
+${buildInspectionScheduleHtml(cert)}
+<tr><td colspan="3" style="font-size:6.5pt;padding:1px 4px;">Outcome: &nbsp; \u2713 = Acceptable condition &nbsp;&nbsp; C1 = Danger present &nbsp;&nbsp; C2 = Potentially dangerous &nbsp;&nbsp; C3 = Improvement recommended &nbsp;&nbsp; FI = Further investigation &nbsp;&nbsp; N/A = Not applicable &nbsp;&nbsp; LIM = Limitation &nbsp;&nbsp; N/V = Not verified</td></tr>
 </table>
 
-<!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- PAGE 6: CIRCUIT SCHEDULE -->
-<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="footer">Generated by QuotePilot</div>
+<div class="pb"></div>
 
-<div class="page-break"></div>
-
-<div class="section-header">Schedule of Circuit Details and Test Results</div>
-<table class="circuit-table">
-  <thead>
-    <tr>
-      <th>No.</th>
-      <th>Designation</th>
-      <th>Wiring</th>
-      <th>Ref</th>
-      <th>Device</th>
-      <th>Rating</th>
-      <th>RCD</th>
-      <th>Live CSA</th>
-      <th>CPC</th>
-      <th>IR L-N</th>
-      <th>IR L-PE</th>
-      <th>IR N-PE</th>
-      <th>R1+R2</th>
-      <th>R2</th>
-      <th>Zs</th>
-      <th>Pol.</th>
-      <th>Code</th>
-    </tr>
-  </thead>
-  <tbody>
-    ${buildCircuitScheduleHtml(cert)}
-  </tbody>
+<!-- ===== PAGE 5: CIRCUIT DETAILS ===== -->
+<table class="f" style="margin-bottom:0;"><tr><td style="text-align:right;font-size:8pt;padding:2px 5px;">Report No.: ${fv(certNum)}</td></tr></table>
+<table class="f"><tr><td colspan="16" class="hdr">SCHEDULE OF CIRCUIT DETAILS</td></tr></table>
+<table class="f" style="margin-top:-1px;margin-bottom:2px;">
+<tr><td style="font-size:7pt;">Distribution board ref: ${fv((cert as any).distributionBoardRef)}</td><td style="font-size:7pt;">Location: ${fv(cert.consumerUnitLocation)}</td><td style="font-size:7pt;">DB designation: ${fv((cert as any).dbDesignation)}</td></tr>
+</table>
+<table class="ct">
+<thead><tr>
+<th>1<br>Circuit<br>No.</th>
+<th>2<br>Circuit<br>designation</th>
+<th>3<br>Type of<br>wiring</th>
+<th>4<br>Reference<br>method</th>
+<th>5<br>No. of<br>points<br>served</th>
+<th>6<br>Live<br>csa<br>mm&sup2;</th>
+<th>7<br>cpc<br>csa<br>mm&sup2;</th>
+<th>8<br>Max<br>disconn.<br>time (s)</th>
+<th>9<br>Overcurrent<br>device<br>BS(EN)</th>
+<th>10<br>Type</th>
+<th>11<br>Rating<br>(A)</th>
+<th>12<br>Breaking<br>capacity<br>(kA)</th>
+<th>13<br>Max<br>permitted<br>Zs (&Omega;)</th>
+<th>14<br>RCD<br>BS(EN)<br>Type</th>
+<th>15<br>I&Delta;n<br>(mA)</th>
+<th>16<br>Rating<br>(A)</th>
+</tr></thead>
+<tbody>
+${cert.circuits.length === 0 ? '<tr><td colspan="16" style="text-align:center;padding:6px;font-size:7pt;">No circuits recorded</td></tr>' :
+  cert.circuits.map(c => `<tr>
+    <td>${c.circuitNumber}</td>
+    <td style="text-align:left;">${esc(c.circuitDesignation)}</td>
+    <td>${esc(c.typeOfWiring)}</td>
+    <td>${esc(c.referenceMethod)}</td>
+    <td></td>
+    <td>${esc(c.conductorSizeLive) || ''}</td>
+    <td>${esc(c.conductorSizeCpc) || ''}</td>
+    <td>${c.maxDisconnectionTime != null ? c.maxDisconnectionTime : ''}</td>
+    <td>${esc(c.overcurrentDevice)}</td>
+    <td></td>
+    <td>${c.overcurrentRating || ''}</td>
+    <td>${c.ipf != null ? c.ipf : ''}</td>
+    <td></td>
+    <td>${c.rcdPresent ? 'A' : ''}</td>
+    <td>${c.rcdPresent ? (c.rcdRating || '') : ''}</td>
+    <td>${c.overcurrentRating || ''}</td>
+  </tr>`).join('')}
+${cert.circuits.length < 12 ? Array(12 - cert.circuits.length).fill('<tr>' + '<td>&nbsp;</td>'.repeat(16) + '</tr>').join('') : ''}
+</tbody>
 </table>
 
-<div class="footer">
-  Generated by QuotePilot &mdash; ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
-</div>
+<div class="footer">Generated by QuotePilot</div>
+<div class="pb"></div>
 
-</body>
-</html>`;
+<!-- ===== PAGE 6: TEST RESULTS ===== -->
+<table class="f" style="margin-bottom:0;"><tr><td style="text-align:right;font-size:8pt;padding:2px 5px;">Report No.: ${fv(certNum)}</td></tr></table>
+<table class="f"><tr><td colspan="15" class="hdr">SCHEDULE OF TEST RESULTS</td></tr></table>
+<table class="f" style="margin-top:-1px;margin-bottom:2px;">
+<tr><td style="font-size:7pt;">Distribution board ref: ${fv((cert as any).distributionBoardRef)}</td><td style="font-size:7pt;">Test instrument serial no: ${fv((cert as any).testInstrumentSerial)}</td></tr>
+</table>
+<table class="ct">
+<thead><tr>
+<th>Circuit<br>No.</th>
+<th>17<br>r1<br>line<br>(&Omega;)</th>
+<th>18<br>rn<br>neutral<br>(&Omega;)</th>
+<th>19<br>r2<br>cpc<br>(&Omega;)</th>
+<th>20<br>(R1+R2)<br>or R2<br>(&Omega;)</th>
+<th>21<br>R2<br>(&Omega;)</th>
+<th>22<br>Test<br>voltage<br>(V)</th>
+<th>23<br>Live-Live<br>(M&Omega;)</th>
+<th>24<br>Live-Earth<br>(M&Omega;)</th>
+<th>25<br>Polarity</th>
+<th>26<br>Maximum<br>measured Zs<br>(&Omega;)</th>
+<th>27<br>RCD disconn.<br>time (ms)<br>&times;1</th>
+<th>28<br>Test button<br>operation</th>
+<th>29<br>Manual test<br>button<br>operation</th>
+<th>30<br>Remarks</th>
+</tr></thead>
+<tbody>
+${cert.circuits.length === 0 ? '<tr><td colspan="15" style="text-align:center;padding:6px;font-size:7pt;">No test results recorded</td></tr>' :
+  cert.circuits.map(c => `<tr>
+    <td>${c.circuitNumber}</td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td>${c.continuityR1R2 != null ? c.continuityR1R2 : ''}</td>
+    <td>${c.continuityR2 != null ? c.continuityR2 : ''}</td>
+    <td></td>
+    <td>${c.insulationResistanceLN != null ? c.insulationResistanceLN : ''}</td>
+    <td>${c.insulationResistanceLPE != null ? c.insulationResistanceLPE : ''}</td>
+    <td>${c.polarity ? '\u2713' : '\u2717'}</td>
+    <td>${c.zs != null ? c.zs : ''}</td>
+    <td>${c.rcdPresent && c.rcdTripTime ? c.rcdTripTime : ''}</td>
+    <td>\u2713</td>
+    <td></td>
+    <td style="text-align:left;font-size:6pt;">${c.observationCode ? '<strong>' + c.observationCode + '</strong>' : ''} ${esc(c.observations)}</td>
+  </tr>`).join('')}
+${cert.circuits.length < 12 ? Array(12 - cert.circuits.length).fill('<tr>' + '<td>&nbsp;</td>'.repeat(15) + '</tr>').join('') : ''}
+</tbody>
+</table>
+
+<table class="f" style="margin-top:6px;">
+<tr><td style="font-size:7pt;width:80px;">Tested by (name)</td><td style="min-width:100px;">${fv(cert.inspectorName || cert.contractorName)}</td><td style="font-size:7pt;width:60px;">Signature</td><td style="min-width:80px;"></td><td style="font-size:7pt;width:40px;">Date</td><td>${fv(formatDate(cert.inspectorSignatureDate) || inspDate)}</td></tr>
+</table>
+
+<div class="footer">Report #${esc(certNum)} &mdash; Generated by QuotePilot</div>
+
+</body></html>`;
 }
 
 // ── Public exports (unchanged API) ───────────────────────────────────
@@ -861,48 +500,314 @@ export async function emailEICRPdf(certificate: EICRCertificate, email: string):
 
 // ── EIC PDF Generation ──────────────────────────────────────────────
 
+
 function buildEICHtml(cert: EICRCertificate): string {
-  const bodyLabel = cert.certificationBody ? `<div style="text-align:right;color:#666;font-size:11px;">${esc(cert.certificationBody)}</div>` : '';
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    body { font-family: Arial, sans-serif; font-size: 12px; margin: 20px; color: #333; }
-    h1 { font-size: 18px; text-align: center; margin-bottom: 4px; }
-    h2 { font-size: 14px; margin-top: 16px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
-    td, th { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
-    th { background: #f5f5f5; font-weight: 600; }
-    .sig-row { display: flex; gap: 20px; margin-top: 20px; }
-    .sig-block { flex: 1; border-top: 1px solid #333; padding-top: 8px; }
-  </style></head><body>
-  ${bodyLabel}
+  const certNum = cert.certificateNumber || `EIC-${new Date(cert.createdAt).getFullYear()}-${cert.id?.slice(-6)?.toUpperCase() || '000000'}`;
+  const inspDate = formatDate(cert.dateOfInspection);
+  const chk = (v: boolean | undefined) => v ? '<span style="font-family:serif;">&#9746;</span>' : '<span style="font-family:serif;">&#9744;</span>';
+
+  // Installation type flags
+  const dl = (cert.installationDescription || '').toLowerCase();
+  const isNew = dl.includes('new installation') || dl.includes('new install');
+  const isAdd = dl.includes('addition');
+  const isAlt = dl.includes('alteration');
+
+  // EIC Schedule of Inspections (14 items)
+  const eicItems = [
+    { id: '1.0', desc: 'Connections verified at the point(s) of supply' },
+    { id: '2.0', desc: 'Earthing and bonding arrangements verified' },
+    { id: '3.0', desc: 'Confirmation that the installation will be connected to a suitable supply' },
+    { id: '4.0', desc: 'Parallel or switched alternative sources of supply correctly terminated' },
+    { id: '5.0', desc: 'Means of basic protection (insulation, enclosures, barriers, SELV, PELV)' },
+    { id: '6.0', desc: 'Means of fault protection (EEBADS, use of Class II equipment, non-conducting location, earth-free local equipotential bonding, electrical separation)' },
+    { id: '7.0', desc: 'Prevention of mutual detrimental influence \u2014 separation/segregation of Band I and Band II circuits or use of Band II insulation; separation of safety circuits' },
+    { id: '8.0', desc: 'Identification and notices \u2014 presence and correctness of danger notices and other warning notices, labels, circuit charts and schedules' },
+    { id: '9.0', desc: 'Selection of equipment and protective measures appropriate to external influences' },
+    { id: '10.0', desc: 'Selection of equipment and protective measures to prevent the spread of fire' },
+    { id: '11.0', desc: 'Protection against overcurrent' },
+    { id: '12.0', desc: 'Confirmation that circuits have been designed, constructed, inspected and tested to meet the requirements of BS 7671' },
+    { id: '13.0', desc: 'Additional protection by RCD(s) not exceeding 30mA' },
+    { id: '14.0', desc: 'Protection against voltage disturbances and electromagnetic influences' },
+  ];
+
+  const inspRows = eicItems.map(item => {
+    const o = (cert.inspectionOutcomes?.[item.id] as EICRInspectionOutcome) || '\u2713';
+    return `<tr><td style="text-align:center;font-weight:bold;width:35px;">${item.id}</td><td style="font-size:7pt;">${esc(item.desc)}</td><td style="text-align:center;width:45px;font-weight:bold;">${o}</td></tr>`;
+  }).join('');
+
+  // Value helper
+  const fv = (v: string | number | boolean | undefined | null, fb: string = ''): string => {
+    const s = (v === undefined || v === null || v === '') ? fb : String(v);
+    if (!s) return '<span style="border-bottom:1px dotted #000;display:inline-block;min-width:60px;">&nbsp;</span>';
+    return `<strong>${esc(s)}</strong>`;
+  };
+
+  const css = `@page { margin: 0; size: A4; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #000; line-height: 1.25; background: #fff; padding: 5mm 8mm; }
+table.f { width: 100%; border-collapse: collapse; }
+table.f td, table.f th { border: 1px solid #000; padding: 2px 4px; font-size: 8pt; vertical-align: top; }
+.hdr { background: #f5f5f5; font-weight: bold; font-size: 10pt; padding: 4px 6px; }
+.title-block { border: 1px solid #000; padding: 6px 8px; position: relative; }
+.title-block h1 { font-size: 12pt; font-weight: bold; text-transform: uppercase; margin: 0; }
+.title-block .sub { font-size: 8pt; }
+.title-block .cno { position: absolute; top: 6px; right: 10px; font-size: 8pt; }
+.decl { font-size: 7pt; line-height: 1.35; padding: 3px 5px; border: 1px solid #000; border-top: none; }
+.decl p { margin-bottom: 3px; }
+.decl .dlbl { font-weight: bold; font-size: 7pt; margin-top: 2px; }
+table.sig { width: 100%; border-collapse: collapse; }
+table.sig td { border: 1px solid #000; padding: 1px 4px; font-size: 7.5pt; height: 16px; }
+table.sig .sl { font-size: 7pt; width: 75px; }
+.pb { page-break-after: always; }
+.dots { border-bottom: 1px dotted #000; display: inline-block; min-width: 60px; }
+.ci { font-size: 8pt; margin-right: 6px; white-space: nowrap; }
+.bi { margin-right: 8px; font-size: 8pt; white-space: nowrap; }
+table.ct { width: 100%; border-collapse: collapse; font-size: 6.5pt; }
+table.ct th { background: #f5f5f5; border: 1px solid #000; padding: 1px 2px; font-size: 6pt; text-align: center; font-weight: bold; line-height: 1.2; }
+table.ct td { border: 1px solid #000; padding: 1px 2px; text-align: center; font-size: 6.5pt; }
+.footer { text-align: center; margin-top: 6px; font-size: 6pt; color: #888; }`;
+
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body>
+
+<!-- ===== PAGE 1 ===== -->
+<div class="title-block">
+  <span class="cno">Certificate No.: ${fv(certNum)}</span>
   <h1>Electrical Installation Certificate</h1>
-  <p style="text-align:center;color:#666;">BS 7671 — ${esc(cert.bsEdition) || '18th Edition'}</p>
+  <div class="sub">(REQUIREMENTS FOR ELECTRICAL INSTALLATIONS &mdash; BS 7671)</div>
+</div>
 
-  <h2>Contractor</h2>
-  <table><tr><td><strong>${esc(cert.contractorName)}</strong></td><td>${esc(cert.contractorAddress)}</td></tr>
-  <tr><td>${esc(cert.contractorPhone)}</td><td>${esc(cert.contractorEmail)}</td></tr>
-  <tr><td colspan="2">Registration: ${esc(cert.contractorRegistration)}</td></tr></table>
+<table class="f"><tr><td colspan="4" class="hdr">DETAILS OF THE CLIENT</td></tr>
+<tr><td colspan="4">${fv(cert.clientName)}${cert.clientAddress ? ', ' + fv(cert.clientAddress) : ''}${cert.clientPhone ? ' &nbsp; Tel: ' + fv(cert.clientPhone) : ''}</td></tr></table>
 
-  <h2>Client</h2>
-  <table><tr><td><strong>${esc(cert.clientName)}</strong></td><td>${esc(cert.clientAddress)}</td></tr></table>
+<table class="f"><tr><td colspan="4" class="hdr">INSTALLATION ADDRESS</td></tr>
+<tr><td colspan="4">${fv(cert.installationAddress)}${cert.installationOccupier ? ' &nbsp; (Occupier: ' + fv(cert.installationOccupier) + ')' : ''}</td></tr></table>
 
-  <h2>Installation</h2>
-  <table><tr><td><strong>Address:</strong> ${esc(cert.installationAddress)}</td></tr>
-  <tr><td><strong>Description:</strong> ${esc(cert.installationDescription)}</td></tr>
-  <tr><td><strong>Date:</strong> ${esc(cert.dateOfInspection)}</td></tr></table>
+<table class="f"><tr><td colspan="4" class="hdr">DESCRIPTION AND EXTENT OF THE INSTALLATION</td></tr>
+<tr><td style="font-size:7pt;width:200px;">Description of installation:</td><td colspan="3">${fv(cert.installationDescription)}</td></tr>
+<tr><td style="font-size:7pt;">Extent of installation covered by this Certificate:</td><td colspan="3">${fv(cert.extentOfInstallation, 'The whole of the installation')}</td></tr>
+<tr><td colspan="4" style="text-align:right;padding:2px 4px;font-size:8pt;">
+  <span class="ci">${chk(isNew)} New installation</span>
+  <span class="ci">${chk(isAdd)} Addition to an existing installation</span>
+  <span class="ci">${chk(isAlt)} Alteration to an existing installation</span>
+</td></tr></table>
 
-  <h2>Supply Characteristics</h2>
-  <table><tr><td>Type: ${esc(cert.supplyType)}</td><td>Voltage: ${cert.supplyVoltage ?? ''}V</td><td>Phases: ${cert.supplyPhases ?? ''}</td></tr>
-  <tr><td>Ze: ${cert.externalLoopImpedance ?? ''}\u03A9</td><td>Ipf: ${cert.prospectiveFaultCurrent ?? ''}kA</td><td>Earthing: ${esc(cert.earthingType)}</td></tr></table>
+<table class="f"><tr><td class="hdr">FOR DESIGN</td></tr></table>
+<div class="decl">
+<p>I/We, being the person(s) responsible for the design of the electrical installation (as indicated by my/our signatures below), particulars of which are described above, having exercised reasonable skill and care when carrying out the design, hereby declare that the design work for which I/we have been responsible is to the best of my/our knowledge and belief in accordance with BS 7671:2018, amended to ${fv(cert.bsEdition, '............')} (date) except for the departures, if any, detailed as follows:</p>
+<p class="dlbl">Details of departures from BS 7671 (Regulations 120.3, 133.1.3 and 133.5):</p>
+<p>${fv(cert.agreedLimitations, 'None')}</p>
+<p class="dlbl">Details of permitted exceptions (Regulation 411.3.3). Where applicable, a suitable risk assessment(s) must be attached to this Certificate.</p>
+<p style="text-align:right;">Risk assessment attached ${chk(false)}</p>
+</div>
+<table class="sig">
+<tr><td class="sl">Signature</td><td></td><td class="sl">Date</td><td>${fv(formatDate(cert.designerSignatureDate) || inspDate)}</td><td class="sl">Name</td><td>${fv(cert.designerName || cert.contractorName)}</td><td style="font-size:7pt;width:80px;">Designer No 1</td></tr>
+<tr><td class="sl">Signature</td><td></td><td class="sl">Date</td><td></td><td class="sl">Name</td><td></td><td style="font-size:7pt;">Designer No 2**</td></tr>
+</table>
 
-  <h2>Declaration</h2>
-  <div class="sig-row">
-    <div class="sig-block"><strong>Designer:</strong> ${esc(cert.designerName)}<br>Position: ${esc(cert.designerPosition)}<br>Date: ${esc(cert.designerSignatureDate)}</div>
-    <div class="sig-block"><strong>Installer:</strong> ${esc(cert.installerName)}<br>Position: ${esc(cert.installerPosition)}<br>Date: ${esc(cert.installerSignatureDate)}</div>
-    <div class="sig-block"><strong>Inspector:</strong> ${esc(cert.inspectorName)}<br>Position: ${esc(cert.inspectorPosition)}<br>Date: ${esc(cert.inspectorSignatureDate)}</div>
-  </div>
+<table class="f"><tr><td class="hdr">FOR CONSTRUCTION</td></tr></table>
+<div class="decl">
+<p>I/We, being the person(s) responsible for the construction of the electrical installation (as indicated by my/our signatures below), particulars of which are described above, having exercised reasonable skill and care when carrying out the construction, hereby declare that the construction work for which I/we have been responsible is to the best of my/our knowledge and belief in accordance with BS 7671:2018, amended to ${fv(cert.bsEdition, '............')} (date) except for the departures, if any, detailed as follows:</p>
+<p class="dlbl">Details of departures from BS 7671 (Regulations 120.3, 133.1.3 and 133.5):</p>
+<p>${fv(cert.operationalLimitations, 'None')}</p>
+</div>
+<table class="sig">
+<tr><td class="sl">Signature</td><td></td><td class="sl">Date</td><td>${fv(formatDate(cert.installerSignatureDate) || inspDate)}</td><td class="sl">Name</td><td>${fv(cert.installerName || cert.contractorName)}</td><td style="font-size:7pt;width:80px;">Constructor</td></tr>
+</table>
 
-  <p style="text-align:center;color:#999;margin-top:30px;font-size:10px;">Certificate #${esc(cert.certificateNumber)} — Generated by QuotePilot</p>
-  </body></html>`;
+<table class="f"><tr><td class="hdr">FOR INSPECTION AND TESTING</td></tr></table>
+<div class="decl">
+<p>I/We, being the person(s) responsible for the inspection and testing of the electrical installation (as indicated by my/our signatures below), particulars of which are described above, having exercised reasonable skill and care when carrying out the inspection and testing, hereby declare that the work for which I/we have been responsible is to the best of my/our knowledge and belief in accordance with BS 7671:2018, amended to ${fv(cert.bsEdition, '............')} (date) except for the departures, if any, detailed as follows:</p>
+<p class="dlbl">Details of departures from BS 7671 (Regulations 120.3, 133.1.3 and 133.5):</p>
+<p>${fv(cert.overallComments, 'None')}</p>
+</div>
+<table class="sig">
+<tr><td class="sl">Signature</td><td></td><td class="sl">Date</td><td>${fv(formatDate(cert.inspectorSignatureDate) || inspDate)}</td><td class="sl">Name</td><td>${fv(cert.inspectorName || cert.contractorName)}</td><td style="font-size:7pt;width:80px;">Inspector</td></tr>
+</table>
+
+<table class="f"><tr><td class="hdr">NEXT INSPECTION</td></tr>
+<tr><td style="padding:3px 5px;font-size:7.5pt;">I/We, the designer(s), recommend this installation is further inspected and tested after an interval of not more than <strong>${cert.dateOfNextInspection ? fv(formatDate(cert.dateOfNextInspection)) : '<span class="dots">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> years/months'}</strong>.</td></tr></table>
+
+<div class="pb"></div>
+
+<!-- ===== PAGE 2 ===== -->
+<table class="f" style="margin-bottom:0;"><tr><td colspan="6" style="text-align:right;font-size:8pt;border:1px solid #000;padding:2px 5px;">Certificate No.: ${fv(certNum)}</td></tr></table>
+
+<table class="f"><tr><td colspan="6" class="hdr">PARTICULARS OF SIGNATORIES TO THE ELECTRICAL INSTALLATION CERTIFICATE</td></tr>
+<tr><td colspan="6" style="background:#f5f5f5;font-weight:bold;font-size:7.5pt;">Designer (No 1)</td></tr>
+<tr><td style="font-size:7pt;width:50px;">Name:</td><td>${fv(cert.designerName || cert.contractorName)}</td><td style="font-size:7pt;width:60px;">Company:</td><td>${fv(cert.contractorName)}</td><td style="font-size:7pt;width:55px;">Postcode:</td><td></td></tr>
+<tr><td style="font-size:7pt;">Address:</td><td colspan="3">${fv(cert.contractorAddress)}</td><td style="font-size:7pt;">Tel No:</td><td>${fv(cert.contractorPhone)}</td></tr>
+<tr><td colspan="6" style="background:#f5f5f5;font-weight:bold;font-size:7.5pt;">Designer (No 2)</td></tr>
+<tr><td style="font-size:7pt;">Name:</td><td></td><td style="font-size:7pt;">Company:</td><td></td><td style="font-size:7pt;">Postcode:</td><td></td></tr>
+<tr><td style="font-size:7pt;">Address:</td><td colspan="3"></td><td style="font-size:7pt;">Tel No:</td><td></td></tr>
+<tr><td colspan="6" style="background:#f5f5f5;font-weight:bold;font-size:7.5pt;">Constructor</td></tr>
+<tr><td style="font-size:7pt;">Name:</td><td>${fv(cert.installerName || cert.contractorName)}</td><td style="font-size:7pt;">Company:</td><td>${fv(cert.contractorName)}</td><td style="font-size:7pt;">Postcode:</td><td></td></tr>
+<tr><td style="font-size:7pt;">Address:</td><td colspan="3">${fv(cert.contractorAddress)}</td><td style="font-size:7pt;">Tel No:</td><td>${fv(cert.contractorPhone)}</td></tr>
+<tr><td colspan="6" style="background:#f5f5f5;font-weight:bold;font-size:7.5pt;">Inspector</td></tr>
+<tr><td style="font-size:7pt;">Name:</td><td>${fv(cert.inspectorName || cert.contractorName)}</td><td style="font-size:7pt;">Company:</td><td>${fv(cert.contractorName)}</td><td style="font-size:7pt;">Postcode:</td><td></td></tr>
+<tr><td style="font-size:7pt;">Address:</td><td colspan="3">${fv(cert.contractorAddress)}</td><td style="font-size:7pt;">Tel No:</td><td>${fv(cert.contractorPhone)}</td></tr>
+</table>
+
+<table class="f"><tr><td colspan="4" class="hdr">SUPPLY CHARACTERISTICS AND EARTHING ARRANGEMENTS</td></tr>
+<tr>
+<th style="background:#f5f5f5;font-weight:bold;font-size:7pt;width:25%;">Earthing arrangements</th>
+<th style="background:#f5f5f5;font-weight:bold;font-size:7pt;width:25%;">Number and Type of Live Conductors</th>
+<th style="background:#f5f5f5;font-weight:bold;font-size:7pt;width:25%;">Nature of Supply Parameters</th>
+<th style="background:#f5f5f5;font-weight:bold;font-size:7pt;width:25%;">Supply Protective Device</th>
+</tr>
+<tr>
+<td style="font-size:7pt;line-height:1.5;">TN-C ${chk(cert.supplyType?.toUpperCase().includes('TN-C') && !cert.supplyType?.toUpperCase().includes('TN-C-S'))}<br>TN-S ${chk(cert.supplyType?.toUpperCase().includes('TN-S'))}<br>TN-C-S ${chk(cert.supplyType?.toUpperCase().includes('TN-C-S'))}<br>TT ${chk(cert.supplyType?.toUpperCase().includes('TT'))}<br>IT ${chk(cert.supplyType?.toUpperCase().includes('IT'))}</td>
+<td style="font-size:7pt;line-height:1.5;">AC ${chk(true)} &nbsp; DC ${chk(false)}<br>1-phase 2-wire ${chk((cert.supplyPhases || 1) === 1)}<br>2-phase 3-wire ${chk(false)}<br>3-phase 3-wire ${chk((cert.supplyPhases || 1) === 3)}<br>3-phase 4-wire ${chk(false)}</td>
+<td style="font-size:7pt;line-height:1.5;">Nominal voltage, U/U<sub>o</sub> (V) ${fv(cert.supplyVoltage)}<br>Nominal frequency, f (Hz) ${fv(cert.supplyFrequency, '50')}<br>Prospective fault current, I<sub>pf</sub> (kA) ${fv(cert.prospectiveFaultCurrent)}<br>External loop impedance, Z<sub>e</sub> (&Omega;) ${fv(cert.externalLoopImpedance)}</td>
+<td style="font-size:7pt;line-height:1.5;">BS (EN) ${fv(cert.mainSwitchBsStandard)}<br>Type ${fv(cert.supplyProtectiveDevice)}<br>Rated current (A) ${fv(cert.supplyNominalCurrent)}</td>
+</tr>
+</table>
+<table class="f" style="margin-top:-1px;"><tr><td style="font-size:7pt;padding:2px 5px;">Confirmation of supply polarity ${chk(cert.supplyPolarityConfirmed)} &nbsp;&nbsp;&nbsp; Other sources of supply (as detailed on attached schedule) ${chk(false)}</td></tr></table>
+
+<table class="f"><tr><td colspan="4" class="hdr">PARTICULARS OF INSTALLATION REFERRED TO IN THE CERTIFICATE</td></tr>
+<tr>
+<td style="font-size:7pt;width:150px;">Means of Earthing</td>
+<td><span class="ci">${chk(!!cert.meansOfEarthing?.toLowerCase().includes('distributor'))} Distributor's facility</span> <span class="ci">${chk(!!cert.meansOfEarthing?.toLowerCase().includes('electrode'))} Installation earth electrode</span></td>
+<td style="font-size:7pt;width:120px;">Maximum Demand (A)</td>
+<td>${fv(cert.maximumDemand)}</td>
+</tr>
+<tr><td style="font-size:7pt;">Details of Installation Earth Electrode</td><td colspan="3">${fv(cert.earthingType)}</td></tr>
+</table>
+
+<table class="f" style="margin-top:-1px;">
+<tr><td colspan="4" style="background:#f5f5f5;font-weight:bold;font-size:7pt;">Main Protective Conductors</td></tr>
+<tr><td style="font-size:7pt;width:180px;">Earthing conductor: material</td><td>${fv(cert.earthingConductorMaterial || cert.mainEarthConductorSize)}</td><td style="font-size:7pt;width:60px;">csa (mm&sup2;)</td><td>${fv(cert.earthingConductorCsa || cert.mainEarthConductorSize)}</td></tr>
+<tr><td style="font-size:7pt;">Main protective bonding conductors: material</td><td>${fv(cert.bondingConductorMaterial)}</td><td style="font-size:7pt;">csa (mm&sup2;)</td><td>${fv(cert.bondingConductorCsa || cert.mainBondingConductorSize)}</td></tr>
+<tr><td colspan="4" style="font-size:7pt;padding:2px 4px;">To: &nbsp; <span class="bi">${chk(cert.waterBonded)} Water</span> <span class="bi">${chk(cert.gasBonded)} Gas</span> <span class="bi">${chk(cert.oilBonded)} Oil</span> <span class="bi">${chk(cert.structuralSteelBonded)} Structural steel</span> <span class="bi">${chk(cert.lightningProtectionBonded)} Lightning protection</span> <span class="bi">${chk(!!cert.additionalBondingOtherServices || !!cert.otherBonding)} Other: ${esc(cert.additionalBondingOtherServices || cert.otherBonding || '')}</span></td></tr>
+</table>
+
+<table class="f"><tr><td colspan="6" class="hdr">MAIN SWITCH / SWITCH-FUSE / CIRCUIT-BREAKER / RCD</td></tr>
+<tr><td style="font-size:7pt;width:80px;">Location</td><td>${fv(cert.mainSwitchLocation || cert.consumerUnitLocation)}</td><td style="font-size:7pt;width:90px;">Current rating (A)</td><td>${fv(cert.mainSwitchRatedCurrent)}</td><td style="font-size:7pt;width:100px;">Fuse/device rating (A)</td><td>${fv(cert.mainSwitchFuseRating)}</td></tr>
+<tr><td style="font-size:7pt;">BS (EN)</td><td>${fv(cert.mainSwitchBsStandard)}</td><td style="font-size:7pt;">Voltage rating (V)</td><td>${fv(cert.mainSwitchRatedVoltage)}</td><td style="font-size:7pt;">No. of poles</td><td>${fv(cert.mainSwitchNumberOfPoles)}</td></tr>
+</table>
+
+${cert.frontEndRcdPresent ? `<table class="f" style="margin-top:-1px;">
+<tr><td colspan="6" style="background:#f5f5f5;font-weight:bold;font-size:7pt;">If RCD main switch</td></tr>
+<tr><td style="font-size:7pt;width:80px;">RCD Type</td><td>${fv(cert.frontEndRcdType)}</td><td style="font-size:7pt;width:160px;">Rated residual operating current, I&Delta;n (mA)</td><td>${fv(cert.frontEndRcdRatedCurrent)}</td><td style="font-size:7pt;width:100px;">Rated time delay</td><td>${cert.frontEndRcdSType ? fv('S-type') : fv('None')}</td></tr>
+<tr><td style="font-size:7pt;">Measured operating time (ms)</td><td colspan="5">${fv(cert.frontEndRcdOperatingTime)}</td></tr>
+</table>` : ''}
+
+<table class="f"><tr><td colspan="3" class="hdr">SCHEDULE OF INSPECTIONS</td></tr>
+<tr><th style="background:#f5f5f5;font-weight:bold;font-size:7pt;width:35px;">Item</th><th style="background:#f5f5f5;font-weight:bold;font-size:7pt;">Description</th><th style="background:#f5f5f5;font-weight:bold;font-size:7pt;width:45px;">Outcome</th></tr>
+${inspRows}
+<tr><td colspan="3" style="font-size:6.5pt;padding:1px 4px;">Outcome: &nbsp; \u2713 = Satisfactory &nbsp;&nbsp; N/A = Not applicable &nbsp;&nbsp; Where outcome is other than satisfactory, use observation/code in Comments on Existing Installation section below.</td></tr>
+</table>
+
+<table class="f"><tr><td class="hdr">COMMENTS ON EXISTING INSTALLATION (where applicable)</td></tr>
+<tr><td style="min-height:30px;padding:3px 5px;font-size:7.5pt;">${esc(cert.overallComments) || (cert.observations.length > 0 ? cert.observations.map(o => esc(o.observation)).join('; ') : '')}</td></tr></table>
+
+<div class="footer">Generated by QuotePilot</div>
+<div class="pb"></div>
+
+<!-- ===== PAGE 3: CIRCUIT DETAILS ===== -->
+<table class="f" style="margin-bottom:0;"><tr><td style="text-align:right;font-size:8pt;padding:2px 5px;">Certificate No.: ${fv(certNum)}</td></tr></table>
+<table class="f"><tr><td colspan="16" class="hdr">SCHEDULE OF CIRCUIT DETAILS</td></tr></table>
+<table class="f" style="margin-top:-1px;margin-bottom:2px;">
+<tr><td style="font-size:7pt;">Distribution board ref: ${fv((cert as any).distributionBoardRef)}</td><td style="font-size:7pt;">Location: ${fv(cert.consumerUnitLocation)}</td><td style="font-size:7pt;">DB designation: ${fv((cert as any).dbDesignation)}</td></tr>
+</table>
+<table class="ct">
+<thead><tr>
+<th>1<br>Circuit<br>No.</th>
+<th>2<br>Circuit<br>designation</th>
+<th>3<br>Type of<br>wiring</th>
+<th>4<br>Reference<br>method</th>
+<th>5<br>No. of<br>points<br>served</th>
+<th>6<br>Live<br>csa<br>mm&sup2;</th>
+<th>7<br>cpc<br>csa<br>mm&sup2;</th>
+<th>8<br>Max<br>disconn.<br>time (s)</th>
+<th>9<br>Overcurrent<br>device<br>BS(EN)</th>
+<th>10<br>Type</th>
+<th>11<br>Rating<br>(A)</th>
+<th>12<br>Breaking<br>capacity<br>(kA)</th>
+<th>13<br>Max<br>permitted<br>Zs (&Omega;)</th>
+<th>14<br>RCD<br>BS(EN)<br>Type</th>
+<th>15<br>I&Delta;n<br>(mA)</th>
+<th>16<br>Rating<br>(A)</th>
+</tr></thead>
+<tbody>
+${cert.circuits.length === 0 ? '<tr><td colspan="16" style="text-align:center;padding:6px;font-size:7pt;">No circuits recorded</td></tr>' :
+  cert.circuits.map(c => `<tr>
+    <td>${c.circuitNumber}</td>
+    <td style="text-align:left;">${esc(c.circuitDesignation)}</td>
+    <td>${esc(c.typeOfWiring)}</td>
+    <td>${esc(c.referenceMethod)}</td>
+    <td></td>
+    <td>${esc(c.conductorSizeLive) || ''}</td>
+    <td>${esc(c.conductorSizeCpc) || ''}</td>
+    <td>${c.maxDisconnectionTime != null ? c.maxDisconnectionTime : ''}</td>
+    <td>${esc(c.overcurrentDevice)}</td>
+    <td></td>
+    <td>${c.overcurrentRating || ''}</td>
+    <td>${c.ipf != null ? c.ipf : ''}</td>
+    <td></td>
+    <td>${c.rcdPresent ? 'A' : ''}</td>
+    <td>${c.rcdPresent ? (c.rcdRating || '') : ''}</td>
+    <td>${c.overcurrentRating || ''}</td>
+  </tr>`).join('')}
+${cert.circuits.length < 12 ? Array(12 - cert.circuits.length).fill('<tr>' + '<td>&nbsp;</td>'.repeat(16) + '</tr>').join('') : ''}
+</tbody>
+</table>
+<div class="footer">Generated by QuotePilot</div>
+<div class="pb"></div>
+
+<!-- ===== PAGE 4: TEST RESULTS ===== -->
+<table class="f" style="margin-bottom:0;"><tr><td style="text-align:right;font-size:8pt;padding:2px 5px;">Certificate No.: ${fv(certNum)}</td></tr></table>
+<table class="f"><tr><td colspan="15" class="hdr">SCHEDULE OF TEST RESULTS</td></tr></table>
+<table class="f" style="margin-top:-1px;margin-bottom:2px;">
+<tr><td style="font-size:7pt;">Distribution board ref: ${fv((cert as any).distributionBoardRef)}</td><td style="font-size:7pt;">Test instrument serial no: ${fv((cert as any).testInstrumentSerial)}</td></tr>
+</table>
+<table class="ct">
+<thead><tr>
+<th>Circuit<br>No.</th>
+<th>17<br>r1<br>line<br>(&Omega;)</th>
+<th>18<br>rn<br>neutral<br>(&Omega;)</th>
+<th>19<br>r2<br>cpc<br>(&Omega;)</th>
+<th>20<br>(R1+R2)<br>or R2<br>(&Omega;)</th>
+<th>21<br>R2<br>(&Omega;)</th>
+<th>22<br>Test<br>voltage<br>(V)</th>
+<th>23<br>Live-Live<br>(M&Omega;)</th>
+<th>24<br>Live-Earth<br>(M&Omega;)</th>
+<th>25<br>Polarity</th>
+<th>26<br>Maximum<br>measured Zs<br>(&Omega;)</th>
+<th>27<br>RCD disconn.<br>time (ms)<br>&times;1</th>
+<th>28<br>Test button<br>operation</th>
+<th>29<br>Manual test<br>button<br>operation</th>
+<th>30<br>Remarks</th>
+</tr></thead>
+<tbody>
+${cert.circuits.length === 0 ? '<tr><td colspan="15" style="text-align:center;padding:6px;font-size:7pt;">No test results recorded</td></tr>' :
+  cert.circuits.map(c => `<tr>
+    <td>${c.circuitNumber}</td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td>${c.continuityR1R2 != null ? c.continuityR1R2 : ''}</td>
+    <td>${c.continuityR2 != null ? c.continuityR2 : ''}</td>
+    <td></td>
+    <td>${c.insulationResistanceLN != null ? c.insulationResistanceLN : ''}</td>
+    <td>${c.insulationResistanceLPE != null ? c.insulationResistanceLPE : ''}</td>
+    <td>${c.polarity ? '\u2713' : '\u2717'}</td>
+    <td>${c.zs != null ? c.zs : ''}</td>
+    <td>${c.rcdPresent && c.rcdTripTime ? c.rcdTripTime : ''}</td>
+    <td>\u2713</td>
+    <td></td>
+    <td style="text-align:left;font-size:6pt;">${c.observationCode ? '<strong>' + c.observationCode + '</strong>' : ''} ${esc(c.observations)}</td>
+  </tr>`).join('')}
+${cert.circuits.length < 12 ? Array(12 - cert.circuits.length).fill('<tr>' + '<td>&nbsp;</td>'.repeat(15) + '</tr>').join('') : ''}
+</tbody>
+</table>
+
+<table class="f" style="margin-top:6px;">
+<tr><td style="font-size:7pt;width:80px;">Tested by (name)</td><td style="min-width:100px;">${fv(cert.inspectorName || cert.contractorName)}</td><td style="font-size:7pt;width:60px;">Signature</td><td style="min-width:80px;"></td><td style="font-size:7pt;width:40px;">Date</td><td>${fv(formatDate(cert.inspectorSignatureDate) || inspDate)}</td></tr>
+</table>
+
+<div class="footer">Certificate #${esc(certNum)} &mdash; Generated by QuotePilot</div>
+
+</body></html>`;
 }
 
 export async function generateEICPdf(certificate: EICRCertificate): Promise<string> {
@@ -915,48 +820,148 @@ export async function generateEICPdf(certificate: EICRCertificate): Promise<stri
 // ── MEIWC PDF Generation ────────────────────────────────────────────
 
 function buildMEIWCHtml(cert: EICRCertificate): string {
-  const bodyLabel = cert.certificationBody ? `<div style="text-align:right;color:#666;font-size:11px;">${esc(cert.certificationBody)}</div>` : '';
+  const chk = (v: boolean | undefined) => v ? '<span style="font-family:serif;">&#9746;</span>' : '<span style="font-family:serif;">&#9744;</span>';
+  const fld = (v: string) => v ? `<strong>${esc(v)}</strong>` : '<span class="dots">&nbsp;</span>';
+
+  // Extract MEIWC-specific fields with fallbacks
+  const a = cert as any;
+  const certNo = val(cert.certificateNumber);
+  const clientDetails = val(cert.clientName);
+  const dateCompleted = formatDate(cert.dateOfInspection);
+  const installAddr = val(cert.installationAddress);
+  const descWork = val(cert.descriptionOfWork);
+  const departures = val(a.meiwcDepartures);
+  const riskAssessAttached = !!a.meiwcRiskAssessmentAttached;
+  const existingComments = val(a.meiwcExistingInstallationComments);
+
+  // Part 2
+  const st = (cert.supplyType || '').toUpperCase().replace(/[^A-Z-]/g, '');
+  const isTNS = st.includes('TN-S') && !st.includes('TN-C-S');
+  const isTNCS = st.includes('TN-C-S');
+  const isTT = st.includes('TT');
+  const zdb = val(a.meiwcZdb || cert.externalLoopImpedance);
+  const earthCond = !!a.meiwcEarthingConductorPresent;
+
+  // Part 3
+  const dbRef = val(a.meiwcDbReference);
+  const dbLoc = val(a.meiwcDbLocation || cert.consumerUnitLocation);
+  const circNo = val(cert.meiwcCircuitDesignation);
+  const circDesc = val(a.meiwcCircuitDescription || cert.meiwcCircuitType);
+  const refMeth = val(a.meiwcRefMethod);
+  const liveMm = val(a.meiwcLiveConductorSize);
+  const cpcMm = val(a.meiwcCpcConductorSize);
+  const ocpdBs = val(a.meiwcOcpdBs);
+  const ocpdType = val(cert.meiwcCircuitType);
+  const ocpdRating = val(cert.meiwcCircuitRating);
+  const rcdBs = val(a.meiwcRcdBs);
+  const rcdType = val(a.meiwcRcdType);
+  const rcdRat = val(cert.meiwcRcdRating);
+  const rcdIdn = val(a.meiwcRcdIdn || cert.meiwcRcdRating);
+  const afddBs = val(a.meiwcAfddBs);
+  const afddRat = val(a.meiwcAfddRating);
+  const spdBs = val(a.meiwcSpdBs);
+  const spdType = val(a.meiwcSpdType);
+
+  // Part 4
+  const r1r2 = val(cert.meiwcContinuity);
+  const r2Only = val(a.meiwcR2);
+  const ringL = val(a.meiwcRingL);
+  const ringN = val(a.meiwcRingN);
+  const ringCpc = val(a.meiwcRingCpc);
+  const insTV = val(a.meiwcInsulationTestVoltage);
+  const insLL = val(a.meiwcInsulationLiveLive);
+  const insLE = val(cert.meiwcInsulationResistance);
+  const polSat = !!cert.meiwcPolarity;
+  const zsVal = val(cert.meiwcEarthFaultLoop);
+  const rcdTrip = val(cert.meiwcRcdTripTime);
+  const rcdTBOk = !!a.meiwcRcdTestButtonOk;
+  const afddTBOk = !!a.meiwcAfddTestButtonOk;
+  const spdOk = !!a.meiwcSpdFunctionalityOk;
+
+  // Part 5
+  const bsDate = val(cert.bsEdition || a.meiwcBsDate);
+
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    body { font-family: Arial, sans-serif; font-size: 12px; margin: 20px; color: #333; }
-    h1 { font-size: 16px; text-align: center; margin-bottom: 4px; }
-    h2 { font-size: 13px; margin-top: 14px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
-    td, th { border: 1px solid #ccc; padding: 5px 7px; text-align: left; }
-    th { background: #f5f5f5; font-weight: 600; }
-  </style></head><body>
-  ${bodyLabel}
-  <h1>Minor Electrical Installation Works Certificate</h1>
-  <p style="text-align:center;color:#666;font-size:11px;">BS 7671</p>
+@page { margin: 0; size: A4; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #000; line-height: 1.3; background: #fff; padding: 5mm 8mm; }
+table.form { width: 100%; border-collapse: collapse; }
+table.form td { border: 1px solid #000; padding: 2px 5px; font-size: 8pt; vertical-align: top; }
+.hdr { background: #f5f5f5; font-weight: bold; font-size: 10pt; padding: 4px 6px; }
+.title { text-align: center; font-size: 12pt; font-weight: bold; text-transform: uppercase; padding: 6px 5px 2px; border: 1px solid #000; border-bottom: none; position: relative; }
+.subtitle { text-align: center; font-size: 8pt; padding: 0 5px 2px; border-left: 1px solid #000; border-right: 1px solid #000; }
+.usage { text-align: center; font-size: 7.5pt; font-style: italic; padding: 0 5px 4px; border-left: 1px solid #000; border-right: 1px solid #000; border-bottom: 1px solid #000; }
+.cert-no { position: absolute; top: 6px; right: 10px; font-size: 8pt; font-weight: normal; }
+.dots { border-bottom: 1px dotted #000; display: inline-block; min-width: 80px; }
+.dots-w { border-bottom: 1px dotted #000; display: inline-block; min-width: 140px; }
+.cb { font-size: 10pt; vertical-align: middle; }
+.reg { font-weight: normal; font-size: 7pt; }
+.note { font-size: 7pt; font-style: italic; }
+.row { padding: 1px 0; }
+.indent { padding-left: 14px; }
+.sig-tbl { width: 100%; border-collapse: collapse; }
+.sig-tbl td { border: 1px solid #000; padding: 2px 5px; font-size: 8pt; vertical-align: top; height: 18px; }
+.footer { text-align: center; font-size: 6pt; color: #888; margin-top: 6px; }
+</style></head><body>
 
-  <h2>Contractor</h2>
-  <table><tr><td><strong>${esc(cert.contractorName)}</strong></td><td>${esc(cert.contractorPhone)}</td></tr>
-  <tr><td colspan="2">${esc(cert.contractorRegistration)}</td></tr></table>
+<div class="title">MINOR ELECTRICAL INSTALLATION WORKS CERTIFICATE<span class="cert-no">Certificate No.: ${fld(certNo)}</span></div>
+<div class="subtitle">(REQUIREMENTS FOR ELECTRICAL INSTALLATIONS &mdash; BS 7671)</div>
+<div class="usage">To be used only for minor electrical work which does not include the provision of a new circuit</div>
 
-  <h2>Client</h2>
-  <table><tr><td><strong>${esc(cert.clientName)}</strong></td><td>${esc(cert.clientAddress)}</td></tr></table>
+<table class="form">
+<!-- PART 1 -->
+<tr><td colspan="4" class="hdr">PART 1: Description of the minor works</td></tr>
+<tr><td colspan="3">1. &nbsp;Details of the Client: ${fld(clientDetails)}</td><td>Date minor works completed: ${fld(dateCompleted)}</td></tr>
+<tr><td colspan="4">2. &nbsp;Installation location/address: ${fld(installAddr)}</td></tr>
+<tr><td colspan="4">3. &nbsp;Description of the minor works: ${fld(descWork)}</td></tr>
+<tr><td colspan="4">4. &nbsp;Details of any departures from BS 7671:2018 as amended to ${fld(bsDate)} (date) for the circuit altered or extended <span class="reg">(Regulations 120.3, 133.1.3 and 133.5)</span>.<br>
+<span class="indent">Details of permitted exceptions <span class="reg">(Regulation 411.3.3)</span>. Where applicable, a suitable risk assessment(s) must be attached to this Certificate.</span><br>
+<span class="indent">${fld(departures)} &nbsp;&nbsp; Risk assessment attached <span class="cb">${chk(riskAssessAttached)}</span></span></td></tr>
+<tr><td colspan="4">5. &nbsp;Comments on (including any defects observed in) the existing installation <span class="reg">(Regulation 644.1.2)</span>:<br><span class="indent">${fld(existingComments)}</span></td></tr>
 
-  <h2>Installation & Work</h2>
-  <table><tr><td><strong>Address:</strong> ${esc(cert.installationAddress)}</td></tr>
-  <tr><td><strong>Description of work:</strong> ${esc(cert.descriptionOfWork)}</td></tr>
-  <tr><td><strong>Date:</strong> ${esc(cert.dateOfInspection)}</td></tr></table>
+<!-- PART 2 -->
+<tr><td colspan="4" class="hdr">PART 2: Presence and adequacy of installation earthing and bonding arrangements <span class="reg">(Regulation 132.16)</span></td></tr>
+<tr><td colspan="4">1. &nbsp;System earthing arrangement: &nbsp; TN-S <span class="cb">${chk(isTNS)}</span> &nbsp;&nbsp; TN-C-S <span class="cb">${chk(isTNCS)}</span> &nbsp;&nbsp; TT <span class="cb">${chk(isTT)}</span></td></tr>
+<tr><td colspan="4">2. &nbsp;Earth fault loop impedance at distribution board (Z<sub>db</sub>) supplying the final circuit: ${fld(zdb ? zdb + ' \u03A9' : '')}</td></tr>
+<tr><td colspan="4">3. &nbsp;Presence of adequate main protective conductors:<br>
+<span class="indent">Earthing conductor <span class="cb">${chk(earthCond)}</span></span><br>
+<span class="indent">Main protective bonding conductor(s) to: &nbsp; Water <span class="cb">${chk(!!cert.waterBonded)}</span> &nbsp; Gas <span class="cb">${chk(!!cert.gasBonded)}</span> &nbsp; Oil <span class="cb">${chk(!!cert.oilBonded)}</span> &nbsp; Structural steel <span class="cb">${chk(!!cert.structuralSteelBonded)}</span> &nbsp; Other <span class="cb">${chk(!!cert.otherBonding)}</span> ${cert.otherBonding ? fld(esc(cert.otherBonding)) : ''}</span></td></tr>
 
-  <h2>Circuit Details</h2>
-  <table>
-  <tr><th>Circuit</th><th>Type</th><th>Rating</th><th>RCD</th></tr>
-  <tr><td>${esc(cert.meiwcCircuitDesignation)}</td><td>${esc(cert.meiwcCircuitType)}</td><td>${cert.meiwcCircuitRating ?? ''}A</td><td>${cert.meiwcRcdPresent ? `Yes ${cert.meiwcRcdRating ?? ''}mA` : 'No'}</td></tr>
-  </table>
+<!-- PART 3 -->
+<tr><td colspan="4" class="hdr">PART 3: Circuit details</td></tr>
+<tr><td colspan="2">DB Reference No.: ${fld(dbRef)}</td><td colspan="2">DB Location and type: ${fld(dbLoc)}</td></tr>
+<tr><td>Circuit No.: ${fld(circNo)}</td><td>Circuit description: ${fld(circDesc)}</td><td colspan="2">Installation reference method: ${fld(refMeth)}</td></tr>
+<tr><td colspan="4">Number &amp; size of conductors: &nbsp; Live ${fld(liveMm)} mm&sup2; &nbsp;&nbsp; cpc ${fld(cpcMm)} mm&sup2;</td></tr>
+<tr><td colspan="4">Circuit overcurrent protective device: &nbsp; BS (EN) ${fld(ocpdBs)} &nbsp; Type ${fld(ocpdType)} &nbsp; Rating ${fld(ocpdRating)} A</td></tr>
+<tr><td colspan="4">RCD: &nbsp; BS (EN) ${fld(rcdBs)} &nbsp; Type ${fld(rcdType)} &nbsp; Rating ${fld(rcdRat)} A &nbsp;&nbsp; Rated residual operating current (I<sub>&Delta;n</sub>) ${fld(rcdIdn)} mA</td></tr>
+<tr><td colspan="4">AFDD: &nbsp; BS (EN) ${fld(afddBs)} &nbsp; Rating ${fld(afddRat)} A</td></tr>
+<tr><td colspan="4">SPD: &nbsp; BS (EN) ${fld(spdBs)} &nbsp; Type ${fld(spdType)}</td></tr>
 
-  <h2>Test Results</h2>
-  <table>
-  <tr><th>Insulation (M\u03A9)</th><th>R1+R2 (\u03A9)</th><th>Polarity</th><th>Zs (\u03A9)</th></tr>
-  <tr><td>${cert.meiwcInsulationResistance ?? ''}</td><td>${cert.meiwcContinuity ?? ''}</td><td>${cert.meiwcPolarity ? '\u2713' : '\u2717'}</td><td>${cert.meiwcEarthFaultLoop ?? ''}</td></tr>
-  </table>
+<!-- PART 4 -->
+<tr><td colspan="4" class="hdr">PART 4: Test results for the altered or extended circuit <span class="reg">(where relevant and practicable)</span></td></tr>
+<tr><td colspan="4">Protective conductor continuity: &nbsp; (R<sub>1</sub>+R<sub>2</sub>) ${fld(r1r2 ? r1r2 + ' \u03A9' : '')} &nbsp; or &nbsp; R<sub>2</sub> ${fld(r2Only ? r2Only + ' \u03A9' : '')}</td></tr>
+<tr><td colspan="4">Continuity of ring final circuit conductors: &nbsp; L/L ${fld(ringL ? ringL + ' \u03A9' : '')} &nbsp; N/N ${fld(ringN ? ringN + ' \u03A9' : '')} &nbsp; cpc/cpc ${fld(ringCpc ? ringCpc + ' \u03A9' : '')}</td></tr>
+<tr><td colspan="4">Insulation resistance: &nbsp; Test voltage ${fld(insTV ? insTV + ' V' : '')} &nbsp;&nbsp; Live &ndash; Live ${fld(insLL ? insLL + ' M\u03A9' : '')} &nbsp;&nbsp; Live &ndash; Earth ${fld(insLE ? insLE + ' M\u03A9' : '')}</td></tr>
+<tr><td colspan="2">Polarity satisfactory: <span class="cb">${chk(polSat)}</span></td><td colspan="2">Maximum measured earth fault loop impedance: Z<sub>s</sub> ${fld(zsVal ? zsVal + ' \u03A9' : '')}</td></tr>
+<tr><td colspan="3">RCD disconnection time at rated residual operating current (I<sub>&Delta;n</sub>) ${fld(rcdTrip ? rcdTrip + ' ms' : '')}</td><td>Satisfactory test button operation: <span class="cb">${chk(rcdTBOk)}</span></td></tr>
+<tr><td colspan="3">AFDD satisfactory test button operation: <span class="cb">${chk(afddTBOk)}</span></td><td><span class="note">NOTE: Not all AFDDs have a test button</span></td></tr>
+<tr><td colspan="3">SPD functionality confirmed: <span class="cb">${chk(spdOk)}</span></td><td><span class="note">NOTE: Not all SPDs have visible functionality indication</span></td></tr>
 
-  <h2>Declaration</h2>
-  <p><strong>${esc(cert.inspectorName)}</strong> — ${esc(cert.inspectorPosition)}<br>Date: ${esc(cert.inspectorSignatureDate)}</p>
+<!-- PART 5 -->
+<tr><td colspan="4" class="hdr">PART 5: Declaration</td></tr>
+<tr><td colspan="4" style="padding:4px 5px;font-size:7.5pt;line-height:1.4;">I certify that the work covered by this certificate does not impair the safety of the existing installation and the work has been designed, constructed, inspected and tested in accordance with BS 7671:2018 amended to ${fld(bsDate)} (date) and that to the best of my knowledge and belief, at the time of my inspection, complied with BS 7671 except as detailed in Part 1 above.</td></tr>
+</table>
 
-  <p style="text-align:center;color:#999;margin-top:20px;font-size:10px;">Certificate #${esc(cert.certificateNumber)} — Generated by QuotePilot</p>
-  </body></html>`;
+<table class="sig-tbl">
+<tr><td style="width:50%;">Name: ${fld(val(cert.inspectorName))}</td><td>For and on behalf of: ${fld(val(cert.contractorName))}</td></tr>
+<tr><td>Address: ${fld(val(cert.contractorAddress))}</td><td>Signature: <span class="dots-w">&nbsp;</span></td></tr>
+<tr><td><span class="dots-w">&nbsp;</span></td><td>Position: ${fld(val(cert.inspectorPosition))}</td></tr>
+<tr><td>&nbsp;</td><td>Date: ${fld(formatDate(cert.inspectorSignatureDate))}</td></tr>
+</table>
+
+<div class="footer">Generated by QuotePilot</div>
+
+</body></html>`;
 }
 
 export async function generateMEIWCPdf(certificate: EICRCertificate): Promise<string> {

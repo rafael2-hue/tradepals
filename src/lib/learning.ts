@@ -42,7 +42,7 @@ export type AILearningData = {
 
 /**
  * Update the ai_learning table after a job is completed.
- * Called after fund release in JobDetailScreen.
+ * Called after job completion in JobDetailScreen.
  */
 export async function updateLearningFromJob(
   electricianId: string,

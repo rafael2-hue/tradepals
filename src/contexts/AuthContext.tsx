@@ -25,9 +25,6 @@ type Electrician = {
 
 type AiTraining = {
   hourly_rate: number | null;
-  callout_fee: number | null;
-  deposit_type: 'fixed' | 'percentage';
-  deposit_value: number;
   services: Array<{
     name: string;
     price_low: number;
@@ -66,9 +63,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [aiTraining, setAiTraining] = useState<AiTraining | null>(null);
   const [loading, setLoading] = useState(true);
   const [needsProfile, setNeedsProfile] = useState(false);
+  const isSigningOut = React.useRef(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (isSigningOut.current) return;
       setSession(session);
       if (session?.user) {
         checkAndFetchProfile(session.user);
@@ -76,10 +75,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session?.user) {
-        checkAndFetchProfile(session.user);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      if (isSigningOut.current) return;
+      setSession(newSession);
+      if (newSession?.user) {
+        checkAndFetchProfile(newSession.user);
       } else {
         setElectrician(null);
         setAiTraining(null);
@@ -115,9 +115,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (data) {
       setAiTraining({
         hourly_rate: data.hourly_rate,
-        callout_fee: data.callout_fee,
-        deposit_type: data.deposit_type ?? 'percentage',
-        deposit_value: data.deposit_value ?? 50,
         services: data.services ?? [],
         custom_instructions: data.custom_instructions,
         pricing_adjustment: data.pricing_adjustment ?? null,
@@ -240,6 +237,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         options: {
           redirectTo,
           skipBrowserRedirect: true,
+          queryParams: { prompt: 'select_account' },
         },
       });
 
@@ -281,15 +279,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function signOut() {
-    await supabase.auth.signOut();
+    // Block listener from restoring session
+    isSigningOut.current = true;
+
+    // Clear React state
+    setSession(null);
     setElectrician(null);
     setAiTraining(null);
     setNeedsProfile(false);
-    // Clear cached API keys on sign out
+
+    // Clear stored role
+    try {
+      const AS = require('@react-native-async-storage/async-storage').default;
+      await AS.removeItem('quotepilot_user_role');
+      // Clear Supabase's persisted session tokens
+      const keys = await AS.getAllKeys();
+      const sbKeys = keys.filter((k: string) => k.startsWith('sb-') || k.includes('supabase'));
+      if (sbKeys.length > 0) await AS.multiRemove(sbKeys);
+    } catch {}
+
+    // Clear cached API keys
     try {
       const { clearKeyCache } = require('../lib/api-keys');
       clearKeyCache();
     } catch {}
+
+    // Tell Supabase
+    try { await supabase.auth.signOut({ scope: 'local' }); } catch {}
+
+    // Allow listener again after everything is cleared
+    isSigningOut.current = false;
   }
 
   async function refreshProfile() {

@@ -24,4 +24,6 @@ export const shadows = {
   md: shadow({ x: 0, y: 4, blur: 12, opacity: 0.12 }, 4),
   lg: shadow({ x: 0, y: 8, blur: 24, opacity: 0.15 }, 6),
   xl: shadow({ x: 0, y: 14, blur: 36, opacity: 0.18 }, 10),
+  /** Soft raised button — iOS Photos style */
+  button: shadow({ x: 0, y: 2, blur: 8, opacity: 0.12 }, 3),
 };

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
+import { NavigationContainer, useNavigationContainerRef, getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
@@ -12,6 +12,7 @@ try {
   console.log('[App] expo-linking native module not available');
 }
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { supabase } from './src/lib/supabase';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
@@ -42,10 +43,14 @@ try {
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
 import { registerPushToken, setupNotificationListeners } from './src/lib/notifications';
 import { GuestProvider, useGuest } from './src/contexts/GuestContext';
-import LoginScreen from './src/screens/LoginScreen';
-import SignUpScreen from './src/screens/SignUpScreen';
-import CustomerWelcomeScreen from './src/screens/CustomerWelcomeScreen';
-import CustomerQuoteChoiceScreen from './src/screens/CustomerQuoteChoiceScreen';
+import CustomerLoginScreen from './src/screens/customer/CustomerLoginScreen';
+import CustomerHomeScreen from './src/screens/customer/CustomerHomeScreen';
+import CustomerJobDetailScreen from './src/screens/customer/CustomerJobDetailScreen';
+import CustomerEmailLoginScreen from './src/screens/customer/CustomerEmailLoginScreen';
+import LoginScreen from './src/screens/auth/LoginScreen';
+import SignUpScreen from './src/screens/auth/SignUpScreen';
+import CustomerWelcomeScreen from './src/screens/customer/CustomerWelcomeScreen';
+import CustomerQuoteChoiceScreen from './src/screens/customer/CustomerQuoteChoiceScreen';
 import NewQuoteScreen from './src/screens/NewQuoteScreen';
 import LiveSessionScreen from './src/screens/LiveSessionScreen';
 import ManualQuoteScreen from './src/screens/ManualQuoteScreen';
@@ -57,24 +62,30 @@ import JobDetailScreen from './src/screens/JobDetailScreen';
 import ReminderScreen from './src/screens/ReminderScreen';
 import TrainAIScreen from './src/screens/TrainAIScreen';
 import FeedbackScreen from './src/screens/FeedbackScreen';
-import CompleteProfileScreen from './src/screens/CompleteProfileScreen';
-import OnboardingScreen from './src/screens/OnboardingScreen';
+import CompleteProfileScreen from './src/screens/auth/CompleteProfileScreen';
+import OnboardingScreen from './src/screens/auth/OnboardingScreen';
 import WalkthroughScreen from './src/screens/WalkthroughScreen';
-import EICRListScreen from './src/screens/EICRListScreen';
-import EICRSectionHubScreen from './src/screens/EICRSectionHubScreen';
-import EICRSessionScreen from './src/screens/EICRSessionScreen';
-import EICRReviewScreen from './src/screens/EICRReviewScreen';
-import EICRCameraScanScreen from './src/screens/EICRCameraScanScreen';
-import EICRFieldFillScreen from './src/screens/EICRFieldFillScreen';
-import EICRVoiceCaptureScreen from './src/screens/EICRVoiceCaptureScreen';
-import CustomerVoiceQuoteScreen from './src/screens/CustomerVoiceQuoteScreen';
+import EICRListScreen from './src/screens/eicr/EICRListScreen';
+import EICRSectionHubScreen from './src/screens/eicr/EICRSectionHubScreen';
+import EICRSessionScreen from './src/screens/eicr/EICRSessionScreen';
+import EICRReviewScreen from './src/screens/eicr/EICRReviewScreen';
+import EICRCameraScanScreen from './src/screens/eicr/EICRCameraScanScreen';
+import EICRFieldFillScreen from './src/screens/eicr/EICRFieldFillScreen';
+import EICRVoiceCaptureScreen from './src/screens/eicr/EICRVoiceCaptureScreen';
+import CustomerVoiceQuoteScreen from './src/screens/customer/CustomerVoiceQuoteScreen';
 import OfficialQuoteScreen from './src/screens/OfficialQuoteScreen';
-import CustomerInvoiceScreen from './src/screens/CustomerInvoiceScreen';
-import CustomerInboxScreen from './src/screens/CustomerInboxScreen';
+import CustomerInvoiceScreen from './src/screens/customer/CustomerInvoiceScreen';
+import CustomerInboxScreen from './src/screens/customer/CustomerInboxScreen';
+import SubscriptionScreen from './src/screens/SubscriptionScreen';
 import { colors } from './src/constants/colors';
 import { extractSlugFromUrl } from './src/lib/deep-link';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import FloatingTabBar from './src/components/FloatingTabBar';
+
+import { PostHogProvider as PHProvider, usePostHog } from 'posthog-react-native';
+
+const POSTHOG_API_KEY = process.env.EXPO_PUBLIC_POSTHOG_API_KEY || '';
+const POSTHOG_HOST = process.env.EXPO_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -169,8 +180,20 @@ function SettingsStackNavigator() {
       />
       <SettingsStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
       <SettingsStack.Screen name="Support" component={SupportScreen} />
+      <SettingsStack.Screen name="Subscription" component={SubscriptionScreen} />
     </SettingsStack.Navigator>
   );
+}
+
+/** Hide the floating tab bar whenever the user is deeper than the root screen of any stack */
+function hideTabOnSubScreens(route: any) {
+  const state = route.state;
+  // No state = initial render = root screen, show tab bar
+  if (!state) return {};
+  // index 0 = root screen of the stack, show tab bar
+  if (state.index === 0) return {};
+  // Anything deeper = hide tab bar
+  return { tabBarStyle: { display: 'none' as const } };
 }
 
 function ElectricianTabs() {
@@ -192,10 +215,10 @@ function ElectricianTabs() {
       tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
-      <Tab.Screen name="Quote" component={QuoteStackNavigator} />
-      <Tab.Screen name="Certs" component={EICRStackNavigator} />
-      <Tab.Screen name="Jobs" component={JobsStackNavigator} />
-      <Tab.Screen name="Settings" component={SettingsStackNavigator} />
+      <Tab.Screen name="Quote" component={QuoteStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
+      <Tab.Screen name="Certs" component={EICRStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
+      <Tab.Screen name="Jobs" component={JobsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
+      <Tab.Screen name="Settings" component={SettingsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
     </Tab.Navigator>
   );
 }
@@ -206,6 +229,55 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   const { session, loading: authLoading, needsProfile, needsOnboarding, user } = useAuth();
   const { loadElectricianBySlug } = useGuest();
   const [needsWalkthrough, setNeedsWalkthrough] = useState<boolean | null>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
+  const [roleChecked, setRoleChecked] = useState(false);
+
+  // Identify user in PostHog when session changes
+  const posthog = usePostHog();
+  useEffect(() => {
+    if (!posthog) return;
+    if (session?.user) {
+      posthog.identify(session.user.id, {
+        email: session.user.email,
+        role: userRole || 'unknown',
+      });
+    } else {
+      posthog.reset();
+    }
+  }, [session, userRole, posthog]);
+
+  // Check stored role when session is available + ensure customer profile exists
+  useEffect(() => {
+    if (session?.user) {
+      setRoleChecked(false);
+      AsyncStorage.getItem('quotepilot_user_role').then(async (role) => {
+        setUserRole(role);
+        setRoleChecked(true);
+        if (role === 'customer') {
+          // Ensure a customer profile row exists
+          const { data } = await supabase
+            .from('customers')
+            .select('id')
+            .eq('id', session.user.id)
+            .single();
+          if (!data) {
+            const name = session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'Customer';
+            await supabase.from('customers').insert({
+              id: session.user.id,
+              name,
+              email: session.user.email ?? null,
+              phone: null,
+            });
+          }
+        }
+      });
+    } else {
+      setUserRole(null);
+      setRoleChecked(true);
+      AsyncStorage.removeItem('quotepilot_user_role');
+    }
+  }, [session]);
+
 
   // Check walkthrough status when user is available
   useEffect(() => {
@@ -269,7 +341,7 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
     return () => sub.remove();
   }, [session]);
 
-  if (authLoading) {
+  if (authLoading || (session && !roleChecked)) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color={colors.primary} />
@@ -277,13 +349,33 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
     );
   }
 
+  // Customer role — skip electrician onboarding, go straight to customer flow
+  if (session && userRole === 'customer') {
+    return (
+      <RootStack.Navigator screenOptions={{ headerShown: false }} initialRouteName="CustomerHome">
+        <RootStack.Screen name="CustomerHome" component={CustomerHomeScreen} />
+        <RootStack.Screen name="CustomerInbox" component={CustomerInboxScreen} />
+        <RootStack.Screen name="CustomerQuoteChoice" component={CustomerQuoteChoiceScreen} />
+        <RootStack.Screen name="LiveSession" component={LiveSessionScreen} options={{ gestureEnabled: false }} />
+        <RootStack.Screen name="CustomerVoiceQuote" component={CustomerVoiceQuoteScreen} options={{ gestureEnabled: false }} />
+        <RootStack.Screen name="ManualQuote" component={ManualQuoteScreen} />
+        <RootStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
+        <RootStack.Screen name="CustomerInvoice" component={CustomerInvoiceScreen} />
+        <RootStack.Screen name="CustomerJobDetail" component={CustomerJobDetailScreen} />
+        <RootStack.Screen name="Feedback" component={FeedbackScreen} />
+      </RootStack.Navigator>
+    );
+  }
+
+  // Electrician role — normal onboarding flow
   if (session && needsProfile) return <CompleteProfileScreen />;
   if (session && needsOnboarding) return <OnboardingScreen />;
   if (session && needsWalkthrough) return <WalkthroughScreen onComplete={handleWalkthroughComplete} />;
   if (session) return <ElectricianTabs />;
 
   return (
-    <RootStack.Navigator screenOptions={{ headerShown: false }} initialRouteName="CustomerWelcome">
+    <RootStack.Navigator screenOptions={{ headerShown: false }} initialRouteName="CustomerLogin">
+      <RootStack.Screen name="CustomerLogin" component={CustomerLoginScreen} />
       <RootStack.Screen name="CustomerWelcome" component={CustomerWelcomeScreen} />
       <RootStack.Screen name="CustomerInbox" component={CustomerInboxScreen} />
       <RootStack.Screen name="CustomerQuoteChoice" component={CustomerQuoteChoiceScreen} />
@@ -302,6 +394,9 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
       <RootStack.Screen name="CustomerInvoice" component={CustomerInvoiceScreen} />
       <RootStack.Screen name="Feedback" component={FeedbackScreen} />
       <RootStack.Screen name="ElectricianAuth" component={ElectricianAuthScreen} />
+      <RootStack.Screen name="CustomerEmailLogin" component={CustomerEmailLoginScreen} />
+      <RootStack.Screen name="CustomerHome" component={CustomerHomeScreen} />
+      <RootStack.Screen name="CustomerJobDetail" component={CustomerJobDetailScreen} />
     </RootStack.Navigator>
   );
 }
@@ -341,16 +436,26 @@ function App() {
     return null;
   }
 
-  const content = (
+  const appTree = (
     <AuthProvider>
       <GuestProvider>
-        <NavigationContainer ref={navigationRef}>
-          <StatusBar style="dark" />
-          <AppContent navigationRef={navigationRef} />
-        </NavigationContainer>
+          <NavigationContainer ref={navigationRef}>
+            <StatusBar style="dark" />
+            <AppContent navigationRef={navigationRef} />
+          </NavigationContainer>
       </GuestProvider>
     </AuthProvider>
   );
+
+  const content = POSTHOG_API_KEY ? (
+    <PHProvider
+      apiKey={POSTHOG_API_KEY}
+      options={{ host: POSTHOG_HOST }}
+      autocapture
+    >
+      {appTree}
+    </PHProvider>
+  ) : appTree;
 
   return (
     <View style={{ flex: 1 }} onLayout={onLayoutRootView}>

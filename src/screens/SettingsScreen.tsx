@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   Linking,
   TouchableOpacity,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { Camera } from 'expo-camera';
@@ -18,11 +19,39 @@ import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { useAuth } from '../contexts/AuthContext';
-import { ScreenContainer, SectionHeader, SettingsGroup, SettingsRow } from '../components/ui';
+import { supabase } from '../lib/supabase';
+import { ScreenContainer, ScreenHeader, SectionHeader, SettingsGroup, SettingsRow } from '../components/ui';
+import { getSubscriptionStatus, TIER_CONFIG, SubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature } from '../lib/subscription';
 
 export default function SettingsScreen({ navigation }: { navigation: any }) {
-  const { electrician, signOut } = useAuth();
+  const { electrician, signOut, user } = useAuth();
   const [notifications, setNotifications] = useState(true);
+  const [subStatus, setSubStatus] = useState<SubscriptionStatus | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (user?.id) {
+        getSubscriptionStatus(user.id).then(setSubStatus);
+      }
+    }, [user?.id]),
+  );
+
+  const tier = subStatus?.tier ?? 'free';
+
+  const requireFeature = (feature: Feature): boolean => {
+    if (hasFeatureAccess(tier, feature)) return true;
+    const info = getFeatureUpgradeInfo(feature);
+    Alert.alert(
+      `${info.requiredTier} Plan Required`,
+      `${info.name} is available on the ${info.requiredTier} plan and above. Upgrade to unlock this feature.`,
+      [
+        { text: 'Maybe Later', style: 'cancel' },
+        { text: 'View Plans', onPress: () => navigation.navigate('Subscription') },
+      ],
+    );
+    return false;
+  };
 
   return (
     <ScreenContainer
@@ -51,6 +80,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           style={styles.shareButton}
           activeOpacity={0.7}
           onPress={() => {
+            if (!requireFeature('customer_link')) return;
             if (electrician?.slug) {
               Share.share({
                 message: `Get a free instant quote for your electrical work: https://quotepilot.com/${electrician.slug}`,
@@ -64,13 +94,49 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         </TouchableOpacity>
       </View>
 
+      {/* Subscription Card */}
+      {subStatus && (
+        <TouchableOpacity
+          style={styles.subCard}
+          activeOpacity={0.7}
+          onPress={() => navigation.navigate('Subscription')}
+        >
+          <View style={styles.subCardLeft}>
+            <View style={styles.subPlanRow}>
+              <Text style={styles.subPlanName}>{TIER_CONFIG[subStatus.tier].name} Plan</Text>
+              {subStatus.tier === 'free' && (
+                <View style={styles.upgradePill}>
+                  <Text style={styles.upgradePillText}>Upgrade</Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.subQuotesUsed}>
+              {subStatus.quoteLimit === Infinity
+                ? `${subStatus.quotesUsed} quotes used`
+                : `${subStatus.quotesUsed} / ${subStatus.quoteLimit} quotes used`}
+            </Text>
+            {subStatus.tier === 'free' && (
+              <View style={styles.subProgressTrack}>
+                <View
+                  style={[
+                    styles.subProgressFill,
+                    { width: `${Math.min(100, (subStatus.quotesUsed / subStatus.quoteLimit) * 100)}%` },
+                  ]}
+                />
+              </View>
+            )}
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+        </TouchableOpacity>
+      )}
+
       {/* AI Section */}
       <SectionHeader
         title="AI"
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
       />
       <SettingsGroup>
-        <SettingsRow label="Train Your AI" onPress={() => navigation.navigate('TrainAI')} />
+        <SettingsRow label="Train Your AI" onPress={() => { if (requireFeature('ai_training')) navigation.navigate('TrainAI'); }} />
         <SettingsRow
           label="Test Your AI"
           separator={false}
@@ -104,7 +170,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         />
       </SettingsGroup>
       <Text style={styles.footnote}>
-        Set pricing, deposit rules, services, and custom instructions. Test how your AI performs before sharing with customers.
+        Set pricing, services, and custom instructions. Test how your AI performs before sharing with customers.
       </Text>
 
       {/* Your Link Section */}
@@ -130,6 +196,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                 {
                   text: 'Share Link',
                   onPress: () => {
+                    if (!requireFeature('customer_link')) return;
                     Share.share({
                       message: `Get a free instant quote for your electrical work: https://quotepilot.com/${electrician.slug}`,
                       url: `https://quotepilot.com/${electrician.slug}`,
@@ -180,6 +247,42 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
             { text: 'Sign Out', style: 'destructive', onPress: signOut },
           ])}
           showChevron={false}
+        />
+        <SettingsRow
+          label={deleting ? 'Deleting...' : 'Delete Account'}
+          destructive
+          onPress={() => {
+            Alert.alert(
+              'Delete Account?',
+              'This will permanently delete your account, all your jobs, quotes, AI training data, certificates, and cannot be undone.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Delete Everything',
+                  style: 'destructive',
+                  onPress: async () => {
+                    if (!user?.id) return;
+                    setDeleting(true);
+                    try {
+                      const { error } = await supabase.functions.invoke('delete-account', {
+                        body: { user_id: user.id },
+                      });
+                      if (error) {
+                        Alert.alert('Error', 'Failed to delete account. Please try again.');
+                        setDeleting(false);
+                        return;
+                      }
+                      await signOut();
+                    } catch {
+                      Alert.alert('Error', 'Failed to delete account. Please try again.');
+                      setDeleting(false);
+                    }
+                  },
+                },
+              ],
+            );
+          }}
+          showChevron={false}
           separator={false}
         />
       </SettingsGroup>
@@ -221,12 +324,6 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         <SettingsRow label="Privacy Policy" onPress={() => Linking.openURL('https://quotepilot.com/privacy')} />
         <SettingsRow label="Version" value="1.0.0" separator={false} />
       </SettingsGroup>
-
-      {/* Footer */}
-      <View style={styles.footer}>
-        <Text style={styles.footerBusiness}>{electrician?.business_name ?? 'My Business'}</Text>
-        <Text style={styles.footerPowered}>Powered by QuotePilot</Text>
-      </View>
 
       <View style={{ height: 40 }} />
     </ScreenContainer>
@@ -286,6 +383,62 @@ const styles = StyleSheet.create({
   shareButtonText: {
     ...typography.buttonSm,
     color: colors.white,
+  },
+
+  /* Subscription Card */
+  subCard: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    padding: layout.cardPadding,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    marginTop: spacing.lg,
+    ...shadows.sm,
+  },
+  subCardLeft: {
+    flex: 1,
+    marginRight: spacing.md,
+  },
+  subPlanRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  subPlanName: {
+    ...typography.label,
+    color: colors.text.primary,
+    fontSize: 16,
+  },
+  upgradePill: {
+    backgroundColor: colors.accent,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radii.pill,
+  },
+  upgradePillText: {
+    ...typography.captionBold,
+    color: colors.white,
+    fontSize: 10,
+  },
+  subQuotesUsed: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
+  },
+  subProgressTrack: {
+    height: 4,
+    backgroundColor: colors.bg.input,
+    borderRadius: 2,
+    marginTop: spacing.sm,
+    overflow: 'hidden',
+  },
+  subProgressFill: {
+    height: 4,
+    backgroundColor: colors.accent,
+    borderRadius: 2,
   },
 
   /* Footnote */

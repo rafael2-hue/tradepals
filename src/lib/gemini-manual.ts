@@ -118,6 +118,7 @@ Based on ALL information provided (customer details, description, and any photos
 
       return {
         customer_name: args.customer_name || input.name || 'Customer',
+        customer_address: args.customer_address || undefined,
         job_summary: args.job_summary || '',
         line_items: lineItems,
         total_estimate_low: args.total_estimate_low || 0,

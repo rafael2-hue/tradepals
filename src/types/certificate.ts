@@ -36,17 +36,17 @@ export const CERTIFICATE_SECTIONS: Record<CertificateType, string[]> = {
   eicr: [
     'certificate', 'installation', 'extent', 'history', 'client', 'contractor',
     'supply', 'confirmations', 'earthing', 'consumer_unit', 'main_switch',
-    'circuits', 'observations', 'inspection', 'declaration',
+    'circuits', 'observations', 'inspection', 'declaration', 'overall',
   ],
   eic: [
-    'certificate', 'installation', 'client', 'contractor',
+    'certificate', 'installation', 'client', 'contractor', 'design',
     'supply', 'confirmations', 'earthing', 'consumer_unit', 'main_switch',
-    'design', 'installation_details',
-    'circuits', 'observations', 'inspection', 'declaration',
+    'circuits', 'declaration', 'overall',
   ],
   meiwc: [
-    'certificate', 'client', 'contractor', 'work_description',
-    'circuit_details', 'test_results', 'declaration',
+    'certificate', 'work_description', 'client', 'contractor',
+    'supply', 'earthing', 'circuit_details', 'test_results',
+    'declaration', 'overall',
   ],
 };
 

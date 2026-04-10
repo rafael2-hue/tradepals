@@ -7,8 +7,8 @@ import {
   TouchableOpacity,
   RefreshControl,
   Alert,
+  Linking,
 } from 'react-native';
-import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { ScreenContainer, EmptyState, TabFilter, ListRow, Badge } from '../components/ui';
@@ -20,6 +20,7 @@ import { Job } from '../types/job';
 import { loadJobs, deleteJob, markJobComplete } from '../lib/storage';
 import { updateLearningFromJob } from '../lib/learning';
 import { useAuth } from '../contexts/AuthContext';
+import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo } from '../lib/subscription';
 
 const statusBarColors: Record<string, string> = {
   unpaid: colors.accent,
@@ -71,7 +72,6 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     setRefreshing(false);
   };
 
-  const swipeableRefs = useRef<Map<string, Swipeable>>(new Map());
 
   const handleDelete = (job: Job) => {
     Alert.alert(
@@ -86,7 +86,6 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
             // Mark as deleted for this entire session (survives tab switches)
             deletedIdsRef.current.add(job.id);
             setJobs((prev) => prev.filter((j) => j.id !== job.id));
-            swipeableRefs.current.get(job.id)?.close();
             const success = await deleteJob(job.id, user?.id);
             if (!success) {
               // Delete failed on server — remove from deleted set and refetch
@@ -99,12 +98,25 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     );
   };
 
+  const handleMessage = (job: Job) => {
+    const phone = job.customerPhone;
+    if (!phone) {
+      Alert.alert('No Phone Number', 'No phone number is available for this customer.');
+      return;
+    }
+    const name = (job as any).customerName || job.quote?.customer_name || 'the customer';
+    Alert.alert(`Contact ${name}`, phone, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'iMessage', onPress: () => Linking.openURL(`sms:${phone}`) },
+      { text: 'Call', onPress: () => Linking.openURL(`tel:${phone}`) },
+    ]);
+  };
+
   const handleRemind = (job: Job) => {
     if (!job.customerPhone && !job.customerEmail) {
       Alert.alert('No Contact Info', 'No phone number or email is available for this customer.');
       return;
     }
-    swipeableRefs.current.get(job.id)?.close();
     navigation.navigate('Reminder', { job });
   };
 
@@ -118,8 +130,7 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           text: 'Complete',
           style: 'default',
           onPress: async () => {
-            swipeableRefs.current.get(job.id)?.close();
-            const success = await markJobComplete(job.id);
+                    const success = await markJobComplete(job.id);
             if (success) {
               setJobs((prev) =>
                 prev.map((j) =>
@@ -146,39 +157,6 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     );
   };
 
-  const renderLeftActions = (job: Job) => {
-    if (job.paymentStatus !== 'captured') return null;
-    return (
-      <TouchableOpacity
-        style={styles.completeAction}
-        onPress={() => handleComplete(job)}
-      >
-        <Ionicons name="checkmark-circle-outline" size={20} color={colors.white} />
-        <Text style={styles.swipeActionText}>Complete</Text>
-      </TouchableOpacity>
-    );
-  };
-
-  const renderRightActions = (job: Job) => {
-    return (
-      <View style={styles.swipeActions}>
-        <TouchableOpacity
-          style={styles.remindAction}
-          onPress={() => handleRemind(job)}
-        >
-          <Ionicons name="notifications-outline" size={20} color={colors.white} />
-          <Text style={styles.swipeActionText}>Remind</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.deleteAction}
-          onPress={() => handleDelete(job)}
-        >
-          <Ionicons name="trash-outline" size={20} color={colors.white} />
-          <Text style={styles.swipeActionText}>Delete</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  };
 
   const formatDate = (ts: number) => {
     return new Date(ts).toLocaleDateString('en-GB', {
@@ -197,33 +175,24 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
   const renderJob = ({ item }: { item: Job }) => {
     const barColor = statusBarColors[item.paymentStatus] || colors.accent;
     const urgencyLabel = (item.quote.urgency ?? 'routine').charAt(0).toUpperCase() + (item.quote.urgency ?? 'routine').slice(1);
+    const address = item.quote.customer_address || 'No address provided';
 
     return (
-      <Swipeable
-        ref={(ref: Swipeable | null) => {
-          if (ref) swipeableRefs.current.set(item.id, ref);
-        }}
-        renderLeftActions={() => renderLeftActions(item)}
-        renderRightActions={() => renderRightActions(item)}
-        overshootLeft={false}
-        overshootRight={false}
-      >
-        <ListRow
-          title={item.quote.customer_name}
-          subtitle={`${item.quote.job_summary.slice(0, 60)}${item.quote.job_summary.length > 60 ? '...' : ''}`}
-          rightLabel={`\u00A3${item.quote.total_estimate_low.toLocaleString()}`}
-          rightSublabel={`${formatDate(item.createdAt)} \u00B7 ${urgencyLabel}`}
-          statusColor={barColor}
-          badge={
-            <View style={[styles.microBadge, { backgroundColor: barColor + '20' }]}>
-              <Text style={[styles.microBadgeText, { color: barColor }]}>
-                {statusLabels[item.paymentStatus] || 'Unpaid'}
-              </Text>
-            </View>
-          }
-          onPress={() => navigation.navigate('JobDetail', { job: item })}
-        />
-      </Swipeable>
+      <ListRow
+        title={item.quote.customer_name}
+        subtitle={address.length > 50 ? address.slice(0, 50) + '...' : address}
+        rightLabel={`\u00A3${item.quote.total_estimate_low.toLocaleString()}`}
+        rightSublabel={`${formatDate(item.createdAt)} \u00B7 ${urgencyLabel}`}
+        statusColor={barColor}
+        badge={
+          <View style={[styles.microBadge, { backgroundColor: barColor + '20' }]}>
+            <Text style={[styles.microBadgeText, { color: barColor }]}>
+              {statusLabels[item.paymentStatus] || 'Unpaid'}
+            </Text>
+          </View>
+        }
+        onPress={() => navigation.navigate('JobDetail', { job: item })}
+      />
     );
   };
 
@@ -282,6 +251,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenPadding,
     paddingTop: layout.screenPadding,
   },
+  emptyListContent: {
+    flex: 1,
+    justifyContent: 'center',
+  },
   microBadge: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
@@ -290,33 +263,5 @@ const styles = StyleSheet.create({
   microBadgeText: {
     ...typography.overline,
     fontSize: 9,
-  },
-  completeAction: {
-    backgroundColor: colors.status.success,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 80,
-  },
-  swipeActions: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-  },
-  remindAction: {
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 72,
-  },
-  deleteAction: {
-    backgroundColor: colors.status.error,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 72,
-  },
-  swipeActionText: {
-    ...typography.labelSm,
-    fontSize: 11,
-    color: colors.white,
-    marginTop: spacing.xs,
   },
 });

@@ -203,9 +203,8 @@ export async function updateJobPaymentStatus(
 }
 
 /**
- * Mark a paid job as complete. Sets payment_status to 'released' and
- * records the completion timestamp. No fund movement — the card was
- * already charged at deposit time.
+ * Mark a job as complete. Sets payment_status to 'paid' and
+ * records the completion timestamp.
  */
 export async function markJobComplete(jobId: string): Promise<boolean> {
   const { error } = await supabase

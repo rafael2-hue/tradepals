@@ -16,28 +16,6 @@ const corsHeaders = {
     'authorization, x-client-info, apikey, content-type',
 };
 
-/**
- * Commission tiers — 5% to 15% based on invoice amount.
- */
-function calculateCommission(amountPence: number): {
-  rate: number;
-  amount: number;
-} {
-  let rate: number;
-  if (amountPence >= 200000) {
-    rate = 0.05;
-  } else if (amountPence >= 100000) {
-    rate = 0.07;
-  } else if (amountPence >= 50000) {
-    rate = 0.10;
-  } else if (amountPence >= 20000) {
-    rate = 0.12;
-  } else {
-    rate = 0.15;
-  }
-  return { rate, amount: Math.round(amountPence * rate) };
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -49,6 +27,7 @@ Deno.serve(async (req) => {
       electrician_id,
       amount,
       customer_name,
+      customer_email,
       job_summary,
     } = await req.json();
 
@@ -70,20 +49,35 @@ Deno.serve(async (req) => {
 
     const businessName = electrician?.business_name || 'QuotePilot Electrician';
 
-    // Create a Stripe PaymentIntent for the invoice (immediate charge)
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount: amountPence,
-      currency: 'gbp',
+    // Create a Stripe Checkout Session with a payment link the customer can click
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      payment_method_types: ['card'],
+      line_items: [
+        {
+          price_data: {
+            currency: 'gbp',
+            unit_amount: amountPence,
+            product_data: {
+              name: `Invoice from ${businessName}`,
+              description: job_summary?.slice(0, 200) || 'Electrical work',
+            },
+          },
+          quantity: 1,
+        },
+      ],
       metadata: {
         job_id,
         electrician_id,
         platform: 'quotepilot',
         type: 'invoice',
       },
+      customer_email: customer_email || undefined,
+      success_url: `https://quotepilot.com/payment-success?job=${job_id}`,
+      cancel_url: `https://quotepilot.com/payment-cancelled?job=${job_id}`,
     });
 
-    // Calculate commission
-    const { rate, amount: commissionPence } = calculateCommission(amountPence);
+    const paymentUrl = session.url;
 
     // Update the job record
     const { error: dbError } = await supabase
@@ -93,9 +87,8 @@ Deno.serve(async (req) => {
         invoice_amount: amount,
         invoice_sent_at: new Date().toISOString(),
         invoice_status: 'sent',
-        payment_intent_id: paymentIntent.id,
-        commission_rate: rate,
-        commission_amount: commissionPence / 100,
+        payment_intent_id: session.payment_intent as string || session.id,
+        payment_url: paymentUrl,
       })
       .eq('id', job_id);
 
@@ -103,7 +96,7 @@ Deno.serve(async (req) => {
       console.error('DB update error:', dbError);
     }
 
-    // Get customer push token from the job and send in-app notification
+    // Send push notification to customer if they have the app
     const { data: jobData } = await supabase
       .from('jobs')
       .select('customer_push_token')
@@ -128,7 +121,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Also notify the electrician that invoice was sent
+    // Notify electrician
     const { data: elecTokens } = await supabase
       .from('push_tokens')
       .select('expo_push_token')
@@ -156,12 +149,9 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({
         success: true,
-        paymentIntentId: paymentIntent.id,
-        clientSecret: paymentIntent.client_secret,
+        sessionId: session.id,
+        paymentUrl,
         invoiceAmount: amount,
-        commissionRate: rate,
-        commissionAmount: commissionPence / 100,
-        electricianPayout: (amountPence - commissionPence) / 100,
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );

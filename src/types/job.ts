@@ -23,9 +23,9 @@ export type Job = {
    * - 'accepted'   — electrician accepted the job
    * - 'invoiced'   — invoice sent to customer
    * - 'paid'       — invoice paid
-   * - 'captured'   — legacy: deposit paid (card charged)
-   * - 'released'   — legacy: job marked complete
-   * - 'held'       — legacy: deposit was authorised
+   * - 'captured'   — legacy (kept for old data)
+   * - 'released'   — legacy (kept for old data)
+   * - 'held'       — legacy (kept for old data)
    * - 'refunded'   — payment was refunded
    */
   paymentStatus: 'unpaid' | 'requested' | 'accepted' | 'invoiced' | 'paid' | 'held' | 'captured' | 'released' | 'refunded';

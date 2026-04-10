@@ -44,23 +44,24 @@ function getVariantStyles(variant: ButtonVariant, disabled: boolean) {
   switch (variant) {
     case 'primary':
       return {
-        container: { backgroundColor: colors.accent, opacity, ...shadows.lg } as ViewStyle,
+        container: { backgroundColor: colors.accent, opacity, ...shadows.button } as ViewStyle,
         text: { color: colors.white } as TextStyle,
         spinner: colors.white,
       };
     case 'secondary':
       return {
-        container: { backgroundColor: colors.statusBg.warning, opacity } as ViewStyle,
+        container: { backgroundColor: colors.bg.card, opacity, ...shadows.button } as ViewStyle,
         text: { color: colors.accent } as TextStyle,
         spinner: colors.accent,
       };
     case 'outline':
       return {
         container: {
-          backgroundColor: 'transparent',
-          borderWidth: 1,
-          borderColor: colors.border.default,
+          backgroundColor: colors.bg.card,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: colors.border.light,
           opacity,
+          ...shadows.button,
         } as ViewStyle,
         text: { color: colors.text.primary } as TextStyle,
         spinner: colors.text.primary,
@@ -73,7 +74,7 @@ function getVariantStyles(variant: ButtonVariant, disabled: boolean) {
       };
     case 'danger':
       return {
-        container: { backgroundColor: colors.status.error, opacity } as ViewStyle,
+        container: { backgroundColor: colors.status.error, opacity, ...shadows.button } as ViewStyle,
         text: { color: colors.white } as TextStyle,
         spinner: colors.white,
       };
@@ -130,7 +131,7 @@ export default function Button({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',

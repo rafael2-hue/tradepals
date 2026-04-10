@@ -98,76 +98,50 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
         showsVerticalScrollIndicator={false}
         automaticallyAdjustKeyboardInsets
       >
-        {/* Headline */}
-        <Text style={styles.headline}>Tell us about{'\n'}your project</Text>
+        {/* Contact details */}
+        <View style={styles.formCard}>
+          <TextInput
+            style={styles.formInput}
+            placeholder="Your Name"
+            placeholderTextColor={colors.text.tertiary}
+            value={name}
+            onChangeText={setName}
+            autoCapitalize="words"
+          />
+          <View style={styles.formDivider} />
+          <TextInput
+            style={styles.formInput}
+            placeholder="Phone Number"
+            placeholderTextColor={colors.text.tertiary}
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+          />
+          <View style={styles.formDivider} />
+          <TextInput
+            style={styles.formInput}
+            placeholder="Email Address"
+            placeholderTextColor={colors.text.tertiary}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+          <View style={styles.formDivider} />
+          <TextInput
+            style={styles.formInput}
+            placeholder="Property Address"
+            placeholderTextColor={colors.text.tertiary}
+            value={address}
+            onChangeText={setAddress}
+            autoCapitalize="words"
+          />
+        </View>
 
-        {/* Contact details — iOS grouped rows */}
-        <SettingsGroup title="Contact Details">
-          <SettingsRow
-            label="Name"
-            rightContent={
-              <TextInput
-                style={styles.rowInput}
-                placeholder="Your Name"
-                placeholderTextColor={colors.text.tertiary}
-                value={name}
-                onChangeText={setName}
-                autoCapitalize="words"
-              />
-            }
-          />
-          <SettingsRow
-            label="Phone"
-            rightContent={
-              <TextInput
-                style={styles.rowInput}
-                placeholder="Phone Number"
-                placeholderTextColor={colors.text.tertiary}
-                value={phone}
-                onChangeText={setPhone}
-                keyboardType="phone-pad"
-              />
-            }
-          />
-          <SettingsRow
-            label="Email"
-            rightContent={
-              <TextInput
-                style={styles.rowInput}
-                placeholder="Email Address"
-                placeholderTextColor={colors.text.tertiary}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-            }
-          />
-          <SettingsRow
-            label="Address"
-            rightContent={
-              <TextInput
-                style={styles.rowInput}
-                placeholder="Property Address"
-                placeholderTextColor={colors.text.tertiary}
-                value={address}
-                onChangeText={setAddress}
-                autoCapitalize="words"
-              />
-            }
-          />
-        </SettingsGroup>
-
-        {/* Photos — dashed border upload */}
-        <Text style={styles.sectionLabel}>PHOTOS</Text>
-        <TouchableOpacity style={styles.photoBox} onPress={handleAddPhotos} activeOpacity={0.7}>
-          <View style={styles.photoIconCircle}>
-            <Ionicons name="camera-outline" size={24} color={colors.text.primary} />
-          </View>
-          <Text style={styles.photoBoxText}>Tap to add photos</Text>
-          <Text style={styles.photoBoxSubtext}>
-            Show the electrical work, consumer unit, or any issues
-          </Text>
+        {/* Photos */}
+        <TouchableOpacity style={styles.photoBtn} onPress={handleAddPhotos} activeOpacity={0.7}>
+          <Ionicons name="camera-outline" size={20} color={colors.accent} />
+          <Text style={styles.photoBtnText}>Add Photos</Text>
         </TouchableOpacity>
 
         {photos.length > 0 && (
@@ -194,8 +168,7 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
           </ScrollView>
         )}
 
-        {/* Description with character count */}
-        <Text style={styles.sectionLabel}>DESCRIBE THE WORK</Text>
+        {/* Description */}
         <View style={styles.descriptionWrapper}>
           <TextInput
             style={styles.descriptionInput}
@@ -228,54 +201,47 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.xl,
-  },
-  headline: {
-    ...typography.displaySm,
-    color: colors.text.primary,
-    marginBottom: spacing.xxl,
-  },
-  sectionLabel: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    marginBottom: spacing.md,
-    marginTop: spacing.xl,
-  },
-  rowInput: {
-    ...typography.body,
-    color: colors.text.primary,
-    textAlign: 'left',
-    flex: 1,
-    paddingVertical: 0,
+    paddingTop: spacing.md,
   },
 
-  // Photo upload — dashed border
-  photoBox: {
-    borderWidth: 2,
-    borderColor: colors.border.default,
-    borderStyle: 'dashed',
-    borderRadius: radii.md,
-    paddingVertical: spacing.xxxl,
-    alignItems: 'center',
+  // Form card
+  formCard: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.light,
     marginBottom: spacing.lg,
+    ...shadows.sm,
   },
-  photoIconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: radii.md,
-    backgroundColor: colors.bg.input,
+  formInput: {
+    ...typography.body,
+    color: colors.text.primary,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md + 2,
+  },
+  formDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border.light,
+    marginLeft: spacing.lg,
+  },
+
+  // Photo button
+  photoBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.md,
+    gap: spacing.sm,
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    paddingVertical: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    marginBottom: spacing.lg,
+    ...shadows.sm,
   },
-  photoBoxText: {
+  photoBtnText: {
     ...typography.label,
     color: colors.text.primary,
-    marginBottom: spacing.xs,
-  },
-  photoBoxSubtext: {
-    ...typography.caption,
-    color: colors.text.tertiary,
   },
   photoRow: {
     marginBottom: spacing.lg,
@@ -310,9 +276,9 @@ const styles = StyleSheet.create({
   },
   descriptionWrapper: {
     backgroundColor: colors.bg.card,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.border.default,
+    borderColor: colors.border.light,
     marginBottom: layout.sectionGap,
     ...shadows.sm,
   },

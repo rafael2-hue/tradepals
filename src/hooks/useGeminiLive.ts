@@ -260,6 +260,7 @@ export function useGeminiLive() {
 
         const newQuote: Quote = {
           customer_name: (args.customer_name as string) || 'Customer',
+          customer_address: (args.customer_address as string) || undefined,
           job_summary: args.job_summary as string,
           line_items: lineItems,
           total_estimate_low: args.total_estimate_low as number,

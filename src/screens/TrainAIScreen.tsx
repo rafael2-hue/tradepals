@@ -10,6 +10,7 @@ import {
   Alert,
   ActivityIndicator,
   Platform,
+  PanResponder,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer, ScreenHeader, Button, Divider, SettingsGroup, SettingsRow, SectionHeader, Card } from '../components/ui';
@@ -217,24 +218,41 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
           <SettingsGroup>
             <View style={styles.sliderRow}>
               <View style={styles.sliderLabelRow}>
-                <Text style={styles.settingsInputLabel}>Adjust AI Prices</Text>
+                <Text style={styles.sliderLabel}>Adjust AI Prices</Text>
+                <View style={styles.currencyInputWrap}>
+                  <TextInput
+                    style={styles.currencyTextInput}
+                    value={`${training.pricing_adjustment > 0 ? '+' : ''}${training.pricing_adjustment}`}
+                    onChangeText={(v) => {
+                      const num = parseInt(v.replace(/[^0-9-+]/g, ''), 10);
+                      if (!isNaN(num)) {
+                        setTraining({ ...training, pricing_adjustment: Math.max(-20, Math.min(20, num)) });
+                      } else if (v === '' || v === '-' || v === '+') {
+                        setTraining({ ...training, pricing_adjustment: 0 });
+                      }
+                    }}
+                    keyboardType="number-pad"
+                    placeholder="0"
+                    placeholderTextColor={colors.text.tertiary}
+                  />
+                  <Text style={styles.currencySymbol}>%</Text>
+                </View>
               </View>
-              <View style={styles.stepperRow}>
-                <TouchableOpacity
-                  style={styles.stepperButton}
-                  onPress={() => setTraining({ ...training, pricing_adjustment: Math.max(-20, training.pricing_adjustment - 1) })}
-                >
-                  <Ionicons name="remove" size={20} color={colors.primary} />
-                </TouchableOpacity>
-                <Text style={[styles.sliderValue, training.pricing_adjustment !== 0 && styles.sliderValueActive]}>
-                  {training.pricing_adjustment > 0 ? '+' : ''}{training.pricing_adjustment}%
-                </Text>
-                <TouchableOpacity
-                  style={styles.stepperButton}
-                  onPress={() => setTraining({ ...training, pricing_adjustment: Math.min(20, training.pricing_adjustment + 1) })}
-                >
-                  <Ionicons name="add" size={20} color={colors.primary} />
-                </TouchableOpacity>
+              <View style={styles.sliderTrack}>
+                <View style={[styles.sliderFill, { width: `${((training.pricing_adjustment + 20) / 40) * 100}%` }]} />
+                <View
+                  style={[styles.sliderThumb, { left: `${((training.pricing_adjustment + 20) / 40) * 100}%` }]}
+                  {...PanResponder.create({
+                    onStartShouldSetPanResponder: () => true,
+                    onMoveShouldSetPanResponder: () => true,
+                    onPanResponderMove: (_, gestureState) => {
+                      const trackWidth = 280;
+                      const pct = Math.max(0, Math.min(1, (gestureState.moveX - 70) / trackWidth));
+                      const val = Math.round(pct * 40 - 20);
+                      setTraining({ ...training, pricing_adjustment: val });
+                    },
+                  }).panHandlers}
+                />
               </View>
               <View style={styles.sliderLabelsRow}>
                 <Text style={styles.sliderMinMax}>-20% cheaper</Text>
@@ -312,6 +330,9 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
                   onPress={() => setTraining({ ...training, certification_body: isActive ? '' : body })}
                   activeOpacity={0.6}
                 >
+                  <View style={[styles.serviceCheckCircle, isActive && styles.serviceCheckCircleActive]}>
+                    {isActive && <Ionicons name="checkmark" size={14} color={colors.white} />}
+                  </View>
                   <Text style={[styles.serviceCardLabel, isActive && styles.serviceCardLabelActive]}>
                     {body}
                   </Text>
@@ -356,6 +377,9 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
                   onPress={() => setTraining({ ...training, preferred_supplier: isActive ? '' : supplier })}
                   activeOpacity={0.6}
                 >
+                  <View style={[styles.serviceCheckCircle, isActive && styles.serviceCheckCircleActive]}>
+                    {isActive && <Ionicons name="checkmark" size={14} color={colors.white} />}
+                  </View>
                   <Text style={[styles.serviceCardLabel, isActive && styles.serviceCardLabelActive]}>
                     {supplier}
                   </Text>
@@ -405,11 +429,11 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
       {isDirty && (
         <View style={styles.floatingCard}>
           <Button
-            title={saving ? 'Saving...' : 'Save'}
-            size="sm"
+            title={saving ? 'Saving...' : 'Save Changes'}
+            size="lg"
+            fullWidth
             onPress={handleSave}
             loading={saving}
-            iconLeft={<Ionicons name="save-outline" size={14} color={colors.white} />}
           />
         </View>
       )}
@@ -491,27 +515,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.sm,
   },
-  sliderValue: {
-    ...typography.label,
-    color: colors.text.tertiary,
+  sliderLabel: {
+    ...typography.body,
+    color: colors.text.primary,
   },
-  sliderValueActive: {
-    color: colors.primary,
-  },
-  stepperRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  sliderTrack: {
+    height: 6,
+    backgroundColor: colors.bg.input,
+    borderRadius: 3,
+    marginVertical: spacing.lg,
+    position: 'relative',
     justifyContent: 'center',
-    gap: spacing.lg,
-    marginBottom: spacing.sm,
   },
-  stepperButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(249,105,0,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  sliderFill: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: colors.accent,
+    borderRadius: 3,
+  },
+  sliderThumb: {
+    position: 'absolute',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.bg.card,
+    marginLeft: -14,
+    top: -11,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border.light,
+    ...shadows.button,
   },
   sliderLabelsRow: {
     flexDirection: 'row',
@@ -568,9 +602,9 @@ const styles = StyleSheet.create({
     ...shadows.sm,
   },
   serviceCardActive: {
-    borderColor: colors.selected,
-    borderWidth: 2,
-    backgroundColor: colors.selectedLight,
+    borderColor: colors.border.light,
+    borderWidth: 1,
+    backgroundColor: colors.bg.card,
   },
   serviceCheckCircle: {
     width: 24,
@@ -584,8 +618,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   serviceCheckCircleActive: {
-    backgroundColor: colors.selected,
-    borderColor: colors.selected,
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   serviceCardLabel: {
     ...typography.labelSm,
@@ -597,11 +631,15 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
 
-  /* Floating card (above tab pill) */
+  /* Floating card */
   floatingCard: {
     position: 'absolute',
-    bottom: 108,
-    left: 44,
-    right: 44,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 34,
+    backgroundColor: 'transparent',
   },
 });

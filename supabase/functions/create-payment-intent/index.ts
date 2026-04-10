@@ -12,37 +12,11 @@ const corsHeaders = {
 };
 
 /**
- * Commission tiers — 5% to 15% based on invoice/payment amount.
- * Larger jobs get lower commission rates.
+ * Creates a Stripe PaymentIntent for in-app invoice payment.
+ * Used by CustomerInvoiceScreen to power the Stripe Payment Sheet
+ * (Apple Pay, Google Pay, card). The actual payment confirmation
+ * and commission calculation happen in the stripe-webhook function.
  */
-function calculateCommission(amountPence: number): {
-  rate: number;
-  amount: number;
-} {
-  let rate: number;
-  if (amountPence >= 200000) {
-    // Over £2,000
-    rate = 0.05;
-  } else if (amountPence >= 100000) {
-    // £1,000 – £2,000
-    rate = 0.07;
-  } else if (amountPence >= 50000) {
-    // £500 – £1,000
-    rate = 0.10;
-  } else if (amountPence >= 20000) {
-    // £200 – £500
-    rate = 0.12;
-  } else {
-    // Under £200
-    rate = 0.15;
-  }
-
-  return {
-    rate,
-    amount: Math.round(amountPence * rate),
-  };
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -62,7 +36,6 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Charge immediately — no manual capture.
     const paymentIntent = await stripe.paymentIntents.create({
       amount, // in pence
       currency,
@@ -70,18 +43,14 @@ Deno.serve(async (req) => {
         job_id,
         electrician_id,
         platform: 'quotepilot',
+        type: 'invoice',
       },
     });
-
-    // Calculate commission so the client can store it on the job
-    const { rate, amount: commissionPence } = calculateCommission(amount);
 
     return new Response(
       JSON.stringify({
         clientSecret: paymentIntent.client_secret,
         paymentIntentId: paymentIntent.id,
-        commissionAmount: commissionPence / 100, // in pounds
-        commissionRate: rate,
       }),
       {
         status: 200,

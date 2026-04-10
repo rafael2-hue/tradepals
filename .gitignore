@@ -30,6 +30,11 @@ yarn-error.*
 .DS_Store
 *.pem
 
+# Build artifacts
+*.ipa
+*.apk
+*.aab
+
 # Next.js (leftover)
 .next/
 
