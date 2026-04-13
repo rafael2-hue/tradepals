@@ -89,6 +89,28 @@ const POSTHOG_HOST = process.env.EXPO_PUBLIC_POSTHOG_HOST || 'https://us.i.posth
 
 SplashScreen.preventAutoHideAsync();
 
+// Tracks screen views in PostHog using navigationRef — avoids useNavigationState issues
+function PostHogScreenTracker({ navigationRef }: { navigationRef: any }) {
+  const posthog = usePostHog();
+  const currentRouteName = useRef<string | undefined>();
+
+  useEffect(() => {
+    if (!navigationRef?.current || !posthog) return;
+
+    const unsubscribe = navigationRef.current.addListener('state', () => {
+      const route = navigationRef.current?.getCurrentRoute();
+      if (route?.name && route.name !== currentRouteName.current) {
+        currentRouteName.current = route.name;
+        posthog.screen(route.name);
+      }
+    });
+
+    return unsubscribe;
+  }, [navigationRef, posthog]);
+
+  return null;
+}
+
 Notifications?.setNotificationHandler?.({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -436,26 +458,33 @@ function App() {
     return null;
   }
 
-  const appTree = (
+  const content = (
     <AuthProvider>
       <GuestProvider>
+        {POSTHOG_API_KEY ? (
+          <PHProvider
+            apiKey={POSTHOG_API_KEY}
+            options={{ host: POSTHOG_HOST }}
+            autocapture={{
+              captureScreens: false,
+              captureTouches: true,
+            }}
+          >
+            <NavigationContainer ref={navigationRef}>
+              <StatusBar style="dark" />
+              <PostHogScreenTracker navigationRef={navigationRef} />
+              <AppContent navigationRef={navigationRef} />
+            </NavigationContainer>
+          </PHProvider>
+        ) : (
           <NavigationContainer ref={navigationRef}>
             <StatusBar style="dark" />
             <AppContent navigationRef={navigationRef} />
           </NavigationContainer>
+        )}
       </GuestProvider>
     </AuthProvider>
   );
-
-  const content = POSTHOG_API_KEY ? (
-    <PHProvider
-      apiKey={POSTHOG_API_KEY}
-      options={{ host: POSTHOG_HOST }}
-      autocapture
-    >
-      {appTree}
-    </PHProvider>
-  ) : appTree;
 
   return (
     <View style={{ flex: 1 }} onLayout={onLayoutRootView}>

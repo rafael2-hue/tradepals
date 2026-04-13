@@ -1,5 +1,16 @@
 import { supabase } from './supabase';
 
+/**
+ * DEV UNLOCK FLAG — when true, all paywall gates are bypassed and every user
+ * is treated as Pro tier with unlimited quotes and full feature access.
+ *
+ * Used for internal testing builds (e.g. Build 28) so we can exercise every
+ * paid feature without needing an actual App Store subscription.
+ *
+ * IMPORTANT: Set back to false before shipping production builds.
+ */
+export const DEV_UNLOCK_ALL = true;
+
 export type SubscriptionTier = 'free' | 'starter' | 'pro';
 
 export type BillingPeriod = 'monthly' | 'yearly';
@@ -37,6 +48,7 @@ const FEATURE_LABELS: Record<Feature, { name: string; tier: string }> = {
 
 /** Check if a tier has access to a feature */
 export function hasFeatureAccess(tier: SubscriptionTier, feature: Feature): boolean {
+  if (DEV_UNLOCK_ALL) return true;
   return TIER_RANK[tier] >= TIER_RANK[FEATURE_MIN_TIER[feature]];
 }
 
@@ -87,6 +99,17 @@ export type SubscriptionStatus = {
 export async function getSubscriptionStatus(
   electricianId: string,
 ): Promise<SubscriptionStatus> {
+  if (DEV_UNLOCK_ALL) {
+    return {
+      tier: 'pro',
+      quotesUsed: 0,
+      quoteLimit: Infinity,
+      quotesRemaining: Infinity,
+      canCreateQuote: true,
+      billingPeriodStart: null,
+    };
+  }
+
   const { data } = await supabase
     .from('electricians')
     .select('subscription_tier, quotes_used_this_period, billing_period_start')
@@ -137,6 +160,8 @@ export async function getSubscriptionStatus(
 export async function incrementQuoteCount(
   electricianId: string,
 ): Promise<boolean> {
+  if (DEV_UNLOCK_ALL) return true;
+
   const status = await getSubscriptionStatus(electricianId);
 
   if (!status.canCreateQuote) {

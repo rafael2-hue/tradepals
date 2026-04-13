@@ -25,12 +25,20 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 
-// Lazy-load IAP to handle Expo Go gracefully
+// Lazy-load IAP — deferred until first use to prevent native crash on startup
 let IAP: any = null;
-try {
-  IAP = require('expo-in-app-purchases');
-} catch {
-  console.log('[Paywall] expo-in-app-purchases not available');
+let iapLoaded = false;
+function getIAP() {
+  if (!iapLoaded) {
+    iapLoaded = true;
+    try {
+      IAP = require('expo-in-app-purchases');
+    } catch {
+      console.log('[Paywall] expo-in-app-purchases not available');
+      IAP = null;
+    }
+  }
+  return IAP;
 }
 
 type Props = {
@@ -82,7 +90,8 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
     const productId = billing.productId;
     if (!productId) return;
 
-    if (!IAP) {
+    const iap = getIAP();
+    if (!iap) {
       if (__DEV__) {
         const periodLabel = billingPeriod === 'monthly' ? 'monthly' : 'yearly';
         Alert.alert(
@@ -112,17 +121,17 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
 
     try {
       setPurchasing(tier);
-      await IAP.connectAsync();
+      await iap.connectAsync();
 
-      const { results } = await IAP.getProductsAsync([productId]);
+      const { results } = await iap.getProductsAsync([productId]);
       if (!results || results.length === 0) {
         Alert.alert('Error', 'Product not found. Please try again later.');
         setPurchasing(null);
         return;
       }
 
-      IAP.setPurchaseListener(async ({ responseCode, results: purchases }: any) => {
-        if (responseCode === IAP.IAPResponseCode.OK && purchases) {
+      iap.setPurchaseListener(async ({ responseCode, results: purchases }: any) => {
+        if (responseCode === iap.IAPResponseCode.OK && purchases) {
           for (const purchase of purchases) {
             // Validate receipt server-side before finishing
             try {
@@ -139,7 +148,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
               if (valError || !validation?.valid) {
                 console.error('Receipt validation failed:', valError || validation);
                 // Still finish the transaction to avoid re-delivery
-                await IAP.finishTransactionAsync(purchase, false);
+                await iap.finishTransactionAsync(purchase, false);
                 Alert.alert('Error', 'Purchase verification failed. Please contact support.');
                 setPurchasing(null);
                 return;
@@ -150,11 +159,11 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
               await updateSubscriptionTier(user.id, tier);
             }
 
-            await IAP.finishTransactionAsync(purchase, false);
+            await iap.finishTransactionAsync(purchase, false);
           }
           Alert.alert('Upgraded!', `You're now on the ${TIER_CONFIG[tier].name} plan.`);
           onUpgraded();
-        } else if (responseCode === IAP.IAPResponseCode.USER_CANCELED) {
+        } else if (responseCode === iap.IAPResponseCode.USER_CANCELED) {
           // User cancelled
         } else {
           Alert.alert('Error', 'Purchase failed. Please try again.');
@@ -162,7 +171,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
         setPurchasing(null);
       });
 
-      await IAP.purchaseItemAsync(productId);
+      await iap.purchaseItemAsync(productId);
     } catch (err: any) {
       console.error('IAP error:', err);
       Alert.alert('Error', err.message || 'Purchase failed.');
@@ -173,7 +182,8 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
   const handleRestore = async () => {
     if (!user?.id) return;
 
-    if (!IAP) {
+    const iap = getIAP();
+    if (!iap) {
       if (__DEV__) {
         Alert.alert(
           'Development Mode',
@@ -202,7 +212,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
 
     try {
       setRestoring(true);
-      await IAP.connectAsync();
+      await iap.connectAsync();
 
       // Collect all paid product IDs to check against
       const paidProductIds: { productId: string; tier: SubscriptionTier }[] = [];
@@ -216,8 +226,8 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
         }
       }
 
-      IAP.setPurchaseListener(async ({ responseCode, results: purchases }: any) => {
-        if (responseCode === IAP.IAPResponseCode.OK && purchases && purchases.length > 0) {
+      iap.setPurchaseListener(async ({ responseCode, results: purchases }: any) => {
+        if (responseCode === iap.IAPResponseCode.OK && purchases && purchases.length > 0) {
           // Validate the latest receipt server-side
           const latestPurchase = purchases[purchases.length - 1];
           try {
@@ -233,7 +243,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
 
             if (validation?.valid && validation.tier !== 'free') {
               for (const purchase of purchases) {
-                await IAP.finishTransactionAsync(purchase, false);
+                await iap.finishTransactionAsync(purchase, false);
               }
               Alert.alert(
                 'Restored!',
@@ -248,7 +258,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
             // Fallback to local logic
             let restoredTier: SubscriptionTier = 'free';
             for (const purchase of purchases) {
-              await IAP.finishTransactionAsync(purchase, false);
+              await iap.finishTransactionAsync(purchase, false);
               const match = paidProductIds.find((p) => p.productId === purchase.productId);
               if (match) {
                 if (match.tier === 'pro' || restoredTier === 'free') {
@@ -270,7 +280,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
         setRestoring(false);
       });
 
-      await IAP.getPurchaseHistoryAsync();
+      await iap.getPurchaseHistoryAsync();
     } catch (err: any) {
       console.error('Restore error:', err);
       Alert.alert('Error', err.message || 'Failed to restore purchases.');

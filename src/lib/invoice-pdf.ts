@@ -41,7 +41,13 @@ function formatDate(dateStr: string): string {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-// ── HTML Template ────────────────────────────────────────────────────
+// ── HTML Templates ───────────────────────────────────────────────────
+// Design system:
+//   Background:  #FFFFFF (white)
+//   Text:        #0D0D0D (onyx) / #444 secondary / #888 tertiary
+//   Accent:      #0D0D0D (onyx borders/headings)
+//   Payment:     #007AFF (iOS system blue) — used ONLY for pay buttons/links
+// Layout: tables only (no flexbox) — iOS print-to-PDF renders tables reliably.
 
 function buildInvoiceHtml(params: {
   electricianName: string;
@@ -51,6 +57,7 @@ function buildInvoiceHtml(params: {
   totalAmount: number;
   invoiceDate: string;
   jobId: string;
+  paymentUrl?: string;
 }): string {
   const {
     electricianName,
@@ -60,6 +67,7 @@ function buildInvoiceHtml(params: {
     totalAmount,
     invoiceDate,
     jobId,
+    paymentUrl,
   } = params;
 
   const invoiceNumber = `INV-${jobId.slice(0, 8).toUpperCase()}`;
@@ -69,12 +77,29 @@ function buildInvoiceHtml(params: {
     .map(
       (item, idx) => `
       <tr>
-        <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #333; font-size: 14px;">${idx + 1}</td>
-        <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #333; font-size: 14px;">${esc(item.description)}</td>
-        <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #333; font-size: 14px; text-align: right; white-space: nowrap;">${formatCurrency(item.estimated_cost)}</td>
+        <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #0D0D0D; font-size: 14px;">${idx + 1}</td>
+        <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #0D0D0D; font-size: 14px;">${esc(item.description)}</td>
+        <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #0D0D0D; font-size: 14px; text-align: right; white-space: nowrap;">${formatCurrency(item.estimated_cost)}</td>
       </tr>`,
     )
     .join('');
+
+  const paymentSectionHtml = paymentUrl
+    ? `
+    <!-- Payment Section -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 32px;">
+      <tr>
+        <td style="padding: 28px 24px; text-align: center;">
+          <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px; color: #0D0D0D; margin-bottom: 8px;">Pay Online</p>
+          <p style="font-size: 14px; color: #444; margin-bottom: 18px;">Pay securely by card, Apple Pay or Google Pay.</p>
+          <a href="${esc(paymentUrl)}" style="display: inline-block; background: #007AFF; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 36px; border-radius: 8px; letter-spacing: 0.3px;">Pay ${formatCurrency(totalAmount)}</a>
+          <p style="margin-top: 16px; font-size: 11px; color: #888;">If the button doesn't work, copy and paste:</p>
+          <p style="font-size: 11px; word-break: break-all; margin-top: 4px;"><a href="${esc(paymentUrl)}" style="color: #888; text-decoration: underline;">${esc(paymentUrl)}</a></p>
+        </td>
+      </tr>
+    </table>
+    `
+    : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -87,95 +112,12 @@ function buildInvoiceHtml(params: {
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       background: #FFFFFF;
-      color: #333333;
+      color: #0D0D0D;
       line-height: 1.5;
       padding: 40px;
     }
     .container { max-width: 700px; margin: 0 auto; }
 
-    /* Header */
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 40px;
-      padding-bottom: 24px;
-      border-bottom: 3px solid #F96900;
-    }
-    .brand h1 {
-      font-size: 28px;
-      font-weight: 700;
-      color: #F96900;
-      letter-spacing: -0.5px;
-    }
-    .brand p {
-      font-size: 13px;
-      color: #888;
-      margin-top: 4px;
-    }
-    .invoice-label {
-      text-align: right;
-    }
-    .invoice-label h2 {
-      font-size: 24px;
-      font-weight: 700;
-      color: #222;
-      text-transform: uppercase;
-      letter-spacing: 2px;
-    }
-    .invoice-label .number {
-      font-size: 14px;
-      color: #666;
-      margin-top: 4px;
-    }
-
-    /* Info grid */
-    .info-grid {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 32px;
-    }
-    .info-block h3 {
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      color: #999;
-      margin-bottom: 6px;
-    }
-    .info-block p {
-      font-size: 14px;
-      color: #333;
-      margin-bottom: 2px;
-    }
-    .info-block .name {
-      font-weight: 600;
-      font-size: 16px;
-      color: #222;
-    }
-
-    /* Job summary */
-    .job-summary {
-      background: #EEF1F5;
-      border-left: 4px solid #F96900;
-      padding: 16px 20px;
-      margin-bottom: 32px;
-      border-radius: 0 8px 8px 0;
-    }
-    .job-summary h3 {
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      color: #F96900;
-      margin-bottom: 6px;
-    }
-    .job-summary p {
-      font-size: 14px;
-      color: #555;
-    }
-
-    /* Line items table */
     .items-table {
       width: 100%;
       border-collapse: collapse;
@@ -187,94 +129,54 @@ function buildInvoiceHtml(params: {
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 1px;
-      color: #999;
+      color: #888;
       text-align: left;
-      border-bottom: 2px solid #EEEEEE;
+      border-bottom: 2px solid #0D0D0D;
     }
     .items-table thead th:last-child {
       text-align: right;
-    }
-
-    /* Totals */
-    .totals {
-      display: flex;
-      justify-content: flex-end;
-      margin-bottom: 40px;
-    }
-    .totals-box {
-      width: 260px;
-    }
-    .totals-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 8px 0;
-      font-size: 14px;
-      color: #555;
-    }
-    .totals-row.total {
-      border-top: 2px solid #F96900;
-      margin-top: 8px;
-      padding-top: 12px;
-      font-size: 18px;
-      font-weight: 700;
-      color: #222;
-    }
-    .totals-row.total .amount {
-      color: #F96900;
-    }
-
-    /* Footer */
-    .footer {
-      text-align: center;
-      padding-top: 24px;
-      border-top: 1px solid #EEEEEE;
-    }
-    .footer p {
-      font-size: 12px;
-      color: #AAA;
-    }
-    .footer .powered {
-      margin-top: 8px;
-      font-size: 11px;
-      color: #CCC;
-    }
-    .footer .powered span {
-      color: #F96900;
-      font-weight: 600;
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <!-- Header -->
-    <div class="header">
-      <div class="brand">
-        <h1>${esc(electricianName)}</h1>
-        <p>Electrical Services</p>
-      </div>
-      <div class="invoice-label">
-        <h2>Invoice</h2>
-        <p class="number">${esc(invoiceNumber)}</p>
-      </div>
-    </div>
+    <!-- Header (table layout for reliable print rendering) -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 40px; padding-bottom: 24px; border-bottom: 2px solid #0D0D0D;">
+      <tr>
+        <td style="vertical-align: top;">
+          <h1 style="font-size: 28px; font-weight: 700; color: #0D0D0D; letter-spacing: -0.5px;">${esc(electricianName)}</h1>
+          <p style="font-size: 13px; color: #888; margin-top: 4px;">Electrical Services</p>
+        </td>
+        <td style="vertical-align: top; text-align: right;">
+          <h2 style="font-size: 24px; font-weight: 700; color: #0D0D0D; text-transform: uppercase; letter-spacing: 2px;">Invoice</h2>
+          <p style="font-size: 14px; color: #666; margin-top: 4px;">${esc(invoiceNumber)}</p>
+        </td>
+      </tr>
+    </table>
 
-    <!-- Info grid -->
-    <div class="info-grid">
-      <div class="info-block">
-        <h3>Bill To</h3>
-        <p class="name">${esc(customerName)}</p>
-      </div>
-      <div class="info-block" style="text-align: right;">
-        <h3>Invoice Date</h3>
-        <p>${esc(formattedDate)}</p>
-      </div>
-    </div>
+    <!-- Info grid (table) -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 32px;">
+      <tr>
+        <td style="vertical-align: top;">
+          <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 6px;">Bill To</p>
+          <p style="font-weight: 600; font-size: 16px; color: #0D0D0D;">${esc(customerName)}</p>
+        </td>
+        <td style="vertical-align: top; text-align: right;">
+          <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 6px;">Invoice Date</p>
+          <p style="font-size: 14px; color: #0D0D0D;">${esc(formattedDate)}</p>
+        </td>
+      </tr>
+    </table>
 
     <!-- Job Summary -->
-    <div class="job-summary">
-      <h3>Job Description</h3>
-      <p>${esc(jobSummary)}</p>
-    </div>
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 32px;">
+      <tr>
+        <td style="background: #F5F5F5; border-left: 3px solid #0D0D0D; padding: 16px 20px;">
+          <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #0D0D0D; margin-bottom: 6px;">Job Description</p>
+          <p style="font-size: 14px; color: #444;">${esc(jobSummary)}</p>
+        </td>
+      </tr>
+    </table>
 
     <!-- Line Items -->
     <table class="items-table">
@@ -290,26 +192,160 @@ function buildInvoiceHtml(params: {
       </tbody>
     </table>
 
-    <!-- Totals -->
-    <div class="totals">
-      <div class="totals-box">
-        <div class="totals-row">
-          <span>Subtotal</span>
-          <span>${formatCurrency(totalAmount)}</span>
-        </div>
-        <div class="totals-row total">
-          <span>Total Due</span>
-          <span class="amount">${formatCurrency(totalAmount)}</span>
-        </div>
-      </div>
-    </div>
+    <!-- Totals (table) -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 32px;">
+      <tr>
+        <td align="right">
+          <table cellpadding="0" cellspacing="0" style="width: 280px;">
+            <tr>
+              <td style="padding: 8px 0; font-size: 14px; color: #444;">Subtotal</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #444; text-align: right;">${formatCurrency(totalAmount)}</td>
+            </tr>
+            <tr>
+              <td style="border-top: 2px solid #0D0D0D; padding-top: 12px; font-size: 18px; font-weight: 700; color: #0D0D0D;">Total Due</td>
+              <td style="border-top: 2px solid #0D0D0D; padding-top: 12px; font-size: 18px; font-weight: 700; color: #0D0D0D; text-align: right;">${formatCurrency(totalAmount)}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    ${paymentSectionHtml}
 
     <!-- Footer -->
-    <div class="footer">
-      <p>Thank you for your business.</p>
-      <p class="powered">Generated with <span>QuotePilot</span></p>
-    </div>
+    <table width="100%" cellpadding="0" cellspacing="0" style="border-top: 1px solid #E5E5E5; padding-top: 24px;">
+      <tr>
+        <td style="text-align: center;">
+          <p style="font-size: 12px; color: #888;">Thank you for your business.</p>
+          <p style="margin-top: 8px; font-size: 11px; color: #AAA;">Generated with <span style="color: #0D0D0D; font-weight: 600;">QuotePilot</span></p>
+        </td>
+      </tr>
+    </table>
   </div>
+</body>
+</html>`;
+}
+
+/**
+ * Build the HTML body for an invoice email — includes a prominent blue
+ * payment button plus a fallback plain URL. Designed to render cleanly in
+ * Apple Mail, Gmail, and Outlook. Uses inline styles + tables.
+ */
+function buildInvoiceEmailHtml(params: {
+  electricianName: string;
+  electricianPhone?: string;
+  customerName: string;
+  jobSummary: string;
+  totalAmount: number;
+  paymentUrl: string;
+}): string {
+  const { electricianName, electricianPhone, customerName, jobSummary, totalAmount, paymentUrl } = params;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Invoice from ${esc(electricianName)}</title>
+</head>
+<body style="margin: 0; padding: 0; background: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0D0D0D; line-height: 1.5;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background: #FFFFFF;">
+    <tr>
+      <td align="center" style="padding: 24px 16px;">
+        <table width="560" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; width: 100%;">
+          <tr>
+            <td style="padding: 8px 0 24px 0;">
+              <p style="font-size: 16px; color: #0D0D0D; margin: 0 0 16px 0;">Hi ${esc(customerName)},</p>
+              <p style="font-size: 15px; color: #444; margin: 0 0 12px 0;">Please find attached your invoice for the following work:</p>
+              <p style="font-size: 15px; color: #0D0D0D; margin: 0 0 18px 0; background: #F5F5F5; border-left: 3px solid #0D0D0D; padding: 12px 16px;">${esc(jobSummary)}</p>
+              <p style="font-size: 15px; color: #0D0D0D; margin: 0 0 4px 0;">Total due: <strong style="font-size: 18px;">${formatCurrency(totalAmount)}</strong></p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding: 24px 0;">
+              <table cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" style="border-radius: 8px; background: #007AFF;">
+                    <a href="${esc(paymentUrl)}" target="_blank" style="display: inline-block; padding: 14px 36px; font-size: 16px; font-weight: 600; color: #FFFFFF; text-decoration: none; border-radius: 8px; letter-spacing: 0.3px;">Pay ${formatCurrency(totalAmount)}</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="font-size: 12px; color: #888; margin: 14px 0 4px 0;">You'll also find this payment link inside the attached invoice PDF.</p>
+              <p style="font-size: 11px; color: #888; margin: 6px 0 0 0;">Button not working? Copy this link:</p>
+              <p style="font-size: 11px; margin: 2px 0 0 0; word-break: break-all;"><a href="${esc(paymentUrl)}" style="color: #888; text-decoration: underline;">${esc(paymentUrl)}</a></p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 16px 0 0 0; border-top: 1px solid #E5E5E5;">
+              <p style="font-size: 14px; color: #444; margin: 0 0 6px 0;">If you have any questions, please don't hesitate to get in touch${electricianPhone ? ` on ${esc(electricianPhone)}` : ''}.</p>
+              <p style="font-size: 14px; color: #0D0D0D; margin: 12px 0 2px 0;">Kind regards,</p>
+              <p style="font-size: 14px; font-weight: 600; color: #0D0D0D; margin: 0;">${esc(electricianName)}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 24px 0 0 0; text-align: center;">
+              <p style="font-size: 11px; color: #AAA; margin: 0;">Sent via <span style="color: #0D0D0D; font-weight: 600;">QuotePilot</span></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+/**
+ * Build the HTML body for a quote email — same visual style as the invoice
+ * email but without a payment button (quotes aren't paid until accepted).
+ */
+function buildQuoteEmailHtml(params: {
+  electricianName: string;
+  electricianPhone?: string;
+  customerName: string;
+  jobSummary: string;
+  totalAmount: number;
+  validDays?: number;
+}): string {
+  const { electricianName, electricianPhone, customerName, jobSummary, totalAmount, validDays = 30 } = params;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quote from ${esc(electricianName)}</title>
+</head>
+<body style="margin: 0; padding: 0; background: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0D0D0D; line-height: 1.5;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background: #FFFFFF;">
+    <tr>
+      <td align="center" style="padding: 24px 16px;">
+        <table width="560" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; width: 100%;">
+          <tr>
+            <td style="padding: 8px 0 24px 0;">
+              <p style="font-size: 16px; color: #0D0D0D; margin: 0 0 16px 0;">Hi ${esc(customerName)},</p>
+              <p style="font-size: 15px; color: #444; margin: 0 0 12px 0;">Thank you for your enquiry. Please find attached your quote for the following work:</p>
+              <p style="font-size: 15px; color: #0D0D0D; margin: 0 0 18px 0; background: #F5F5F5; border-left: 3px solid #0D0D0D; padding: 12px 16px;">${esc(jobSummary)}</p>
+              <p style="font-size: 15px; color: #0D0D0D; margin: 0 0 4px 0;">Total: <strong style="font-size: 18px;">${formatCurrency(totalAmount)}</strong></p>
+              <p style="font-size: 13px; color: #888; margin: 6px 0 0 0;">Quote valid for ${validDays} days.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 16px 0 0 0; border-top: 1px solid #E5E5E5;">
+              <p style="font-size: 14px; color: #444; margin: 0 0 6px 0;">If you'd like to go ahead, just reply to this email or give me a call${electricianPhone ? ` on ${esc(electricianPhone)}` : ''}.</p>
+              <p style="font-size: 14px; color: #0D0D0D; margin: 12px 0 2px 0;">Kind regards,</p>
+              <p style="font-size: 14px; font-weight: 600; color: #0D0D0D; margin: 0;">${esc(electricianName)}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 24px 0 0 0; text-align: center;">
+              <p style="font-size: 11px; color: #AAA; margin: 0;">Sent via <span style="color: #0D0D0D; font-weight: 600;">QuotePilot</span></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 }
@@ -387,13 +423,13 @@ function buildQuoteHtml(params: {
 
   const labourHtml = lineItems.map((item, idx) => `
     <tr>
-      <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #333; font-size: 14px;">${idx + 1}</td>
-      <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #333; font-size: 14px;">${esc(item.description)}</td>
-      <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #333; font-size: 14px; text-align: right; white-space: nowrap;">${formatCurrency(item.estimated_cost)}</td>
+      <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #0D0D0D; font-size: 14px;">${idx + 1}</td>
+      <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #0D0D0D; font-size: 14px;">${esc(item.description)}</td>
+      <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #0D0D0D; font-size: 14px; text-align: right; white-space: nowrap;">${formatCurrency(item.estimated_cost)}</td>
     </tr>`).join('');
 
   const materialsHtml = materials?.length ? `
-    <h3 style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #999; margin: 24px 0 12px 0;">Materials</h3>
+    <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #888; margin: 24px 0 12px 0;">Materials</p>
     <table class="items-table">
       <thead><tr>
         <th style="width: 40px;">#</th>
@@ -404,25 +440,28 @@ function buildQuoteHtml(params: {
       <tbody>
         ${materials.map((m, i) => `
           <tr>
-            <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; font-size: 14px;">${i + 1}</td>
-            <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; font-size: 14px;">${esc(m.name)}</td>
-            <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; font-size: 14px;">${m.quantity}</td>
-            <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; font-size: 14px; text-align: right;">${formatCurrency(m.estimated_cost * m.quantity)}</td>
+            <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #0D0D0D; font-size: 14px;">${i + 1}</td>
+            <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #0D0D0D; font-size: 14px;">${esc(m.name)}</td>
+            <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #0D0D0D; font-size: 14px;">${m.quantity}</td>
+            <td style="padding: 12px 16px; border-bottom: 1px solid #F0F0F0; color: #0D0D0D; font-size: 14px; text-align: right;">${formatCurrency(m.estimated_cost * m.quantity)}</td>
           </tr>`).join('')}
       </tbody>
     </table>` : '';
 
   const notesHtml = notes ? `
-    <div style="background: #F9FAFB; border-radius: 8px; padding: 16px 20px; margin-bottom: 24px;">
-      <h3 style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #999; margin-bottom: 6px;">Notes</h3>
-      <p style="font-size: 14px; color: #555; line-height: 1.6;">${esc(notes)}</p>
-    </div>` : '';
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">
+      <tr>
+        <td style="background: #F5F5F5; border-radius: 8px; padding: 16px 20px;">
+          <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 6px;">Notes</p>
+          <p style="font-size: 14px; color: #444; line-height: 1.6;">${esc(notes)}</p>
+        </td>
+      </tr>
+    </table>` : '';
 
   const contactHtml = (electricianPhone || electricianEmail) ? `
-    <div style="margin-top: 16px;">
-      ${electricianPhone ? `<p style="font-size: 13px; color: #666;">Phone: ${esc(electricianPhone)}</p>` : ''}
-      ${electricianEmail ? `<p style="font-size: 13px; color: #666;">Email: ${esc(electricianEmail)}</p>` : ''}
-    </div>` : '';
+    ${electricianPhone ? `<p style="font-size: 13px; color: #666; margin-top: 8px;">Phone: ${esc(electricianPhone)}</p>` : ''}
+    ${electricianEmail ? `<p style="font-size: 13px; color: #666;">Email: ${esc(electricianEmail)}</p>` : ''}
+    ` : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -432,85 +471,119 @@ function buildQuoteHtml(params: {
   <title>Quote ${esc(quoteNumber)}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #FFF; color: #333; line-height: 1.5; padding: 40px; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: #FFFFFF;
+      color: #0D0D0D;
+      line-height: 1.5;
+      padding: 40px;
+    }
     .container { max-width: 700px; margin: 0 auto; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; padding-bottom: 24px; border-bottom: 3px solid #F96900; }
-    .brand h1 { font-size: 28px; font-weight: 700; color: #F96900; letter-spacing: -0.5px; }
-    .brand p { font-size: 13px; color: #888; margin-top: 4px; }
-    .quote-label { text-align: right; }
-    .quote-label h2 { font-size: 24px; font-weight: 700; color: #222; text-transform: uppercase; letter-spacing: 2px; }
-    .quote-label .number { font-size: 14px; color: #666; margin-top: 4px; }
-    .info-grid { display: flex; justify-content: space-between; margin-bottom: 32px; }
-    .info-block h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #999; margin-bottom: 6px; }
-    .info-block p { font-size: 14px; color: #333; margin-bottom: 2px; }
-    .info-block .name { font-weight: 600; font-size: 16px; color: #222; }
-    .job-summary { background: #EEF1F5; border-left: 4px solid #F96900; padding: 16px 20px; margin-bottom: 32px; border-radius: 0 8px 8px 0; }
-    .job-summary h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #F96900; margin-bottom: 6px; }
-    .job-summary p { font-size: 14px; color: #555; }
     .items-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-    .items-table thead th { padding: 10px 16px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #999; text-align: left; border-bottom: 2px solid #EEE; }
+    .items-table thead th {
+      padding: 10px 16px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #888;
+      text-align: left;
+      border-bottom: 2px solid #0D0D0D;
+    }
     .items-table thead th:last-child { text-align: right; }
-    .totals { display: flex; justify-content: flex-end; margin-bottom: 40px; }
-    .totals-box { width: 260px; }
-    .totals-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; color: #555; }
-    .totals-row.total { border-top: 2px solid #F96900; margin-top: 8px; padding-top: 12px; font-size: 18px; font-weight: 700; color: #222; }
-    .totals-row.total .amount { color: #F96900; }
-    .validity { background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 12px 20px; margin-bottom: 32px; text-align: center; }
-    .validity p { font-size: 13px; color: #166534; }
-    .footer { text-align: center; padding-top: 24px; border-top: 1px solid #EEE; }
-    .footer p { font-size: 12px; color: #AAA; }
-    .footer .powered { margin-top: 8px; font-size: 11px; color: #CCC; }
-    .footer .powered span { color: #F96900; font-weight: 600; }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="header">
-      <div class="brand">
-        <h1>${esc(electricianName)}</h1>
-        <p>Electrical Services</p>
-        ${contactHtml}
-      </div>
-      <div class="quote-label">
-        <h2>Quote</h2>
-        <p class="number">${esc(quoteNumber)}</p>
-      </div>
-    </div>
-    <div class="info-grid">
-      <div class="info-block">
-        <h3>Prepared For</h3>
-        <p class="name">${esc(customerName)}</p>
-        ${customerAddress ? `<p>${esc(customerAddress)}</p>` : ''}
-      </div>
-      <div class="info-block" style="text-align: right;">
-        <h3>Quote Date</h3>
-        <p>${esc(formattedDate)}</p>
-        <h3 style="margin-top: 12px;">Valid Until</h3>
-        <p>${esc(validUntil)}</p>
-      </div>
-    </div>
-    <div class="job-summary">
-      <h3>Job Description</h3>
-      <p>${esc(jobSummary)}</p>
-    </div>
-    <h3 style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #999; margin-bottom: 12px;">Labour</h3>
+    <!-- Header (table layout for reliable print rendering) -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 40px; padding-bottom: 24px; border-bottom: 2px solid #0D0D0D;">
+      <tr>
+        <td style="vertical-align: top;">
+          <h1 style="font-size: 28px; font-weight: 700; color: #0D0D0D; letter-spacing: -0.5px;">${esc(electricianName)}</h1>
+          <p style="font-size: 13px; color: #888; margin-top: 4px;">Electrical Services</p>
+          ${contactHtml}
+        </td>
+        <td style="vertical-align: top; text-align: right;">
+          <h2 style="font-size: 24px; font-weight: 700; color: #0D0D0D; text-transform: uppercase; letter-spacing: 2px;">Quote</h2>
+          <p style="font-size: 14px; color: #666; margin-top: 4px;">${esc(quoteNumber)}</p>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Info grid (table) -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 32px;">
+      <tr>
+        <td style="vertical-align: top;">
+          <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 6px;">Prepared For</p>
+          <p style="font-weight: 600; font-size: 16px; color: #0D0D0D;">${esc(customerName)}</p>
+          ${customerAddress ? `<p style="font-size: 14px; color: #444; margin-top: 2px;">${esc(customerAddress)}</p>` : ''}
+        </td>
+        <td style="vertical-align: top; text-align: right;">
+          <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 6px;">Quote Date</p>
+          <p style="font-size: 14px; color: #0D0D0D;">${esc(formattedDate)}</p>
+          <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-top: 12px; margin-bottom: 6px;">Valid Until</p>
+          <p style="font-size: 14px; color: #0D0D0D;">${esc(validUntil)}</p>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Job Summary -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 32px;">
+      <tr>
+        <td style="background: #F5F5F5; border-left: 3px solid #0D0D0D; padding: 16px 20px;">
+          <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #0D0D0D; margin-bottom: 6px;">Job Description</p>
+          <p style="font-size: 14px; color: #444;">${esc(jobSummary)}</p>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Labour -->
+    <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 12px;">Labour</p>
     <table class="items-table">
       <thead><tr><th style="width: 40px;">#</th><th>Description</th><th style="width: 120px;">Amount</th></tr></thead>
       <tbody>${labourHtml}</tbody>
     </table>
+
     ${materialsHtml}
-    <div class="totals">
-      <div class="totals-box">
-        <div class="totals-row"><span>Subtotal</span><span>${formatCurrency(totalAmount)}</span></div>
-        <div class="totals-row total"><span>Total</span><span class="amount">${formatCurrency(totalAmount)}</span></div>
-      </div>
-    </div>
+
+    <!-- Totals (table) -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 32px;">
+      <tr>
+        <td align="right">
+          <table cellpadding="0" cellspacing="0" style="width: 280px;">
+            <tr>
+              <td style="padding: 8px 0; font-size: 14px; color: #444;">Subtotal</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #444; text-align: right;">${formatCurrency(totalAmount)}</td>
+            </tr>
+            <tr>
+              <td style="border-top: 2px solid #0D0D0D; padding-top: 12px; font-size: 18px; font-weight: 700; color: #0D0D0D;">Total</td>
+              <td style="border-top: 2px solid #0D0D0D; padding-top: 12px; font-size: 18px; font-weight: 700; color: #0D0D0D; text-align: right;">${formatCurrency(totalAmount)}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
     ${notesHtml}
-    <div class="validity"><p>This quote is valid for ${validDays} days from the date above.</p></div>
-    <div class="footer">
-      <p>Thank you for considering our services.</p>
-      <p class="powered">Generated with <span>QuotePilot</span></p>
-    </div>
+
+    <!-- Validity -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 32px;">
+      <tr>
+        <td style="background: #F5F5F5; border-radius: 8px; padding: 12px 20px; text-align: center;">
+          <p style="font-size: 13px; color: #444;">This quote is valid for ${validDays} days from the date above.</p>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Footer -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="border-top: 1px solid #E5E5E5; padding-top: 24px;">
+      <tr>
+        <td style="text-align: center;">
+          <p style="font-size: 12px; color: #888;">Thank you for considering our services.</p>
+          <p style="margin-top: 8px; font-size: 11px; color: #AAA;">Generated with <span style="color: #0D0D0D; font-weight: 600;">QuotePilot</span></p>
+        </td>
+      </tr>
+    </table>
   </div>
 </body>
 </html>`;
@@ -602,7 +675,18 @@ export async function sendQuoteViaEmail(params: {
   if (!pdfUri) return false;
 
   const subject = `Quote from ${params.electricianName} — ${formatCurrency(params.totalAmount)}`;
-  const body = `Hi ${params.customerName},
+
+  // HTML email body — matches the invoice email visual style (no pay button)
+  const htmlBody = buildQuoteEmailHtml({
+    electricianName: params.electricianName,
+    electricianPhone: params.electricianPhone,
+    customerName: params.customerName,
+    jobSummary: params.jobSummary,
+    totalAmount: params.totalAmount,
+  });
+
+  // Plain text fallback — used only by the mailto fallback path below
+  const plainBody = `Hi ${params.customerName},
 
 Thank you for your enquiry. Please find attached your quote for the following work:
 
@@ -622,7 +706,8 @@ ${params.electricianName}`;
         await MailComposer.composeAsync({
           recipients: [params.recipientEmail],
           subject,
-          body,
+          body: htmlBody,
+          isHtml: true,
           attachments: [pdfUri],
         });
         return true;
@@ -633,7 +718,7 @@ ${params.electricianName}`;
   }
 
   // Fallback — open mailto link (no attachment possible)
-  const mailtoUrl = `mailto:${encodeURIComponent(params.recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const mailtoUrl = `mailto:${encodeURIComponent(params.recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainBody)}`;
   await Linking.openURL(mailtoUrl);
   return true;
 }
@@ -652,7 +737,7 @@ export async function sendInvoiceViaEmail(params: {
   jobId: string;
   paymentUrl: string;
 }): Promise<boolean> {
-  // Generate invoice PDF
+  // Generate invoice PDF — includes payment section with the blue "Pay" button
   const pdfUri = await (async () => {
     if (!Print) return null;
     try {
@@ -664,6 +749,7 @@ export async function sendInvoiceViaEmail(params: {
         totalAmount: params.totalAmount,
         invoiceDate: new Date().toISOString(),
         jobId: params.jobId,
+        paymentUrl: params.paymentUrl,
       });
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       return uri;
@@ -671,7 +757,19 @@ export async function sendInvoiceViaEmail(params: {
   })();
 
   const subject = `Invoice from ${params.electricianName} — ${formatCurrency(params.totalAmount)}`;
-  const body = `Hi ${params.customerName},
+
+  // HTML email body — clean white/onyx layout with a prominent blue pay button
+  const htmlBody = buildInvoiceEmailHtml({
+    electricianName: params.electricianName,
+    electricianPhone: params.electricianPhone,
+    customerName: params.customerName,
+    jobSummary: params.jobSummary,
+    totalAmount: params.totalAmount,
+    paymentUrl: params.paymentUrl,
+  });
+
+  // Plain text fallback — used only by the mailto fallback path below
+  const plainBody = `Hi ${params.customerName},
 
 Please find attached your invoice for the following work:
 
@@ -679,8 +777,9 @@ ${params.jobSummary}
 
 Total due: ${formatCurrency(params.totalAmount)}
 
-Pay securely online:
-${params.paymentUrl}
+Pay securely online: ${params.paymentUrl}
+
+You'll also find this payment link inside the attached invoice PDF.
 
 If you have any questions, please don't hesitate to get in touch${params.electricianPhone ? ` on ${params.electricianPhone}` : ''}.
 
@@ -694,7 +793,8 @@ ${params.electricianName}`;
         await MailComposer.composeAsync({
           recipients: [params.recipientEmail],
           subject,
-          body,
+          body: htmlBody,
+          isHtml: true,
           attachments: pdfUri ? [pdfUri] : [],
         });
         return true;
@@ -704,8 +804,8 @@ ${params.electricianName}`;
     }
   }
 
-  // Fallback — mailto
-  const mailtoUrl = `mailto:${encodeURIComponent(params.recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  // Fallback — mailto (can't send HTML reliably via mailto, use plain text)
+  const mailtoUrl = `mailto:${encodeURIComponent(params.recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainBody)}`;
   await Linking.openURL(mailtoUrl);
   return true;
 }

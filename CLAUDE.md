@@ -122,7 +122,6 @@ Customer taps electrician's link
 
 ### Now building:
 - **Voice-first AI assistant (The Orb)** — Siri-like animated sphere button accessible from anywhere in the app. Tap it to speak and have the AI take any action on your behalf (quoting, invoicing, certs, job management). Context-aware session modes.
-- **Full voice control mode** — Toggle in Settings that switches the entire app to voice-driven workflow. Electrician can run everything — quoting, invoicing, certificates, job management — through voice commands without touching the screen.
 - **Job detail enhancements** — When viewing a lead/job, the page currently has quote breakdown, invoice, and notes tabs. Adding:
   - **Google Maps** — Show job location on a map, get directions
   - **Potential parts needed** — AI-suggested parts list with supplier links
@@ -132,6 +131,7 @@ Customer taps electrician's link
 - **Materials with supplier links** — Quote includes swipeable parts cards with direct Screwfix/Toolstation/Google Shopping links
 
 ### Future features:
+- **Lead Referral Network** — When an electrician is too busy, they can refer a lead to another electrician on the platform. The customer gets booked immediately, the referring electrician earns a referral cut from the job, and the receiving electrician gets new work. Creates a network effect — more electricians on the platform = more value for everyone. Revenue split: customer pays invoice → QuotePilot commission deducted → referral fee to Electrician A → remainder to Electrician B.
 - AI Receptionist (handling calls, WhatsApp, SMS)
 - Smart Scheduling / Calendar
 - CRM & Service Reminders
@@ -383,11 +383,11 @@ sitepilot-mobile/
 3. ~~Apple IAP subscription products~~ DONE — Products created in App Store Connect + code wired with receipt validation
 4. ~~Deposit/callout cleanup~~ DONE — All deposit, callout fee, and fund release references removed from code
 5. ~~PostHog analytics~~ DONE — PostHogProvider wrapping app, autocapture enabled, custom event helpers in analytics.ts
-6. **The Orb (voice AI button)** — Siri-like sphere accessible from anywhere, takes any action by voice
-5. **Full voice control mode** — Settings toggle for hands-free workflow
-6. **Job detail enhancements** — Google Maps, potential parts, certification tabs
-7. **Lead search** — Search/filter across all leads and jobs
-8. **Quote counter/limits per subscription tier**
+6. ~~SPT-7 Invoice email fixes~~ DONE — HTML email body with blue payment button, payment section added to invoice PDF, both PDFs converted from flexbox to table layout for reliable print rendering, palette switched from orange accent to white/onyx/blue for invoices
+7. **The Orb (voice AI button)** — Siri-like sphere accessible from anywhere, takes any action by voice
+7. **Job detail enhancements** — Google Maps, potential parts, certification tabs
+8. **Lead search** — Search/filter across all leads and jobs
+9. **Quote counter/limits per subscription tier**
 
 ### Stripe setup:
 - Stripe publishable key set in `.env` (`EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY`) ✅
@@ -445,10 +445,6 @@ The orb is context-aware. It understands what the electrician needs based on wha
 - Mentions test results, Ze, Zs, insulation resistance → **Certification mode**
 - Mentions sending, invoicing, charging → **Invoicing mode**
 - Mentions reminding, chasing, contacting → **Customer action mode**
-
-### Full Voice Control Mode (NOW BUILDING)
-
-A toggle in Settings that switches the entire app to voice-driven workflow. When enabled, the electrician can run everything — quoting, invoicing, certificates, job management — through voice commands without needing to touch the screen. The Orb becomes the primary interface and the app listens continuously for commands.
 
 ### Voice Session Modes
 
