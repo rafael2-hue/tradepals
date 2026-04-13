@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -25,10 +25,10 @@ import { ScreenContainer, ScreenHeader, Button, Divider } from '../components/ui
 import { Job, QuoteStage } from '../types/job';
 import { Quote } from '../types/quote';
 import { useAuth } from '../contexts/AuthContext';
-import { updateJobPaymentStatus, deleteJob } from '../lib/storage';
+import { updateJobPaymentStatus, deleteJob, updateJobNotes } from '../lib/storage';
 import { sendInvoice } from '../lib/stripe';
 import { sendPushNotification } from '../lib/notifications';
-import { generateInvoicePdf, sendQuoteViaEmail, sendQuoteViaSMS, sendInvoiceViaEmail, sendInvoiceViaSMS } from '../lib/invoice-pdf';
+import { generateInvoicePdf, sendInvoiceViaEmail, sendInvoiceViaSMS } from '../lib/invoice-pdf';
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature, SubscriptionTier } from '../lib/subscription';
 
 
@@ -63,7 +63,13 @@ export default function JobDetailScreen({
   const [invoiceSending, setInvoiceSending] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [showAddNote, setShowAddNote] = useState(false);
+  // Index of the note currently being edited (null = not editing).
+  const [editingNoteIndex, setEditingNoteIndex] = useState<number | null>(null);
+  const [editingNoteText, setEditingNoteText] = useState('');
   const [userTier, setUserTier] = useState<SubscriptionTier>('free');
+
+  // ScrollView ref so we can scroll to the notes input when the keyboard opens.
+  const scrollViewRef = useRef<ScrollView>(null);
 
   // Load subscription tier
   React.useEffect(() => {
@@ -117,12 +123,7 @@ export default function JobDetailScreen({
       minute: '2-digit',
     });
 
-  const handleAcceptJob = async () => {
-    await updateJobPaymentStatus(job.id, 'accepted');
-    setJob({ ...job, paymentStatus: 'accepted' });
-  };
-
-  const handleCreateOfficialQuote = () => {
+  const handleCreateInvoice = () => {
     if (!requireFeature('official_quotes')) return;
     navigation.navigate('OfficialQuote', { job });
   };
@@ -136,8 +137,15 @@ export default function JobDetailScreen({
       return;
     }
     setInvoiceSending(true);
+
+    const q = job.officialQuote ?? job.quote;
+
+    // Try to create a Stripe Checkout session for the "Pay online" button.
+    // If this fails, we still proceed with the invoice — the customer can
+    // pay by bank transfer, card reader, or cash in person. We don't block
+    // the electrician on Stripe availability.
+    let paymentUrl: string | undefined;
     try {
-      const q = job.officialQuote ?? job.quote;
       const result = await sendInvoice(
         job.id,
         user.id,
@@ -147,60 +155,65 @@ export default function JobDetailScreen({
         job.customerPhone,
         q.job_summary,
       );
-
-      setJob({
-        ...job,
-        paymentStatus: 'invoiced',
-        invoiceAmount: amount,
-        invoiceStatus: 'sent',
-      });
-      setInvoiceModalVisible(false);
-
-      // Offer to send via email/SMS with the payment link
-      const buttons: any[] = [];
-      if (job.customerEmail) {
-        buttons.push({
-          text: 'Send via Email',
-          onPress: () => sendInvoiceViaEmail({
-            recipientEmail: job.customerEmail!,
-            electricianName: electrician?.business_name ?? 'Electrician',
-            electricianPhone: electrician?.phone ?? undefined,
-            customerName: q.customer_name,
-            jobSummary: q.job_summary,
-            lineItems: q.line_items,
-            totalAmount: amount,
-            jobId: job.id,
-            paymentUrl: result.paymentUrl,
-          }),
-        });
-      }
-      if (job.customerPhone) {
-        buttons.push({
-          text: 'Send via SMS',
-          onPress: () => sendInvoiceViaSMS({
-            phone: job.customerPhone!,
-            electricianName: electrician?.business_name ?? 'Electrician',
-            customerName: q.customer_name,
-            totalAmount: amount,
-            jobSummary: q.job_summary,
-            paymentUrl: result.paymentUrl,
-          }),
-        });
-      }
-      buttons.push({ text: 'Done', style: 'cancel' as const });
-
-      Alert.alert(
-        'Invoice Created',
-        `\u00A3${amount.toLocaleString()} invoice ready with payment link.\nHow would you like to send it?`,
-        buttons,
-      );
+      paymentUrl = result.paymentUrl;
     } catch (err: any) {
-      const msg = err.message?.includes('non-2xx')
-        ? 'Invoice service is temporarily unavailable. Please try again in a moment.'
-        : err.message || 'Failed to create invoice. Please try again.';
-      Alert.alert('Invoice Error', msg);
+      console.error('[SendInvoice] Stripe Checkout creation failed:', err?.message || err);
+      // Paymenturl stays undefined — invoice still goes out without a pay button.
     }
+
+    setJob((prev) =>
+      prev
+        ? {
+            ...prev,
+            paymentStatus: 'invoiced',
+            invoiceAmount: amount,
+            invoiceStatus: 'sent',
+            invoiceSentAt: Date.now(),
+          }
+        : prev,
+    );
+    setInvoiceModalVisible(false);
     setInvoiceSending(false);
+
+    // Offer to send via email/SMS. Payment link is optional — sendInvoiceVia*
+    // functions handle an undefined paymentUrl gracefully.
+    const buttons: any[] = [];
+    if (job.customerEmail) {
+      buttons.push({
+        text: 'Send via Email',
+        onPress: () => sendInvoiceViaEmail({
+          recipientEmail: job.customerEmail!,
+          electricianName: electrician?.business_name ?? 'Electrician',
+          electricianPhone: electrician?.phone ?? undefined,
+          customerName: q.customer_name,
+          jobSummary: q.job_summary,
+          lineItems: q.line_items,
+          totalAmount: amount,
+          jobId: job.id,
+          paymentUrl,
+        }),
+      });
+    }
+    if (job.customerPhone) {
+      buttons.push({
+        text: 'Send via SMS',
+        onPress: () => sendInvoiceViaSMS({
+          phone: job.customerPhone!,
+          electricianName: electrician?.business_name ?? 'Electrician',
+          customerName: q.customer_name,
+          totalAmount: amount,
+          jobSummary: q.job_summary,
+          paymentUrl,
+        }),
+      });
+    }
+    buttons.push({ text: 'Done', style: 'cancel' as const });
+
+    const message = paymentUrl
+      ? `\u00A3${amount.toLocaleString()} invoice ready with payment link.\nHow would you like to send it?`
+      : `\u00A3${amount.toLocaleString()} invoice ready. Online payment link unavailable right now — the customer can pay by bank transfer or in person.\nHow would you like to send it?`;
+
+    Alert.alert('Invoice Created', message, buttons);
   };
 
   const handleRemindCustomer = () => {
@@ -230,109 +243,136 @@ export default function JobDetailScreen({
   // Next step prompt based on status
   const getNextStep = (): { label: string; hint: string } | null => {
     switch (job.paymentStatus) {
-      case 'unpaid': return hasOfficialQuote
-        ? { label: 'Ready to invoice', hint: 'Send the invoice to get paid' }
-        : { label: 'Waiting for response', hint: 'Create an official quote to send to the customer' };
-      case 'requested': return { label: 'New request', hint: 'Accept this job to proceed' };
-      case 'accepted': return hasOfficialQuote
-        ? { label: 'Job accepted', hint: 'Send an invoice when the work is done' }
-        : { label: 'Job accepted', hint: 'Create an official quote for the customer' };
+      case 'unpaid':
+      case 'requested':
+      case 'accepted':
+        return hasOfficialQuote
+          ? { label: 'Ready to invoice', hint: 'Send the invoice to get paid' }
+          : { label: 'New job', hint: 'Create an invoice to send to the customer' };
       case 'invoiced': return { label: 'Awaiting payment', hint: 'Invoice sent — follow up if no response' };
       default: return null;
     }
   };
   const nextStep = getNextStep();
 
-  // Pipeline steps — the journey to getting paid
+  // Pipeline steps — the journey to getting paid.
+  // Simplified 3-step flow: the electrician creates the invoice directly from
+  // the estimate (no separate "send quote" step). Invoice = the bill.
   const PIPELINE_STEPS = [
     { key: 'estimate', label: 'Estimate' },
-    { key: 'quoted', label: 'Quoted' },
-    { key: 'accepted', label: 'Accepted' },
     { key: 'invoiced', label: 'Invoiced' },
     { key: 'paid', label: 'Paid' },
   ];
 
   const getPipelineIndex = (): number => {
-    if (['paid', 'released', 'captured'].includes(job.paymentStatus)) return 4;
-    if (job.paymentStatus === 'invoiced') return 3;
-    if (job.paymentStatus === 'accepted') return 2;
-    if (hasOfficialQuote) return 1;
+    if (['paid', 'released', 'captured'].includes(job.paymentStatus)) return 2;
+    if (job.paymentStatus === 'invoiced') return 1;
     return 0;
   };
   const currentStepIndex = getPipelineIndex();
 
-  // Handle adding a note
-  const handleAddNote = useCallback(() => {
-    if (!noteText.trim()) return;
-    const currentNotes = activeQuote.notes || '';
-    const newNotes = currentNotes ? `${currentNotes}. ${noteText.trim()}` : noteText.trim();
-    // Update local state
-    if (job.officialQuote) {
-      setJob({ ...job, officialQuote: { ...job.officialQuote, notes: newNotes } });
-    } else {
-      setJob({ ...job, quote: { ...job.quote, notes: newNotes } });
-    }
+  // Notes are stored as a single string in the Quote.notes field. Each
+  // individual note is separated by the \u241E (ASCII Record Separator)
+  // control character so we can roundtrip an array without a schema change.
+  // Legacy notes (no delimiter) are treated as a single note.
+  const NOTE_DELIM = '\u241E';
+  const notesArray = useMemo<string[]>(() => {
+    const raw = activeQuote.notes || '';
+    if (!raw.trim()) return [];
+    return raw.split(NOTE_DELIM).map((n) => n.trim()).filter((n) => n.length > 0);
+  }, [activeQuote.notes]);
+
+  const notesTarget: 'quote' | 'officialQuote' = job.officialQuote ? 'officialQuote' : 'quote';
+
+  // Commit a new notes array to local state AND persist to Supabase.
+  const commitNotes = useCallback(
+    async (nextNotes: string[]) => {
+      const joined = nextNotes.join(NOTE_DELIM);
+      // Update local state immediately for responsiveness.
+      setJob((prev) => {
+        if (!prev) return prev;
+        if (prev.officialQuote) {
+          return { ...prev, officialQuote: { ...prev.officialQuote, notes: joined } };
+        }
+        return { ...prev, quote: { ...prev.quote, notes: joined } };
+      });
+      // Persist in the background.
+      await updateJobNotes(job.id, joined, notesTarget);
+    },
+    [job.id, notesTarget],
+  );
+
+  // Scroll the notes input into view after the keyboard animation.
+  const scrollToNotesInput = useCallback(() => {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    }, 280);
+  }, []);
+
+  // Add a new note — appends to the array and persists.
+  const handleAddNote = useCallback(async () => {
+    const trimmed = noteText.trim();
+    if (!trimmed) return;
+    const next = [...notesArray, trimmed];
+    await commitNotes(next);
     setNoteText('');
     setShowAddNote(false);
-  }, [noteText, job, activeQuote]);
+  }, [noteText, notesArray, commitNotes]);
 
-  // Send quote via email/SMS
-  const handleSendQuote = () => {
-    const q = job.officialQuote ?? job.quote;
-    const buttons: any[] = [];
+  // Start editing an existing note.
+  const handleStartEditNote = useCallback(
+    (index: number) => {
+      setEditingNoteIndex(index);
+      setEditingNoteText(notesArray[index] ?? '');
+      scrollToNotesInput();
+    },
+    [notesArray, scrollToNotesInput],
+  );
 
-    if (job.customerEmail) {
-      buttons.push({
-        text: 'Send via Email',
-        onPress: async () => {
-          await sendQuoteViaEmail({
-            recipientEmail: job.customerEmail!,
-            electricianName: electrician?.business_name ?? 'Electrician',
-            electricianPhone: electrician?.phone ?? undefined,
-            electricianEmail: user?.email ?? undefined,
-            customerName: q.customer_name,
-            customerAddress: q.customer_address ?? undefined,
-            jobSummary: q.job_summary,
-            lineItems: q.line_items,
-            materials: q.materials,
-            totalAmount: q.total_estimate_high,
-            quoteDate: new Date().toISOString(),
-            jobId: job.id,
-            notes: q.notes ?? undefined,
-          });
+  // Save an edit — replaces the note at editingNoteIndex.
+  const handleSaveEditNote = useCallback(async () => {
+    if (editingNoteIndex === null) return;
+    const trimmed = editingNoteText.trim();
+    if (!trimmed) return;
+    const next = notesArray.map((n, i) => (i === editingNoteIndex ? trimmed : n));
+    await commitNotes(next);
+    setEditingNoteIndex(null);
+    setEditingNoteText('');
+  }, [editingNoteIndex, editingNoteText, notesArray, commitNotes]);
+
+  const handleCancelEditNote = useCallback(() => {
+    setEditingNoteIndex(null);
+    setEditingNoteText('');
+  }, []);
+
+  // Delete a note with confirmation.
+  const handleDeleteNote = useCallback(
+    (index: number) => {
+      Alert.alert('Delete Note', 'Remove this note?', [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            const next = notesArray.filter((_, i) => i !== index);
+            await commitNotes(next);
+            if (editingNoteIndex === index) {
+              setEditingNoteIndex(null);
+              setEditingNoteText('');
+            }
+          },
         },
-      });
-    }
+      ]);
+    },
+    [notesArray, commitNotes, editingNoteIndex],
+  );
 
-    if (job.customerPhone) {
-      buttons.push({
-        text: 'Send via SMS',
-        onPress: () => {
-          sendQuoteViaSMS({
-            phone: job.customerPhone!,
-            electricianName: electrician?.business_name ?? 'Electrician',
-            customerName: q.customer_name,
-            totalAmount: q.total_estimate_high,
-            jobSummary: q.job_summary,
-          });
-        },
-      });
-    }
-
-    if (!job.customerEmail && !job.customerPhone) {
-      Alert.alert('No Contact Info', 'No email or phone number available for this customer.');
-      return;
-    }
-
-    buttons.push({ text: 'Cancel', style: 'cancel' as const });
-    Alert.alert('Send Quote', `Send this \u00A3${q.total_estimate_high.toLocaleString()} quote to ${q.customer_name}?`, buttons);
-  };
-
-  // Button logic — show Create Official Quote for any estimate-only job
-  const showAcceptButton = job.paymentStatus === 'requested';
-  const showCreateOfficialButton = !hasOfficialQuote && !['paid', 'released', 'refunded'].includes(job.paymentStatus);
-  const showSendQuoteButton = hasOfficialQuote && job.paymentStatus === 'unpaid';
-  const showInvoiceButton = hasOfficialQuote && job.invoiceStatus === 'none' && job.paymentStatus !== 'unpaid';
+  // Button logic — simplified. The electrician creates an invoice directly;
+  // there's no separate "send quote" or "accept job" step any more. Once the
+  // invoice is saved + sent via OfficialQuoteScreen, the job moves to
+  // 'invoiced' and the Remind Customer button takes over.
+  const showCreateInvoiceButton = !hasOfficialQuote && !['paid', 'released', 'refunded'].includes(job.paymentStatus);
+  const showSendInvoiceButton = hasOfficialQuote && job.invoiceStatus === 'none' && !['paid', 'released', 'captured', 'refunded'].includes(job.paymentStatus);
   const showRemindButton = job.paymentStatus === 'invoiced';
 
   const renderQuoteSection = (quote: Quote, label: string, isOfficial: boolean, sectionKey: string) => {
@@ -346,14 +386,8 @@ export default function JobDetailScreen({
           activeOpacity={0.6}
         >
           <View style={styles.sectionTitleRow}>
-            <Ionicons name={isOfficial ? 'shield-checkmark-outline' : 'calculator-outline'} size={16} color={colors.accent} />
+            <Ionicons name={isOfficial ? 'receipt-outline' : 'calculator-outline'} size={16} color={colors.accent} />
             <Text style={styles.sectionTitle}>{label}</Text>
-            {isOfficial && (
-              <View style={styles.officialBadge}>
-                <Ionicons name="checkmark-circle" size={12} color={colors.status.success} />
-                <Text style={styles.officialBadgeText}>Official</Text>
-              </View>
-            )}
           </View>
           <Ionicons
             name={expanded ? 'chevron-up' : 'chevron-down'}
@@ -446,9 +480,7 @@ export default function JobDetailScreen({
               activeOpacity={0.6}
               onPress={() => {
                 const options = [
-                  { text: 'Share Quote', onPress: () => Share.share({ message: `Quote for ${job.quote.customer_name}: \u00A3${activeQuote.total_estimate_low.toLocaleString()} – \u00A3${activeQuote.total_estimate_high.toLocaleString()}` }) },
-                  ...(showInvoiceButton ? [{ text: 'Send Invoice', onPress: () => { const amt = job.officialQuote?.total_estimate_high ?? job.quote.total_estimate_high; setInvoiceAmount(amt ? amt.toString() : ''); setInvoiceModalVisible(true); } }] : []),
-                  ...(job.invoiceAmount != null ? [{ text: 'Download Invoice PDF', onPress: () => { const q = job.officialQuote ?? job.quote; generateInvoicePdf({ electricianName: electrician?.business_name ?? 'Electrician', customerName: q.customer_name, jobSummary: q.job_summary, lineItems: q.line_items, totalAmount: job.invoiceAmount ?? q.total_estimate_high, invoiceDate: job.invoiceSentAt ? new Date(job.invoiceSentAt).toISOString() : new Date().toISOString(), jobId: job.id }); } }] : []),
+                  ...(job.invoiceAmount != null ? [{ text: 'Download Invoice PDF', onPress: () => { const q = job.officialQuote ?? job.quote; generateInvoicePdf({ electricianName: electrician?.business_name ?? 'Electrician', electricianPhone: electrician?.phone ?? undefined, electricianEmail: user?.email ?? undefined, customerName: q.customer_name, customerAddress: q.customer_address ?? undefined, jobSummary: q.job_summary, lineItems: q.line_items, materials: q.materials, totalAmount: job.invoiceAmount ?? q.total_estimate_high, invoiceDate: job.invoiceSentAt ? new Date(job.invoiceSentAt).toISOString() : new Date().toISOString(), jobId: job.id, notes: q.notes ?? undefined }); } }] : []),
                   { text: 'Delete Job', style: 'destructive' as const, onPress: () => Alert.alert('Delete Job', 'Are you sure?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteJob(job.id, user?.id).then(() => navigation.goBack()); } }]) },
                   { text: 'Cancel', style: 'cancel' as const },
                 ];
@@ -462,9 +494,12 @@ export default function JobDetailScreen({
       />
 
       <ScrollView
+        ref={scrollViewRef}
         style={styles.scrollFlex}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       >
         {/* Pipeline tracker */}
         <View style={styles.pipelineCard}>
@@ -585,11 +620,11 @@ export default function JobDetailScreen({
 
         {/* Collapsible sections in a grouped card */}
         <View style={styles.detailsCard}>
-          {/* Official Quote */}
-          {hasOfficialQuote && renderQuoteSection(job.officialQuote!, 'Official Quote', true, 'officialQuote')}
+          {/* Invoice line items */}
+          {hasOfficialQuote && renderQuoteSection(job.officialQuote!, 'Invoice', true, 'officialQuote')}
 
-          {/* Original Estimate / Quote Breakdown */}
-          {renderQuoteSection(job.quote, hasOfficialQuote ? 'Original Estimate' : 'Quote Breakdown', false, 'quoteBreakdown')}
+          {/* Original AI estimate */}
+          {renderQuoteSection(job.quote, hasOfficialQuote ? 'Original Estimate' : 'Estimate Breakdown', false, 'quoteBreakdown')}
 
           {/* Invoice */}
           <View style={styles.detailsSection}>
@@ -668,22 +703,83 @@ export default function JobDetailScreen({
             )}
           </View>
 
-          {/* Notes */}
+          {/* Notes — multi-note list, each entry is its own editable card */}
           <View style={styles.detailsSection}>
             <TouchableOpacity style={styles.collapsibleHeader} onPress={() => toggleSection('notes')} activeOpacity={0.7}>
               <View style={styles.sectionTitleRow}>
                 <Ionicons name="document-text-outline" size={16} color={colors.accent} />
                 <Text style={styles.sectionTitle}>Notes</Text>
+                {notesArray.length > 0 && (
+                  <View style={styles.notesCountBadge}>
+                    <Text style={styles.notesCountText}>{notesArray.length}</Text>
+                  </View>
+                )}
               </View>
               <Ionicons name={openSection === 'notes' ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text.tertiary} />
             </TouchableOpacity>
             {openSection === 'notes' && (
               <View style={styles.sectionBody}>
-                {activeQuote.notes ? (
-                  <Text style={styles.notesText}>{activeQuote.notes}</Text>
-                ) : !showAddNote ? (
+                {notesArray.length === 0 && !showAddNote && (
                   <Text style={styles.emptyDetail}>No notes yet.</Text>
-                ) : null}
+                )}
+
+                {/* Each existing note as its own card */}
+                {notesArray.map((note, i) => (
+                  <View key={i} style={styles.noteCard}>
+                    {editingNoteIndex === i ? (
+                      <View style={styles.addNoteContainer}>
+                        <TextInput
+                          style={styles.addNoteInput}
+                          value={editingNoteText}
+                          onChangeText={setEditingNoteText}
+                          multiline
+                          autoFocus
+                          onFocus={scrollToNotesInput}
+                          placeholderTextColor={colors.text.tertiary}
+                        />
+                        <View style={styles.addNoteActions}>
+                          <TouchableOpacity onPress={handleCancelEditNote} activeOpacity={0.6}>
+                            <Text style={styles.addNoteCancelText}>Cancel</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={[styles.addNoteSaveBtn, !editingNoteText.trim() && { opacity: 0.4 }]}
+                            onPress={handleSaveEditNote}
+                            activeOpacity={0.6}
+                            disabled={!editingNoteText.trim()}
+                          >
+                            <Text style={styles.addNoteSaveText}>Save</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ) : (
+                      <>
+                        <Text style={styles.noteCardText}>{note}</Text>
+                        <View style={styles.noteCardActions}>
+                          <TouchableOpacity
+                            onPress={() => handleStartEditNote(i)}
+                            activeOpacity={0.6}
+                            style={styles.noteCardActionBtn}
+                            hitSlop={8}
+                          >
+                            <Ionicons name="pencil" size={14} color={colors.text.tertiary} />
+                            <Text style={styles.noteCardActionText}>Edit</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={() => handleDeleteNote(i)}
+                            activeOpacity={0.6}
+                            style={styles.noteCardActionBtn}
+                            hitSlop={8}
+                          >
+                            <Ionicons name="trash-outline" size={14} color={colors.status.error} />
+                            <Text style={[styles.noteCardActionText, { color: colors.status.error }]}>Delete</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </>
+                    )}
+                  </View>
+                ))}
+
+                {/* New note input or Add button */}
                 {showAddNote ? (
                   <View style={styles.addNoteContainer}>
                     <TextInput
@@ -694,6 +790,7 @@ export default function JobDetailScreen({
                       onChangeText={setNoteText}
                       multiline
                       autoFocus
+                      onFocus={scrollToNotesInput}
                     />
                     <View style={styles.addNoteActions}>
                       <TouchableOpacity onPress={() => { setShowAddNote(false); setNoteText(''); }} activeOpacity={0.6}>
@@ -709,16 +806,16 @@ export default function JobDetailScreen({
                       </TouchableOpacity>
                     </View>
                   </View>
-                ) : (
+                ) : editingNoteIndex === null ? (
                   <TouchableOpacity
                     style={styles.addNoteBtn}
-                    onPress={() => setShowAddNote(true)}
+                    onPress={() => { setShowAddNote(true); scrollToNotesInput(); }}
                     activeOpacity={0.6}
                   >
                     <Ionicons name="add" size={16} color={colors.accent} />
                     <Text style={styles.addNoteBtnText}>Add note</Text>
                   </TouchableOpacity>
-                )}
+                ) : null}
               </View>
             )}
           </View>
@@ -729,22 +826,12 @@ export default function JobDetailScreen({
       </ScrollView>
 
       {/* Floating action button */}
-      {showCreateOfficialButton && (
+      {showCreateInvoiceButton && (
         <View style={styles.floatingCard}>
-          <Button title="Create Official Quote" size="lg" onPress={handleCreateOfficialQuote} fullWidth />
+          <Button title="Create Invoice" size="lg" onPress={handleCreateInvoice} fullWidth />
         </View>
       )}
-      {showSendQuoteButton && (
-        <View style={styles.floatingCard}>
-          <Button title="Send Quote to Customer" size="lg" onPress={handleSendQuote} fullWidth />
-        </View>
-      )}
-      {showAcceptButton && (
-        <View style={styles.floatingCard}>
-          <Button title="Accept Job" size="lg" onPress={handleAcceptJob} fullWidth />
-        </View>
-      )}
-      {showInvoiceButton && (
+      {showSendInvoiceButton && (
         <View style={styles.floatingCard}>
           <Button
             title="Send Invoice"
@@ -1734,6 +1821,46 @@ const styles = StyleSheet.create({
   addNoteSaveText: {
     ...typography.captionBold,
     color: colors.white,
+  },
+
+  // Multi-note cards
+  noteCard: {
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    marginTop: spacing.sm,
+  },
+  noteCardText: {
+    ...typography.bodySm,
+    color: colors.text.primary,
+    lineHeight: 20,
+  },
+  noteCardActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: spacing.md,
+    marginTop: spacing.sm,
+  },
+  noteCardActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  noteCardActionText: {
+    ...typography.captionBold,
+    color: colors.text.tertiary,
+  },
+  notesCountBadge: {
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    marginLeft: spacing.xs,
+  },
+  notesCountText: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    fontSize: 11,
   },
 
   // Floating hint

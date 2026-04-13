@@ -17,12 +17,36 @@ export function trackOfficialQuoteCreated(posthog: any): void {
   posthog?.capture('official_quote_created');
 }
 
-export function trackInvoiceSent(posthog: any, amount: number): void {
-  posthog?.capture('invoice_sent', { amount });
+export function trackInvoiceSent(
+  posthog: any,
+  props: {
+    amount: number;
+    with_payment_link: boolean;
+    method?: 'email' | 'sms';
+    stripe_attempts?: number;
+  },
+): void {
+  posthog?.capture('invoice_sent', props);
 }
 
 export function trackInvoicePaid(posthog: any, amount: number): void {
   posthog?.capture('invoice_paid', { amount });
+}
+
+/**
+ * Fires when the Stripe Checkout session creation fails and the caller falls
+ * back to sending the invoice without an online payment link. Crucial for
+ * monitoring: if this event fires often, we're losing commission revenue.
+ */
+export function trackStripeCheckoutFailed(
+  posthog: any,
+  props: {
+    attempts: number;
+    error: string;
+    amount: number;
+  },
+): void {
+  posthog?.capture('stripe_checkout_failed', props);
 }
 
 export function trackSubscriptionUpgraded(posthog: any, tier: string, period: string): void {

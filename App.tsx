@@ -92,7 +92,7 @@ SplashScreen.preventAutoHideAsync();
 // Tracks screen views in PostHog using navigationRef — avoids useNavigationState issues
 function PostHogScreenTracker({ navigationRef }: { navigationRef: any }) {
   const posthog = usePostHog();
-  const currentRouteName = useRef<string | undefined>();
+  const currentRouteName = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (!navigationRef?.current || !posthog) return;
@@ -260,7 +260,7 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
     if (!posthog) return;
     if (session?.user) {
       posthog.identify(session.user.id, {
-        email: session.user.email,
+        email: session.user.email ?? '',
         role: userRole || 'unknown',
       });
     } else {

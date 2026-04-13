@@ -20,9 +20,12 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { Job } from '../types/job';
 import { Quote, LineItem, Material, PartsAllocation } from '../types/quote';
-import { saveOfficialQuote } from '../lib/storage';
+import { saveOfficialQuote, sendJobInvoice } from '../lib/storage';
 import { generateSupplierLinks } from '../lib/suppliers';
-import { sendQuoteViaEmail, sendQuoteViaSMS, previewQuotePdf } from '../lib/invoice-pdf';
+import { sendInvoiceViaEmail, sendInvoiceViaSMS, previewInvoicePdf } from '../lib/invoice-pdf';
+import { sendInvoice } from '../lib/stripe';
+import { usePostHog } from 'posthog-react-native';
+import { trackOfficialQuoteCreated, trackInvoiceSent, trackStripeCheckoutFailed } from '../lib/analytics';
 import { useAuth } from '../contexts/AuthContext';
 import { incrementQuoteCount, getSubscriptionStatus, SubscriptionStatus } from '../lib/subscription';
 import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
@@ -44,6 +47,7 @@ export default function OfficialQuoteScreen({
 }) {
   const job: Job = route.params?.job;
   const { user, aiTraining, electrician } = useAuth();
+  const posthog = usePostHog();
   const preferredSupplier = aiTraining?.preferred_supplier ?? undefined;
   const [showPaywall, setShowPaywall] = useState(false);
   const [subStatus, setSubStatus] = useState<SubscriptionStatus | null>(null);
@@ -100,11 +104,11 @@ export default function OfficialQuoteScreen({
 
   const handlePreview = async () => {
     if (lineItems.length === 0) {
-      Alert.alert('No Line Items', 'Add at least one task to preview the quote.');
+      Alert.alert('No Line Items', 'Add at least one task to preview the invoice.');
       return;
     }
     setPreviewing(true);
-    await previewQuotePdf({
+    await previewInvoicePdf({
       electricianName: electrician?.business_name ?? 'Electrician',
       electricianPhone: electrician?.phone ?? undefined,
       electricianEmail: user?.email ?? undefined,
@@ -118,7 +122,7 @@ export default function OfficialQuoteScreen({
       totalAmount: total + materials
         .filter((m) => partsAllocation[m.id] !== 'electrician')
         .reduce((sum, m) => sum + m.estimated_cost * m.quantity, 0),
-      quoteDate: new Date().toISOString(),
+      invoiceDate: new Date().toISOString(),
       jobId: job?.id ?? 'preview',
       notes: notes || undefined,
     });
@@ -218,7 +222,7 @@ export default function OfficialQuoteScreen({
     if (!job || !user?.id) return;
 
     if (lineItems.length === 0) {
-      Alert.alert('No Line Items', 'Add at least one task/line item to the quote.');
+      Alert.alert('No Line Items', 'Add at least one task/line item to the invoice.');
       return;
     }
 
@@ -264,65 +268,116 @@ export default function OfficialQuoteScreen({
     });
 
     const ok = await saveOfficialQuote(job.id, officialQuote, allocationByName);
+
+    if (!ok) {
+      setSaving(false);
+      Alert.alert('Error', 'Failed to save the invoice. Please try again.');
+      return;
+    }
+
+    trackOfficialQuoteCreated(posthog);
+
+    // Try to create a Stripe Checkout session so the customer gets an online
+    // pay button. If this fails (edge function down, offline, etc.) we still
+    // proceed — customer can pay by bank transfer / card in person. The
+    // sendInvoice helper retries up to 3 times with backoff before giving up.
+    let paymentUrl: string | undefined;
+    let stripeAttempts = 0;
+    try {
+      const result = await sendInvoice(
+        job.id,
+        user.id,
+        grandTotal,
+        customerName,
+        job.customerEmail,
+        job.customerPhone,
+        jobSummary,
+      );
+      paymentUrl = result.paymentUrl;
+      stripeAttempts = result.attempts;
+    } catch (err: any) {
+      console.error('[InvoiceBuilder] Stripe Checkout failed after retries:', err?.message || err);
+      trackStripeCheckoutFailed(posthog, {
+        attempts: 3,
+        error: err?.message || 'unknown',
+        amount: grandTotal,
+      });
+    }
+
+    // Mark the job as invoiced in the database (sendJobInvoice updates
+    // payment_status, invoice_amount, invoice_sent_at, invoice_status).
+    await sendJobInvoice(job.id, grandTotal);
+
     setSaving(false);
 
-    if (ok) {
-      const sendParams = {
-        recipientEmail: job.customerEmail ?? '',
-        electricianName: electrician?.business_name ?? 'Electrician',
-        electricianPhone: electrician?.phone ?? undefined,
-        electricianEmail: user?.email ?? undefined,
-        customerName,
-        customerAddress: job.quote?.customer_address ?? undefined,
-        jobSummary,
-        lineItems: lineItems.map(({ id, ...rest }) => rest),
-        materials: materials
-          .filter((m) => partsAllocation[m.id] !== 'electrician')
-          .map(({ id, ...rest }) => rest),
-        totalAmount: grandTotal,
-        quoteDate: new Date().toISOString(),
-        jobId: job.id,
-        notes: notes || undefined,
-      };
+    const customerMaterials = materials
+      .filter((m) => partsAllocation[m.id] !== 'electrician')
+      .map(({ id, ...rest }) => rest);
 
-      const buttons: any[] = [];
+    const buttons: any[] = [];
 
-      if (job.customerEmail) {
-        buttons.push({
-          text: 'Send via Email',
-          onPress: async () => {
-            await sendQuoteViaEmail(sendParams);
-            navigation.goBack();
-          },
-        });
-      }
-
-      if (job.customerPhone) {
-        buttons.push({
-          text: 'Send via SMS',
-          onPress: () => {
-            sendQuoteViaSMS({
-              phone: job.customerPhone!,
-              electricianName: electrician?.business_name ?? 'Electrician',
-              customerName,
-              totalAmount: grandTotal,
-              jobSummary,
-            });
-            navigation.goBack();
-          },
-        });
-      }
-
-      buttons.push({ text: 'Later', style: 'cancel' as const, onPress: () => navigation.goBack() });
-
-      Alert.alert(
-        'Quote Saved',
-        `Send this \u00A3${grandTotal.toLocaleString()} quote to ${customerName}?`,
-        buttons,
-      );
-    } else {
-      Alert.alert('Error', 'Failed to save the official quote. Please try again.');
+    if (job.customerEmail) {
+      buttons.push({
+        text: 'Send via Email',
+        onPress: async () => {
+          await sendInvoiceViaEmail({
+            recipientEmail: job.customerEmail!,
+            electricianName: electrician?.business_name ?? 'Electrician',
+            electricianPhone: electrician?.phone ?? undefined,
+            electricianEmail: user?.email ?? undefined,
+            customerName,
+            customerAddress: job.quote?.customer_address ?? undefined,
+            jobSummary,
+            lineItems: lineItems.map(({ id, ...rest }) => rest),
+            materials: customerMaterials,
+            totalAmount: grandTotal,
+            jobId: job.id,
+            notes: notes || undefined,
+            paymentUrl,
+          });
+          trackInvoiceSent(posthog, {
+            amount: grandTotal,
+            with_payment_link: !!paymentUrl,
+            method: 'email',
+            stripe_attempts: stripeAttempts,
+          });
+          navigation.goBack();
+        },
+      });
     }
+
+    if (job.customerPhone) {
+      buttons.push({
+        text: 'Send via SMS',
+        onPress: () => {
+          sendInvoiceViaSMS({
+            phone: job.customerPhone!,
+            electricianName: electrician?.business_name ?? 'Electrician',
+            customerName,
+            totalAmount: grandTotal,
+            jobSummary,
+            paymentUrl,
+          });
+          trackInvoiceSent(posthog, {
+            amount: grandTotal,
+            with_payment_link: !!paymentUrl,
+            method: 'sms',
+            stripe_attempts: stripeAttempts,
+          });
+          navigation.goBack();
+        },
+      });
+    }
+
+    buttons.push({ text: 'Later', style: 'cancel' as const, onPress: () => navigation.goBack() });
+
+    // Clear, distinct UX depending on whether the Stripe link is available.
+    const alertTitle = paymentUrl ? 'Invoice Ready' : 'Invoice Ready — No Online Pay Link';
+    const message = paymentUrl
+      ? `\u00A3${grandTotal.toLocaleString()} invoice ready with a secure payment link.\nHow would you like to send it to ${customerName}?`
+      : `\u26A0 Heads up — we couldn't create an online payment link for this invoice right now.\n\nThe invoice will still send, but ${customerName} will need to pay you directly (bank transfer, card reader, cash, etc.) — and no platform commission will be collected on this one.\n\nHow would you like to send it?`;
+
+    Alert.alert(alertTitle, message, buttons);
   };
 
   // Paywall overlay
@@ -346,7 +401,7 @@ export default function OfficialQuoteScreen({
   if (!job) {
     return (
       <ScreenContainer scroll={false} edges={['top']}>
-        <ScreenHeader title="Official Quote" onBack={() => navigation.goBack()} />
+        <ScreenHeader title="Invoice" onBack={() => navigation.goBack()} />
         <View style={styles.centered}>
           <Text style={styles.errorText}>Job not found.</Text>
           <Button title="Go Back" onPress={() => navigation.goBack()} />
@@ -358,7 +413,7 @@ export default function OfficialQuoteScreen({
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
       <ScreenHeader
-        title="Official Quote"
+        title="Invoice"
         onBack={() => {
           if (voiceMode) { voice.cancel(); setVoiceMode(false); }
           else navigation.goBack();
@@ -391,8 +446,8 @@ export default function OfficialQuoteScreen({
               {voice.isRecording
                 ? 'Describe the job, tasks, costs, and materials'
                 : voice.isProcessing
-                  ? 'AI is parsing your quote'
-                  : 'Press the mic button below to dictate your official quote'}
+                  ? 'AI is parsing your invoice'
+                  : 'Press the mic button below to dictate your invoice'}
             </Text>
 
             {voice.isRecording && (

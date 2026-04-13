@@ -296,6 +296,52 @@ export async function updatePartsAllocation(
 }
 
 /**
+ * Persist the notes string on a job's quote (official or original).
+ * The notes field is part of the Quote JSONB, so we read-modify-write the
+ * whole column. Notes are stored as a string — the caller is responsible for
+ * serialising multiple notes into one string (e.g. joined with the \u241E
+ * record-separator delimiter).
+ */
+export async function updateJobNotes(
+  jobId: string,
+  notes: string,
+  target: 'quote' | 'officialQuote',
+): Promise<boolean> {
+  const column = target === 'officialQuote' ? 'official_quote' : 'quote';
+
+  // Read current quote JSONB, modify notes, write back.
+  const { data, error: readErr } = await supabase
+    .from('jobs')
+    .select(column)
+    .eq('id', jobId)
+    .single();
+
+  if (readErr || !data) {
+    console.error('[updateJobNotes] Failed to read job:', readErr?.message);
+    return false;
+  }
+
+  const existingQuote = (data as Record<string, any>)[column];
+  if (!existingQuote) {
+    console.error(`[updateJobNotes] Job has no ${column} to update`);
+    return false;
+  }
+
+  const updatedQuote = { ...existingQuote, notes };
+
+  const { error: writeErr } = await supabase
+    .from('jobs')
+    .update({ [column]: updatedQuote })
+    .eq('id', jobId);
+
+  if (writeErr) {
+    console.error('[updateJobNotes] Failed to write notes:', writeErr.message);
+    return false;
+  }
+  return true;
+}
+
+/**
  * Mark an invoice as paid.
  */
 export async function markInvoicePaid(jobId: string): Promise<boolean> {
