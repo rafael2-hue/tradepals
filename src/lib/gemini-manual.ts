@@ -56,28 +56,83 @@ Based on ALL information provided (customer details, description, and any photos
     });
   }
 
+  // Retry helper: Gemini occasionally returns 503 UNAVAILABLE under load.
+  // We retry up to 3 times with exponential backoff before giving up. Only
+  // transient errors (5xx / UNAVAILABLE) are retried — permanent errors
+  // (bad request, quota exceeded) fail fast.
+  const maxAttempts = 3;
+  const backoffs = [0, 800, 2400];
+  let lastError: any = null;
   let responseData: any;
 
-  try {
-    // Try server-side proxy first (API key stays on server)
-    responseData = await callGeminiProxy({
-      model: STANDARD_MODEL,
-      contents: [{ role: 'user', parts }],
-      tools: [{ functionDeclarations: [generateQuoteDeclaration] }],
-    });
-  } catch {
-    // Fallback: direct call (local dev or proxy not deployed)
-    const apiKey = await getGeminiApiKey();
-    if (!apiKey) throw new Error('No Gemini API key available');
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: STANDARD_MODEL,
-      contents: [{ role: 'user', parts }],
-      config: {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (backoffs[attempt - 1] > 0) {
+      await new Promise((r) => setTimeout(r, backoffs[attempt - 1]));
+    }
+
+    try {
+      // Try server-side proxy first (API key stays on server)
+      responseData = await callGeminiProxy({
+        model: STANDARD_MODEL,
+        contents: [{ role: 'user', parts }],
         tools: [{ functionDeclarations: [generateQuoteDeclaration] }],
-      },
-    });
-    responseData = { candidates: response.candidates };
+      });
+      lastError = null;
+      break; // success
+    } catch (proxyErr: any) {
+      // Proxy failed — try direct SDK call as a fallback
+      try {
+        const apiKey = await getGeminiApiKey();
+        if (!apiKey) throw new Error('No Gemini API key available');
+        const ai = new GoogleGenAI({ apiKey });
+        const response = await ai.models.generateContent({
+          model: STANDARD_MODEL,
+          contents: [{ role: 'user', parts }],
+          config: {
+            tools: [{ functionDeclarations: [generateQuoteDeclaration] }],
+          },
+        });
+        responseData = { candidates: response.candidates };
+        lastError = null;
+        break; // success
+      } catch (directErr: any) {
+        lastError = directErr;
+        const msg = String(directErr?.message || '');
+        const isRetryable =
+          msg.includes('UNAVAILABLE') ||
+          msg.includes('503') ||
+          msg.includes('timed out') ||
+          msg.includes('overloaded') ||
+          msg.includes('high demand');
+        if (!isRetryable) {
+          // Permanent failure — don't waste retries
+          break;
+        }
+        console.warn(`[generateManualQuote] Attempt ${attempt}/${maxAttempts} failed (retryable):`, msg);
+      }
+    }
+  }
+
+  // Translate whatever Gemini returned into a human-friendly error
+  if (lastError) {
+    const msg = String(lastError?.message || '');
+    if (msg.includes('UNAVAILABLE') || msg.includes('503') || msg.includes('high demand') || msg.includes('overloaded')) {
+      throw new Error(
+        'The AI service is temporarily busy. Please try again in a moment.',
+      );
+    }
+    if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429') || msg.includes('quota')) {
+      throw new Error(
+        'The AI quota has been reached for today. Please try again later or contact support.',
+      );
+    }
+    if (msg.includes('API key') || msg.includes('PERMISSION_DENIED') || msg.includes('401') || msg.includes('403')) {
+      throw new Error(
+        'AI service is unreachable. Please contact support.',
+      );
+    }
+    // Fall through: generic friendly error
+    throw new Error('Unable to generate a quote right now. Please try again.');
   }
 
   // Extract function call from response
