@@ -8,9 +8,7 @@ import {
   Share,
   Linking,
   ScrollView,
-  Modal,
   TextInput,
-  KeyboardAvoidingView,
   Platform,
   Image,
 } from 'react-native';
@@ -89,10 +87,7 @@ export default function JobDetailScreen({
   const [job, setJob] = useState<Job | null>(passedJob ?? null);
   const [openSection, setOpenSection] = useState<string | null>(null);
   const toggleSection = (key: string) => setOpenSection(openSection === key ? null : key);
-  const [invoiceModalVisible, setInvoiceModalVisible] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
-  const [invoiceAmount, setInvoiceAmount] = useState('');
-  const [invoiceSending, setInvoiceSending] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [showAddNote, setShowAddNote] = useState(false);
   // Index of the note currently being edited (null = not editing).
@@ -160,92 +155,101 @@ export default function JobDetailScreen({
     navigation.navigate('OfficialQuote', { job });
   };
 
+  /**
+   * Send a previously-drafted invoice. Used when the electrician picked
+   * "Later" in the invoice builder's Save & Send alert — the officialQuote
+   * exists on the job but no Stripe session / email has been dispatched yet.
+   *
+   * This is a thin wrapper: no amount modal, no editing. It uses the totals
+   * from the existing officialQuote, creates a Stripe Checkout session (with
+   * retries), marks the job as invoiced, and opens the native email/SMS
+   * composer. Graceful fallback if Stripe fails.
+   */
   const handleSendInvoice = async () => {
     if (!requireFeature('invoicing')) return;
-    if (!invoiceAmount || !user?.id) return;
-    const amount = parseFloat(invoiceAmount);
-    if (isNaN(amount) || amount <= 0) {
-      Alert.alert('Invalid Amount', 'Please enter a valid invoice amount.');
+    if (!user?.id || !job.officialQuote) return;
+
+    const q = job.officialQuote;
+    const amount = q.total_estimate_high;
+
+    if (!job.customerEmail && !job.customerPhone) {
+      Alert.alert('No Contact Info', 'No email or phone number available for this customer.');
       return;
     }
-    setInvoiceSending(true);
 
-    const q = job.officialQuote ?? job.quote;
+    const dispatchInvoice = async (method: 'email' | 'sms') => {
+      // Stripe Checkout session with retries (handled inside sendInvoice)
+      let paymentUrl: string | undefined;
+      try {
+        const result = await sendInvoice(
+          job.id,
+          user.id,
+          amount,
+          q.customer_name,
+          job.customerEmail,
+          job.customerPhone,
+          q.job_summary,
+        );
+        paymentUrl = result.paymentUrl;
+      } catch (err: any) {
+        console.error('[SendInvoice] Stripe Checkout creation failed:', err?.message || err);
+      }
 
-    // Try to create a Stripe Checkout session for the "Pay online" button.
-    // If this fails, we still proceed with the invoice — the customer can
-    // pay by bank transfer, card reader, or cash in person. We don't block
-    // the electrician on Stripe availability.
-    let paymentUrl: string | undefined;
-    try {
-      const result = await sendInvoice(
-        job.id,
-        user.id,
-        amount,
-        q.customer_name,
-        job.customerEmail,
-        job.customerPhone,
-        q.job_summary,
+      // Mark as invoiced in local state + DB
+      setJob((prev) =>
+        prev
+          ? {
+              ...prev,
+              paymentStatus: 'invoiced',
+              invoiceAmount: amount,
+              invoiceStatus: 'sent',
+              invoiceSentAt: Date.now(),
+            }
+          : prev,
       );
-      paymentUrl = result.paymentUrl;
-    } catch (err: any) {
-      console.error('[SendInvoice] Stripe Checkout creation failed:', err?.message || err);
-      // Paymenturl stays undefined — invoice still goes out without a pay button.
-    }
 
-    setJob((prev) =>
-      prev
-        ? {
-            ...prev,
-            paymentStatus: 'invoiced',
-            invoiceAmount: amount,
-            invoiceStatus: 'sent',
-            invoiceSentAt: Date.now(),
-          }
-        : prev,
-    );
-    setInvoiceModalVisible(false);
-    setInvoiceSending(false);
-
-    // Offer to send via email/SMS. Payment link is optional — sendInvoiceVia*
-    // functions handle an undefined paymentUrl gracefully.
-    const buttons: any[] = [];
-    if (job.customerEmail) {
-      buttons.push({
-        text: 'Send via Email',
-        onPress: () => sendInvoiceViaEmail({
+      if (method === 'email') {
+        await sendInvoiceViaEmail({
           recipientEmail: job.customerEmail!,
           electricianName: electrician?.business_name ?? 'Electrician',
           electricianPhone: electrician?.phone ?? undefined,
+          electricianEmail: user?.email ?? undefined,
           customerName: q.customer_name,
+          customerAddress: q.customer_address ?? undefined,
           jobSummary: q.job_summary,
           lineItems: q.line_items,
+          materials: q.materials,
           totalAmount: amount,
           jobId: job.id,
+          notes: q.notes ?? undefined,
           paymentUrl,
-        }),
-      });
-    }
-    if (job.customerPhone) {
-      buttons.push({
-        text: 'Send via SMS',
-        onPress: () => sendInvoiceViaSMS({
+        });
+      } else {
+        sendInvoiceViaSMS({
           phone: job.customerPhone!,
           electricianName: electrician?.business_name ?? 'Electrician',
           customerName: q.customer_name,
           totalAmount: amount,
           jobSummary: q.job_summary,
           paymentUrl,
-        }),
-      });
+        });
+      }
+    };
+
+    const buttons: any[] = [];
+    if (job.customerEmail) {
+      buttons.push({ text: 'Send via Email', onPress: () => dispatchInvoice('email') });
     }
-    buttons.push({ text: 'Done', style: 'cancel' as const });
+    if (job.customerPhone) {
+      buttons.push({ text: 'Send via SMS', onPress: () => dispatchInvoice('sms') });
+    }
+    buttons.push({ text: 'Cancel', style: 'cancel' as const });
 
-    const message = paymentUrl
-      ? `\u00A3${amount.toLocaleString()} invoice ready with payment link.\nHow would you like to send it?`
-      : `\u00A3${amount.toLocaleString()} invoice ready. Online payment link unavailable right now — the customer can pay by bank transfer or in person.\nHow would you like to send it?`;
-
-    Alert.alert('Invoice Created', message, buttons);
+    Alert.alert(
+      'Send Invoice',
+      `Send this \u00A3${amount.toLocaleString()} invoice to ${q.customer_name}?`,
+      buttons,
+    );
   };
 
   const handleRemindCustomer = () => {
@@ -868,16 +872,7 @@ export default function JobDetailScreen({
       )}
       {showSendInvoiceButton && (
         <View style={styles.floatingCard}>
-          <Button
-            title="Send Invoice"
-            size="lg"
-            fullWidth
-            onPress={() => {
-              const defaultAmount = job.officialQuote?.total_estimate_high ?? job.quote.total_estimate_high;
-              setInvoiceAmount(defaultAmount ? defaultAmount.toString() : '');
-              setInvoiceModalVisible(true);
-            }}
-          />
+          <Button title="Send Invoice" size="lg" fullWidth onPress={handleSendInvoice} />
         </View>
       )}
       {showRemindButton && (
@@ -885,82 +880,6 @@ export default function JobDetailScreen({
           <Button title="Remind Customer" size="lg" onPress={handleRemindCustomer} fullWidth />
         </View>
       )}
-
-      {/* Invoice Modal */}
-      <Modal
-        visible={invoiceModalVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setInvoiceModalVisible(false)}
-      >
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View style={styles.modalContent}>
-            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
-              <Text style={styles.modalTitle}>Send Invoice</Text>
-              <Text style={styles.modalHint}>
-                Customer will receive this invoice + payment link via email & SMS.
-              </Text>
-
-              {/* Invoice Preview */}
-              <View style={styles.invoicePreview}>
-                <View style={styles.invoicePreviewHeader}>
-                  <Text style={styles.invoicePreviewTo}>To: {job.quote.customer_name}</Text>
-                  <Text style={styles.invoicePreviewJob} numberOfLines={2}>
-                    {activeQuote.job_summary}
-                  </Text>
-                </View>
-
-                {activeQuote.line_items.map((item, i) => (
-                  <View key={i} style={styles.invoicePreviewRow}>
-                    <Text style={styles.invoicePreviewDesc} numberOfLines={1}>{item.description}</Text>
-                    <Text style={styles.invoicePreviewCost}>{'\u00A3'}{item.estimated_cost.toLocaleString()}</Text>
-                  </View>
-                ))}
-
-                <View style={styles.invoicePreviewDivider} />
-                <View style={styles.invoicePreviewRow}>
-                  <Text style={styles.invoicePreviewTotalLabel}>Total</Text>
-                  <View style={styles.modalInputRow}>
-                    <Text style={styles.modalCurrency}>{'\u00A3'}</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={invoiceAmount}
-                      onChangeText={setInvoiceAmount}
-                      keyboardType="decimal-pad"
-                      placeholder="0"
-                      placeholderTextColor={colors.text.tertiary}
-                    />
-                  </View>
-                </View>
-              </View>
-            </ScrollView>
-
-            <View style={styles.modalActions}>
-              <View style={{ flex: 1 }}>
-                <Button
-                  variant="outline"
-                  title="Cancel"
-                  onPress={() => setInvoiceModalVisible(false)}
-                  size="sm"
-                  fullWidth
-                />
-              </View>
-              <View style={{ flex: 2 }}>
-                <Button
-                  title={invoiceSending ? 'Sending...' : 'Send Invoice'}
-                  onPress={handleSendInvoice}
-                  loading={invoiceSending}
-                  size="sm"
-                  fullWidth
-                />
-              </View>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
     </ScreenContainer>
   );
 }
@@ -1580,78 +1499,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
 
-  // Invoice Modal
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  modalContent: {
-    backgroundColor: colors.bg.card,
-    borderTopLeftRadius: radii.xl,
-    borderTopRightRadius: radii.xl,
-    padding: layout.cardPadding + spacing.md,
-    paddingBottom: spacing.xxxl,
-  },
-  modalTitle: {
-    ...typography.h2,
-    color: colors.text.primary,
-    marginBottom: spacing.sm,
-  },
-  modalHint: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-    marginBottom: spacing.lg,
-    lineHeight: 18,
-  },
-  invoicePreview: {
-    backgroundColor: colors.bg.screen,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  invoicePreviewHeader: {
-    marginBottom: spacing.md,
-    paddingBottom: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
-  },
-  invoicePreviewTo: {
-    ...typography.label,
-    color: colors.text.primary,
-    marginBottom: 2,
-  },
-  invoicePreviewJob: {
-    ...typography.caption,
-    color: colors.text.secondary,
-    lineHeight: 18,
-  },
-  invoicePreviewRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: spacing.xs,
-  },
-  invoicePreviewDesc: {
-    ...typography.bodySm,
-    color: colors.text.primary,
-    flex: 1,
-    marginRight: spacing.md,
-  },
-  invoicePreviewCost: {
-    ...typography.label,
-    color: colors.text.primary,
-  },
-  invoicePreviewDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border.default,
-    marginVertical: spacing.sm,
-  },
-  invoicePreviewTotalLabel: {
-    ...typography.label,
-    color: colors.text.primary,
-    fontSize: 16,
-  },
   downloadPdfBtn: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
@@ -1668,33 +1515,6 @@ const styles = StyleSheet.create({
     color: colors.accent,
     marginLeft: 6,
     fontWeight: '600' as const,
-  },
-  modalInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    height: 44,
-    minWidth: 110,
-  },
-  modalCurrency: {
-    ...typography.label,
-    color: colors.text.secondary,
-    fontSize: 18,
-    marginRight: spacing.xs,
-  },
-  modalInput: {
-    ...typography.label,
-    color: colors.text.primary,
-    fontSize: 18,
-    flex: 1,
-    paddingVertical: 0,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginTop: spacing.sm,
   },
 
   // Contact chips

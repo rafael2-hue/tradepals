@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
-  FlatList,
   Alert,
   TouchableOpacity,
   KeyboardAvoidingView,
@@ -29,6 +28,7 @@ import { trackOfficialQuoteCreated, trackInvoiceSent, trackStripeCheckoutFailed 
 import { useAuth } from '../contexts/AuthContext';
 import { incrementQuoteCount, getSubscriptionStatus, SubscriptionStatus } from '../lib/subscription';
 import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
+import NumericTextInput from '../components/ui/NumericTextInput';
 import LiveWaveform from '../components/ui/LiveWaveform';
 import PartCard from '../components/ui/PartCard';
 import PaywallScreen from './PaywallScreen';
@@ -276,108 +276,93 @@ export default function OfficialQuoteScreen({
     }
 
     trackOfficialQuoteCreated(posthog);
-
-    // Try to create a Stripe Checkout session so the customer gets an online
-    // pay button. If this fails (edge function down, offline, etc.) we still
-    // proceed — customer can pay by bank transfer / card in person. The
-    // sendInvoice helper retries up to 3 times with backoff before giving up.
-    let paymentUrl: string | undefined;
-    let stripeAttempts = 0;
-    try {
-      const result = await sendInvoice(
-        job.id,
-        user.id,
-        grandTotal,
-        customerName,
-        job.customerEmail,
-        job.customerPhone,
-        jobSummary,
-      );
-      paymentUrl = result.paymentUrl;
-      stripeAttempts = result.attempts;
-    } catch (err: any) {
-      console.error('[InvoiceBuilder] Stripe Checkout failed after retries:', err?.message || err);
-      trackStripeCheckoutFailed(posthog, {
-        attempts: 3,
-        error: err?.message || 'unknown',
-        amount: grandTotal,
-      });
-    }
-
-    // Mark the job as invoiced in the database (sendJobInvoice updates
-    // payment_status, invoice_amount, invoice_sent_at, invoice_status).
-    await sendJobInvoice(job.id, grandTotal);
-
     setSaving(false);
 
+    // Shared helper that actually dispatches the invoice: creates a Stripe
+    // Checkout session (with retries), marks the job as invoiced in Supabase,
+    // and opens the native email/SMS composer. Called only when the user
+    // actively picks Email or SMS — "Later" skips this entirely.
     const customerMaterials = materials
       .filter((m) => partsAllocation[m.id] !== 'electrician')
       .map(({ id, ...rest }) => rest);
 
+    const dispatchInvoice = async (method: 'email' | 'sms') => {
+      let paymentUrl: string | undefined;
+      let stripeAttempts = 0;
+      try {
+        const result = await sendInvoice(
+          job.id,
+          user.id,
+          grandTotal,
+          customerName,
+          job.customerEmail,
+          job.customerPhone,
+          jobSummary,
+        );
+        paymentUrl = result.paymentUrl;
+        stripeAttempts = result.attempts;
+      } catch (err: any) {
+        console.error('[InvoiceBuilder] Stripe Checkout failed after retries:', err?.message || err);
+        trackStripeCheckoutFailed(posthog, {
+          attempts: 3,
+          error: err?.message || 'unknown',
+          amount: grandTotal,
+        });
+      }
+
+      // Mark as invoiced in Supabase — only NOW, not before the user picks.
+      await sendJobInvoice(job.id, grandTotal);
+
+      if (method === 'email') {
+        await sendInvoiceViaEmail({
+          recipientEmail: job.customerEmail!,
+          electricianName: electrician?.business_name ?? 'Electrician',
+          electricianPhone: electrician?.phone ?? undefined,
+          electricianEmail: user?.email ?? undefined,
+          customerName,
+          customerAddress: job.quote?.customer_address ?? undefined,
+          jobSummary,
+          lineItems: lineItems.map(({ id, ...rest }) => rest),
+          materials: customerMaterials,
+          totalAmount: grandTotal,
+          jobId: job.id,
+          notes: notes || undefined,
+          paymentUrl,
+        });
+      } else {
+        sendInvoiceViaSMS({
+          phone: job.customerPhone!,
+          electricianName: electrician?.business_name ?? 'Electrician',
+          customerName,
+          totalAmount: grandTotal,
+          jobSummary,
+          paymentUrl,
+        });
+      }
+
+      trackInvoiceSent(posthog, {
+        amount: grandTotal,
+        with_payment_link: !!paymentUrl,
+        method,
+        stripe_attempts: stripeAttempts,
+      });
+      navigation.goBack();
+    };
+
     const buttons: any[] = [];
-
     if (job.customerEmail) {
-      buttons.push({
-        text: 'Send via Email',
-        onPress: async () => {
-          await sendInvoiceViaEmail({
-            recipientEmail: job.customerEmail!,
-            electricianName: electrician?.business_name ?? 'Electrician',
-            electricianPhone: electrician?.phone ?? undefined,
-            electricianEmail: user?.email ?? undefined,
-            customerName,
-            customerAddress: job.quote?.customer_address ?? undefined,
-            jobSummary,
-            lineItems: lineItems.map(({ id, ...rest }) => rest),
-            materials: customerMaterials,
-            totalAmount: grandTotal,
-            jobId: job.id,
-            notes: notes || undefined,
-            paymentUrl,
-          });
-          trackInvoiceSent(posthog, {
-            amount: grandTotal,
-            with_payment_link: !!paymentUrl,
-            method: 'email',
-            stripe_attempts: stripeAttempts,
-          });
-          navigation.goBack();
-        },
-      });
+      buttons.push({ text: 'Send via Email', onPress: () => dispatchInvoice('email') });
     }
-
     if (job.customerPhone) {
-      buttons.push({
-        text: 'Send via SMS',
-        onPress: () => {
-          sendInvoiceViaSMS({
-            phone: job.customerPhone!,
-            electricianName: electrician?.business_name ?? 'Electrician',
-            customerName,
-            totalAmount: grandTotal,
-            jobSummary,
-            paymentUrl,
-          });
-          trackInvoiceSent(posthog, {
-            amount: grandTotal,
-            with_payment_link: !!paymentUrl,
-            method: 'sms',
-            stripe_attempts: stripeAttempts,
-          });
-          navigation.goBack();
-        },
-      });
+      buttons.push({ text: 'Send via SMS', onPress: () => dispatchInvoice('sms') });
     }
-
     buttons.push({ text: 'Later', style: 'cancel' as const, onPress: () => navigation.goBack() });
 
-    // Clear, distinct UX depending on whether the Stripe link is available.
-    const alertTitle = paymentUrl ? 'Invoice Ready' : 'Invoice Ready — No Online Pay Link';
-    const message = paymentUrl
-      ? `\u00A3${grandTotal.toLocaleString()} invoice ready with a secure payment link.\nHow would you like to send it to ${customerName}?`
-      : `\u26A0 Heads up — we couldn't create an online payment link for this invoice right now.\n\nThe invoice will still send, but ${customerName} will need to pay you directly (bank transfer, card reader, cash, etc.) — and no platform commission will be collected on this one.\n\nHow would you like to send it?`;
-
-    Alert.alert(alertTitle, message, buttons);
+    Alert.alert(
+      'Invoice Saved',
+      `\u00A3${grandTotal.toLocaleString()} invoice ready. How would you like to send it to ${customerName}?\n\nPick "Later" to save as a draft and send it from the job detail screen when you're ready.`,
+      buttons,
+    );
   };
 
   // Paywall overlay
@@ -557,11 +542,10 @@ export default function OfficialQuoteScreen({
               <View style={styles.lineItemRow}>
                 <View style={styles.lineItemField}>
                   <Text style={styles.lineItemFieldLabel}>Hours</Text>
-                  <TextInput
+                  <NumericTextInput
                     style={styles.formInput}
-                    value={li.estimated_hours ? li.estimated_hours.toString() : ''}
-                    onChangeText={(v) => updateLineItem(li.id, 'estimated_hours', v)}
-                    keyboardType="decimal-pad"
+                    value={li.estimated_hours}
+                    onChangeValue={(n) => updateLineItem(li.id, 'estimated_hours', String(n))}
                     placeholder="0"
                     placeholderTextColor={colors.text.tertiary}
                   />
@@ -569,11 +553,10 @@ export default function OfficialQuoteScreen({
                 <View style={styles.lineFieldDivider} />
                 <View style={styles.lineItemField}>
                   <Text style={styles.lineItemFieldLabel}>{'\u00A3'} Cost</Text>
-                  <TextInput
+                  <NumericTextInput
                     style={styles.formInput}
-                    value={li.estimated_cost ? li.estimated_cost.toString() : ''}
-                    onChangeText={(v) => updateLineItem(li.id, 'estimated_cost', v)}
-                    keyboardType="decimal-pad"
+                    value={li.estimated_cost}
+                    onChangeValue={(n) => updateLineItem(li.id, 'estimated_cost', String(n))}
                     placeholder="0"
                     placeholderTextColor={colors.text.tertiary}
                   />
@@ -597,42 +580,24 @@ export default function OfficialQuoteScreen({
             </TouchableOpacity>
           </View>
 
-          {materials.length > 0 && (
-            <FlatList
-              data={materials}
-              keyExtractor={(m) => m.id}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.md }}
-              renderItem={({ item }) => (
-                <View>
-                  <PartCard
-                    material={item}
-                    preferredSupplier={preferredSupplier}
-                    allocationLabel={
-                      partsAllocation[item.id] === 'electrician'
-                        ? 'You absorb'
-                        : 'Customer pays'
-                    }
-                    onToggleAllocation={() => toggleAllocation(item.id)}
-                  />
-                  <TouchableOpacity
-                    style={styles.removeMatBtn}
-                    onPress={() => removeMaterial(item.id)}
-                  >
-                    <Ionicons name="trash-outline" size={14} color={colors.status.error} />
-                  </TouchableOpacity>
-                </View>
-              )}
+          {materials.map((m) => (
+            <PartCard
+              key={m.id}
+              material={m}
+              preferredSupplier={preferredSupplier}
+              allocation={partsAllocation[m.id] === 'electrician' ? 'electrician' : 'customer'}
+              onUpdate={(field, value) => updateMaterial(m.id, field, value)}
+              onRemove={() => removeMaterial(m.id)}
+              onToggleAllocation={() => toggleAllocation(m.id)}
             />
-          )}
+          ))}
 
-          {materials.length === 0 && (
-            <TouchableOpacity style={styles.addBtn} onPress={addMaterial} activeOpacity={0.7}>
-              <Ionicons name="add" size={18} color={colors.accent} />
-              <Text style={styles.addBtnText}>Add a part</Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity style={styles.addBtn} onPress={addMaterial} activeOpacity={0.7}>
+            <Ionicons name="add" size={18} color={colors.accent} />
+            <Text style={styles.addBtnText}>
+              {materials.length === 0 ? 'Add a part' : 'Add another part'}
+            </Text>
+          </TouchableOpacity>
 
           {/* Notes */}
           <View style={styles.formCard}>
@@ -795,13 +760,6 @@ const styles = StyleSheet.create({
   addBtnText: {
     ...typography.label,
     color: colors.accent,
-  },
-
-  // Materials
-  removeMatBtn: {
-    alignSelf: 'center',
-    marginTop: spacing.xs,
-    padding: spacing.xs,
   },
 
   // Totals
