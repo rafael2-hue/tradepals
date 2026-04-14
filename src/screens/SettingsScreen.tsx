@@ -305,14 +305,17 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         Get notified when your quote is ready.
       </Text>
 
-      {/* Help Section */}
+      {/* Help & Feedback Section */}
       <SectionHeader
-        title="HELP"
+        title="HELP & FEEDBACK"
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
       />
       <SettingsGroup>
-        <SettingsRow label="Help & Support" separator={false} onPress={() => navigation.navigate('Support')} />
+        <SettingsRow label="Feedback & Support" separator={false} onPress={() => navigation.navigate('Support')} />
       </SettingsGroup>
+      <Text style={styles.footnote}>
+        Request features, report bugs, or send general feedback — we read every message.
+      </Text>
 
       {/* About Section */}
       <SectionHeader

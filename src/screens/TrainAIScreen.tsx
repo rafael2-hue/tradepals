@@ -47,7 +47,6 @@ type TrainingState = {
   services_offered: Record<string, boolean>;
   custom_instructions: string;
   pricing_adjustment: number;
-  certification_body: string;
   preferred_supplier: string;
 };
 
@@ -63,7 +62,6 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
     services_offered: {},
     custom_instructions: '',
     pricing_adjustment: 0,
-    certification_body: '',
     preferred_supplier: '',
   });
 
@@ -99,7 +97,6 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
         services_offered: data.services_offered ?? {},
         custom_instructions: data.custom_instructions ?? '',
         pricing_adjustment: data.pricing_adjustment ?? 0,
-        certification_body: data.certification_body ?? '',
         preferred_supplier: data.preferred_supplier ?? '',
       };
       setTraining(loaded);
@@ -131,7 +128,6 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
         services_offered: training.services_offered,
         custom_instructions: training.custom_instructions || null,
         pricing_adjustment: training.pricing_adjustment,
-        certification_body: training.certification_body || null,
         preferred_supplier: training.preferred_supplier || null,
       })
       .eq('electrician_id', user.id);
@@ -313,35 +309,6 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
           </View>
           <Text style={styles.footnote}>
             The AI will only quote for services you've enabled.
-          </Text>
-
-          {/* Certification Body */}
-          <SectionHeader
-            title="CERTIFICATION BODY"
-            style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
-          />
-          <View style={styles.serviceGrid}>
-            {(['NAPIT', 'NICEIC', 'ELECSA', 'Other'] as const).map((body) => {
-              const isActive = training.certification_body === body;
-              return (
-                <TouchableOpacity
-                  key={body}
-                  style={[styles.serviceCard, { minHeight: 56 }, isActive && styles.serviceCardActive]}
-                  onPress={() => setTraining({ ...training, certification_body: isActive ? '' : body })}
-                  activeOpacity={0.6}
-                >
-                  <View style={[styles.serviceCheckCircle, isActive && styles.serviceCheckCircleActive]}>
-                    {isActive && <Ionicons name="checkmark" size={14} color={colors.white} />}
-                  </View>
-                  <Text style={[styles.serviceCardLabel, isActive && styles.serviceCardLabelActive]}>
-                    {body}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          <Text style={styles.footnote}>
-            Your certification body branding will appear on generated certificates.
           </Text>
 
           {/* Certifications */}

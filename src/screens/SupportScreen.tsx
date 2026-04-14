@@ -62,10 +62,28 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
   );
 }
 
+// The founder's email — feedback, bug reports, feature requests all land here.
+// Keep this in sync with anywhere else the support contact is referenced.
+const SUPPORT_EMAIL = 'rafael.jvj22@gmail.com';
+
+function buildContactBody(electrician: any): string {
+  const name = electrician?.business_name || electrician?.contact_name || '';
+  const email = electrician?.email || '';
+  const trailer = `\n\n---\nSent from QuotePilot iOS${name ? `\nAccount: ${name}` : ''}${email ? `\nEmail: ${email}` : ''}`;
+  return trailer;
+}
+
 export default function SupportScreen({ navigation }: { navigation: any }) {
   const { electrician } = useAuth();
-  const phone = electrician?.phone;
-  const email = electrician?.email;
+
+  const openFeedbackEmail = (subject: string, bodyIntro: string) => {
+    const body = `${bodyIntro}${buildContactBody(electrician)}`;
+    const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    Linking.openURL(url).catch(() => {
+      // Fallback: just open mailto with the address (no body) if the composer errors
+      Linking.openURL(`mailto:${SUPPORT_EMAIL}`);
+    });
+  };
 
   return (
     <ScreenContainer
@@ -96,49 +114,47 @@ export default function SupportScreen({ navigation }: { navigation: any }) {
           ))}
         </View>
 
-        {/* Contact Section */}
-        <SectionHeader title="CONTACT" style={{ paddingTop: layout.sectionGap }} />
-        <SettingsGroup>
-          {phone ? (
-            <SettingsRow
-              label="Phone"
-              value={phone}
-              onPress={() => Linking.openURL(`tel:${phone.replace(/\s/g, '')}`)}
-              separator={!!email}
-            />
-          ) : null}
-          {email ? (
-            <SettingsRow
-              label="Email"
-              value={email}
-              onPress={() => Linking.openURL(`mailto:${email}`)}
-              separator={false}
-            />
-          ) : null}
-          {!phone && !email && (
-            <View style={styles.emptyRow}>
-              <Text style={styles.emptyText}>No contact details set</Text>
-            </View>
-          )}
-        </SettingsGroup>
-
-        {/* Help Section */}
-        <SectionHeader title="HELP" style={{ paddingTop: layout.sectionGap }} />
+        {/* Get in Touch — the core SPT-13 feedback/contact block */}
+        <SectionHeader title="GET IN TOUCH" style={{ paddingTop: layout.sectionGap }} />
         <SettingsGroup>
           <SettingsRow
-            label="App Version"
-            value="1.0.0"
-            showChevron={false}
+            label="Request a Feature"
+            onPress={() =>
+              openFeedbackEmail(
+                'QuotePilot — Feature Request',
+                "Hi Rafael,\n\nI'd like to suggest the following feature for QuotePilot:\n\n",
+              )
+            }
           />
           <SettingsRow
-            label="Report an Issue"
-            onPress={() => Linking.openURL('mailto:support@quotepilot.com?subject=App%20Issue')}
+            label="Report a Problem"
+            onPress={() =>
+              openFeedbackEmail(
+                'QuotePilot — Bug Report',
+                "Hi Rafael,\n\nI've run into an issue with QuotePilot:\n\nWhat happened:\n\nWhat I expected:\n\nSteps to reproduce:\n\n",
+              )
+            }
+          />
+          <SettingsRow
+            label="Send Feedback"
+            onPress={() =>
+              openFeedbackEmail(
+                'QuotePilot — Feedback',
+                "Hi Rafael,\n\nI'd like to share some feedback about QuotePilot:\n\n",
+              )
+            }
             separator={false}
           />
         </SettingsGroup>
         <Text style={styles.footnote}>
-          Need help? Email us and we'll get back to you within 24 hours.
+          We read every message. You'll usually hear back within 24 hours.
         </Text>
+
+        {/* About */}
+        <SectionHeader title="ABOUT" style={{ paddingTop: layout.sectionGap }} />
+        <SettingsGroup>
+          <SettingsRow label="App Version" value="1.0.0" showChevron={false} separator={false} />
+        </SettingsGroup>
 
       </ScrollView>
     </ScreenContainer>

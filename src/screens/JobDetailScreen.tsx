@@ -33,6 +33,38 @@ import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature
 
 
 
+/**
+ * Compare the Invoice and the Original Estimate to decide if the estimate
+ * should be shown. Returns true when they're substantively the same (same
+ * total, same line items, same materials, same notes) — in which case the
+ * estimate section is hidden to avoid duplicate content.
+ */
+function quotesAreIdentical(a: Quote, b: Quote): boolean {
+  if (a.total_estimate_low !== b.total_estimate_low) return false;
+  if (a.total_estimate_high !== b.total_estimate_high) return false;
+  if ((a.notes || '') !== (b.notes || '')) return false;
+  if ((a.job_summary || '') !== (b.job_summary || '')) return false;
+
+  const aItems = a.line_items || [];
+  const bItems = b.line_items || [];
+  if (aItems.length !== bItems.length) return false;
+  for (let i = 0; i < aItems.length; i++) {
+    if (aItems[i].description !== bItems[i].description) return false;
+    if (aItems[i].estimated_cost !== bItems[i].estimated_cost) return false;
+  }
+
+  const aMats = a.materials || [];
+  const bMats = b.materials || [];
+  if (aMats.length !== bMats.length) return false;
+  for (let i = 0; i < aMats.length; i++) {
+    if (aMats[i].name !== bMats[i].name) return false;
+    if (aMats[i].quantity !== bMats[i].quantity) return false;
+    if (aMats[i].estimated_cost !== bMats[i].estimated_cost) return false;
+  }
+
+  return true;
+}
+
 const statusLabel: Record<string, { label: string; color: string; bg: string }> = {
   unpaid: { label: 'Estimate Sent', color: colors.text.tertiary, bg: colors.bg.input },
   requested: { label: 'Requested', color: colors.status.info, bg: colors.statusBg.info },
@@ -623,15 +655,18 @@ export default function JobDetailScreen({
           {/* Invoice line items */}
           {hasOfficialQuote && renderQuoteSection(job.officialQuote!, 'Invoice', true, 'officialQuote')}
 
-          {/* Original AI estimate */}
-          {renderQuoteSection(job.quote, hasOfficialQuote ? 'Original Estimate' : 'Estimate Breakdown', false, 'quoteBreakdown')}
+          {/* Original AI estimate — only shown when it differs from the final invoice.
+              If the electrician accepted the AI's pricing as-is, the two sections
+              would otherwise render identical content (noise). */}
+          {(!hasOfficialQuote || !quotesAreIdentical(job.officialQuote!, job.quote)) &&
+            renderQuoteSection(job.quote, hasOfficialQuote ? 'Original Estimate' : 'Estimate Breakdown', false, 'quoteBreakdown')}
 
-          {/* Invoice */}
+          {/* Payment — the transaction state (amount, status, commission, payout) */}
           <View style={styles.detailsSection}>
-            <TouchableOpacity style={styles.collapsibleHeader} onPress={() => toggleSection('invoice')} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.collapsibleHeader} onPress={() => toggleSection('payment')} activeOpacity={0.7}>
               <View style={styles.sectionTitleRow}>
-                <Ionicons name="receipt-outline" size={16} color={colors.accent} />
-                <Text style={styles.sectionTitle}>Invoice</Text>
+                <Ionicons name="card-outline" size={16} color={colors.accent} />
+                <Text style={styles.sectionTitle}>Payment</Text>
                 {job.invoiceStatus !== 'none' && (
                   <View style={styles.sectionBadge}>
                     <Text style={styles.sectionBadgeText}>
@@ -640,9 +675,9 @@ export default function JobDetailScreen({
                   </View>
                 )}
               </View>
-              <Ionicons name={openSection === 'invoice' ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text.tertiary} />
+              <Ionicons name={openSection === 'payment' ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text.tertiary} />
             </TouchableOpacity>
-            {openSection === 'invoice' && (
+            {openSection === 'payment' && (
               <View style={styles.sectionBody}>
                 {job.invoiceAmount != null ? (
                   <>
@@ -697,7 +732,7 @@ export default function JobDetailScreen({
                     </TouchableOpacity>
                   </>
                 ) : (
-                  <Text style={styles.emptyDetail}>No invoice sent yet.</Text>
+                  <Text style={styles.emptyDetail}>No payment yet — send the invoice to get paid.</Text>
                 )}
               </View>
             )}
