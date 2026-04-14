@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   RefreshControl,
   Alert,
   Linking,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -45,6 +46,7 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
   // Persist deleted IDs for the entire session — prevents reappearance on tab switch
   const deletedIdsRef = useRef<Set<string>>(new Set());
 
@@ -165,12 +167,40 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     });
   };
 
-  const filteredJobs = jobs.filter((job) => {
-    if (activeTab === 'All') return true;
-    if (activeTab === 'Active') return ['unpaid', 'held', 'captured'].includes(job.paymentStatus);
-    if (activeTab === 'Completed') return ['released', 'refunded'].includes(job.paymentStatus);
-    return true;
-  });
+  const filteredJobs = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    return jobs.filter((job) => {
+      // Tab filter
+      if (activeTab === 'Active' && !['unpaid', 'held', 'captured', 'requested', 'accepted', 'invoiced'].includes(job.paymentStatus)) {
+        return false;
+      }
+      if (activeTab === 'Completed' && !['released', 'refunded', 'paid'].includes(job.paymentStatus)) {
+        return false;
+      }
+
+      // Search filter — matches across customer name, address, job summary,
+      // phone, email, and status label. Case-insensitive substring match.
+      if (query.length > 0) {
+        const fields = [
+          job.quote.customer_name,
+          job.quote.customer_address,
+          job.quote.job_summary,
+          job.customerPhone,
+          job.customerEmail,
+          statusLabels[job.paymentStatus],
+          job.officialQuote?.job_summary,
+        ];
+        const haystack = fields
+          .filter((f): f is string => typeof f === 'string' && f.length > 0)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+
+      return true;
+    });
+  }, [jobs, activeTab, searchQuery]);
 
   const renderJob = ({ item }: { item: Job }) => {
     const barColor = statusBarColors[item.paymentStatus] || colors.accent;
@@ -196,32 +226,86 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     );
   };
 
+  const noJobsAtAll = jobs.length === 0;
+  const noMatchingJobs = !noJobsAtAll && filteredJobs.length === 0;
+
+  // Header lives OUTSIDE the FlatList so the search TextInput never gets
+  // unmounted mid-typing. Previously it was passed via ListHeaderComponent
+  // and re-created on every keystroke, which stole focus from the input.
+  const headerSection = (
+    <View style={styles.headerSection}>
+      <Text style={styles.screenTitle}>Jobs</Text>
+      {!noJobsAtAll && (
+        <>
+          <View style={styles.searchBar}>
+            <Ionicons name="search" size={16} color={colors.text.tertiary} style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search by name, address, job, status..."
+              placeholderTextColor={colors.text.tertiary}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              clearButtonMode="never"
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setSearchQuery('')}
+                hitSlop={8}
+                style={styles.searchClearBtn}
+              >
+                <Ionicons name="close-circle" size={18} color={colors.text.tertiary} />
+              </TouchableOpacity>
+            )}
+          </View>
+          <TabFilter
+            tabs={TABS}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+          />
+        </>
+      )}
+    </View>
+  );
+
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      {jobs.length === 0 ? (
+      {headerSection}
+      {noJobsAtAll ? (
         <View style={styles.emptyContentWrapper}>
-          <Text style={styles.screenTitle}>Jobs</Text>
           <EmptyState
             icon="briefcase-outline"
             title="No Jobs Yet"
             message="Completed sessions and quotes will appear here"
           />
         </View>
+      ) : noMatchingJobs ? (
+        <View style={styles.noResultsWrap}>
+          <Ionicons name="search-outline" size={32} color={colors.text.tertiary} />
+          <Text style={styles.noResultsTitle}>No matches</Text>
+          <Text style={styles.noResultsMessage}>
+            {searchQuery.trim().length > 0
+              ? `No jobs match "${searchQuery.trim()}".`
+              : `No jobs in the ${activeTab} tab.`}
+          </Text>
+          {searchQuery.trim().length > 0 && (
+            <TouchableOpacity
+              onPress={() => setSearchQuery('')}
+              style={styles.noResultsClear}
+            >
+              <Text style={styles.noResultsClearText}>Clear search</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       ) : (
         <FlatList
           data={filteredJobs}
           keyExtractor={(item) => item.id}
           renderItem={renderJob}
-          ListHeaderComponent={
-            <View style={styles.headerSection}>
-              <Text style={styles.screenTitle}>Jobs</Text>
-              <TabFilter
-                tabs={TABS}
-                activeTab={activeTab}
-                onTabChange={setActiveTab}
-              />
-            </View>
-          }
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -246,6 +330,58 @@ const styles = StyleSheet.create({
     paddingTop: layout.screenPadding,
     paddingBottom: spacing.lg,
   },
+
+  // Search bar — full-width pill above the tab filter
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    height: 40,
+    marginBottom: spacing.md,
+  },
+  searchIcon: {
+    marginRight: spacing.sm,
+  },
+  searchInput: {
+    ...typography.body,
+    color: colors.text.primary,
+    flex: 1,
+    paddingVertical: 0,
+  },
+  searchClearBtn: {
+    padding: 2,
+    marginLeft: spacing.xs,
+  },
+
+  // No-results empty state (inside the FlatList when search/tab is empty)
+  noResultsWrap: {
+    alignItems: 'center',
+    paddingVertical: spacing.xxxl,
+    paddingHorizontal: layout.screenPadding,
+  },
+  noResultsTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  noResultsMessage: {
+    ...typography.bodySm,
+    color: colors.text.tertiary,
+    textAlign: 'center',
+    marginBottom: spacing.lg,
+  },
+  noResultsClear: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  noResultsClearText: {
+    ...typography.label,
+    color: colors.accent,
+  },
+
   emptyContentWrapper: {
     flex: 1,
     paddingHorizontal: layout.screenPadding,

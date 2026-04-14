@@ -151,36 +151,42 @@ export default function CustomerHomeScreen({ navigation }: { navigation: any }) 
         </TouchableOpacity>
       </View>
 
+      {/* "Get a Quote" card lives outside the FlatList so the TextInput
+          doesn't lose focus every time the user types a character (classic
+          ListHeaderComponent re-render bug). */}
+      <View style={styles.quoteCard}>
+        <Text style={styles.quoteCardTitle}>Get a Quote</Text>
+        <Text style={styles.quoteCardSub}>Enter your electrician's code to get started</Text>
+        <View style={styles.codeRow}>
+          <TextInput
+            style={styles.codeInput}
+            placeholder="Electrician code"
+            placeholderTextColor={colors.text.tertiary}
+            value={referralCode}
+            onChangeText={setReferralCode}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="go"
+            onSubmitEditing={handleGetQuote}
+          />
+          <TouchableOpacity
+            style={styles.codeButton}
+            onPress={handleGetQuote}
+            activeOpacity={0.7}
+            disabled={lookingUp}
+          >
+            <Text style={styles.codeButtonText}>{lookingUp ? '...' : 'Go'}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
       <FlatList
         data={jobs}
         keyExtractor={(item) => item.id}
         renderItem={renderJob}
         contentContainerStyle={jobs.length === 0 ? styles.emptyContent : styles.listContent}
-        ListHeaderComponent={
-          <View style={styles.quoteCard}>
-            <Text style={styles.quoteCardTitle}>Get a Quote</Text>
-            <Text style={styles.quoteCardSub}>Enter your electrician's code to get started</Text>
-            <View style={styles.codeRow}>
-              <TextInput
-                style={styles.codeInput}
-                placeholder="Electrician code"
-                placeholderTextColor={colors.text.tertiary}
-                value={referralCode}
-                onChangeText={setReferralCode}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              <TouchableOpacity
-                style={styles.codeButton}
-                onPress={handleGetQuote}
-                activeOpacity={0.7}
-                disabled={lookingUp}
-              >
-                <Text style={styles.codeButtonText}>{lookingUp ? '...' : 'Go'}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        }
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         ListEmptyComponent={
           <EmptyState
             icon="document-text-outline"
