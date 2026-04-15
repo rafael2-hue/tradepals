@@ -63,13 +63,15 @@ function quotesAreIdentical(a: Quote, b: Quote): boolean {
   return true;
 }
 
+// Semantic status colours — see JobsListScreen.tsx for the canonical mapping.
+// Orange = pending attention. Blue = money in motion. Green = done. Red = error.
 const statusLabel: Record<string, { label: string; color: string; bg: string }> = {
-  unpaid: { label: 'Estimate Sent', color: colors.text.tertiary, bg: colors.bg.input },
-  requested: { label: 'Requested', color: colors.status.info, bg: colors.statusBg.info },
-  accepted: { label: 'Accepted', color: colors.status.success, bg: colors.statusBg.success },
-  invoiced: { label: 'Invoice Sent', color: colors.status.warning, bg: colors.statusBg.warning },
+  unpaid: { label: 'Estimate Sent', color: colors.status.warning, bg: colors.statusBg.warning },
+  requested: { label: 'Requested', color: colors.status.warning, bg: colors.statusBg.warning },
+  accepted: { label: 'Accepted', color: colors.status.warning, bg: colors.statusBg.warning },
+  invoiced: { label: 'Invoice Sent', color: colors.payment, bg: colors.statusBg.info },
   paid: { label: 'Paid', color: colors.status.success, bg: colors.statusBg.success },
-  held: { label: 'On Hold', color: colors.status.info, bg: colors.statusBg.info },
+  held: { label: 'On Hold', color: colors.payment, bg: colors.statusBg.info },
   captured: { label: 'Paid', color: colors.status.success, bg: colors.statusBg.success },
   released: { label: 'Completed', color: colors.status.success, bg: colors.statusBg.success },
   refunded: { label: 'Refunded', color: colors.status.error, bg: colors.statusBg.error },
@@ -537,29 +539,46 @@ export default function JobDetailScreen({
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       >
-        {/* Pipeline tracker */}
+        {/* Pipeline tracker — each step has a semantic colour:
+            Estimate = onyx (baseline), Invoiced = blue (money in motion),
+            Paid = green (money received). Line between step N and N-1 uses
+            step N's colour so the flow visibly "ignites" when each step
+            completes. */}
         <View style={styles.pipelineCard}>
           {PIPELINE_STEPS.map((step, i) => {
             const isActive = i <= currentStepIndex;
             const isCurrent = i === currentStepIndex;
+            const stepColor =
+              step.key === 'paid' ? colors.status.success :
+              step.key === 'invoiced' ? colors.payment :
+              colors.accent;
             return (
               <React.Fragment key={step.key}>
                 {i > 0 && (
-                  <View style={[styles.pipelineLine, isActive && styles.pipelineLineActive]} />
+                  <View
+                    style={[
+                      styles.pipelineLine,
+                      isActive && { backgroundColor: stepColor },
+                    ]}
+                  />
                 )}
                 <View style={styles.pipelineStep}>
-                  <View style={[
-                    styles.pipelineDot,
-                    isActive && styles.pipelineDotActive,
-                    isCurrent && styles.pipelineDotCurrent,
-                  ]}>
+                  <View
+                    style={[
+                      styles.pipelineDot,
+                      isActive && { backgroundColor: stepColor, borderColor: stepColor },
+                    ]}
+                  >
                     {isActive && <Ionicons name="checkmark" size={10} color={colors.white} />}
                   </View>
-                  <Text style={[
-                    styles.pipelineLabel,
-                    isActive && styles.pipelineLabelActive,
-                    isCurrent && styles.pipelineLabelCurrent,
-                  ]}>{step.label}</Text>
+                  <Text
+                    style={[
+                      styles.pipelineLabel,
+                      isActive && { color: stepColor, fontFamily: typography.labelSm.fontFamily },
+                    ]}
+                  >
+                    {step.label}
+                  </Text>
                 </View>
               </React.Fragment>
             );
@@ -622,7 +641,7 @@ export default function JobDetailScreen({
                 <>
                   <View style={styles.heroDetailRow}>
                     <Text style={styles.heroDetailLabel}>Commission ({Math.round((job.commissionRate ?? 0) * 100)}%)</Text>
-                    <Text style={[styles.heroDetailValue, { color: colors.text.tertiary }]}>-{'\u00A3'}{job.commissionAmount.toLocaleString()}</Text>
+                    <Text style={[styles.heroDetailValue, { color: colors.status.error }]}>-{'\u00A3'}{job.commissionAmount.toLocaleString()}</Text>
                   </View>
                   <View style={styles.heroDetailRow}>
                     <Text style={styles.summaryPayoutLabel}>Your Payout</Text>
@@ -705,7 +724,7 @@ export default function JobDetailScreen({
                       <>
                         <View style={styles.detailRow}>
                           <Text style={styles.detailLabel}>Commission</Text>
-                          <Text style={[styles.detailValue, { color: colors.text.tertiary }]}>-{'\u00A3'}{job.commissionAmount.toLocaleString()}</Text>
+                          <Text style={[styles.detailValue, { color: colors.status.error }]}>-{'\u00A3'}{job.commissionAmount.toLocaleString()}</Text>
                         </View>
                         <View style={styles.detailRow}>
                           <Text style={[styles.detailLabel, { fontWeight: '600' }]}>Your Payout</Text>
@@ -941,34 +960,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pipelineDotActive: {
-    backgroundColor: '#34C759',
-    borderColor: '#34C759',
-  },
-  pipelineDotCurrent: {
-    backgroundColor: '#34C759',
-    borderColor: '#34C759',
-  },
   pipelineLine: {
     height: 2,
     flex: 1,
     backgroundColor: colors.border.light,
     marginTop: 9,
   },
-  pipelineLineActive: {
-    backgroundColor: '#34C759',
-  },
   pipelineLabel: {
     ...typography.tiny,
     color: colors.text.tertiary,
     textAlign: 'center',
-  },
-  pipelineLabelActive: {
-    color: '#34C759',
-  },
-  pipelineLabelCurrent: {
-    color: '#34C759',
-    fontFamily: typography.labelSm.fontFamily,
   },
 
   headerActions: {

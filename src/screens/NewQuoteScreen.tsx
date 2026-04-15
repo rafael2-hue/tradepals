@@ -121,30 +121,30 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           Choose how you'd like to describe the work and get an instant quote
         </Text>
 
-        {/* Orange row — Voice Quote + Manual Quote */}
+        {/* Voice Quote + Manual Quote — white cards with tinted icon squares */}
         <View style={styles.cardsRow}>
           <TouchableOpacity
-            style={styles.cardAccent}
+            style={styles.cardHalf}
             onPress={handleVoiceQuote}
             activeOpacity={0.85}
           >
-            <View style={styles.iconAccent}>
-              <Ionicons name="mic" size={24} color={colors.white} />
+            <View style={[styles.iconTinted, { backgroundColor: colors.statusBg.info }]}>
+              <Ionicons name="mic" size={22} color={colors.payment} />
             </View>
-            <Text style={styles.cardAccentTitle}>Voice{'\n'}Quote</Text>
-            <Text style={styles.cardAccentDesc}>Describe by voice</Text>
+            <Text style={styles.cardLightTitle}>Voice{'\n'}Quote</Text>
+            <Text style={styles.cardLightDesc}>Describe by voice</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.cardAccent}
+            style={styles.cardHalf}
             onPress={() => navigation.navigate('ManualQuote')}
             activeOpacity={0.85}
           >
-            <View style={styles.iconAccent}>
-              <Ionicons name="create-outline" size={24} color={colors.white} />
+            <View style={[styles.iconTinted, { backgroundColor: colors.statusBg.warning }]}>
+              <Ionicons name="create" size={22} color={colors.status.warning} />
             </View>
-            <Text style={styles.cardAccentTitle}>Manual{'\n'}Quote</Text>
-            <Text style={styles.cardAccentDesc}>Photos + text</Text>
+            <Text style={styles.cardLightTitle}>Manual{'\n'}Quote</Text>
+            <Text style={styles.cardLightDesc}>Photos + text</Text>
           </TouchableOpacity>
         </View>
 
@@ -154,8 +154,8 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           onPress={handleLiveSession}
           activeOpacity={0.85}
         >
-          <View style={styles.iconLight}>
-            <Ionicons name="videocam" size={24} color={colors.text.primary} />
+          <View style={[styles.iconTinted, { backgroundColor: colors.statusBg.success }]}>
+            <Ionicons name="videocam" size={22} color={colors.status.success} />
           </View>
           <Text style={styles.cardLightTitle}>Live Session</Text>
           <Text style={styles.cardLightDesc}>Point your camera at the job</Text>
@@ -212,33 +212,17 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
 
-  // Orange cards
-  cardAccent: {
+  // Half-width white card (Voice Quote + Manual Quote row)
+  cardHalf: {
     flex: 1,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.bg.card,
+    borderWidth: 1,
+    borderColor: colors.border.light,
     borderRadius: radii.lg,
     padding: spacing.lg,
     height: 170,
     justifyContent: 'flex-end',
-    ...shadows.lg,
-  },
-  iconAccent: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  cardAccentTitle: {
-    ...typography.h3,
-    color: colors.white,
-    marginBottom: spacing.xs,
-  },
-  cardAccentDesc: {
-    ...typography.caption,
-    color: 'rgba(255,255,255,0.8)',
+    ...shadows.md,
   },
 
   // Full-width white card
@@ -256,6 +240,14 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: radii.md,
     backgroundColor: colors.bg.input,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  iconTinted: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.md,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: spacing.md,

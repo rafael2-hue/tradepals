@@ -272,6 +272,7 @@ export default function CustomerInvoiceScreen({
         <View style={styles.payBar}>
           <Button
             title={paying ? 'Processing...' : `Pay \u00A3${invoice.invoice_amount.toLocaleString()}`}
+            variant="payment"
             onPress={handlePay}
             disabled={paying}
             loading={paying}

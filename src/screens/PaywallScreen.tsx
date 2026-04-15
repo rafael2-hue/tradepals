@@ -365,7 +365,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
                 <View style={styles.featureList}>
                   {TIER_FEATURES[key].map((feature, fi) => (
                     <View key={fi} style={styles.featureRow}>
-                      <Ionicons name="checkmark" size={16} color={highlight ? colors.accent : '#34C759'} />
+                      <Ionicons name="checkmark" size={16} color={highlight ? colors.payment : colors.status.success} />
                       <Text style={styles.featureText}>{feature}</Text>
                     </View>
                   ))}
@@ -378,6 +378,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
                 ) : isUpgrade ? (
                   <Button
                     title={purchasing === key ? 'Processing...' : 'Upgrade'}
+                    variant="payment"
                     size="sm"
                     onPress={() => handlePurchase(key)}
                     disabled={!!purchasing}
@@ -461,7 +462,7 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
   },
   savePill: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: radii.pill,
@@ -488,7 +489,7 @@ const styles = StyleSheet.create({
     ...shadows.sm,
   },
   tierCardHighlight: {
-    borderColor: colors.accent,
+    borderColor: colors.payment,
     borderWidth: 2,
   },
   tierCardCurrent: {
@@ -497,7 +498,7 @@ const styles = StyleSheet.create({
   popularBadge: {
     position: 'absolute',
     top: -10,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: radii.pill,
@@ -514,7 +515,7 @@ const styles = StyleSheet.create({
   },
   tierPrice: {
     ...typography.label,
-    color: colors.accent,
+    color: colors.payment,
   },
   tierPerMonth: {
     ...typography.captionBold,

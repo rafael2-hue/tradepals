@@ -15,7 +15,7 @@ import { radii } from '../../constants/radii';
 import { layout } from '../../constants/spacing';
 import { shadows } from '../../constants/shadows';
 
-type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+type ButtonVariant = 'primary' | 'payment' | 'secondary' | 'outline' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface ButtonProps {
@@ -45,6 +45,12 @@ function getVariantStyles(variant: ButtonVariant, disabled: boolean) {
     case 'primary':
       return {
         container: { backgroundColor: colors.accent, opacity, ...shadows.button } as ViewStyle,
+        text: { color: colors.white } as TextStyle,
+        spinner: colors.white,
+      };
+    case 'payment':
+      return {
+        container: { backgroundColor: colors.payment, opacity, ...shadows.button } as ViewStyle,
         text: { color: colors.white } as TextStyle,
         spinner: colors.white,
       };
@@ -118,7 +124,7 @@ export default function Button({
           <Text style={[sizeConfig.text, variantConfig.text, textStyle]}>{title}</Text>
           {iconRight ? (
             <View style={styles.iconRight}>{iconRight}</View>
-          ) : variant === 'primary' ? (
+          ) : variant === 'primary' || variant === 'payment' ? (
             <View style={styles.iconRight}>
               <Ionicons name="chevron-forward" size={18} color={colors.white} />
             </View>

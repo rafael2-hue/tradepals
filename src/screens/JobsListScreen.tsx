@@ -23,18 +23,32 @@ import { updateLearningFromJob } from '../lib/learning';
 import { useAuth } from '../contexts/AuthContext';
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo } from '../lib/subscription';
 
+// Semantic status colours — each payment state has a specific meaning:
+//   orange = pending / awaiting electrician action
+//   blue   = in motion / money being processed
+//   green  = done / paid / completed
+//   red    = error / refunded
+//   onyx   = neutral / initial state
 const statusBarColors: Record<string, string> = {
-  unpaid: colors.accent,
-  held: colors.status.info,
-  captured: colors.status.success,
-  released: colors.status.success,
-  refunded: colors.status.error,
+  unpaid: colors.status.warning,    // pending — needs action
+  requested: colors.status.warning, // pending — customer booked
+  accepted: colors.status.warning,  // pending — you accepted
+  invoiced: colors.payment,         // blue — money in motion
+  held: colors.payment,
+  captured: colors.status.success,  // green — paid
+  paid: colors.status.success,
+  released: colors.status.success,  // green — completed
+  refunded: colors.status.error,    // red — refunded
 };
 
 const statusLabels: Record<string, string> = {
   unpaid: 'Unpaid',
+  requested: 'Requested',
+  accepted: 'Accepted',
+  invoiced: 'Invoice Sent',
   held: 'Held',
   captured: 'Paid',
+  paid: 'Paid',
   released: 'Completed',
   refunded: 'Refunded',
 };
