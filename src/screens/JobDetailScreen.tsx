@@ -255,14 +255,6 @@ export default function JobDetailScreen({
     );
   };
 
-  const handleRemindCustomer = () => {
-    if (!job.customerPhone && !job.customerEmail) {
-      Alert.alert('No Contact Info', 'No phone number or email is available for this customer.');
-      return;
-    }
-    navigation.navigate('Reminder', { job });
-  };
-
   // Time ago helper
   const timeAgo = (ts: number) => {
     const diffMs = Date.now() - ts;
@@ -408,11 +400,10 @@ export default function JobDetailScreen({
 
   // Button logic — simplified. The electrician creates an invoice directly;
   // there's no separate "send quote" or "accept job" step any more. Once the
-  // invoice is saved + sent via OfficialQuoteScreen, the job moves to
-  // 'invoiced' and the Remind Customer button takes over.
+  // invoice is saved + sent via OfficialQuoteScreen the job moves to
+  // 'invoiced' and the floating action button is hidden.
   const showCreateInvoiceButton = !hasOfficialQuote && !['paid', 'released', 'refunded'].includes(job.paymentStatus);
   const showSendInvoiceButton = hasOfficialQuote && job.invoiceStatus === 'none' && !['paid', 'released', 'captured', 'refunded'].includes(job.paymentStatus);
-  const showRemindButton = job.paymentStatus === 'invoiced';
 
   const renderQuoteSection = (quote: Quote, label: string, isOfficial: boolean, sectionKey: string) => {
     const expanded = openSection === sectionKey;
@@ -901,11 +892,6 @@ export default function JobDetailScreen({
       {showSendInvoiceButton && (
         <View style={styles.floatingCard}>
           <Button title="Send Invoice" size="lg" variant="payment" fullWidth onPress={handleSendInvoice} />
-        </View>
-      )}
-      {showRemindButton && (
-        <View style={styles.floatingCard}>
-          <Button title="Remind Customer" size="lg" variant="payment" onPress={handleRemindCustomer} fullWidth />
         </View>
       )}
     </ScreenContainer>

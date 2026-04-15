@@ -59,7 +59,6 @@ import SupportScreen from './src/screens/SupportScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import JobsListScreen from './src/screens/JobsListScreen';
 import JobDetailScreen from './src/screens/JobDetailScreen';
-import ReminderScreen from './src/screens/ReminderScreen';
 import TrainAIScreen from './src/screens/TrainAIScreen';
 import FeedbackScreen from './src/screens/FeedbackScreen';
 import CompleteProfileScreen from './src/screens/auth/CompleteProfileScreen';
@@ -155,7 +154,6 @@ function JobsStackNavigator() {
       <JobsStack.Screen name="JobsList" component={JobsListScreen} />
       <JobsStack.Screen name="JobDetail" component={JobDetailScreen} />
       <JobsStack.Screen name="OfficialQuote" component={OfficialQuoteScreen} />
-      <JobsStack.Screen name="Reminder" component={ReminderScreen} />
     </JobsStack.Navigator>
   );
 }

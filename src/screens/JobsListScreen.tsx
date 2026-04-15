@@ -129,14 +129,6 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     ]);
   };
 
-  const handleRemind = (job: Job) => {
-    if (!job.customerPhone && !job.customerEmail) {
-      Alert.alert('No Contact Info', 'No phone number or email is available for this customer.');
-      return;
-    }
-    navigation.navigate('Reminder', { job });
-  };
-
   const handleComplete = (job: Job) => {
     Alert.alert(
       'Mark Complete',
