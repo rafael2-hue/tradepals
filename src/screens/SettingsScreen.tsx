@@ -136,9 +136,14 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
       />
       <SettingsGroup>
-        <SettingsRow label="Train Your AI" onPress={() => { if (requireFeature('ai_training')) navigation.navigate('TrainAI'); }} />
+        <SettingsRow
+          label="Train Your AI"
+          icon={<Ionicons name="sparkles" size={18} color={colors.payment} />}
+          onPress={() => { if (requireFeature('ai_training')) navigation.navigate('TrainAI'); }}
+        />
         <SettingsRow
           label="Test Your AI"
+          icon={<Ionicons name="sparkles" size={18} color={colors.payment} />}
           separator={false}
           onPress={async () => {
             const camResult = await Camera.requestCameraPermissionsAsync();

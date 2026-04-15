@@ -148,7 +148,7 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
 
         {/* ─── Option cards ─── */}
 
-        {/* Orange row — Speak + Type */}
+        {/* Speak + Type row — onyx accent cards */}
         <View style={styles.cardsRow}>
           <TouchableOpacity
             style={styles.cardAccent}
@@ -156,7 +156,7 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
             activeOpacity={0.85}
           >
             <View style={styles.iconAccent}>
-              <Ionicons name="mic" size={24} color={colors.white} />
+              <Ionicons name="sparkles" size={24} color={colors.white} />
             </View>
             <Text style={styles.cardAccentTitle}>Speak to{'\n'}Get a Quote</Text>
             <Text style={styles.cardAccentDesc}>Describe your situation by voice</Text>
@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
 
-  // Orange cards
+  // Onyx accent cards
   cardAccent: {
     flex: 1,
     backgroundColor: colors.accent,

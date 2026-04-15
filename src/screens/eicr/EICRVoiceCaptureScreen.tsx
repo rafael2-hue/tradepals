@@ -234,7 +234,7 @@ export default function EICRVoiceCaptureScreen({ navigation, route }: { navigati
       {/* Full-screen centre content */}
       <View style={styles.centre}>
         {!isRecording ? (
-          /* ── Idle state: single orange mic in the centre ── */
+          /* ── Idle state: single blue AI mic in the centre ── */
           <>
             <TouchableOpacity
               style={[styles.idleMicButton, !micReady && styles.buttonDisabled]}
@@ -242,7 +242,7 @@ export default function EICRVoiceCaptureScreen({ navigation, route }: { navigati
               disabled={!micReady}
               activeOpacity={0.7}
             >
-              <Ionicons name="mic" size={48} color={colors.white} />
+              <Ionicons name="sparkles" size={48} color={colors.white} />
             </TouchableOpacity>
             <Text style={styles.hint}>Tap to start recording</Text>
             {error && <Text style={styles.errorText}>{error}</Text>}
@@ -424,11 +424,11 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     justifyContent: 'center',
     alignItems: 'center',
-    // Warm glow
-    shadowColor: colors.accent,
+    // Blue glow
+    shadowColor: colors.payment,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.5,
     shadowRadius: 20,

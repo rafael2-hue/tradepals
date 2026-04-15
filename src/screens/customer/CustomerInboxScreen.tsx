@@ -18,6 +18,7 @@ import { ScreenContainer, ScreenHeader } from '../../components/ui';
 import { Job } from '../../types/job';
 import { loadCustomerJobs } from '../../lib/storage';
 import { getDevicePushToken } from '../../lib/notifications';
+import { formatGBP } from '../../lib/utils';
 
 const statusConfig: Record<string, { label: string; color: string; bg: string; icon: keyof typeof Ionicons.glyphMap }> = {
   unpaid: { label: 'Estimate', color: colors.text.tertiary, bg: colors.bg.input, icon: 'document-text-outline' },
@@ -111,8 +112,8 @@ export default function CustomerInboxScreen({ navigation }: { navigation: any })
           {/* Price */}
           <Text style={styles.jobPrice}>
             {hasInvoice
-              ? `\u00A3${job.invoiceAmount!.toLocaleString()}`
-              : `\u00A3${activeQuote.total_estimate_low.toLocaleString()} \u2013 \u00A3${activeQuote.total_estimate_high.toLocaleString()}`}
+              ? formatGBP(job.invoiceAmount!)
+              : `${formatGBP(activeQuote.total_estimate_low)} \u2013 ${formatGBP(activeQuote.total_estimate_high)}`}
           </Text>
 
           {/* Status badge */}
@@ -127,7 +128,7 @@ export default function CustomerInboxScreen({ navigation }: { navigation: any })
           <View style={styles.invoiceCta}>
             <Ionicons name="card-outline" size={14} color={colors.accent} />
             <Text style={styles.invoiceCtaText}>
-              Pay \u00A3{job.invoiceAmount!.toLocaleString()} now
+              Pay {formatGBP(job.invoiceAmount!)} now
             </Text>
           </View>
         )}

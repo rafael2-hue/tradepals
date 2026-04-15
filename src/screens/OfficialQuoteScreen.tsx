@@ -28,6 +28,7 @@ import { trackOfficialQuoteCreated, trackInvoiceSent, trackStripeCheckoutFailed 
 import { useAuth } from '../contexts/AuthContext';
 import { incrementQuoteCount, getSubscriptionStatus, SubscriptionStatus } from '../lib/subscription';
 import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
+import { formatGBP } from '../lib/utils';
 import NumericTextInput from '../components/ui/NumericTextInput';
 import LiveWaveform from '../components/ui/LiveWaveform';
 import PartCard from '../components/ui/PartCard';
@@ -360,7 +361,7 @@ export default function OfficialQuoteScreen({
 
     Alert.alert(
       'Invoice Saved',
-      `\u00A3${grandTotal.toLocaleString()} invoice ready. How would you like to send it to ${customerName}?\n\nPick "Later" to save as a draft and send it from the job detail screen when you're ready.`,
+      `${formatGBP(grandTotal)} invoice ready. How would you like to send it to ${customerName}?\n\nPick "Later" to save as a draft and send it from the job detail screen when you're ready.`,
       buttons,
     );
   };
@@ -412,7 +413,7 @@ export default function OfficialQuoteScreen({
             style={{ padding: spacing.xs }}
           >
             <Ionicons
-              name={voiceMode ? 'create-outline' : 'mic-outline'}
+              name={voiceMode ? 'create-outline' : 'sparkles'}
               size={22}
               color={voiceMode ? colors.accent : colors.payment}
             />
@@ -466,7 +467,7 @@ export default function OfficialQuoteScreen({
           <View style={styles.voiceActions}>
             {!voice.isRecording && !voice.isProcessing && (
               <TouchableOpacity style={styles.voiceMicButton} onPress={voice.startRecording} activeOpacity={0.7}>
-                <Ionicons name="mic" size={32} color={colors.white} />
+                <Ionicons name="sparkles" size={32} color={colors.white} />
               </TouchableOpacity>
             )}
             {voice.isRecording && (
@@ -493,7 +494,7 @@ export default function OfficialQuoteScreen({
         >
           {/* Estimate reference — subtle inline */}
           <Text style={styles.estimateRefText}>
-            Original estimate: {'\u00A3'}{estimate?.total_estimate_low?.toLocaleString()} {'\u2013'} {'\u00A3'}{estimate?.total_estimate_high?.toLocaleString()}
+            Original estimate: {formatGBP(estimate?.total_estimate_low ?? 0)} {'\u2013'} {formatGBP(estimate?.total_estimate_high ?? 0)}
           </Text>
 
           {/* Customer + Job Description — grouped form card */}
@@ -616,16 +617,16 @@ export default function OfficialQuoteScreen({
           <View style={styles.totalsCard}>
             <View style={styles.totalsRow}>
               <Text style={styles.totalsLabel}>Labour & Tasks</Text>
-              <Text style={styles.totalsValue}>{'\u00A3'}{total.toLocaleString()}</Text>
+              <Text style={styles.totalsValue}>{formatGBP(total)}</Text>
             </View>
             <View style={styles.totalsRow}>
               <Text style={styles.totalsLabel}>Parts (customer)</Text>
-              <Text style={styles.totalsValue}>{'\u00A3'}{materialsCostToCustomer.toLocaleString()}</Text>
+              <Text style={styles.totalsValue}>{formatGBP(materialsCostToCustomer)}</Text>
             </View>
             <View style={styles.totalsDivider} />
             <View style={styles.totalsRow}>
               <Text style={styles.grandTotalLabel}>Total</Text>
-              <Text style={styles.grandTotalValue}>{'\u00A3'}{grandTotal.toLocaleString()}</Text>
+              <Text style={styles.grandTotalValue}>{formatGBP(grandTotal)}</Text>
             </View>
           </View>
 
@@ -785,6 +786,7 @@ const styles = StyleSheet.create({
   },
   totalsValue: {
     ...typography.bodySm,
+    fontFamily: 'Inter_500Medium',
     color: colors.text.primary,
   },
   totalsDivider: {
@@ -798,7 +800,7 @@ const styles = StyleSheet.create({
   },
   grandTotalValue: {
     fontSize: 24,
-    fontFamily: typography.display.fontFamily,
+    fontFamily: 'Inter_500Medium',
     color: colors.text.primary,
   },
 

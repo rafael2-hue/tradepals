@@ -137,9 +137,9 @@ function FieldRow({
         {isFilled ? (
           <Ionicons name="checkmark-circle" size={20} color={colors.status.success} />
         ) : isActive && isCleaning ? (
-          <Ionicons name="sparkles" size={20} color={colors.accent} />
+          <Ionicons name="sparkles" size={20} color={colors.payment} />
         ) : isActive ? (
-          <Ionicons name="mic" size={20} color={colors.accent} />
+          <Ionicons name="mic" size={20} color={colors.payment} />
         ) : (
           <Ionicons name="ellipse-outline" size={20} color={colors.text.tertiary} />
         )}
@@ -787,7 +787,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     ...shadows.md,
   },
   holdMicLabel: {
@@ -802,7 +802,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     ...shadows.lg,
   },
   holdMicActiveLabel: {

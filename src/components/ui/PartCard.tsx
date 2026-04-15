@@ -15,6 +15,7 @@ import { spacing } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
 import { Material } from '../../types/quote';
+import { formatGBP } from '../../lib/utils';
 import NumericTextInput from './NumericTextInput';
 
 type Props = {
@@ -101,7 +102,7 @@ export default function PartCard({
             <View style={styles.divider} />
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>Total</Text>
-              <Text style={styles.totalValue}>{'\u00A3'}{totalCost.toLocaleString()}</Text>
+              <Text style={styles.totalValue}>{formatGBP(totalCost)}</Text>
             </View>
           </>
         )}

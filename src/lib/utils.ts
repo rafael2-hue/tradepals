@@ -6,6 +6,19 @@ export function generateUUID(): string {
   });
 }
 
+/**
+ * Format a number as GBP currency with £ prefix and 2 decimal places.
+ *   854.9     → "£854.90"
+ *   1200      → "£1,200.00"
+ *   1234.567  → "£1,234.57"
+ */
+export function formatGBP(amount: number): string {
+  return `\u00A3${amount.toLocaleString('en-GB', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
 export function base64ToArrayBuffer(base64: string): ArrayBuffer {
   const binaryString = atob(base64);
   const bytes = new Uint8Array(binaryString.length);

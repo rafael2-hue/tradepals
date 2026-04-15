@@ -28,6 +28,7 @@ import { sendInvoice } from '../lib/stripe';
 import { sendPushNotification } from '../lib/notifications';
 import { generateInvoicePdf, sendInvoiceViaEmail, sendInvoiceViaSMS } from '../lib/invoice-pdf';
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature, SubscriptionTier } from '../lib/subscription';
+import { formatGBP } from '../lib/utils';
 
 
 
@@ -249,7 +250,7 @@ export default function JobDetailScreen({
 
     Alert.alert(
       'Send Invoice',
-      `Send this \u00A3${amount.toLocaleString()} invoice to ${q.customer_name}?`,
+      `Send this ${formatGBP(amount)} invoice to ${q.customer_name}?`,
       buttons,
     );
   };
@@ -441,7 +442,7 @@ export default function JobDetailScreen({
             {quote.line_items.map((item, i) => (
               <View key={i} style={styles.lineItemRow}>
                 <Text style={styles.lineItemDesc}>{item.description}</Text>
-                <Text style={styles.lineItemCost}>{'\u00A3'}{item.estimated_cost.toLocaleString()}</Text>
+                <Text style={styles.lineItemCost}>{formatGBP(item.estimated_cost)}</Text>
               </View>
             ))}
 
@@ -449,7 +450,7 @@ export default function JobDetailScreen({
             <View style={styles.lineItemTotal}>
               <Text style={styles.lineItemTotalLabel}>Total</Text>
               <Text style={styles.lineItemTotalValue}>
-                {'\u00A3'}{quote.line_items.reduce((sum, item) => sum + item.estimated_cost, 0).toLocaleString()}
+                {formatGBP(quote.line_items.reduce((sum, item) => sum + item.estimated_cost, 0))}
               </Text>
             </View>
 
@@ -539,50 +540,34 @@ export default function JobDetailScreen({
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       >
-        {/* Pipeline tracker — each step has a semantic colour:
-            Estimate = onyx (baseline), Invoiced = blue (money in motion),
-            Paid = green (money received). Line between step N and N-1 uses
-            step N's colour so the flow visibly "ignites" when each step
-            completes. */}
+        {/* Pipeline tracker — segmented progress bar matching the EICR form
+            fill style. Each completed-or-current step is green, upcoming
+            steps are light grey. Current step label shown above the bar. */}
         <View style={styles.pipelineCard}>
-          {PIPELINE_STEPS.map((step, i) => {
-            const isActive = i <= currentStepIndex;
-            const isCurrent = i === currentStepIndex;
-            const stepColor =
-              step.key === 'paid' ? colors.status.success :
-              step.key === 'invoiced' ? colors.payment :
-              colors.accent;
-            return (
-              <React.Fragment key={step.key}>
-                {i > 0 && (
-                  <View
-                    style={[
-                      styles.pipelineLine,
-                      isActive && { backgroundColor: stepColor },
-                    ]}
-                  />
-                )}
-                <View style={styles.pipelineStep}>
-                  <View
-                    style={[
-                      styles.pipelineDot,
-                      isActive && { backgroundColor: stepColor, borderColor: stepColor },
-                    ]}
-                  >
-                    {isActive && <Ionicons name="checkmark" size={10} color={colors.white} />}
-                  </View>
-                  <Text
-                    style={[
-                      styles.pipelineLabel,
-                      isActive && { color: stepColor, fontFamily: typography.labelSm.fontFamily },
-                    ]}
-                  >
-                    {step.label}
-                  </Text>
-                </View>
-              </React.Fragment>
-            );
-          })}
+          <View style={styles.pipelineLabelRow}>
+            <Text style={styles.pipelineCurrentLabel}>
+              {PIPELINE_STEPS[currentStepIndex].label}
+            </Text>
+            <Text style={styles.pipelineCount}>
+              {currentStepIndex + 1} / {PIPELINE_STEPS.length}
+            </Text>
+          </View>
+          <View style={styles.pipelineBar}>
+            {PIPELINE_STEPS.map((step, i) => {
+              const isFilled = i <= currentStepIndex;
+              return (
+                <View
+                  key={step.key}
+                  style={[
+                    styles.pipelineSegment,
+                    isFilled && styles.pipelineSegmentFilled,
+                    i === 0 && styles.pipelineSegmentFirst,
+                    i === PIPELINE_STEPS.length - 1 && styles.pipelineSegmentLast,
+                  ]}
+                />
+              );
+            })}
+          </View>
         </View>
 
         {/* Hero card — price + summary + contact */}
@@ -593,10 +578,10 @@ export default function JobDetailScreen({
           <View style={styles.priceBlock}>
             <Text style={styles.heroPrice}>
               {job.invoiceAmount != null
-                ? `\u00A3${job.invoiceAmount.toLocaleString()}`
+                ? formatGBP(job.invoiceAmount)
                 : hasOfficialQuote
-                  ? `\u00A3${activeQuote.total_estimate_high.toLocaleString()}`
-                  : `\u00A3${job.quote.total_estimate_low.toLocaleString()} \u2013 \u00A3${job.quote.total_estimate_high.toLocaleString()}`}
+                  ? formatGBP(activeQuote.total_estimate_high)
+                  : `${formatGBP(job.quote.total_estimate_low)} \u2013 ${formatGBP(job.quote.total_estimate_high)}`}
             </Text>
           </View>
 
@@ -614,7 +599,7 @@ export default function JobDetailScreen({
             </>
           ) : null}
           <Text style={styles.heroRowMeta}>
-            {timeAgo(job.createdAt)}  {'\u00B7'}  {(job.quote.urgency ?? 'routine').charAt(0).toUpperCase() + (job.quote.urgency ?? 'routine').slice(1)}  {'\u00B7'}  {job.source === 'live' ? 'Live' : job.source === 'voice' ? 'Voice' : 'Manual'}
+            {timeAgo(job.createdAt)}  {'\u00B7'}  <Text style={['urgent', 'emergency'].includes(job.quote.urgency ?? '') ? styles.urgencyHot : undefined}>{(job.quote.urgency ?? 'routine').charAt(0).toUpperCase() + (job.quote.urgency ?? 'routine').slice(1)}</Text>  {'\u00B7'}  {job.source === 'live' ? 'Live' : job.source === 'voice' ? 'Voice' : 'Manual'}
           </Text>
           {job.customerPhone && (
             <>
@@ -639,17 +624,17 @@ export default function JobDetailScreen({
               <View style={styles.heroDivider} />
               <View style={styles.heroDetailRow}>
                 <Text style={styles.heroDetailLabel}>Invoiced</Text>
-                <Text style={styles.heroDetailValue}>{'\u00A3'}{job.invoiceAmount.toLocaleString()}</Text>
+                <Text style={styles.heroDetailValue}>{formatGBP(job.invoiceAmount)}</Text>
               </View>
               {job.invoiceStatus === 'paid' && job.commissionAmount != null && (
                 <>
                   <View style={styles.heroDetailRow}>
                     <Text style={styles.heroDetailLabel}>Commission ({Math.round((job.commissionRate ?? 0) * 100)}%)</Text>
-                    <Text style={[styles.heroDetailValue, { color: colors.status.error }]}>-{'\u00A3'}{job.commissionAmount.toLocaleString()}</Text>
+                    <Text style={[styles.heroDetailValue, { color: colors.status.error }]}>-{formatGBP(job.commissionAmount)}</Text>
                   </View>
                   <View style={styles.heroDetailRow}>
                     <Text style={styles.summaryPayoutLabel}>Your Payout</Text>
-                    <Text style={styles.summaryPayoutValue}>{'\u00A3'}{((job.invoiceAmount ?? 0) - job.commissionAmount).toLocaleString()}</Text>
+                    <Text style={styles.summaryPayoutValue}>{formatGBP((job.invoiceAmount ?? 0) - job.commissionAmount)}</Text>
                   </View>
                 </>
               )}
@@ -692,11 +677,31 @@ export default function JobDetailScreen({
           <View style={styles.detailsSection}>
             <TouchableOpacity style={styles.collapsibleHeader} onPress={() => toggleSection('payment')} activeOpacity={0.7}>
               <View style={styles.sectionTitleRow}>
-                <Ionicons name="card-outline" size={16} color={colors.accent} />
+                <Ionicons name="card-outline" size={16} color={colors.payment} />
                 <Text style={styles.sectionTitle}>Payment</Text>
                 {job.invoiceStatus !== 'none' && (
-                  <View style={styles.sectionBadge}>
-                    <Text style={styles.sectionBadgeText}>
+                  <View
+                    style={[
+                      styles.sectionBadge,
+                      {
+                        backgroundColor:
+                          job.invoiceStatus === 'paid'
+                            ? colors.statusBg.success
+                            : colors.statusBg.info,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.sectionBadgeText,
+                        {
+                          color:
+                            job.invoiceStatus === 'paid'
+                              ? colors.status.success
+                              : colors.payment,
+                        },
+                      ]}
+                    >
                       {job.invoiceStatus === 'paid' ? 'Paid' : 'Sent'}
                     </Text>
                   </View>
@@ -710,11 +715,11 @@ export default function JobDetailScreen({
                   <>
                     <View style={styles.detailRow}>
                       <Text style={styles.detailLabel}>Amount</Text>
-                      <Text style={styles.detailValue}>{'\u00A3'}{job.invoiceAmount.toLocaleString()}</Text>
+                      <Text style={styles.detailValue}>{formatGBP(job.invoiceAmount)}</Text>
                     </View>
                     <View style={styles.detailRow}>
                       <Text style={styles.detailLabel}>Status</Text>
-                      <Text style={[styles.detailValue, { color: job.invoiceStatus === 'paid' ? colors.status.success : colors.accent }]}>
+                      <Text style={[styles.detailValue, { color: job.invoiceStatus === 'paid' ? colors.status.success : colors.payment }]}>
                         {job.invoiceStatus === 'paid' ? 'Paid' : 'Sent'}
                       </Text>
                     </View>
@@ -728,11 +733,11 @@ export default function JobDetailScreen({
                       <>
                         <View style={styles.detailRow}>
                           <Text style={styles.detailLabel}>Commission</Text>
-                          <Text style={[styles.detailValue, { color: colors.status.error }]}>-{'\u00A3'}{job.commissionAmount.toLocaleString()}</Text>
+                          <Text style={[styles.detailValue, { color: colors.status.error }]}>-{formatGBP(job.commissionAmount)}</Text>
                         </View>
                         <View style={styles.detailRow}>
                           <Text style={[styles.detailLabel, { fontWeight: '600' }]}>Your Payout</Text>
-                          <Text style={[styles.detailValue, { color: colors.status.success, fontWeight: '600' }]}>{'\u00A3'}{((job.invoiceAmount ?? 0) - job.commissionAmount).toLocaleString()}</Text>
+                          <Text style={[styles.detailValue, { color: colors.status.success, fontWeight: '600' }]}>{formatGBP((job.invoiceAmount ?? 0) - job.commissionAmount)}</Text>
                         </View>
                       </>
                     )}
@@ -890,17 +895,17 @@ export default function JobDetailScreen({
       {/* Floating action button */}
       {showCreateInvoiceButton && (
         <View style={styles.floatingCard}>
-          <Button title="Create Invoice" size="lg" onPress={handleCreateInvoice} fullWidth />
+          <Button title="Create Invoice" size="lg" variant="payment" onPress={handleCreateInvoice} fullWidth />
         </View>
       )}
       {showSendInvoiceButton && (
         <View style={styles.floatingCard}>
-          <Button title="Send Invoice" size="lg" fullWidth onPress={handleSendInvoice} />
+          <Button title="Send Invoice" size="lg" variant="payment" fullWidth onPress={handleSendInvoice} />
         </View>
       )}
       {showRemindButton && (
         <View style={styles.floatingCard}>
-          <Button title="Remind Customer" size="lg" onPress={handleRemindCustomer} fullWidth />
+          <Button title="Remind Customer" size="lg" variant="payment" onPress={handleRemindCustomer} fullWidth />
         </View>
       )}
     </ScreenContainer>
@@ -936,44 +941,53 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
 
-  // Pipeline tracker
+  // Pipeline tracker — segmented bar matching EICR form fill style
   pipelineCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'center',
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border.light,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.md,
+    padding: spacing.lg,
     marginBottom: spacing.md,
+    minHeight: 60,
     ...shadows.sm,
   },
-  pipelineStep: {
+  pipelineLabelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: spacing.xs,
+    marginBottom: spacing.sm,
   },
-  pipelineDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: colors.border.default,
-    backgroundColor: colors.bg.screen,
-    alignItems: 'center',
-    justifyContent: 'center',
+  pipelineCurrentLabel: {
+    ...typography.bodySm,
+    color: colors.text.primary,
+    fontFamily: 'Inter_500Medium',
   },
-  pipelineLine: {
-    height: 2,
+  pipelineCount: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    fontVariant: ['tabular-nums'],
+  },
+  pipelineBar: {
+    flexDirection: 'row',
+    height: 6,
+    gap: 2,
+  },
+  pipelineSegment: {
     flex: 1,
     backgroundColor: colors.border.light,
-    marginTop: 9,
+    borderRadius: 1,
   },
-  pipelineLabel: {
-    ...typography.tiny,
-    color: colors.text.tertiary,
-    textAlign: 'center',
+  pipelineSegmentFilled: {
+    backgroundColor: colors.status.success,
+  },
+  pipelineSegmentFirst: {
+    borderTopLeftRadius: radii.xs,
+    borderBottomLeftRadius: radii.xs,
+  },
+  pipelineSegmentLast: {
+    borderTopRightRadius: radii.xs,
+    borderBottomRightRadius: radii.xs,
   },
 
   headerActions: {
@@ -1010,18 +1024,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border.light,
     ...shadows.sm,
   },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  heroName: {
-    ...typography.h2,
-    color: colors.text.primary,
-    flex: 1,
-    marginRight: spacing.sm,
-  },
   // Hero row styles
   heroRowText: {
     ...typography.bodySm,
@@ -1033,9 +1035,13 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     paddingVertical: 4,
   },
+  urgencyHot: {
+    color: colors.status.error,
+    fontFamily: 'Inter_500Medium',
+  },
   heroRowLink: {
     ...typography.bodySm,
-    color: colors.accent,
+    color: colors.text.link,
     paddingVertical: 4,
   },
   heroRowDivider: {
@@ -1046,29 +1052,21 @@ const styles = StyleSheet.create({
   priceBlock: {
     alignItems: 'center',
     paddingVertical: spacing.md,
-    gap: spacing.sm,
-  },
-  heroPriceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    minHeight: 60,
+    justifyContent: 'center',
   },
   heroPrice: {
     fontSize: 34,
-    fontFamily: typography.display.fontFamily,
+    fontFamily: 'Inter_500Medium',
     letterSpacing: -1,
     color: colors.text.primary,
+    textAlign: 'center',
   },
   heroSummary: {
     ...typography.bodySm,
     color: colors.text.secondary,
     lineHeight: 20,
     marginTop: spacing.sm,
-  },
-  seeMoreText: {
-    ...typography.captionBold,
-    color: colors.accent,
-    marginTop: spacing.xs,
   },
   heroDivider: {
     height: StyleSheet.hairlineWidth,
@@ -1087,24 +1085,8 @@ const styles = StyleSheet.create({
   },
   heroDetailValue: {
     ...typography.label,
+    fontFamily: 'Inter_500Medium',
     color: colors.text.primary,
-  },
-  stageBadge: {
-    backgroundColor: colors.bg.input,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radii.pill,
-  },
-  stageBadgeOfficial: {
-    backgroundColor: colors.statusBg.success,
-  },
-  stageBadgeText: {
-    ...typography.captionBold,
-    color: colors.text.tertiary,
-    fontSize: 11,
-  },
-  stageBadgeTextOfficial: {
-    color: colors.status.success,
   },
   summaryPayoutLabel: {
     ...typography.label,
@@ -1112,6 +1094,7 @@ const styles = StyleSheet.create({
   },
   summaryPayoutValue: {
     ...typography.h3,
+    fontFamily: 'Inter_500Medium',
     color: colors.status.success,
   },
 
@@ -1136,14 +1119,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sectionBadge: {
-    backgroundColor: colors.statusBg.warning,
+    backgroundColor: colors.statusBg.info,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: radii.pill,
   },
   sectionBadgeText: {
     ...typography.captionBold,
-    color: colors.accent,
+    color: colors.payment,
     fontSize: 10,
   },
   sectionCount: {
@@ -1175,6 +1158,7 @@ const styles = StyleSheet.create({
   },
   detailValue: {
     ...typography.label,
+    fontFamily: 'Inter_500Medium',
     color: colors.text.primary,
   },
   emptyDetail: {
@@ -1196,70 +1180,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // Create Official Quote CTA
-  createOfficialCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accent,
-    borderRadius: radii.md,
-    paddingVertical: spacing.md,
-    marginBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  ctaTitle: {
-    ...typography.label,
-    color: colors.white,
-  },
-
-  // Quote label row (legacy — kept for reference)
-  quoteLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  officialBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: colors.statusBg.success,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-  },
-  officialBadgeText: {
-    ...typography.captionBold,
-    color: colors.status.success,
-    fontSize: 10,
-  },
-
-  // AI description
-  aiDescCard: {
-    backgroundColor: colors.bg.card,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.accent,
-    borderRadius: radii.md,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-    ...shadows.sm,
-  },
-  aiDescLabel: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    marginBottom: spacing.xs,
-    fontSize: 10,
-  },
-  aiDescText: {
-    ...typography.bodySm,
-    color: colors.text.secondary,
-    lineHeight: 20,
-    fontStyle: 'italic',
-  },
-
   // Sections
-  section: { marginBottom: spacing.xl },
   sectionTitle: {
     ...typography.overline,
     color: colors.text.primary,
@@ -1511,9 +1432,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginTop: 12,
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.accent,
-    backgroundColor: 'rgba(249, 105, 0, 0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border.default,
+    backgroundColor: colors.bg.card,
   },
   downloadPdfText: {
     ...typography.label,

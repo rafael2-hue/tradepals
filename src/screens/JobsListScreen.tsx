@@ -22,6 +22,7 @@ import { loadJobs, deleteJob, markJobComplete } from '../lib/storage';
 import { updateLearningFromJob } from '../lib/learning';
 import { useAuth } from '../contexts/AuthContext';
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo } from '../lib/subscription';
+import { formatGBP } from '../lib/utils';
 
 // Semantic status colours — each payment state has a specific meaning:
 //   orange = pending / awaiting electrician action
@@ -235,7 +236,7 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
       <ListRow
         title={item.quote.customer_name}
         subtitle={address.length > 50 ? address.slice(0, 50) + '...' : address}
-        rightLabel={`\u00A3${displayPrice.toLocaleString()}`}
+        rightLabel={formatGBP(displayPrice)}
         rightSublabel={`${formatDate(item.createdAt)} \u00B7 ${urgencyLabel}`}
         statusColor={barColor}
         badge={

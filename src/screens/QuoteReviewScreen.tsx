@@ -16,7 +16,7 @@ import { Quote } from '../types/quote';
 import { Job, ConversationMessage } from '../types/job';
 import { EquipmentHighlight } from '../types/detection';
 import { saveJob, updateJobPaymentStatus, saveCustomerPushToken } from '../lib/storage';
-import { generateUUID } from '../lib/utils';
+import { generateUUID, formatGBP } from '../lib/utils';
 import { useElectricianContext } from '../hooks/useElectricianContext';
 import { sendPushNotification, getDevicePushToken } from '../lib/notifications';
 import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
@@ -190,7 +190,7 @@ export default function QuoteReviewScreen({
         <View style={styles.totalHero}>
           <Text style={styles.totalLabel}>Estimated Total</Text>
           <Text style={styles.totalRange}>
-            {'\u00A3'}{quote.total_estimate_low.toLocaleString()} {'\u2013'} {'\u00A3'}{quote.total_estimate_high.toLocaleString()}
+            {formatGBP(quote.total_estimate_low)} {'\u2013'} {formatGBP(quote.total_estimate_high)}
           </Text>
           <Text style={styles.customerNameWhite}>{quote.customer_name}</Text>
         </View>
@@ -210,7 +210,7 @@ export default function QuoteReviewScreen({
         {quote.line_items.map((item, i) => (
           <View key={i} style={styles.lineItemRow}>
             <Text style={styles.lineItemDesc} numberOfLines={1}>{item.description}</Text>
-            <Text style={styles.lineItemCost}>{'\u00A3'}{item.estimated_cost.toLocaleString()}</Text>
+            <Text style={styles.lineItemCost}>{formatGBP(item.estimated_cost)}</Text>
           </View>
         ))}
 

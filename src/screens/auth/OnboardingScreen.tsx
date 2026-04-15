@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.hero.overlayLight,
   },
   progressSegmentFilled: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.status.success,
   },
   progressLabel: {
     ...typography.caption,

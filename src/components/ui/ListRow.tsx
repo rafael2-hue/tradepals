@@ -107,6 +107,7 @@ const styles = StyleSheet.create({
   },
   rightLabel: {
     ...typography.label,
+    fontFamily: 'Inter_500Medium',
     color: colors.text.primary,
   },
   rightSublabel: {

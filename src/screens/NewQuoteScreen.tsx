@@ -121,16 +121,14 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           Choose how you'd like to describe the work and get an instant quote
         </Text>
 
-        {/* Voice Quote + Manual Quote — white cards with tinted icon squares */}
+        {/* Voice Quote + Manual Quote — subtle coloured icons, no tinted square */}
         <View style={styles.cardsRow}>
           <TouchableOpacity
             style={styles.cardHalf}
             onPress={handleVoiceQuote}
             activeOpacity={0.85}
           >
-            <View style={[styles.iconTinted, { backgroundColor: colors.statusBg.info }]}>
-              <Ionicons name="mic" size={22} color={colors.payment} />
-            </View>
+            <Ionicons name="mic" size={26} color={colors.status.error} style={styles.cardIcon} />
             <Text style={styles.cardLightTitle}>Voice{'\n'}Quote</Text>
             <Text style={styles.cardLightDesc}>Describe by voice</Text>
           </TouchableOpacity>
@@ -140,9 +138,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
             onPress={() => navigation.navigate('ManualQuote')}
             activeOpacity={0.85}
           >
-            <View style={[styles.iconTinted, { backgroundColor: colors.statusBg.warning }]}>
-              <Ionicons name="create" size={22} color={colors.status.warning} />
-            </View>
+            <Ionicons name="create-outline" size={26} color={colors.text.primary} style={styles.cardIcon} />
             <Text style={styles.cardLightTitle}>Manual{'\n'}Quote</Text>
             <Text style={styles.cardLightDesc}>Photos + text</Text>
           </TouchableOpacity>
@@ -154,9 +150,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           onPress={handleLiveSession}
           activeOpacity={0.85}
         >
-          <View style={[styles.iconTinted, { backgroundColor: colors.statusBg.success }]}>
-            <Ionicons name="videocam" size={22} color={colors.status.success} />
-          </View>
+          <Ionicons name="videocam-outline" size={26} color={colors.text.primary} style={styles.cardIcon} />
           <Text style={styles.cardLightTitle}>Live Session</Text>
           <Text style={styles.cardLightDesc}>Point your camera at the job</Text>
           <View style={styles.betaBadge}>
@@ -244,12 +238,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.md,
   },
-  iconTinted: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    justifyContent: 'center',
-    alignItems: 'center',
+  cardIcon: {
     marginBottom: spacing.md,
   },
   cardLightTitle: {

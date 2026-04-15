@@ -16,6 +16,7 @@ import { shadows } from '../../constants/shadows';
 import { ScreenContainer, ScreenHeader, Button, Divider } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import { markInvoicePaid } from '../../lib/storage';
+import { formatGBP } from '../../lib/utils';
 import { Quote } from '../../types/quote';
 
 // Lazy-load Stripe (unavailable in Expo Go)
@@ -199,7 +200,7 @@ export default function CustomerInvoiceScreen({
             {paid ? 'Amount Paid' : 'Amount Due'}
           </Text>
           <Text style={styles.amountValue}>
-            {'\u00A3'}{invoice.invoice_amount.toLocaleString()}
+            {formatGBP(invoice.invoice_amount)}
           </Text>
           <View style={[styles.statusBadge, paid ? styles.statusPaid : styles.statusUnpaid]}>
             <Ionicons
@@ -231,7 +232,7 @@ export default function CustomerInvoiceScreen({
                 <View key={i} style={styles.breakdownRow}>
                   <Text style={styles.breakdownDesc}>{item.description}</Text>
                   <Text style={styles.breakdownCost}>
-                    {'\u00A3'}{item.estimated_cost.toLocaleString()}
+                    {formatGBP(item.estimated_cost)}
                   </Text>
                 </View>
               ))}
@@ -239,7 +240,7 @@ export default function CustomerInvoiceScreen({
               <View style={styles.breakdownRow}>
                 <Text style={styles.totalLabel}>Total</Text>
                 <Text style={styles.totalValue}>
-                  {'\u00A3'}{invoice.invoice_amount.toLocaleString()}
+                  {formatGBP(invoice.invoice_amount)}
                 </Text>
               </View>
             </View>
@@ -271,7 +272,7 @@ export default function CustomerInvoiceScreen({
       {!paid && (
         <View style={styles.payBar}>
           <Button
-            title={paying ? 'Processing...' : `Pay \u00A3${invoice.invoice_amount.toLocaleString()}`}
+            title={paying ? 'Processing...' : `Pay ${formatGBP(invoice.invoice_amount)}`}
             variant="payment"
             onPress={handlePay}
             disabled={paying}

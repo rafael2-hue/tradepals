@@ -187,6 +187,8 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
           title={submitting ? "Generating Quote..." : "Get Quote"}
           onPress={handleSubmit}
           loading={submitting}
+          variant="payment"
+          iconLeft={<Ionicons name="sparkles" size={18} color={colors.white} />}
         />
 
         <View style={{ height: 120 }} />
