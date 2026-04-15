@@ -695,7 +695,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <FieldRow label="Estimated Age of Wiring" value={cert.estimatedAgeOfWiring || ''} onChangeText={(v) => updateField('estimatedAgeOfWiring', v)} placeholder="e.g. Circa 1985" />
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Evidence of Alterations</Text>
-            <Switch value={cert.evidenceOfAlterations ?? false} onValueChange={(v) => updateField('evidenceOfAlterations', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+            <Switch value={cert.evidenceOfAlterations ?? false} onValueChange={(v) => updateField('evidenceOfAlterations', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
           </View>
           {cert.evidenceOfAlterations && (
             <FieldRow label="Age of Alterations" value={cert.alterationsAge || ''} onChangeText={(v) => updateField('alterationsAge', v)} />
@@ -704,7 +704,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <FieldRow label="Previous Certificate Number" value={cert.previousCertificateNumber || ''} onChangeText={(v) => updateField('previousCertificateNumber', v)} />
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Installation Records Available</Text>
-            <Switch value={cert.installationRecordsAvailable ?? false} onValueChange={(v) => updateField('installationRecordsAvailable', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+            <Switch value={cert.installationRecordsAvailable ?? false} onValueChange={(v) => updateField('installationRecordsAvailable', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
           </View>
           {cert.installationRecordsAvailable && (
             <FieldRow label="Records Held By" value={cert.recordsHeldBy || ''} onChangeText={(v) => updateField('recordsHeldBy', v)} />
@@ -745,11 +745,11 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         <CollapsibleSection title="Confirmations" sectionKey="confirmations" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'confirmations'} hasData={sectionHasData('confirmations')}>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Supply Polarity Confirmed</Text>
-            <Switch value={cert.supplyPolarityConfirmed ?? false} onValueChange={(v) => updateField('supplyPolarityConfirmed', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+            <Switch value={cert.supplyPolarityConfirmed ?? false} onValueChange={(v) => updateField('supplyPolarityConfirmed', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Phase Sequence Confirmed</Text>
-            <Switch value={cert.phaseSequenceConfirmed ?? false} onValueChange={(v) => updateField('phaseSequenceConfirmed', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+            <Switch value={cert.phaseSequenceConfirmed ?? false} onValueChange={(v) => updateField('phaseSequenceConfirmed', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
           </View>
         </CollapsibleSection>
 
@@ -764,23 +764,23 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <FieldRow label="Bonding Conductor CSA" value={cert.bondingConductorCsa || ''} onChangeText={(v) => updateField('bondingConductorCsa', v)} />
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Water Bonded</Text>
-            <Switch value={cert.waterBonded ?? false} onValueChange={(v) => updateField('waterBonded', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+            <Switch value={cert.waterBonded ?? false} onValueChange={(v) => updateField('waterBonded', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Gas Bonded</Text>
-            <Switch value={cert.gasBonded ?? false} onValueChange={(v) => updateField('gasBonded', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+            <Switch value={cert.gasBonded ?? false} onValueChange={(v) => updateField('gasBonded', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Oil Bonded</Text>
-            <Switch value={cert.oilBonded ?? false} onValueChange={(v) => updateField('oilBonded', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+            <Switch value={cert.oilBonded ?? false} onValueChange={(v) => updateField('oilBonded', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Structural Steel Bonded</Text>
-            <Switch value={cert.structuralSteelBonded ?? false} onValueChange={(v) => updateField('structuralSteelBonded', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+            <Switch value={cert.structuralSteelBonded ?? false} onValueChange={(v) => updateField('structuralSteelBonded', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
           </View>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Lightning Protection Bonded</Text>
-            <Switch value={cert.lightningProtectionBonded ?? false} onValueChange={(v) => updateField('lightningProtectionBonded', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+            <Switch value={cert.lightningProtectionBonded ?? false} onValueChange={(v) => updateField('lightningProtectionBonded', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
           </View>
           <FieldRow label="Additional Bonding / Other Services" value={cert.additionalBondingOtherServices || cert.otherBonding || ''} onChangeText={(v) => updateField('additionalBondingOtherServices', v)} />
         </CollapsibleSection>
@@ -806,7 +806,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <Text style={[fieldStyles.label, { marginTop: spacing.lg }]}>FRONT END RCD</Text>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>RCD Present</Text>
-            <Switch value={cert.frontEndRcdPresent ?? false} onValueChange={(v) => updateField('frontEndRcdPresent', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+            <Switch value={cert.frontEndRcdPresent ?? false} onValueChange={(v) => updateField('frontEndRcdPresent', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
           </View>
           {cert.frontEndRcdPresent && (
             <>
@@ -815,7 +815,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
               <FieldRow label="Operating Time (ms)" value={cert.frontEndRcdOperatingTime?.toString() || ''} onChangeText={(v) => updateField('frontEndRcdOperatingTime', parseInt(v) || undefined)} keyboardType="numeric" />
               <View style={styles.toggleRow}>
                 <Text style={styles.toggleLabel}>S-Type (Time Delayed)</Text>
-                <Switch value={cert.frontEndRcdSType ?? false} onValueChange={(v) => updateField('frontEndRcdSType', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+                <Switch value={cert.frontEndRcdSType ?? false} onValueChange={(v) => updateField('frontEndRcdSType', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
               </View>
             </>
           )}
@@ -839,7 +839,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
                 <FieldRow label="Rating (A)" value={circuit.overcurrentRating?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'overcurrentRating', parseFloat(v) || 0)} keyboardType="numeric" />
                 <View style={styles.toggleRow}>
                   <Text style={styles.toggleLabel}>RCD Present</Text>
-                  <Switch value={circuit.rcdPresent} onValueChange={(v) => updateCircuit(index, 'rcdPresent', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+                  <Switch value={circuit.rcdPresent} onValueChange={(v) => updateCircuit(index, 'rcdPresent', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
                 </View>
                 <FieldRow label="Insulation L-N (M\u03A9)" value={circuit.insulationResistanceLN?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'insulationResistanceLN', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
                 <FieldRow label="Insulation L-PE (M\u03A9)" value={circuit.insulationResistanceLPE?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'insulationResistanceLPE', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
@@ -847,7 +847,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
                 <FieldRow label="Zs (\u03A9)" value={circuit.zs?.toString() || ''} onChangeText={(v) => updateCircuit(index, 'zs', parseFloat(v) || undefined)} keyboardType="decimal-pad" />
                 <View style={styles.toggleRow}>
                   <Text style={styles.toggleLabel}>Polarity Confirmed</Text>
-                  <Switch value={circuit.polarity} onValueChange={(v) => updateCircuit(index, 'polarity', v)} trackColor={{ false: colors.border.default, true: colors.accent }} thumbColor={colors.white} />
+                  <Switch value={circuit.polarity} onValueChange={(v) => updateCircuit(index, 'polarity', v)} trackColor={{ false: colors.border.default, true: colors.status.success }} thumbColor={colors.white} />
                 </View>
                 {circuit.observationCode && (
                   <View style={styles.circuitObsRow}>

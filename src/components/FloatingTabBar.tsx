@@ -16,7 +16,6 @@ const ICON_MAP: Record<string, { active: keyof typeof Ionicons.glyphMap; inactiv
 export default function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const slideX = useRef(new Animated.Value(0)).current;
-  const scaleAnims = useRef(state.routes.map(() => new Animated.Value(1))).current;
   const tabLayouts = useRef<{ x: number; width: number }[]>([]);
   const [ready, setReady] = useState(false);
 
@@ -25,26 +24,14 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
     const layout = tabLayouts.current[state.index];
     if (!layout) return;
 
+    // Only the pill indicator slides — icons no longer scale-pop on press
+    // (SPT-25). The indicator sliding alone gives enough visual feedback.
     Animated.spring(slideX, {
       toValue: layout.x,
       useNativeDriver: false,
       tension: 68,
       friction: 12,
     }).start();
-
-    Animated.sequence([
-      Animated.timing(scaleAnims[state.index], {
-        toValue: 1.2,
-        duration: 80,
-        useNativeDriver: true,
-      }),
-      Animated.spring(scaleAnims[state.index], {
-        toValue: 1,
-        useNativeDriver: true,
-        tension: 300,
-        friction: 10,
-      }),
-    ]).start();
   }, [state.index, ready]);
 
   // Visibility checks AFTER all hooks
@@ -121,13 +108,11 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
                 activeOpacity={0.6}
                 onLayout={(e) => handleTabLayout(index, e)}
               >
-                <Animated.View style={{ transform: [{ scale: scaleAnims[index] }] }}>
-                  <Ionicons
-                    name={iconName}
-                    size={22}
-                    color={focused ? colors.accent : 'rgba(0,0,0,0.35)'}
-                  />
-                </Animated.View>
+                <Ionicons
+                  name={iconName}
+                  size={22}
+                  color={focused ? colors.accent : 'rgba(0,0,0,0.35)'}
+                />
                 <Text
                   style={[
                     styles.label,

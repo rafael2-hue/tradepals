@@ -587,12 +587,16 @@ export default function JobDetailScreen({
 
         {/* Hero card — price + summary + contact */}
         <View style={styles.heroCard}>
-          {/* Price block — big, centered, commanding */}
+          {/* Price block — big, centered, commanding.
+              Priority (SPT-22): invoice amount → official quote total →
+              AI estimate range. */}
           <View style={styles.priceBlock}>
             <Text style={styles.heroPrice}>
-              {hasOfficialQuote
-                ? `\u00A3${activeQuote.total_estimate_high.toLocaleString()}`
-                : `\u00A3${job.quote.total_estimate_low.toLocaleString()} \u2013 \u00A3${job.quote.total_estimate_high.toLocaleString()}`}
+              {job.invoiceAmount != null
+                ? `\u00A3${job.invoiceAmount.toLocaleString()}`
+                : hasOfficialQuote
+                  ? `\u00A3${activeQuote.total_estimate_high.toLocaleString()}`
+                  : `\u00A3${job.quote.total_estimate_low.toLocaleString()} \u2013 \u00A3${job.quote.total_estimate_high.toLocaleString()}`}
             </Text>
           </View>
 

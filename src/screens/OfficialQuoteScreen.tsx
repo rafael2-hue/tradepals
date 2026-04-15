@@ -414,7 +414,7 @@ export default function OfficialQuoteScreen({
             <Ionicons
               name={voiceMode ? 'create-outline' : 'mic-outline'}
               size={22}
-              color={colors.accent}
+              color={voiceMode ? colors.accent : colors.payment}
             />
           </TouchableOpacity>
         }
@@ -440,7 +440,7 @@ export default function OfficialQuoteScreen({
             )}
 
             {voice.isProcessing && (
-              <ActivityIndicator size="large" color={colors.accent} style={{ marginVertical: spacing.xl }} />
+              <ActivityIndicator size="large" color={colors.payment} style={{ marginVertical: spacing.xl }} />
             )}
 
             {(voice.transcript || voice.partialTranscript) && (
@@ -863,7 +863,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     justifyContent: 'center',
     alignItems: 'center',
     ...shadows.lg,

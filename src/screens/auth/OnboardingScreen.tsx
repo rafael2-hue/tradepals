@@ -223,7 +223,7 @@ export default function OnboardingScreen() {
           <Switch
             value={data.vat_registered}
             onValueChange={(v) => setData({ ...data, vat_registered: v })}
-            trackColor={{ false: colors.border.default, true: colors.accent }}
+            trackColor={{ false: colors.border.default, true: colors.status.success }}
             thumbColor={colors.white}
             ios_backgroundColor={colors.border.default}
           />

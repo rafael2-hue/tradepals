@@ -325,9 +325,9 @@ function OnboardingModal({
       <View style={onboardingStyles.overlay}>
         <View style={onboardingStyles.card}>
           <Ionicons
-            name={mode === 'voice' ? 'mic-circle' : 'camera'}
+            name={mode === 'voice' ? 'sparkles' : 'camera'}
             size={48}
-            color={colors.accent}
+            color={mode === 'voice' ? colors.payment : colors.accent}
           />
           <Text style={onboardingStyles.title}>
             {mode === 'voice' ? 'Voice Fill' : 'Camera Fill'}

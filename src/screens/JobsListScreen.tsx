@@ -221,11 +221,21 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     const urgencyLabel = (item.quote.urgency ?? 'routine').charAt(0).toUpperCase() + (item.quote.urgency ?? 'routine').slice(1);
     const address = item.quote.customer_address || 'No address provided';
 
+    // Price priority (SPT-22): invoiced amount → official quote total →
+    // AI estimate. Before, this always showed the AI estimate's low value,
+    // so updating the official quote left the list price looking stale.
+    const displayPrice =
+      item.invoiceAmount != null
+        ? item.invoiceAmount
+        : item.officialQuote?.total_estimate_high != null
+          ? item.officialQuote.total_estimate_high
+          : item.quote.total_estimate_low;
+
     return (
       <ListRow
         title={item.quote.customer_name}
         subtitle={address.length > 50 ? address.slice(0, 50) + '...' : address}
-        rightLabel={`\u00A3${item.quote.total_estimate_low.toLocaleString()}`}
+        rightLabel={`\u00A3${displayPrice.toLocaleString()}`}
         rightSublabel={`${formatDate(item.createdAt)} \u00B7 ${urgencyLabel}`}
         statusColor={barColor}
         badge={

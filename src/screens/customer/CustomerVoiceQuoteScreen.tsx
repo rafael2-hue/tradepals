@@ -193,7 +193,7 @@ export default function CustomerVoiceQuoteScreen({
             {SLIDES.map((slide, i) => (
               <View key={i} style={styles.slide}>
                 <View style={styles.slideIconContainer}>
-                  <Ionicons name={slide.icon} size={48} color={colors.accent} />
+                  <Ionicons name={slide.icon} size={48} color={colors.payment} />
                 </View>
                 <Text style={styles.slideTitle}>{slide.title}</Text>
                 <Text style={styles.slideSubtitle}>{slide.subtitle}</Text>
@@ -229,7 +229,7 @@ export default function CustomerVoiceQuoteScreen({
                     styles.dot,
                     {
                       width: dotWidth,
-                      backgroundColor: colors.accent,
+                      backgroundColor: colors.payment,
                       opacity: dotOpacity,
                     },
                   ]}
@@ -382,7 +382,7 @@ export default function CustomerVoiceQuoteScreen({
       </TouchableOpacity>
 
       <View style={styles.centre}>
-        <LiveWaveform amplitude={amplitude} isActive={isRecording} color={colors.accent} />
+        <LiveWaveform amplitude={amplitude} isActive={isRecording} color={colors.payment} />
 
         <Text style={styles.duration}>{formatDuration(duration)}</Text>
 
@@ -493,7 +493,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border.default,
   },
   dotActive: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
   },
   bottomArea: {
     paddingHorizontal: layout.screenPadding,
@@ -502,7 +502,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   getStartedButton: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     borderRadius: radii.lg,
     paddingVertical: spacing.lg,
     paddingHorizontal: spacing.xxxl,
@@ -533,10 +533,10 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: colors.accent,
+    shadowColor: colors.payment,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.4,
     shadowRadius: 20,
