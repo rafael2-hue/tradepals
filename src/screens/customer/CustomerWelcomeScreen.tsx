@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     width: layout.inputHeight,
     height: layout.inputHeight,
     borderRadius: radii.md,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   },
   inboxLinkText: {
     ...typography.label,
-    color: colors.accent,
+    color: colors.payment,
     fontSize: 14,
   },
   electricianLink: {

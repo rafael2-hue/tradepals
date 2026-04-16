@@ -166,7 +166,7 @@ export default function QuoteReviewScreen({
                 })
               }
               iconLeft={
-                <Ionicons name="chatbox-ellipses-outline" size={18} color={colors.primary} />
+                <Ionicons name="chatbox-ellipses-outline" size={18} color={colors.text.primary} />
               }
             />
             <Button title="New Request" onPress={handleNewRequest} />
@@ -264,10 +264,12 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
 
-  // ─── Total hero — compact ────────────────────────────────
+  // ─── Total hero — compact white card ────────────────────────────────
   totalHero: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.light,
     padding: spacing.xl,
     marginBottom: spacing.md,
     alignItems: 'center',
@@ -275,17 +277,17 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     ...typography.caption,
-    color: 'rgba(255,255,255,0.6)',
+    color: colors.text.tertiary,
     marginBottom: spacing.xs,
   },
   totalRange: {
     ...typography.display,
-    color: colors.white,
+    color: colors.text.primary,
     marginBottom: spacing.xs,
   },
   customerNameWhite: {
     ...typography.bodySm,
-    color: 'rgba(255,255,255,0.5)',
+    color: colors.text.secondary,
   },
 
   // ─── Estimate notice ───────────────────────────────────────

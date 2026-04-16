@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   signInButton: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     borderRadius: radii.lg,
     paddingVertical: spacing.lg,
     alignItems: 'center',

@@ -318,8 +318,10 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
   },
   amountCard: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.light,
     padding: layout.cardPadding + spacing.sm,
     alignItems: 'center',
     marginBottom: spacing.xl,
@@ -327,12 +329,12 @@ const styles = StyleSheet.create({
   },
   amountLabel: {
     ...typography.overline,
-    color: 'rgba(255,255,255,0.7)',
+    color: colors.text.tertiary,
     marginBottom: spacing.sm,
   },
   amountValue: {
     ...typography.display,
-    color: colors.white,
+    color: colors.text.primary,
     marginBottom: spacing.lg,
   },
   statusBadge: {

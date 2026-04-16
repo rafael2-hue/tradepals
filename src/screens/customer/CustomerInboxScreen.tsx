@@ -126,7 +126,7 @@ export default function CustomerInboxScreen({ navigation }: { navigation: any })
         {/* Invoice CTA */}
         {hasInvoice && (
           <View style={styles.invoiceCta}>
-            <Ionicons name="card-outline" size={14} color={colors.accent} />
+            <Ionicons name="card-outline" size={14} color={colors.payment} />
             <Text style={styles.invoiceCtaText}>
               Pay {formatGBP(job.invoiceAmount!)} now
             </Text>

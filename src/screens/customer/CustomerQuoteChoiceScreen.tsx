@@ -146,46 +146,39 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
           Choose how you'd like to describe the work and get an instant quote
         </Text>
 
-        {/* ─── Option cards ─── */}
+        {/* ─── Option cards — matching electrician NewQuoteScreen ─── */}
 
-        {/* Speak + Type row — onyx accent cards */}
         <View style={styles.cardsRow}>
           <TouchableOpacity
-            style={styles.cardAccent}
+            style={styles.cardHalf}
             onPress={handleSpeakToQuote}
             activeOpacity={0.85}
           >
-            <View style={styles.iconAccent}>
-              <Ionicons name="sparkles" size={24} color={colors.white} />
-            </View>
-            <Text style={styles.cardAccentTitle}>Speak to{'\n'}Get a Quote</Text>
-            <Text style={styles.cardAccentDesc}>Describe your situation by voice</Text>
+            <Ionicons name="mic" size={26} color={colors.text.primary} style={styles.cardIcon} />
+            <Text style={styles.cardTitle}>Voice{'\n'}Quote</Text>
+            <Text style={styles.cardDesc}>Describe by voice</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.cardAccent}
+            style={styles.cardHalf}
             onPress={() => navigation.navigate('ManualQuote')}
             activeOpacity={0.85}
           >
-            <View style={styles.iconAccent}>
-              <Ionicons name="create-outline" size={24} color={colors.white} />
-            </View>
-            <Text style={styles.cardAccentTitle}>Type to{'\n'}Get a Quote</Text>
-            <Text style={styles.cardAccentDesc}>Write what you need done</Text>
+            <Ionicons name="create" size={26} color={colors.text.primary} style={styles.cardIcon} />
+            <Text style={styles.cardTitle}>Manual{'\n'}Quote</Text>
+            <Text style={styles.cardDesc}>Photos + text</Text>
           </TouchableOpacity>
         </View>
 
         {/* Full-width white card — Show the Work */}
         <TouchableOpacity
-          style={styles.cardLightFull}
+          style={styles.cardFull}
           onPress={handleShowTheWork}
           activeOpacity={0.85}
         >
-          <View style={styles.iconLight}>
-            <Ionicons name="videocam" size={24} color={colors.text.primary} />
-          </View>
-          <Text style={styles.cardLightTitle}>Show the Work</Text>
-          <Text style={styles.cardLightDesc}>Point your camera at the job</Text>
+          <Ionicons name="videocam" size={22} color={colors.text.primary} style={styles.cardIcon} />
+          <Text style={styles.cardTitle}>Live Session</Text>
+          <Text style={styles.cardDesc}>Point your camera at the job</Text>
           <View style={styles.betaBadge}>
             <Text style={styles.betaText}>Beta</Text>
           </View>
@@ -275,8 +268,20 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
 
-  // Full-width white card (Show the Work)
-  cardLightFull: {
+  // Half-width white card — matches electrician NewQuoteScreen
+  cardHalf: {
+    flex: 1,
+    backgroundColor: colors.bg.card,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    height: 170,
+    justifyContent: 'flex-end',
+    ...shadows.sm,
+  },
+  // Full-width white card
+  cardFull: {
     backgroundColor: colors.bg.card,
     borderWidth: 1,
     borderColor: colors.border.light,
@@ -285,27 +290,21 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     ...shadows.sm,
   },
-  iconLight: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    backgroundColor: colors.bg.input,
-    justifyContent: 'center',
-    alignItems: 'center',
+  cardIcon: {
     marginBottom: spacing.md,
   },
-  cardLightTitle: {
+  cardTitle: {
     ...typography.h3,
     color: colors.text.primary,
     marginBottom: spacing.xs,
   },
-  cardLightDesc: {
+  cardDesc: {
     ...typography.caption,
     color: colors.text.tertiary,
   },
   betaBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.primary,
+    backgroundColor: colors.payment,
     borderRadius: radii.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
@@ -316,34 +315,5 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontFamily: typography.label.fontFamily,
     fontSize: 11,
-  },
-
-  // Onyx accent cards
-  cardAccent: {
-    flex: 1,
-    backgroundColor: colors.accent,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    height: 170,
-    justifyContent: 'flex-end',
-    ...shadows.sm,
-  },
-  iconAccent: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  cardAccentTitle: {
-    ...typography.h3,
-    color: colors.white,
-    marginBottom: spacing.xs,
-  },
-  cardAccentDesc: {
-    ...typography.caption,
-    color: 'rgba(255,255,255,0.8)',
   },
 });

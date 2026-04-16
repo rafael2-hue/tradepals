@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     width: layout.inputHeight,
     height: layout.inputHeight,
     borderRadius: radii.md,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
   },
   emailLinkBold: {
-    color: colors.accent,
+    color: colors.payment,
     fontWeight: '600',
   },
 });

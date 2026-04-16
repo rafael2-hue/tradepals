@@ -173,7 +173,7 @@ export default function CustomerVoiceQuoteScreen({
           style={styles.backButton}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Ionicons name="chevron-back" size={24} color="#0E0E0C" />
+          <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
         </TouchableOpacity>
 
         <View style={styles.carouselContainer}>
@@ -351,7 +351,7 @@ export default function CustomerVoiceQuoteScreen({
           style={styles.backButton}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Ionicons name="chevron-back" size={24} color="#0E0E0C" />
+          <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
         </TouchableOpacity>
 
         <View style={styles.centre}>
@@ -378,7 +378,7 @@ export default function CustomerVoiceQuoteScreen({
         style={styles.backButton}
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       >
-        <Ionicons name="chevron-back" size={24} color="#0E0E0C" />
+        <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
       </TouchableOpacity>
 
       <View style={styles.centre}>
@@ -432,14 +432,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'flex-start',
     marginLeft: spacing.lg,
     marginTop: spacing.sm,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E8EAE9',
+    borderColor: colors.border.light,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.12,

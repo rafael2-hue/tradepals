@@ -47,7 +47,7 @@ export default function CustomerJobDetailScreen({ route, navigation }: { route: 
 
   const getStatusColor = () => {
     if (job?.invoice_status === 'paid') return colors.status.success;
-    if (job?.invoice_status === 'sent') return colors.accent;
+    if (job?.invoice_status === 'sent') return colors.payment;
     return colors.text.secondary;
   };
 
@@ -98,10 +98,10 @@ export default function CustomerJobDetailScreen({ route, navigation }: { route: 
 const styles = StyleSheet.create({
   statusCard: {
     backgroundColor: colors.bg.card,
-    borderRadius: radii.xl,
+    borderRadius: radii.lg,
     padding: layout.cardPadding,
     marginBottom: spacing.xl,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border.light,
     ...shadows.sm,
   },
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: colors.bg.card,
-    borderRadius: radii.xl,
+    borderRadius: radii.lg,
     padding: layout.cardPadding,
     marginBottom: spacing.xl,
     borderWidth: 1,
@@ -165,10 +165,10 @@ const styles = StyleSheet.create({
   },
   totalAmount: {
     ...typography.h2,
-    color: colors.accent,
+    color: colors.payment,
   },
   payButton: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     borderRadius: radii.lg,
     paddingVertical: spacing.lg,
     alignItems: 'center',

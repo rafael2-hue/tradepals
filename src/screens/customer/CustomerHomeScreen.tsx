@@ -104,7 +104,7 @@ export default function CustomerHomeScreen({ navigation }: { navigation: any }) 
 
   const getStatusColor = (job: CustomerJob) => {
     if (job.invoice_status === 'paid') return colors.status.success;
-    if (job.invoice_status === 'sent') return colors.accent;
+    if (job.invoice_status === 'sent') return colors.payment;
     return colors.text.secondary;
   };
 
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
   },
   codeButton: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     borderRadius: radii.lg,
     paddingHorizontal: spacing.xl,
     justifyContent: 'center',
