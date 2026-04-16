@@ -2,6 +2,8 @@ import React from 'react';
 import { TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { colors } from '../../constants/colors';
+import { shadows } from '../../constants/shadows';
 
 /**
  * Profile avatar button — 40×40 white circle with a person-circle outline
@@ -20,7 +22,7 @@ export default function ProfileAvatarButton() {
       accessibilityLabel="Open settings"
       style={styles.button}
     >
-      <Ionicons name="person-circle-outline" size={24} color="#0E0E0C" />
+      <Ionicons name="person-circle-outline" size={24} color={colors.text.primary} />
     </TouchableOpacity>
   );
 }
@@ -30,15 +32,11 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E8EAE9',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 3,
+    borderColor: colors.border.light,
+    ...shadows.button,
   },
 });
