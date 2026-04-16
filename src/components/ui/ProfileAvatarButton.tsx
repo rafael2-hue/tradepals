@@ -1,18 +1,19 @@
 import React from 'react';
-import { TouchableOpacity, StyleSheet } from 'react-native';
+import { TouchableOpacity, StyleSheet, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors } from '../../constants/colors';
 import { shadows } from '../../constants/shadows';
+import { useAuth } from '../../contexts/AuthContext';
 
 /**
- * Profile avatar button — 40×40 white circle with a person-circle outline
- * icon. Sits top-left on every tab-root header and pushes the Settings
- * stack when tapped. Visually matches the help button on NewQuoteScreen
- * so the two icons read as a balanced pair.
+ * Profile avatar button — 40×40 white circle. Shows the company logo
+ * if one has been uploaded, otherwise falls back to a person-circle
+ * outline icon. Tapping pushes the Settings stack.
  */
 export default function ProfileAvatarButton() {
   const navigation = useNavigation<any>();
+  const { electrician } = useAuth();
 
   return (
     <TouchableOpacity
@@ -22,7 +23,11 @@ export default function ProfileAvatarButton() {
       accessibilityLabel="Open settings"
       style={styles.button}
     >
-      <Ionicons name="person-circle-outline" size={24} color={colors.text.primary} />
+      {electrician?.logo_url ? (
+        <Image source={{ uri: electrician.logo_url }} style={styles.logo} />
+      ) : (
+        <Ionicons name="person-circle-outline" size={24} color={colors.text.primary} />
+      )}
     </TouchableOpacity>
   );
 }
@@ -37,6 +42,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border.light,
+    overflow: 'hidden',
     ...shadows.button,
+  },
+  logo: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
   },
 });

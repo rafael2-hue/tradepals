@@ -8,7 +8,12 @@ import {
   ScrollView,
   Platform,
   KeyboardAvoidingView,
+  TouchableOpacity,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -25,7 +30,68 @@ export default function EditDetailsScreen({ navigation }: { navigation: any }) {
   const [contactName, setContactName] = useState(electrician?.contact_name ?? '');
   const [phone, setPhone] = useState(electrician?.phone ?? '');
   const [email, setEmail] = useState(electrician?.email ?? '');
+  const [logoUrl, setLogoUrl] = useState(electrician?.logo_url ?? '');
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const handlePickImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+      base64: true,
+    });
+
+    if (result.canceled || !result.assets?.[0]) return;
+
+    const asset = result.assets[0];
+    if (!user?.id) return;
+
+    setUploading(true);
+    try {
+      const base64Data = asset.base64;
+      if (!base64Data) throw new Error('No base64 data returned from image picker');
+
+      // Convert base64 → Uint8Array for Supabase upload
+      const binaryString = atob(base64Data);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+
+      const ext = asset.uri.split('.').pop()?.toLowerCase() || 'jpg';
+      const filePath = `logos/${user.id}.${ext}`;
+      const contentType = ext === 'png' ? 'image/png' : 'image/jpeg';
+
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, bytes, {
+          contentType,
+          upsert: true,
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(filePath);
+
+      const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+
+      // Save URL to profile
+      await supabase
+        .from('electricians')
+        .update({ logo_url: publicUrl })
+        .eq('id', user.id);
+
+      setLogoUrl(publicUrl);
+      await refreshProfile();
+    } catch (e: any) {
+      Alert.alert('Upload Failed', e?.message || 'Could not upload image. Please try again.');
+    }
+    setUploading(false);
+  };
 
   const handleSave = async () => {
     if (!user?.id) return;
@@ -57,6 +123,8 @@ export default function EditDetailsScreen({ navigation }: { navigation: any }) {
     setSaving(false);
   };
 
+  const initial = (businessName?.trim()?.charAt(0) || 'E').toUpperCase();
+
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
       <ScreenHeader title="Your Details" onBack={() => navigation.goBack()} />
@@ -73,6 +141,30 @@ export default function EditDetailsScreen({ navigation }: { navigation: any }) {
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         >
+          {/* Company image picker */}
+          <TouchableOpacity
+            style={styles.avatarContainer}
+            onPress={handlePickImage}
+            activeOpacity={0.7}
+            disabled={uploading}
+          >
+            {uploading ? (
+              <View style={styles.avatarCircle}>
+                <ActivityIndicator size="small" color={colors.text.tertiary} />
+              </View>
+            ) : logoUrl ? (
+              <Image source={{ uri: logoUrl }} style={styles.avatarCircle} />
+            ) : (
+              <View style={styles.avatarCircle}>
+                <Text style={styles.avatarInitial}>{initial}</Text>
+              </View>
+            )}
+            <View style={styles.cameraBadge}>
+              <Ionicons name="camera" size={14} color={colors.white} />
+            </View>
+          </TouchableOpacity>
+          <Text style={styles.avatarHint}>Tap to change company image</Text>
+
           <View style={styles.formCard}>
             <Text style={styles.fieldLabel}>BUSINESS NAME</Text>
             <TextInput
@@ -147,6 +239,46 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxxl,
   },
+
+  // Avatar / company image
+  avatarContainer: {
+    alignSelf: 'center',
+    marginBottom: spacing.sm,
+  },
+  avatarCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: colors.bg.input,
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  avatarInitial: {
+    ...typography.display,
+    color: colors.text.tertiary,
+  },
+  cameraBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.payment,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: colors.bg.screen,
+  },
+  avatarHint: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    textAlign: 'center',
+    marginBottom: spacing.xl,
+  },
+
+  // Form
   formCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
