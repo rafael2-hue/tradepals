@@ -238,17 +238,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       <SettingsGroup>
         <SettingsRow
           label="Your Details"
-          onPress={() => {
-            Alert.alert(
-              'Your Details',
-              [
-                `Business: ${electrician?.business_name ?? 'Not set'}`,
-                `Name: ${electrician?.contact_name ?? 'Not set'}`,
-                `Email: ${electrician?.email ?? 'Not set'}`,
-                `Phone: ${electrician?.phone ?? 'Not set'}`,
-              ].join('\n'),
-            );
-          }}
+          onPress={() => navigation.navigate('EditDetails')}
         />
         <SettingsRow
           label="Saved Addresses"
