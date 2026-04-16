@@ -8,6 +8,8 @@ import {
   TextInput,
   Alert,
   Switch,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackActions } from '@react-navigation/native';
@@ -674,6 +676,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         }
       />
 
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
       <ScrollView ref={scrollViewRef} style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {/* Certificate Number */}
         <CollapsibleSection title="Certificate" defaultExpanded={false} sectionKey="certificate" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'certificate'} hasData={sectionHasData('certificate')}>
@@ -1017,6 +1020,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <Text style={styles.bottomBtnText}>Export</Text>
         </TouchableOpacity>
       </View>
+      </KeyboardAvoidingView>
 
       <HelpWalkthrough
         visible={showHelp}
@@ -1198,7 +1202,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingVertical: spacing.md,
     borderRadius: radii.lg,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     ...shadows.sm,
   },
   bottomBtnPrimaryText: {

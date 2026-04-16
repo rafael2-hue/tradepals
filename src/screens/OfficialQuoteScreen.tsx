@@ -632,10 +632,9 @@ export default function OfficialQuoteScreen({
 
           <View style={{ height: 120 }} />
         </ScrollView>
-      </KeyboardAvoidingView>
 
-      {/* Bottom bar */}
-      <View style={styles.bottomBar}>
+        {/* Bottom bar — inside KAV so it rides above the keyboard */}
+        <View style={styles.bottomBar}>
         <TouchableOpacity
           style={styles.bottomBtnOutline}
           onPress={handlePreview}
@@ -661,6 +660,7 @@ export default function OfficialQuoteScreen({
           )}
         </TouchableOpacity>
       </View>
+      </KeyboardAvoidingView>
     </ScreenContainer>
   );
 }
@@ -921,7 +921,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingVertical: spacing.md + 2,
     borderRadius: radii.lg,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     ...shadows.sm,
   },
   bottomBtnPrimaryText: {

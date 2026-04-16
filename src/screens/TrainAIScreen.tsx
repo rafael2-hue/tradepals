@@ -398,6 +398,7 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
         <View style={styles.floatingCard}>
           <Button
             title={saving ? 'Saving...' : 'Save Changes'}
+            variant="payment"
             size="lg"
             fullWidth
             onPress={handleSave}
@@ -599,15 +600,12 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
 
-  /* Floating card */
+  /* Floating card — uses padding instead of absolute positioning so
+     it sits inside the KeyboardAvoidingView and rises above the keyboard. */
   floatingCard: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 34,
-    backgroundColor: 'transparent',
+    backgroundColor: colors.bg.screen,
   },
 });

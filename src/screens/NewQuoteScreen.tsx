@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   },
   betaBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.primary,
+    backgroundColor: colors.payment,
     borderRadius: radii.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,

@@ -467,6 +467,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
       <View style={styles.floatingCard}>
         <Button
           title="Review Full Form"
+          variant="payment"
           size="lg"
           fullWidth
           onPress={handleReviewFullForm}

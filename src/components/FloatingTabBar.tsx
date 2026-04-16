@@ -111,12 +111,12 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
                 <Ionicons
                   name={iconName}
                   size={22}
-                  color={focused ? colors.accent : 'rgba(0,0,0,0.35)'}
+                  color={focused ? colors.payment : 'rgba(0,0,0,0.35)'}
                 />
                 <Text
                   style={[
                     styles.label,
-                    { color: focused ? colors.accent : 'rgba(0,0,0,0.3)' },
+                    { color: focused ? colors.payment : 'rgba(0,0,0,0.3)' },
                   ]}
                 >
                   {label}
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     top: 6,
     bottom: 6,
     borderRadius: 18,
-    backgroundColor: 'rgba(13,13,13,0.08)',
+    backgroundColor: 'rgba(0,122,255,0.10)',
   },
   tab: {
     flex: 1,
