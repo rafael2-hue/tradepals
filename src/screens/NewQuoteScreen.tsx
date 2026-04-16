@@ -122,15 +122,14 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           Choose how you'd like to describe the work and get an instant quote
         </Text>
 
-        {/* Voice Quote + Manual Quote — filled grey icons for a solid,
-            uniform look across the three quote options. */}
+        {/* Voice Quote + Manual Quote — filled black icons */}
         <View style={styles.cardsRow}>
           <TouchableOpacity
             style={styles.cardHalf}
             onPress={handleVoiceQuote}
             activeOpacity={0.85}
           >
-            <Ionicons name="mic" size={26} color={colors.text.secondary} style={styles.cardIcon} />
+            <Ionicons name="mic" size={26} color={colors.text.primary} style={styles.cardIcon} />
             <Text style={styles.cardLightTitle}>Voice{'\n'}Quote</Text>
             <Text style={styles.cardLightDesc}>Describe by voice</Text>
           </TouchableOpacity>
@@ -140,7 +139,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
             onPress={() => navigation.navigate('ManualQuote')}
             activeOpacity={0.85}
           >
-            <Ionicons name="create" size={26} color={colors.text.secondary} style={styles.cardIcon} />
+            <Ionicons name="create" size={26} color={colors.text.primary} style={styles.cardIcon} />
             <Text style={styles.cardLightTitle}>Manual{'\n'}Quote</Text>
             <Text style={styles.cardLightDesc}>Photos + text</Text>
           </TouchableOpacity>
@@ -152,7 +151,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           onPress={handleLiveSession}
           activeOpacity={0.85}
         >
-          <Ionicons name="videocam" size={22} color={colors.text.secondary} style={styles.cardIcon} />
+          <Ionicons name="videocam" size={22} color={colors.text.primary} style={styles.cardIcon} />
           <Text style={styles.cardLightTitle}>Live Session</Text>
           <Text style={styles.cardLightDesc}>Point your camera at the job</Text>
           <View style={styles.betaBadge}>
