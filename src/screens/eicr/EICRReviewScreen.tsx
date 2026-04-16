@@ -572,7 +572,11 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
       };
       await saveEICRCertificate(toSave, user.id);
       Alert.alert('Saved', `${certLabel} draft saved successfully.`);
-      navigation.goBack();
+      // Pass the updated cert back to SectionHub so it picks up
+      // the new field values (e.g. address) without re-fetching.
+      navigation.dispatch(
+        StackActions.popTo('EICRSectionHub', { updatedCertificate: cert }),
+      );
     } catch (e) {
       Alert.alert('Error', 'Failed to save draft.');
     }
@@ -604,7 +608,10 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
       }
       setExporting(false);
 
-      navigation.goBack();
+      // Pass the completed cert back so SectionHub reflects the new status
+      navigation.dispatch(
+        StackActions.popTo('EICRSectionHub', { updatedCertificate: cert }),
+      );
     } catch (e) {
       Alert.alert('Error', 'Failed to complete certificate.');
     }

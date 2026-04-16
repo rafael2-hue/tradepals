@@ -154,9 +154,6 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
   const renderCertificate = ({ item }: { item: EICRCertificate }) => {
     const status = statusColors[item.status] || statusColors.in_progress;
     const certType = CERTIFICATE_TYPE_INFO[item.certificateType ?? 'eicr'];
-    const circuitText = item.circuits.length > 0
-      ? `${item.circuits.length} circuit${item.circuits.length !== 1 ? 's' : ''}`
-      : undefined;
 
     return (
       <Swipeable
@@ -167,8 +164,8 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
         overshootRight={false}
       >
         <ListRow
-          title={item.installationAddress || 'No address'}
-          subtitle={item.clientName || undefined}
+          title={item.clientName || 'No name'}
+          subtitle={item.installationAddress || item.clientAddress || 'No address'}
           rightLabel={certType.shortLabel}
           rightSublabel={formatDate(item.createdAt)}
           statusColor={getStatusColor(item.status)}
