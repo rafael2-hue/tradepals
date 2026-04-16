@@ -29,6 +29,9 @@ import { sendPushNotification } from '../lib/notifications';
 import { generateInvoicePdf, sendInvoiceViaEmail, sendInvoiceViaSMS } from '../lib/invoice-pdf';
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature, SubscriptionTier } from '../lib/subscription';
 import { formatGBP } from '../lib/utils';
+import { loadCertificatesForJob } from '../lib/eicr-storage';
+import { CERTIFICATE_TYPE_INFO } from '../types/certificate';
+import { EICRCertificate } from '../types/eicr';
 
 
 
@@ -97,6 +100,14 @@ export default function JobDetailScreen({
   const [editingNoteIndex, setEditingNoteIndex] = useState<number | null>(null);
   const [editingNoteText, setEditingNoteText] = useState('');
   const [userTier, setUserTier] = useState<SubscriptionTier>('free');
+  const [linkedCerts, setLinkedCerts] = useState<EICRCertificate[]>([]);
+
+  // Load linked certificates for this job
+  React.useEffect(() => {
+    if (passedJob?.id) {
+      loadCertificatesForJob(passedJob.id).then(setLinkedCerts);
+    }
+  }, [passedJob?.id]);
 
   // ScrollView ref so we can scroll to the notes input when the keyboard opens.
   const scrollViewRef = useRef<ScrollView>(null);
@@ -873,6 +884,60 @@ export default function JobDetailScreen({
             )}
           </View>
 
+          {/* Certificates — linked certs for this job */}
+          {linkedCerts.length > 0 && (
+            <View style={styles.detailsSection}>
+              <TouchableOpacity style={styles.collapsibleHeader} onPress={() => toggleSection('certificates')} activeOpacity={0.7}>
+                <View style={styles.sectionTitleRow}>
+                  <Text style={styles.sectionTitle}>Certificates</Text>
+                  <View style={styles.notesCountBadge}>
+                    <Text style={styles.notesCountText}>{linkedCerts.length}</Text>
+                  </View>
+                </View>
+                <Ionicons name={openSection === 'certificates' ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text.tertiary} />
+              </TouchableOpacity>
+              {openSection === 'certificates' && (
+                <View style={styles.sectionBody}>
+                  {linkedCerts.map((cert) => {
+                    const certType = CERTIFICATE_TYPE_INFO[cert.certificateType ?? 'eicr'];
+                    const dateStr = new Date(cert.createdAt).toLocaleDateString('en-GB', {
+                      day: 'numeric', month: 'short', year: 'numeric',
+                    });
+                    return (
+                      <TouchableOpacity
+                        key={cert.id}
+                        style={styles.certRow}
+                        onPress={() => navigation.navigate('Certs', {
+                          screen: 'EICRSectionHub',
+                          params: { certificate: cert, certificateType: cert.certificateType ?? 'eicr' },
+                        })}
+                        activeOpacity={0.6}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.certRowTitle}>{certType.shortLabel}</Text>
+                          <Text style={styles.certRowSub}>
+                            {cert.installationAddress || cert.clientName || 'No address'} · {dateStr}
+                          </Text>
+                        </View>
+                        <View style={[
+                          styles.certStatusPill,
+                          { backgroundColor: cert.status === 'completed' ? colors.statusBg.success : colors.statusBg.warning },
+                        ]}>
+                          <Text style={[
+                            styles.certStatusText,
+                            { color: cert.status === 'completed' ? colors.status.success : colors.status.warning },
+                          ]}>
+                            {cert.status === 'completed' ? 'Complete' : 'In Progress'}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          )}
+
         </View>
 
         <View style={{ height: 100 }} />
@@ -1287,6 +1352,33 @@ const styles = StyleSheet.create({
     color: colors.accent,
     marginLeft: 6,
     fontWeight: '600' as const,
+  },
+
+  // Certificates section
+  certRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.light,
+  },
+  certRowTitle: {
+    ...typography.label,
+    color: colors.text.primary,
+  },
+  certRowSub: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: 2,
+  },
+  certStatusPill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radii.pill,
+  },
+  certStatusText: {
+    ...typography.captionBold,
+    fontSize: 10,
   },
 
   // Contact chips

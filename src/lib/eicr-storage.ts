@@ -386,6 +386,21 @@ function eicrToDb(cert: Partial<EICRCertificate>, electricianId: string): Record
   return row;
 }
 
+export async function loadCertificatesForJob(jobId: string): Promise<EICRCertificate[]> {
+  const { data, error } = await supabase
+    .from('eicr_certificates')
+    .select('*')
+    .eq('job_id', jobId)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Failed to load certificates for job:', error.message);
+    return [];
+  }
+
+  return (data ?? []).map(dbToEICR);
+}
+
 export async function loadEICRCertificates(electricianId: string): Promise<EICRCertificate[]> {
   const { data, error } = await supabase
     .from('eicr_certificates')
