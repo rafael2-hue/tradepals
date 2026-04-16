@@ -4,6 +4,7 @@ import { EICRCertificate, EICRInspectionOutcome, CertificateType, CertificationB
 type DbEICR = {
   id: string;
   electrician_id: string;
+  job_id: string | null;
   status: string;
   certificate_number: string | null;
   contractor_name: string | null;
@@ -131,6 +132,7 @@ function dbToEICR(row: DbEICR): EICRCertificate {
   return {
     id: row.id,
     electricianId: row.electrician_id,
+    jobId: row.job_id ?? undefined,
     status: row.status as EICRCertificate['status'],
     createdAt: new Date(row.created_at).getTime(),
     completedAt: row.completed_at ? new Date(row.completed_at).getTime() : undefined,
@@ -260,6 +262,7 @@ function eicrToDb(cert: Partial<EICRCertificate>, electricianId: string): Record
     electrician_id: electricianId,
   };
   if (cert.id) row.id = cert.id;
+  if (cert.jobId !== undefined) row.job_id = cert.jobId || null;
   if (cert.status) row.status = cert.status;
   if (cert.certificateNumber !== undefined) row.certificate_number = cert.certificateNumber || null;
   if (cert.contractorName !== undefined) row.contractor_name = cert.contractorName || null;

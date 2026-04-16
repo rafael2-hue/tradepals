@@ -157,6 +157,7 @@ export type CertificationBody = 'NAPIT' | 'NICEIC' | 'ELECSA' | 'other';
 export type EICRCertificate = {
   id: string;
   electricianId: string;
+  jobId?: string;
   status: 'in_progress' | 'completed';
   createdAt: number;
   completedAt?: number;

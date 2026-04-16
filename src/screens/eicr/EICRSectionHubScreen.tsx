@@ -8,6 +8,8 @@ import {
   Modal,
   ActivityIndicator,
   Alert,
+  FlatList,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -21,6 +23,8 @@ import { shadows } from '../../constants/shadows';
 import { EICRCertificate, CertificateType } from '../../types/eicr';
 import { CERTIFICATE_TYPE_INFO, CERTIFICATE_SECTIONS } from '../../types/certificate';
 import { saveEICRCertificate } from '../../lib/eicr-storage';
+import { loadJobs } from '../../lib/storage';
+import { Job } from '../../types/job';
 import { useAuth } from '../../contexts/AuthContext';
 import { ScreenContainer, ScreenHeader, Button, HelpWalkthrough } from '../../components/ui';
 import type { HelpSlide } from '../../components/ui';
@@ -352,6 +356,55 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   const completedCount = filteredSections.filter((s) => s.hasData(cert)).length;
   const totalSections = filteredSections.length;
 
+  // Link to Job — lets the electrician associate this cert with a customer job
+  const [linkedJobName, setLinkedJobName] = useState<string | null>(null);
+  const [jobPickerVisible, setJobPickerVisible] = useState(false);
+  const [jobPickerList, setJobPickerList] = useState<Job[]>([]);
+  const [jobPickerSearch, setJobPickerSearch] = useState('');
+  const [jobPickerLoading, setJobPickerLoading] = useState(false);
+
+  useEffect(() => {
+    if (!cert.jobId || !user?.id) return;
+    loadJobs(user.id).then((jobs) => {
+      const linked = jobs.find((j) => j.id === cert.jobId);
+      if (linked) setLinkedJobName(linked.quote.customer_name);
+    });
+  }, [cert.jobId, user?.id]);
+
+  const handleLinkToJob = async () => {
+    if (!user?.id) return;
+    setJobPickerLoading(true);
+    setJobPickerVisible(true);
+    const jobs = await loadJobs(user.id);
+    setJobPickerList(jobs);
+    setJobPickerLoading(false);
+  };
+
+  const handleSelectJob = (job: Job) => {
+    setCert((prev) => ({ ...prev, jobId: job.id }));
+    setLinkedJobName(job.quote.customer_name);
+    setJobPickerVisible(false);
+    setJobPickerSearch('');
+  };
+
+  const handleUnlinkJob = () => {
+    setCert((prev) => ({ ...prev, jobId: undefined }));
+    setLinkedJobName(null);
+    setJobPickerVisible(false);
+    setJobPickerSearch('');
+  };
+
+  const filteredPickerJobs = jobPickerSearch.trim().length > 0
+    ? jobPickerList.filter((j) => {
+        const q = jobPickerSearch.trim().toLowerCase();
+        return (
+          j.quote.customer_name?.toLowerCase().includes(q) ||
+          j.quote.customer_address?.toLowerCase().includes(q) ||
+          j.quote.job_summary?.toLowerCase().includes(q)
+        );
+      })
+    : jobPickerList;
+
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
       <ScreenHeader
@@ -383,6 +436,23 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
             <View style={[styles.progressBarFill, { width: `${totalSections > 0 ? (completedCount / totalSections) * 100 : 0}%` }]} />
           </View>
         </View>
+
+        {/* Link to Job — associates this cert with a customer */}
+        <TouchableOpacity
+          style={styles.linkJobRow}
+          onPress={handleLinkToJob}
+          activeOpacity={0.7}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.linkJobLabel}>
+              {linkedJobName ? `Linked to ${linkedJobName}` : 'Link to Job'}
+            </Text>
+            {!linkedJobName && (
+              <Text style={styles.linkJobHint}>Associate this certificate with a customer</Text>
+            )}
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+        </TouchableOpacity>
 
         {/* Action buttons — light style. Voice Fill uses the sparkles icon
             and blue accent to signal AI/voice capability (SPT-6). */}
@@ -509,6 +579,75 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
         </View>
       )}
 
+      {/* Job picker modal */}
+      <Modal visible={jobPickerVisible} transparent animationType="slide">
+        <View style={styles.pickerOverlay}>
+          <View style={styles.pickerSheet}>
+            <View style={styles.pickerHeader}>
+              <Text style={styles.pickerTitle}>Link to Job</Text>
+              <TouchableOpacity onPress={() => { setJobPickerVisible(false); setJobPickerSearch(''); }}>
+                <Text style={styles.pickerCancel}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.pickerSearchBar}>
+              <Ionicons name="search" size={16} color={colors.text.tertiary} />
+              <TextInput
+                style={styles.pickerSearchInput}
+                value={jobPickerSearch}
+                onChangeText={setJobPickerSearch}
+                placeholder="Search jobs..."
+                placeholderTextColor={colors.text.tertiary}
+                autoCorrect={false}
+                autoCapitalize="none"
+              />
+            </View>
+
+            {cert.jobId && (
+              <TouchableOpacity style={styles.pickerUnlinkRow} onPress={handleUnlinkJob}>
+                <Text style={styles.pickerUnlinkText}>Unlink Current Job</Text>
+              </TouchableOpacity>
+            )}
+
+            {jobPickerLoading ? (
+              <ActivityIndicator size="large" color={colors.payment} style={{ marginTop: spacing.xxl }} />
+            ) : filteredPickerJobs.length === 0 ? (
+              <Text style={styles.pickerEmpty}>
+                {jobPickerSearch.trim().length > 0 ? 'No matching jobs' : 'No jobs yet'}
+              </Text>
+            ) : (
+              <FlatList
+                data={filteredPickerJobs}
+                keyExtractor={(item) => item.id}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={[
+                      styles.pickerJobRow,
+                      item.id === cert.jobId && styles.pickerJobRowActive,
+                    ]}
+                    onPress={() => handleSelectJob(item)}
+                    activeOpacity={0.6}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.pickerJobName}>{item.quote.customer_name}</Text>
+                      {item.quote.customer_address ? (
+                        <Text style={styles.pickerJobAddress} numberOfLines={1}>
+                          {item.quote.customer_address}
+                        </Text>
+                      ) : null}
+                    </View>
+                    {item.id === cert.jobId && (
+                      <Ionicons name="checkmark" size={18} color={colors.payment} />
+                    )}
+                  </TouchableOpacity>
+                )}
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
+
       <HelpWalkthrough
         visible={showHelp}
         onDismiss={handleDismissHelp}
@@ -564,6 +703,26 @@ const styles = StyleSheet.create({
   },
 
   // Action buttons
+  linkJobRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    ...shadows.sm,
+  },
+  linkJobLabel: {
+    ...typography.label,
+    color: colors.text.primary,
+  },
+  linkJobHint: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: 2,
+  },
   actionRow: {
     flexDirection: 'row',
     gap: spacing.md,
@@ -740,5 +899,90 @@ const styles = StyleSheet.create({
   analyzingText: {
     ...typography.label,
     color: colors.text.primary,
+  },
+
+  // Job picker modal
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
+  },
+  pickerSheet: {
+    backgroundColor: colors.bg.screen,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    maxHeight: '75%',
+    paddingBottom: 34,
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.light,
+  },
+  pickerTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+  },
+  pickerCancel: {
+    ...typography.label,
+    color: colors.payment,
+  },
+  pickerSearchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    marginHorizontal: layout.screenPadding,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    height: 40,
+    gap: spacing.sm,
+  },
+  pickerSearchInput: {
+    ...typography.body,
+    color: colors.text.primary,
+    flex: 1,
+    paddingVertical: 0,
+  },
+  pickerUnlinkRow: {
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.light,
+  },
+  pickerUnlinkText: {
+    ...typography.label,
+    color: colors.status.error,
+  },
+  pickerEmpty: {
+    ...typography.body,
+    color: colors.text.tertiary,
+    textAlign: 'center',
+    marginTop: spacing.xxl,
+  },
+  pickerJobRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.light,
+  },
+  pickerJobRowActive: {
+    backgroundColor: colors.statusBg.info,
+  },
+  pickerJobName: {
+    ...typography.label,
+    color: colors.text.primary,
+  },
+  pickerJobAddress: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: 2,
   },
 });
