@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   RefreshControl,
   Alert,
+  TextInput,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
@@ -44,6 +45,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
   const [certificates, setCertificates] = useState<EICRCertificate[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState(TAB_ALL);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Persist deleted IDs for the session — prevents reappearance on tab switch
   const deletedIdsRef = useRef<Set<string>>(new Set());
@@ -121,12 +123,35 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
   };
 
   const filteredCertificates = useMemo(() => {
-    if (activeTab === TAB_ALL) return certificates;
-    if (activeTab === TAB_EICR) return certificates.filter((c) => (c.certificateType ?? 'eicr') === 'eicr');
-    if (activeTab === TAB_EIC) return certificates.filter((c) => c.certificateType === 'eic');
-    if (activeTab === TAB_MEIWC) return certificates.filter((c) => c.certificateType === 'meiwc');
-    return certificates;
-  }, [certificates, activeTab]);
+    let result = certificates;
+
+    // Tab filter
+    if (activeTab === TAB_EICR) result = result.filter((c) => (c.certificateType ?? 'eicr') === 'eicr');
+    else if (activeTab === TAB_EIC) result = result.filter((c) => c.certificateType === 'eic');
+    else if (activeTab === TAB_MEIWC) result = result.filter((c) => c.certificateType === 'meiwc');
+
+    // Search filter — matches across client name, address, status
+    const query = searchQuery.trim().toLowerCase();
+    if (query.length > 0) {
+      result = result.filter((c) => {
+        const fields = [
+          c.clientName,
+          c.installationAddress,
+          c.clientAddress,
+          c.certificateNumber,
+          c.status,
+          CERTIFICATE_TYPE_INFO[c.certificateType ?? 'eicr']?.shortLabel,
+        ];
+        const haystack = fields
+          .filter((f): f is string => typeof f === 'string' && f.length > 0)
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(query);
+      });
+    }
+
+    return result;
+  }, [certificates, activeTab, searchQuery]);
 
   const getStatusColor = (status: string): string => {
     if (status === 'in_progress') return colors.status.warning;
@@ -197,6 +222,29 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
         <Text style={styles.listTitle}>Certificates</Text>
         {certificates.length > 0 && (
           <>
+            <View style={styles.searchBar}>
+              <Ionicons name="search" size={16} color={colors.text.tertiary} style={styles.searchIcon} />
+              <TextInput
+                style={styles.searchInput}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Search by name, address, type..."
+                placeholderTextColor={colors.text.tertiary}
+                autoCorrect={false}
+                autoCapitalize="none"
+                returnKeyType="search"
+                clearButtonMode="never"
+              />
+              {searchQuery.length > 0 && (
+                <TouchableOpacity
+                  onPress={() => setSearchQuery('')}
+                  hitSlop={8}
+                  style={styles.searchClearBtn}
+                >
+                  <Ionicons name="close-circle" size={18} color={colors.text.tertiary} />
+                </TouchableOpacity>
+              )}
+            </View>
             <TabFilter
               tabs={TABS}
               activeTab={activeTab}
@@ -247,6 +295,29 @@ const styles = StyleSheet.create({
     ...typography.h1,
     color: colors.text.primary,
     marginBottom: spacing.lg,
+  },
+  // Search bar — matches JobsListScreen exactly
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    height: 40,
+    marginBottom: spacing.md,
+  },
+  searchIcon: {
+    marginRight: spacing.sm,
+  },
+  searchInput: {
+    ...typography.body,
+    color: colors.text.primary,
+    flex: 1,
+    paddingVertical: 0,
+  },
+  searchClearBtn: {
+    padding: 2,
+    marginLeft: spacing.xs,
   },
   listContent: {
     paddingBottom: 120,
