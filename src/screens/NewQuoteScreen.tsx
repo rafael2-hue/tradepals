@@ -100,11 +100,8 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header row: profile avatar (left) + help button (right) */}
+      {/* Fixed header — stays pinned above the scroll */}
+      <View style={styles.fixedHeader}>
         <View style={styles.headerRow}>
           <ProfileAvatarButton />
           <View style={{ flex: 1 }} />
@@ -115,13 +112,16 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
             <Ionicons name="help-circle" size={20} color="#0E0E0C" />
           </TouchableOpacity>
         </View>
-
-        {/* Title */}
         <Text style={styles.pageTitle}>New Quote</Text>
         <Text style={styles.pageSubtitle}>
           Choose how you'd like to describe the work and get an instant quote
         </Text>
+      </View>
 
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Voice Quote + Manual Quote — filled black icons */}
         <View style={styles.cardsRow}>
           <TouchableOpacity
@@ -173,6 +173,10 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.bg.screen,
+  },
+  fixedHeader: {
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md,
   },
   scrollContent: {
     paddingHorizontal: layout.screenPadding,

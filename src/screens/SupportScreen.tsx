@@ -91,18 +91,21 @@ export default function SupportScreen() {
       padded={false}
       edges={['top']}
     >
+      {/* Fixed header — stays pinned above the scroll */}
+      <View style={styles.fixedHeader}>
+        <View style={styles.headerTopRow}>
+          <ProfileAvatarButton />
+        </View>
+        <Text style={styles.pageTitle}>Support</Text>
+        <Text style={styles.subtitle}>We're here to help. Reach out anytime.</Text>
+      </View>
+
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Header top row — avatar only, matches NewQuoteScreen/Jobs/Certs */}
-        <View style={styles.headerTopRow}>
-          <ProfileAvatarButton />
-        </View>
-        <Text style={styles.pageTitle}>Support</Text>
-        <Text style={styles.subtitle}>We're here to help. Reach out anytime.</Text>
 
         {/* FAQ Section */}
         <SectionHeader
@@ -174,10 +177,14 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxxl,
     paddingHorizontal: layout.screenPadding,
   },
+  fixedHeader: {
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md,
+  },
   headerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: spacing.sm,
   },
   pageTitle: {
     ...typography.h1,

@@ -185,16 +185,30 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
 
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
+      {/* Fixed header — pinned above the scroll/list */}
+      <View style={styles.fixedHeader}>
+        <View style={styles.headerTopRow}>
+          <ProfileAvatarButton />
+          <View style={{ flex: 1 }} />
+          <TouchableOpacity style={styles.addButton} onPress={showTypePicker} activeOpacity={0.7}>
+            <Ionicons name="add" size={22} color={colors.text.primary} />
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.listTitle}>Certificates</Text>
+        {certificates.length > 0 && (
+          <>
+            <TabFilter
+              tabs={TABS}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+            />
+            <View style={{ height: spacing.lg }} />
+          </>
+        )}
+      </View>
+
       {certificates.length === 0 ? (
         <View style={styles.emptyWrapper}>
-          <View style={styles.headerTopRow}>
-            <ProfileAvatarButton />
-            <View style={{ flex: 1 }} />
-            <TouchableOpacity style={styles.addButton} onPress={showTypePicker} activeOpacity={0.7}>
-              <Ionicons name="add" size={22} color={colors.text.primary} />
-            </TouchableOpacity>
-          </View>
-          <Text style={styles.listTitle}>Certificates</Text>
           <EmptyState
             icon="document-text-outline"
             title="No Certificates Yet"
@@ -202,54 +216,32 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           />
         </View>
       ) : (
-        <>
-          <FlatList
-            data={filteredCertificates}
-            keyExtractor={(item) => item.id}
-            renderItem={renderCertificate}
-            contentContainerStyle={styles.listContent}
-            ListHeaderComponent={
-              <View style={styles.headerContainer}>
-                <View style={styles.headerTopRow}>
-                  <ProfileAvatarButton />
-                  <View style={{ flex: 1 }} />
-                  <TouchableOpacity style={styles.addButton} onPress={showTypePicker} activeOpacity={0.7}>
-                    <Ionicons name="add" size={22} color={colors.text.primary} />
-                  </TouchableOpacity>
-                </View>
-                <Text style={styles.listTitle}>Certificates</Text>
-                <TabFilter
-                  tabs={TABS}
-                  activeTab={activeTab}
-                  onTabChange={setActiveTab}
-                />
-                <View style={{ height: spacing.lg }} />
-              </View>
-            }
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                tintColor={colors.text.tertiary}
-              />
-            }
-          />
-        </>
+        <FlatList
+          data={filteredCertificates}
+          keyExtractor={(item) => item.id}
+          renderItem={renderCertificate}
+          contentContainerStyle={styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.text.tertiary}
+            />
+          }
+        />
       )}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  emptyWrapper: {
-    flex: 1,
+  fixedHeader: {
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.md,
   },
-  headerContainer: {
+  emptyWrapper: {
+    flex: 1,
     paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.lg,
   },
   listTitle: {
     ...typography.h1,
