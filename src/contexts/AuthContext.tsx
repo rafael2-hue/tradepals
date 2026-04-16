@@ -21,6 +21,7 @@ type Electrician = {
   slug: string;
   logo_url: string | null;
   service_area: string | null;
+  verification_status: string | null;
 };
 
 type AiTraining = {

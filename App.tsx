@@ -61,6 +61,7 @@ import JobsListScreen from './src/screens/JobsListScreen';
 import JobDetailScreen from './src/screens/JobDetailScreen';
 import TrainAIScreen from './src/screens/TrainAIScreen';
 import EditDetailsScreen from './src/screens/EditDetailsScreen';
+import VerificationScreen from './src/screens/VerificationScreen';
 import FeedbackScreen from './src/screens/FeedbackScreen';
 import CompleteProfileScreen from './src/screens/auth/CompleteProfileScreen';
 import OnboardingScreen from './src/screens/auth/OnboardingScreen';
@@ -212,6 +213,7 @@ function SettingsStackNavigator() {
       <SettingsStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
       <SettingsStack.Screen name="Subscription" component={SubscriptionScreen} />
       <SettingsStack.Screen name="EditDetails" component={EditDetailsScreen} />
+      <SettingsStack.Screen name="Verification" component={VerificationScreen} />
     </SettingsStack.Navigator>
   );
 }

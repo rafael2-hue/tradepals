@@ -241,6 +241,11 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           onPress={() => navigation.navigate('EditDetails')}
         />
         <SettingsRow
+          label="Verification"
+          value={electrician?.verification_status === 'verified' ? 'Verified' : 'Not verified'}
+          onPress={() => navigation.navigate('Verification')}
+        />
+        <SettingsRow
           label="Saved Addresses"
           onPress={() => {
             Alert.alert('Coming Soon', 'Saved addresses will be available in a future update.');
