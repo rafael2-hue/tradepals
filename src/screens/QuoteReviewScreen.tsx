@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     marginBottom: spacing.md,
     alignItems: 'center',
-    ...shadows.lg,
+    ...shadows.sm,
   },
   totalLabel: {
     ...typography.caption,

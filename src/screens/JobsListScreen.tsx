@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { ScreenContainer, EmptyState, TabFilter, ListRow, Badge } from '../components/ui';
+import { ScreenContainer, EmptyState, TabFilter, ListRow, Badge, ProfileAvatarButton } from '../components/ui';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -251,6 +251,9 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
   // and re-created on every keystroke, which stole focus from the input.
   const headerSection = (
     <View style={styles.headerSection}>
+      <View style={styles.headerTopRow}>
+        <ProfileAvatarButton />
+      </View>
       <Text style={styles.screenTitle}>Jobs</Text>
       {!noJobsAtAll && (
         <>
@@ -337,6 +340,11 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
 }
 
 const styles = StyleSheet.create({
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
   screenTitle: {
     ...typography.h1,
     color: colors.text.primary,
@@ -344,7 +352,7 @@ const styles = StyleSheet.create({
   },
   headerSection: {
     paddingHorizontal: layout.screenPadding,
-    paddingTop: layout.screenPadding,
+    paddingTop: spacing.md,
     paddingBottom: spacing.lg,
   },
 

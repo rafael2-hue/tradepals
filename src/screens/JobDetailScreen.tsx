@@ -416,7 +416,6 @@ export default function JobDetailScreen({
           activeOpacity={0.6}
         >
           <View style={styles.sectionTitleRow}>
-            <Ionicons name={isOfficial ? 'receipt-outline' : 'calculator-outline'} size={16} color={colors.accent} />
             <Text style={styles.sectionTitle}>{label}</Text>
           </View>
           <Ionicons
@@ -668,7 +667,6 @@ export default function JobDetailScreen({
           <View style={styles.detailsSection}>
             <TouchableOpacity style={styles.collapsibleHeader} onPress={() => toggleSection('payment')} activeOpacity={0.7}>
               <View style={styles.sectionTitleRow}>
-                <Ionicons name="card-outline" size={16} color={colors.payment} />
                 <Text style={styles.sectionTitle}>Payment</Text>
                 {job.invoiceStatus !== 'none' && (
                   <View
@@ -750,7 +748,6 @@ export default function JobDetailScreen({
                         });
                       }}
                     >
-                      <Ionicons name="download-outline" size={16} color={colors.accent} />
                       <Text style={styles.downloadPdfText}>Download PDF</Text>
                     </TouchableOpacity>
                   </>
@@ -765,7 +762,6 @@ export default function JobDetailScreen({
           <View style={styles.detailsSection}>
             <TouchableOpacity style={styles.collapsibleHeader} onPress={() => toggleSection('notes')} activeOpacity={0.7}>
               <View style={styles.sectionTitleRow}>
-                <Ionicons name="document-text-outline" size={16} color={colors.accent} />
                 <Text style={styles.sectionTitle}>Notes</Text>
                 {notesArray.length > 0 && (
                   <View style={styles.notesCountBadge}>
@@ -870,7 +866,6 @@ export default function JobDetailScreen({
                     onPress={() => { setShowAddNote(true); scrollToNotesInput(); }}
                     activeOpacity={0.6}
                   >
-                    <Ionicons name="add" size={16} color={colors.accent} />
                     <Text style={styles.addNoteBtnText}>Add note</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -1254,149 +1249,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  // Equipment
-  equipmentRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
-    padding: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  equipmentInfo: { flex: 1, marginRight: spacing.md },
-  equipmentName: {
-    ...typography.label,
-    fontSize: 15,
-    color: colors.text.primary,
-  },
-  equipmentDesc: {
-    ...typography.caption,
-    color: colors.text.secondary,
-    marginTop: spacing.xs,
-  },
-  concernBadge: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 1,
-    borderRadius: radii.pill,
-  },
-  concernText: {
-    ...typography.labelSm,
-    fontSize: 11,
-  },
-
-  // Payment card
-  paymentCard: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    padding: layout.cardPadding,
-    gap: spacing.lg,
-    ...shadows.md,
-  },
-  paymentRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  paymentLabel: {
-    ...typography.body,
-    fontSize: 15,
-    color: colors.text.secondary,
-  },
-  paymentValue: {
-    ...typography.label,
-    fontSize: 15,
-    color: colors.text.primary,
-  },
-  payoutLabel: {
-    ...typography.h3,
-    color: colors.text.primary,
-  },
-  payoutValue: {
-    ...typography.h2,
-    color: colors.text.primary,
-  },
-
-  // Collapsible conversation
+  // Collapsible section header — used by all collapsible sections on
+  // the details card (Invoice, Original Estimate, Payment, Notes).
   collapsibleHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-  },
-  conversationCard: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    padding: layout.cardPadding,
-    gap: spacing.lg,
-    marginTop: spacing.md,
-    ...shadows.sm,
-  },
-  messageRow: { gap: spacing.xs },
-  roleLabel: {
-    ...typography.labelSm,
-    fontSize: 12,
-  },
-  messageText: {
-    ...typography.body,
-    fontSize: 15,
-    color: colors.text.primary,
-    lineHeight: 22,
-  },
-
-
-  // Invoice Sent Card
-  invoiceSentCard: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
-    marginBottom: spacing.xl,
-    overflow: 'hidden',
-    ...shadows.sm,
-  },
-  invoiceSentHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  invoiceSentTitle: {
-    ...typography.label,
-    color: colors.text.primary,
-  },
-  invoiceSentAmount: {
-    ...typography.caption,
-    color: colors.text.secondary,
-    marginTop: 1,
-  },
-  invoiceStatusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  invoiceActions: {
-    flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border.light,
-  },
-  invoiceActionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.sm + 2,
-    gap: spacing.xs,
-  },
-  invoiceActionText: {
-    ...typography.captionBold,
-    color: colors.text.secondary,
-    fontSize: 12,
-  },
-  invoiceActionDivider: {
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border.light,
   },
 
   // Floating card

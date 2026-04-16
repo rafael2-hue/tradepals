@@ -122,9 +122,11 @@ Notifications?.setNotificationHandler?.({
 
 const Tab = createBottomTabNavigator();
 const RootStack = createNativeStackNavigator();
+const ElectricianRoot = createNativeStackNavigator();
 const QuoteStack = createNativeStackNavigator();
 const JobsStack = createNativeStackNavigator();
 const EICRStack = createNativeStackNavigator();
+const SupportStack = createNativeStackNavigator();
 const SettingsStack = createNativeStackNavigator();
 // ═══════ Electrician Flow (authenticated) ═══════
 
@@ -188,6 +190,14 @@ function EICRStackNavigator() {
   );
 }
 
+function SupportStackNavigator() {
+  return (
+    <SupportStack.Navigator screenOptions={{ headerShown: false }}>
+      <SupportStack.Screen name="SupportHome" component={SupportScreen} />
+    </SupportStack.Navigator>
+  );
+}
+
 function SettingsStackNavigator() {
   return (
     <SettingsStack.Navigator screenOptions={{ headerShown: false }}>
@@ -199,7 +209,6 @@ function SettingsStackNavigator() {
         options={{ gestureEnabled: false }}
       />
       <SettingsStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
-      <SettingsStack.Screen name="Support" component={SupportScreen} />
       <SettingsStack.Screen name="Subscription" component={SubscriptionScreen} />
     </SettingsStack.Navigator>
   );
@@ -238,8 +247,23 @@ function ElectricianTabs() {
       <Tab.Screen name="Quote" component={QuoteStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
       <Tab.Screen name="Certs" component={EICRStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
       <Tab.Screen name="Jobs" component={JobsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
-      <Tab.Screen name="Settings" component={SettingsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
+      <Tab.Screen name="Support" component={SupportStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
     </Tab.Navigator>
+  );
+}
+
+/**
+ * ElectricianRoot — root stack for the authenticated electrician flow.
+ * Wraps the bottom-tab navigator and adds Settings as a sibling screen
+ * that can be pushed from any tab (via the ProfileAvatarButton in each
+ * tab root's header). Settings is no longer a tab — it lives here.
+ */
+function ElectricianRootNavigator() {
+  return (
+    <ElectricianRoot.Navigator screenOptions={{ headerShown: false }}>
+      <ElectricianRoot.Screen name="MainTabs" component={ElectricianTabs} />
+      <ElectricianRoot.Screen name="Settings" component={SettingsStackNavigator} />
+    </ElectricianRoot.Navigator>
   );
 }
 
@@ -328,10 +352,14 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
       if (data.screen === 'CustomerInvoice' && data.jobId) {
         navigationRef.current.navigate('CustomerInvoice', { jobId: data.jobId });
       } else if (data.jobId && session) {
-        // Electrician tapped a notification — go to job detail
-        navigationRef.current.navigate('Jobs', {
-          screen: 'JobDetail',
-          params: { job: { id: data.jobId } },
+        // Electrician tapped a notification — go to job detail.
+        // Path: ElectricianRoot → MainTabs → Jobs tab → JobsStack → JobDetail.
+        navigationRef.current.navigate('MainTabs', {
+          screen: 'Jobs',
+          params: {
+            screen: 'JobDetail',
+            params: { job: { id: data.jobId } },
+          },
         });
       }
     });
@@ -391,7 +419,7 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   if (session && needsProfile) return <CompleteProfileScreen />;
   if (session && needsOnboarding) return <OnboardingScreen />;
   if (session && needsWalkthrough) return <WalkthroughScreen onComplete={handleWalkthroughComplete} />;
-  if (session) return <ElectricianTabs />;
+  if (session) return <ElectricianRootNavigator />;
 
   return (
     <RootStack.Navigator screenOptions={{ headerShown: false }} initialRouteName="CustomerLogin">

@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     padding: spacing.lg,
     marginBottom: spacing.md,
-    ...shadows.md,
+    ...shadows.sm,
   },
   iconLight: {
     width: 44,
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     height: 170,
     justifyContent: 'flex-end',
-    ...shadows.lg,
+    ...shadows.sm,
   },
   iconAccent: {
     width: 44,

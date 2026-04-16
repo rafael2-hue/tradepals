@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border.light,
-    ...shadows.md,
+    ...shadows.sm,
   },
   darkCard: {
     backgroundColor: colors.session.bg,

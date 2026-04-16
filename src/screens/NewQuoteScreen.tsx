@@ -18,7 +18,7 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { HelpWalkthrough } from '../components/ui';
+import { HelpWalkthrough, ProfileAvatarButton } from '../components/ui';
 import type { HelpSlide } from '../components/ui';
 
 const NEW_QUOTE_HELP_KEY = 'new_quote_help_onboarded';
@@ -104,8 +104,9 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header row: help only */}
+        {/* Header row: profile avatar (left) + help button (right) */}
         <View style={styles.headerRow}>
+          <ProfileAvatarButton />
           <View style={{ flex: 1 }} />
           <TouchableOpacity
             onPress={() => setShowHelp(true)}
@@ -121,14 +122,15 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           Choose how you'd like to describe the work and get an instant quote
         </Text>
 
-        {/* Voice Quote + Manual Quote — subtle coloured icons, no tinted square */}
+        {/* Voice Quote + Manual Quote — filled grey icons for a solid,
+            uniform look across the three quote options. */}
         <View style={styles.cardsRow}>
           <TouchableOpacity
             style={styles.cardHalf}
             onPress={handleVoiceQuote}
             activeOpacity={0.85}
           >
-            <Ionicons name="mic" size={26} color={colors.status.error} style={styles.cardIcon} />
+            <Ionicons name="mic" size={26} color={colors.text.secondary} style={styles.cardIcon} />
             <Text style={styles.cardLightTitle}>Voice{'\n'}Quote</Text>
             <Text style={styles.cardLightDesc}>Describe by voice</Text>
           </TouchableOpacity>
@@ -138,7 +140,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
             onPress={() => navigation.navigate('ManualQuote')}
             activeOpacity={0.85}
           >
-            <Ionicons name="create-outline" size={26} color={colors.text.primary} style={styles.cardIcon} />
+            <Ionicons name="create" size={26} color={colors.text.secondary} style={styles.cardIcon} />
             <Text style={styles.cardLightTitle}>Manual{'\n'}Quote</Text>
             <Text style={styles.cardLightDesc}>Photos + text</Text>
           </TouchableOpacity>
@@ -150,7 +152,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           onPress={handleLiveSession}
           activeOpacity={0.85}
         >
-          <Ionicons name="videocam-outline" size={26} color={colors.text.primary} style={styles.cardIcon} />
+          <Ionicons name="videocam" size={22} color={colors.text.secondary} style={styles.cardIcon} />
           <Text style={styles.cardLightTitle}>Live Session</Text>
           <Text style={styles.cardLightDesc}>Point your camera at the job</Text>
           <View style={styles.betaBadge}>
@@ -182,7 +184,6 @@ const styles = StyleSheet.create({
   // Header row
   headerRow: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
     alignItems: 'center',
     marginBottom: spacing.lg,
   },
@@ -196,7 +197,7 @@ const styles = StyleSheet.create({
   pageSubtitle: {
     ...typography.body,
     color: colors.text.secondary,
-    marginBottom: spacing.xxl,
+    marginBottom: spacing.xl,
   },
 
   // Card grid
@@ -207,6 +208,8 @@ const styles = StyleSheet.create({
   },
 
   // Half-width white card (Voice Quote + Manual Quote row)
+  // Matches the lead page card aesthetic: subtle shadow, hairline border,
+  // radii.lg corners, spacing.lg padding.
   cardHalf: {
     flex: 1,
     backgroundColor: colors.bg.card,
@@ -216,10 +219,10 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     height: 170,
     justifyContent: 'flex-end',
-    ...shadows.md,
+    ...shadows.sm,
   },
 
-  // Full-width white card
+  // Full-width white card (Live Session)
   cardLightFull: {
     backgroundColor: colors.bg.card,
     borderWidth: 1,
@@ -227,16 +230,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     padding: spacing.lg,
     marginBottom: spacing.md,
-    ...shadows.md,
-  },
-  iconLight: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    backgroundColor: colors.bg.input,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: spacing.md,
+    ...shadows.sm,
   },
   cardIcon: {
     marginBottom: spacing.md,

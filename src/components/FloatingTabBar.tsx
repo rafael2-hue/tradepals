@@ -10,7 +10,7 @@ const ICON_MAP: Record<string, { active: keyof typeof Ionicons.glyphMap; inactiv
   Quote: { active: 'cash', inactive: 'cash-outline' },
   Certs: { active: 'document-text', inactive: 'document-text-outline' },
   Jobs: { active: 'briefcase', inactive: 'briefcase-outline' },
-  Settings: { active: 'settings', inactive: 'settings-outline' },
+  Support: { active: 'help-buoy', inactive: 'help-buoy-outline' },
 };
 
 export default function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {

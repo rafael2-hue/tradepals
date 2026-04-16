@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     padding: layout.cardPadding + spacing.sm,
     alignItems: 'center',
     marginBottom: spacing.xl,
-    ...shadows.lg,
+    ...shadows.sm,
   },
   amountLabel: {
     ...typography.overline,

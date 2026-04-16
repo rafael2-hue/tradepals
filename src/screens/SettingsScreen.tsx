@@ -58,8 +58,20 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       edges={['top']}
       contentContainerStyle={styles.scrollContent}
     >
-      {/* Page Title */}
-      <Text style={styles.pageTitle}>Settings</Text>
+      {/* Back button + title — Settings is now pushed from the tab root
+          via the profile avatar, so it needs a way back. */}
+      <View style={styles.titleRow}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backButton}
+          activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
+        </TouchableOpacity>
+        <Text style={styles.pageTitle}>Settings</Text>
+        <View style={styles.titleRowSpacer} />
+      </View>
 
       {/* Navy Profile Card */}
       <View style={styles.profileCard}>
@@ -310,18 +322,6 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         Get notified when your quote is ready.
       </Text>
 
-      {/* Help & Feedback Section */}
-      <SectionHeader
-        title="HELP & FEEDBACK"
-        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
-      />
-      <SettingsGroup>
-        <SettingsRow label="Feedback & Support" separator={false} onPress={() => navigation.navigate('Support')} />
-      </SettingsGroup>
-      <Text style={styles.footnote}>
-        Request features, report bugs, or send general feedback — we read every message.
-      </Text>
-
       {/* About Section */}
       <SectionHeader
         title="ABOUT"
@@ -340,16 +340,33 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingTop: spacing.xxl,
+    paddingTop: spacing.md,
     paddingBottom: spacing.xxxl,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: layout.screenPadding,
+    marginBottom: spacing.lg,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -spacing.sm,
+  },
+  titleRowSpacer: {
+    width: 40,
   },
   pageTitle: {
     ...typography.h1,
     color: colors.text.primary,
-    marginBottom: spacing.lg,
+    flex: 1,
+    textAlign: 'center',
   },
 
-  /* Profile Card */
+  /* Profile Card — matches lead page card aesthetic (shadows.sm) */
   profileCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
@@ -359,7 +376,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderWidth: 1,
     borderColor: colors.border.light,
-    ...shadows.md,
+    ...shadows.sm,
   },
   profileInfo: {
     flex: 1,

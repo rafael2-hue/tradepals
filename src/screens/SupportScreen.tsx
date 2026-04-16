@@ -16,10 +16,10 @@ import { radii } from '../constants/radii';
 import { useAuth } from '../contexts/AuthContext';
 import {
   ScreenContainer,
-  ScreenHeader,
   SectionHeader,
   SettingsGroup,
   SettingsRow,
+  ProfileAvatarButton,
 } from '../components/ui';
 
 const FAQ_ITEMS = [
@@ -73,7 +73,7 @@ function buildContactBody(electrician: any): string {
   return trailer;
 }
 
-export default function SupportScreen({ navigation }: { navigation: any }) {
+export default function SupportScreen() {
   const { electrician } = useAuth();
 
   const openFeedbackEmail = (subject: string, bodyIntro: string) => {
@@ -91,13 +91,17 @@ export default function SupportScreen({ navigation }: { navigation: any }) {
       padded={false}
       edges={['top']}
     >
-      <ScreenHeader title="Support" onBack={() => navigation.goBack()} />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {/* Header top row — avatar only, matches NewQuoteScreen/Jobs/Certs */}
+        <View style={styles.headerTopRow}>
+          <ProfileAvatarButton />
+        </View>
+        <Text style={styles.pageTitle}>Support</Text>
         <Text style={styles.subtitle}>We're here to help. Reach out anytime.</Text>
 
         {/* FAQ Section */}
@@ -166,9 +170,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingTop: spacing.xxl,
+    paddingTop: spacing.md,
     paddingBottom: spacing.xxxl,
     paddingHorizontal: layout.screenPadding,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
   },
   pageTitle: {
     ...typography.h1,

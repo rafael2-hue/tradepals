@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
     padding: spacing.lg,
-    ...shadows.md,
+    ...shadows.sm,
   },
   inputRow: {
     flexDirection: 'row',

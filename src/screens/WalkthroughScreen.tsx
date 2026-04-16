@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: spacing.xxl,
-    ...shadows.md,
+    ...shadows.sm,
   },
   headline: {
     ...typography.h1,
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xxxl,
     width: '100%',
     alignItems: 'center',
-    ...shadows.md,
+    ...shadows.sm,
   },
   getStartedText: {
     ...typography.button,

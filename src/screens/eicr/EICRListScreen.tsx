@@ -16,7 +16,7 @@ import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
-import { ScreenContainer, ScreenHeader, EmptyState, TabFilter, ListRow } from '../../components/ui';
+import { ScreenContainer, ScreenHeader, EmptyState, TabFilter, ListRow, ProfileAvatarButton } from '../../components/ui';
 import { EICRCertificate, CertificateType } from '../../types/eicr';
 import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
 import { loadEICRCertificates, deleteEICRCertificate } from '../../lib/eicr-storage';
@@ -190,12 +190,14 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
       {certificates.length === 0 ? (
         <View style={styles.emptyWrapper}>
-          <View style={styles.titleRow}>
-            <Text style={styles.listTitle}>Certificates</Text>
+          <View style={styles.headerTopRow}>
+            <ProfileAvatarButton />
+            <View style={{ flex: 1 }} />
             <TouchableOpacity style={styles.addButton} onPress={showTypePicker} activeOpacity={0.7}>
               <Ionicons name="add" size={22} color={colors.text.primary} />
             </TouchableOpacity>
           </View>
+          <Text style={styles.listTitle}>Certificates</Text>
           <EmptyState
             icon="document-text-outline"
             title="No Certificates Yet"
@@ -211,12 +213,14 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
             contentContainerStyle={styles.listContent}
             ListHeaderComponent={
               <View style={styles.headerContainer}>
-                <View style={styles.titleRow}>
-                  <Text style={styles.listTitle}>Certificates</Text>
+                <View style={styles.headerTopRow}>
+                  <ProfileAvatarButton />
+                  <View style={{ flex: 1 }} />
                   <TouchableOpacity style={styles.addButton} onPress={showTypePicker} activeOpacity={0.7}>
                     <Ionicons name="add" size={22} color={colors.text.primary} />
                   </TouchableOpacity>
                 </View>
+                <Text style={styles.listTitle}>Certificates</Text>
                 <TabFilter
                   tabs={TABS}
                   activeTab={activeTab}
@@ -243,16 +247,17 @@ const styles = StyleSheet.create({
   emptyWrapper: {
     flex: 1,
     paddingHorizontal: layout.screenPadding,
-    paddingTop: layout.screenPadding,
+    paddingTop: spacing.md,
   },
   headerContainer: {
     paddingHorizontal: layout.screenPadding,
-    paddingTop: layout.screenPadding,
+    paddingTop: spacing.md,
     paddingBottom: spacing.lg,
   },
   listTitle: {
     ...typography.h1,
     color: colors.text.primary,
+    marginBottom: spacing.lg,
   },
   listContent: {
     paddingBottom: 120,
@@ -285,10 +290,9 @@ const styles = StyleSheet.create({
     fontSize: 10,
     marginTop: spacing.xs,
   },
-  titleRow: {
+  headerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     marginBottom: spacing.lg,
   },
   addButton: {
