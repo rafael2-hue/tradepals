@@ -103,6 +103,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setNeedsProfile(false);
       fetchTraining(user.id);
     } else {
+      // No profile row — check if this is a social auth user (Google/Apple)
+      // who previously had an account that was deleted. If they have auth
+      // metadata (name, email), auto-create a basic profile so they don't
+      // get stuck in onboarding for an account they think already exists.
+      const meta = user.user_metadata;
+      const provider = user.app_metadata?.provider;
+      const isSocialAuth = provider === 'google' || provider === 'apple';
+
+      if (isSocialAuth && (meta?.full_name || meta?.name || user.email)) {
+        const displayName = meta?.full_name || meta?.name || user.email?.split('@')[0] || 'User';
+        const result = await createProfile(
+          user.id,
+          user.email || '',
+          displayName,
+          displayName,
+        );
+        if (!result.error) {
+          // Profile created — re-fetch to populate state
+          const { data: newProfile } = await supabase
+            .from('electricians')
+            .select('*')
+            .eq('id', user.id)
+            .single();
+          if (newProfile) {
+            setElectrician(newProfile);
+            setNeedsProfile(false);
+            fetchTraining(user.id);
+            return;
+          }
+        }
+      }
+
       setNeedsProfile(true);
     }
   }
@@ -139,14 +171,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (authError) return { error: authError.message };
     if (!authData.user) return { error: 'Sign up failed' };
 
-    // Ensure a session is established before inserting profile rows (RLS requires auth.uid()).
-    // signUp may return no session when email confirmation is enabled — sign in to get one.
+    // When email confirmation is enabled, signUp returns no session.
+    // Try to sign in — if it fails (email not confirmed), that's OK.
+    // We still create the profile using the anon insert policy and
+    // proceed to the "confirm your email" screen.
     if (!authData.session) {
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
-      if (signInError) return { error: signInError.message };
+      // "Email not confirmed" is expected — not a real error
+      if (signInError && !signInError.message.toLowerCase().includes('not confirmed')) {
+        return { error: signInError.message };
+      }
     }
 
     const result = await createProfile(authData.user.id, email, businessName, contactName);
@@ -289,14 +326,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAiTraining(null);
     setNeedsProfile(false);
 
-    // Clear stored role
+    // Clear ALL AsyncStorage — removes stale onboarding flags, role,
+    // session tokens, help keys, and any other cached data. This ensures
+    // a completely fresh state on next login (critical after account
+    // deletion so re-registration doesn't see ghost data).
     try {
       const AS = require('@react-native-async-storage/async-storage').default;
-      await AS.removeItem('quotepilot_user_role');
-      // Clear Supabase's persisted session tokens
-      const keys = await AS.getAllKeys();
-      const sbKeys = keys.filter((k: string) => k.startsWith('sb-') || k.includes('supabase'));
-      if (sbKeys.length > 0) await AS.multiRemove(sbKeys);
+      await AS.clear();
     } catch {}
 
     // Clear cached API keys

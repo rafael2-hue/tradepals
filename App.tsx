@@ -62,6 +62,7 @@ import JobDetailScreen from './src/screens/JobDetailScreen';
 import TrainAIScreen from './src/screens/TrainAIScreen';
 import EditDetailsScreen from './src/screens/EditDetailsScreen';
 import VerificationScreen from './src/screens/VerificationScreen';
+import OnboardingFlow from './src/screens/onboarding/OnboardingFlow';
 import FeedbackScreen from './src/screens/FeedbackScreen';
 import CompleteProfileScreen from './src/screens/auth/CompleteProfileScreen';
 import OnboardingScreen from './src/screens/auth/OnboardingScreen';
@@ -274,9 +275,8 @@ function ElectricianRootNavigator() {
 // ═══════ Root App Logic ═══════
 
 function AppContent({ navigationRef }: { navigationRef: any }) {
-  const { session, loading: authLoading, needsProfile, needsOnboarding, user } = useAuth();
+  const { session, loading: authLoading, needsProfile, user, refreshProfile } = useAuth();
   const { loadElectricianBySlug } = useGuest();
-  const [needsWalkthrough, setNeedsWalkthrough] = useState<boolean | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [roleChecked, setRoleChecked] = useState(false);
 
@@ -326,24 +326,6 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
     }
   }, [session]);
 
-
-  // Check walkthrough status when user is available
-  useEffect(() => {
-    if (!user?.id) {
-      setNeedsWalkthrough(null);
-      return;
-    }
-    AsyncStorage.getItem(`@quotepilot:walkthrough_seen:${user.id}`).then((value) => {
-      setNeedsWalkthrough(value !== 'true');
-    });
-  }, [user?.id]);
-
-  const handleWalkthroughComplete = useCallback(async () => {
-    if (user?.id) {
-      await AsyncStorage.setItem(`@quotepilot:walkthrough_seen:${user.id}`, 'true');
-    }
-    setNeedsWalkthrough(false);
-  }, [user?.id]);
 
   // Handle push notification taps — navigate to the right screen
   useEffect(() => {
@@ -419,14 +401,28 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
     );
   }
 
-  // Electrician role — normal onboarding flow
-  if (session && needsProfile) return <CompleteProfileScreen />;
-  if (session && needsOnboarding) return <OnboardingScreen />;
-  if (session && needsWalkthrough) return <WalkthroughScreen onComplete={handleWalkthroughComplete} />;
+  // Electrician role — ONLY show onboarding for genuinely new users
+  // who don't have an electricians profile row yet. Everything else
+  // (AI training, walkthrough) is optional and accessible from Settings.
+  // This prevents existing users from ever being trapped in onboarding.
+  if (session && needsProfile) {
+    return (
+      <OnboardingFlow
+        skipAuth
+        onComplete={async () => {
+          // Refresh profile so AuthContext picks up the new electricians row
+          // and needsProfile becomes false → main app renders
+          try {
+            await refreshProfile();
+          } catch {}
+        }}
+      />
+    );
+  }
   if (session) return <ElectricianRootNavigator />;
 
   return (
-    <RootStack.Navigator screenOptions={{ headerShown: false }} initialRouteName="CustomerLogin">
+    <RootStack.Navigator screenOptions={{ headerShown: false }} initialRouteName="ElectricianAuth">
       <RootStack.Screen name="CustomerLogin" component={CustomerLoginScreen} />
       <RootStack.Screen name="CustomerWelcome" component={CustomerWelcomeScreen} />
       <RootStack.Screen name="CustomerInbox" component={CustomerInboxScreen} />
@@ -454,14 +450,13 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
 }
 
 function ElectricianAuthScreen({ navigation }: { navigation: any }) {
-  const [screen, setScreen] = useState<'login' | 'signup'>('login');
-
-  const handleBack = () => navigation.goBack();
-
-  if (screen === 'signup') {
-    return <SignUpScreen onSwitchToLogin={() => setScreen('login')} onBack={handleBack} />;
-  }
-  return <LoginScreen onSwitchToSignUp={() => setScreen('signup')} onBack={handleBack} />;
+  return (
+    <OnboardingFlow
+      onComplete={() => {}}
+      onCustomer={() => navigation.navigate('CustomerLogin')}
+      onSignIn={() => navigation.navigate('CustomerEmailLogin', { role: 'electrician' })}
+    />
+  );
 }
 
 const stripePublishableKey =

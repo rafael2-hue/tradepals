@@ -1,0 +1,1031 @@
+/**
+ * ANZ-style guided onboarding flow.
+ *
+ * Replaces the old LoginScreen → SignUpScreen → CompleteProfileScreen →
+ * OnboardingScreen → WalkthroughScreen chain with a single, seamless
+ * step-by-step journey. One field per screen, conversational tone,
+ * blue CTAs, back chevron.
+ *
+ * Design: uses the exact same design tokens as the rest of the app
+ * (colors.ts, typography.ts, spacing.ts, radii.ts, shadows.ts).
+ * Every value is a token — no hardcoded hex, px, or font strings.
+ */
+
+import React, { useState, useRef, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  ActivityIndicator,
+  Alert,
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  Linking,
+  FlatList,
+  Modal,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import * as Notifications from 'expo-notifications';
+import { colors } from '../../constants/colors';
+import { typography } from '../../constants/typography';
+import { spacing, layout } from '../../constants/spacing';
+import { radii } from '../../constants/radii';
+import { shadows } from '../../constants/shadows';
+import { useAuth } from '../../contexts/AuthContext';
+import { supabase } from '../../lib/supabase';
+import { registerPushToken } from '../../lib/notifications';
+
+// ── Step definitions ──────────────────────────────────────────────────
+
+type Step =
+  | 'welcome'
+  | 'terms'
+  | 'phone'
+  | 'name'
+  | 'email'
+  | 'password'
+  | 'creating'
+  | 'verifyEmail'
+  | 'niceToMeet'
+  | 'businessName'
+  | 'serviceArea'
+  | 'notifications'
+  | 'done';
+
+const STEP_ORDER: Step[] = [
+  'welcome', 'terms', 'phone', 'name', 'email', 'password',
+  'creating', 'verifyEmail', 'niceToMeet', 'businessName',
+  'serviceArea', 'notifications', 'done',
+];
+
+// Steps that show the green progress bar
+const PROGRESS_STEPS: Step[] = [
+  'terms', 'phone', 'name', 'email', 'password',
+  'verifyEmail', 'businessName', 'serviceArea',
+];
+
+// Steps that hide the back button
+const NO_BACK_STEPS: Step[] = ['welcome', 'creating', 'verifyEmail', 'done'];
+
+// ── Country codes ──
+type Country = { flag: string; name: string; code: string };
+
+const COUNTRIES: Country[] = [
+  { flag: '🇬🇧', name: 'United Kingdom', code: '+44' },
+  { flag: '🇮🇪', name: 'Ireland', code: '+353' },
+  { flag: '🇺🇸', name: 'United States', code: '+1' },
+  { flag: '🇨🇦', name: 'Canada', code: '+1' },
+  { flag: '🇦🇺', name: 'Australia', code: '+61' },
+  { flag: '🇳🇿', name: 'New Zealand', code: '+64' },
+  { flag: '🇿🇦', name: 'South Africa', code: '+27' },
+  { flag: '🇮🇳', name: 'India', code: '+91' },
+  { flag: '🇵🇰', name: 'Pakistan', code: '+92' },
+  { flag: '🇳🇬', name: 'Nigeria', code: '+234' },
+  { flag: '🇬🇭', name: 'Ghana', code: '+233' },
+  { flag: '🇰🇪', name: 'Kenya', code: '+254' },
+  { flag: '🇫🇷', name: 'France', code: '+33' },
+  { flag: '🇩🇪', name: 'Germany', code: '+49' },
+  { flag: '🇪🇸', name: 'Spain', code: '+34' },
+  { flag: '🇮🇹', name: 'Italy', code: '+39' },
+  { flag: '🇳🇱', name: 'Netherlands', code: '+31' },
+  { flag: '🇧🇪', name: 'Belgium', code: '+32' },
+  { flag: '🇵🇹', name: 'Portugal', code: '+351' },
+  { flag: '🇵🇱', name: 'Poland', code: '+48' },
+  { flag: '🇷🇴', name: 'Romania', code: '+40' },
+  { flag: '🇸🇪', name: 'Sweden', code: '+46' },
+  { flag: '🇳🇴', name: 'Norway', code: '+47' },
+  { flag: '🇩🇰', name: 'Denmark', code: '+45' },
+  { flag: '🇫🇮', name: 'Finland', code: '+358' },
+  { flag: '🇦🇪', name: 'UAE', code: '+971' },
+  { flag: '🇸🇦', name: 'Saudi Arabia', code: '+966' },
+  { flag: '🇯🇵', name: 'Japan', code: '+81' },
+  { flag: '🇰🇷', name: 'South Korea', code: '+82' },
+  { flag: '🇨🇳', name: 'China', code: '+86' },
+  { flag: '🇧🇷', name: 'Brazil', code: '+55' },
+  { flag: '🇲🇽', name: 'Mexico', code: '+52' },
+  { flag: '🇯🇲', name: 'Jamaica', code: '+1876' },
+  { flag: '🇹🇹', name: 'Trinidad & Tobago', code: '+1868' },
+  { flag: '🇵🇭', name: 'Philippines', code: '+63' },
+  { flag: '🇲🇾', name: 'Malaysia', code: '+60' },
+  { flag: '🇸🇬', name: 'Singapore', code: '+65' },
+  { flag: '🇭🇰', name: 'Hong Kong', code: '+852' },
+];
+
+type Props = {
+  onComplete: () => void;
+  skipAuth?: boolean;
+  /** Navigate to the customer referral code screen */
+  onCustomer?: () => void;
+  /** Navigate to the sign-in screen for existing users */
+  onSignIn?: () => void;
+};
+
+// ── Main component ────────────────────────────────────────────────────
+
+export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSignIn }: Props) {
+  const { signUp, refreshProfile, user, signOut } = useAuth();
+
+  // Collected data
+  const [selectedCountry, setSelectedCountry] = useState<Country>(COUNTRIES[0]);
+  const [showCountryPicker, setShowCountryPicker] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [businessName, setBusinessName] = useState('');
+  const [serviceArea, setServiceArea] = useState('');
+  // Step management
+  const [step, setStep] = useState<Step>(skipAuth ? 'niceToMeet' : 'welcome');
+  const [loading, setLoading] = useState(false);
+
+  // Fade transition
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+
+  const animateTo = useCallback((next: Step) => {
+    Animated.timing(fadeAnim, { toValue: 0, duration: 120, useNativeDriver: true }).start(() => {
+      setStep(next);
+      Animated.timing(fadeAnim, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+    });
+  }, [fadeAnim]);
+
+  const goBack = () => {
+    const idx = STEP_ORDER.indexOf(step);
+    if (idx <= 0) return;
+    // If we're at the first step of skipAuth mode, offer sign out
+    if (skipAuth && step === 'niceToMeet') {
+      Alert.alert('Sign Out', 'Do you want to sign out and start over?', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign Out', style: 'destructive', onPress: () => signOut() },
+      ]);
+      return;
+    }
+    const prev = STEP_ORDER[idx - 1] === 'creating' ? STEP_ORDER[idx - 2] : STEP_ORDER[idx - 1];
+    if (prev) animateTo(prev);
+  };
+
+  const goNext = () => {
+    const idx = STEP_ORDER.indexOf(step);
+    if (idx < STEP_ORDER.length - 1) animateTo(STEP_ORDER[idx + 1]);
+  };
+
+  // ── Account creation ──
+  const handleCreateAccount = async () => {
+    animateTo('creating');
+    setLoading(true);
+    try {
+      const { error } = await signUp(
+        email.trim(),
+        password,
+        businessName.trim() || name.trim() || 'My Business',
+        name.trim(),
+      );
+      if (error) {
+        // "Email not confirmed" is expected when confirmation is enabled —
+        // not a real failure. Proceed to the confirm email screen.
+        if (!error.toLowerCase().includes('not confirmed')) {
+          Alert.alert('Sign Up Failed', error);
+          animateTo('password');
+          setLoading(false);
+          return;
+        }
+      }
+      // Save phone number
+      setTimeout(async () => {
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.user?.id && phone.trim()) {
+            const fullPhone = `${selectedCountry.code}${phone.trim()}`;
+            await supabase.from('electricians').update({ phone: fullPhone }).eq('id', session.user.id);
+          }
+        } catch { /* best effort */ }
+        setLoading(false);
+        // Go to email verification — Supabase sends a confirmation email
+        animateTo('verifyEmail');
+      }, 1500);
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Something went wrong.');
+      animateTo('password');
+      setLoading(false);
+    }
+  };
+
+  const handleResendEmail = async () => {
+    try {
+      await supabase.auth.resend({ type: 'signup', email: email.trim() });
+      Alert.alert('Code Sent', `A new confirmation email has been sent to ${email.trim()}`);
+    } catch {
+      Alert.alert('Error', 'Failed to resend. Please try again.');
+    }
+  };
+
+  // ── Save profile ──
+  const handleSaveProfile = async () => {
+    setLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session?.user?.id || user?.id;
+      if (uid) {
+        await supabase.from('electricians').update({
+          business_name: businessName.trim() || undefined,
+          phone: phone.trim() ? `${selectedCountry.code}${phone.trim()}` : undefined,
+          service_area: serviceArea.trim() || undefined,
+        }).eq('id', uid);
+        await refreshProfile();
+      }
+    } catch { /* best effort */ }
+    setLoading(false);
+    goNext();
+  };
+
+  // ── Push notifications ──
+  const handleEnableNotifications = async () => {
+    try {
+      const { status } = await Notifications.requestPermissionsAsync();
+      const { data: { session } } = await supabase.auth.getSession();
+      if (status === 'granted' && (session?.user?.id || user?.id)) {
+        await registerPushToken(session?.user?.id || user!.id);
+      }
+    } catch { /* not critical */ }
+    animateTo('done');
+  };
+
+  // ── Progress ──
+  const progressIdx = PROGRESS_STEPS.indexOf(step);
+  const progress = progressIdx >= 0 ? (progressIdx + 1) / PROGRESS_STEPS.length : 0;
+  const showProgress = PROGRESS_STEPS.includes(step);
+  const showBack = !NO_BACK_STEPS.includes(step);
+
+  // ── Render ──
+  return (
+    <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
+      <KeyboardAvoidingView
+        style={s.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {/* ── Top bar ── */}
+        <View style={s.topBar}>
+          {showBack ? (
+            <TouchableOpacity onPress={goBack} style={s.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
+            </TouchableOpacity>
+          ) : (
+            <View style={s.backPlaceholder} />
+          )}
+          {showProgress ? (
+            <View style={s.progressTrack}>
+              <Animated.View style={[s.progressFill, { width: `${progress * 100}%` }]} />
+            </View>
+          ) : (
+            <View style={s.flex} />
+          )}
+          <View style={s.backPlaceholder} />
+        </View>
+
+        {/* ── Step content ── */}
+        <Animated.View style={[s.flex, s.contentPad, { opacity: fadeAnim }]}>
+
+          {/* WELCOME */}
+          {step === 'welcome' && (
+            <View style={s.flex}>
+              <View style={s.centerBlock}>
+                <Text style={s.displayTitle}>Welcome to{'\n'}QuotePilot</Text>
+                <Text style={s.bodyCenter}>
+                  The AI-powered assistant for electricians.{'\n'}Quote it, invoice it, certify it — all by voice.
+                </Text>
+              </View>
+              <View style={s.footer}>
+                <TouchableOpacity style={s.btnPrimary} onPress={goNext} activeOpacity={0.8}>
+                  <Text style={s.btnPrimaryText}>Get Started</Text>
+                </TouchableOpacity>
+                {onSignIn && (
+                  <TouchableOpacity style={s.linkBtn} onPress={onSignIn}>
+                    <Text style={s.linkBtnText}>I already have an account</Text>
+                  </TouchableOpacity>
+                )}
+                {onCustomer && (
+                  <TouchableOpacity style={s.linkBtn} onPress={onCustomer}>
+                    <Text style={s.skipText}>I'm a customer with a quote code</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          )}
+
+          {/* TERMS */}
+          {step === 'terms' && (
+            <View style={s.flex}>
+              <Text style={s.title}>Before you begin...</Text>
+              <Text style={s.subtitle}>
+                To help protect you and your customers, we collect and use the following:
+              </Text>
+              <View style={s.card}>
+                <View style={s.cardRow}>
+                  <Ionicons name="shield-checkmark-outline" size={20} color={colors.text.primary} />
+                  <View style={s.cardRowText}>
+                    <Text style={s.cardRowTitle}>Your Business Info</Text>
+                    <Text style={s.cardRowDesc}>Name, phone, and email for your profile and invoices.</Text>
+                  </View>
+                </View>
+                <View style={s.divider} />
+                <View style={s.cardRow}>
+                  <Ionicons name="analytics-outline" size={20} color={colors.text.primary} />
+                  <View style={s.cardRowText}>
+                    <Text style={s.cardRowTitle}>Usage Data</Text>
+                    <Text style={s.cardRowDesc}>Anonymous analytics to improve the app experience.</Text>
+                  </View>
+                </View>
+              </View>
+              <TouchableOpacity onPress={() => Linking.openURL('https://quotepilot.com/privacy')}>
+                <Text style={s.blueLink}>View Privacy Notice</Text>
+              </TouchableOpacity>
+              <Text style={s.legal}>
+                By continuing, you agree to our Terms of Service and Privacy Policy.
+              </Text>
+              <View style={s.footer}>
+                <TouchableOpacity style={s.btnPrimary} onPress={goNext} activeOpacity={0.8}>
+                  <Text style={s.btnPrimaryText}>Continue</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* PHONE */}
+          {step === 'phone' && (
+            <View style={s.flex}>
+              <Text style={s.title}>Let's start with your{'\n'}mobile number</Text>
+              <Text style={s.subtitle}>We'll use this for your customer-facing profile.</Text>
+              <View style={s.fieldRow}>
+                <TouchableOpacity
+                  style={s.countryPicker}
+                  onPress={() => setShowCountryPicker(true)}
+                  activeOpacity={0.6}
+                >
+                  <Text style={s.countryFlag}>{selectedCountry.flag}</Text>
+                  <Text style={s.countryCode}>{selectedCountry.code}</Text>
+                  <Ionicons name="chevron-down" size={14} color={colors.text.tertiary} />
+                </TouchableOpacity>
+                <View style={s.fieldDivider} />
+                <TextInput
+                  style={s.fieldInput}
+                  value={phone}
+                  onChangeText={setPhone}
+                  placeholder="7700 900123"
+                  placeholderTextColor={colors.text.tertiary}
+                  keyboardType="phone-pad"
+                  autoFocus
+                />
+              </View>
+              <View style={s.footer}>
+                <TouchableOpacity
+                  style={[s.btnPrimary, !phone.trim() && s.btnDisabled]}
+                  onPress={goNext}
+                  disabled={!phone.trim()}
+                  activeOpacity={0.8}
+                >
+                  <Text style={s.btnPrimaryText}>Continue</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* NAME */}
+          {step === 'name' && (
+            <View style={s.flex}>
+              <Text style={s.title}>What should we{'\n'}call you?</Text>
+              <Text style={s.subtitle}>Your name as it appears on quotes and invoices.</Text>
+              <TextInput
+                style={s.field}
+                value={name}
+                onChangeText={setName}
+                placeholder="e.g. John Smith"
+                placeholderTextColor={colors.text.tertiary}
+                autoCapitalize="words"
+                autoFocus
+              />
+              <View style={s.footer}>
+                <TouchableOpacity
+                  style={[s.btnPrimary, !name.trim() && s.btnDisabled]}
+                  onPress={goNext}
+                  disabled={!name.trim()}
+                  activeOpacity={0.8}
+                >
+                  <Text style={s.btnPrimaryText}>Continue</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* EMAIL */}
+          {step === 'email' && (
+            <View style={s.flex}>
+              <Text style={s.title}>
+                {name.trim() ? `Thanks ${name.split(' ')[0]}, what's\nyour email?` : "What's your email?"}
+              </Text>
+              <Text style={s.subtitle}>We'll send invoices and updates here.</Text>
+              <TextInput
+                style={s.field}
+                value={email}
+                onChangeText={setEmail}
+                placeholder="e.g. john@example.com"
+                placeholderTextColor={colors.text.tertiary}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoFocus
+              />
+              <View style={s.footer}>
+                <TouchableOpacity
+                  style={[s.btnPrimary, !email.trim() && s.btnDisabled]}
+                  onPress={goNext}
+                  disabled={!email.trim()}
+                  activeOpacity={0.8}
+                >
+                  <Text style={s.btnPrimaryText}>Continue</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* PASSWORD */}
+          {step === 'password' && (
+            <View style={s.flex}>
+              <Text style={s.title}>Create a password</Text>
+              <Text style={s.subtitle}>At least 6 characters. You'll use this to sign in.</Text>
+              <TextInput
+                style={s.field}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Your password"
+                placeholderTextColor={colors.text.tertiary}
+                secureTextEntry
+                autoFocus
+              />
+              <View style={s.footer}>
+                <TouchableOpacity
+                  style={[s.btnPrimary, password.length < 6 && s.btnDisabled]}
+                  onPress={handleCreateAccount}
+                  disabled={password.length < 6}
+                  activeOpacity={0.8}
+                >
+                  <Text style={s.btnPrimaryText}>Create Account</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* CREATING */}
+          {step === 'creating' && (
+            <View style={[s.flex, s.centerBlock]}>
+              <ActivityIndicator size="large" color={colors.payment} />
+              <Text style={[s.title, { textAlign: 'center', marginTop: spacing.xl }]}>
+                Setting things up...
+              </Text>
+              <Text style={[s.subtitle, { textAlign: 'center' }]}>Just a moment.</Text>
+            </View>
+          )}
+
+          {/* VERIFY EMAIL */}
+          {step === 'verifyEmail' && (
+            <View style={s.flex}>
+              <Text style={s.title}>Confirm your email</Text>
+              <Text style={s.subtitle}>
+                We've sent a confirmation link to:
+              </Text>
+              <View style={s.emailHighlight}>
+                <Text style={s.emailHighlightText}>{email.trim()}</Text>
+              </View>
+              <View style={s.card}>
+                <View style={s.cardRow}>
+                  <Ionicons name="mail-open-outline" size={20} color={colors.text.primary} />
+                  <View style={s.cardRowText}>
+                    <Text style={s.cardRowTitle}>Open your email</Text>
+                    <Text style={s.cardRowDesc}>Check your inbox (and spam folder) for an email from QuotePilot.</Text>
+                  </View>
+                </View>
+                <View style={s.divider} />
+                <View style={s.cardRow}>
+                  <Ionicons name="link-outline" size={20} color={colors.text.primary} />
+                  <View style={s.cardRowText}>
+                    <Text style={s.cardRowTitle}>Tap the confirmation link</Text>
+                    <Text style={s.cardRowDesc}>This verifies your email address and activates your account.</Text>
+                  </View>
+                </View>
+                <View style={s.divider} />
+                <View style={s.cardRow}>
+                  <Ionicons name="arrow-back-outline" size={20} color={colors.text.primary} />
+                  <View style={s.cardRowText}>
+                    <Text style={s.cardRowTitle}>Come back here</Text>
+                    <Text style={s.cardRowDesc}>After confirming, tap Continue below to finish setting up.</Text>
+                  </View>
+                </View>
+              </View>
+              <TouchableOpacity onPress={handleResendEmail} style={s.linkBtn}>
+                <Text style={s.linkBtnText}>Resend confirmation email</Text>
+              </TouchableOpacity>
+              <View style={s.footer}>
+                <TouchableOpacity
+                  style={s.btnPrimary}
+                  onPress={() => animateTo('niceToMeet')}
+                  activeOpacity={0.8}
+                >
+                  <Text style={s.btnPrimaryText}>Continue</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* NICE TO MEET YOU */}
+          {step === 'niceToMeet' && (
+            <View style={s.flex}>
+              <View style={s.centerBlock}>
+                <View style={s.emojiCircle}>
+                  <Text style={{ fontSize: 44 }}>👋</Text>
+                </View>
+                <Text style={s.displayTitle}>
+                  Nice to meet you{name.trim() ? `,\n${name.split(' ')[0]}` : ''}!
+                </Text>
+                <Text style={s.bodyCenter}>
+                  Let's set up your business profile so your customers see the right info on their quotes and invoices.
+                </Text>
+              </View>
+              <View style={s.footer}>
+                <TouchableOpacity style={s.btnPrimary} onPress={goNext} activeOpacity={0.8}>
+                  <Text style={s.btnPrimaryText}>Continue</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* BUSINESS NAME */}
+          {step === 'businessName' && (
+            <View style={s.flex}>
+              <Text style={s.title}>What's your{'\n'}business called?</Text>
+              <Text style={s.subtitle}>This appears on your quotes and invoices.</Text>
+              <TextInput
+                style={s.field}
+                value={businessName}
+                onChangeText={setBusinessName}
+                placeholder="e.g. Xtreme Repairs"
+                placeholderTextColor={colors.text.tertiary}
+                autoCapitalize="words"
+                autoFocus
+              />
+              <View style={s.footer}>
+                <TouchableOpacity
+                  style={[s.btnPrimary, !businessName.trim() && s.btnDisabled]}
+                  onPress={goNext}
+                  disabled={!businessName.trim()}
+                  activeOpacity={0.8}
+                >
+                  <Text style={s.btnPrimaryText}>Continue</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* SERVICE AREA */}
+          {step === 'serviceArea' && (
+            <View style={s.flex}>
+              <Text style={s.title}>Where do you work?</Text>
+              <Text style={s.subtitle}>Your service area — helps customers know you cover their location.</Text>
+              <TextInput
+                style={s.field}
+                value={serviceArea}
+                onChangeText={setServiceArea}
+                placeholder="e.g. Greater Manchester"
+                placeholderTextColor={colors.text.tertiary}
+                autoCapitalize="words"
+                autoFocus
+              />
+              <View style={s.footer}>
+                <TouchableOpacity style={s.btnPrimary} onPress={handleSaveProfile} activeOpacity={0.8}>
+                  <Text style={s.btnPrimaryText}>Continue</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={s.linkBtn} onPress={() => { setServiceArea(''); handleSaveProfile(); }}>
+                  <Text style={s.skipText}>Skip for now</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* NOTIFICATIONS */}
+          {step === 'notifications' && (
+            <View style={s.flex}>
+              <View style={s.centerBlock}>
+                <View style={s.emojiCircle}>
+                  <Ionicons name="notifications-outline" size={36} color={colors.payment} />
+                </View>
+                <Text style={s.displayTitle}>Stay in the loop</Text>
+                <Text style={s.bodyCenter}>
+                  Get notified when customers request a quote, when invoices are paid, and when your AI needs attention.
+                </Text>
+              </View>
+              <View style={s.footer}>
+                <TouchableOpacity style={s.btnPrimary} onPress={handleEnableNotifications} activeOpacity={0.8}>
+                  <Text style={s.btnPrimaryText}>Turn On Notifications</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={s.linkBtn} onPress={() => animateTo('done')}>
+                  <Text style={s.skipText}>Maybe Later</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* DONE */}
+          {step === 'done' && (
+            <View style={s.flex}>
+              <View style={s.centerBlock}>
+                <View style={[s.emojiCircle, { backgroundColor: colors.statusBg.success }]}>
+                  <Ionicons name="checkmark" size={40} color={colors.status.success} />
+                </View>
+                <Text style={s.displayTitle}>You're all set!</Text>
+                <Text style={s.bodyCenter}>
+                  Your AI assistant is ready. Create your first quote, train your AI pricing, or explore the app.
+                </Text>
+              </View>
+              <View style={s.footer}>
+                <TouchableOpacity style={s.btnPrimary} onPress={onComplete} activeOpacity={0.8}>
+                  <Text style={s.btnPrimaryText}>Let's Go</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+        </Animated.View>
+      </KeyboardAvoidingView>
+
+      {/* Country code picker modal */}
+      <Modal visible={showCountryPicker} transparent animationType="slide">
+        <View style={s.pickerOverlay}>
+          <View style={s.pickerSheet}>
+            <View style={s.pickerHeader}>
+              <Text style={s.pickerTitle}>Select Country</Text>
+              <TouchableOpacity onPress={() => { setShowCountryPicker(false); setCountrySearch(''); }}>
+                <Text style={s.pickerClose}>Done</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={s.pickerSearchBar}>
+              <Ionicons name="search" size={16} color={colors.text.tertiary} />
+              <TextInput
+                style={s.pickerSearchInput}
+                value={countrySearch}
+                onChangeText={setCountrySearch}
+                placeholder="Search countries..."
+                placeholderTextColor={colors.text.tertiary}
+                autoCorrect={false}
+              />
+            </View>
+            <FlatList
+              data={countrySearch.trim()
+                ? COUNTRIES.filter((c) =>
+                    c.name.toLowerCase().includes(countrySearch.trim().toLowerCase()) ||
+                    c.code.includes(countrySearch.trim())
+                  )
+                : COUNTRIES
+              }
+              keyExtractor={(item) => item.name + item.code}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={[
+                    s.pickerRow,
+                    item.code === selectedCountry.code && item.name === selectedCountry.name && s.pickerRowActive,
+                  ]}
+                  onPress={() => {
+                    setSelectedCountry(item);
+                    setShowCountryPicker(false);
+                    setCountrySearch('');
+                  }}
+                  activeOpacity={0.6}
+                >
+                  <Text style={s.pickerFlag}>{item.flag}</Text>
+                  <Text style={s.pickerName}>{item.name}</Text>
+                  <Text style={s.pickerCode}>{item.code}</Text>
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+// ── Styles ─────────────────────────────────────────────────────────────
+// Every value is a design token. No hardcoded hex, px, or font strings.
+
+const s = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: colors.bg.screen,
+  },
+  flex: {
+    flex: 1,
+  },
+  contentPad: {
+    paddingHorizontal: layout.screenPadding,
+  },
+
+  // ── Top bar ──
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing.sm,
+    gap: spacing.md,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border.light,
+    ...shadows.button,
+  },
+  backPlaceholder: {
+    width: 40,
+  },
+  progressTrack: {
+    flex: 1,
+    height: 4,
+    backgroundColor: colors.bg.input,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: 4,
+    backgroundColor: colors.status.success,
+    borderRadius: 2,
+  },
+
+  // ── Typography ──
+  title: {
+    ...typography.h1,
+    color: colors.text.primary,
+    marginBottom: spacing.sm,
+  },
+  subtitle: {
+    ...typography.body,
+    color: colors.text.secondary,
+    lineHeight: 22,
+    marginBottom: spacing.xxl,
+  },
+  displayTitle: {
+    ...typography.h1,
+    color: colors.text.primary,
+    textAlign: 'center',
+    marginBottom: spacing.md,
+  },
+  bodyCenter: {
+    ...typography.body,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 24,
+  },
+
+  // ── Center block (for interstitials — vertically centres content) ──
+  centerBlock: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  // ── Icons ──
+  iconBox: {
+    width: 72,
+    height: 72,
+    borderRadius: 18,
+    backgroundColor: colors.bg.card,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.xxl,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    ...shadows.sm,
+  },
+  emojiCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: colors.bg.input,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.xxl,
+  },
+
+  // ── Card (terms) ──
+  card: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+    ...shadows.sm,
+  },
+  cardRow: {
+    flexDirection: 'row',
+    gap: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  cardRowText: { flex: 1 },
+  cardRowTitle: {
+    ...typography.label,
+    color: colors.text.primary,
+    marginBottom: 2,
+  },
+  cardRowDesc: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
+    lineHeight: 20,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border.light,
+  },
+
+  // ── Links & legal ──
+  blueLink: {
+    ...typography.label,
+    color: colors.payment,
+    marginBottom: spacing.lg,
+  },
+  legal: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    lineHeight: 18,
+  },
+
+  // ── Input fields — matches EditDetailsScreen pattern ──
+  field: {
+    ...typography.body,
+    color: colors.text.primary,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    height: layout.inputHeight,
+  },
+  fieldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    height: layout.inputHeight,
+  },
+  countryPicker: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingRight: spacing.sm,
+  },
+  countryFlag: {
+    fontSize: 22,
+  },
+  countryCode: {
+    ...typography.body,
+    color: colors.text.primary,
+  },
+  fieldDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 24,
+    backgroundColor: colors.border.default,
+    marginHorizontal: spacing.sm,
+  },
+  fieldInput: {
+    ...typography.body,
+    color: colors.text.primary,
+    flex: 1,
+    paddingVertical: 0,
+  },
+
+  // ── Email highlight ──
+  emailHighlight: {
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.xl,
+    alignSelf: 'flex-start',
+  },
+  emailHighlightText: {
+    ...typography.label,
+    color: colors.text.primary,
+  },
+
+  // ── Footer (buttons pinned to bottom) ──
+  footer: {
+    marginTop: 'auto',
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  btnPrimary: {
+    backgroundColor: colors.payment,
+    borderRadius: radii.lg,
+    height: layout.buttonHeight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.sm,
+  },
+  btnDisabled: {
+    opacity: 0.3,
+  },
+  btnPrimaryText: {
+    ...typography.button,
+    color: colors.white,
+  },
+  linkBtn: {
+    alignSelf: 'center',
+    paddingVertical: spacing.md,
+  },
+  linkBtnText: {
+    ...typography.label,
+    color: colors.payment,
+  },
+  skipText: {
+    ...typography.label,
+    color: colors.text.tertiary,
+  },
+
+  // Country picker modal
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
+  },
+  pickerSheet: {
+    backgroundColor: colors.bg.screen,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    maxHeight: '70%',
+    paddingBottom: 34,
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.light,
+  },
+  pickerTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+  },
+  pickerClose: {
+    ...typography.label,
+    color: colors.payment,
+  },
+  pickerSearchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    marginHorizontal: layout.screenPadding,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    height: 40,
+    gap: spacing.sm,
+  },
+  pickerSearchInput: {
+    ...typography.body,
+    color: colors.text.primary,
+    flex: 1,
+    paddingVertical: 0,
+  },
+  pickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing.md,
+    gap: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.light,
+  },
+  pickerRowActive: {
+    backgroundColor: colors.statusBg.info,
+  },
+  pickerFlag: {
+    fontSize: 24,
+  },
+  pickerName: {
+    ...typography.body,
+    color: colors.text.primary,
+    flex: 1,
+  },
+  pickerCode: {
+    ...typography.bodySm,
+    color: colors.text.tertiary,
+  },
+});

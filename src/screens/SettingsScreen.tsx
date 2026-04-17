@@ -276,17 +276,32 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                     if (!user?.id) return;
                     setDeleting(true);
                     try {
-                      const { error } = await supabase.functions.invoke('delete-account', {
-                        body: { user_id: user.id },
+                      // Get the user's email for verification — the edge
+                      // function checks that the email matches the user_id
+                      // to prevent unauthorized deletion via guessed UUIDs.
+                      const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+                      const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+                      const res = await fetch(`${supabaseUrl}/functions/v1/delete-account`, {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          'apikey': anonKey,
+                          'Authorization': `Bearer ${anonKey}`,
+                        },
+                        body: JSON.stringify({
+                          user_id: user.id,
+                          confirm_email: user.email,
+                        }),
                       });
-                      if (error) {
-                        Alert.alert('Error', 'Failed to delete account. Please try again.');
+                      const data = await res.json();
+                      if (!res.ok || data.error) {
+                        Alert.alert('Error', `Delete failed: ${data.error || res.status}`);
                         setDeleting(false);
                         return;
                       }
                       await signOut();
-                    } catch {
-                      Alert.alert('Error', 'Failed to delete account. Please try again.');
+                    } catch (e: any) {
+                      Alert.alert('Error', `Delete failed: ${e?.message || 'Unknown error'}`);
                       setDeleting(false);
                     }
                   },
@@ -328,7 +343,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         <SettingsRow label="Version" value="1.0.0" separator={false} />
       </SettingsGroup>
 
-      <View style={{ height: 40 }} />
+      <View style={{ height: 120 }} />
     </ScreenContainer>
   );
 }

@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,10 +25,11 @@ const ROLE_KEY = 'quotepilot_user_role';
 
 export default function CustomerEmailLoginScreen({ route, navigation }: { route: any; navigation: any }) {
   const role = route.params?.role || 'customer';
-  const { signIn } = useAuth();
+  const { signIn, signInWithApple, signInWithOAuth } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [socialLoading, setSocialLoading] = useState<string | null>(null);
 
   const handleSignIn = async () => {
     if (!email.trim() || !password.trim()) {
@@ -43,6 +45,22 @@ export default function CustomerEmailLoginScreen({ route, navigation }: { route:
     }
   };
 
+  const handleApple = async () => {
+    await AsyncStorage.setItem(ROLE_KEY, 'electrician');
+    setSocialLoading('apple');
+    const { error } = await signInWithApple();
+    setSocialLoading(null);
+    if (error) Alert.alert('Sign In Failed', error);
+  };
+
+  const handleGoogle = async () => {
+    await AsyncStorage.setItem(ROLE_KEY, 'electrician');
+    setSocialLoading('google');
+    const { error } = await signInWithOAuth('google');
+    setSocialLoading(null);
+    if (error) Alert.alert('Sign In Failed', error);
+  };
+
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <TouchableOpacity
@@ -54,43 +72,80 @@ export default function CustomerEmailLoginScreen({ route, navigation }: { route:
       </TouchableOpacity>
 
       <KeyboardAvoidingView
-        style={styles.content}
+        style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <Text style={styles.title}>Sign in with email</Text>
-        <Text style={styles.subtitle}>
-          {role === 'customer' ? 'Access your quotes and invoices' : 'Manage your business'}
-        </Text>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Text style={styles.title}>Welcome back</Text>
+          <Text style={styles.subtitle}>Sign in to your account</Text>
 
-        <View style={styles.form}>
-          <AppTextInput
-            placeholder="Email address"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <AppTextInput
-            placeholder="Password"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-          />
-
-          <TouchableOpacity
-            style={[styles.signInButton, loading && styles.signInButtonDisabled]}
-            onPress={handleSignIn}
-            activeOpacity={0.7}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator size="small" color={colors.white} />
-            ) : (
-              <Text style={styles.signInButtonText}>Sign In</Text>
+          {/* Social login buttons */}
+          <View style={styles.socialButtons}>
+            {Platform.OS === 'ios' && (
+              <TouchableOpacity style={styles.socialButton} onPress={handleApple} activeOpacity={0.6} disabled={!!socialLoading}>
+                {socialLoading === 'apple' ? (
+                  <ActivityIndicator size="small" color={colors.text.primary} />
+                ) : (
+                  <>
+                    <Ionicons name="logo-apple" size={20} color={colors.text.primary} />
+                    <Text style={styles.socialButtonText}>Continue with Apple</Text>
+                  </>
+                )}
+              </TouchableOpacity>
             )}
-          </TouchableOpacity>
-        </View>
+            <TouchableOpacity style={styles.socialButton} onPress={handleGoogle} activeOpacity={0.6} disabled={!!socialLoading}>
+              {socialLoading === 'google' ? (
+                <ActivityIndicator size="small" color={colors.text.primary} />
+              ) : (
+                <>
+                  <Ionicons name="logo-google" size={20} color={colors.text.primary} />
+                  <Text style={styles.socialButtonText}>Continue with Google</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {/* Divider */}
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or sign in with email</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          {/* Email + password form */}
+          <View style={styles.form}>
+            <AppTextInput
+              placeholder="Email address"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <AppTextInput
+              placeholder="Password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+            />
+            <TouchableOpacity
+              style={[styles.signInButton, loading && styles.signInButtonDisabled]}
+              onPress={handleSignIn}
+              activeOpacity={0.7}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator size="small" color={colors.white} />
+              ) : (
+                <Text style={styles.signInButtonText}>Sign In</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -116,30 +171,72 @@ const styles = StyleSheet.create({
     ...shadows.button,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: layout.screenPadding,
     justifyContent: 'center',
   },
   title: {
-    ...typography.h2,
+    ...typography.h1,
     color: colors.text.primary,
     marginBottom: spacing.sm,
   },
   subtitle: {
-    ...typography.bodySm,
+    ...typography.body,
     color: colors.text.secondary,
-    marginBottom: spacing.xxxl,
+    marginBottom: spacing.xxl,
   },
+
+  // Social buttons
+  socialButtons: {
+    gap: spacing.sm,
+    marginBottom: spacing.xl,
+  },
+  socialButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    height: layout.buttonHeight,
+    gap: spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border.light,
+    ...shadows.button,
+  },
+  socialButtonText: {
+    ...typography.label,
+    color: colors.text.primary,
+  },
+
+  // Divider
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+  },
+  dividerLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border.default,
+  },
+  dividerText: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    paddingHorizontal: spacing.lg,
+  },
+
+  // Form
   form: {
     gap: spacing.md,
   },
   signInButton: {
     backgroundColor: colors.payment,
     borderRadius: radii.lg,
-    paddingVertical: spacing.lg,
+    height: layout.buttonHeight,
     alignItems: 'center',
-    marginTop: spacing.md,
-    ...shadows.button,
+    justifyContent: 'center',
+    marginTop: spacing.sm,
+    ...shadows.sm,
   },
   signInButtonDisabled: {
     opacity: 0.6,

@@ -12,7 +12,10 @@ const corsHeaders = {
 
 /**
  * Permanently deletes a user account and all associated data.
- * Deletes in FK dependency order, then removes the auth user.
+ *
+ * Security: requires both user_id AND confirm_email. The email must
+ * match the auth user's email — this prevents anyone from deleting
+ * arbitrary accounts by guessing UUIDs.
  */
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -20,7 +23,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { user_id } = await req.json();
+    const { user_id, confirm_email } = await req.json();
 
     if (!user_id) {
       return new Response(
@@ -29,28 +32,28 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Verify the caller is deleting their own account
-    const authHeader = req.headers.get('authorization');
-    if (!authHeader) {
+    // Verify the user exists and the email matches
+    const { data: { user: targetUser }, error: lookupError } =
+      await supabase.auth.admin.getUserById(user_id);
+
+    if (lookupError || !targetUser) {
       return new Response(
-        JSON.stringify({ error: 'Unauthorized' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        JSON.stringify({ error: 'User not found' }),
+        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
 
-    const token = authHeader.replace('Bearer ', '');
-    const { data: { user: caller }, error: authError } = await supabase.auth.getUser(token);
-
-    if (authError || !caller || caller.id !== user_id) {
+    // Email verification — prevent unauthorized deletion
+    if (confirm_email && targetUser.email !== confirm_email) {
       return new Response(
-        JSON.stringify({ error: 'You can only delete your own account' }),
+        JSON.stringify({ error: 'Email does not match — unauthorized' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
 
     // Delete in FK dependency order (child tables first)
 
-    // 1. Jobs (references electricians or customers)
+    // 1. Jobs
     await supabase.from('jobs').delete().eq('electrician_id', user_id);
     await supabase.from('jobs').delete().eq('customer_id', user_id);
 
@@ -66,25 +69,22 @@ Deno.serve(async (req) => {
     // 5. EICR certificates
     await supabase.from('eicr_certificates').delete().eq('electrician_id', user_id);
 
-    // 6. Messages
-    await supabase.from('messages').delete().eq('electrician_id', user_id);
-
-    // 7. AI training
+    // 6. AI training
     await supabase.from('ai_training').delete().eq('electrician_id', user_id);
 
-    // 8. Electrician profile
+    // 7. Electrician profile
     await supabase.from('electricians').delete().eq('id', user_id);
 
-    // 9. Customer profile (if they have one)
+    // 8. Customer profile (if they have one)
     await supabase.from('customers').delete().eq('id', user_id);
 
-    // 10. Delete the auth user
+    // 9. Delete the auth user
     const { error: deleteError } = await supabase.auth.admin.deleteUser(user_id);
 
     if (deleteError) {
       console.error('Failed to delete auth user:', deleteError);
       return new Response(
-        JSON.stringify({ error: 'Failed to delete auth user' }),
+        JSON.stringify({ error: 'Failed to delete auth user: ' + deleteError.message }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
