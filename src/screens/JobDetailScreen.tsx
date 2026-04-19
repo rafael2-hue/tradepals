@@ -447,11 +447,14 @@ export default function JobDetailScreen({
               </View>
             ))}
 
-            {/* Total */}
+            {/* Total — AI estimates show the low–high range (matching the hero price);
+                official invoices show the fixed summed amount. */}
             <View style={styles.lineItemTotal}>
-              <Text style={styles.lineItemTotalLabel}>Total</Text>
+              <Text style={styles.lineItemTotalLabel}>{isOfficial ? 'Total' : 'Estimate'}</Text>
               <Text style={styles.lineItemTotalValue}>
-                {formatGBP(quote.line_items.reduce((sum, item) => sum + item.estimated_cost, 0))}
+                {isOfficial
+                  ? formatGBP(quote.line_items.reduce((sum, item) => sum + item.estimated_cost, 0))
+                  : `${formatGBP(quote.total_estimate_low)} \u2013 ${formatGBP(quote.total_estimate_high)}`}
               </Text>
             </View>
 
