@@ -174,7 +174,9 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingTop: spacing.md,
-    paddingBottom: spacing.xxxl,
+    // Tab bar is absolutely positioned at bottom: 0 (72px + safe area),
+    // so the last row ("App Version") gets covered with the default xxxl (48) pad.
+    paddingBottom: layout.tabBarHeight + spacing.xl,
     paddingHorizontal: layout.screenPadding,
   },
   fixedHeader: {
