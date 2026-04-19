@@ -96,7 +96,8 @@
       "expo-web-browser",
       "expo-speech-recognition",
       "expo-mail-composer",
-      "expo-localization"
+      "expo-localization",
+      "./plugins/withAppIcon"
     ],
     "extra": {
       "eas": {
