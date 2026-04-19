@@ -102,6 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setElectrician(data);
       setNeedsProfile(false);
       fetchTraining(user.id);
+      suppressTutorialsIfReturningUser(user);
     } else {
       // No profile row — check if this is a social auth user (Google/Apple)
       // who previously had an account that was deleted. If they have auth
@@ -137,6 +138,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       setNeedsProfile(true);
     }
+  }
+
+  // SPT-54 — sign-out clears AsyncStorage (incl. help-onboarded flags), so an
+  // existing user signing back in used to see tutorials again. If the user was
+  // created more than 10 minutes ago, they are not new — pre-seed the help
+  // keys so the auto-open `useEffect` in each screen stays silent. The manual
+  // help button remains functional in every screen.
+  async function suppressTutorialsIfReturningUser(user: User) {
+    if (!user.created_at) return;
+    const ageMs = Date.now() - new Date(user.created_at).getTime();
+    if (ageMs < 10 * 60 * 1000) return;
+    try {
+      const AS = require('@react-native-async-storage/async-storage').default;
+      await Promise.all([
+        AS.setItem('new_quote_help_onboarded', 'true'),
+        AS.setItem('eicr_hub_help_onboarded', 'true'),
+        AS.setItem('eicr_review_help_onboarded', 'true'),
+      ]);
+    } catch {}
   }
 
   async function fetchTraining(userId: string) {
