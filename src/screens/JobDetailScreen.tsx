@@ -33,6 +33,9 @@ import { useKeyboard } from '../hooks/useKeyboardVisible';
 import { loadCertificatesForJob } from '../lib/eicr-storage';
 import { CERTIFICATE_TYPE_INFO } from '../types/certificate';
 import { EICRCertificate } from '../types/eicr';
+import { getReferralForJob } from '../lib/referrals';
+import { supabase } from '../lib/supabase';
+import { Referral } from '../types/referral';
 
 
 
@@ -103,6 +106,10 @@ export default function JobDetailScreen({
   const [editingNoteText, setEditingNoteText] = useState('');
   const [userTier, setUserTier] = useState<SubscriptionTier>('free');
   const [linkedCerts, setLinkedCerts] = useState<EICRCertificate[]>([]);
+  // SPT-41 — referral context for this job (populated async when the job loads).
+  const [referral, setReferral] = useState<Referral | null>(null);
+  const [referrerName, setReferrerName] = useState<string | null>(null);
+  const [refereeName, setRefereeName] = useState<string | null>(null);
 
   // Load linked certificates for this job
   React.useEffect(() => {
@@ -110,6 +117,36 @@ export default function JobDetailScreen({
       loadCertificatesForJob(passedJob.id).then(setLinkedCerts);
     }
   }, [passedJob?.id]);
+
+  // SPT-41 — pull the referral row + the counterparty's display name so we
+  // can render the "Referred by / Referred to" context card.
+  React.useEffect(() => {
+    if (!passedJob?.id) return;
+    let cancelled = false;
+    (async () => {
+      const ref = await getReferralForJob(passedJob.id);
+      if (cancelled || !ref) return;
+      setReferral(ref);
+      const otherId = ref.referrer_id === user?.id ? ref.referee_id : ref.referrer_id;
+      if (!otherId) {
+        // No referee yet (pending invite path) — show the email instead.
+        setRefereeName(ref.referee_email);
+        return;
+      }
+      const { data } = await supabase
+        .from('electricians')
+        .select('id, business_name, contact_name')
+        .eq('id', otherId)
+        .maybeSingle();
+      if (cancelled || !data) return;
+      const name = data.business_name || data.contact_name || 'Electrician';
+      if (ref.referrer_id === user?.id) setRefereeName(name);
+      else setReferrerName(name);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [passedJob?.id, user?.id]);
 
   // ScrollView ref so we can scroll to the notes input when the keyboard opens.
   const scrollViewRef = useRef<ScrollView>(null);
@@ -562,6 +599,44 @@ export default function JobDetailScreen({
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       >
+        {/* SPT-41 — referral context card. Shown at the top so both sides of
+            the relationship see the referral state the moment they open the
+            lead. Branches on whether the viewer is the referrer or referee. */}
+        {referral && (() => {
+          const isReferrer = referral.referrer_id === user?.id;
+          const commissionPct = Math.round(referral.referrer_commission_rate * 100);
+          const payoutLabel =
+            referral.status === 'paid' && referral.payout_amount != null
+              ? formatGBP(referral.payout_amount)
+              : null;
+          return (
+            <View style={styles.referralCard}>
+              <View style={styles.referralHeaderRow}>
+                <Ionicons
+                  name={isReferrer ? 'paper-plane' : 'arrow-down-circle'}
+                  size={18}
+                  color={colors.payment}
+                />
+                <Text style={styles.referralTitle}>
+                  {isReferrer
+                    ? `Referred to ${refereeName ?? 'another electrician'}`
+                    : `Referred to you by ${referrerName ?? 'an electrician'}`}
+                </Text>
+              </View>
+              {referral.note ? (
+                <Text style={styles.referralNote}>"{referral.note}"</Text>
+              ) : null}
+              <Text style={styles.referralSub}>
+                {isReferrer
+                  ? payoutLabel
+                    ? `You earned ${payoutLabel} (${commissionPct}% of the invoice).`
+                    : `You earn ${commissionPct}% when the customer pays.`
+                  : `${commissionPct}% of the final invoice goes back to ${referrerName ?? 'them'} after the standard platform commission.`}
+              </Text>
+            </View>
+          );
+        })()}
+
         {/* Pipeline tracker — segmented progress bar matching the EICR form
             fill style. Each completed-or-current step is green, upcoming
             steps are light grey. Current step label shown above the bar. */}
@@ -1022,6 +1097,39 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: layout.sectionGap,
     lineHeight: 24,
+  },
+
+  // SPT-41 — referral context card shown at the top of referred jobs.
+  referralCard: {
+    backgroundColor: colors.statusBg.info,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.statusBg.info,
+  },
+  referralHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  referralTitle: {
+    ...typography.label,
+    color: colors.text.primary,
+    flex: 1,
+  },
+  referralNote: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
+    fontStyle: 'italic',
+    marginBottom: spacing.xs,
+    lineHeight: 20,
+  },
+  referralSub: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    lineHeight: 18,
   },
 
   // Pipeline tracker — segmented bar matching EICR form fill style

@@ -224,6 +224,10 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           ? item.officialQuote.total_estimate_high
           : item.quote.total_estimate_low;
 
+    // SPT-41 — "Referred" badge: if the job has a referredBy, someone
+    // passed this lead — show a small marker alongside the status.
+    const isReferred = !!item.referredBy;
+
     return (
       <ListRow
         title={item.quote.customer_name}
@@ -232,10 +236,17 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
         rightSublabel={`${formatDate(item.createdAt)} \u00B7 ${urgencyLabel}`}
         statusColor={barColor}
         badge={
-          <View style={[styles.microBadge, { backgroundColor: barColor + '20' }]}>
-            <Text style={[styles.microBadgeText, { color: barColor }]}>
-              {statusLabels[item.paymentStatus] || 'Unpaid'}
-            </Text>
+          <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+            {isReferred && (
+              <View style={[styles.microBadge, { backgroundColor: colors.statusBg.info }]}>
+                <Text style={[styles.microBadgeText, { color: colors.payment }]}>Referred</Text>
+              </View>
+            )}
+            <View style={[styles.microBadge, { backgroundColor: barColor + '20' }]}>
+              <Text style={[styles.microBadgeText, { color: barColor }]}>
+                {statusLabels[item.paymentStatus] || 'Unpaid'}
+              </Text>
+            </View>
           </View>
         }
         onPress={() => navigation.navigate('JobDetail', { job: item })}
