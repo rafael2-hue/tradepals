@@ -41,6 +41,12 @@ function calculateCommission(amountPence: number): {
 
 /**
  * Mark a job as paid, calculate commission, and notify both parties.
+ *
+ * SPT-41 — if the job was referred, we also record the referrer cut on the
+ * referrals row (status='paid', payout_amount=<cut in pounds>) and ping the
+ * original referrer. The referrer cut is computed from the original invoice
+ * amount (not the post-platform-commission remainder), so on a GBP 500 job
+ * with 10% platform + 10% referrer the electrician keeps GBP 400.
  */
 async function handlePaymentCompleted(
   jobId: string,
@@ -50,6 +56,19 @@ async function handlePaymentCompleted(
   const { rate, amount: commissionPence } = calculateCommission(amountPence);
   const amountPounds = amountPence / 100;
   const commissionPounds = commissionPence / 100;
+
+  // Look up any referral row tied to this job so we can compute the
+  // referrer payout in the same transaction/flow.
+  const { data: referral } = await supabase
+    .from('referrals')
+    .select('id, referrer_id, referrer_commission_rate, status')
+    .eq('job_id', jobId)
+    .maybeSingle();
+
+  const referrerPayoutPounds = referral
+    ? Math.round(amountPence * Number(referral.referrer_commission_rate)) / 100
+    : 0;
+  const electricianPayoutPounds = amountPounds - commissionPounds - referrerPayoutPounds;
 
   // Update the job record
   const { error: dbError } = await supabase
@@ -69,6 +88,46 @@ async function handlePaymentCompleted(
     throw new Error(`Failed to update job: ${dbError.message}`);
   }
 
+  // SPT-41 — mark referral paid + record the payout. No disbursement yet;
+  // the referrer's earnings accrue in the ledger and are settled manually
+  // (Stripe Connect is a separate follow-up).
+  if (referral && referral.status !== 'paid') {
+    const { error: refErr } = await supabase
+      .from('referrals')
+      .update({
+        status: 'paid',
+        payout_amount: referrerPayoutPounds,
+        completed_at: new Date().toISOString(),
+      })
+      .eq('id', referral.id);
+    if (refErr) console.error('[stripe-webhook] referral update error:', refErr.message);
+
+    // Ping the referrer: they just earned money.
+    const { data: refTokens } = await supabase
+      .from('push_tokens')
+      .select('expo_push_token')
+      .eq('electrician_id', referral.referrer_id);
+    if (refTokens?.length) {
+      try {
+        await fetch('https://exp.host/--/api/v2/push/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            refTokens.map((t: { expo_push_token: string }) => ({
+              to: t.expo_push_token,
+              title: "You just earned \u00A3" + referrerPayoutPounds.toLocaleString(),
+              body: 'A lead you referred was paid. Your cut has been added to your referral earnings.',
+              data: { jobId, type: 'referral_paid' },
+              sound: 'default',
+            })),
+          ),
+        });
+      } catch (pushErr) {
+        console.error('Referrer push error:', pushErr);
+      }
+    }
+  }
+
   // Notify the electrician
   const { data: elecTokens } = await supabase
     .from('push_tokens')
@@ -84,7 +143,7 @@ async function handlePaymentCompleted(
           elecTokens.map((t: { expo_push_token: string }) => ({
             to: t.expo_push_token,
             title: 'Invoice Paid!',
-            body: `\u00A3${amountPounds.toLocaleString()} received. Your payout: \u00A3${(amountPounds - commissionPounds).toLocaleString()}`,
+            body: `\u00A3${amountPounds.toLocaleString()} received. Your payout: \u00A3${electricianPayoutPounds.toLocaleString()}`,
             data: { jobId, type: 'invoice_paid' },
             sound: 'default',
           })),
