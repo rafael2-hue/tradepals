@@ -18,7 +18,7 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { ScreenContainer, ScreenHeader, Button, Divider } from '../components/ui';
+import { ScreenContainer, ScreenHeader, Button, Divider, EstimateRangeBar } from '../components/ui';
 // PartCard removed — no supplier APIs connected yet
 import { Job, QuoteStage } from '../types/job';
 import { Quote } from '../types/quote';
@@ -28,7 +28,8 @@ import { sendInvoice } from '../lib/stripe';
 import { sendPushNotification } from '../lib/notifications';
 import { generateInvoicePdf, sendInvoiceViaEmail, sendInvoiceViaSMS } from '../lib/invoice-pdf';
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature, SubscriptionTier } from '../lib/subscription';
-import { formatGBP } from '../lib/utils';
+import { formatGBP, formatGBPRange } from '../lib/utils';
+import { useKeyboard } from '../hooks/useKeyboardVisible';
 import { loadCertificatesForJob } from '../lib/eicr-storage';
 import { CERTIFICATE_TYPE_INFO } from '../types/certificate';
 import { EICRCertificate } from '../types/eicr';
@@ -89,6 +90,7 @@ export default function JobDetailScreen({
   navigation: any;
 }) {
   const { user, aiTraining, electrician } = useAuth();
+  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
   const passedJob: Job | undefined = route.params?.job;
   const [job, setJob] = useState<Job | null>(passedJob ?? null);
   const [openSection, setOpenSection] = useState<string | null>(null);
@@ -447,14 +449,14 @@ export default function JobDetailScreen({
               </View>
             ))}
 
-            {/* Total — AI estimates show the low–high range (matching the hero price);
+            {/* Total — AI estimates show the Min/Max range (matching the hero);
                 official invoices show the fixed summed amount. */}
             <View style={styles.lineItemTotal}>
               <Text style={styles.lineItemTotalLabel}>{isOfficial ? 'Total' : 'Estimate'}</Text>
               <Text style={styles.lineItemTotalValue}>
                 {isOfficial
                   ? formatGBP(quote.line_items.reduce((sum, item) => sum + item.estimated_cost, 0))
-                  : `${formatGBP(quote.total_estimate_low)} \u2013 ${formatGBP(quote.total_estimate_high)}`}
+                  : formatGBPRange(quote.total_estimate_low, quote.total_estimate_high)}
               </Text>
             </View>
 
@@ -522,7 +524,23 @@ export default function JobDetailScreen({
               style={styles.headerActionBtn}
               activeOpacity={0.6}
               onPress={() => {
+                // SPT-41 — hide "Pass to another electrician" once the job
+                // has already been referred or the invoice has been paid.
+                // The edge function is the authoritative guard (it also
+                // checks caller owns the job), this is just the UX hint.
+                const canRefer = job.invoiceStatus !== 'paid' && !job.referredBy;
                 const options = [
+                  ...(canRefer
+                    ? [{
+                        text: 'Pass to another electrician',
+                        onPress: () =>
+                          navigation.navigate('ReferJob', {
+                            jobId: job.id,
+                            jobSummary: job.quote.job_summary,
+                            customerName: job.quote.customer_name,
+                          }),
+                      }]
+                    : []),
                   ...(job.invoiceAmount != null ? [{ text: 'Download Invoice PDF', onPress: () => { const q = job.officialQuote ?? job.quote; generateInvoicePdf({ electricianName: electrician?.business_name ?? 'Electrician', electricianPhone: electrician?.phone ?? undefined, electricianEmail: user?.email ?? undefined, customerName: q.customer_name, customerAddress: q.customer_address ?? undefined, jobSummary: q.job_summary, lineItems: q.line_items, materials: q.materials, totalAmount: job.invoiceAmount ?? q.total_estimate_high, invoiceDate: job.invoiceSentAt ? new Date(job.invoiceSentAt).toISOString() : new Date().toISOString(), jobId: job.id, notes: q.notes ?? undefined }); } }] : []),
                   { text: 'Delete Job', style: 'destructive' as const, onPress: () => Alert.alert('Delete Job', 'Are you sure?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteJob(job.id, user?.id).then(() => navigation.goBack()); } }]) },
                   { text: 'Cancel', style: 'cancel' as const },
@@ -580,13 +598,19 @@ export default function JobDetailScreen({
               Priority (SPT-22): invoice amount → official quote total →
               AI estimate range. */}
           <View style={styles.priceBlock}>
-            <Text style={styles.heroPrice}>
-              {job.invoiceAmount != null
-                ? formatGBP(job.invoiceAmount)
-                : hasOfficialQuote
-                  ? formatGBP(activeQuote.total_estimate_high)
-                  : `${formatGBP(job.quote.total_estimate_low)} \u2013 ${formatGBP(job.quote.total_estimate_high)}`}
-            </Text>
+            {/* SPT-60 — AI-estimate range renders as a green→amber→red threshold
+                bar; invoice amount and official-quote total stay as plain text
+                since they are fixed single numbers, not ranges. */}
+            {job.invoiceAmount != null ? (
+              <Text style={styles.heroPrice}>{formatGBP(job.invoiceAmount)}</Text>
+            ) : hasOfficialQuote ? (
+              <Text style={styles.heroPrice}>{formatGBP(activeQuote.total_estimate_high)}</Text>
+            ) : (
+              <EstimateRangeBar
+                low={job.quote.total_estimate_low}
+                high={job.quote.total_estimate_high}
+              />
+            )}
           </View>
 
           <View style={styles.heroDivider} />
@@ -948,12 +972,22 @@ export default function JobDetailScreen({
 
       {/* Floating action button */}
       {showCreateInvoiceButton && (
-        <View style={styles.floatingCard}>
+        <View
+          style={[
+            styles.floatingCard,
+            keyboardUp && { bottom: keyboardHeight, paddingBottom: spacing.sm },
+          ]}
+        >
           <Button title="Create Invoice" size="lg" variant="payment" onPress={handleCreateInvoice} fullWidth />
         </View>
       )}
       {showSendInvoiceButton && (
-        <View style={styles.floatingCard}>
+        <View
+          style={[
+            styles.floatingCard,
+            keyboardUp && { bottom: keyboardHeight, paddingBottom: spacing.sm },
+          ]}
+        >
           <Button title="Send Invoice" size="lg" variant="payment" fullWidth onPress={handleSendInvoice} />
         </View>
       )}
@@ -1336,7 +1370,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 34,
-    backgroundColor: 'transparent',
+    backgroundColor: colors.bg.screen,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.light,
+  },
+  // SPT-56 — keyboard-up collapses the home-indicator pad on the floating bar.
+  floatingCardKeyboard: {
+    paddingBottom: spacing.sm,
   },
 
   downloadPdfBtn: {

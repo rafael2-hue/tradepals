@@ -47,4 +47,6 @@ export type Job = {
   partsAllocation?: PartsAllocation;
   customerPhotos?: string[];
   customerPushToken?: string;
+  /** SPT-41 — electrician who originally owned this lead before referring it. */
+  referredBy?: string;
 };

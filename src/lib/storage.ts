@@ -29,6 +29,7 @@ type DbJob = {
   parts_allocation: Record<string, string> | null;
   customer_photos: string[] | null;
   customer_push_token: string | null;
+  referred_by: string | null;
 };
 
 function dbToJob(row: DbJob): Job {
@@ -56,6 +57,7 @@ function dbToJob(row: DbJob): Job {
     partsAllocation: (row.parts_allocation as PartsAllocation) ?? undefined,
     customerPhotos: row.customer_photos ?? undefined,
     customerPushToken: row.customer_push_token ?? undefined,
+    referredBy: row.referred_by ?? undefined,
   };
 }
 
