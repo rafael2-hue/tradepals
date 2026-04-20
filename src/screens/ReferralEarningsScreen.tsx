@@ -1,0 +1,319 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  RefreshControl,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
+import { colors } from '../constants/colors';
+import { typography } from '../constants/typography';
+import { spacing, layout } from '../constants/spacing';
+import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
+import { ScreenContainer, ScreenHeader, EmptyState } from '../components/ui';
+import { useAuth } from '../contexts/AuthContext';
+import { supabase } from '../lib/supabase';
+import {
+  listOutgoingReferrals,
+  getReferralEarnings,
+  listPendingInvites,
+} from '../lib/referrals';
+import { Referral, PendingInvite } from '../types/referral';
+import { formatGBP } from '../lib/utils';
+
+/**
+ * SPT-41 — the referrer's ledger.
+ *
+ * Shows lifetime paid earnings + pending earnings at the top, then a unified
+ * list of every outgoing referral (active / paid / cancelled) and every
+ * pending invite (not yet claimed). Each row surfaces the referee's name
+ * (or email for invites), the job customer, and the cut earned.
+ */
+
+type Row =
+  | { kind: 'referral'; referral: Referral; refereeName: string; customerName: string }
+  | { kind: 'invite'; invite: PendingInvite; customerName: string };
+
+export default function ReferralEarningsScreen({ navigation }: { navigation: any }) {
+  const { user } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [earnings, setEarnings] = useState({ total: 0, pending: 0, paid: 0 });
+
+  const load = useCallback(async () => {
+    if (!user?.id) return;
+    const [outgoing, invites, totals] = await Promise.all([
+      listOutgoingReferrals(user.id),
+      listPendingInvites(user.id),
+      getReferralEarnings(user.id),
+    ]);
+
+    // Grab display names in two batched lookups.
+    const refereeIds = Array.from(
+      new Set(outgoing.map((r) => r.referee_id).filter((v): v is string => !!v)),
+    );
+    const jobIds = Array.from(
+      new Set([
+        ...outgoing.map((r) => r.job_id),
+        ...invites.map((i) => i.job_id),
+      ]),
+    );
+
+    const [refereeRes, jobRes] = await Promise.all([
+      refereeIds.length
+        ? supabase
+            .from('electricians')
+            .select('id, business_name, contact_name')
+            .in('id', refereeIds)
+        : Promise.resolve({ data: [] as any[] }),
+      jobIds.length
+        ? supabase.from('jobs').select('id, quote').in('id', jobIds)
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+
+    const refereeName = new Map<string, string>();
+    for (const r of (refereeRes as any).data ?? []) {
+      refereeName.set(r.id, r.business_name || r.contact_name || 'Electrician');
+    }
+    const customerName = new Map<string, string>();
+    for (const j of (jobRes as any).data ?? []) {
+      customerName.set(j.id, j.quote?.customer_name ?? 'Customer');
+    }
+
+    const referralRows: Row[] = outgoing.map((r) => ({
+      kind: 'referral',
+      referral: r,
+      refereeName: r.referee_id ? refereeName.get(r.referee_id) ?? r.referee_email : r.referee_email,
+      customerName: customerName.get(r.job_id) ?? 'Customer',
+    }));
+    const inviteRows: Row[] = invites.map((i) => ({
+      kind: 'invite',
+      invite: i,
+      customerName: customerName.get(i.job_id) ?? 'Customer',
+    }));
+
+    // Newest first — referral.created_at / invite.created_at.
+    const all = [...referralRows, ...inviteRows].sort((a, b) => {
+      const ad = a.kind === 'referral' ? a.referral.created_at : a.invite.created_at;
+      const bd = b.kind === 'referral' ? b.referral.created_at : b.invite.created_at;
+      return new Date(bd).getTime() - new Date(ad).getTime();
+    });
+
+    setRows(all);
+    setEarnings(totals);
+    setLoading(false);
+  }, [user?.id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const goToJob = (row: Row) => {
+    const jobId = row.kind === 'referral' ? row.referral.job_id : row.invite.job_id;
+    navigation.navigate('Jobs', { screen: 'JobDetail', params: { job: { id: jobId } } });
+  };
+
+  return (
+    <ScreenContainer scroll={false} padded={false} edges={['top']}>
+      <ScreenHeader title="Referral Earnings" onBack={() => navigation.goBack()} />
+
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Earnings summary */}
+        <View style={styles.summaryCard}>
+          <Text style={styles.summaryBigLabel}>Paid to you</Text>
+          <Text style={styles.summaryBig}>{formatGBP(earnings.paid)}</Text>
+          <View style={styles.summarySplit}>
+            <View style={styles.summaryHalf}>
+              <Text style={styles.summarySmallLabel}>Pending</Text>
+              <Text style={styles.summarySmall}>{formatGBP(earnings.pending)}</Text>
+            </View>
+            <View style={styles.summaryDivider} />
+            <View style={styles.summaryHalf}>
+              <Text style={styles.summarySmallLabel}>Lifetime</Text>
+              <Text style={styles.summarySmall}>{formatGBP(earnings.total)}</Text>
+            </View>
+          </View>
+        </View>
+
+        <Text style={styles.sectionLabel}>Your referrals</Text>
+
+        {loading ? (
+          <ActivityIndicator style={{ marginTop: spacing.xxxl }} color={colors.payment} />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            icon="people-outline"
+            title="No referrals yet"
+            subtitle="Pass a lead to another electrician from any job page — they take the job, you earn 10% when the customer pays."
+          />
+        ) : (
+          rows.map((row) => <RowCard key={rowKey(row)} row={row} onPress={() => goToJob(row)} />)
+        )}
+      </ScrollView>
+    </ScreenContainer>
+  );
+}
+
+function rowKey(row: Row): string {
+  return row.kind === 'referral' ? `r-${row.referral.id}` : `i-${row.invite.id}`;
+}
+
+function RowCard({ row, onPress }: { row: Row; onPress: () => void }) {
+  if (row.kind === 'invite') {
+    return (
+      <TouchableOpacity style={styles.rowCard} onPress={onPress} activeOpacity={0.7}>
+        <View style={styles.rowHeader}>
+          <Ionicons name="mail-outline" size={16} color={colors.text.secondary} />
+          <Text style={styles.rowTitle} numberOfLines={1}>{row.invite.email}</Text>
+          <View style={[styles.rowPill, { backgroundColor: colors.statusBg.warning }]}>
+            <Text style={[styles.rowPillText, { color: colors.status.warning }]}>Invite sent</Text>
+          </View>
+        </View>
+        <Text style={styles.rowSub} numberOfLines={1}>For {row.customerName}</Text>
+      </TouchableOpacity>
+    );
+  }
+
+  const { referral, refereeName, customerName } = row;
+  const statusColor = (() => {
+    switch (referral.status) {
+      case 'paid': return { bg: colors.statusBg.success, fg: colors.status.success, label: 'Paid' };
+      case 'active': return { bg: colors.statusBg.info, fg: colors.payment, label: 'Active' };
+      case 'cancelled': return { bg: colors.bg.input, fg: colors.text.tertiary, label: 'Cancelled' };
+      default: return { bg: colors.statusBg.warning, fg: colors.status.warning, label: referral.status };
+    }
+  })();
+
+  return (
+    <TouchableOpacity style={styles.rowCard} onPress={onPress} activeOpacity={0.7}>
+      <View style={styles.rowHeader}>
+        <Ionicons name="paper-plane-outline" size={16} color={colors.text.secondary} />
+        <Text style={styles.rowTitle} numberOfLines={1}>{refereeName}</Text>
+        <View style={[styles.rowPill, { backgroundColor: statusColor.bg }]}>
+          <Text style={[styles.rowPillText, { color: statusColor.fg }]}>{statusColor.label}</Text>
+        </View>
+      </View>
+      <View style={styles.rowBottom}>
+        <Text style={styles.rowSub} numberOfLines={1}>For {customerName}</Text>
+        {referral.payout_amount != null && (
+          <Text style={styles.rowPayout}>{formatGBP(referral.payout_amount)}</Text>
+        )}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxxl,
+  },
+  summaryCard: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    padding: spacing.xl,
+    marginBottom: spacing.xl,
+    alignItems: 'center',
+    ...shadows.sm,
+  },
+  summaryBigLabel: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginBottom: spacing.xs,
+  },
+  summaryBig: {
+    fontSize: 34,
+    fontFamily: 'Inter_500Medium',
+    letterSpacing: -1,
+    color: colors.text.primary,
+    marginBottom: spacing.lg,
+  },
+  summarySplit: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    alignSelf: 'stretch',
+  },
+  summaryHalf: { flex: 1, alignItems: 'center' },
+  summaryDivider: {
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border.light,
+    marginHorizontal: spacing.md,
+  },
+  summarySmallLabel: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginBottom: 2,
+  },
+  summarySmall: {
+    ...typography.label,
+    color: colors.text.primary,
+    fontSize: 16,
+  },
+  sectionLabel: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    marginBottom: spacing.md,
+  },
+  rowCard: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  rowHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: 4,
+  },
+  rowTitle: {
+    ...typography.label,
+    color: colors.text.primary,
+    flex: 1,
+  },
+  rowPill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radii.sm,
+  },
+  rowPillText: {
+    ...typography.tiny,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  rowBottom: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rowSub: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    flex: 1,
+  },
+  rowPayout: {
+    ...typography.label,
+    color: colors.status.success,
+  },
+});

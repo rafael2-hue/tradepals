@@ -241,6 +241,11 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           onPress={() => navigation.navigate('Verification')}
         />
         <SettingsRow
+          label="Referral Earnings"
+          icon={<Ionicons name="paper-plane" size={18} color={colors.payment} />}
+          onPress={() => navigation.navigate('ReferralEarnings')}
+        />
+        <SettingsRow
           label="Saved Addresses"
           onPress={() => {
             Alert.alert('Coming Soon', 'Saved addresses will be available in a future update.');

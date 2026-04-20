@@ -58,6 +58,7 @@ import ManualQuoteScreen from './src/screens/ManualQuoteScreen';
 import QuoteReviewScreen from './src/screens/QuoteReviewScreen';
 import SupportScreen from './src/screens/SupportScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import ReferralEarningsScreen from './src/screens/ReferralEarningsScreen';
 import JobsListScreen from './src/screens/JobsListScreen';
 import JobDetailScreen from './src/screens/JobDetailScreen';
 import ReferJobScreen from './src/screens/ReferJobScreen';
@@ -218,6 +219,7 @@ function SettingsStackNavigator() {
       <SettingsStack.Screen name="Subscription" component={SubscriptionScreen} />
       <SettingsStack.Screen name="EditDetails" component={EditDetailsScreen} />
       <SettingsStack.Screen name="Verification" component={VerificationScreen} />
+      <SettingsStack.Screen name="ReferralEarnings" component={ReferralEarningsScreen} />
     </SettingsStack.Navigator>
   );
 }
