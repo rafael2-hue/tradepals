@@ -6,7 +6,7 @@
 
 ## Five Rules for Working on This Codebase
 
-1. **Only touch what I asked** — Don't refactor, add features, or "improve" code beyond the task. A bug fix is a bug fix, not a cleanup sprint.
+1. **Only touch what I asked** — Don't refactor, add features, or "improve" code beyond the task. A bug fix is a bug fix, not a cleanup sprint. Don't sweep the codebase for similar patterns unless asked — I'll flag other instances when I notice them.
 2. **Test before saying done** — Run the app, verify the change works, check for regressions. Don't call it done until it's proven.
 3. **Commit after every task** — Each completed task gets its own commit. Don't batch up unrelated changes.
 4. **Ask if unsure** — If the task is ambiguous or you're about to make a big decision, ask first. Don't guess.
@@ -135,8 +135,19 @@ Customer taps electrician's link
 - **Verification** — Step-by-step flow: email confirmed → phone added → details complete → email code → verified
 - **Forgot password** — Dedicated `ForgotPasswordScreen` + `AuthContext.resetPassword(email)` using Supabase `resetPasswordForEmail`; link surfaces under the Sign In button (SPT-61)
 - **Privacy & Terms** — Tappable links to `quotepilot.com/privacy` and `/terms` under the forgot-password link and on the reset screen itself (SPT-62)
+- **Referral Earnings** — SettingsStack screen showing paid + pending referral payouts and a unified list of outgoing referrals / pending invites (SPT-41)
 - **Subscription** — Free/Starter/Pro tiers with Apple IAP
 - **Account deletion** — Full GDPR-compliant deletion via edge function
+
+### Everyone Earns (referral mechanism — SPT-41)
+- **Pass a lead** — JobDetail ellipsis menu → "Pass to another electrician" opens `ReferJobScreen`. Electrician enters a target email + optional note.
+- **Two paths behind one button:**
+  - **Match** — email belongs to an existing electrician → job reassigned instantly (`jobs.electrician_id` flips, `jobs.referred_by` set), target gets push + email, referrals row with `status='active'`.
+  - **Invite** — email has no account → `pending_invites` row minted with an unguessable `invite_token`, magic-link email sent (`quotepilot.com/invite/<token>`). On signup through that link the `claim-invite` edge function claims: attaches the lead, writes the referrals row, pushes back to the referrer.
+- **Commission split on payment** — `stripe-webhook.handlePaymentCompleted` computes referrer cut from `referrals.referrer_commission_rate` (default 10%). Flow: invoice total − platform commission (existing 5–15% tier) − referrer cut = electrician payout. `referrals.status` flips to `'paid'`, `payout_amount` recorded, referrer push-notified.
+- **No Stripe Connect yet** — payouts accrue in the `referrals` ledger and settle manually for now. Auto-disbursement is a follow-up ticket.
+- **Data model** — `referrals` (the ledger + relationship) and `pending_invites` (magic-link capability table) with RLS policies in `supabase/migrations/015_referrals.sql`. `jobs.referred_by` is a convenience pointer for capture-time lookups.
+- **Context surfaces** — JobDetail renders a blue "Referred by / Referred to" card at the top of the scroll; JobsList row shows a "Referred" micro-badge when `job.referredBy` is set.
 
 ### Navigation
 - **Bottom tab bar** — Quote | Certs | Jobs | Support (floating pill with blue active state)
@@ -243,7 +254,9 @@ sitepilot-mobile/
 │       ├── send-invoice/            # Stripe Checkout + push notification
 │       ├── send-push-notification/  # Expo Push API wrapper
 │       ├── send-verification-email/ # Resend API for verification codes
-│       ├── stripe-webhook/          # Stripe payment webhook handler
+│       ├── send-referral/           # SPT-41 — send a referral (match path reassigns, invite path creates pending_invites)
+│       ├── claim-invite/            # SPT-41 — called after signup through an invite magic-link
+│       ├── stripe-webhook/          # Stripe payment webhook handler (incl. SPT-41 referrer commission split)
 │       └── validate-receipt/        # Apple IAP receipt validation
 └── src/
     ├── types/
@@ -316,17 +329,21 @@ sitepilot-mobile/
     │   ├── eicr/EICRVoiceCaptureScreen.tsx # Full voice dictation session
     │   ├── eicr/EICRCameraScanScreen.tsx  # Camera scan for sections
     │   ├── eicr/EICRSessionScreen.tsx     # Live AI-assisted EICR (dark theme)
-    │   └── eicr/EICRReviewScreen.tsx      # Full form review + save/complete/export PDF
+    │   ├── eicr/EICRReviewScreen.tsx      # Full form review + save/complete/export PDF
+    │   ├── ReferJobScreen.tsx              # SPT-41 — pass a lead to another electrician (email + note)
+    │   └── ReferralEarningsScreen.tsx      # SPT-41 — referrer ledger: paid/pending/lifetime + row list
     ├── hooks/
     │   ├── useGeminiLive.ts          # Gemini WebSocket, tool calls, transcript
     │   ├── useCameraFrames.ts        # Captures frames every 2.5s → Gemini
     │   ├── useAudioSession.ts        # Mic input + AI audio output (PCM→WAV)
     │   ├── useElectricianContext.ts   # Dual-mode hook: electrician (auth) or guest slug lookup
     │   ├── useEICRSession.ts         # EICR session state management
+    │   ├── useKeyboardVisible.ts     # Boolean for "is keyboard up" — drives bottom-bar flush-to-keyboard behaviour
     │   ├── useVoiceCapture.ts        # Voice recording + transcription
     │   └── useVoiceFill.ts           # Hold-to-speak field fill for certs
     └── lib/
         ├── supabase.ts              # Supabase client init
+        ├── referrals.ts              # SPT-41 — referral CRUD + sendReferral edge-fn wrapper
         ├── api-keys.ts              # Secure API key management (edge function → memory cache)
         ├── gemini-live-client.ts    # WebSocket wrapper for Gemini Live API
         ├── gemini-config.ts         # System prompts, tool declarations, pricing (1,660+ lines)
@@ -360,6 +377,8 @@ sitepilot-mobile/
 | `push_tokens` | Expo push notification tokens |
 | `quote_feedback` | Customer post-job survey responses |
 | `customers` | Customer profiles (for authenticated customer flow) |
+| `referrals` | SPT-41 — ledger for passed leads + referrer payouts (status, rate, payout_amount) |
+| `pending_invites` | SPT-41 — invite_token capability table for referrals to unregistered emails |
 
 **Payment statuses:** `unpaid` → `invoiced` → `paid` (or `refunded`)
 
@@ -394,6 +413,8 @@ sitepilot-mobile/
 Source of truth: **Linear** (SPT team). Workspace ID + state IDs cached in the assistant's `reference_linear.md` memory.
 
 ### Recently shipped (since last CLAUDE.md refresh)
+- **SPT-41** Everyone Earns referral mechanism (schema + ReferJobScreen + send-referral + receiver-side context + invite deep link + claim-invite + commission split in stripe-webhook + ReferralEarningsScreen ledger)
+- **SPT-57** Invoicing + official quotes unlocked on the free tier so commission accrues from all users
 - **SPT-40** ANZ-style onboarding + verification + auth hardening
 - **SPT-47** Support tab scroll clears the floating tab bar
 - **SPT-48** Voice record buttons unified to red + mic + no glow (across all voice surfaces)
@@ -409,12 +430,8 @@ Source of truth: **Linear** (SPT team). Workspace ID + state IDs cached in the a
 - **New AppIcon** Three-layer Liquid Glass bundle (iOS 26+) with flat PNG fallback for iOS ≤25 (iPhone XR, etc.)
 
 ### Open — Todo (pick next)
-- **SPT-41** "Everyone earns" mechanism (community earning / referral)
 - **SPT-42** Course module — industry learning content
 - **SPT-50** Full voice control mode feature
-- **SPT-51** Customer-side electrician profile picture doesn't auto-update
-- **SPT-57** Allow invoicing in the free tier so commission can still accrue
-- **SPT-60** Replace `£100–£450` ranges with green/amber/red threshold bar
 
 ### Backlog (future polish / bigger calls)
 - **SPT-63** Rethink the AI-generated notes bullets under the estimate on the lead detail page
@@ -448,7 +465,7 @@ Source of truth: **Linear** (SPT team). Workspace ID + state IDs cached in the a
 - Voice record circles: `colors.status.error` + `mic` Ionicon + `shadows.button` — no coloured glow halos
 - Tab root headers: fixed above scroll, `ProfileAvatarButton` top-left
 - Icons: Ionicons filled style (not outline), `colors.text.primary` or `colors.text.secondary`. Round tappable icon buttons go through the shared `IconButton` component — don't hand-roll 40×40 white circles with inline shadow arrays
-- Keyboard-avoidance: use **either** `ScreenContainer keyboardAvoiding` **or** a single `KeyboardAvoidingView`, never both. Bottom bars that carry home-indicator padding should collapse that padding to `spacing.sm` when the keyboard is visible so the row sits flush (see EICRReview for the `Keyboard.addListener` pattern)
+- Keyboard-avoidance: use **either** `ScreenContainer keyboardAvoiding` **or** a single `KeyboardAvoidingView`, never both. **Never set `keyboardVerticalOffset`** on a top-level KAV — it floats bottom bars above the keyboard. Bottom bars that carry home-indicator padding (`paddingBottom: 34`) must collapse that padding to `spacing.sm` when the keyboard is visible so the row sits flush. Use the shared **`useKeyboardVisible`** hook (`src/hooks/useKeyboardVisible.ts`) — don't inline `Keyboard.addListener` per screen
 - Tab-root scroll padding: reserve at least `layout.tabBarHeight + spacing.xl` so the last list row clears the floating tab pill
 - Money values: `formatGBP()` from `lib/utils.ts`, `Inter_500Medium` font
 - Types in `src/types/`, business logic in `src/lib/`
