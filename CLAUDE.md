@@ -101,7 +101,7 @@ Customer taps electrician's link
 - **Live AI Quote Session** — Camera + voice chat with Gemini 2.5 Flash, real-time equipment detection
 - **Voice Quote** — Speak to describe the job, AI generates the quote
 - **Manual Quote** — Photo upload + text description, AI generates quote
-- **Quote Review** — Detailed breakdown (line items, labour, materials, VAT, total)
+- **Quote Review** — Simplified customer-facing summary: `Estimated Total` range card + `AI Quote` summary card (matching hero shell) + fine-print notes anchored above the `Book This Job` bar. Line-item prices live on the `Job.quote` object for the electrician's Official Quote / invoice but are no longer rendered to the customer (SPT-58)
 - **Two-stage quoting** — Customer AI estimate → Electrician official quote after site visit
 
 ### Invoicing & Payments
@@ -133,6 +133,8 @@ Customer taps electrician's link
 - **Profile avatar** — Company logo upload to Supabase Storage, displayed on every tab root header
 - **Edit details** — Editable form for business name, contact name, email, phone
 - **Verification** — Step-by-step flow: email confirmed → phone added → details complete → email code → verified
+- **Forgot password** — Dedicated `ForgotPasswordScreen` + `AuthContext.resetPassword(email)` using Supabase `resetPasswordForEmail`; link surfaces under the Sign In button (SPT-61)
+- **Privacy & Terms** — Tappable links to `quotepilot.com/privacy` and `/terms` under the forgot-password link and on the reset screen itself (SPT-62)
 - **Subscription** — Free/Starter/Pro tiers with Apple IAP
 - **Account deletion** — Full GDPR-compliant deletion via edge function
 
@@ -143,13 +145,15 @@ Customer taps electrician's link
 - **Settings stack** — Pushed from avatar: Train AI, Test AI, Edit Details, Verification, Subscription
 
 ### Design System
-- **Palette** — White / Onyx (#0D0D0D) / Blue (#007AFF). Blue = payment/money/AI actions only
-- **Typography** — Inter font family (300-900 weights), design tokens in `typography.ts`
+- **Palette** — White / Onyx (#0D0D0D) / Blue (#007AFF). **Blue is reserved for money-moving actions only** (Book This Job, Pay, Sign In, Send Invoice). AI / voice / recording do NOT use blue.
+- **Typography** — Inter font family (300-900 weights), design tokens in `typography.ts`. Price displays use `Inter_500Medium` 34pt with `-1` letter-spacing across QuoteReview and JobDetail for a consistent weight once a job is booked
 - **Cards** — `colors.bg.card` + 1px `border.light` + `radii.lg` (14) + `shadows.sm`
-- **Icons** — Ionicons filled style, black for primary, grey for secondary, blue for AI/payment
+- **Icons** — Ionicons filled style, black for primary, grey for secondary
+- **Round icon buttons** — use the shared `IconButton` component (40×40 white circle, hairline border, soft `shadows.button`; `variant="onDark"` for photo-hero overlays). Don't hand-roll this — every back / help / header action button across the app goes through it (SPT-52)
+- **Voice / recording buttons** — red (`colors.status.error`) + `mic` Ionicon + standard `shadows.button`. No coloured glow halos anywhere (SPT-48)
 - **Tab filter** — iOS-native segmented control (light grey container, white active pill, blue text)
-- **Shadows** — `shadows.sm` on content cards, `shadows.button` on action buttons, `shadows.lg` on modals only
-- **Status colours** — Green (success/paid), Orange (warning/pending), Red (error/urgent), Blue (info/invoiced)
+- **Shadows** — `shadows.sm` on content cards, `shadows.button` on action + icon buttons, `shadows.lg` on modals only
+- **Status colours** — Green (success/paid), Orange (warning/pending), Red (error/urgent, recording), Blue (info/invoiced)
 
 ### Customer Flow
 - **Welcome screen** — Enter electrician's code to connect
@@ -159,10 +163,11 @@ Customer taps electrician's link
 - **Customer inbox** — List of jobs/quotes with status
 
 ### Auth & Onboarding
-- **Login/Signup** — Email, Apple, Google, Facebook via Supabase Auth
+- **Login/Signup** — Email, Apple, Google, Facebook via Supabase Auth. Sign-in landing shows Apple + Google pills with "or sign in with email" fallback (SPT-53). Email flow has a "Forgot password?" link below the Sign In button (SPT-61/62)
 - **Complete profile** — Business name + contact name
-- **Onboarding** — AI training setup wizard (pricing, services, service area)
-- **Walkthrough** — 4-slide feature intro carousel
+- **ANZ-style onboarding** — Guided step-by-step signup + verification (one field per screen, conversational tone, blue CTAs) (SPT-40)
+- **AI training** — Onboarding wizard for pricing, services, service area
+- **Walkthrough** — 4-slide feature intro carousel. Only auto-shows for **new** users (`user.created_at` within 10 minutes); returning users see it only on manual help-button tap. `isNewUser` is exposed synchronously on `AuthContext` so the per-screen `useEffect` reads no race against AsyncStorage (SPT-54)
 
 ### Infrastructure
 - **Supabase** — PostgreSQL + Auth + Realtime + Storage (avatars bucket) + 9 Edge Functions
@@ -263,14 +268,15 @@ sitepilot-mobile/
     │   ├── ErrorBoundary.tsx         # Top-level React error boundary
     │   ├── FloatingTabBar.tsx        # Custom bottom tab bar (blur pill, blue active state)
     │   └── ui/                      # Shared design-system components
-    │       ├── index.ts             # Barrel export (23 components)
+    │       ├── index.ts             # Barrel export (~24 components)
     │       ├── Button.tsx           # primary/payment/secondary/outline/ghost/danger variants
+    │       ├── IconButton.tsx       # 40×40 round icon button (light + onDark variants) — canonical back/help/header action
     │       ├── Card.tsx             # Standard card (bg.card + border + radii.lg + shadows.sm)
     │       ├── TabFilter.tsx        # iOS segmented control pill
     │       ├── ProfileAvatarButton.tsx # Company logo avatar → pushes Settings
     │       ├── ListRow.tsx          # Reusable list row (title/subtitle/right/status bar)
     │       ├── ScreenContainer.tsx  # SafeAreaView + scroll/KAV wrapper
-    │       ├── ScreenHeader.tsx     # Header with blur, back button, title, right action
+    │       ├── ScreenHeader.tsx     # Header with blur, back button (IconButton), title, right action
     │       ├── HelpWalkthrough.tsx  # Onboarding carousel modal
     │       ├── LiveWaveform.tsx     # Voice recording waveform visualiser
     │       ├── NumericTextInput.tsx # Decimal-safe numeric input
@@ -278,7 +284,7 @@ sitepilot-mobile/
     │       └── ... (Badge, Divider, EmptyState, SettingsGroup, SettingsRow, etc.)
     ├── screens/
     │   ├── — Auth —
-    │   ├── auth/LoginScreen.tsx, SignUpScreen.tsx, CompleteProfileScreen.tsx, OnboardingScreen.tsx
+    │   ├── auth/LoginScreen.tsx, SignUpScreen.tsx, CompleteProfileScreen.tsx, OnboardingScreen.tsx, ForgotPasswordScreen.tsx
     │   ├── WalkthroughScreen.tsx
     │   ├── — Electrician (main app) —
     │   ├── NewQuoteScreen.tsx        # Quote tab root: Voice/Manual/Live Session cards
@@ -385,15 +391,41 @@ sitepilot-mobile/
 
 ## Current Priorities
 
-### Now building:
-- **ANZ-style onboarding** — Guided step-by-step signup + verification flow (one field per screen, conversational tone, blue CTAs)
-- **The Orb** — Siri-like animated sphere button for voice AI from anywhere
+Source of truth: **Linear** (SPT team). Workspace ID + state IDs cached in the assistant's `reference_linear.md` memory.
 
-### Future features:
-- **"Everyone earns" referral mechanism** — Electricians refer leads, earn commission
-- **Course module** — Industry learning content for electricians
-- **Lead Referral Network** — Busy electricians refer leads to others on the platform
-- AI Receptionist (handling calls, WhatsApp, SMS)
+### Recently shipped (since last CLAUDE.md refresh)
+- **SPT-40** ANZ-style onboarding + verification + auth hardening
+- **SPT-47** Support tab scroll clears the floating tab bar
+- **SPT-48** Voice record buttons unified to red + mic + no glow (across all voice surfaces)
+- **SPT-52** `IconButton` design-system component + migration of every back/help/header icon
+- **SPT-53** Apple / Google options on the "already have an account" screen
+- **SPT-54 v2** Returning-user tutorial race-condition fix (synchronous `isNewUser`)
+- **SPT-55** Link-to-Job popup avoids the keyboard
+- **SPT-56** EICR form buttons sit flush against the keyboard (dropped nested KAV + collapse home-indicator padding on keyboard show)
+- **SPT-58** QuoteReview polish — AI Quote card, matched price weight, fine-print notes, line items removed
+- **SPT-59** Estimate breakdown matches the hero £low–£high range
+- **SPT-61** Forgot password flow (ForgotPasswordScreen + `AuthContext.resetPassword`)
+- **SPT-62** Privacy & Terms links under forgot-password / login footer
+- **New AppIcon** Three-layer Liquid Glass bundle (iOS 26+) with flat PNG fallback for iOS ≤25 (iPhone XR, etc.)
+
+### Open — Todo (pick next)
+- **SPT-41** "Everyone earns" mechanism (community earning / referral)
+- **SPT-42** Course module — industry learning content
+- **SPT-50** Full voice control mode feature
+- **SPT-51** Customer-side electrician profile picture doesn't auto-update
+- **SPT-57** Allow invoicing in the free tier so commission can still accrue
+- **SPT-60** Replace `£100–£450` ranges with green/amber/red threshold bar
+
+### Backlog (future polish / bigger calls)
+- **SPT-63** Rethink the AI-generated notes bullets under the estimate on the lead detail page
+- **SPT-64** Actor-aware copy sweep (customer vs electrician wording) across every shared screen
+- **SPT-65** Duplicate jobs appearing in Jobs list for the same quote — investigation ticket
+- **SPT-66** Tab bar covers the last row on every scrollable tab root (app-wide sweep of the SPT-47 pattern)
+
+### Longer-horizon themes (not yet ticketed)
+- **The Orb** — Siri-like animated sphere button for voice AI from anywhere
+- Lead Referral Network — busy electricians refer leads to others on the platform (will likely subsume SPT-41)
+- AI Receptionist (calls, WhatsApp, SMS)
 - Smart Scheduling / Calendar
 - CRM & Service Reminders
 - Business Intelligence / Analytics dashboard
@@ -412,8 +444,12 @@ sitepilot-mobile/
 - Shadows: `shadows.sm` on cards, `shadows.button` on buttons, `shadows.lg` on modals only
 - Cards: `colors.bg.card` + `borderWidth: 1` + `colors.border.light` + `radii.lg` + `shadows.sm`
 - Footer buttons: `variant="payment"` (blue), inside `KeyboardAvoidingView`
+- Money-moving buttons only use blue (`colors.payment`). AI / voice state never claims blue.
+- Voice record circles: `colors.status.error` + `mic` Ionicon + `shadows.button` — no coloured glow halos
 - Tab root headers: fixed above scroll, `ProfileAvatarButton` top-left
-- Icons: Ionicons filled style (not outline), `colors.text.primary` or `colors.text.secondary`
+- Icons: Ionicons filled style (not outline), `colors.text.primary` or `colors.text.secondary`. Round tappable icon buttons go through the shared `IconButton` component — don't hand-roll 40×40 white circles with inline shadow arrays
+- Keyboard-avoidance: use **either** `ScreenContainer keyboardAvoiding` **or** a single `KeyboardAvoidingView`, never both. Bottom bars that carry home-indicator padding should collapse that padding to `spacing.sm` when the keyboard is visible so the row sits flush (see EICRReview for the `Keyboard.addListener` pattern)
+- Tab-root scroll padding: reserve at least `layout.tabBarHeight + spacing.xl` so the last list row clears the floating tab pill
 - Money values: `formatGBP()` from `lib/utils.ts`, `Inter_500Medium` font
 - Types in `src/types/`, business logic in `src/lib/`
 - State management via React Context (`AuthContext`, `GuestContext`)
