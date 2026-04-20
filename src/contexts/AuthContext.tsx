@@ -104,6 +104,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setElectrician(data);
       setNeedsProfile(false);
       fetchTraining(user.id);
+      // SPT-41 — if the user arrived via an invite magic-link, claim it
+      // now that we have an authenticated session. Fire-and-forget.
+      claimPendingInviteIfAny();
     } else {
       // No profile row — check if this is a social auth user (Google/Apple)
       // who previously had an account that was deleted. If they have auth
@@ -138,6 +141,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       setNeedsProfile(true);
+    }
+  }
+
+  // SPT-41 — if a referral invite_token was stashed by the deep-link handler
+  // before signup, call the claim-invite edge function now that we have an
+  // authenticated session. Shows an alert on success so the user knows the
+  // referred lead has landed in their Jobs tab.
+  async function claimPendingInviteIfAny() {
+    try {
+      const AS = require('@react-native-async-storage/async-storage').default;
+      const token = await AS.getItem('pending_invite_token');
+      if (!token) return;
+      await AS.removeItem('pending_invite_token');
+      const { data, error } = await supabase.functions.invoke('claim-invite', {
+        body: { invite_token: token },
+      });
+      if (error) {
+        console.warn('[AuthContext] claim-invite failed:', error.message);
+        return;
+      }
+      if (data?.ok) {
+        const { Alert } = require('react-native');
+        Alert.alert(
+          'Referred lead claimed',
+          `${data.referrer_name} passed a lead to you — it's now in your Jobs tab.`,
+        );
+      } else if (data?.error) {
+        const { Alert } = require('react-native');
+        Alert.alert("Couldn't claim invite", data.error);
+      }
+    } catch (e) {
+      console.warn('[AuthContext] claimPendingInvite error:', (e as Error).message);
     }
   }
 

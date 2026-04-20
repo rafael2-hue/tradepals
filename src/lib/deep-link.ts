@@ -24,11 +24,37 @@ export function extractSlugFromUrl(url: string): string | null {
     const pathSegments = parsed.pathname.split('/').filter(Boolean);
 
     // Skip known non-slug paths
-    const reservedPaths = ['login', 'signup', 'terms', 'privacy', 'about', 'pricing', 'api'];
+    const reservedPaths = ['login', 'signup', 'terms', 'privacy', 'about', 'pricing', 'api', 'invite'];
     if (pathSegments.length === 1 && !reservedPaths.includes(pathSegments[0])) {
       return pathSegments[0];
     }
 
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * SPT-41 — extract an invite token from a referral magic-link.
+ *
+ * Supported URL formats:
+ * - https://quotepilot.com/invite/<token>
+ * - quotepilot://invite/<token>
+ *
+ * Returns the token (hex string) or null if the URL doesn't match.
+ */
+export function extractInviteTokenFromUrl(url: string): string | null {
+  try {
+    if (url.startsWith('quotepilot://')) {
+      const path = url.replace('quotepilot://', '').replace(/^\/+/, '');
+      const segments = path.split('/').filter(Boolean);
+      if (segments.length === 2 && segments[0] === 'invite') return segments[1];
+      return null;
+    }
+    const parsed = new URL(url);
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    if (segments.length === 2 && segments[0] === 'invite') return segments[1];
     return null;
   } catch {
     return null;

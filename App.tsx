@@ -82,7 +82,7 @@ import CustomerInvoiceScreen from './src/screens/customer/CustomerInvoiceScreen'
 import CustomerInboxScreen from './src/screens/customer/CustomerInboxScreen';
 import SubscriptionScreen from './src/screens/SubscriptionScreen';
 import { colors } from './src/constants/colors';
-import { extractSlugFromUrl } from './src/lib/deep-link';
+import { extractSlugFromUrl, extractInviteTokenFromUrl } from './src/lib/deep-link';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import FloatingTabBar from './src/components/FloatingTabBar';
 
@@ -357,8 +357,41 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   }, [session]);
 
   // Handle deep links: quotepilot.com/<slug> or quotepilot://<slug>
+  //                    quotepilot.com/invite/<token> (SPT-41 referral magic link)
   useEffect(() => {
     async function handleDeepLink(event: { url: string }) {
+      // SPT-41 — referral invite token. If the user isn't signed in yet,
+      // stash it and AuthContext will claim it after auth completes. If
+      // they're already signed in, claim immediately.
+      const inviteToken = extractInviteTokenFromUrl(event.url);
+      if (inviteToken) {
+        const AS = require('@react-native-async-storage/async-storage').default;
+        if (session) {
+          try {
+            const { supabase } = require('./src/lib/supabase');
+            const { data } = await supabase.functions.invoke('claim-invite', {
+              body: { invite_token: inviteToken },
+            });
+            const { Alert } = require('react-native');
+            if (data?.ok) {
+              Alert.alert(
+                'Referred lead claimed',
+                `${data.referrer_name} passed a lead to you — it's now in your Jobs tab.`,
+              );
+            } else if (data?.error) {
+              Alert.alert("Couldn't claim invite", data.error);
+            }
+          } catch (e) {
+            console.warn('[deep-link] claim-invite failed:', (e as Error).message);
+          }
+        } else {
+          try {
+            await AS.setItem('pending_invite_token', inviteToken);
+          } catch {}
+        }
+        return;
+      }
+
       const slug = extractSlugFromUrl(event.url);
       if (slug && !session) {
         const found = await loadElectricianBySlug(slug);
