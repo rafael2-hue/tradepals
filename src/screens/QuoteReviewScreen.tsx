@@ -203,18 +203,19 @@ export default function QuoteReviewScreen({
           </Text>
         </View>
 
-        {/* What's needed — compact summary */}
-        <Text style={styles.assessmentBody}>{quote.job_summary}</Text>
+        {/* AI-generated summary — same card treatment as the hero, with a
+            small grey "AI Quote" label so the customer knows the text was
+            drafted by the assistant, not a human. */}
+        <View style={styles.aiQuoteCard}>
+          <Text style={styles.aiQuoteLabel}>AI Quote</Text>
+          <Text style={styles.assessmentBody}>{quote.job_summary}</Text>
+        </View>
 
-        {/* Line items — clean list */}
-        {quote.line_items.map((item, i) => (
-          <View key={i} style={styles.lineItemRow}>
-            <Text style={styles.lineItemDesc} numberOfLines={1}>{item.description}</Text>
-            <Text style={styles.lineItemCost}>{formatGBP(item.estimated_cost)}</Text>
-          </View>
-        ))}
+        {/* Flex spacer — pushes the notes fine-print down to sit just above
+            the Book This Job bar so notes reads as a footer caveat. */}
+        <View style={{ flex: 1 }} />
 
-        {/* Notes — only if short */}
+        {/* Notes — fine-print footer */}
         {quote.notes ? (
           <Text style={styles.notesCompact}>{quote.notes}</Text>
         ) : null}
@@ -233,14 +234,15 @@ export default function QuoteReviewScreen({
           </View>
         )}
 
-        {/* Space for floating bar + tab pill */}
-        <View style={{ height: !testMode ? 200 : 100 }} />
+        {/* Space for the Book This Job bar */}
+        <View style={{ height: !testMode ? 110 : 20 }} />
       </ScrollView>
 
-      {/* Book This Job bar */}
+      {/* Book This Job bar — money-moving action, uses payment (blue) variant */}
       {!testMode && (
         <View style={styles.bookExtension}>
           <Button
+            variant="payment"
             title={bookLoading ? 'Booking...' : 'Book This Job'}
             onPress={handleBookJob}
             disabled={bookLoading}
@@ -259,6 +261,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollPadded: {
+    flexGrow: 1,
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xl,
@@ -280,9 +283,14 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
     marginBottom: spacing.xs,
   },
+  // SPT-58 — match JobDetailScreen.heroPrice (Inter_500Medium 34) so the
+  // initial AI estimate and the booked-job hero read at the same weight.
   totalRange: {
-    ...typography.display,
+    fontSize: 34,
+    fontFamily: 'Inter_500Medium',
+    letterSpacing: -1,
     color: colors.text.primary,
+    textAlign: 'center',
     marginBottom: spacing.xs,
   },
   customerNameWhite: {
@@ -307,12 +315,28 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
+  // ─── AI Quote card — same shell as the total hero ──────────
+  aiQuoteCard: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    padding: spacing.xl,
+    marginBottom: spacing.md,
+    ...shadows.sm,
+  },
+  aiQuoteLabel: {
+    ...typography.tiny,
+    color: colors.text.tertiary,
+    marginBottom: spacing.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
   // ─── Assessment ──────────────────────────────────────────
   assessmentBody: {
     ...typography.body,
     color: colors.text.primary,
     lineHeight: 22,
-    marginBottom: spacing.lg,
   },
 
   // ─── Line items — clean rows ──────────────────────────────
@@ -335,13 +359,13 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
   },
 
-  // ─── Notes compact ────────────────────────────────────────
+  // ─── Notes — fine print above Book bar (SPT-58) ─────────────
   notesCompact: {
-    ...typography.caption,
-    color: colors.text.secondary,
+    ...typography.tiny,
+    color: colors.text.tertiary,
     fontStyle: 'italic',
-    marginTop: spacing.lg,
-    lineHeight: 20,
+    lineHeight: 15,
+    marginBottom: spacing.sm,
   },
 
   // ─── Book job bar (above tab pill) ───────────────────────
