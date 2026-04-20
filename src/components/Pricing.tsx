@@ -3,7 +3,7 @@ const tiers = [
     name: "Solo",
     users: "1 user",
     price: "39",
-    description: "Everything you need as a sole trader.",
+    description: "Everything a sole trader needs.",
     features: [
       "AI Receptionist (calls + messages)",
       "AI Quote Generator",
@@ -12,11 +12,9 @@ const tiers = [
       "Voice job notes & photo docs",
       "Compliance certificates",
       "Customer CRM",
-      "Business intelligence dashboard",
+      "Business intelligence",
       "Regulation AI assistant",
-      "Parts recognition & ordering",
     ],
-    cta: "Join Waitlist",
     popular: false,
   },
   {
@@ -24,7 +22,7 @@ const tiers = [
     users: "2-5 users",
     price: "29",
     priceNote: "per user",
-    description: "For small firms with a team of engineers.",
+    description: "For small firms with a team.",
     features: [
       "Everything in Solo, plus:",
       "Multi-engineer dispatch",
@@ -32,9 +30,8 @@ const tiers = [
       "Skill-based job assignment",
       "Central dispatch dashboard",
       "Workload balancing",
-      "Apprentice & trainee tools",
+      "Apprentice tools",
     ],
-    cta: "Join Waitlist",
     popular: true,
   },
   {
@@ -45,21 +42,19 @@ const tiers = [
     description: "For growing firms with office staff.",
     features: [
       "Everything in Team, plus:",
-      "Landlord & property manager portal",
+      "Landlord portal",
       "Customer self-service portal",
       "White-label branding",
-      "Advanced analytics & forecasting",
+      "Advanced analytics",
       "Fleet & asset management",
-      "Google Ads automation",
     ],
-    cta: "Join Waitlist",
     popular: false,
   },
   {
     name: "Enterprise",
     users: "16+ users",
     price: "Custom",
-    description: "Multi-branch operations and franchises.",
+    description: "Multi-branch and franchise ops.",
     features: [
       "Everything in Business, plus:",
       "Multi-branch management",
@@ -67,69 +62,64 @@ const tiers = [
       "Custom integrations",
       "Dedicated account manager",
       "Priority support",
-      "Custom training & onboarding",
     ],
-    cta: "Contact Us",
     popular: false,
   },
 ];
 
 export default function Pricing() {
   return (
-    <section id="pricing" className="py-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <div className="text-sm font-semibold text-brand-600 uppercase tracking-wide mb-3">
-            Pricing
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-bold text-slate-900">
-            Pays for itself in the first week
+    <section id="pricing" className="py-24 bg-charcoal-50">
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-6">
+        <div className="text-center max-w-3xl mx-auto mb-14">
+          <h2 className="text-3xl sm:text-4xl font-bold text-charcoal-900 tracking-tight">
+            Simple, transparent pricing
           </h2>
-          <p className="mt-4 text-lg text-slate-600">
-            One missed lead or one hour saved on quoting covers the monthly
-            cost. 14-day free trial, no card required. Pay annually and get 2
-            months free.
+          <p className="mt-4 text-lg text-charcoal-500 leading-relaxed">
+            Pays for itself in the first week. One missed lead or one hour saved
+            on quoting covers the monthly cost. 14-day free trial, no card
+            required.
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
           {tiers.map((tier) => (
             <div
               key={tier.name}
-              className={`rounded-2xl p-6 flex flex-col ${
+              className={`rounded-2xl p-6 flex flex-col transition-shadow hover:shadow-lg ${
                 tier.popular
-                  ? "bg-brand-600 text-white ring-2 ring-brand-600 shadow-xl relative"
-                  : "bg-white border border-slate-200"
+                  ? "bg-brand-800 text-white ring-2 ring-brand-500 shadow-xl relative"
+                  : "bg-white border border-charcoal-200"
               }`}
             >
               {tier.popular && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-accent-400 text-slate-900 text-xs font-bold rounded-full uppercase">
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 bg-brand-500 text-white text-[11px] font-bold rounded-full uppercase tracking-wider">
                   Most Popular
                 </div>
               )}
 
-              <div className="mb-6">
+              <div className="mb-5">
                 <h3
                   className={`text-lg font-bold ${
-                    tier.popular ? "text-white" : "text-slate-900"
+                    tier.popular ? "text-white" : "text-charcoal-900"
                   }`}
                 >
                   {tier.name}
                 </h3>
                 <p
-                  className={`text-sm mt-1 ${
-                    tier.popular ? "text-brand-200" : "text-slate-500"
+                  className={`text-sm mt-0.5 ${
+                    tier.popular ? "text-white/60" : "text-charcoal-400"
                   }`}
                 >
                   {tier.users}
                 </p>
               </div>
 
-              <div className="mb-6">
+              <div className="mb-5">
                 {tier.price === "Custom" ? (
                   <div
                     className={`text-3xl font-bold ${
-                      tier.popular ? "text-white" : "text-slate-900"
+                      tier.popular ? "text-white" : "text-charcoal-900"
                     }`}
                   >
                     Custom
@@ -138,35 +128,35 @@ export default function Pricing() {
                   <div className="flex items-baseline gap-1">
                     <span
                       className={`text-4xl font-bold ${
-                        tier.popular ? "text-white" : "text-slate-900"
+                        tier.popular ? "text-white" : "text-charcoal-900"
                       }`}
                     >
                       &pound;{tier.price}
                     </span>
                     <span
                       className={`text-sm ${
-                        tier.popular ? "text-brand-200" : "text-slate-500"
+                        tier.popular ? "text-white/60" : "text-charcoal-400"
                       }`}
                     >
-                      /month{tier.priceNote ? ` ${tier.priceNote}` : ""}
+                      /mo{tier.priceNote ? ` ${tier.priceNote}` : ""}
                     </span>
                   </div>
                 )}
                 <p
-                  className={`text-sm mt-2 ${
-                    tier.popular ? "text-brand-200" : "text-slate-500"
+                  className={`text-sm mt-1.5 ${
+                    tier.popular ? "text-white/60" : "text-charcoal-500"
                   }`}
                 >
                   {tier.description}
                 </p>
               </div>
 
-              <ul className="space-y-3 mb-8 flex-1">
+              <ul className="space-y-2.5 mb-6 flex-1">
                 {tier.features.map((feature, i) => (
-                  <li key={i} className="flex items-start gap-2">
+                  <li key={i} className="flex items-start gap-2.5">
                     <svg
                       className={`w-4 h-4 mt-0.5 shrink-0 ${
-                        tier.popular ? "text-brand-200" : "text-brand-600"
+                        tier.popular ? "text-brand-300" : "text-brand-500"
                       }`}
                       fill="none"
                       viewBox="0 0 24 24"
@@ -181,7 +171,7 @@ export default function Pricing() {
                     </svg>
                     <span
                       className={`text-sm ${
-                        tier.popular ? "text-brand-100" : "text-slate-600"
+                        tier.popular ? "text-white/80" : "text-charcoal-600"
                       }`}
                     >
                       {feature}
@@ -192,17 +182,22 @@ export default function Pricing() {
 
               <a
                 href="#waitlist"
-                className={`block w-full text-center py-3 rounded-lg text-sm font-semibold transition-colors ${
+                className={`block w-full text-center py-3 rounded-lg text-sm font-semibold transition-all hover:shadow-md ${
                   tier.popular
-                    ? "bg-white text-brand-600 hover:bg-brand-50"
-                    : "bg-brand-600 text-white hover:bg-brand-700"
+                    ? "bg-brand-500 text-white hover:bg-brand-400"
+                    : "bg-brand-500 text-white hover:bg-brand-600"
                 }`}
               >
-                {tier.cta}
+                {tier.price === "Custom" ? "Contact us" : "Join waitlist"}
               </a>
             </div>
           ))}
         </div>
+
+        {/* Annual discount note */}
+        <p className="text-center text-sm text-charcoal-400 mt-8">
+          Pay annually and get 2 months free. All plans include a 14-day free trial.
+        </p>
       </div>
     </section>
   );

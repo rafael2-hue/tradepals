@@ -77,7 +77,7 @@ export default function TradeSpecific() {
             Built for your trade, not a generic business app
           </h2>
           <p className="mt-4 text-lg text-slate-600">
-            SitePilot speaks your language. It knows BS 7671, Gas Safe regs, MCS
+            TradePals speaks your language. It knows BS 7671, Gas Safe regs, MCS
             standards, and the difference between a CU and a CH.
           </p>
         </div>
