@@ -1,0 +1,321 @@
+/**
+ * send-referral (SPT-41) — pass a lead to another electrician by email.
+ *
+ * Two paths:
+ * 1. MATCH — referee_email belongs to an existing electrician. The job is
+ *    reassigned (jobs.electrician_id ← referee, jobs.referred_by ← referrer)
+ *    and a referrals row is inserted with status='active'. Push + email
+ *    notify the target.
+ * 2. INVITE — no account yet for referee_email. We mint an unguessable
+ *    invite_token, store a pending_invites row, and email the target a
+ *    magic link (https://quotepilot.com/invite/<token>). When they sign up
+ *    through that link, the post-signup hook claims the invite: the lead
+ *    attaches and a referrals row is created.
+ *
+ * Body: { job_id: string, referee_email: string, note?: string | null }
+ *
+ * Response:
+ *   MATCH   → { ok:true, kind:'assigned', referee_name, referral_id }
+ *   INVITE  → { ok:true, kind:'invited', email, invite_id }
+ *   ERROR   → { ok:false, error }
+ */
+
+import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') ?? '';
+const INVITE_BASE_URL = Deno.env.get('INVITE_BASE_URL') ?? 'https://quotepilot.com/invite';
+const DEFAULT_RATE = 0.10;
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}
+
+function generateInviteToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function sendInviteEmail(params: {
+  to: string;
+  referrerName: string;
+  jobSummary: string;
+  customerName: string;
+  note: string | null;
+  inviteUrl: string;
+}) {
+  if (!RESEND_API_KEY) {
+    console.warn('[send-referral] RESEND_API_KEY unset; skipping invite email');
+    return;
+  }
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: 'QuotePilot <noreply@quotepilot.com>',
+      to: [params.to],
+      subject: `${params.referrerName} just referred a job to you on QuotePilot`,
+      html: `
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:40px 24px;">
+          <h1 style="font-size:24px;font-weight:700;color:#0D0D0D;margin:0 0 8px;">A lead's been passed to you</h1>
+          <p style="font-size:16px;color:#525252;line-height:24px;margin:0 0 20px;">
+            <strong>${params.referrerName}</strong> referred a job to you through QuotePilot. Sign up to claim it — the full customer quote will be waiting in your Jobs list.
+          </p>
+          <div style="background:#F2F2F7;border-radius:12px;padding:20px;margin:0 0 24px;">
+            <p style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#8E8E93;">Customer</p>
+            <p style="margin:0 0 12px;font-size:16px;font-weight:600;color:#0D0D0D;">${params.customerName}</p>
+            <p style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#8E8E93;">Job</p>
+            <p style="margin:0;font-size:14px;color:#3A3A3C;line-height:20px;">${params.jobSummary}</p>
+          </div>
+          ${params.note ? `<p style="font-size:14px;color:#525252;font-style:italic;margin:0 0 24px;">"${params.note}"</p>` : ''}
+          <a href="${params.inviteUrl}" style="display:inline-block;background:#007AFF;color:#fff;text-decoration:none;padding:14px 28px;border-radius:12px;font-size:16px;font-weight:600;">Claim this lead</a>
+          <p style="font-size:12px;color:#8E8E93;margin:24px 0 0;line-height:18px;">
+            QuotePilot is the voice-first business assistant for UK electricians. When the customer pays, ${params.referrerName} earns a 10% referral fee and you keep the rest after the standard platform commission.
+          </p>
+        </div>
+      `,
+    }),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    console.error('[send-referral] invite email failed:', res.status, text);
+  }
+}
+
+async function sendAssignmentEmail(params: {
+  to: string;
+  refereeName: string;
+  referrerName: string;
+  jobSummary: string;
+  customerName: string;
+  note: string | null;
+}) {
+  if (!RESEND_API_KEY) return;
+  await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: 'QuotePilot <noreply@quotepilot.com>',
+      to: [params.to],
+      subject: `${params.referrerName} just referred a job to you`,
+      html: `
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:40px 24px;">
+          <h1 style="font-size:24px;font-weight:700;color:#0D0D0D;margin:0 0 8px;">${params.refereeName}, you've got a new lead</h1>
+          <p style="font-size:16px;color:#525252;line-height:24px;margin:0 0 20px;">
+            <strong>${params.referrerName}</strong> referred a job to you. It's now in your Jobs list — take a look when you're ready.
+          </p>
+          <div style="background:#F2F2F7;border-radius:12px;padding:20px;margin:0 0 24px;">
+            <p style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#8E8E93;">Customer</p>
+            <p style="margin:0 0 12px;font-size:16px;font-weight:600;color:#0D0D0D;">${params.customerName}</p>
+            <p style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#8E8E93;">Job</p>
+            <p style="margin:0;font-size:14px;color:#3A3A3C;line-height:20px;">${params.jobSummary}</p>
+          </div>
+          ${params.note ? `<p style="font-size:14px;color:#525252;font-style:italic;margin:0 0 24px;">"${params.note}"</p>` : ''}
+          <p style="font-size:12px;color:#8E8E93;margin:0;line-height:18px;">When the customer pays, ${params.referrerName} earns a 10% referral fee and you keep the rest after the standard platform commission.</p>
+        </div>
+      `,
+    }),
+  });
+}
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return json({ ok: false, error: 'method not allowed' }, 405);
+
+  try {
+    // Auth — caller's JWT tells us who the referrer is.
+    const authHeader = req.headers.get('Authorization') ?? '';
+    if (!authHeader) return json({ ok: false, error: 'unauthorized' }, 401);
+
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: userData, error: userErr } = await userClient.auth.getUser();
+    if (userErr || !userData?.user) return json({ ok: false, error: 'unauthorized' }, 401);
+
+    const referrerId = userData.user.id;
+
+    // Body
+    const { job_id, referee_email, note } = (await req.json()) as {
+      job_id?: string;
+      referee_email?: string;
+      note?: string | null;
+    };
+    if (!job_id || !referee_email) {
+      return json({ ok: false, error: 'job_id and referee_email are required' }, 400);
+    }
+    const email = referee_email.trim().toLowerCase();
+
+    // Service-role client for cross-account lookups + writes.
+    const admin = createClient(supabaseUrl, serviceKey);
+
+    // Referrer profile (for nice names in emails + push).
+    const { data: referrer } = await admin
+      .from('electricians')
+      .select('id, business_name, contact_name, email')
+      .eq('id', referrerId)
+      .single();
+    if (!referrer) return json({ ok: false, error: 'referrer not found' }, 404);
+
+    if (referrer.email?.toLowerCase() === email) {
+      return json({ ok: false, error: "You can't refer a job to yourself." }, 400);
+    }
+
+    // Job must belong to referrer and not already be referred.
+    const { data: job } = await admin
+      .from('jobs')
+      .select('id, electrician_id, referred_by, quote, invoice_status')
+      .eq('id', job_id)
+      .single();
+    if (!job) return json({ ok: false, error: 'job not found' }, 404);
+    if (job.electrician_id !== referrerId) {
+      return json({ ok: false, error: "You can only refer your own jobs." }, 403);
+    }
+    if (job.referred_by) {
+      return json({ ok: false, error: 'This job has already been referred.' }, 409);
+    }
+    if (job.invoice_status === 'paid') {
+      return json({ ok: false, error: "Paid jobs can't be referred." }, 400);
+    }
+
+    const customerName = job.quote?.customer_name ?? 'Customer';
+    const jobSummary = job.quote?.job_summary ?? 'Electrical work';
+    const referrerName = referrer.business_name || referrer.contact_name || 'A QuotePilot user';
+
+    // Look up referee by email.
+    const { data: referee } = await admin
+      .from('electricians')
+      .select('id, business_name, contact_name, email')
+      .ilike('email', email)
+      .maybeSingle();
+
+    if (referee) {
+      // ── MATCH path: reassign the job, create referral row, notify. ──
+      const { data: referralRow, error: insertErr } = await admin
+        .from('referrals')
+        .insert({
+          job_id,
+          referrer_id: referrerId,
+          referee_email: email,
+          referee_id: referee.id,
+          status: 'active',
+          referrer_commission_rate: DEFAULT_RATE,
+          note: note ?? null,
+          claimed_at: new Date().toISOString(),
+        })
+        .select('id')
+        .single();
+      if (insertErr) return json({ ok: false, error: insertErr.message }, 500);
+
+      const { error: updateErr } = await admin
+        .from('jobs')
+        .update({ electrician_id: referee.id, referred_by: referrerId })
+        .eq('id', job_id);
+      if (updateErr) return json({ ok: false, error: updateErr.message }, 500);
+
+      // Fire-and-forget notifications.
+      try {
+        await admin.functions.invoke('send-push-notification', {
+          body: {
+            electrician_id: referee.id,
+            title: 'A lead was referred to you',
+            body: `${referrerName} passed a job to you: ${jobSummary.slice(0, 80)}`,
+            data: { jobId: job_id, referralId: referralRow.id, kind: 'referral' },
+          },
+        });
+      } catch (e) {
+        console.warn('[send-referral] push failed:', (e as Error).message);
+      }
+
+      if (referee.email) {
+        try {
+          await sendAssignmentEmail({
+            to: referee.email,
+            refereeName: referee.contact_name || referee.business_name || 'there',
+            referrerName,
+            jobSummary,
+            customerName,
+            note: note ?? null,
+          });
+        } catch (e) {
+          console.warn('[send-referral] email failed:', (e as Error).message);
+        }
+      }
+
+      return json({
+        ok: true,
+        kind: 'assigned',
+        referee_name: referee.business_name || referee.contact_name || email,
+        referral_id: referralRow.id,
+      });
+    }
+
+    // ── INVITE path: no account yet, send magic link. ──
+    // Reject if an unclaimed invite for this (email, job) already exists.
+    const { data: existing } = await admin
+      .from('pending_invites')
+      .select('id')
+      .eq('job_id', job_id)
+      .ilike('email', email)
+      .is('claimed_at', null)
+      .maybeSingle();
+    if (existing) {
+      return json({
+        ok: false,
+        error: 'An invite for this email is already pending on this job.',
+      }, 409);
+    }
+
+    const inviteToken = generateInviteToken();
+    const { data: inviteRow, error: inviteErr } = await admin
+      .from('pending_invites')
+      .insert({
+        email,
+        job_id,
+        referrer_id: referrerId,
+        referrer_commission_rate: DEFAULT_RATE,
+        note: note ?? null,
+        invite_token: inviteToken,
+      })
+      .select('id')
+      .single();
+    if (inviteErr) return json({ ok: false, error: inviteErr.message }, 500);
+
+    try {
+      await sendInviteEmail({
+        to: email,
+        referrerName,
+        jobSummary,
+        customerName,
+        note: note ?? null,
+        inviteUrl: `${INVITE_BASE_URL}/${inviteToken}`,
+      });
+    } catch (e) {
+      console.warn('[send-referral] invite email failed:', (e as Error).message);
+    }
+
+    return json({ ok: true, kind: 'invited', email, invite_id: inviteRow.id });
+  } catch (err: any) {
+    console.error('[send-referral] fatal:', err);
+    return json({ ok: false, error: err.message ?? 'server error' }, 500);
+  }
+});
