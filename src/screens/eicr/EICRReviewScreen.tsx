@@ -10,6 +10,7 @@ import {
   Switch,
   KeyboardAvoidingView,
   Platform,
+  Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackActions } from '@react-navigation/native';
@@ -19,7 +20,7 @@ import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
-import { ScreenHeader, Button, HelpWalkthrough } from '../../components/ui';
+import { ScreenHeader, Button, HelpWalkthrough, IconButton } from '../../components/ui';
 import type { HelpSlide } from '../../components/ui';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -448,7 +449,7 @@ const numberedStyles = StyleSheet.create({
 // ── Main Screen ────────────────────────────────────────────────────────
 
 export default function EICRReviewScreen({ navigation, route }: { navigation: any; route: any }) {
-  const { user } = useAuth();
+  const { user, isNewUser } = useAuth();
   const initialCert = route.params?.certificate as EICRCertificate;
   const scrollToSection = route.params?.scrollToSection as string | undefined;
   const [cert, setCert] = useState<EICRCertificate>({
@@ -463,12 +464,27 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-
+  // SPT-56 — collapse the bottom bar's home-indicator padding while the
+  // keyboard is visible so the Save/Complete/Export row sits flush against
+  // the keyboard instead of floating ~34px above it.
+  const [keyboardUp, setKeyboardUp] = useState(false);
   useEffect(() => {
+    const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardUp(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  // SPT-54 — auto-show only for brand-new users (<10 min since account
+  // creation). Returning users skip even when AsyncStorage was cleared.
+  useEffect(() => {
+    if (!isNewUser) return;
     AsyncStorage.getItem(EICR_REVIEW_HELP_KEY).then((val) => {
       if (!val) setShowHelp(true);
     });
-  }, []);
+  }, [isNewUser]);
 
   const scrollViewRef = useRef<ScrollView>(null);
   const sectionOffsets = useRef<Record<string, number>>({});
@@ -667,16 +683,17 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           );
         }}
         rightAction={
-          <TouchableOpacity
-            onPress={() => setShowHelp(true)}
-            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: '#E8EAE9', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 8, elevation: 3 }}
-          >
-            <Ionicons name="help-circle" size={20} color="#0E0E0C" />
-          </TouchableOpacity>
+          <IconButton onPress={() => setShowHelp(true)} accessibilityLabel="Help">
+            <Ionicons name="help-circle" size={20} color={colors.text.primary} />
+          </IconButton>
         }
       />
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+      {/* SPT-56 — keyboardVerticalOffset 90 left the save bar / inputs floating
+          ~90px above the keyboard. With a ScreenHeader the offset is already
+          handled by the SafeArea + ScrollView's automaticallyAdjustKeyboardInsets,
+          so no extra offset is needed. */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView ref={scrollViewRef} style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {/* Certificate Number */}
         <CollapsibleSection title="Certificate" defaultExpanded={false} sectionKey="certificate" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'certificate'} hasData={sectionHasData('certificate')}>
@@ -988,8 +1005,9 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         <View style={{ height: 90 }} />
       </ScrollView>
 
-      {/* Bottom action bar */}
-      <View style={styles.bottomBar}>
+      {/* Bottom action bar — SPT-56: home-indicator padding is collapsed when
+          the keyboard is up so the row sits flush with the top of the keyboard. */}
+      <View style={[styles.bottomBar, keyboardUp && { paddingBottom: spacing.sm }]}>
         <TouchableOpacity
           style={styles.bottomBtn}
           onPress={handleSaveDraft}

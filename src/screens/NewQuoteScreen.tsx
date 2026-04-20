@@ -18,8 +18,9 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { HelpWalkthrough, ProfileAvatarButton } from '../components/ui';
+import { HelpWalkthrough, ProfileAvatarButton, IconButton } from '../components/ui';
 import type { HelpSlide } from '../components/ui';
+import { useAuth } from '../contexts/AuthContext';
 
 const NEW_QUOTE_HELP_KEY = 'new_quote_help_onboarded';
 
@@ -42,14 +43,18 @@ const HELP_SLIDES: HelpSlide[] = [
 ];
 
 export default function NewQuoteScreen({ navigation }: { navigation: any }) {
+  const { isNewUser } = useAuth();
   const [showHelp, setShowHelp] = useState(false);
 
-  // Auto-show help on first visit
+  // SPT-54 — auto-show help only for brand-new users. Returning users
+  // (account >10 min old) skip the tutorial even when AsyncStorage was
+  // cleared by a previous sign-out. Manual help button still works.
   useEffect(() => {
+    if (!isNewUser) return;
     AsyncStorage.getItem(NEW_QUOTE_HELP_KEY).then((val) => {
       if (!val) setShowHelp(true);
     });
-  }, []);
+  }, [isNewUser]);
 
   const handleDismissHelp = () => {
     AsyncStorage.setItem(NEW_QUOTE_HELP_KEY, 'true');
@@ -105,12 +110,9 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
         <View style={styles.headerRow}>
           <ProfileAvatarButton />
           <View style={{ flex: 1 }} />
-          <TouchableOpacity
-            onPress={() => setShowHelp(true)}
-            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: '#E8EAE9', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 8, elevation: 3 }}
-          >
-            <Ionicons name="help-circle" size={20} color="#0E0E0C" />
-          </TouchableOpacity>
+          <IconButton onPress={() => setShowHelp(true)} accessibilityLabel="Help">
+            <Ionicons name="help-circle" size={20} color={colors.text.primary} />
+          </IconButton>
         </View>
         <Text style={styles.pageTitle}>New Quote</Text>
         <Text style={styles.pageSubtitle}>

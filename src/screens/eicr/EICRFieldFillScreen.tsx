@@ -29,7 +29,7 @@ import {
 } from '../../constants/eicr-fields';
 import { EICRCertificate } from '../../types/eicr';
 import { useVoiceFill } from '../../hooks/useVoiceFill';
-import { ScreenContainer, ScreenHeader } from '../../components/ui';
+import { ScreenContainer, ScreenHeader, IconButton } from '../../components/ui';
 
 const ONBOARDING_KEY = 'eicr_field_fill_onboarded';
 
@@ -137,9 +137,11 @@ function FieldRow({
         {isFilled ? (
           <Ionicons name="checkmark-circle" size={20} color={colors.status.success} />
         ) : isActive && isCleaning ? (
-          <Ionicons name="sparkles" size={20} color={colors.payment} />
+          // SPT-48 — status icon should not use the payment blue; blue is
+          // reserved for money-moving actions, not voice state indicators.
+          <Ionicons name="sparkles" size={20} color={colors.text.primary} />
         ) : isActive ? (
-          <Ionicons name="mic" size={20} color={colors.payment} />
+          <Ionicons name="mic" size={20} color={colors.text.primary} />
         ) : (
           <Ionicons name="ellipse-outline" size={20} color={colors.text.tertiary} />
         )}
@@ -543,11 +545,12 @@ export default function EICRFieldFillScreen({
         filledSections={filledSections}
       />
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={100}
-      >
+      {/* SPT-56 — dropped a nested KeyboardAvoidingView (keyboardVerticalOffset=100)
+          that was compounding with ScreenContainer's outer KAV, causing the
+          bottom bar buttons to float far too high above the keyboard. The
+          outer ScreenContainer KAV (keyboardAvoiding on line above) handles
+          lifting the whole screen; the ScrollView just needs to persist taps. */}
+      <View style={{ flex: 1 }}>
         <ScrollView
           ref={scrollRef}
           style={styles.scroll}
@@ -621,7 +624,7 @@ export default function EICRFieldFillScreen({
             })
           )}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
 
       {/* Error Banner */}
       {mode === 'voice' && voiceFill.error && (
@@ -640,12 +643,9 @@ export default function EICRFieldFillScreen({
                 <Ionicons name="checkmark-circle" size={20} color={colors.white} />
                 <Text style={styles.doneBtnFullText}>Save & Return</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: '#E8EAE9', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 8, elevation: 3 }}
-                onPress={() => setShowOnboarding(true)}
-              >
-                <Ionicons name="help-circle" size={20} color="#0E0E0C" />
-              </TouchableOpacity>
+              <IconButton onPress={() => setShowOnboarding(true)} accessibilityLabel="Help">
+                <Ionicons name="help-circle" size={20} color={colors.text.primary} />
+              </IconButton>
             </View>
           ) : (
             <View style={styles.holdControls}>
@@ -706,12 +706,9 @@ export default function EICRFieldFillScreen({
                 {cameraAnimating ? 'Filling fields...' : 'Save & Return'}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: '#E8EAE9', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 8, elevation: 3 }}
-              onPress={() => setShowOnboarding(true)}
-            >
-              <Ionicons name="help-circle" size={20} color="#0E0E0C" />
-            </TouchableOpacity>
+            <IconButton onPress={() => setShowOnboarding(true)} accessibilityLabel="Help">
+              <Ionicons name="help-circle" size={20} color={colors.text.primary} />
+            </IconButton>
           </View>
         )}
       </View>
@@ -781,14 +778,15 @@ const styles = StyleSheet.create({
   holdMicWrapper: {
     alignItems: 'center',
   },
+  // SPT-48 — hold-to-speak mic button: red (recording), no glow.
   holdMicBtn: {
     alignItems: 'center',
     justifyContent: 'center',
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: colors.payment,
-    ...shadows.md,
+    backgroundColor: colors.status.error,
+    ...shadows.button,
   },
   holdMicLabel: {
     ...typography.caption,
@@ -802,8 +800,8 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: colors.payment,
-    ...shadows.lg,
+    backgroundColor: colors.status.error,
+    ...shadows.button,
   },
   holdMicActiveLabel: {
     ...typography.caption,

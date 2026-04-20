@@ -19,7 +19,7 @@ import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
 import { useGuest } from '../../contexts/GuestContext';
-import { HelpWalkthrough } from '../../components/ui';
+import { HelpWalkthrough, IconButton } from '../../components/ui';
 import type { HelpSlide } from '../../components/ui';
 
 const CUSTOMER_QUOTE_HELP_KEY = 'customer_quote_help_onboarded';
@@ -108,21 +108,15 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header row: back + help */}
+        {/* Header row: back + help — both use the shared IconButton shell
+            (white circle + hairline border + soft shadow, SPT-52). */}
         <View style={styles.headerRow}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.backButton}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => setShowHelp(true)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Ionicons name="help-circle-outline" size={24} color={colors.text.tertiary} />
-          </TouchableOpacity>
+          <IconButton onPress={() => navigation.goBack()} accessibilityLabel="Go back">
+            <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
+          </IconButton>
+          <IconButton onPress={() => setShowHelp(true)} accessibilityLabel="Help">
+            <Ionicons name="help-circle" size={20} color={colors.text.primary} />
+          </IconButton>
         </View>
 
         {/* Electrician badge */}

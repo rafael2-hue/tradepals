@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,10 +19,12 @@ import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
-import { AppTextInput } from '../../components/ui';
+import { AppTextInput, IconButton } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 
 const ROLE_KEY = 'quotepilot_user_role';
+const PRIVACY_URL = 'https://quotepilot.com/privacy';
+const TERMS_URL = 'https://quotepilot.com/terms';
 
 export default function CustomerEmailLoginScreen({ route, navigation }: { route: any; navigation: any }) {
   const role = route.params?.role || 'customer';
@@ -63,13 +66,11 @@ export default function CustomerEmailLoginScreen({ route, navigation }: { route:
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => navigation.goBack()}
-        activeOpacity={0.7}
-      >
-        <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
-      </TouchableOpacity>
+      <View style={styles.backButtonWrap}>
+        <IconButton onPress={() => navigation.goBack()} accessibilityLabel="Go back">
+          <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
+        </IconButton>
+      </View>
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -144,6 +145,28 @@ export default function CustomerEmailLoginScreen({ route, navigation }: { route:
                 <Text style={styles.signInButtonText}>Sign In</Text>
               )}
             </TouchableOpacity>
+
+            {/* SPT-61 — recovery route for email/password users */}
+            <TouchableOpacity
+              onPress={() => navigation.navigate('ForgotPassword')}
+              activeOpacity={0.6}
+              style={styles.forgotButton}
+            >
+              <Text style={styles.forgotText}>Forgot password?</Text>
+            </TouchableOpacity>
+
+            {/* SPT-62 — privacy policy + terms text sits below the forgot link */}
+            <Text style={styles.legalText}>
+              By continuing, you agree to QuotePilot's{' '}
+              <Text style={styles.legalLink} onPress={() => Linking.openURL(TERMS_URL)}>
+                Terms of Use
+              </Text>
+              {' '}and{' '}
+              <Text style={styles.legalLink} onPress={() => Linking.openURL(PRIVACY_URL)}>
+                Privacy Policy
+              </Text>
+              .
+            </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -156,19 +179,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg.screen,
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.bg.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
+  backButtonWrap: {
     marginLeft: layout.screenPadding,
     marginTop: spacing.sm,
+    alignSelf: 'flex-start',
     zIndex: 10,
-    ...shadows.button,
   },
   content: {
     flexGrow: 1,
@@ -244,5 +259,29 @@ const styles = StyleSheet.create({
   signInButtonText: {
     ...typography.button,
     color: colors.white,
+  },
+
+  // SPT-61 — Forgot Password link
+  forgotButton: {
+    alignSelf: 'center',
+    paddingVertical: spacing.md,
+  },
+  forgotText: {
+    ...typography.label,
+    color: colors.text.secondary,
+    fontSize: 14,
+  },
+
+  // SPT-62 — Privacy/Terms
+  legalText: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginTop: spacing.sm,
+  },
+  legalLink: {
+    color: colors.text.secondary,
+    ...typography.captionBold,
   },
 });

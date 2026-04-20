@@ -21,7 +21,7 @@ import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { useAuth } from '../../contexts/AuthContext';
-import { AppTextInput, Button } from '../../components/ui';
+import { AppTextInput, Button, IconButton } from '../../components/ui';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const IMAGE_HEIGHT = SCREEN_HEIGHT * 0.50;
@@ -169,13 +169,11 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
 
       {/* Back button */}
       {onBack && (
-        <TouchableOpacity
-          onPress={onBack}
-          style={[styles.backButton, { top: insets.top + spacing.sm }]}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="chevron-back" size={22} color="rgba(255,255,255,0.8)" />
-        </TouchableOpacity>
+        <View style={[styles.backButtonWrap, { top: insets.top + spacing.sm }]}>
+          <IconButton variant="onDark" onPress={onBack} accessibilityLabel="Go back">
+            <Ionicons name="chevron-back" size={22} color={colors.white} />
+          </IconButton>
+        </View>
       )}
 
       {/* Hero image with real gradient */}
@@ -264,16 +262,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: DARK_BG,
   },
-  backButton: {
+  backButtonWrap: {
     position: 'absolute',
     left: spacing.lg,
     zIndex: 10,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   flex: {
     flex: 1,

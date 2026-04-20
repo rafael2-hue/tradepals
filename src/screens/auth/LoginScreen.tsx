@@ -21,7 +21,7 @@ import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { useAuth } from '../../contexts/AuthContext';
-import { AppTextInput, Button } from '../../components/ui';
+import { AppTextInput, Button, IconButton } from '../../components/ui';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const IMAGE_HEIGHT = SCREEN_HEIGHT * 0.50;
@@ -151,9 +151,11 @@ export default function LoginScreen({ onSwitchToSignUp, onBack }: { onSwitchToSi
         />
 
         {onBack && (
-          <TouchableOpacity onPress={onBack} style={[styles.backButton, { top: insets.top + spacing.sm }]} activeOpacity={0.7}>
-            <Ionicons name="chevron-back" size={22} color={colors.white} />
-          </TouchableOpacity>
+          <View style={[styles.backButtonWrap, { top: insets.top + spacing.sm }]}>
+            <IconButton variant="onDark" onPress={onBack} accessibilityLabel="Go back">
+              <Ionicons name="chevron-back" size={22} color={colors.white} />
+            </IconButton>
+          </View>
         )}
       </View>
 
@@ -250,15 +252,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: IMAGE_HEIGHT * 0.5,
   },
-  backButton: {
+  backButtonWrap: {
     position: 'absolute',
     left: layout.screenPadding,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
   },
 
   // ─── Dark section ───

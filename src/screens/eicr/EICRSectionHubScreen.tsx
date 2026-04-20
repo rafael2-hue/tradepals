@@ -10,6 +10,8 @@ import {
   Alert,
   FlatList,
   TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -26,7 +28,7 @@ import { saveEICRCertificate } from '../../lib/eicr-storage';
 import { loadJobs } from '../../lib/storage';
 import { Job } from '../../types/job';
 import { useAuth } from '../../contexts/AuthContext';
-import { ScreenContainer, ScreenHeader, Button, HelpWalkthrough } from '../../components/ui';
+import { ScreenContainer, ScreenHeader, Button, HelpWalkthrough, IconButton } from '../../components/ui';
 import type { HelpSlide } from '../../components/ui';
 import { DYNAMIC_SECTIONS, CAMERA_INSTRUCTIONS, CAMERA_ELIGIBLE_SECTIONS } from '../../constants/eicr-fields';
 import { extractFieldsFromPhoto } from '../../lib/eicr-camera-extract';
@@ -206,7 +208,7 @@ const EICR_HELP_SLIDES: HelpSlide[] = [
 // ── Main Screen ────────────────────────────────────────────────────────
 
 export default function EICRSectionHubScreen({ navigation, route }: { navigation: any; route: any }) {
-  const { user } = useAuth();
+  const { user, isNewUser } = useAuth();
   const existingCert = route.params?.certificate as EICRCertificate | undefined;
   const routeCertType = route.params?.certificateType as CertificateType | undefined;
   const [cert, setCert] = useState<EICRCertificate>(() => {
@@ -231,12 +233,14 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   const [hasSaved, setHasSaved] = useState(!!existingCert);
   const [showHelp, setShowHelp] = useState(false);
 
-  // Auto-show help on first visit
+  // SPT-54 — auto-show help only for brand-new users (account < 10 min old).
+  // Returning users skip the tutorial even if AsyncStorage was cleared.
   useEffect(() => {
+    if (!isNewUser) return;
     AsyncStorage.getItem(EICR_HUB_HELP_KEY).then((val) => {
       if (!val) setShowHelp(true);
     });
-  }, []);
+  }, [isNewUser]);
 
   const handleDismissHelp = () => {
     AsyncStorage.setItem(EICR_HUB_HELP_KEY, 'true');
@@ -278,7 +282,15 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
     if (user?.id) {
       await saveDraft();
     }
-    navigation.goBack();
+    // When this screen was opened fresh (e.g. from the Certs tab's "new cert"
+    // action) there's no screen behind us on the stack — goBack() throws
+    // "GO_BACK was not handled". Fall back to navigating to the cert list,
+    // or to the top of the tab if the list isn't on this stack either.
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else if (typeof navigation.navigate === 'function') {
+      navigation.navigate('EICRList');
+    }
   };
 
   // ── Instruction modal + camera extraction state ──
@@ -412,12 +424,9 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
         onBack={handleBack}
         rightAction={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <TouchableOpacity
-              onPress={() => setShowHelp(true)}
-              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: '#E8EAE9', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 8, elevation: 3 }}
-            >
-              <Ionicons name="help-circle" size={20} color="#0E0E0C" />
-            </TouchableOpacity>
+            <IconButton onPress={() => setShowHelp(true)} accessibilityLabel="Help">
+              <Ionicons name="help-circle" size={20} color={colors.text.primary} />
+            </IconButton>
             <TouchableOpacity onPress={saveDraft}>
               <Text style={{ ...typography.labelSm, color: colors.text.primary }}>Save</Text>
             </TouchableOpacity>
@@ -579,9 +588,13 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
         </View>
       )}
 
-      {/* Job picker modal */}
+      {/* Job picker modal — SPT-55: the sheet needs to lift above the keyboard
+          when the search input is focused so the results stay visible. */}
       <Modal visible={jobPickerVisible} transparent animationType="slide">
-        <View style={styles.pickerOverlay}>
+        <KeyboardAvoidingView
+          style={styles.pickerOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <View style={styles.pickerSheet}>
             <View style={styles.pickerHeader}>
               <Text style={styles.pickerTitle}>Link to Job</Text>
@@ -645,7 +658,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
               />
             )}
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <HelpWalkthrough

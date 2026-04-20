@@ -20,7 +20,7 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
-import { ScreenContainer, ScreenHeader, SectionHeader, SettingsGroup, SettingsRow } from '../components/ui';
+import { ScreenContainer, ScreenHeader, SectionHeader, SettingsGroup, SettingsRow, IconButton } from '../components/ui';
 import { getSubscriptionStatus, TIER_CONFIG, SubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature } from '../lib/subscription';
 
 export default function SettingsScreen({ navigation }: { navigation: any }) {
@@ -61,14 +61,9 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       {/* Back button + title — Settings is now pushed from the tab root
           via the profile avatar, so it needs a way back. */}
       <View style={styles.titleRow}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-          activeOpacity={0.7}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
-        </TouchableOpacity>
+        <IconButton onPress={() => navigation.goBack()} accessibilityLabel="Go back">
+          <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
+        </IconButton>
         <Text style={styles.pageTitle}>Settings</Text>
         <View style={styles.titleRowSpacer} />
       </View>

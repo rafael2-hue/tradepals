@@ -46,8 +46,10 @@ type AuthContextType = {
   loading: boolean;
   needsProfile: boolean;
   needsOnboarding: boolean;
+  isNewUser: boolean;
   signUp: (email: string, password: string, businessName: string, contactName: string) => Promise<{ error: string | null }>;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  resetPassword: (email: string) => Promise<{ error: string | null }>;
   signInWithApple: () => Promise<{ error: string | null }>;
   signInWithOAuth: (provider: 'google' | 'facebook') => Promise<{ error: string | null }>;
   completeProfile: (businessName: string, contactName: string) => Promise<{ error: string | null }>;
@@ -102,7 +104,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setElectrician(data);
       setNeedsProfile(false);
       fetchTraining(user.id);
-      suppressTutorialsIfReturningUser(user);
     } else {
       // No profile row — check if this is a social auth user (Google/Apple)
       // who previously had an account that was deleted. If they have auth
@@ -138,25 +139,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       setNeedsProfile(true);
     }
-  }
-
-  // SPT-54 — sign-out clears AsyncStorage (incl. help-onboarded flags), so an
-  // existing user signing back in used to see tutorials again. If the user was
-  // created more than 10 minutes ago, they are not new — pre-seed the help
-  // keys so the auto-open `useEffect` in each screen stays silent. The manual
-  // help button remains functional in every screen.
-  async function suppressTutorialsIfReturningUser(user: User) {
-    if (!user.created_at) return;
-    const ageMs = Date.now() - new Date(user.created_at).getTime();
-    if (ageMs < 10 * 60 * 1000) return;
-    try {
-      const AS = require('@react-native-async-storage/async-storage').default;
-      await Promise.all([
-        AS.setItem('new_quote_help_onboarded', 'true'),
-        AS.setItem('eicr_hub_help_onboarded', 'true'),
-        AS.setItem('eicr_review_help_onboarded', 'true'),
-      ]);
-    } catch {}
   }
 
   async function fetchTraining(userId: string) {
@@ -247,6 +229,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string,
   ): Promise<{ error: string | null }> {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) return { error: error.message };
+    return { error: null };
+  }
+
+  // SPT-61 — email/password users couldn't recover a forgotten password.
+  // Sends a Supabase-hosted reset link; the user clicks through to pick a
+  // new password. The `redirectTo` points back into the app so once Supabase
+  // completes the reset, the user lands on the login screen again.
+  async function resetPassword(email: string): Promise<{ error: string | null }> {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: redirectTo,
+    });
     if (error) return { error: error.message };
     return { error: null };
   }
@@ -389,8 +383,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         needsProfile,
         needsOnboarding,
+        // SPT-54 — synchronous signal for "is this user within their first
+        // 10 minutes on the account". Used by tab-root screens to decide
+        // whether to auto-open the help walkthrough, replacing an async
+        // AsyncStorage pre-seed that had a race with the screen's useEffect.
+        isNewUser: (() => {
+          const createdAt = session?.user?.created_at;
+          if (!createdAt) return false;
+          return Date.now() - new Date(createdAt).getTime() < 10 * 60 * 1000;
+        })(),
         signUp,
         signIn,
+        resetPassword,
         signInWithApple,
         signInWithOAuth,
         completeProfile,

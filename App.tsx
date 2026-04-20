@@ -49,6 +49,7 @@ import CustomerJobDetailScreen from './src/screens/customer/CustomerJobDetailScr
 import CustomerEmailLoginScreen from './src/screens/customer/CustomerEmailLoginScreen';
 import LoginScreen from './src/screens/auth/LoginScreen';
 import SignUpScreen from './src/screens/auth/SignUpScreen';
+import ForgotPasswordScreen from './src/screens/auth/ForgotPasswordScreen';
 import CustomerWelcomeScreen from './src/screens/customer/CustomerWelcomeScreen';
 import CustomerQuoteChoiceScreen from './src/screens/customer/CustomerQuoteChoiceScreen';
 import NewQuoteScreen from './src/screens/NewQuoteScreen';
@@ -443,6 +444,7 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
       <RootStack.Screen name="Feedback" component={FeedbackScreen} />
       <RootStack.Screen name="ElectricianAuth" component={ElectricianAuthScreen} />
       <RootStack.Screen name="CustomerEmailLogin" component={CustomerEmailLoginScreen} />
+      <RootStack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
       <RootStack.Screen name="CustomerHome" component={CustomerHomeScreen} />
       <RootStack.Screen name="CustomerJobDetail" component={CustomerJobDetailScreen} />
     </RootStack.Navigator>
