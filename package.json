@@ -1,5 +1,5 @@
 {
-  "name": "tradepals",
+  "name": "sitepilot",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -9,12 +9,9 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@vercel/analytics": "^1.6.1",
     "next": "latest",
-    "playwright": "^1.58.2",
     "react": "latest",
-    "react-dom": "latest",
-    "resend": "^6.9.2"
+    "react-dom": "latest"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "latest",
