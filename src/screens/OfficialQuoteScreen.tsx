@@ -467,7 +467,7 @@ export default function OfficialQuoteScreen({
           <View style={styles.voiceActions}>
             {!voice.isRecording && !voice.isProcessing && (
               <TouchableOpacity style={styles.voiceMicButton} onPress={voice.startRecording} activeOpacity={0.7}>
-                <Ionicons name="sparkles" size={32} color={colors.white} />
+                <Ionicons name="mic" size={32} color={colors.white} />
               </TouchableOpacity>
             )}
             {voice.isRecording && (
@@ -861,14 +861,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingBottom: spacing.xl,
   },
+  // SPT-48 — voice record button: red, no blue glow, standard button shadow.
   voiceMicButton: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: colors.payment,
+    backgroundColor: colors.status.error,
     justifyContent: 'center',
     alignItems: 'center',
-    ...shadows.lg,
+    ...shadows.button,
   },
   voiceDoneButton: {
     flexDirection: 'row',

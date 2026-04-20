@@ -242,7 +242,7 @@ export default function EICRVoiceCaptureScreen({ navigation, route }: { navigati
               disabled={!micReady}
               activeOpacity={0.7}
             >
-              <Ionicons name="sparkles" size={48} color={colors.white} />
+              <Ionicons name="mic" size={48} color={colors.white} />
             </TouchableOpacity>
             <Text style={styles.hint}>Tap to start recording</Text>
             {error && <Text style={styles.errorText}>{error}</Text>}
@@ -420,19 +420,17 @@ const styles = StyleSheet.create({
   },
 
   // ── Idle state ──
+  // SPT-48 — record button: red (recording convention), no glow, mic icon.
+  // Uses the standard shadows.button so it sits consistently with the rest
+  // of the app's buttons (see components/ui/IconButton, Button).
   idleMicButton: {
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: colors.payment,
+    backgroundColor: colors.status.error,
     justifyContent: 'center',
     alignItems: 'center',
-    // Blue glow
-    shadowColor: colors.payment,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 12,
+    ...shadows.button,
   },
   buttonDisabled: {
     opacity: 0.4,
@@ -478,15 +476,10 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#34C759',
+    backgroundColor: colors.status.success,
     justifyContent: 'center',
     alignItems: 'center',
-    // Green glow
-    shadowColor: '#34C759',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.6,
-    shadowRadius: 18,
-    elevation: 12,
+    ...shadows.button,
   },
   doneHint: {
     ...typography.caption,

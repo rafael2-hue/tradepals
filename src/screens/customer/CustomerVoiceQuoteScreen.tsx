@@ -528,7 +528,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
   },
 
-  // ── Idle ──
+  // SPT-48 — red recording button, no glow; uses the standard button shadow
+  // so it sits consistently with the rest of the app.
   micButton: {
     width: 120,
     height: 120,
@@ -536,11 +537,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.status.error,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: colors.status.error,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    elevation: 12,
+    ...shadows.button,
   },
   buttonDisabled: {
     opacity: 0.4,
@@ -589,11 +586,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.status.success,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: colors.status.success,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 18,
-    elevation: 12,
+    ...shadows.button,
   },
   doneHint: {
     ...typography.caption,
