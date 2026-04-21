@@ -66,6 +66,7 @@ import TrainAIScreen from './src/screens/TrainAIScreen';
 import EditDetailsScreen from './src/screens/EditDetailsScreen';
 import VerificationScreen from './src/screens/VerificationScreen';
 import BankDetailsScreen from './src/screens/BankDetailsScreen';
+import EarningsScreen from './src/screens/EarningsScreen';
 import OnboardingFlow from './src/screens/onboarding/OnboardingFlow';
 import FeedbackScreen from './src/screens/FeedbackScreen';
 import CompleteProfileScreen from './src/screens/auth/CompleteProfileScreen';
@@ -221,6 +222,7 @@ function SettingsStackNavigator() {
       <SettingsStack.Screen name="EditDetails" component={EditDetailsScreen} />
       <SettingsStack.Screen name="Verification" component={VerificationScreen} />
       <SettingsStack.Screen name="BankDetails" component={BankDetailsScreen} />
+      <SettingsStack.Screen name="Earnings" component={EarningsScreen} />
       <SettingsStack.Screen name="ReferralEarnings" component={ReferralEarningsScreen} />
     </SettingsStack.Navigator>
   );
