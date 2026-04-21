@@ -23,6 +23,8 @@ import { saveOfficialQuote, sendJobInvoice } from '../lib/storage';
 import { generateSupplierLinks } from '../lib/suppliers';
 import { sendInvoiceViaEmail, sendInvoiceViaSMS, previewInvoicePdf } from '../lib/invoice-pdf';
 import { sendInvoice } from '../lib/stripe';
+import * as WebBrowser from 'expo-web-browser';
+import * as Clipboard from 'expo-clipboard';
 import { usePostHog } from 'posthog-react-native';
 import { trackOfficialQuoteCreated, trackInvoiceSent, trackStripeCheckoutFailed } from '../lib/analytics';
 import { useAuth } from '../contexts/AuthContext';
@@ -352,6 +354,44 @@ export default function OfficialQuoteScreen({
       navigation.goBack();
     };
 
+    const openPaymentPage = async () => {
+      try {
+        const result = await sendInvoice(
+          job.id,
+          user.id,
+          grandTotal,
+          customerName,
+          job.customerEmail,
+          job.customerPhone,
+          jobSummary,
+        );
+        await sendJobInvoice(job.id, grandTotal);
+        await Clipboard.setStringAsync(result.paymentUrl);
+        trackInvoiceSent(posthog, {
+          amount: grandTotal,
+          with_payment_link: true,
+          method: 'link',
+          stripe_attempts: result.attempts,
+        });
+        Alert.alert(
+          'Payment link copied',
+          `The payment page is opening now. The link has also been copied to your clipboard — paste it to ${customerName} in a text, WhatsApp, or email so they can pay.`,
+          [
+            {
+              text: 'Open',
+              onPress: async () => {
+                await WebBrowser.openBrowserAsync(result.paymentUrl);
+                navigation.goBack();
+              },
+            },
+          ],
+        );
+      } catch (err: any) {
+        console.error('[InvoiceBuilder] openPaymentPage failed:', err?.message || err);
+        Alert.alert('Couldn\u2019t open payment page', err?.message ?? 'Please try again.');
+      }
+    };
+
     const buttons: any[] = [];
     if (job.customerEmail) {
       buttons.push({ text: 'Send via Email', onPress: () => dispatchInvoice('email') });
@@ -359,6 +399,7 @@ export default function OfficialQuoteScreen({
     if (job.customerPhone) {
       buttons.push({ text: 'Send via SMS', onPress: () => dispatchInvoice('sms') });
     }
+    buttons.push({ text: 'Open payment page', onPress: () => openPaymentPage() });
     buttons.push({ text: 'Later', style: 'cancel' as const, onPress: () => navigation.goBack() });
 
     Alert.alert(

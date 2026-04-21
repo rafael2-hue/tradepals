@@ -25,6 +25,8 @@ import { Quote } from '../types/quote';
 import { useAuth } from '../contexts/AuthContext';
 import { updateJobPaymentStatus, deleteJob, updateJobNotes } from '../lib/storage';
 import { sendInvoice } from '../lib/stripe';
+import * as WebBrowser from 'expo-web-browser';
+import * as Clipboard from 'expo-clipboard';
 import { sendPushNotification } from '../lib/notifications';
 import { generateInvoicePdf, sendInvoiceViaEmail, sendInvoiceViaSMS } from '../lib/invoice-pdf';
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature, SubscriptionTier } from '../lib/subscription';
@@ -208,6 +210,53 @@ export default function JobDetailScreen({
     navigation.navigate('OfficialQuote', { job });
   };
 
+  const handleOpenPaymentPage = async () => {
+    if (!user?.id || !job.officialQuote) return;
+    const q = job.officialQuote;
+    const amount = job.invoiceAmount ?? q.total_estimate_high ?? q.total_estimate_low ?? 0;
+    console.log('[JobDetail] openPaymentPage amount:', amount, 'jobId:', job.id, 'user:', user.id);
+    if (!amount || amount < 0.3 || amount > 999999) {
+      Alert.alert('Invalid amount', `Invoice amount is £${amount}. Stripe requires at least £0.30 and at most £999,999.99.`);
+      return;
+    }
+    try {
+      const result = await sendInvoice(
+        job.id,
+        user.id,
+        amount,
+        q.customer_name,
+        job.customerEmail,
+        job.customerPhone,
+        q.job_summary,
+      );
+      setJob((prev) =>
+        prev
+          ? {
+              ...prev,
+              paymentStatus: 'invoiced',
+              invoiceAmount: amount,
+              invoiceStatus: prev.invoiceStatus === 'none' ? 'sent' : prev.invoiceStatus,
+              invoiceSentAt: prev.invoiceSentAt ?? Date.now(),
+            }
+          : prev,
+      );
+      await Clipboard.setStringAsync(result.paymentUrl);
+      Alert.alert(
+        'Payment link copied',
+        `The payment page is opening now. The link has also been copied to your clipboard \u2014 paste it to ${q.customer_name} so they can pay.`,
+        [
+          {
+            text: 'Open',
+            onPress: () => WebBrowser.openBrowserAsync(result.paymentUrl),
+          },
+        ],
+      );
+    } catch (err: any) {
+      console.error('[JobDetail] openPaymentPage failed:', err?.message || err);
+      Alert.alert('Couldn\u2019t open payment page', err?.message ?? 'Please try again.');
+    }
+  };
+
   /**
    * Send a previously-drafted invoice. Used when the electrician picked
    * "Later" in the invoice builder's Save & Send alert — the officialQuote
@@ -296,6 +345,7 @@ export default function JobDetailScreen({
     if (job.customerPhone) {
       buttons.push({ text: 'Send via SMS', onPress: () => dispatchInvoice('sms') });
     }
+    buttons.push({ text: 'Open payment page', onPress: () => handleOpenPaymentPage() });
     buttons.push({ text: 'Cancel', style: 'cancel' as const });
 
     Alert.alert(
@@ -453,7 +503,7 @@ export default function JobDetailScreen({
   // invoice is saved + sent via OfficialQuoteScreen the job moves to
   // 'invoiced' and the floating action button is hidden.
   const showCreateInvoiceButton = !hasOfficialQuote && !['paid', 'released', 'refunded'].includes(job.paymentStatus);
-  const showSendInvoiceButton = hasOfficialQuote && job.invoiceStatus === 'none' && !['paid', 'released', 'captured', 'refunded'].includes(job.paymentStatus);
+  const showSendInvoiceButton = hasOfficialQuote && !['paid', 'released', 'captured', 'refunded'].includes(job.paymentStatus) && job.invoiceStatus !== 'paid';
 
   const renderQuoteSection = (quote: Quote, label: string, isOfficial: boolean, sectionKey: string) => {
     const expanded = openSection === sectionKey;
@@ -1063,7 +1113,7 @@ export default function JobDetailScreen({
             keyboardUp && { bottom: keyboardHeight, paddingBottom: spacing.sm },
           ]}
         >
-          <Button title="Send Invoice" size="lg" variant="payment" fullWidth onPress={handleSendInvoice} />
+          <Button title={job.invoiceStatus === 'none' ? 'Send Invoice' : 'Resend Invoice'} size="lg" variant="payment" fullWidth onPress={handleSendInvoice} />
         </View>
       )}
     </ScreenContainer>
