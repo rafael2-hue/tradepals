@@ -1,0 +1,11 @@
+project_id = "rlvypiebdocvcqitdcmf"
+
+# Public endpoints that Stripe / cron invoke directly — they can't send a
+# Supabase user JWT, so JWT verification must be off. Signature / shared-secret
+# checks are enforced inside each function's handler instead.
+
+[functions.stripe-webhook]
+verify_jwt = false
+
+[functions.issue-payouts]
+verify_jwt = false
