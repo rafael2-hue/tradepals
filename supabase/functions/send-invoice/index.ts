@@ -79,7 +79,9 @@ Deno.serve(async (req) => {
 
     const paymentUrl = session.url;
 
-    // Update the job record
+    // Update the job record. SPT-79: also record the Stripe intent + session
+    // ids so the webhook can look the job up by either, and stash the raw
+    // invoice total in pence so the settlement maths never drifts.
     const { error: dbError } = await supabase
       .from('jobs')
       .update({
@@ -89,6 +91,9 @@ Deno.serve(async (req) => {
         invoice_status: 'sent',
         payment_intent_id: session.payment_intent as string || session.id,
         payment_url: paymentUrl,
+        stripe_payment_intent_id: session.payment_intent as string ?? null,
+        stripe_checkout_session_id: session.id,
+        invoice_total_pence: amountPence,
       })
       .eq('id', job_id);
 
