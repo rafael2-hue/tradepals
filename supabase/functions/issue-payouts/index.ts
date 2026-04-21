@@ -94,7 +94,7 @@ serve(async (req) => {
   // ── 1. Electrician payouts ────────────────────────────────────────────
   const { data: dueJobs } = await admin
     .from('jobs')
-    .select('id, electrician_id, electrician_payout_pence, electricians:electricians!inner(stripe_account_id, stripe_payouts_enabled)')
+    .select('id, electrician_id, electrician_payout_pence, electricians:electricians!jobs_electrician_id_fkey!inner(stripe_account_id, stripe_payouts_enabled)')
     .lte('payout_eligible_at', nowIso)
     .is('payout_at', null)
     .not('electrician_payout_pence', 'is', null)
