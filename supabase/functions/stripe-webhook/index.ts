@@ -70,16 +70,31 @@ async function handlePaymentCompleted(
     : 0;
   const electricianPayoutPounds = amountPounds - commissionPounds - referrerPayoutPounds;
 
+  // SPT-79: settlement breakdown stored in pence to avoid float drift.
+  // payout_eligible_at = paid_at + 3 days is our platform dispute window.
+  const nowIso = new Date().toISOString();
+  const referrerPayoutPence = referral
+    ? Math.round(amountPence * Number(referral.referrer_commission_rate))
+    : 0;
+  const electricianPayoutPence = amountPence - commissionPence - referrerPayoutPence;
+  const payoutEligibleAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+
   // Update the job record
   const { error: dbError } = await supabase
     .from('jobs')
     .update({
       payment_status: 'paid',
       invoice_status: 'paid',
-      invoice_paid_at: new Date().toISOString(),
-      completed_at: new Date().toISOString(),
+      invoice_paid_at: nowIso,
+      completed_at: nowIso,
       commission_amount: commissionPounds,
       commission_rate: rate,
+      // SPT-79 settlement fields
+      paid_at: nowIso,
+      platform_fee_pence: commissionPence,
+      referrer_fee_pence: referrerPayoutPence,
+      electrician_payout_pence: electricianPayoutPence,
+      payout_eligible_at: payoutEligibleAt,
     })
     .eq('id', jobId);
 
@@ -97,7 +112,10 @@ async function handlePaymentCompleted(
       .update({
         status: 'paid',
         payout_amount: referrerPayoutPounds,
-        completed_at: new Date().toISOString(),
+        completed_at: nowIso,
+        // SPT-79 settlement fields
+        payout_amount_pence: referrerPayoutPence,
+        payout_eligible_at: payoutEligibleAt,
       })
       .eq('id', referral.id);
     if (refErr) console.error('[stripe-webhook] referral update error:', refErr.message);
@@ -238,6 +256,57 @@ Deno.serve(async (req) => {
       }
 
       await handlePaymentCompleted(jobId, electricianId, amountPence);
+    }
+
+    // SPT-79: Stripe flipped an electrician's Connect account status — sync flags
+    if (event.type === 'account.updated') {
+      const account = event.data.object as Stripe.Account;
+      const accountId = account.id;
+      const chargesEnabled = !!account.charges_enabled;
+      const payoutsEnabled = !!account.payouts_enabled;
+      const requirementsDue: string[] = [
+        ...((account.requirements?.currently_due as string[]) ?? []),
+        ...((account.requirements?.past_due as string[]) ?? []),
+      ];
+      const { error: accErr } = await supabase
+        .from('electricians')
+        .update({
+          stripe_charges_enabled: chargesEnabled,
+          stripe_payouts_enabled: payoutsEnabled,
+          stripe_requirements_due: requirementsDue,
+        })
+        .eq('stripe_account_id', accountId);
+      if (accErr) console.error('[stripe-webhook] account.updated sync error:', accErr.message);
+      return new Response(JSON.stringify({ received: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    // SPT-79: reverse settlement on refund
+    if (event.type === 'charge.refunded') {
+      const charge = event.data.object as Stripe.Charge;
+      const metadata = charge.metadata || {};
+      const jobId = metadata.job_id;
+      if (jobId) {
+        await supabase
+          .from('jobs')
+          .update({
+            invoice_status: 'refunded',
+            payment_status: 'refunded',
+            refunded_at: new Date().toISOString(),
+          })
+          .eq('id', jobId);
+        // Mirror on the referral ledger if this job had one.
+        await supabase
+          .from('referrals')
+          .update({ status: 'cancelled' })
+          .eq('job_id', jobId);
+      }
+      return new Response(JSON.stringify({ received: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
     }
 
     // Handle PaymentIntent succeeded (customer paid in-app via Payment Sheet)
