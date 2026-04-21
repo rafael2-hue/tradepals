@@ -87,8 +87,22 @@ export async function sendReferral(params: {
     },
   });
   if (error) {
-    console.error('[referrals] sendReferral failed:', error.message);
-    return { ok: false, error: error.message };
+    let serverMsg = error.message;
+    try {
+      const resp = (error as any)?.context?.response;
+      if (resp && typeof resp.text === 'function') {
+        const raw = await resp.text();
+        console.error('[referrals] sendReferral server body:', raw);
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed?.error) serverMsg = parsed.error;
+        } catch { serverMsg = raw || serverMsg; }
+      }
+    } catch (e) {
+      console.error('[referrals] failed to read error body:', (e as Error).message);
+    }
+    console.error('[referrals] sendReferral failed:', serverMsg);
+    return { ok: false, error: serverMsg };
   }
   return data as SendReferralResult;
 }

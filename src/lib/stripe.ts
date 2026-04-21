@@ -51,7 +51,18 @@ export async function sendInvoice(
       });
 
       if (error) {
-        const detail = typeof data === 'object' && data && 'error' in data ? (data as any).error : error.message;
+        let detail = typeof data === 'object' && data && 'error' in data ? (data as any).error : error.message;
+        try {
+          const resp = (error as any)?.context?.response;
+          if (resp && typeof resp.text === 'function') {
+            const raw = await resp.text();
+            console.warn(`[sendInvoice] server body:`, raw);
+            try {
+              const parsed = JSON.parse(raw);
+              if (parsed?.error) detail = parsed.error;
+            } catch { detail = raw || detail; }
+          }
+        } catch {}
         lastError = new Error(detail || 'Failed to create invoice');
         console.warn(`[sendInvoice] Attempt ${attempt}/${maxAttempts} failed:`, detail);
         continue;

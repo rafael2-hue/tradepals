@@ -134,23 +134,38 @@ async function sendAssignmentEmail(params: {
 }
 
 serve(async (req) => {
+  console.log('[send-referral] >>> request received', req.method, req.url);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ ok: false, error: 'method not allowed' }, 405);
 
   try {
     // Auth — caller's JWT tells us who the referrer is.
     const authHeader = req.headers.get('Authorization') ?? '';
-    if (!authHeader) return json({ ok: false, error: 'unauthorized' }, 401);
+    console.log('[send-referral] authHeader present?', !!authHeader, 'length:', authHeader.length);
+    if (!authHeader) {
+      console.error('[send-referral] 401: no Authorization header');
+      return json({ ok: false, error: 'no authorization header' }, 401);
+    }
 
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    console.log('[send-referral] env check — url?', !!supabaseUrl, 'anon?', !!anonKey, 'service?', !!serviceKey);
+    if (!supabaseUrl || !anonKey || !serviceKey) {
+      console.error('[send-referral] 500: missing env vars');
+      return json({ ok: false, error: 'server misconfigured: missing env vars' }, 500);
+    }
 
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
     });
-    const { data: userData, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !userData?.user) return json({ ok: false, error: 'unauthorized' }, 401);
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    const { data: userData, error: userErr } = await userClient.auth.getUser(token);
+    console.log('[send-referral] getUser result — userId?', userData?.user?.id, 'err?', userErr?.message);
+    if (userErr || !userData?.user) {
+      console.error('[send-referral] 401: getUser failed:', userErr?.message);
+      return json({ ok: false, error: `getUser failed: ${userErr?.message ?? 'no user'}` }, 401);
+    }
 
     const referrerId = userData.user.id;
 
