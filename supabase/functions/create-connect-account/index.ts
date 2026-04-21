@@ -91,6 +91,15 @@ function cleanDigits(s: string): string {
   return (s ?? '').replace(/\D/g, '');
 }
 
+// Stripe requires E.164 (+44…). Accept the common UK local form "07xxx…" and normalise.
+function toE164UK(raw: string): string {
+  const trimmed = (raw ?? '').trim().replace(/\s|-/g, '');
+  if (trimmed.startsWith('+')) return trimmed;
+  if (trimmed.startsWith('00')) return '+' + trimmed.slice(2);
+  if (trimmed.startsWith('0')) return '+44' + trimmed.slice(1);
+  return '+44' + trimmed;
+}
+
 serve(async (req) => {
   console.log('[create-connect-account] >>>', req.method);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -149,9 +158,17 @@ serve(async (req) => {
     // Check if this electrician already has a Connect account.
     const { data: existing } = await admin
       .from('electricians')
-      .select('stripe_account_id')
+      .select('stripe_account_id, slug')
       .eq('id', electricianId)
       .single();
+
+    // Pre-populate business_profile so Stripe doesn't list these as "still needed"
+    // on the account after onboarding. MCC 1731 = electrical contractors.
+    const businessProfile = {
+      mcc: '1731',
+      url: existing?.slug ? `https://tradepals.co/${existing.slug}` : 'https://tradepals.co',
+      product_description: 'Domestic and commercial electrical installation and certification services.',
+    };
 
     const ip = req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for') ?? 'unknown';
     const nowEpoch = Math.floor(Date.now() / 1000);
@@ -177,10 +194,21 @@ serve(async (req) => {
         settings: {
           payouts: { schedule: { interval: 'manual' } },
         },
+        business_profile: businessProfile,
         metadata: { electrician_id: electricianId },
       });
       accountId = account.id as string;
+
+      // Persist the account id immediately so a later failure in this request doesn't
+      // leave a dangling Stripe account on retry (we check `existing.stripe_account_id` above).
+      await admin
+        .from('electricians')
+        .update({ stripe_account_id: accountId })
+        .eq('id', electricianId);
     }
+
+    // On re-submissions the account already exists — ensure business_profile is present.
+    await stripe(`accounts/${accountId}`, { business_profile: businessProfile });
 
     // Update the individual record (works on first create and re-runs).
     await stripe(`accounts/${accountId}`, {
@@ -188,7 +216,7 @@ serve(async (req) => {
         first_name,
         last_name,
         email,
-        phone,
+        phone: toE164UK(phone),
         dob: { day: dob.day, month: dob.month, year: dob.year },
         address: {
           line1: address.line1,
