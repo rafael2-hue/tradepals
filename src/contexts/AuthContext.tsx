@@ -22,6 +22,10 @@ type Electrician = {
   logo_url: string | null;
   service_area: string | null;
   verification_status: string | null;
+  stripe_account_id: string | null;
+  stripe_charges_enabled: boolean;
+  stripe_payouts_enabled: boolean;
+  bank_last4: string | null;
 };
 
 type AiTraining = {

@@ -241,6 +241,17 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           onPress={() => navigation.navigate('Verification')}
         />
         <SettingsRow
+          label="Bank details"
+          value={
+            electrician?.stripe_charges_enabled && electrician?.stripe_payouts_enabled
+              ? `\u2022\u2022${electrician.bank_last4 ?? ''}`
+              : electrician?.stripe_account_id
+                ? 'Pending verification'
+                : 'Not set up'
+          }
+          onPress={() => navigation.navigate('BankDetails')}
+        />
+        <SettingsRow
           label="Referral Earnings"
           icon={<Ionicons name="paper-plane" size={18} color={colors.payment} />}
           onPress={() => navigation.navigate('ReferralEarnings')}
