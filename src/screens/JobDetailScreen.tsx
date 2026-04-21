@@ -205,13 +205,29 @@ export default function JobDetailScreen({
       minute: '2-digit',
     });
 
+  const connectReady = !!electrician?.stripe_charges_enabled && !!electrician?.stripe_payouts_enabled;
+  const requireConnect = (): boolean => {
+    if (connectReady) return true;
+    Alert.alert(
+      'Finish payment setup',
+      'Add your bank details so customers can pay you through TradePals. This only takes a minute.',
+      [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Set up', onPress: () => navigation.navigate('BankDetails' as never) },
+      ],
+    );
+    return false;
+  };
+
   const handleCreateInvoice = () => {
     if (!requireFeature('official_quotes')) return;
+    if (!requireConnect()) return;
     navigation.navigate('OfficialQuote', { job });
   };
 
   const handleOpenPaymentPage = async () => {
     if (!user?.id || !job.officialQuote) return;
+    if (!requireConnect()) return;
     const q = job.officialQuote;
     const amount = job.invoiceAmount ?? q.total_estimate_high ?? q.total_estimate_low ?? 0;
     console.log('[JobDetail] openPaymentPage amount:', amount, 'jobId:', job.id, 'user:', user.id);
@@ -269,6 +285,7 @@ export default function JobDetailScreen({
    */
   const handleSendInvoice = async () => {
     if (!requireFeature('invoicing')) return;
+    if (!requireConnect()) return;
     if (!user?.id || !job.officialQuote) return;
 
     const q = job.officialQuote;

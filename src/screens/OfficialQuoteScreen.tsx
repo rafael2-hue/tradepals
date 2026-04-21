@@ -226,6 +226,18 @@ export default function OfficialQuoteScreen({
   const handleSave = async () => {
     if (!job || !user?.id) return;
 
+    if (!electrician?.stripe_charges_enabled || !electrician?.stripe_payouts_enabled) {
+      Alert.alert(
+        'Finish payment setup',
+        'Add your bank details so customers can pay you through TradePals. This only takes a minute.',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Set up', onPress: () => (navigation as any).navigate('BankDetails') },
+        ],
+      );
+      return;
+    }
+
     if (lineItems.length === 0) {
       Alert.alert('No Line Items', 'Add at least one task/line item to the invoice.');
       return;
