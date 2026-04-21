@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "QuotePilot",
+    "name": "TradePals",
     "slug": "sitepilot-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,23 +10,24 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F96900"
+      "backgroundColor": "#0D0D0D"
     },
     "scheme": "quotepilot",
     "ios": {
-      "icon": "./assets/icon.png",
+      "icon": "./assets/AppIcon.icon",
       "supportsTablet": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "QuotePilot needs camera access so the AI can see your electrical work and provide an accurate quote.",
-        "NSMicrophoneUsageDescription": "QuotePilot needs microphone access so you can speak with the AI quoting assistant.",
-        "NSLocationWhenInUseUsageDescription": "QuotePilot may use your location to provide accurate service area pricing for your quote.",
-        "NSSpeechRecognitionUsageDescription": "QuotePilot uses speech recognition to fill EICR form fields by voice.",
+        "NSCameraUsageDescription": "TradePals needs camera access so the AI can see your electrical work and provide an accurate quote.",
+        "NSMicrophoneUsageDescription": "TradePals needs microphone access so you can speak with the AI quoting assistant.",
+        "NSLocationWhenInUseUsageDescription": "TradePals may use your location to provide accurate service area pricing for your quote.",
+        "NSSpeechRecognitionUsageDescription": "TradePals uses speech recognition to fill EICR form fields by voice.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "buildNumber": "29",
       "bundleIdentifier": "com.quotepilot.app",
       "usesAppleSignIn": true,
       "associatedDomains": [
+        "applinks:tradepals.co",
         "applinks:quotepilot.com"
       ],
       "entitlements": {
@@ -55,6 +56,11 @@
           "data": [
             {
               "scheme": "https",
+              "host": "tradepals.co",
+              "pathPrefix": "/"
+            },
+            {
+              "scheme": "https",
               "host": "quotepilot.com",
               "pathPrefix": "/"
             }
@@ -80,9 +86,9 @@
       [
         "react-native-vision-camera",
         {
-          "cameraPermissionText": "QuotePilot needs camera access so the AI can see your electrical work and provide an accurate quote.",
+          "cameraPermissionText": "TradePals needs camera access so the AI can see your electrical work and provide an accurate quote.",
           "enableMicrophonePermission": true,
-          "microphonePermissionText": "QuotePilot needs microphone access so you can speak with the AI quoting assistant."
+          "microphonePermissionText": "TradePals needs microphone access so you can speak with the AI quoting assistant."
         }
       ],
       [
@@ -96,8 +102,7 @@
       "expo-web-browser",
       "expo-speech-recognition",
       "expo-mail-composer",
-      "expo-localization",
-      "./plugins/withAppIcon"
+      "expo-localization"
     ],
     "extra": {
       "eas": {

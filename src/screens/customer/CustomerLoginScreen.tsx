@@ -28,7 +28,7 @@ export default function CustomerLoginScreen({ navigation }: { navigation: any })
   const handleGetQuote = async () => {
     const code = referralCode.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
     if (!code) {
-      Alert.alert('Enter a code', 'Ask your electrician for their QuotePilot referral code.');
+      Alert.alert('Enter a code', 'Ask your electrician for their TradePals referral code.');
       return;
     }
     setLookingUp(true);

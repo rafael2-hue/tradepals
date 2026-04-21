@@ -23,8 +23,8 @@ import { AppTextInput, IconButton } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 
 const ROLE_KEY = 'quotepilot_user_role';
-const PRIVACY_URL = 'https://quotepilot.com/privacy';
-const TERMS_URL = 'https://quotepilot.com/terms';
+const PRIVACY_URL = 'https://TradePals.co/privacy';
+const TERMS_URL = 'https://TradePals.co/terms';
 
 export default function CustomerEmailLoginScreen({ route, navigation }: { route: any; navigation: any }) {
   const role = route.params?.role || 'customer';
@@ -157,7 +157,7 @@ export default function CustomerEmailLoginScreen({ route, navigation }: { route:
 
             {/* SPT-62 — privacy policy + terms text sits below the forgot link */}
             <Text style={styles.legalText}>
-              By continuing, you agree to QuotePilot's{' '}
+              By continuing, you agree to TradePals's{' '}
               <Text style={styles.legalLink} onPress={() => Linking.openURL(TERMS_URL)}>
                 Terms of Use
               </Text>

@@ -22,9 +22,11 @@ import { shadows } from '../constants/shadows';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
+import { useKeyboard } from '../hooks/useKeyboardVisible';
 
 export default function EditDetailsScreen({ navigation }: { navigation: any }) {
   const { electrician, user, refreshProfile } = useAuth();
+  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
 
   const [businessName, setBusinessName] = useState(electrician?.business_name ?? '');
   const [contactName, setContactName] = useState(electrician?.contact_name ?? '');
@@ -129,11 +131,11 @@ export default function EditDetailsScreen({ navigation }: { navigation: any }) {
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
       <ScreenHeader title="Your Details" onBack={() => navigation.goBack()} />
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={90}
-      >
+      {/* SPT-56 — removed KeyboardAvoidingView. Stacking its padding on top
+          of the footer's dynamic `keyboardHeight` padding was double-lifting
+          the Save Changes button well above the keyboard. The footer's
+          explicit paddingBottom handles the lift on its own. */}
+      <View style={{ flex: 1 }}>
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
@@ -215,7 +217,12 @@ export default function EditDetailsScreen({ navigation }: { navigation: any }) {
           </View>
         </ScrollView>
 
-        <View style={styles.footer}>
+        <View
+          style={[
+            styles.footer,
+            keyboardUp && { paddingBottom: keyboardHeight + spacing.sm },
+          ]}
+        >
           <Button
             title={saving ? 'Saving...' : 'Save Changes'}
             variant="payment"
@@ -225,7 +232,7 @@ export default function EditDetailsScreen({ navigation }: { navigation: any }) {
             loading={saving}
           />
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </ScreenContainer>
   );
 }
@@ -312,5 +319,9 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: 34,
     backgroundColor: colors.bg.screen,
+  },
+  // SPT-56 — collapse the home-indicator pad when the keyboard is up.
+  footerKeyboard: {
+    paddingBottom: spacing.sm,
   },
 });

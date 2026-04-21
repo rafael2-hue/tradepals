@@ -90,8 +90,8 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
             if (!requireFeature('customer_link')) return;
             if (electrician?.slug) {
               Share.share({
-                message: `Get a free instant quote for your electrical work: https://quotepilot.com/${electrician.slug}`,
-                url: `https://quotepilot.com/${electrician.slug}`,
+                message: `Get a free instant quote for your electrical work: https://TradePals.co/${electrician.slug}`,
+                url: `https://TradePals.co/${electrician.slug}`,
               });
             }
           }}
@@ -210,8 +210,8 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                   onPress: () => {
                     if (!requireFeature('customer_link')) return;
                     Share.share({
-                      message: `Get a free instant quote for your electrical work: https://quotepilot.com/${electrician.slug}`,
-                      url: `https://quotepilot.com/${electrician.slug}`,
+                      message: `Get a free instant quote for your electrical work: https://TradePals.co/${electrician.slug}`,
+                      url: `https://TradePals.co/${electrician.slug}`,
                     });
                   },
                 },
@@ -338,8 +338,8 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
       />
       <SettingsGroup>
-        <SettingsRow label="Terms of Service" onPress={() => Linking.openURL('https://quotepilot.com/terms')} />
-        <SettingsRow label="Privacy Policy" onPress={() => Linking.openURL('https://quotepilot.com/privacy')} />
+        <SettingsRow label="Terms of Service" onPress={() => Linking.openURL('https://TradePals.co/terms')} />
+        <SettingsRow label="Privacy Policy" onPress={() => Linking.openURL('https://TradePals.co/privacy')} />
         <SettingsRow label="Version" value="1.0.0" separator={false} />
       </SettingsGroup>
 

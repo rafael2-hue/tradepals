@@ -99,7 +99,7 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
 
             <View style={styles.brandRow}>
               <Image source={require('../../../assets/icon.png')} style={styles.brandIcon} />
-              <Text style={styles.brandName}>QuotePilot</Text>
+              <Text style={styles.brandName}>TradePals</Text>
             </View>
             <Text style={styles.formHeadline}>Create your account</Text>
 
@@ -193,7 +193,7 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
       <View style={styles.darkSection}>
         <View style={styles.brandRow}>
           <Image source={require('../../../assets/icon.png')} style={styles.brandIcon} />
-          <Text style={styles.brandName}>QuotePilot</Text>
+          <Text style={styles.brandName}>TradePals</Text>
         </View>
         <Text style={styles.tagline}>Instant AI quotes for electrical work</Text>
 
@@ -238,7 +238,7 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
         </TouchableOpacity>
 
         <Text style={styles.termsText}>
-          By continuing, you agree to QuotePilot's{' '}
+          By continuing, you agree to TradePals's{' '}
           <Text style={styles.termsLink}>Terms of Use</Text> and{' '}
           <Text style={styles.termsLink}>Privacy Policy</Text>
         </Text>

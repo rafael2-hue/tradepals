@@ -67,7 +67,7 @@ export async function getReferralForJob(jobId: string): Promise<Referral | null>
  * - push-notify + email the target
  *
  * Returns a summary so the UI can show "Sent to Dave Sparks" vs
- * "Invite sent — they'll claim the lead when they join QuotePilot".
+ * "Invite sent — they'll claim the lead when they join TradePals".
  */
 export type SendReferralResult =
   | { ok: true; kind: 'assigned'; referee_name: string; referral_id: string }

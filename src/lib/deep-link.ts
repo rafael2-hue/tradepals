@@ -2,7 +2,7 @@
  * Extract an electrician slug from a deep link URL.
  *
  * Supported URL formats:
- * - https://quotepilot.com/dave-sparks
+ * - https://TradePals.co/dave-sparks
  * - quotepilot://dave-sparks
  * - quotepilot://electrician/dave-sparks
  *
@@ -19,7 +19,7 @@ export function extractSlugFromUrl(url: string): string | null {
       return null;
     }
 
-    // Handle https URLs: https://quotepilot.com/dave-sparks
+    // Handle https URLs: https://TradePals.co/dave-sparks
     const parsed = new URL(url);
     const pathSegments = parsed.pathname.split('/').filter(Boolean);
 
@@ -39,7 +39,7 @@ export function extractSlugFromUrl(url: string): string | null {
  * SPT-41 — extract an invite token from a referral magic-link.
  *
  * Supported URL formats:
- * - https://quotepilot.com/invite/<token>
+ * - https://TradePals.co/invite/<token>
  * - quotepilot://invite/<token>
  *
  * Returns the token (hex string) or null if the URL doesn't match.

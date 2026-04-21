@@ -24,7 +24,7 @@ export type Referral = {
 };
 
 /**
- * Written to `pending_invites` when the referee email has no QuotePilot
+ * Written to `pending_invites` when the referee email has no TradePals
  * account yet. On signup the invite is claimed: the waiting lead attaches
  * to the new electrician, a Referral row is created, and the invite is
  * marked `claimed_at`.

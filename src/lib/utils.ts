@@ -19,6 +19,16 @@ export function formatGBP(amount: number): string {
   })}`;
 }
 
+/**
+ * SPT-60 — compact inline "Min £X — Max £Y" label for AI estimate ranges
+ * in list rows and reference lines (where the full EstimateRangeBar with
+ * overlines + caption would be too heavy). Keeps the min/max framing so
+ * the reader understands it's a range, not a single price.
+ */
+export function formatGBPRange(low: number, high: number): string {
+  return `Min ${formatGBP(low)} \u2014 Max ${formatGBP(high)}`;
+}
+
 export function base64ToArrayBuffer(base64: string): ArrayBuffer {
   const binaryString = atob(base64);
   const bytes = new Uint8Array(binaryString.length);

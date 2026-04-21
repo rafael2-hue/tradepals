@@ -29,6 +29,7 @@ import { loadJobs } from '../../lib/storage';
 import { Job } from '../../types/job';
 import { useAuth } from '../../contexts/AuthContext';
 import { ScreenContainer, ScreenHeader, Button, HelpWalkthrough, IconButton } from '../../components/ui';
+import { useKeyboard } from '../../hooks/useKeyboardVisible';
 import type { HelpSlide } from '../../components/ui';
 import { DYNAMIC_SECTIONS, CAMERA_INSTRUCTIONS, CAMERA_ELIGIBLE_SECTIONS } from '../../constants/eicr-fields';
 import { extractFieldsFromPhoto } from '../../lib/eicr-camera-extract';
@@ -209,6 +210,7 @@ const EICR_HELP_SLIDES: HelpSlide[] = [
 
 export default function EICRSectionHubScreen({ navigation, route }: { navigation: any; route: any }) {
   const { user, isNewUser } = useAuth();
+  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
   const existingCert = route.params?.certificate as EICRCertificate | undefined;
   const routeCertType = route.params?.certificateType as CertificateType | undefined;
   const [cert, setCert] = useState<EICRCertificate>(() => {
@@ -543,7 +545,12 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
       </ScrollView>
 
       {/* Floating action card (above tab pill) */}
-      <View style={styles.floatingCard}>
+      <View
+        style={[
+          styles.floatingCard,
+          keyboardUp && { bottom: keyboardHeight, paddingBottom: spacing.sm },
+        ]}
+      >
         <Button
           title="Review Full Form"
           variant="payment"
@@ -829,7 +836,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 34,
-    backgroundColor: 'transparent',
+    backgroundColor: colors.bg.screen,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.light,
+  },
+  floatingCardKeyboard: {
+    paddingBottom: spacing.sm,
   },
 
   // Camera instruction modal

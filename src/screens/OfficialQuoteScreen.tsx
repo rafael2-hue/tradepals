@@ -28,12 +28,13 @@ import { trackOfficialQuoteCreated, trackInvoiceSent, trackStripeCheckoutFailed 
 import { useAuth } from '../contexts/AuthContext';
 import { incrementQuoteCount, getSubscriptionStatus, SubscriptionStatus } from '../lib/subscription';
 import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
-import { formatGBP } from '../lib/utils';
+import { formatGBP, formatGBPRange } from '../lib/utils';
 import NumericTextInput from '../components/ui/NumericTextInput';
 import LiveWaveform from '../components/ui/LiveWaveform';
 import PartCard from '../components/ui/PartCard';
 import PaywallScreen from './PaywallScreen';
 import { useVoiceCapture } from '../hooks/useVoiceCapture';
+import { useKeyboard } from '../hooks/useKeyboardVisible';
 import { parseVoiceToQuote } from '../lib/voice-quote-parser';
 
 type EditableLineItem = LineItem & { id: string };
@@ -102,6 +103,7 @@ export default function OfficialQuoteScreen({
   }, []);
 
   const voice = useVoiceCapture({ onProcess: handleVoiceProcess });
+  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
 
   const handlePreview = async () => {
     if (lineItems.length === 0) {
@@ -480,11 +482,11 @@ export default function OfficialQuoteScreen({
         </View>
       )}
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={100}
-      >
+      {/* SPT-56 — replaced KeyboardAvoidingView with manual keyboard-height
+          handling on the bottom bar. KAV's behaviour was unreliable on
+          iPhone / iOS 26; the ScrollView's automaticallyAdjustKeyboardInsets
+          still handles field-focus scrolling. */}
+      <View style={{ flex: 1 }}>
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={styles.scrollContent}
@@ -492,9 +494,9 @@ export default function OfficialQuoteScreen({
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         >
-          {/* Estimate reference — subtle inline */}
+          {/* Estimate reference — subtle inline, Min/Max framing (SPT-60) */}
           <Text style={styles.estimateRefText}>
-            Original estimate: {formatGBP(estimate?.total_estimate_low ?? 0)} {'\u2013'} {formatGBP(estimate?.total_estimate_high ?? 0)}
+            Original estimate: {formatGBPRange(estimate?.total_estimate_low ?? 0, estimate?.total_estimate_high ?? 0)}
           </Text>
 
           {/* Customer + Job Description — grouped form card */}
@@ -633,8 +635,16 @@ export default function OfficialQuoteScreen({
           <View style={{ height: 120 }} />
         </ScrollView>
 
-        {/* Bottom bar — inside KAV so it rides above the keyboard */}
-        <View style={styles.bottomBar}>
+        {/* Bottom bar — SPT-56: KAV padding behaviour was unreliable on
+            iPhone / iOS 26 (buttons ended up behind the keyboard). Using
+            an explicit dynamic paddingBottom tied to the keyboard height
+            instead so the bar always sits flush on top of the keyboard. */}
+        <View
+          style={[
+            styles.bottomBar,
+            keyboardUp && { paddingBottom: keyboardHeight + spacing.sm },
+          ]}
+        >
         <TouchableOpacity
           style={styles.bottomBtnOutline}
           onPress={handlePreview}
@@ -660,7 +670,7 @@ export default function OfficialQuoteScreen({
           )}
         </TouchableOpacity>
       </View>
-      </KeyboardAvoidingView>
+      </View>
     </ScreenContainer>
   );
 }
@@ -897,6 +907,10 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border.light,
     backgroundColor: colors.bg.screen,
+  },
+  // SPT-56 — home-indicator padding collapses when keyboard is up.
+  bottomBarKeyboard: {
+    paddingBottom: spacing.sm,
   },
   bottomBtnOutline: {
     flexDirection: 'row',

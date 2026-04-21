@@ -64,7 +64,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
   const requestCameraAndMic = async (): Promise<boolean> => {
     const cam = await Camera.requestCameraPermissionsAsync();
     if (!cam.granted) {
-      Alert.alert('Camera Required', 'QuotePilot needs camera access so the AI can see the electrical work.', [
+      Alert.alert('Camera Required', 'TradePals needs camera access so the AI can see the electrical work.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open Settings', onPress: () => Linking.openSettings() },
       ]);
@@ -72,7 +72,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
     }
     const mic = await Audio.requestPermissionsAsync();
     if (!mic.granted) {
-      Alert.alert('Microphone Required', 'QuotePilot needs microphone access so you can speak with the AI.', [
+      Alert.alert('Microphone Required', 'TradePals needs microphone access so you can speak with the AI.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open Settings', onPress: () => Linking.openSettings() },
       ]);
@@ -84,7 +84,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
   const requestMic = async (): Promise<boolean> => {
     const mic = await Audio.requestPermissionsAsync();
     if (!mic.granted) {
-      Alert.alert('Microphone Required', 'QuotePilot needs microphone access so you can describe the job.', [
+      Alert.alert('Microphone Required', 'TradePals needs microphone access so you can describe the job.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open Settings', onPress: () => Linking.openSettings() },
       ]);

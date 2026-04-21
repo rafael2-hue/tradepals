@@ -293,7 +293,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
           {step === 'welcome' && (
             <View style={s.flex}>
               <View style={s.centerBlock}>
-                <Text style={s.displayTitle}>Welcome to{'\n'}QuotePilot</Text>
+                <Text style={s.displayTitle}>Welcome to{'\n'}TradePals</Text>
                 <Text style={s.bodyCenter}>
                   The AI-powered assistant for electricians.{'\n'}Quote it, invoice it, certify it — all by voice.
                 </Text>
@@ -340,7 +340,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                   </View>
                 </View>
               </View>
-              <TouchableOpacity onPress={() => Linking.openURL('https://quotepilot.com/privacy')}>
+              <TouchableOpacity onPress={() => Linking.openURL('https://TradePals.co/privacy')}>
                 <Text style={s.blueLink}>View Privacy Notice</Text>
               </TouchableOpacity>
               <Text style={s.legal}>
@@ -504,7 +504,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                   <Ionicons name="mail-open-outline" size={20} color={colors.text.primary} />
                   <View style={s.cardRowText}>
                     <Text style={s.cardRowTitle}>Open your email</Text>
-                    <Text style={s.cardRowDesc}>Check your inbox (and spam folder) for an email from QuotePilot.</Text>
+                    <Text style={s.cardRowDesc}>Check your inbox (and spam folder) for an email from TradePals.</Text>
                   </View>
                 </View>
                 <View style={s.divider} />

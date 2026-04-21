@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,12 +7,14 @@ import {
   Alert,
   Linking,
   ScrollView,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect } from '@react-navigation/native';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -43,10 +45,22 @@ const HELP_SLIDES: HelpSlide[] = [
 ];
 
 export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: any }) {
-  const { electrician } = useGuest();
+  const { electrician, loadElectricianBySlug } = useGuest();
   const [showHelp, setShowHelp] = useState(false);
 
   const initial = electrician?.business_name?.charAt(0)?.toUpperCase() || 'E';
+
+  // SPT-51 — when the electrician changes their profile photo, the customer
+  // side used to keep showing the stale cached value (or just the initial
+  // letter). Re-fetch by slug whenever this screen is focused so the latest
+  // logo_url and business details are always rendered.
+  useFocusEffect(
+    useCallback(() => {
+      if (electrician?.slug) {
+        loadElectricianBySlug(electrician.slug);
+      }
+    }, [electrician?.slug, loadElectricianBySlug]),
+  );
 
   // Auto-show help on first visit
   useEffect(() => {
@@ -121,9 +135,18 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
 
         {/* Electrician badge */}
         <View style={styles.electricianBadge}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initial}</Text>
-          </View>
+          {/* SPT-51 — show the electrician's uploaded logo when available;
+              fall back to the coloured-initial circle if none is set. */}
+          {electrician?.logo_url ? (
+            <Image
+              source={{ uri: electrician.logo_url }}
+              style={styles.avatarImage}
+            />
+          ) : (
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{initial}</Text>
+            </View>
+          )}
           <View style={styles.electricianInfo}>
             <Text style={styles.businessName} numberOfLines={1}>
               {electrician?.business_name}
@@ -217,6 +240,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     marginBottom: spacing.xl,
+  },
+  avatarImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.bg.card,
   },
   avatar: {
     width: 44,

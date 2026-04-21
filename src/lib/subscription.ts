@@ -24,9 +24,14 @@ export type Feature =
   | 'customer_link'
   | 'push_notifications';
 
+// SPT-57 — official_quotes + invoicing are now available on the free tier
+// so TradePals can still collect commission on invoice payments from users
+// who stay within their 5-quote monthly cap. The per-month quote limit
+// (see TIER_CONFIG.free.quoteLimit) still applies — free users can create
+// up to 5 official quotes / invoices a month before the paywall fires.
 const FEATURE_MIN_TIER: Record<Feature, SubscriptionTier> = {
-  official_quotes: 'starter',
-  invoicing: 'starter',
+  official_quotes: 'free',
+  invoicing: 'free',
   messaging: 'starter',
   ai_training: 'starter',
   certificates: 'pro',
@@ -37,8 +42,8 @@ const FEATURE_MIN_TIER: Record<Feature, SubscriptionTier> = {
 const TIER_RANK: Record<SubscriptionTier, number> = { free: 0, starter: 1, pro: 2 };
 
 const FEATURE_LABELS: Record<Feature, { name: string; tier: string }> = {
-  official_quotes: { name: 'Official Quotes', tier: 'Starter' },
-  invoicing: { name: 'Invoicing & Payments', tier: 'Starter' },
+  official_quotes: { name: 'Official Quotes', tier: 'Free' },
+  invoicing: { name: 'Invoicing & Payments', tier: 'Free' },
   messaging: { name: 'Customer Messaging', tier: 'Starter' },
   ai_training: { name: 'AI Training', tier: 'Starter' },
   certificates: { name: 'Compliance Certificates (BS 7671)', tier: 'Pro' },

@@ -45,7 +45,6 @@ function withAppIcon(config) {
               filename: "AppIcon.icon",
               idiom: "universal",
               platform: "ios",
-              purpose: "all",
             });
             fs.writeFileSync(contentsPath, JSON.stringify(contents, null, 2));
             console.log("[withAppIcon] Updated Contents.json with .icon entry");

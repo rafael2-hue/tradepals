@@ -1,5 +1,5 @@
 /**
- * QuotePilot design tokens — White / Onyx / Blue palette (SPT-16).
+ * TradePals design tokens — White / Onyx / Blue palette (SPT-16).
  *
  * Colour rules:
  *   • Primary brand colour is ONYX (#0D0D0D). Used for: most CTA buttons,

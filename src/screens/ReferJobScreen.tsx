@@ -26,7 +26,7 @@ import { DEFAULT_REFERRER_COMMISSION_RATE } from '../types/referral';
  * Opened from JobDetailScreen's menu. Two post-success paths:
  * - MATCH: toast "Referred to Dave Sparks. They'll get a notification."
  * - INVITE: toast "Invite sent to dave@example.com. They'll claim this
- *   lead when they join QuotePilot."
+ *   lead when they join TradePals."
  *
  * Validation is minimal on purpose — the edge function is the source of
  * truth for self-referral, double-referral and paid-job guards.
@@ -71,7 +71,7 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
     } else {
       Alert.alert(
         'Invite sent',
-        `We've emailed ${result.email} a link. When they sign up for QuotePilot, this lead will drop straight into their Jobs list — and you'll earn ${commissionPercent}% when they get paid.`,
+        `We've emailed ${result.email} a link. When they sign up for TradePals, this lead will drop straight into their Jobs list — and you'll earn ${commissionPercent}% when they get paid.`,
         [{ text: 'Done', onPress: () => navigation.goBack() }],
       );
     }
@@ -108,7 +108,7 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
           />
 
           <Text style={styles.helper}>
-            If they're already on QuotePilot, this lead lands in their Jobs list instantly. If not, we'll invite them and they'll claim it when they join.
+            If they're already on TradePals, this lead lands in their Jobs list instantly. If not, we'll invite them and they'll claim it when they join.
           </Text>
 
           <Text style={[styles.label, { marginTop: spacing.xl }]}>Note (optional)</Text>

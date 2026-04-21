@@ -1,6 +1,6 @@
-# QuotePilot - Mobile App
+# TradePals — Mobile App
 
-> **Read this document fully before making any changes.** This is the source of truth for what QuotePilot is, how it works, and what we're building.
+> **Read this document fully before making any changes.** This is the source of truth for what TradePals is, how it works, and what we're building.
 
 ---
 
@@ -27,13 +27,13 @@ Before starting ANY task I'm asked to do — whether it's a bug fix, new feature
 
 If I give you a burst of multiple ideas or requests at once, do NOT start building immediately. Instead: add each one to the priority list, show me the updated list, and ask which one to start with.
 
-## What is QuotePilot?
+## What is TradePals?
 
-QuotePilot is a **voice-first AI business assistant for UK electricians**. The entire business cycle — quoting, invoicing, customer communication, and compliance certification — is done through natural conversation. The electrician speaks to their phone and the AI handles everything: generates quotes, sends invoices, and auto-completes official certificates (EICR, EIC, MEIWC).
+TradePals is a **voice-first AI business assistant for UK electricians**. The entire business cycle — quoting, invoicing, customer communication, and compliance certification — is done through natural conversation. The electrician speaks to their phone and the AI handles everything: generates quotes, sends invoices, and auto-completes official certificates (EICR, EIC, MEIWC).
 
 The app also serves **customers directly** — they can have a live video + voice conversation with the AI to get an instant quote, then book the job.
 
-The core insight: **every other tool starts with a form and tries to make it easier to fill in. QuotePilot starts with a conversation and lets the documents be a byproduct.** The electrician never thinks "I need to fill in an EICR." They think "I've just inspected this board" — and the paperwork materialises behind the scenes.
+The core insight: **every other tool starts with a form and tries to make it easier to fill in. TradePals starts with a conversation and lets the documents be a byproduct.** The electrician never thinks "I need to fill in an EICR." They think "I've just inspected this board" — and the paperwork materialises behind the scenes.
 
 ---
 
@@ -59,8 +59,8 @@ The ultimate interface is a single screen with a **living, animated orb** in the
 ## Two User Types
 
 ### 1. Customer (Lead) — Guest flow, no account required
-- Taps the electrician's unique link (e.g. `quotepilot.com/dave-sparks`)
-- Opens the QuotePilot app as a **guest** — no signup, no login
+- Taps the electrician's unique link (e.g. `TradePals.co/dave-sparks`)
+- Opens the TradePals app as a **guest** — no signup, no login
 - Gets a voice/manual quote via the AI
 - Reviews the generated estimate → books the job
 - Receives official quote + invoice from electrician after site visit
@@ -81,7 +81,7 @@ The ultimate interface is a single screen with a **living, animated orb** in the
 
 ```
 Customer taps electrician's link
-  → Opens QuotePilot app
+  → Opens TradePals app
     → Chooses: Voice Quote, Manual Quote, or Live Session
       → AI generates a detailed estimate
         → Customer reviews estimate → books the job
@@ -89,7 +89,7 @@ Customer taps electrician's link
             → Electrician visits site → creates official quote
               → Electrician sends invoice + payment link (email/SMS)
                 → Customer pays invoice via app
-                  → QuotePilot deducts commission (5-15% tiered)
+                  → TradePals deducts commission (5-15% tiered)
                     → Remaining funds sent to electrician
 ```
 
@@ -134,7 +134,7 @@ Customer taps electrician's link
 - **Edit details** — Editable form for business name, contact name, email, phone
 - **Verification** — Step-by-step flow: email confirmed → phone added → details complete → email code → verified
 - **Forgot password** — Dedicated `ForgotPasswordScreen` + `AuthContext.resetPassword(email)` using Supabase `resetPasswordForEmail`; link surfaces under the Sign In button (SPT-61)
-- **Privacy & Terms** — Tappable links to `quotepilot.com/privacy` and `/terms` under the forgot-password link and on the reset screen itself (SPT-62)
+- **Privacy & Terms** — Tappable links to `TradePals.co/privacy` and `/terms` under the forgot-password link and on the reset screen itself (SPT-62)
 - **Referral Earnings** — SettingsStack screen showing paid + pending referral payouts and a unified list of outgoing referrals / pending invites (SPT-41)
 - **Subscription** — Free/Starter/Pro tiers with Apple IAP
 - **Account deletion** — Full GDPR-compliant deletion via edge function
@@ -143,7 +143,7 @@ Customer taps electrician's link
 - **Pass a lead** — JobDetail ellipsis menu → "Pass to another electrician" opens `ReferJobScreen`. Electrician enters a target email + optional note.
 - **Two paths behind one button:**
   - **Match** — email belongs to an existing electrician → job reassigned instantly (`jobs.electrician_id` flips, `jobs.referred_by` set), target gets push + email, referrals row with `status='active'`.
-  - **Invite** — email has no account → `pending_invites` row minted with an unguessable `invite_token`, magic-link email sent (`quotepilot.com/invite/<token>`). On signup through that link the `claim-invite` edge function claims: attaches the lead, writes the referrals row, pushes back to the referrer.
+  - **Invite** — email has no account → `pending_invites` row minted with an unguessable `invite_token`, magic-link email sent (`TradePals.co/invite/<token>`). On signup through that link the `claim-invite` edge function claims: attaches the lead, writes the referrals row, pushes back to the referrer.
 - **Commission split on payment** — `stripe-webhook.handlePaymentCompleted` computes referrer cut from `referrals.referrer_commission_rate` (default 10%). Flow: invoice total − platform commission (existing 5–15% tier) − referrer cut = electrician payout. `referrals.status` flips to `'paid'`, `payout_amount` recorded, referrer push-notified.
 - **No Stripe Connect yet** — payouts accrue in the `referrals` ledger and settle manually for now. Auto-disbursement is a follow-up ticket.
 - **Data model** — `referrals` (the ledger + relationship) and `pending_invites` (magic-link capability table) with RLS policies in `supabase/migrations/015_referrals.sql`. `jobs.referred_by` is a convenience pointer for capture-time lookups.
@@ -185,7 +185,7 @@ Customer taps electrician's link
 - **Stripe** — Checkout sessions, payment capture, tiered commission
 - **PostHog** — Analytics with screen tracking and custom events
 - **Push notifications** — Expo Push API, token registration, deep link routing
-- **Deep linking** — `quotepilot.com/<slug>` and `quotepilot://` URL handling
+- **Deep linking** — `TradePals.co/<slug>` and `quotepilot://` URL handling
 - **Gemini proxy** — REST API proxied through edge function (API key stays server-side)
 - **Session keys** — WebSocket API keys fetched from edge function, held in memory only
 
@@ -200,7 +200,7 @@ Two revenue streams:
    - £14.99/month: 25 quotes
    - £29.99/month: Unlimited quotes
 
-2. **Commission on invoice payments** — When a customer pays an electrician's invoice through the app, QuotePilot takes a percentage (5-15% tiered by job size). Commission is deducted before the electrician receives funds.
+2. **Commission on invoice payments** — When a customer pays an electrician's invoice through the app, TradePals takes a percentage (5-15% tiered by job size). Commission is deducted before the electrician receives funds.
 
 > **Important:** We do NOT hold deposits. The only payments we collect are:
 > - From electricians: subscription fees (Apple IAP)
@@ -353,7 +353,7 @@ sitepilot-mobile/
         ├── eicr-pdf.ts              # Certificate PDF generation + export
         ├── invoice-pdf.ts           # Invoice PDF generation + email/SMS sending
         ├── utils.ts                 # generateUUID, base64 helpers, formatGBP
-        ├── deep-link.ts             # URL parser for quotepilot.com/<slug> deep links
+        ├── deep-link.ts             # URL parser for TradePals.co/<slug> deep links
         ├── learning.ts              # AI learning: equipment patterns, pricing history
         ├── feedback.ts              # Customer quote_feedback table writes
         ├── notifications.ts         # Push token registration + Expo Push API

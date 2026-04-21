@@ -18,8 +18,10 @@ import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { generateManualQuote } from '../lib/gemini-manual';
+import { useKeyboard } from '../hooks/useKeyboardVisible';
 
 export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
+  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -182,17 +184,27 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
           <Text style={styles.charCount}>{description.length} characters</Text>
         </View>
 
-        {/* Submit */}
+        {/* Spacer so the last field clears the floating submit bar */}
+        <View style={{ height: 120 }} />
+      </ScrollView>
+
+      {/* Floating submit — SPT-56: sits above the keyboard when one is up,
+          otherwise flush at the bottom with home-indicator safe area. */}
+      <View
+        style={[
+          styles.submitBar,
+          keyboardUp && { bottom: keyboardHeight, paddingBottom: spacing.sm },
+        ]}
+      >
         <Button
-          title={submitting ? "Generating Quote..." : "Get Quote"}
+          title={submitting ? 'Generating Quote...' : 'Get Quote'}
           onPress={handleSubmit}
           loading={submitting}
           variant="payment"
+          fullWidth
           iconLeft={<Ionicons name="sparkles" size={18} color={colors.white} />}
         />
-
-        <View style={{ height: 120 }} />
-      </ScrollView>
+      </View>
     </ScreenContainer>
   );
 }
@@ -204,6 +216,18 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.md,
+  },
+  submitBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md,
+    paddingBottom: 34,
+    backgroundColor: colors.bg.screen,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.light,
   },
 
   // Form card

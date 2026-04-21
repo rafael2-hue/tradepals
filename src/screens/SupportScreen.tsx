@@ -36,7 +36,7 @@ const FAQ_ITEMS = [
   {
     question: 'How does payment work?',
     answer:
-      'You send an invoice to the customer after the job. They pay through the app using Apple Pay, Google Pay, or card. QuotePilot takes a small commission from the payment.',
+      'You send an invoice to the customer after the job. They pay through the app using Apple Pay, Google Pay, or card. TradePals takes a small commission from the payment.',
   },
 ];
 
@@ -69,7 +69,7 @@ const SUPPORT_EMAIL = 'rafael.jvj22@gmail.com';
 function buildContactBody(electrician: any): string {
   const name = electrician?.business_name || electrician?.contact_name || '';
   const email = electrician?.email || '';
-  const trailer = `\n\n---\nSent from QuotePilot iOS${name ? `\nAccount: ${name}` : ''}${email ? `\nEmail: ${email}` : ''}`;
+  const trailer = `\n\n---\nSent from TradePals iOS${name ? `\nAccount: ${name}` : ''}${email ? `\nEmail: ${email}` : ''}`;
   return trailer;
 }
 
@@ -128,8 +128,8 @@ export default function SupportScreen() {
             label="Request a Feature"
             onPress={() =>
               openFeedbackEmail(
-                'QuotePilot — Feature Request',
-                "Hi Rafael,\n\nI'd like to suggest the following feature for QuotePilot:\n\n",
+                'TradePals — Feature Request',
+                "Hi Rafael,\n\nI'd like to suggest the following feature for TradePals:\n\n",
               )
             }
           />
@@ -137,8 +137,8 @@ export default function SupportScreen() {
             label="Report a Problem"
             onPress={() =>
               openFeedbackEmail(
-                'QuotePilot — Bug Report',
-                "Hi Rafael,\n\nI've run into an issue with QuotePilot:\n\nWhat happened:\n\nWhat I expected:\n\nSteps to reproduce:\n\n",
+                'TradePals — Bug Report',
+                "Hi Rafael,\n\nI've run into an issue with TradePals:\n\nWhat happened:\n\nWhat I expected:\n\nSteps to reproduce:\n\n",
               )
             }
           />
@@ -146,8 +146,8 @@ export default function SupportScreen() {
             label="Send Feedback"
             onPress={() =>
               openFeedbackEmail(
-                'QuotePilot — Feedback',
-                "Hi Rafael,\n\nI'd like to share some feedback about QuotePilot:\n\n",
+                'TradePals — Feedback',
+                "Hi Rafael,\n\nI'd like to share some feedback about TradePals:\n\n",
               )
             }
             separator={false}

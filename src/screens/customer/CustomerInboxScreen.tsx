@@ -18,7 +18,7 @@ import { ScreenContainer, ScreenHeader } from '../../components/ui';
 import { Job } from '../../types/job';
 import { loadCustomerJobs } from '../../lib/storage';
 import { getDevicePushToken } from '../../lib/notifications';
-import { formatGBP } from '../../lib/utils';
+import { formatGBP, formatGBPRange } from '../../lib/utils';
 
 const statusConfig: Record<string, { label: string; color: string; bg: string; icon: keyof typeof Ionicons.glyphMap }> = {
   unpaid: { label: 'Estimate', color: colors.text.tertiary, bg: colors.bg.input, icon: 'document-text-outline' },
@@ -113,7 +113,7 @@ export default function CustomerInboxScreen({ navigation }: { navigation: any })
           <Text style={styles.jobPrice}>
             {hasInvoice
               ? formatGBP(job.invoiceAmount!)
-              : `${formatGBP(activeQuote.total_estimate_low)} \u2013 ${formatGBP(activeQuote.total_estimate_high)}`}
+              : formatGBPRange(activeQuote.total_estimate_low, activeQuote.total_estimate_high)}
           </Text>
 
           {/* Status badge */}

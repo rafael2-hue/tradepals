@@ -21,8 +21,8 @@ import { shadows } from '../../constants/shadows';
 import { AppTextInput, IconButton } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 
-const PRIVACY_URL = 'https://quotepilot.com/privacy';
-const TERMS_URL = 'https://quotepilot.com/terms';
+const PRIVACY_URL = 'https://TradePals.co/privacy';
+const TERMS_URL = 'https://TradePals.co/terms';
 
 export default function ForgotPasswordScreen({ navigation }: { navigation: any }) {
   const { resetPassword } = useAuth();
@@ -111,7 +111,7 @@ export default function ForgotPasswordScreen({ navigation }: { navigation: any }
 
               {/* SPT-62 — privacy policy + terms text under the forgot password form */}
               <Text style={styles.legalText}>
-                By continuing, you agree to QuotePilot's{' '}
+                By continuing, you agree to TradePals's{' '}
                 <Text style={styles.legalLink} onPress={() => Linking.openURL(TERMS_URL)}>
                   Terms of Use
                 </Text>

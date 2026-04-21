@@ -10,7 +10,6 @@ import {
   Switch,
   KeyboardAvoidingView,
   Platform,
-  Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackActions } from '@react-navigation/native';
@@ -36,6 +35,7 @@ import { saveEICRCertificate } from '../../lib/eicr-storage';
 import { shareCertificatePdf } from '../../lib/eicr-pdf';
 import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
 import { useAuth } from '../../contexts/AuthContext';
+import { useKeyboardVisible } from '../../hooks/useKeyboardVisible';
 
 const codeColors: Record<EICRObservationCode, { bg: string; text: string }> = {
   'C1': { bg: colors.statusBg.error, text: colors.status.error },
@@ -464,18 +464,10 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  // SPT-56 — collapse the bottom bar's home-indicator padding while the
-  // keyboard is visible so the Save/Complete/Export row sits flush against
-  // the keyboard instead of floating ~34px above it.
-  const [keyboardUp, setKeyboardUp] = useState(false);
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardUp(true));
-    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardUp(false));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
+  // SPT-56 — shared hook handles the Keyboard.addListener boilerplate;
+  // every screen with a bottom action bar uses the same `useKeyboardVisible`
+  // so the behaviour stays identical app-wide.
+  const keyboardUp = useKeyboardVisible();
 
   // SPT-54 — auto-show only for brand-new users (<10 min since account
   // creation). Returning users skip even when AsyncStorage was cleared.

@@ -19,7 +19,8 @@ import { saveJob, updateJobPaymentStatus, saveCustomerPushToken } from '../lib/s
 import { generateUUID, formatGBP } from '../lib/utils';
 import { useElectricianContext } from '../hooks/useElectricianContext';
 import { sendPushNotification, getDevicePushToken } from '../lib/notifications';
-import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
+import { ScreenContainer, ScreenHeader, Button, EstimateRangeBar } from '../components/ui';
+import { useKeyboard } from '../hooks/useKeyboardVisible';
 
 const urgencyColors: Record<string, { bg: string; text: string }> = {
   urgent: { bg: colors.statusBg.error, text: colors.status.error },
@@ -46,6 +47,7 @@ export default function QuoteReviewScreen({
   const jobRef = useRef<Job | null>(null);
   const { electricianId, businessName, contactName, isGuestMode } =
     useElectricianContext();
+  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
 
   const urgency = quote ? (urgencyColors[quote.urgency ?? 'routine'] || urgencyColors.routine) : urgencyColors.routine;
 
@@ -186,12 +188,16 @@ export default function QuoteReviewScreen({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollPadded}
       >
-        {/* Total hero — compact */}
+        {/* Total hero — compact. SPT-60: the price range is rendered as a
+            green→amber→red threshold bar rather than plain "£low – £high"
+            text so the customer reads the spectrum at a glance. */}
         <View style={styles.totalHero}>
           <Text style={styles.totalLabel}>Estimated Total</Text>
-          <Text style={styles.totalRange}>
-            {formatGBP(quote.total_estimate_low)} {'\u2013'} {formatGBP(quote.total_estimate_high)}
-          </Text>
+          <EstimateRangeBar
+            low={quote.total_estimate_low}
+            high={quote.total_estimate_high}
+            style={styles.totalRangeBar}
+          />
           <Text style={styles.customerNameWhite}>{quote.customer_name}</Text>
         </View>
 
@@ -238,9 +244,16 @@ export default function QuoteReviewScreen({
         <View style={{ height: !testMode ? 110 : 20 }} />
       </ScrollView>
 
-      {/* Book This Job bar — money-moving action, uses payment (blue) variant */}
+      {/* Book This Job bar — money-moving action, uses payment (blue) variant.
+          SPT-56: absolute-positioned; when keyboard is up, shift bottom by
+          keyboardHeight so it sits flush on top of the keyboard. */}
       {!testMode && (
-        <View style={styles.bookExtension}>
+        <View
+          style={[
+            styles.bookExtension,
+            keyboardUp && { bottom: keyboardHeight, paddingBottom: spacing.sm },
+          ]}
+        >
           <Button
             variant="payment"
             title={bookLoading ? 'Booking...' : 'Book This Job'}
@@ -283,15 +296,11 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
     marginBottom: spacing.xs,
   },
-  // SPT-58 — match JobDetailScreen.heroPrice (Inter_500Medium 34) so the
-  // initial AI estimate and the booked-job hero read at the same weight.
-  totalRange: {
-    fontSize: 34,
-    fontFamily: 'Inter_500Medium',
-    letterSpacing: -1,
-    color: colors.text.primary,
-    textAlign: 'center',
-    marginBottom: spacing.xs,
+  // SPT-60 — threshold bar replaces the £low–£high text; spacing matches
+  // what the old totalRange text used to claim.
+  totalRangeBar: {
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
   },
   customerNameWhite: {
     ...typography.bodySm,
@@ -377,7 +386,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 34,
-    backgroundColor: 'transparent',
+    backgroundColor: colors.bg.screen,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.light,
+  },
+  bookExtensionKeyboard: {
+    paddingBottom: spacing.sm,
   },
 
   // ─── Test Mode ────────────────────────────────────────────

@@ -22,3 +22,4 @@ export type { HelpSlide } from './HelpWalkthrough';
 export { default as PartCard } from './PartCard';
 export { default as ProfileAvatarButton } from './ProfileAvatarButton';
 export { default as IconButton } from './IconButton';
+export { default as EstimateRangeBar } from './EstimateRangeBar';

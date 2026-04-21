@@ -21,6 +21,7 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
+import { useKeyboard } from '../hooks/useKeyboardVisible';
 
 const SERVICE_CATEGORIES = [
   'Consumer Units / Fuse Boards',
@@ -52,6 +53,7 @@ type TrainingState = {
 
 export default function TrainAIScreen({ navigation }: { navigation: any }) {
   const { user, refreshTraining } = useAuth();
+  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [training, setTraining] = useState<TrainingState>({
@@ -163,7 +165,7 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
   }
 
   return (
-    <ScreenContainer scroll={false} keyboardAvoiding padded={false} edges={['top']}>
+    <ScreenContainer scroll={false} padded={false} edges={['top']}>
       <ScreenHeader title="Train Your AI" onBack={() => navigation.goBack()} />
 
         <ScrollView
@@ -393,9 +395,16 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
           <View style={{ height: isDirty ? 200 : 100 }} />
         </ScrollView>
 
-      {/* Save button — only visible when dirty */}
+      {/* Save button — only visible when dirty. SPT-56: when keyboard is
+          up, apply the keyboard height as bottom padding so the button
+          rides flush on top of the keyboard. */}
       {isDirty && (
-        <View style={styles.floatingCard}>
+        <View
+          style={[
+            styles.floatingCard,
+            keyboardUp && { paddingBottom: keyboardHeight + spacing.sm },
+          ]}
+        >
           <Button
             title={saving ? 'Saving...' : 'Save Changes'}
             variant="payment"
@@ -607,5 +616,8 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 34,
     backgroundColor: colors.bg.screen,
+  },
+  floatingCardKeyboard: {
+    paddingBottom: spacing.sm,
   },
 });

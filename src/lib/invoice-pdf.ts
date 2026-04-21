@@ -290,7 +290,7 @@ function buildInvoiceHtml(params: {
       <tr>
         <td style="text-align: center;">
           <p style="font-size: 12px; color: #888;">Thank you for your business.</p>
-          <p style="margin-top: 8px; font-size: 11px; color: #AAA;">Generated with <span style="color: #0D0D0D; font-weight: 600;">QuotePilot</span></p>
+          <p style="margin-top: 8px; font-size: 11px; color: #AAA;">Generated with <span style="color: #0D0D0D; font-weight: 600;">TradePals</span></p>
         </td>
       </tr>
     </table>
@@ -367,7 +367,7 @@ function buildInvoiceEmailHtml(params: {
           </tr>
           <tr>
             <td style="padding: 24px 0 0 0; text-align: center;">
-              <p style="font-size: 11px; color: #AAA; margin: 0;">Sent via <span style="color: #0D0D0D; font-weight: 600;">QuotePilot</span></p>
+              <p style="font-size: 11px; color: #AAA; margin: 0;">Sent via <span style="color: #0D0D0D; font-weight: 600;">TradePals</span></p>
             </td>
           </tr>
         </table>
@@ -422,7 +422,7 @@ function buildQuoteEmailHtml(params: {
           </tr>
           <tr>
             <td style="padding: 24px 0 0 0; text-align: center;">
-              <p style="font-size: 11px; color: #AAA; margin: 0;">Sent via <span style="color: #0D0D0D; font-weight: 600;">QuotePilot</span></p>
+              <p style="font-size: 11px; color: #AAA; margin: 0;">Sent via <span style="color: #0D0D0D; font-weight: 600;">TradePals</span></p>
             </td>
           </tr>
         </table>
