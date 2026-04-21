@@ -123,12 +123,9 @@ export default function BankDetailsScreen({ navigation }: Props) {
         [{ text: 'Done', onPress: () => navigation.goBack() }],
       );
     } else {
-      const due = result.requirementsDue.length
-        ? `\n\nStill needed: ${result.requirementsDue.join(', ')}`
-        : '';
       Alert.alert(
         'Details saved',
-        `Your bank ending \u2022\u2022${result.bankLast4} was saved. Stripe may need a moment to verify before you can accept payments.${due}`,
+        `Your bank ending \u2022\u2022${result.bankLast4} was saved. Stripe needs a short moment to verify before you can accept payments \u2014 we\u2019ll notify you when it\u2019s ready.`,
         [{ text: 'OK', onPress: () => navigation.goBack() }],
       );
     }
@@ -153,7 +150,13 @@ export default function BankDetailsScreen({ navigation }: Props) {
               <Field label="Month" value={dobMonth} onChangeText={setDobMonth} keyboardType="number-pad" maxLength={2} flex={1} />
               <Field label="Year" value={dobYear} onChangeText={setDobYear} keyboardType="number-pad" maxLength={4} flex={1.3} />
             </Row>
-            <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+            <Field
+              label="Phone"
+              value={phone}
+              onChangeText={setPhone}
+              keyboardType="phone-pad"
+              hint="UK mobile, e.g. 07752 156492"
+            />
           </Section>
 
           <Section title="Address">
@@ -216,8 +219,9 @@ type FieldProps = {
   autoCapitalize?: any;
   maxLength?: number;
   flex?: number;
+  hint?: string;
 };
-function Field({ label, value, onChangeText, keyboardType, autoCapitalize, maxLength, flex }: FieldProps) {
+function Field({ label, value, onChangeText, keyboardType, autoCapitalize, maxLength, flex, hint }: FieldProps) {
   return (
     <View style={[styles.field, flex != null && { flex }]}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -230,6 +234,7 @@ function Field({ label, value, onChangeText, keyboardType, autoCapitalize, maxLe
         style={styles.input}
         placeholderTextColor={colors.text.tertiary}
       />
+      {hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -277,6 +282,11 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
+  },
+  fieldHint: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: spacing.xs,
   },
   fineprint: {
     ...typography.caption,
