@@ -284,7 +284,7 @@ function ElectricianRootNavigator() {
 // ═══════ Root App Logic ═══════
 
 function AppContent({ navigationRef }: { navigationRef: any }) {
-  const { session, loading: authLoading, needsProfile, user, refreshProfile } = useAuth();
+  const { session, loading: authLoading, needsProfile, electrician, user, refreshProfile } = useAuth();
   const { loadElectricianBySlug } = useGuest();
   const [userRole, setUserRole] = useState<string | null>(null);
   const [roleChecked, setRoleChecked] = useState(false);
@@ -443,11 +443,12 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
     );
   }
 
-  // Electrician role — ONLY show onboarding for genuinely new users
-  // who don't have an electricians profile row yet. Everything else
-  // (AI training, walkthrough) is optional and accessible from Settings.
-  // This prevents existing users from ever being trapped in onboarding.
-  if (session && needsProfile) {
+  // Electrician role — keep onboarding mounted while the user still
+  // needs to finish it. SPT-88: verification_status must be 'verified'
+  // before main app renders; otherwise a fresh signup race-condition
+  // unmounts OnboardingFlow before the 6-digit step can show.
+  const isVerified = electrician?.verification_status === 'verified';
+  if (session && (needsProfile || !isVerified)) {
     return (
       <OnboardingFlow
         skipAuth

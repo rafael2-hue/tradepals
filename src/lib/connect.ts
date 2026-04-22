@@ -35,58 +35,73 @@ export type ConnectError = { ok: false; error: string; stripeCode?: string };
 export async function submitConnectOnboarding(
   p: ConnectOnboardingPayload,
 ): Promise<ConnectStatus | ConnectError> {
-  const { data, error } = await supabase.functions.invoke('create-connect-account', {
-    body: {
-      first_name: p.firstName,
-      last_name: p.lastName,
-      dob: p.dob,
-      address: {
-        line1: p.address.line1,
-        line2: p.address.line2 ?? '',
-        city: p.address.city,
-        postal_code: p.address.postalCode,
-      },
-      phone: p.phone,
-      email: p.email,
-      sort_code: p.sortCode,
-      account_number: p.accountNumber,
-      account_holder_name: p.accountHolderName,
-    },
-  });
-
-  if (error) {
-    // Dig out the real server error body — Supabase wraps non-2xx responses.
-    let detail = error.message;
-    let stripeCode: string | undefined;
-    try {
-      const resp = (error as any)?.context?.response;
-      if (resp && typeof resp.text === 'function') {
-        const raw = await resp.text();
-        try {
-          const parsed = JSON.parse(raw);
-          detail = parsed?.error ?? detail;
-          stripeCode = parsed?.stripe_code;
-        } catch {
-          detail = raw || detail;
-        }
-      }
-    } catch {}
-    console.error('[connect] submitConnectOnboarding failed:', detail, stripeCode);
-    return { ok: false, error: detail, stripeCode };
+  // Direct fetch instead of supabase.functions.invoke so we can read the raw
+  // response body on failure without fighting the SDK's error wrapping.
+  const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+  const ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+  const { data: { session } } = await supabase.auth.getSession();
+  const token = session?.access_token;
+  if (!token) {
+    return { ok: false, error: 'Not signed in' };
   }
 
-  if (!data?.ok) {
-    return { ok: false, error: data?.error ?? 'unknown error', stripeCode: data?.stripe_code };
+  const body = JSON.stringify({
+    first_name: p.firstName,
+    last_name: p.lastName,
+    dob: p.dob,
+    address: {
+      line1: p.address.line1,
+      line2: p.address.line2 ?? '',
+      city: p.address.city,
+      postal_code: p.address.postalCode,
+    },
+    phone: p.phone,
+    email: p.email,
+    sort_code: p.sortCode,
+    account_number: p.accountNumber,
+    account_holder_name: p.accountHolderName,
+  });
+
+  let res: Response;
+  try {
+    res = await fetch(`${SUPABASE_URL}/functions/v1/create-connect-account`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: ANON_KEY,
+        Authorization: `Bearer ${token}`,
+      },
+      body,
+    });
+  } catch (netErr: any) {
+    console.error('[connect] network error:', netErr?.message);
+    return { ok: false, error: `Network error: ${netErr?.message ?? 'unknown'}` };
+  }
+
+  const raw = await res.text();
+  console.log('[connect] status:', res.status, 'body:', raw);
+
+  let parsed: any = null;
+  try { parsed = JSON.parse(raw); } catch {}
+
+  if (!res.ok) {
+    const detail = parsed?.error ?? raw ?? `HTTP ${res.status}`;
+    console.error('[connect] submitConnectOnboarding failed:', detail);
+    return { ok: false, error: detail, stripeCode: parsed?.stripe_code };
+  }
+
+  if (!parsed?.ok) {
+    return { ok: false, error: parsed?.error ?? 'unknown error', stripeCode: parsed?.stripe_code };
   }
 
   return {
     ok: true,
-    stripeAccountId: data.stripe_account_id,
-    chargesEnabled: !!data.charges_enabled,
-    payoutsEnabled: !!data.payouts_enabled,
-    requirementsDue: data.requirements_due ?? [],
-    bankLast4: data.bank_last4 ?? '',
-    sortCodeLast2: data.sort_code_last2 ?? '',
+    stripeAccountId: parsed.stripe_account_id,
+    chargesEnabled: !!parsed.charges_enabled,
+    payoutsEnabled: !!parsed.payouts_enabled,
+    requirementsDue: parsed.requirements_due ?? [],
+    bankLast4: parsed.bank_last4 ?? '',
+    sortCodeLast2: parsed.sort_code_last2 ?? '',
   };
 }
 

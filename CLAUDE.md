@@ -27,6 +27,16 @@ Before starting ANY task I'm asked to do — whether it's a bug fix, new feature
 
 If I give you a burst of multiple ideas or requests at once, do NOT start building immediately. Instead: add each one to the priority list, show me the updated list, and ask which one to start with.
 
+**Default behaviour on any new request — Backlog first, build later.** When I mention a bug, feature, tweak, idea, or anything that could become work, **do not start on it**. Create it as a new SPT issue in Linear's **Backlog** state and confirm it's been added. Only start building when I explicitly say "start", "work on it now", "do it", or similar. If I was mid-task when I mentioned the new thing, stay on the current task. The only exception: if I'm actively describing a bug in something you just built this session and we're still testing it, treat it as part of the current task.
+
+## Linear hygiene (always keep state honest)
+
+Linear is the source of truth. Keep its state in sync with reality as we work — don't let it drift.
+
+1. **Tick state as you move.** When we start work on an SPT issue, flip it to **In Progress**. When it ships and is committed, flip it to **Done** (or **In Review** if it's waiting on me to verify). Don't leave "Backlog" tickets that we're live-testing. Workspace IDs + state IDs are in the assistant's `reference_linear.md` memory; API key is in `~/.claude/settings.local.json` under the `LINEAR_API_KEY` allowlist entry.
+2. **Related issues become subtasks, not siblings.** If we're working on SPT-X and discover a related bug or gap (copy is stale, column is missing, a screen isn't wired in, etc.), create it as a **child issue of SPT-X** via Linear's `parentId`. Don't mint fresh top-level SPT tickets for work that's really part of the parent. Floating siblings lose their link; subtasks keep the context permanently glued.
+3. **Only split into a sibling if it's genuinely separate.** Different feature area, different user flow, or work that will ship independently on a different timeline → new top-level SPT. Same flow as the parent, discovered while fixing the parent → subtask.
+
 ## What is TradePals?
 
 TradePals is a **voice-first AI business assistant for UK electricians**. The entire business cycle — quoting, invoicing, customer communication, and compliance certification — is done through natural conversation. The electrician speaks to their phone and the AI handles everything: generates quotes, sends invoices, and auto-completes official certificates (EICR, EIC, MEIWC).

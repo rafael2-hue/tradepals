@@ -11,7 +11,7 @@
  * Every value is a token — no hardcoded hex, px, or font strings.
  */
 
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -71,6 +71,13 @@ const PROGRESS_STEPS: Step[] = [
 // Steps that hide the back button
 const NO_BACK_STEPS: Step[] = ['welcome', 'creating', 'verifyEmail', 'done'];
 
+// SPT-88 — module-level cache so a code survives component remounts.
+// On fresh signup, App.tsx swaps subtrees once session appears and
+// remounts OnboardingFlow in the skipAuth branch. Without this, both
+// instances' auto-send effects fire and two emails are sent.
+let verificationCache: { code: string; email: string; sentAt: number } | null = null;
+const VERIFICATION_DEDUP_MS = 60_000;
+
 // ── Country codes ──
 type Country = { flag: string; name: string; code: string };
 
@@ -127,21 +134,45 @@ type Props = {
 // ── Main component ────────────────────────────────────────────────────
 
 export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSignIn }: Props) {
-  const { signUp, refreshProfile, user, signOut } = useAuth();
+  const { signUp, refreshProfile, user, electrician, signOut } = useAuth();
 
-  // Collected data
+  // SPT-88 — resume path. Fresh signup: OnboardingFlow unmounts after the
+  // auth session is created (because App.tsx swaps into a different subtree
+  // once session appears), then remounts via the skipAuth branch. If the
+  // user isn't verified yet, start on 'verifyEmail'; otherwise resume at
+  // 'niceToMeet' as before.
+  const resumeUnverified = skipAuth && electrician?.verification_status !== 'verified';
+
+  // Collected data — prefilled from auth/profile on resume so the verify
+  // step doesn't render with a blank email after a remount.
   const [selectedCountry, setSelectedCountry] = useState<Country>(COUNTRIES[0]);
   const [showCountryPicker, setShowCountryPicker] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
   const [phone, setPhone] = useState('');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState(electrician?.contact_name || '');
+  const [email, setEmail] = useState(user?.email || '');
   const [password, setPassword] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [serviceArea, setServiceArea] = useState('');
-  // Step management
-  const [step, setStep] = useState<Step>(skipAuth ? 'niceToMeet' : 'welcome');
+  // Step management — SPT-88: resume at verifyEmail for unverified users
+  // coming through the skipAuth branch (fresh signup remount or app relaunch
+  // mid-onboarding).
+  const [step, setStep] = useState<Step>(
+    resumeUnverified ? 'verifyEmail' : skipAuth ? 'niceToMeet' : 'welcome',
+  );
   const [loading, setLoading] = useState(false);
+
+  // SPT-88 — 6-digit verification code (replaces the old Supabase email-link flow).
+  // serverCode is seeded from the module cache so a remount doesn't lose the
+  // code that was just sent.
+  const [verificationCode, setVerificationCode] = useState('');
+  const [serverCode, setServerCode] = useState(
+    verificationCache && verificationCache.email === (user?.email || '')
+      ? verificationCache.code
+      : '',
+  );
+  const [verifying, setVerifying] = useState(false);
+  const [sendingCode, setSendingCode] = useState(false);
 
   // Fade transition
   const fadeAnim = useRef(new Animated.Value(1)).current;
@@ -194,7 +225,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
           return;
         }
       }
-      // Save phone number
+      // Save phone number + send the 6-digit verification code
       setTimeout(async () => {
         try {
           const { data: { session } } = await supabase.auth.getSession();
@@ -204,7 +235,10 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
           }
         } catch { /* best effort */ }
         setLoading(false);
-        // Go to email verification — Supabase sends a confirmation email
+        // SPT-88 — animateTo('verifyEmail') will trigger the auto-send effect.
+        // In the common case the component also remounts here (session flip
+        // causes App.tsx to swap subtrees) and that new instance's effect
+        // fires the send. Either way, exactly one send happens.
         animateTo('verifyEmail');
       }, 1500);
     } catch (e: any) {
@@ -214,12 +248,80 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
     }
   };
 
-  const handleResendEmail = async () => {
+  // SPT-88 — generate + send a 6-digit code via the send-verification-email edge fn.
+  // Code is stashed in local state (same pattern as VerificationScreen) and compared
+  // on submit. Edge-fn failures fall through to an Alert that surfaces the code so
+  // dev/test still works when Resend is unavailable.
+  const sendVerificationCode = async (targetEmail: string) => {
+    if (!targetEmail) return;
+    // Dedup: if we already sent a code to this email within the last minute,
+    // reuse it instead of sending a second email after a remount.
+    const now = Date.now();
+    if (
+      verificationCache &&
+      verificationCache.email === targetEmail &&
+      now - verificationCache.sentAt < VERIFICATION_DEDUP_MS
+    ) {
+      setServerCode(verificationCache.code);
+      return;
+    }
+    setSendingCode(true);
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    verificationCache = { code, email: targetEmail, sentAt: now };
+    setServerCode(code);
     try {
-      await supabase.auth.resend({ type: 'signup', email: email.trim() });
-      Alert.alert('Code Sent', `A new confirmation email has been sent to ${email.trim()}`);
+      const { error } = await supabase.functions.invoke('send-verification-email', {
+        body: { email: targetEmail, code },
+      });
+      if (error) {
+        Alert.alert('Code Sent', `We couldn't send the email automatically. Your code is: ${code}`);
+      }
     } catch {
-      Alert.alert('Error', 'Failed to resend. Please try again.');
+      Alert.alert('Code Sent', `We couldn't send the email automatically. Your code is: ${code}`);
+    }
+    setSendingCode(false);
+  };
+
+  const handleResendCode = async () => {
+    // User explicitly asked for a new code — bypass the dedup cache.
+    verificationCache = null;
+    await sendVerificationCode(email.trim());
+    Alert.alert('Code Sent', `A new 6-digit code has been sent to ${email.trim()}`);
+  };
+
+  // SPT-88 — on resume (fresh signup remount or relaunch mid-onboarding),
+  // the component mounts directly on the verifyEmail step with no cached
+  // serverCode. Auto-send one exactly once so the user isn't stranded.
+  useEffect(() => {
+    if (step === 'verifyEmail' && !serverCode && !sendingCode && email.trim()) {
+      sendVerificationCode(email.trim());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  const handleVerifyCode = async () => {
+    if (verificationCode.length !== 6) return;
+    if (verificationCode !== serverCode) {
+      Alert.alert('Incorrect Code', "The code you entered doesn't match. Please try again.");
+      return;
+    }
+    setVerifying(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session?.user?.id || user?.id;
+      if (uid) {
+        const { error } = await supabase
+          .from('electricians')
+          .update({ verification_status: 'verified' })
+          .eq('id', uid);
+        if (error) throw error;
+        await refreshProfile();
+      }
+      setVerifying(false);
+      animateTo('niceToMeet');
+    } catch (e: any) {
+      setVerifying(false);
+      Alert.alert('Error', e?.message || 'Verification failed. Please try again.');
     }
   };
 
@@ -492,48 +594,48 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
           {/* VERIFY EMAIL */}
           {step === 'verifyEmail' && (
             <View style={s.flex}>
-              <Text style={s.title}>Confirm your email</Text>
+              <Text style={s.title}>Enter your code</Text>
               <Text style={s.subtitle}>
-                We've sent a confirmation link to:
+                We've sent a 6-digit code to:
               </Text>
               <View style={s.emailHighlight}>
                 <Text style={s.emailHighlightText}>{email.trim()}</Text>
               </View>
-              <View style={s.card}>
-                <View style={s.cardRow}>
-                  <Ionicons name="mail-open-outline" size={20} color={colors.text.primary} />
-                  <View style={s.cardRowText}>
-                    <Text style={s.cardRowTitle}>Open your email</Text>
-                    <Text style={s.cardRowDesc}>Check your inbox (and spam folder) for an email from TradePals.</Text>
-                  </View>
-                </View>
-                <View style={s.divider} />
-                <View style={s.cardRow}>
-                  <Ionicons name="link-outline" size={20} color={colors.text.primary} />
-                  <View style={s.cardRowText}>
-                    <Text style={s.cardRowTitle}>Tap the confirmation link</Text>
-                    <Text style={s.cardRowDesc}>This verifies your email address and activates your account.</Text>
-                  </View>
-                </View>
-                <View style={s.divider} />
-                <View style={s.cardRow}>
-                  <Ionicons name="arrow-back-outline" size={20} color={colors.text.primary} />
-                  <View style={s.cardRowText}>
-                    <Text style={s.cardRowTitle}>Come back here</Text>
-                    <Text style={s.cardRowDesc}>After confirming, tap Continue below to finish setting up.</Text>
-                  </View>
-                </View>
-              </View>
-              <TouchableOpacity onPress={handleResendEmail} style={s.linkBtn}>
-                <Text style={s.linkBtnText}>Resend confirmation email</Text>
+              <TextInput
+                style={s.codeInput}
+                value={verificationCode}
+                onChangeText={(t) => setVerificationCode(t.replace(/[^0-9]/g, '').slice(0, 6))}
+                placeholder="000000"
+                placeholderTextColor={colors.text.tertiary}
+                keyboardType="number-pad"
+                maxLength={6}
+                autoFocus
+                editable={!verifying}
+              />
+              <TouchableOpacity
+                onPress={handleResendCode}
+                style={s.linkBtn}
+                disabled={sendingCode}
+              >
+                <Text style={s.linkBtnText}>
+                  {sendingCode ? 'Sending…' : 'Resend code'}
+                </Text>
               </TouchableOpacity>
               <View style={s.footer}>
                 <TouchableOpacity
-                  style={s.btnPrimary}
-                  onPress={() => animateTo('niceToMeet')}
+                  style={[
+                    s.btnPrimary,
+                    (verificationCode.length !== 6 || verifying) && s.btnDisabled,
+                  ]}
+                  onPress={handleVerifyCode}
                   activeOpacity={0.8}
+                  disabled={verificationCode.length !== 6 || verifying}
                 >
-                  <Text style={s.btnPrimaryText}>Continue</Text>
+                  {verifying ? (
+                    <ActivityIndicator color={colors.white} />
+                  ) : (
+                    <Text style={s.btnPrimaryText}>Verify</Text>
+                  )}
                 </TouchableOpacity>
               </View>
             </View>
@@ -935,6 +1037,17 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...shadows.sm,
+  },
+  codeInput: {
+    ...typography.display,
+    color: colors.text.primary,
+    textAlign: 'center',
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingVertical: spacing.lg,
+    marginBottom: spacing.lg,
+    marginTop: spacing.lg,
+    letterSpacing: 8,
   },
   btnDisabled: {
     opacity: 0.3,
