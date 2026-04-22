@@ -41,6 +41,7 @@ import { Referral } from '../types/referral';
 import { loadJobEvents } from '../lib/job-events';
 import { JobEvent } from '../types/job-event';
 import ActivityTimeline from '../components/ActivityTimeline';
+import QuoteCalibrationRow from '../components/QuoteCalibrationRow';
 
 
 
@@ -828,6 +829,14 @@ export default function JobDetailScreen({
             </View>
           )}
         </View>
+
+        {/* SPT-84 — inline quote calibration. Only surface while the AI
+            estimate is still in play (no official quote, no invoice). Once
+            the electrician has priced the job, calibration is done by
+            construction — they've already told the AI what they charge. */}
+        {!hasOfficialQuote && job.invoiceAmount == null && user?.id && (
+          <QuoteCalibrationRow job={job} electricianId={user.id} />
+        )}
 
         {/* Photo thumbnails */}
         {job.customerPhotos && job.customerPhotos.length > 0 && (

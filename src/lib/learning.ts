@@ -24,6 +24,18 @@ export type PricingRecord = {
   quoted_low: number;
   quoted_high: number;
   feedback_accuracy?: string;
+
+  // SPT-84 — calibration fields. Present when the electrician tapped
+  // "calibrate this quote" on JobDetail to bias future quotes toward
+  // their real price. Absent for historical records auto-written on
+  // job completion.
+  job_id?: string;
+  ai_estimate_low_pence?: number;
+  ai_estimate_high_pence?: number;
+  electrician_adjustment_pence?: number; // signed: negative = AI too high
+  adjustment_reason?: string;
+  equipment_tags?: string[];
+  calibrated_at?: string; // ISO
 };
 
 export type CommonJob = {
@@ -159,6 +171,73 @@ export async function loadLearningData(
     common_jobs: data.common_jobs ?? [],
     total_completed_quotes: data.total_completed_quotes ?? 0,
   };
+}
+
+/**
+ * SPT-84 — record a pricing calibration tap. Appends a calibration entry
+ * to ai_learning.pricing_history (signed delta in pence + job context +
+ * equipment tags) and trims the array to the most recent 100 entries so
+ * the jsonb payload doesn't grow unbounded.
+ *
+ * The same array holds historical records (job_type + range) and
+ * calibration records; downstream consumers distinguish by the presence
+ * of calibrated_at / electrician_adjustment_pence fields.
+ */
+export async function recordPricingCalibration(
+  electricianId: string,
+  args: {
+    job: Job;
+    adjustmentPence: number; // signed: positive = user would charge more
+    reason?: string;
+  },
+): Promise<void> {
+  const { job, adjustmentPence, reason } = args;
+
+  // Equipment tags = confirmed equipment on this job. Falls back to names
+  // of any detected equipment if nothing was explicitly confirmed yet.
+  const confirmed = job.equipment.filter((e) => e.confirmed);
+  const equipmentTags = (confirmed.length > 0 ? confirmed : job.equipment).map(
+    (e) => e.equipment_name,
+  );
+
+  const jobType = inferJobType(job.quote.job_summary);
+  const record: PricingRecord = {
+    job_type: jobType,
+    quoted_low: job.quote.total_estimate_low,
+    quoted_high: job.quote.total_estimate_high,
+    job_id: job.id,
+    ai_estimate_low_pence: Math.round(job.quote.total_estimate_low * 100),
+    ai_estimate_high_pence: Math.round(job.quote.total_estimate_high * 100),
+    electrician_adjustment_pence: adjustmentPence,
+    adjustment_reason: reason,
+    equipment_tags: equipmentTags,
+    calibrated_at: new Date().toISOString(),
+  };
+
+  const { data: existing } = await supabase
+    .from('ai_learning')
+    .select('pricing_history')
+    .eq('electrician_id', electricianId)
+    .maybeSingle();
+
+  const pricingHistory: PricingRecord[] = (existing?.pricing_history ?? []).concat(record);
+  if (pricingHistory.length > 100) {
+    pricingHistory.splice(0, pricingHistory.length - 100);
+  }
+
+  const { error } = await supabase.from('ai_learning').upsert(
+    {
+      electrician_id: electricianId,
+      pricing_history: pricingHistory,
+      last_updated: new Date().toISOString(),
+    },
+    { onConflict: 'electrician_id' },
+  );
+
+  if (error) {
+    console.error('[learning] recordPricingCalibration failed:', error.message);
+    throw error;
+  }
 }
 
 /**

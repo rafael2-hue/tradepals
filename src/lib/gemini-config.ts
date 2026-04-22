@@ -699,7 +699,15 @@ const SECTION_TOOL_CALL_RULES = `
 
 export type AILearningData = {
   equipment_patterns: Record<string, { seen: number; confirmed: number; dismissed: number }>;
-  pricing_history: Array<{ job_type: string; quoted_low: number; quoted_high: number }>;
+  pricing_history: Array<{
+    job_type: string;
+    quoted_low: number;
+    quoted_high: number;
+    // SPT-84 — calibration fields present on corrections
+    electrician_adjustment_pence?: number;
+    equipment_tags?: string[];
+    calibrated_at?: string;
+  }>;
   common_jobs: Array<{ job_type: string; count: number; avg_price: number; typical_duration: number }>;
   total_completed_quotes: number;
 };
@@ -766,6 +774,33 @@ function buildLearningSection(learning?: AILearningData): string {
     }
     lines.push('');
     lines.push('These are the ranges you have previously quoted for this electrician. Stay consistent unless the job scope clearly differs.');
+  }
+
+  // SPT-84 — pricing calibrations. Recent electrician corrections to AI
+  // estimates, grouped by job type. Signed average tells the AI whether
+  // past quotes were systematically too high or too low for that kind of
+  // work so future estimates bias toward the electrician's real price.
+  const calibrations = learning.pricing_history.filter(
+    (r) => typeof r.electrician_adjustment_pence === 'number',
+  );
+  if (calibrations.length >= 2) {
+    lines.push('');
+    lines.push('## Calibration Feedback (recent electrician corrections)');
+    const byType: Record<string, number[]> = {};
+    for (const rec of calibrations.slice(-30)) {
+      if (!byType[rec.job_type]) byType[rec.job_type] = [];
+      byType[rec.job_type].push(rec.electrician_adjustment_pence!);
+    }
+    for (const [type, deltas] of Object.entries(byType)) {
+      const avgPence = Math.round(deltas.reduce((a, b) => a + b, 0) / deltas.length);
+      const direction = avgPence > 0 ? 'too low' : avgPence < 0 ? 'too high' : 'about right';
+      const avgPounds = Math.abs(avgPence / 100).toFixed(0);
+      lines.push(
+        `- ${type}: AI estimates tend to be ${direction} by ~£${avgPounds} (n=${deltas.length})`,
+      );
+    }
+    lines.push('');
+    lines.push('When you generate a new estimate for a job type listed above, apply the signed calibration delta before presenting the range. Bias toward the electrician\'s actual price, not the starting-point calculation.');
   }
 
   return lines.join('\n');
