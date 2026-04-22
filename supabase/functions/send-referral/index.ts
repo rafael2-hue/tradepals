@@ -285,7 +285,10 @@ serve(async (req) => {
     }
 
     // ── INVITE path: no account yet, send magic link. ──
-    // Reject if an unclaimed invite for this (email, job) already exists.
+    // If an unclaimed invite for this (email, job) already exists, rotate the
+    // token and re-send the email. This lets the referrer resend when the
+    // original email got lost/deleted — no 409 dead-end.
+    const inviteToken = generateInviteToken();
     const { data: existing } = await admin
       .from('pending_invites')
       .select('id')
@@ -293,27 +296,37 @@ serve(async (req) => {
       .ilike('email', email)
       .is('claimed_at', null)
       .maybeSingle();
-    if (existing) {
-      return json({
-        ok: false,
-        error: 'An invite for this email is already pending on this job.',
-      }, 409);
-    }
 
-    const inviteToken = generateInviteToken();
-    const { data: inviteRow, error: inviteErr } = await admin
-      .from('pending_invites')
-      .insert({
-        email,
-        job_id,
-        referrer_id: referrerId,
-        referrer_commission_rate: DEFAULT_RATE,
-        note: note ?? null,
-        invite_token: inviteToken,
-      })
-      .select('id')
-      .single();
-    if (inviteErr) return json({ ok: false, error: inviteErr.message }, 500);
+    let inviteRow: { id: string };
+    if (existing) {
+      const { data: updated, error: updErr } = await admin
+        .from('pending_invites')
+        .update({
+          invite_token: inviteToken,
+          note: note ?? null,
+          referrer_commission_rate: DEFAULT_RATE,
+        })
+        .eq('id', existing.id)
+        .select('id')
+        .single();
+      if (updErr || !updated) return json({ ok: false, error: updErr?.message ?? 'failed to refresh invite' }, 500);
+      inviteRow = updated;
+    } else {
+      const { data: inserted, error: inviteErr } = await admin
+        .from('pending_invites')
+        .insert({
+          email,
+          job_id,
+          referrer_id: referrerId,
+          referrer_commission_rate: DEFAULT_RATE,
+          note: note ?? null,
+          invite_token: inviteToken,
+        })
+        .select('id')
+        .single();
+      if (inviteErr || !inserted) return json({ ok: false, error: inviteErr?.message ?? 'failed to create invite' }, 500);
+      inviteRow = inserted;
+    }
 
     try {
       await sendInviteEmail({
