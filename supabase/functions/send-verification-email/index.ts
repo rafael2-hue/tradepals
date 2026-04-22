@@ -44,16 +44,16 @@ Deno.serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: 'QuotePilot <noreply@quotepilot.com>',
+        from: 'TradePals <noreply@tradepals.co>',
         to: [email],
-        subject: 'Your QuotePilot Verification Code',
+        subject: 'Your TradePals Verification Code',
         html: `
           <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 480px; margin: 0 auto; padding: 40px 24px;">
             <h1 style="font-size: 24px; font-weight: 700; color: #0D0D0D; margin-bottom: 8px;">
               Verification Code
             </h1>
             <p style="font-size: 16px; color: #525252; line-height: 24px; margin-bottom: 32px;">
-              Enter this code in the QuotePilot app to verify your account:
+              Enter this code in the TradePals app to verify your account:
             </p>
             <div style="background: #F2F2F7; border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 32px;">
               <span style="font-size: 36px; font-weight: 700; letter-spacing: 8px; color: #0D0D0D;">
@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
             </p>
             <hr style="border: none; border-top: 1px solid #E5E5E5; margin: 32px 0;" />
             <p style="font-size: 12px; color: #8E8E93;">
-              QuotePilot — AI-powered quoting for electricians
+              TradePals — AI-powered quoting for electricians
             </p>
           </div>
         `,

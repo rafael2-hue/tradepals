@@ -8,7 +8,7 @@
  *    notify the target.
  * 2. INVITE — no account yet for referee_email. We mint an unguessable
  *    invite_token, store a pending_invites row, and email the target a
- *    magic link (https://quotepilot.com/invite/<token>). When they sign up
+ *    magic link (https://tradepals.co/invite/<token>). When they sign up
  *    through that link, the post-signup hook claims the invite: the lead
  *    attaches and a referrals row is created.
  *
@@ -29,7 +29,7 @@ const corsHeaders = {
 };
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') ?? '';
-const INVITE_BASE_URL = Deno.env.get('INVITE_BASE_URL') ?? 'https://quotepilot.com/invite';
+const INVITE_BASE_URL = Deno.env.get('INVITE_BASE_URL') ?? 'https://tradepals.co/invite';
 const DEFAULT_RATE = 0.10;
 
 function json(body: unknown, status = 200): Response {
@@ -64,14 +64,14 @@ async function sendInviteEmail(params: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: 'QuotePilot <noreply@quotepilot.com>',
+      from: 'TradePals <noreply@tradepals.co>',
       to: [params.to],
-      subject: `${params.referrerName} just referred a job to you on QuotePilot`,
+      subject: `${params.referrerName} just referred a job to you on TradePals`,
       html: `
         <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:40px 24px;">
           <h1 style="font-size:24px;font-weight:700;color:#0D0D0D;margin:0 0 8px;">A lead's been passed to you</h1>
           <p style="font-size:16px;color:#525252;line-height:24px;margin:0 0 20px;">
-            <strong>${params.referrerName}</strong> referred a job to you through QuotePilot. Sign up to claim it — the full customer quote will be waiting in your Jobs list.
+            <strong>${params.referrerName}</strong> referred a job to you through TradePals. Sign up to claim it — the full customer quote will be waiting in your Jobs list.
           </p>
           <div style="background:#F2F2F7;border-radius:12px;padding:20px;margin:0 0 24px;">
             <p style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#8E8E93;">Customer</p>
@@ -82,7 +82,7 @@ async function sendInviteEmail(params: {
           ${params.note ? `<p style="font-size:14px;color:#525252;font-style:italic;margin:0 0 24px;">"${params.note}"</p>` : ''}
           <a href="${params.inviteUrl}" style="display:inline-block;background:#007AFF;color:#fff;text-decoration:none;padding:14px 28px;border-radius:12px;font-size:16px;font-weight:600;">Claim this lead</a>
           <p style="font-size:12px;color:#8E8E93;margin:24px 0 0;line-height:18px;">
-            QuotePilot is the voice-first business assistant for UK electricians. When the customer pays, ${params.referrerName} earns a 10% referral fee and you keep the rest after the standard platform commission.
+            TradePals is the voice-first business assistant for UK electricians. When the customer pays, ${params.referrerName} earns a 10% referral fee and you keep the rest after the standard platform commission.
           </p>
         </div>
       `,
@@ -110,7 +110,7 @@ async function sendAssignmentEmail(params: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: 'QuotePilot <noreply@quotepilot.com>',
+      from: 'TradePals <noreply@tradepals.co>',
       to: [params.to],
       subject: `${params.referrerName} just referred a job to you`,
       html: `
@@ -214,7 +214,7 @@ serve(async (req) => {
 
     const customerName = job.quote?.customer_name ?? 'Customer';
     const jobSummary = job.quote?.job_summary ?? 'Electrical work';
-    const referrerName = referrer.business_name || referrer.contact_name || 'A QuotePilot user';
+    const referrerName = referrer.business_name || referrer.contact_name || 'A TradePals user';
 
     // Look up referee by email.
     const { data: referee } = await admin
