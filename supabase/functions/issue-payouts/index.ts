@@ -127,6 +127,19 @@ serve(async (req) => {
         .from('jobs')
         .update({ payout_at: nowIso, payout_stripe_transfer_id: transfer.id })
         .eq('id', row.id);
+      // SPT-86 — timeline event
+      try {
+        await admin.from('job_events').insert({
+          job_id: row.id,
+          type: 'payout_sent',
+          title: 'Payout sent to your bank',
+          body: `£${(pence / 100).toFixed(2)} transferred via Stripe`,
+          metadata: { stripe_transfer_id: transfer.id, amount_pence: pence },
+          occurred_at: nowIso,
+        });
+      } catch (e) {
+        console.warn('[job_events] payout_sent write failed:', (e as Error).message);
+      }
       results.electrician_paid++;
     } catch (err: any) {
       console.error('[issue-payouts] electrician transfer failed:', row.id, err?.message);
@@ -170,6 +183,32 @@ serve(async (req) => {
         .from('referrals')
         .update({ payout_at: nowIso, payout_stripe_transfer_id: transfer.id })
         .eq('id', row.id);
+      // SPT-86 — timeline event. Fetch job_id from the referrals row
+      // for the insert (not selected above; re-query cheaply).
+      try {
+        const { data: refRow } = await admin
+          .from('referrals')
+          .select('job_id')
+          .eq('id', row.id)
+          .maybeSingle();
+        if (refRow?.job_id) {
+          await admin.from('job_events').insert({
+            job_id: refRow.job_id,
+            type: 'referrer_payout_sent',
+            title: 'Referral payout sent',
+            body: `£${(pence / 100).toFixed(2)} transferred to the referrer via Stripe`,
+            metadata: {
+              stripe_transfer_id: transfer.id,
+              amount_pence: pence,
+              referral_id: row.id,
+              referrer_id: row.referrer_id,
+            },
+            occurred_at: nowIso,
+          });
+        }
+      } catch (e) {
+        console.warn('[job_events] referrer_payout_sent write failed:', (e as Error).message);
+      }
       results.referrer_paid++;
     } catch (err: any) {
       console.error('[issue-payouts] referrer transfer failed:', row.id, err?.message);

@@ -109,6 +109,25 @@ serve(async (req) => {
       .eq('id', invite.id);
     if (inviteUpdateErr) console.warn('[claim-invite] invite update failed:', inviteUpdateErr.message);
 
+    // SPT-86 — timeline event so the new owner sees the lead arrive.
+    try {
+      await admin.from('job_events').insert({
+        job_id: invite.job_id,
+        type: 'referral_claimed',
+        title: `Referred lead claimed from ${referrer.business_name || referrer.contact_name || 'another electrician'}`,
+        body: invite.note ?? null,
+        metadata: {
+          referrer_id: invite.referrer_id,
+          referee_id: newElectricianId,
+          referral_id: referralRow.id,
+          referrer_commission_rate: invite.referrer_commission_rate,
+        },
+        occurred_at: now.toISOString(),
+      });
+    } catch (e) {
+      console.warn('[claim-invite] job_events write failed:', (e as Error).message);
+    }
+
     // Ping the original referrer so they know the invite was accepted.
     try {
       await admin.functions.invoke('send-push-notification', {

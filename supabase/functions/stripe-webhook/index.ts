@@ -13,6 +13,38 @@ const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
 /**
+ * SPT-86 — append a lifecycle event to job_events. Fire-and-forget;
+ * failures log but don't break the webhook since the source-of-truth
+ * mutation (the jobs row update) has already succeeded.
+ */
+async function writeJobEvent(args: {
+  jobId: string;
+  type: string;
+  title: string;
+  body?: string;
+  metadata?: Record<string, unknown>;
+  occurredAt?: string;
+}) {
+  try {
+    const { error } = await supabase.from('job_events').insert({
+      job_id: args.jobId,
+      type: args.type,
+      title: args.title,
+      body: args.body ?? null,
+      metadata: args.metadata ?? {},
+      occurred_at: args.occurredAt ?? new Date().toISOString(),
+    });
+    if (error) console.error('[job_events] insert failed:', error.message);
+  } catch (e) {
+    console.error('[job_events] write threw:', e);
+  }
+}
+
+function formatGBP(pence: number): string {
+  return '£' + (pence / 100).toFixed(2);
+}
+
+/**
  * Commission tiers — 5% to 15% based on invoice amount in pence.
  * Larger jobs get lower commission rates.
  */
@@ -102,6 +134,21 @@ async function handlePaymentCompleted(
     console.error('DB update error:', dbError);
     throw new Error(`Failed to update job: ${dbError.message}`);
   }
+
+  // SPT-86 — timeline event
+  await writeJobEvent({
+    jobId,
+    type: 'payment_succeeded',
+    title: 'Payment received',
+    body: `${formatGBP(amountPence)} paid · ${formatGBP(electricianPayoutPence)} payout after commission`,
+    metadata: {
+      amount_pence: amountPence,
+      commission_pence: commissionPence,
+      electrician_payout_pence: electricianPayoutPence,
+      referrer_payout_pence: referrerPayoutPence,
+    },
+    occurredAt: nowIso,
+  });
 
   // SPT-41 — mark referral paid + record the payout. No disbursement yet;
   // the referrer's earnings accrue in the ledger and are settled manually
@@ -315,18 +362,34 @@ Deno.serve(async (req) => {
       }
 
       if (jobId) {
+        const refundedAt = new Date().toISOString();
         await supabase
           .from('jobs')
           .update({
             invoice_status: 'refunded',
             payment_status: 'refunded',
-            refunded_at: new Date().toISOString(),
+            refunded_at: refundedAt,
           })
           .eq('id', jobId);
         await supabase
           .from('referrals')
           .update({ status: 'cancelled' })
           .eq('job_id', jobId);
+        // SPT-86 — timeline event
+        await writeJobEvent({
+          jobId,
+          type: 'refund_initiated',
+          title: 'Refund initiated',
+          body: typeof charge.amount_refunded === 'number'
+            ? `${formatGBP(charge.amount_refunded)} refunded via Stripe`
+            : 'Refund processed via Stripe',
+          metadata: {
+            stripe_charge_id: charge.id,
+            stripe_payment_intent: paymentIntentId,
+            amount_refunded_pence: charge.amount_refunded,
+          },
+          occurredAt: refundedAt,
+        });
       } else {
         console.error('[stripe-webhook] charge.refunded: could not match job for', charge.id, paymentIntentId);
       }

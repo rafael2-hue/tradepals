@@ -10,6 +10,28 @@ const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
+// SPT-86 — append a lifecycle event to job_events. Fire-and-forget.
+async function writeJobEvent(args: {
+  jobId: string;
+  type: string;
+  title: string;
+  body?: string;
+  metadata?: Record<string, unknown>;
+}) {
+  try {
+    const { error } = await supabase.from('job_events').insert({
+      job_id: args.jobId,
+      type: args.type,
+      title: args.title,
+      body: args.body ?? null,
+      metadata: args.metadata ?? {},
+    });
+    if (error) console.error('[job_events] insert failed:', error.message);
+  } catch (e) {
+    console.error('[job_events] write threw:', e);
+  }
+}
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers':
@@ -100,6 +122,21 @@ Deno.serve(async (req) => {
     if (dbError) {
       console.error('DB update error:', dbError);
     }
+
+    // SPT-86 — timeline event
+    await writeJobEvent({
+      jobId: job_id,
+      type: 'invoice_sent',
+      title: 'Invoice sent',
+      body: customer_email
+        ? `£${amount.toLocaleString()} · sent to ${customer_email}`
+        : `£${amount.toLocaleString()} invoice dispatched`,
+      metadata: {
+        amount_pence: amountPence,
+        channel: customer_email ? 'email' : 'push',
+        stripe_checkout_session_id: session.id,
+      },
+    });
 
     // Send push notification to customer if they have the app
     const { data: jobData } = await supabase
