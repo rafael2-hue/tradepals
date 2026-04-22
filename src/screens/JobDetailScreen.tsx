@@ -38,6 +38,9 @@ import { EICRCertificate } from '../types/eicr';
 import { getReferralForJob } from '../lib/referrals';
 import { supabase } from '../lib/supabase';
 import { Referral } from '../types/referral';
+import { loadJobEvents } from '../lib/job-events';
+import { JobEvent } from '../types/job-event';
+import ActivityTimeline from '../components/ActivityTimeline';
 
 
 
@@ -112,11 +115,19 @@ export default function JobDetailScreen({
   const [referral, setReferral] = useState<Referral | null>(null);
   const [referrerName, setReferrerName] = useState<string | null>(null);
   const [refereeName, setRefereeName] = useState<string | null>(null);
+  const [jobEvents, setJobEvents] = useState<JobEvent[]>([]);
 
   // Load linked certificates for this job
   React.useEffect(() => {
     if (passedJob?.id) {
       loadCertificatesForJob(passedJob.id).then(setLinkedCerts);
+    }
+  }, [passedJob?.id]);
+
+  // SPT-86 — lifecycle events for the timeline
+  React.useEffect(() => {
+    if (passedJob?.id) {
+      loadJobEvents(passedJob.id).then(setJobEvents);
     }
   }, [passedJob?.id]);
 
@@ -934,6 +945,31 @@ export default function JobDetailScreen({
                 ) : (
                   <Text style={styles.emptyDetail}>No payment yet — send the invoice to get paid.</Text>
                 )}
+              </View>
+            )}
+          </View>
+
+          {/* SPT-86 — Activity timeline. Stripe-style chronological log of
+              every lifecycle event the system recorded for this job. */}
+          <View style={styles.detailsSection}>
+            <TouchableOpacity style={styles.collapsibleHeader} onPress={() => toggleSection('activity')} activeOpacity={0.7}>
+              <View style={styles.sectionTitleRow}>
+                <Text style={styles.sectionTitle}>Activity</Text>
+                {jobEvents.length > 0 && (
+                  <View style={styles.notesCountBadge}>
+                    <Text style={styles.notesCountText}>{jobEvents.length}</Text>
+                  </View>
+                )}
+              </View>
+              <Ionicons
+                name={openSection === 'activity' ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color={colors.text.tertiary}
+              />
+            </TouchableOpacity>
+            {openSection === 'activity' && (
+              <View style={styles.sectionBody}>
+                <ActivityTimeline events={jobEvents} />
               </View>
             )}
           </View>
