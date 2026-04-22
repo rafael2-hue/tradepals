@@ -429,7 +429,15 @@ Source of truth: **Linear** (SPT team). Workspace ID + state IDs cached in the a
 - **SPT-62** Privacy & Terms links under forgot-password / login footer
 - **New AppIcon** Three-layer Liquid Glass bundle (iOS 26+) with flat PNG fallback for iOS ≤25 (iPhone XR, etc.)
 
-### Open — Todo (pick next)
+### Launch-cut priorities (in order)
+1. **SPT-86** Stripe-style activity timeline on JobDetailScreen — P1 Urgent. This IS the electrician's dashboard (they never see Stripe's). Append-only `job_events` table + collapsible Activity section. Writes from every webhook/handler. In launch cut.
+2. **SPT-84** Inline quote calibration buttons (−£30 / +£10 / +£30 etc.) that train per-electrician pricing model — P1 Urgent. The real moat: labelled pricing data nobody can replicate. Every week of launch traffic without this is free training data thrown away.
+3. **SPT-80** Live-mode Stripe parity — register live webhook endpoint, rotate keys to live values, delete orphan legacy test-mode endpoint. Mandatory before launch.
+4. **SPT-82** Apply migration 017 + set `app.payouts_cron_secret` GUC so nightly pg_cron sweep authenticates. Mandatory before launch.
+5. **SPT-85** Refund-after-payout reversal — block or reverse, no silent platform loss. High priority before live traffic.
+6. **SPT-83** `issue-payouts` idempotency-key retry semantics — transient transfer failures pollute the key for 24h.
+
+### Open — Todo (post-launch)
 - **SPT-42** Course module — industry learning content
 - **SPT-50** Full voice control mode feature
 
