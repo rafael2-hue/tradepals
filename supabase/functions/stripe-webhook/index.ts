@@ -6,7 +6,15 @@ const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, {
   httpClient: Stripe.createFetchHttpClient(),
 });
 
-const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET')!;
+// SPT-80 — accept both live- and test-mode signatures so a single project
+// can receive webhooks from either Stripe mode without redeploys. Falls
+// back to the legacy single-secret name for projects that haven't split
+// yet. Try each in turn; if one verifies, the event is trusted.
+const webhookSecrets = [
+  Deno.env.get('STRIPE_WEBHOOK_SECRET_LIVE'),
+  Deno.env.get('STRIPE_WEBHOOK_SECRET_TEST'),
+  Deno.env.get('STRIPE_WEBHOOK_SECRET'),
+].filter((s): s is string => !!s);
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -261,21 +269,35 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Verify webhook signature
-    let event: Stripe.Event;
-    try {
-      event = await stripe.webhooks.constructEventAsync(
-        body,
-        signature,
-        webhookSecret,
+    // Verify webhook signature — SPT-80: try each configured secret
+    // (live, test, legacy) until one verifies. Logs which mode was used
+    // so test-mode events are distinguishable in prod logs.
+    if (webhookSecrets.length === 0) {
+      console.error('No STRIPE_WEBHOOK_SECRET* configured');
+      return new Response(
+        JSON.stringify({ error: 'Webhook secret not configured' }),
+        { status: 500, headers: { 'Content-Type': 'application/json' } },
       );
-    } catch (err: any) {
-      console.error('Webhook signature verification failed:', err.message);
+    }
+
+    let event: Stripe.Event | null = null;
+    let lastErr: unknown = null;
+    for (const secret of webhookSecrets) {
+      try {
+        event = await stripe.webhooks.constructEventAsync(body, signature, secret);
+        break;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    if (!event) {
+      console.error('Webhook signature verification failed against all configured secrets:', (lastErr as Error)?.message);
       return new Response(
         JSON.stringify({ error: 'Invalid signature' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } },
       );
     }
+    console.log(`[stripe-webhook] verified event ${event.id} (livemode=${event.livemode}) type=${event.type}`);
 
     // Handle Checkout Session completed (customer paid via external link)
     if (event.type === 'checkout.session.completed') {

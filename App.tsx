@@ -87,6 +87,7 @@ import SubscriptionScreen from './src/screens/SubscriptionScreen';
 import { colors } from './src/constants/colors';
 import { extractSlugFromUrl, extractInviteTokenFromUrl } from './src/lib/deep-link';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import EnvBanner from './src/components/EnvBanner';
 import FloatingTabBar from './src/components/FloatingTabBar';
 
 import { PostHogProvider as PHProvider, usePostHog } from 'posthog-react-native';
@@ -548,12 +549,14 @@ function App() {
               <StatusBar style="dark" />
               <PostHogScreenTracker navigationRef={navigationRef} />
               <AppContent navigationRef={navigationRef} />
+              <EnvBanner />
             </NavigationContainer>
           </PHProvider>
         ) : (
           <NavigationContainer ref={navigationRef}>
             <StatusBar style="dark" />
             <AppContent navigationRef={navigationRef} />
+            <EnvBanner />
           </NavigationContainer>
         )}
       </GuestProvider>
