@@ -255,6 +255,18 @@ Deno.serve(async (req) => {
         });
       }
 
+      // Persist the PaymentIntent id so `charge.refunded` (which only carries
+      // charge.payment_intent, not our metadata) can match the job later.
+      const paymentIntentId = typeof session.payment_intent === 'string'
+        ? session.payment_intent
+        : session.payment_intent?.id ?? null;
+      if (paymentIntentId) {
+        await supabase
+          .from('jobs')
+          .update({ stripe_payment_intent_id: paymentIntentId })
+          .eq('id', jobId);
+      }
+
       await handlePaymentCompleted(jobId, electricianId, amountPence);
     }
 
@@ -283,11 +295,25 @@ Deno.serve(async (req) => {
       });
     }
 
-    // SPT-79: reverse settlement on refund
+    // SPT-79: reverse settlement on refund.
+    // Charge.metadata is empty for Checkout-Session–originated payments — match
+    // the job via stripe_payment_intent_id instead (stored on checkout.session.completed).
     if (event.type === 'charge.refunded') {
       const charge = event.data.object as Stripe.Charge;
-      const metadata = charge.metadata || {};
-      const jobId = metadata.job_id;
+      const paymentIntentId = typeof charge.payment_intent === 'string'
+        ? charge.payment_intent
+        : charge.payment_intent?.id ?? null;
+
+      let jobId: string | null = (charge.metadata || {}).job_id ?? null;
+      if (!jobId && paymentIntentId) {
+        const { data: job } = await supabase
+          .from('jobs')
+          .select('id')
+          .eq('stripe_payment_intent_id', paymentIntentId)
+          .maybeSingle();
+        jobId = job?.id ?? null;
+      }
+
       if (jobId) {
         await supabase
           .from('jobs')
@@ -297,11 +323,12 @@ Deno.serve(async (req) => {
             refunded_at: new Date().toISOString(),
           })
           .eq('id', jobId);
-        // Mirror on the referral ledger if this job had one.
         await supabase
           .from('referrals')
           .update({ status: 'cancelled' })
           .eq('job_id', jobId);
+      } else {
+        console.error('[stripe-webhook] charge.refunded: could not match job for', charge.id, paymentIntentId);
       }
       return new Response(JSON.stringify({ received: true }), {
         status: 200,
