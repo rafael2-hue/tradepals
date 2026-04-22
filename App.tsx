@@ -256,7 +256,12 @@ function ElectricianTabs() {
   return (
     <Tab.Navigator
       tabBar={(props) => <FloatingTabBar {...props} />}
-      screenOptions={{ headerShown: false }}
+      screenOptions={{
+        headerShown: false,
+        // SPT-90 — kill the default tab bar container background; our
+        // FloatingTabBar renders its own white pill with shadow.
+        tabBarStyle: { backgroundColor: 'transparent', borderTopWidth: 0, elevation: 0 },
+      }}
     >
       <Tab.Screen name="Quote" component={QuoteStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
       <Tab.Screen name="Certs" component={EICRStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />

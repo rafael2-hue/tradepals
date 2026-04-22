@@ -1,17 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
+import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
 
-const ICON_MAP: Record<string, { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }> = {
-  Quote: { active: 'cash', inactive: 'cash-outline' },
-  Certs: { active: 'document-text', inactive: 'document-text-outline' },
-  Jobs: { active: 'briefcase', inactive: 'briefcase-outline' },
-  Support: { active: 'help-buoy', inactive: 'help-buoy-outline' },
+// SPT-90 — iOS-style pill: white outer capsule, light-grey inner capsule
+// for the active tab, blue icon + label on active, black on inactive,
+// labels always visible.
+// SPT-90 — Files-app style: same filled icon for active and inactive,
+// only the color changes (blue vs black). Solid glyphs throughout.
+const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
+  Quote: 'cash',
+  Certs: 'document-text',
+  Jobs: 'briefcase',
+  Support: 'help-buoy',
 };
 
 export default function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
@@ -24,9 +30,6 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
     if (!ready) return;
     const layout = tabLayouts.current[state.index];
     if (!layout) return;
-
-    // Only the pill indicator slides — icons no longer scale-pop on press
-    // (SPT-25). The indicator sliding alone gives enough visual feedback.
     Animated.spring(slideX, {
       toValue: layout.x,
       useNativeDriver: false,
@@ -35,7 +38,6 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
     }).start();
   }, [state.index, ready]);
 
-  // Visibility checks AFTER all hooks
   const focusedRoute = state.routes[state.index];
   const focusedDescriptor = descriptors[focusedRoute.key];
   const tabBarStyle = focusedDescriptor.options.tabBarStyle as { display?: string } | undefined;
@@ -60,72 +62,67 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
 
   return (
     <View style={[styles.outer, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      <View style={styles.pillWrapper}>
-        <BlurView intensity={80} tint="light" style={styles.blur} />
-        <View style={styles.tint} />
-        <View style={styles.pillContent}>
-          {ready && (
-            <Animated.View
-              style={[
-                styles.indicator,
-                {
-                  width: indicatorWidth,
-                  transform: [{ translateX: slideX }],
-                },
-              ]}
-            />
-          )}
+      <View style={styles.pill}>
+        {ready && (
+          <Animated.View
+            style={[
+              styles.indicator,
+              {
+                width: indicatorWidth,
+                transform: [{ translateX: slideX }],
+              },
+            ]}
+          />
+        )}
 
-          {state.routes.map((route, index) => {
-            const focused = state.index === index;
-            const icons = ICON_MAP[route.name] ?? { active: 'ellipse', inactive: 'ellipse-outline' };
-            const iconName = focused ? icons.active : icons.inactive;
-            const label = route.name;
+        {state.routes.map((route, index) => {
+          const focused = state.index === index;
+          const iconName = ICON_MAP[route.name] ?? 'ellipse';
+          const label = route.name;
 
-            const onPress = () => {
-              const event = navigation.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              });
-              if (!focused && !event.defaultPrevented) {
-                navigation.navigate(route.name);
-              }
-            };
+          const onPress = () => {
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (!focused && !event.defaultPrevented) {
+              navigation.navigate(route.name);
+            }
+          };
 
-            const onLongPress = () => {
-              navigation.emit({ type: 'tabLongPress', target: route.key });
-            };
+          const onLongPress = () => {
+            navigation.emit({ type: 'tabLongPress', target: route.key });
+          };
 
-            return (
-              <TouchableOpacity
-                key={route.key}
-                accessibilityRole="button"
-                accessibilityState={focused ? { selected: true } : {}}
-                accessibilityLabel={label}
-                onPress={onPress}
-                onLongPress={onLongPress}
-                style={styles.tab}
-                activeOpacity={0.6}
-                onLayout={(e) => handleTabLayout(index, e)}
+          return (
+            <TouchableOpacity
+              key={route.key}
+              accessibilityRole="button"
+              accessibilityState={focused ? { selected: true } : {}}
+              accessibilityLabel={label}
+              onPress={onPress}
+              onLongPress={onLongPress}
+              style={styles.tab}
+              activeOpacity={0.6}
+              onLayout={(e) => handleTabLayout(index, e)}
+            >
+              <Ionicons
+                name={iconName}
+                size={28}
+                color={focused ? colors.payment : colors.text.primary}
+              />
+              <Text
+                style={[
+                  styles.label,
+                  { color: focused ? colors.payment : colors.text.primary },
+                ]}
               >
-                <Ionicons
-                  name={iconName}
-                  size={22}
-                  color={focused ? colors.payment : 'rgba(0,0,0,0.35)'}
-                />
-                <Text
-                  style={[
-                    styles.label,
-                    { color: focused ? colors.payment : 'rgba(0,0,0,0.3)' },
-                  ]}
-                >
-                  {label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+                {label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );
@@ -138,50 +135,34 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     paddingTop: 8,
+    alignItems: 'center',
   },
-  pillWrapper: {
-    marginHorizontal: 40,
-    borderRadius: 24,
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(0,0,0,0.08)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  blur: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  tint: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-  },
-  pillContent: {
+  pill: {
     flexDirection: 'row',
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-    gap: 4,
+    backgroundColor: colors.white,
+    borderRadius: radii.pill,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
+    ...shadows.lg,
   },
   indicator: {
     position: 'absolute',
-    top: 6,
-    bottom: 6,
-    borderRadius: 18,
-    backgroundColor: 'rgba(0,122,255,0.10)',
+    top: 4,
+    bottom: 4,
+    left: 0,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bg.input,
   },
   tab: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
-    borderRadius: 18,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: radii.pill,
     gap: 2,
   },
   label: {
     ...typography.tiny,
-    fontFamily: typography.labelSm.fontFamily,
-    letterSpacing: 0.1,
+    fontWeight: '600',
   },
 });
