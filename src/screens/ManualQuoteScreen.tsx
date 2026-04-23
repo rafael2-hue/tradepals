@@ -83,7 +83,44 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
         customerEmail: email.trim() || undefined,
       });
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to generate quote. Please try again.');
+      const msg = String(err?.message || '');
+      const isTransient =
+        msg.includes('temporarily busy') ||
+        msg.includes('UNAVAILABLE') ||
+        msg.includes('503') ||
+        msg.includes('overloaded') ||
+        msg.includes('Network') ||
+        msg.includes('timed out');
+      const isQuota =
+        msg.includes('quota') ||
+        msg.includes('RESOURCE_EXHAUSTED') ||
+        msg.includes('429');
+
+      if (isQuota) {
+        Alert.alert(
+          'AI quota reached',
+          'The AI has hit its usage limit for the day. Please contact support if this keeps happening.',
+          [{ text: 'OK' }],
+        );
+      } else if (isTransient) {
+        Alert.alert(
+          'AI is busy',
+          "The AI didn't respond in time. Your details are saved — tap Try Again in a moment.",
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Try Again', onPress: () => handleSubmit() },
+          ],
+        );
+      } else {
+        Alert.alert(
+          "Couldn't generate quote",
+          msg || 'Something went wrong. Your details are saved — try again, or adjust the description and retry.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Try Again', onPress: () => handleSubmit() },
+          ],
+        );
+      }
     } finally {
       setSubmitting(false);
     }
