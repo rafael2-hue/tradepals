@@ -13,6 +13,7 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { MenuView } from '@react-native-menu/menu';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -638,36 +639,83 @@ export default function JobDetailScreen({
             >
               <Ionicons name="call" size={20} color={colors.text.primary} />
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.headerActionBtn}
-              activeOpacity={0.6}
-              onPress={() => {
-                // SPT-41 — hide "Pass to another electrician" once the job
-                // has already been referred or the invoice has been paid.
-                // The edge function is the authoritative guard (it also
-                // checks caller owns the job), this is just the UX hint.
-                const canRefer = job.invoiceStatus !== 'paid' && !job.referredBy;
-                const options = [
-                  ...(canRefer
-                    ? [{
-                        text: 'Pass to another electrician',
-                        onPress: () =>
-                          navigation.navigate('ReferJob', {
-                            jobId: job.id,
-                            jobSummary: job.quote.job_summary,
-                            customerName: job.quote.customer_name,
-                          }),
-                      }]
-                    : []),
-                  ...(job.invoiceAmount != null ? [{ text: 'Download Invoice PDF', onPress: () => { const q = job.officialQuote ?? job.quote; generateInvoicePdf({ electricianName: electrician?.business_name ?? 'Electrician', electricianPhone: electrician?.phone ?? undefined, electricianEmail: user?.email ?? undefined, customerName: q.customer_name, customerAddress: q.customer_address ?? undefined, jobSummary: q.job_summary, lineItems: q.line_items, materials: q.materials, totalAmount: job.invoiceAmount ?? q.total_estimate_high, invoiceDate: job.invoiceSentAt ? new Date(job.invoiceSentAt).toISOString() : new Date().toISOString(), jobId: job.id, notes: q.notes ?? undefined }); } }] : []),
-                  { text: 'Delete Job', style: 'destructive' as const, onPress: () => Alert.alert('Delete Job', 'Are you sure?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteJob(job.id, user?.id).then(() => navigation.goBack()); } }]) },
-                  { text: 'Cancel', style: 'cancel' as const },
-                ];
-                Alert.alert('Actions', undefined, options);
+            {/* SPT-95 — iOS-native UIMenu via @react-native-menu/menu.
+                SPT-41 — "Pass to another electrician" is hidden once the
+                job has been referred or invoice is paid (edge fn is the
+                authoritative guard; this is just the UX hint). */}
+            <MenuView
+              title="Actions"
+              onPressAction={({ nativeEvent }) => {
+                switch (nativeEvent.event) {
+                  case 'refer':
+                    navigation.navigate('ReferJob', {
+                      jobId: job.id,
+                      jobSummary: job.quote.job_summary,
+                      customerName: job.quote.customer_name,
+                    });
+                    break;
+                  case 'download': {
+                    const q = job.officialQuote ?? job.quote;
+                    generateInvoicePdf({
+                      electricianName: electrician?.business_name ?? 'Electrician',
+                      electricianPhone: electrician?.phone ?? undefined,
+                      electricianEmail: user?.email ?? undefined,
+                      customerName: q.customer_name,
+                      customerAddress: q.customer_address ?? undefined,
+                      jobSummary: q.job_summary,
+                      lineItems: q.line_items,
+                      materials: q.materials,
+                      totalAmount: job.invoiceAmount ?? q.total_estimate_high,
+                      invoiceDate: job.invoiceSentAt
+                        ? new Date(job.invoiceSentAt).toISOString()
+                        : new Date().toISOString(),
+                      jobId: job.id,
+                      notes: q.notes ?? undefined,
+                    });
+                    break;
+                  }
+                  case 'delete':
+                    Alert.alert('Delete Job', 'Are you sure?', [
+                      { text: 'Cancel', style: 'cancel' },
+                      {
+                        text: 'Delete',
+                        style: 'destructive',
+                        onPress: () => {
+                          deleteJob(job.id, user?.id).then(() => navigation.goBack());
+                        },
+                      },
+                    ]);
+                    break;
+                }
               }}
+              actions={[
+                ...(job.invoiceStatus !== 'paid' && !job.referredBy
+                  ? [{
+                      id: 'refer',
+                      title: 'Pass to another electrician',
+                      image: Platform.select({ ios: 'paperplane', android: 'ic_menu_send' }),
+                    }]
+                  : []),
+                ...(job.invoiceAmount != null
+                  ? [{
+                      id: 'download',
+                      title: 'Download Invoice PDF',
+                      image: Platform.select({ ios: 'square.and.arrow.down', android: 'ic_menu_save' }),
+                    }]
+                  : []),
+                {
+                  id: 'delete',
+                  title: 'Delete Job',
+                  attributes: { destructive: true },
+                  image: Platform.select({ ios: 'trash', android: 'ic_menu_delete' }),
+                },
+              ]}
+              shouldOpenOnLongPress={false}
             >
-              <Ionicons name="ellipsis-horizontal" size={20} color={colors.text.primary} />
-            </TouchableOpacity>
+              <TouchableOpacity style={styles.headerActionBtn} activeOpacity={0.6}>
+                <Ionicons name="ellipsis-horizontal" size={20} color={colors.text.primary} />
+              </TouchableOpacity>
+            </MenuView>
           </View>
         }
       />
