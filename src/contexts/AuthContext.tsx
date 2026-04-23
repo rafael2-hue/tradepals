@@ -162,7 +162,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         body: { invite_token: token },
       });
       if (error) {
-        console.warn('[AuthContext] claim-invite failed:', error.message);
+        // SPT-75 — unwrap the real server error instead of logging the
+        // generic "non-2xx" message.
+        const { unwrapInvokeError } = require('../lib/invoke-errors');
+        const detail = await unwrapInvokeError(error);
+        console.warn('[AuthContext] claim-invite failed:', detail);
         return;
       }
       if (data?.ok) {

@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { unwrapInvokeError } from './invoke-errors';
 
 export type SendInvoiceResult = {
   success: boolean;
@@ -51,18 +52,9 @@ export async function sendInvoice(
       });
 
       if (error) {
-        let detail = typeof data === 'object' && data && 'error' in data ? (data as any).error : error.message;
-        try {
-          const resp = (error as any)?.context?.response;
-          if (resp && typeof resp.text === 'function') {
-            const raw = await resp.text();
-            console.warn(`[sendInvoice] server body:`, raw);
-            try {
-              const parsed = JSON.parse(raw);
-              if (parsed?.error) detail = parsed.error;
-            } catch { detail = raw || detail; }
-          }
-        } catch {}
+        // SPT-75 — unwrap the real server error from context.response instead
+        // of the generic "Edge Function returned a non-2xx" message.
+        const detail = await unwrapInvokeError(error);
         lastError = new Error(detail || 'Failed to create invoice');
         console.warn(`[sendInvoice] Attempt ${attempt}/${maxAttempts} failed:`, detail);
         continue;

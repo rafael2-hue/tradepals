@@ -106,6 +106,13 @@ export default function CustomerInvoiceScreen({
       });
 
       if (error || !data?.clientSecret) {
+        // SPT-75 — log the real server error so future failures are
+        // diagnosable. The user-facing copy stays friendly.
+        if (error) {
+          const { unwrapInvokeError } = require('../../lib/invoke-errors');
+          const detail = await unwrapInvokeError(error);
+          console.error('[CustomerInvoice] create-payment-intent failed:', detail);
+        }
         Alert.alert('Error', 'Failed to prepare payment. Please try again.');
         setPaying(false);
         return;

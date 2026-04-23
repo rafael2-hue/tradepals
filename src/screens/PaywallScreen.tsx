@@ -146,7 +146,11 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
               );
 
               if (valError || !validation?.valid) {
-                console.error('Receipt validation failed:', valError || validation);
+                // SPT-75 — surface the real server error instead of the
+                // generic "non-2xx" wrapper.
+                const { unwrapInvokeError } = require('../lib/invoke-errors');
+                const detail = valError ? await unwrapInvokeError(valError) : JSON.stringify(validation);
+                console.error('Receipt validation failed:', detail);
                 // Still finish the transaction to avoid re-delivery
                 await iap.finishTransactionAsync(purchase, false);
                 Alert.alert('Error', 'Purchase verification failed. Please contact support.');
