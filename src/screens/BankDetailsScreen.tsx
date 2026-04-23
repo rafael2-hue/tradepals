@@ -35,7 +35,7 @@ type Props = { navigation: any };
 
 export default function BankDetailsScreen({ navigation }: Props) {
   const { electrician, user, refreshProfile } = useAuth();
-  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
+  const { visible: keyboardUp } = useKeyboard();
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState(electrician?.contact_name?.split(' ')?.slice(1).join(' ') ?? '');
@@ -182,7 +182,7 @@ export default function BankDetailsScreen({ navigation }: Props) {
           </Text>
         </ScrollView>
 
-        <View style={[styles.footer, keyboardUp && { paddingBottom: spacing.sm, bottom: keyboardHeight }]}>
+        <View style={[styles.footer, keyboardUp && { paddingBottom: spacing.sm }]}>
           <Button
             title={submitting ? '' : electrician?.stripe_account_id ? 'Update bank details' : 'Save and finish'}
             size="lg"
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
     paddingBottom: 34,
-    backgroundColor: colors.bg.primary,
+    backgroundColor: colors.bg.screen,
     borderTopWidth: 1,
     borderTopColor: colors.border.light,
   },
