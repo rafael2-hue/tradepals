@@ -423,6 +423,7 @@ sitepilot-mobile/
 Source of truth: **Linear** (SPT team). Workspace ID + state IDs cached in the assistant's `reference_linear.md` memory.
 
 ### Recently shipped (since last CLAUDE.md refresh)
+- **SPT-81** BankDetailsScreen footer — footer was transparent (referenced `colors.bg.primary`, which doesn't exist on the token → undefined bg) and was being double-shifted up when the keyboard appeared (manual `bottom: keyboardHeight` on top of the wrapping KAV's `behavior="padding"`). Swapped bg to `colors.bg.screen` and dropped the manual shift; kept the home-indicator padding collapse on keyboard-up. Awaiting on-device verification (In Review).
 - **SPT-87** `/invite/<token>` landing on tradepals.co + AASA / assetlinks.json. Universal Links auto-open the app when installed; iOS/Android fallback copies the token to the clipboard for post-install claim; desktop shows a QR hand-off. Committed to `~/sitepilot`. Still to do before shipping: replace placeholder App Store URL, fill Android release-cert SHA-256 into `assetlinks.json`, deploy site, then `supabase secrets unset INVITE_BASE_URL`. Awaiting deploy + device test (In Review).
 - **SPT-74** Customer Request Sent screen — "New Request" CTA switched from default (onyx) to `variant="payment"` so it matches the brand blue used across the booking flow. Awaiting on-device verification (In Review).
 - **SPT-73** Manual Quote graceful fallback — branch on error type (transient / quota / generic), Try Again button re-runs submit with preserved form state
