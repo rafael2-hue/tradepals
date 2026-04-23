@@ -50,7 +50,6 @@ type AuthContextType = {
   loading: boolean;
   needsProfile: boolean;
   needsOnboarding: boolean;
-  isNewUser: boolean;
   signUp: (email: string, password: string, businessName: string, contactName: string) => Promise<{ error: string | null }>;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   resetPassword: (email: string) => Promise<{ error: string | null }>;
@@ -426,15 +425,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         needsProfile,
         needsOnboarding,
-        // SPT-54 — synchronous signal for "is this user within their first
-        // 10 minutes on the account". Used by tab-root screens to decide
-        // whether to auto-open the help walkthrough, replacing an async
-        // AsyncStorage pre-seed that had a race with the screen's useEffect.
-        isNewUser: (() => {
-          const createdAt = session?.user?.created_at;
-          if (!createdAt) return false;
-          return Date.now() - new Date(createdAt).getTime() < 10 * 60 * 1000;
-        })(),
         signUp,
         signIn,
         resetPassword,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -20,9 +19,6 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { HelpWalkthrough, ProfileAvatarButton, IconButton } from '../components/ui';
 import type { HelpSlide } from '../components/ui';
-import { useAuth } from '../contexts/AuthContext';
-
-const NEW_QUOTE_HELP_KEY = 'new_quote_help_onboarded';
 
 const HELP_SLIDES: HelpSlide[] = [
   {
@@ -43,21 +39,11 @@ const HELP_SLIDES: HelpSlide[] = [
 ];
 
 export default function NewQuoteScreen({ navigation }: { navigation: any }) {
-  const { isNewUser } = useAuth();
+  // SPT-92 — walkthrough no longer auto-pops on fresh signup. Manual
+  // help button still triggers it via setShowHelp(true).
   const [showHelp, setShowHelp] = useState(false);
 
-  // SPT-54 — auto-show help only for brand-new users. Returning users
-  // (account >10 min old) skip the tutorial even when AsyncStorage was
-  // cleared by a previous sign-out. Manual help button still works.
-  useEffect(() => {
-    if (!isNewUser) return;
-    AsyncStorage.getItem(NEW_QUOTE_HELP_KEY).then((val) => {
-      if (!val) setShowHelp(true);
-    });
-  }, [isNewUser]);
-
   const handleDismissHelp = () => {
-    AsyncStorage.setItem(NEW_QUOTE_HELP_KEY, 'true');
     setShowHelp(false);
   };
 

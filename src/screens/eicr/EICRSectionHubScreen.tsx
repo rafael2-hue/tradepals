@@ -16,7 +16,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -186,7 +185,6 @@ const progressStyles = StyleSheet.create({
   },
 });
 
-const EICR_HUB_HELP_KEY = 'eicr_hub_help_onboarded';
 
 const EICR_HELP_SLIDES: HelpSlide[] = [
   {
@@ -209,7 +207,7 @@ const EICR_HELP_SLIDES: HelpSlide[] = [
 // ── Main Screen ────────────────────────────────────────────────────────
 
 export default function EICRSectionHubScreen({ navigation, route }: { navigation: any; route: any }) {
-  const { user, isNewUser } = useAuth();
+  const { user } = useAuth();
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
   const existingCert = route.params?.certificate as EICRCertificate | undefined;
   const routeCertType = route.params?.certificateType as CertificateType | undefined;
@@ -235,17 +233,9 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   const [hasSaved, setHasSaved] = useState(!!existingCert);
   const [showHelp, setShowHelp] = useState(false);
 
-  // SPT-54 — auto-show help only for brand-new users (account < 10 min old).
-  // Returning users skip the tutorial even if AsyncStorage was cleared.
-  useEffect(() => {
-    if (!isNewUser) return;
-    AsyncStorage.getItem(EICR_HUB_HELP_KEY).then((val) => {
-      if (!val) setShowHelp(true);
-    });
-  }, [isNewUser]);
-
+  // SPT-92 — walkthrough no longer auto-pops on fresh signup. Manual
+  // help button still triggers it via setShowHelp(true).
   const handleDismissHelp = () => {
-    AsyncStorage.setItem(EICR_HUB_HELP_KEY, 'true');
     setShowHelp(false);
   };
 

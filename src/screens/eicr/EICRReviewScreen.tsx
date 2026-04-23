@@ -21,7 +21,6 @@ import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
 import { ScreenHeader, Button, HelpWalkthrough, IconButton } from '../../components/ui';
 import type { HelpSlide } from '../../components/ui';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   EICRCertificate,
   EICRCircuit,
@@ -58,7 +57,6 @@ const outcomeColors: Record<EICRInspectionOutcome, { bg: string; text: string }>
 
 const ALL_OUTCOMES: EICRInspectionOutcome[] = ['\u2713', 'C1', 'C2', 'C3', 'FI', 'N/A', 'LIM', 'N/V'];
 
-const EICR_REVIEW_HELP_KEY = 'eicr_review_help_onboarded';
 
 const REVIEW_HELP_SLIDES: HelpSlide[] = [
   {
@@ -449,7 +447,7 @@ const numberedStyles = StyleSheet.create({
 // ── Main Screen ────────────────────────────────────────────────────────
 
 export default function EICRReviewScreen({ navigation, route }: { navigation: any; route: any }) {
-  const { user, isNewUser } = useAuth();
+  const { user } = useAuth();
   const initialCert = route.params?.certificate as EICRCertificate;
   const scrollToSection = route.params?.scrollToSection as string | undefined;
   const [cert, setCert] = useState<EICRCertificate>({
@@ -469,14 +467,8 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
   // so the behaviour stays identical app-wide.
   const keyboardUp = useKeyboardVisible();
 
-  // SPT-54 — auto-show only for brand-new users (<10 min since account
-  // creation). Returning users skip even when AsyncStorage was cleared.
-  useEffect(() => {
-    if (!isNewUser) return;
-    AsyncStorage.getItem(EICR_REVIEW_HELP_KEY).then((val) => {
-      if (!val) setShowHelp(true);
-    });
-  }, [isNewUser]);
+  // SPT-92 — walkthrough no longer auto-pops on fresh signup. Manual
+  // help button still triggers it via setShowHelp(true).
 
   const scrollViewRef = useRef<ScrollView>(null);
   const sectionOffsets = useRef<Record<string, number>>({});
@@ -1034,10 +1026,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
 
       <HelpWalkthrough
         visible={showHelp}
-        onDismiss={() => {
-          AsyncStorage.setItem(EICR_REVIEW_HELP_KEY, 'true');
-          setShowHelp(false);
-        }}
+        onDismiss={() => setShowHelp(false)}
         slides={REVIEW_HELP_SLIDES}
       />
     </SafeAreaView>
