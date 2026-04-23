@@ -38,7 +38,70 @@ Stripe webhook endpoint missing after a key swap) — don't skip.
 3. `supabase secrets set RESEND_API_KEY=re_...`
 4. Smoke test signup — should produce the TradePals branded 6-digit verification email in the inbox, not the in-app fallback.
 
-## 4. Gemini API Key Rotation
+## 4. PAYOUTS_CRON_SECRET Rotation
+
+The daily payouts cron calls `issue-payouts` with an `x-cron-secret`
+header. The secret has **two** places it needs to match:
+
+1. The edge function's secret (`PAYOUTS_CRON_SECRET` env var)
+2. The `cron.job` definition stored in Postgres
+
+`alter database postgres set app.payouts_cron_secret = ...` is NOT
+permitted on Supabase hosted (42501 permission denied). So the secret
+is embedded directly into the cron job body. `cron.job` is not exposed
+via PostgREST, so only DB admins can read it — acceptable.
+
+**To rotate:**
+
+```bash
+# 1. Generate + set on the edge function side
+NEW_SECRET=$(openssl rand -hex 32)
+supabase secrets set PAYOUTS_CRON_SECRET=$NEW_SECRET
+echo "$NEW_SECRET"   # copy this
+```
+
+Then in the Supabase Dashboard → SQL Editor, paste (with the new secret
+substituted):
+
+```sql
+do $$
+begin
+  perform cron.unschedule('tradepals-daily-payouts');
+exception when others then null;
+end $$;
+
+select cron.schedule(
+  'tradepals-daily-payouts',
+  '0 9 * * *',
+  $schedule$
+  select net.http_post(
+    url := 'https://rlvypiebdocvcqitdcmf.supabase.co/functions/v1/issue-payouts',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-cron-secret', '<PASTE_NEW_SECRET_HERE>'
+    ),
+    body := '{}'::jsonb
+  ) as request_id;
+  $schedule$
+);
+
+select jobid, schedule, active, jobname
+from cron.job where jobname = 'tradepals-daily-payouts';
+```
+
+**Verify the next run:** wait until after 09:00 UTC then
+
+```sql
+select runid, status, return_message, start_time
+from cron.job_run_details
+where jobid in (select jobid from cron.job where jobname='tradepals-daily-payouts')
+order by start_time desc limit 5;
+```
+
+`status` must be `succeeded` and `return_message` must include a 200
+response. 401s mean the two secrets don't match.
+
+## 5. Gemini API Key Rotation
 
 1. Revoke old key in Google Cloud Console → Credentials.
 2. Generate new key, restrict to the Generative Language API.
