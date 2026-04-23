@@ -304,6 +304,9 @@ export default function OfficialQuoteScreen({
       .map(({ id, ...rest }) => rest);
 
     const dispatchInvoice = async (method: 'email' | 'sms') => {
+      // SPT-76 — create the Stripe Checkout session first so jobs.payment_url
+      // is persisted regardless of whether the customer actually gets the
+      // composer email/SMS. Electrician can copy/resend later from JobDetail.
       let paymentUrl: string | undefined;
       let stripeAttempts = 0;
       try {
@@ -327,11 +330,14 @@ export default function OfficialQuoteScreen({
         });
       }
 
-      // Mark as invoiced in Supabase — only NOW, not before the user picks.
-      await sendJobInvoice(job.id, grandTotal);
-
+      // SPT-76 — open the composer, then decide whether to mark invoiced
+      // based on the actual result. MailComposer returns 'sent' when the
+      // user tapped Send; anything else is 'cancelled' or 'failed'.
+      // SMS via Linking can't detect send, so it always returns 'cancelled'
+      // and we ask the user to confirm.
+      let dispatchResult: 'sent' | 'cancelled' | 'failed';
       if (method === 'email') {
-        await sendInvoiceViaEmail({
+        dispatchResult = await sendInvoiceViaEmail({
           recipientEmail: job.customerEmail!,
           electricianName: electrician?.business_name ?? 'Electrician',
           electricianPhone: electrician?.phone ?? undefined,
@@ -347,7 +353,7 @@ export default function OfficialQuoteScreen({
           paymentUrl,
         });
       } else {
-        sendInvoiceViaSMS({
+        dispatchResult = await sendInvoiceViaSMS({
           phone: job.customerPhone!,
           electricianName: electrician?.business_name ?? 'Electrician',
           customerName,
@@ -357,13 +363,55 @@ export default function OfficialQuoteScreen({
         });
       }
 
-      trackInvoiceSent(posthog, {
-        amount: grandTotal,
-        with_payment_link: !!paymentUrl,
-        method,
-        stripe_attempts: stripeAttempts,
-      });
-      navigation.goBack();
+      const markSentAndGoBack = async () => {
+        await sendJobInvoice(job.id, grandTotal);
+        trackInvoiceSent(posthog, {
+          amount: grandTotal,
+          with_payment_link: !!paymentUrl,
+          method,
+          stripe_attempts: stripeAttempts,
+        });
+        navigation.goBack();
+      };
+
+      if (dispatchResult === 'sent') {
+        await markSentAndGoBack();
+        return;
+      }
+
+      if (dispatchResult === 'failed') {
+        Alert.alert(
+          'Couldn’t open your ' + (method === 'email' ? 'mail' : 'messages') + ' app',
+          'The invoice has been saved as a draft. You can resend it from the job detail page when you’re ready.',
+        );
+        navigation.goBack();
+        return;
+      }
+
+      // 'cancelled' — user either dismissed the composer, used the mailto/sms
+      // fallback (which we can't observe), or tapped Save Draft. Ask them
+      // directly rather than silently marking the customer as chased.
+      Alert.alert(
+        'Did you send the invoice?',
+        `If you tapped Send in ${method === 'email' ? 'Mail' : 'Messages'}, confirm here so we can mark this job as invoiced.`,
+        [
+          {
+            text: 'Not yet',
+            style: 'cancel',
+            onPress: () => {
+              // Keep the job as draft. Payment URL is already persisted, so
+              // they can resend later from JobDetail without regenerating.
+              navigation.goBack();
+            },
+          },
+          {
+            text: 'Yes, sent',
+            onPress: async () => {
+              await markSentAndGoBack();
+            },
+          },
+        ],
+      );
     };
 
     const openPaymentPage = async () => {

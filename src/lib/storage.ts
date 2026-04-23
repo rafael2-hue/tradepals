@@ -225,17 +225,22 @@ export async function markJobComplete(jobId: string): Promise<boolean> {
 }
 
 /**
- * Send an invoice for a job — updates invoice fields and payment status.
+ * Mark an invoice as actually dispatched — flips the job to invoiced,
+ * writes the SPT-86 timeline event, and fires the "invoice sent" pushes.
+ * SPT-76: only called AFTER the compose sheet confirms the user tapped
+ * Send, or after the user explicitly confirms via the "Did you send it?"
+ * prompt. Do NOT call this just because a Stripe session was created.
  */
 export async function sendJobInvoice(
   jobId: string,
   amount: number,
   paymentIntentId?: string,
 ): Promise<boolean> {
+  const sentAt = new Date().toISOString();
   const updates: Record<string, any> = {
     payment_status: 'invoiced',
     invoice_amount: amount,
-    invoice_sent_at: new Date().toISOString(),
+    invoice_sent_at: sentAt,
     invoice_status: 'sent',
   };
   if (paymentIntentId) updates.payment_intent_id = paymentIntentId;
@@ -249,6 +254,44 @@ export async function sendJobInvoice(
     console.error('Failed to send invoice:', error.message);
     return false;
   }
+
+  // SPT-86 — timeline event (moved from the edge fn per SPT-76)
+  try {
+    await supabase.from('job_events').insert({
+      job_id: jobId,
+      type: 'invoice_sent',
+      title: 'Invoice sent',
+      body: `£${amount.toLocaleString()} invoice dispatched`,
+      metadata: { amount_pence: Math.round(amount * 100) },
+      occurred_at: sentAt,
+    });
+  } catch (e) {
+    console.warn('[job_events] invoice_sent write failed:', (e as Error).message);
+  }
+
+  // SPT-76 — "Invoice Sent" pushes were moved out of the send-invoice
+  // edge fn because they used to fire on session creation (before the
+  // user actually sent anything). Fire them here instead.
+  try {
+    const { data: jobRow } = await supabase
+      .from('jobs')
+      .select('electrician_id')
+      .eq('id', jobId)
+      .maybeSingle();
+    const electricianId = jobRow?.electrician_id;
+    if (electricianId) {
+      const { sendPushNotification } = await import('./notifications');
+      await sendPushNotification(
+        electricianId,
+        'Invoice Sent',
+        `Invoice for £${amount.toLocaleString()} marked as sent.`,
+        { jobId, type: 'invoice_sent' },
+      );
+    }
+  } catch (e) {
+    console.warn('[notifications] invoice_sent push failed:', (e as Error).message);
+  }
+
   return true;
 }
 

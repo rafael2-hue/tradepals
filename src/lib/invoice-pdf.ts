@@ -518,6 +518,17 @@ export async function previewInvoicePdf(params: {
  * payment link. If paymentUrl is omitted or empty, the email/PDF will be
  * sent without an online pay button — the customer can pay by other means.
  */
+// SPT-76 — result of triggering the native compose sheet.
+//   'sent'      — user actually tapped Send and the composer confirmed it
+//   'cancelled' — user dismissed / saved draft / the fallback mailto path
+//                 (which we can't observe after openURL)
+//   'failed'    — composer errored before we could present it
+//
+// The caller uses this to decide whether to flip the job to `invoiced`.
+// The mailto fallback resolves as 'cancelled' because after Linking.openURL
+// we can't tell if the user actually sent the draft.
+export type InvoiceDispatchResult = 'sent' | 'cancelled' | 'failed';
+
 export async function sendInvoiceViaEmail(params: {
   recipientEmail: string;
   electricianName: string;
@@ -532,7 +543,7 @@ export async function sendInvoiceViaEmail(params: {
   jobId: string;
   notes?: string;
   paymentUrl?: string;
-}): Promise<boolean> {
+}): Promise<InvoiceDispatchResult> {
   // Generate invoice PDF — includes payment section with the blue "Pay" button
   const pdfUri = await (async () => {
     if (!Print) return null;
@@ -592,38 +603,54 @@ ${params.electricianName}`;
     try {
       const available = await MailComposer.isAvailableAsync();
       if (available) {
-        await MailComposer.composeAsync({
+        // SPT-76 — await composer result and map it to our three-state
+        // return. Only 'sent' flips the job to invoiced upstream.
+        const result = await MailComposer.composeAsync({
           recipients: [params.recipientEmail],
           subject,
           body: htmlBody,
           isHtml: true,
           attachments: pdfUri ? [pdfUri] : [],
         });
-        return true;
+        const status = (result as { status?: string })?.status;
+        if (status === 'sent') return 'sent';
+        return 'cancelled';
       }
     } catch (err: any) {
       console.error('[Invoice-Email] MailComposer error:', err);
+      return 'failed';
     }
   }
 
-  // Fallback — mailto (can't send HTML reliably via mailto, use plain text)
-  const mailtoUrl = `mailto:${encodeURIComponent(params.recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainBody)}`;
-  await Linking.openURL(mailtoUrl);
-  return true;
+  // Fallback — mailto (can't send HTML reliably via mailto, use plain text).
+  // Linking.openURL hands off to Mail.app and never resolves a send state,
+  // so we can't claim 'sent'. Return 'cancelled' so the caller doesn't
+  // prematurely mark the invoice as dispatched.
+  try {
+    const mailtoUrl = `mailto:${encodeURIComponent(params.recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainBody)}`;
+    await Linking.openURL(mailtoUrl);
+    return 'cancelled';
+  } catch {
+    return 'failed';
+  }
 }
 
 /**
  * Open native SMS app with a pre-filled invoice message.
  * Includes a payment link if one is provided, otherwise just the amount.
  */
-export function sendInvoiceViaSMS(params: {
+// SPT-76 — SMS returns the same 3-state result. Linking.openURL hands
+// off to Messages and never tells us whether Send was tapped, so a
+// successful open resolves as 'cancelled' (don't claim it sent).
+// Only a throw from openURL counts as 'failed'.
+export async function sendInvoiceViaSMS(params: {
   phone: string;
   electricianName: string;
   customerName: string;
   totalAmount: number;
   jobSummary: string;
   paymentUrl?: string;
-}): void {
+}): Promise<InvoiceDispatchResult> {
   const payLine = params.paymentUrl
     ? ` Pay online: ${params.paymentUrl}`
     : '';
@@ -631,6 +658,11 @@ export function sendInvoiceViaSMS(params: {
   const smsUrl = Platform.OS === 'ios'
     ? `sms:${params.phone}&body=${encodeURIComponent(body)}`
     : `sms:${params.phone}?body=${encodeURIComponent(body)}`;
-  Linking.openURL(smsUrl);
+  try {
+    await Linking.openURL(smsUrl);
+    return 'cancelled';
+  } catch {
+    return 'failed';
+  }
 }
 
