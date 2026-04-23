@@ -423,6 +423,7 @@ sitepilot-mobile/
 Source of truth: **Linear** (SPT team). Workspace ID + state IDs cached in the assistant's `reference_linear.md` memory.
 
 ### Recently shipped (since last CLAUDE.md refresh)
+- **SPT-73** Manual Quote graceful fallback — branch on error type (transient / quota / generic), Try Again button re-runs submit with preserved form state
 - **SPT-41** Everyone Earns referral mechanism (schema + ReferJobScreen + send-referral + receiver-side context + invite deep link + claim-invite + commission split in stripe-webhook + ReferralEarningsScreen ledger)
 - **SPT-57** Invoicing + official quotes unlocked on the free tier so commission accrues from all users
 - **SPT-40** ANZ-style onboarding + verification + auth hardening
@@ -450,6 +451,7 @@ Source of truth: **Linear** (SPT team). Workspace ID + state IDs cached in the a
 ### Open — Todo (post-launch)
 - **SPT-42** Course module — industry learning content
 - **SPT-50** Full voice control mode feature
+- **SPT-100** Generated quote gets added to Jobs list even when user backs out without booking (Backlog)
 
 ### Backlog (future polish / bigger calls)
 - **SPT-63** Rethink the AI-generated notes bullets under the estimate on the lead detail page
