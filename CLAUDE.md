@@ -423,6 +423,7 @@ sitepilot-mobile/
 Source of truth: **Linear** (SPT team). Workspace ID + state IDs cached in the assistant's `reference_linear.md` memory.
 
 ### Recently shipped (since last CLAUDE.md refresh)
+- **SPT-74** Customer Request Sent screen — "New Request" CTA switched from default (onyx) to `variant="payment"` so it matches the brand blue used across the booking flow. Awaiting on-device verification (In Review).
 - **SPT-73** Manual Quote graceful fallback — branch on error type (transient / quota / generic), Try Again button re-runs submit with preserved form state
 - **SPT-41** Everyone Earns referral mechanism (schema + ReferJobScreen + send-referral + receiver-side context + invite deep link + claim-invite + commission split in stripe-webhook + ReferralEarningsScreen ledger)
 - **SPT-57** Invoicing + official quotes unlocked on the free tier so commission accrues from all users
