@@ -42,18 +42,13 @@ export default function InviteClient({ token }: { token: string }) {
   const inviteUrl = `https://tradepals.co/invite/${token}`;
 
   return (
-    <main className="max-w-[560px] mx-auto px-5 sm:px-6 py-16 sm:py-24">
+    <main className="min-h-screen bg-[#F5F5F7] px-5 sm:px-6 py-16 sm:py-24">
+      <div className="max-w-[560px] mx-auto">
       <div className="flex flex-col items-center text-center">
-        <div className="w-14 h-14 rounded-2xl bg-[#007AFF] flex items-center justify-center mb-6">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path
-              d="M5 12L10 17L19 8"
-              stroke="white"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+        <div className="flex items-center gap-2 mb-8">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="" width={52} height={52} className="w-[52px] h-[52px] rounded-[12px]" />
+          <span className="text-xl font-bold text-slate-900">TradePals</span>
         </div>
         <h1 className="text-[28px] sm:text-[34px] font-bold text-gray-900 tracking-tight">
           You&apos;ve got a lead waiting
@@ -124,14 +119,7 @@ export default function InviteClient({ token }: { token: string }) {
           </div>
         )}
 
-        <div className="mt-12 pt-8 border-t border-gray-100 w-full">
-          <a
-            href="/"
-            className="text-[14px] text-gray-400 hover:text-gray-900 transition-colors"
-          >
-            What is TradePals? &rarr;
-          </a>
-        </div>
+      </div>
       </div>
     </main>
   );
