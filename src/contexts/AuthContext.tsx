@@ -252,12 +252,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (profileError) return { error: profileError.message };
 
-    const { error: trainingError } = await supabase.from('ai_training').insert({
-      electrician_id: userId,
-      services: [],
-    });
-
-    if (trainingError) return { error: trainingError.message };
+    // SPT-72 — don't seed an ai_training row here. The client-side
+    // learning writes (updateLearningFromJob, recordPricingCalibration)
+    // both use upsert, so the row is created lazily on first write.
+    // The previous seed insert was fragile under session-timing races
+    // and blocked every new signup when RLS fired before the JWT was
+    // fully attached to the request.
 
     await checkAndFetchProfile({ id: userId } as User);
     return { error: null };

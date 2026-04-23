@@ -71,6 +71,29 @@ const PROGRESS_STEPS: Step[] = [
 // Steps that hide the back button
 const NO_BACK_STEPS: Step[] = ['welcome', 'creating', 'verifyEmail', 'done'];
 
+// SPT-72 — translate raw Supabase / Postgres errors into copy the user
+// can actually act on. Unknown errors fall through to the original text
+// so we still see the detail when debugging.
+function friendlySignupError(raw: string): string {
+  const lower = raw.toLowerCase();
+  if (lower.includes('already registered') || lower.includes('already exists') || lower.includes('duplicate key')) {
+    return 'An account with this email already exists. Try signing in instead.';
+  }
+  if (lower.includes('password') && (lower.includes('short') || lower.includes('weak') || lower.includes('6 characters'))) {
+    return 'Please choose a longer password (at least 6 characters).';
+  }
+  if (lower.includes('row-level security') || lower.includes('rls')) {
+    return "We couldn't finish setting up your account. Please try again in a moment.";
+  }
+  if (lower.includes('invalid') && lower.includes('email')) {
+    return 'That email address looks invalid. Double-check and try again.';
+  }
+  if (lower.includes('network') || lower.includes('fetch')) {
+    return 'Connection lost — check your internet and try again.';
+  }
+  return raw;
+}
+
 // SPT-88 — module-level cache so a code survives component remounts.
 // On fresh signup, App.tsx swaps subtrees once session appears and
 // remounts OnboardingFlow in the skipAuth branch. Without this, both
@@ -219,7 +242,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
         // "Email not confirmed" is expected when confirmation is enabled —
         // not a real failure. Proceed to the confirm email screen.
         if (!error.toLowerCase().includes('not confirmed')) {
-          Alert.alert('Sign Up Failed', error);
+          Alert.alert('Sign Up Failed', friendlySignupError(error));
           animateTo('password');
           setLoading(false);
           return;
