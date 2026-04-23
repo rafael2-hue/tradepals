@@ -423,7 +423,15 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
     return () => sub.remove();
   }, [session]);
 
-  if (authLoading || (session && !roleChecked)) {
+  // SPT-88 follow-up: also wait for the electrician profile to load before
+  // deciding what to render. Without this, there's a race where `electrician`
+  // is briefly null while checkAndFetchProfile runs, the verification gate
+  // fires (because !isVerified when electrician is null), OnboardingFlow
+  // mounts on 'verifyEmail' and its auto-send effect pings Resend — even
+  // for already-verified users.
+  const profileStillLoading =
+    !!session && userRole !== 'customer' && !electrician && !needsProfile;
+  if (authLoading || (session && !roleChecked) || profileStillLoading) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color={colors.primary} />
