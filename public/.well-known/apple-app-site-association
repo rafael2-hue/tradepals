@@ -1,0 +1,18 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["452KJ8UXA2.com.quotepilot.app"],
+        "components": [
+          {
+            "/": "/invite/*",
+            "comment": "Open TradePals app for invite claim flow"
+          }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["452KJ8UXA2.com.quotepilot.app"]
+  }
+}
