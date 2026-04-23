@@ -224,28 +224,19 @@ serve(async (req) => {
       .maybeSingle();
 
     if (referee) {
-      // ── MATCH path: reassign the job, create referral row, notify. ──
-      const { data: referralRow, error: insertErr } = await admin
-        .from('referrals')
-        .insert({
-          job_id,
-          referrer_id: referrerId,
-          referee_email: email,
-          referee_id: referee.id,
-          status: 'active',
-          referrer_commission_rate: DEFAULT_RATE,
-          note: note ?? null,
-          claimed_at: new Date().toISOString(),
-        })
-        .select('id')
-        .single();
-      if (insertErr) return json({ ok: false, error: insertErr.message }, 500);
-
-      const { error: updateErr } = await admin
-        .from('jobs')
-        .update({ electrician_id: referee.id, referred_by: referrerId })
-        .eq('id', job_id);
-      if (updateErr) return json({ ok: false, error: updateErr.message }, 500);
+      // ── MATCH path: reassign the job + create referral row atomically. ──
+      // SPT-91: single RPC so the jobs.electrician_id flip can never get
+      // orphaned from its referrals row.
+      const { data: referralId, error: claimErr } = await admin.rpc('claim_referral', {
+        p_job_id: job_id,
+        p_referrer_id: referrerId,
+        p_referee_id: referee.id,
+        p_referee_email: email,
+        p_commission_rate: DEFAULT_RATE,
+        p_note: note ?? null,
+      });
+      if (claimErr) return json({ ok: false, error: claimErr.message }, 500);
+      const referralRow = { id: referralId as string };
 
       // Fire-and-forget notifications.
       try {

@@ -62,18 +62,37 @@ function dbToJob(row: DbJob): Job {
 }
 
 export async function loadJobs(electricianId: string): Promise<Job[]> {
-  const { data, error } = await supabase
-    .from('jobs')
-    .select('*')
-    .eq('electrician_id', electricianId)
-    .order('created_at', { ascending: false });
+  // SPT-91 defensive filter: we also fetch every referrals row where this
+  // electrician is the referrer with an active/paid claim, and strip those
+  // job IDs out of the result set. In theory `jobs.electrician_id` is
+  // already flipped by the claim_referral RPC — but if that ever diverges
+  // (manual DB patches, failed migrations, historical rows), we still
+  // guarantee the old owner doesn't see a lead they've passed away.
+  const [jobsResult, referralsResult] = await Promise.all([
+    supabase
+      .from('jobs')
+      .select('*')
+      .eq('electrician_id', electricianId)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('referrals')
+      .select('job_id')
+      .eq('referrer_id', electricianId)
+      .in('status', ['active', 'paid']),
+  ]);
 
-  if (error) {
-    console.error('Failed to load jobs:', error.message);
+  if (jobsResult.error) {
+    console.error('Failed to load jobs:', jobsResult.error.message);
     return [];
   }
 
-  return (data ?? []).map(dbToJob);
+  const passedAwayJobIds = new Set(
+    (referralsResult.data ?? []).map((r: { job_id: string }) => r.job_id),
+  );
+
+  return (jobsResult.data ?? [])
+    .filter((row: { id: string }) => !passedAwayJobIds.has(row.id))
+    .map(dbToJob);
 }
 
 export async function saveJob(job: Job, electricianId: string): Promise<boolean> {

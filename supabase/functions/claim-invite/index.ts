@@ -79,29 +79,19 @@ serve(async (req) => {
       return json({ ok: false, error: "You can't claim your own referral." }, 400);
     }
 
-    // Create referral row + reassign job + mark invite claimed, in that order
-    // so that if something fails mid-way the invite stays re-runnable.
-    const { data: referralRow, error: referralErr } = await admin
-      .from('referrals')
-      .insert({
-        job_id: invite.job_id,
-        referrer_id: invite.referrer_id,
-        referee_email: invite.email,
-        referee_id: newElectricianId,
-        status: 'active',
-        referrer_commission_rate: invite.referrer_commission_rate,
-        note: invite.note,
-        claimed_at: now.toISOString(),
-      })
-      .select('id')
-      .single();
-    if (referralErr) return json({ ok: false, error: referralErr.message }, 500);
-
-    const { error: jobErr } = await admin
-      .from('jobs')
-      .update({ electrician_id: newElectricianId, referred_by: invite.referrer_id })
-      .eq('id', invite.job_id);
-    if (jobErr) return json({ ok: false, error: jobErr.message }, 500);
+    // Atomic reassign + referrals insert via claim_referral RPC (SPT-91).
+    // If this fails mid-way, neither write lands, so the invite stays
+    // re-runnable without leaving a dangling referrals row.
+    const { data: referralId, error: claimErr } = await admin.rpc('claim_referral', {
+      p_job_id: invite.job_id,
+      p_referrer_id: invite.referrer_id,
+      p_referee_id: newElectricianId,
+      p_referee_email: invite.email,
+      p_commission_rate: invite.referrer_commission_rate,
+      p_note: invite.note,
+    });
+    if (claimErr) return json({ ok: false, error: claimErr.message }, 500);
+    const referralRow = { id: referralId as string };
 
     const { error: inviteUpdateErr } = await admin
       .from('pending_invites')
