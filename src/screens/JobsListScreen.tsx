@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,8 +11,10 @@ import {
   TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { MenuView } from '@react-native-menu/menu';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
-import { ScreenContainer, EmptyState, TabFilter, ListRow, Badge, ProfileAvatarButton } from '../components/ui';
+import { ScreenContainer, EmptyState, ListRow, Badge, ProfileAvatarButton } from '../components/ui';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -54,14 +56,64 @@ const statusLabels: Record<string, string> = {
   refunded: 'Refunded',
 };
 
-const TABS = ['All', 'Active', 'Completed'];
+// SPT-96 — menu options for sort + filter. Values are persisted to
+// AsyncStorage so the user's choice sticks across tab changes / app
+// restarts.
+type SortId = 'date-new' | 'date-old' | 'price-high' | 'price-low' | 'customer';
+type FilterId = 'all' | 'active' | 'completed' | 'unpaid' | 'paid' | 'referred';
+
+const SORT_STORAGE_KEY = 'jobs_list_sort';
+const FILTER_STORAGE_KEY = 'jobs_list_filter';
+
+const SORT_LABELS: Record<SortId, string> = {
+  'date-new': 'Date (newest first)',
+  'date-old': 'Date (oldest first)',
+  'price-high': 'Price (high to low)',
+  'price-low': 'Price (low to high)',
+  customer: 'Customer name',
+};
+
+const FILTER_LABELS: Record<FilterId, string> = {
+  all: 'All jobs',
+  active: 'Active',
+  completed: 'Completed',
+  unpaid: 'Unpaid only',
+  paid: 'Paid only',
+  referred: 'Referred to me',
+};
+
+const ACTIVE_STATUSES = ['unpaid', 'held', 'captured', 'requested', 'accepted', 'invoiced'];
+const COMPLETED_STATUSES = ['released', 'refunded', 'paid'];
+const PAID_STATUSES = ['paid', 'captured', 'released'];
 
 export default function JobsListScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState('All');
+  const [sortBy, setSortBy] = useState<SortId>('date-new');
+  const [filterBy, setFilterBy] = useState<FilterId>('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Restore sort / filter preferences once on mount.
+  useEffect(() => {
+    (async () => {
+      const [savedSort, savedFilter] = await Promise.all([
+        AsyncStorage.getItem(SORT_STORAGE_KEY),
+        AsyncStorage.getItem(FILTER_STORAGE_KEY),
+      ]);
+      if (savedSort && savedSort in SORT_LABELS) setSortBy(savedSort as SortId);
+      if (savedFilter && savedFilter in FILTER_LABELS) setFilterBy(savedFilter as FilterId);
+    })();
+  }, []);
+
+  const persistSort = useCallback((next: SortId) => {
+    setSortBy(next);
+    AsyncStorage.setItem(SORT_STORAGE_KEY, next).catch(() => {});
+  }, []);
+  const persistFilter = useCallback((next: FilterId) => {
+    setFilterBy(next);
+    AsyncStorage.setItem(FILTER_STORAGE_KEY, next).catch(() => {});
+  }, []);
   // Persist deleted IDs for the entire session — prevents reappearance on tab switch
   const deletedIdsRef = useRef<Set<string>>(new Set());
 
@@ -174,16 +226,38 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     });
   };
 
+  // SPT-96 — price used by the sort comparator. Mirrors the price-priority
+  // logic in renderJob so sort and display agree (invoice > official > AI).
+  const jobPrice = (job: Job): number => {
+    if (job.invoiceAmount != null) return job.invoiceAmount;
+    if (job.officialQuote?.total_estimate_high != null) return job.officialQuote.total_estimate_high;
+    return job.quote.total_estimate_low ?? 0;
+  };
+
   const filteredJobs = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
-    return jobs.filter((job) => {
-      // Tab filter
-      if (activeTab === 'Active' && !['unpaid', 'held', 'captured', 'requested', 'accepted', 'invoiced'].includes(job.paymentStatus)) {
-        return false;
-      }
-      if (activeTab === 'Completed' && !['released', 'refunded', 'paid'].includes(job.paymentStatus)) {
-        return false;
+    const filtered = jobs.filter((job) => {
+      // Primary filter (SPT-96 — replaces the old All/Active/Completed tab filter).
+      switch (filterBy) {
+        case 'active':
+          if (!ACTIVE_STATUSES.includes(job.paymentStatus)) return false;
+          break;
+        case 'completed':
+          if (!COMPLETED_STATUSES.includes(job.paymentStatus)) return false;
+          break;
+        case 'unpaid':
+          if (job.paymentStatus !== 'unpaid') return false;
+          break;
+        case 'paid':
+          if (!PAID_STATUSES.includes(job.paymentStatus)) return false;
+          break;
+        case 'referred':
+          if (!job.referredBy) return false;
+          break;
+        case 'all':
+        default:
+          break;
       }
 
       // Search filter — matches across customer name, address, job summary,
@@ -207,7 +281,32 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
 
       return true;
     });
-  }, [jobs, activeTab, searchQuery]);
+
+    // Sort comparator (SPT-96). Copy first so we don't mutate the upstream
+    // array returned by filter().
+    const sorted = [...filtered];
+    switch (sortBy) {
+      case 'date-old':
+        sorted.sort((a, b) => a.createdAt - b.createdAt);
+        break;
+      case 'price-high':
+        sorted.sort((a, b) => jobPrice(b) - jobPrice(a));
+        break;
+      case 'price-low':
+        sorted.sort((a, b) => jobPrice(a) - jobPrice(b));
+        break;
+      case 'customer':
+        sorted.sort((a, b) =>
+          (a.quote.customer_name ?? '').localeCompare(b.quote.customer_name ?? ''),
+        );
+        break;
+      case 'date-new':
+      default:
+        sorted.sort((a, b) => b.createdAt - a.createdAt);
+        break;
+    }
+    return sorted;
+  }, [jobs, filterBy, sortBy, searchQuery]);
 
   const renderJob = ({ item }: { item: Job }) => {
     const barColor = statusBarColors[item.paymentStatus] || colors.accent;
@@ -257,6 +356,34 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
   const noJobsAtAll = jobs.length === 0;
   const noMatchingJobs = !noJobsAtAll && filteredJobs.length === 0;
 
+  // SPT-96 — build the grouped menu actions fresh each render so the
+  // checkmark state tracks the current sortBy / filterBy values.
+  const menuActions = useMemo(
+    () => [
+      {
+        id: 'sort',
+        title: 'Sort',
+        displayInline: true,
+        subactions: (Object.keys(SORT_LABELS) as SortId[]).map((id) => ({
+          id: `sort:${id}`,
+          title: SORT_LABELS[id],
+          state: (sortBy === id ? 'on' : 'off') as 'on' | 'off',
+        })),
+      },
+      {
+        id: 'filter',
+        title: 'Filter',
+        displayInline: true,
+        subactions: (Object.keys(FILTER_LABELS) as FilterId[]).map((id) => ({
+          id: `filter:${id}`,
+          title: FILTER_LABELS[id],
+          state: (filterBy === id ? 'on' : 'off') as 'on' | 'off',
+        })),
+      },
+    ],
+    [sortBy, filterBy],
+  );
+
   // Header lives OUTSIDE the FlatList so the search TextInput never gets
   // unmounted mid-typing. Previously it was passed via ListHeaderComponent
   // and re-created on every keystroke, which stole focus from the input.
@@ -264,39 +391,48 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     <View style={styles.headerSection}>
       <View style={styles.headerTopRow}>
         <ProfileAvatarButton />
+        {!noJobsAtAll && (
+          <MenuView
+            title="Jobs list"
+            onPressAction={({ nativeEvent }) => {
+              const [kind, id] = nativeEvent.event.split(':');
+              if (kind === 'sort') persistSort(id as SortId);
+              if (kind === 'filter') persistFilter(id as FilterId);
+            }}
+            actions={menuActions}
+            shouldOpenOnLongPress={false}
+          >
+            <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
+              <Ionicons name="ellipsis-horizontal" size={20} color={colors.text.primary} />
+            </TouchableOpacity>
+          </MenuView>
+        )}
       </View>
       <Text style={styles.screenTitle}>Jobs</Text>
       {!noJobsAtAll && (
-        <>
-          <View style={styles.searchBar}>
-            <Ionicons name="search" size={16} color={colors.text.tertiary} style={styles.searchIcon} />
-            <TextInput
-              style={styles.searchInput}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Search by name, address, job, status..."
-              placeholderTextColor={colors.text.tertiary}
-              autoCorrect={false}
-              autoCapitalize="none"
-              returnKeyType="search"
-              clearButtonMode="never"
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity
-                onPress={() => setSearchQuery('')}
-                hitSlop={8}
-                style={styles.searchClearBtn}
-              >
-                <Ionicons name="close-circle" size={18} color={colors.text.tertiary} />
-              </TouchableOpacity>
-            )}
-          </View>
-          <TabFilter
-            tabs={TABS}
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
+        <View style={styles.searchBar}>
+          <Ionicons name="search" size={16} color={colors.text.tertiary} style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Search by name, address, job, status..."
+            placeholderTextColor={colors.text.tertiary}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            clearButtonMode="never"
           />
-        </>
+          {searchQuery.length > 0 && (
+            <TouchableOpacity
+              onPress={() => setSearchQuery('')}
+              hitSlop={8}
+              style={styles.searchClearBtn}
+            >
+              <Ionicons name="close-circle" size={18} color={colors.text.tertiary} />
+            </TouchableOpacity>
+          )}
+        </View>
       )}
     </View>
   );
@@ -319,7 +455,7 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           <Text style={styles.noResultsMessage}>
             {searchQuery.trim().length > 0
               ? `No jobs match "${searchQuery.trim()}".`
-              : `No jobs in the ${activeTab} tab.`}
+              : `No jobs match the "${FILTER_LABELS[filterBy]}" filter.`}
           </Text>
           {searchQuery.trim().length > 0 && (
             <TouchableOpacity
@@ -354,7 +490,18 @@ const styles = StyleSheet.create({
   headerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: spacing.lg,
+  },
+  headerMenuBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.bg.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border.light,
   },
   screenTitle: {
     ...typography.h1,
