@@ -385,19 +385,61 @@ Deno.serve(async (req) => {
 
       if (jobId) {
         const refundedAt = new Date().toISOString();
+
+        // SPT-85 — before updating DB state, look up any Stripe transfers
+        // we already issued for this job (electrician payout + referrer
+        // payout) so we can attempt to reverse them. If nothing was paid
+        // out yet, there's nothing to reverse and the refund is clean.
+        const { data: jobRow } = await supabase
+          .from('jobs')
+          .select('payout_stripe_transfer_id')
+          .eq('id', jobId)
+          .maybeSingle();
+        const { data: refRows } = await supabase
+          .from('referrals')
+          .select('id, payout_stripe_transfer_id')
+          .eq('job_id', jobId);
+
+        type ReversalAttempt = { transferId: string; kind: string; ok: boolean; error?: string };
+        const attempts: ReversalAttempt[] = [];
+
+        async function attemptReversal(transferId: string, kind: string) {
+          try {
+            await stripe.transfers.createReversal(transferId, {});
+            attempts.push({ transferId, kind, ok: true });
+          } catch (e: any) {
+            attempts.push({ transferId, kind, ok: false, error: e?.message ?? 'unknown' });
+          }
+        }
+
+        if (jobRow?.payout_stripe_transfer_id) {
+          await attemptReversal(jobRow.payout_stripe_transfer_id, 'electrician_payout');
+        }
+        for (const r of refRows ?? []) {
+          if (r.payout_stripe_transfer_id) {
+            await attemptReversal(r.payout_stripe_transfer_id, 'referrer_payout');
+          }
+        }
+
+        const anyFailed = attempts.some((a) => !a.ok);
+
         await supabase
           .from('jobs')
           .update({
             invoice_status: 'refunded',
             payment_status: 'refunded',
             refunded_at: refundedAt,
+            // Flag only when a transfer was sent AND couldn't be reversed —
+            // the common pre-payout case stays clean.
+            requires_manual_recovery: anyFailed,
           })
           .eq('id', jobId);
         await supabase
           .from('referrals')
           .update({ status: 'cancelled' })
           .eq('job_id', jobId);
-        // SPT-86 — timeline event
+
+        // SPT-86 — timeline events
         await writeJobEvent({
           jobId,
           type: 'refund_initiated',
@@ -412,6 +454,32 @@ Deno.serve(async (req) => {
           },
           occurredAt: refundedAt,
         });
+
+        // SPT-85 — record the reversal outcome. No attempts = pre-payout
+        // refund (nothing to reverse). All ok = clean. Any failure =
+        // the platform is temporarily out of pocket until we chase it.
+        if (attempts.length > 0) {
+          if (anyFailed) {
+            await writeJobEvent({
+              jobId,
+              type: 'refund_reversal_failed',
+              title: 'Refund reversal FAILED — manual recovery needed',
+              body: `${attempts.filter((a) => !a.ok).length} of ${attempts.length} transfer reversals failed — platform has paid out money that must be recovered manually from the connected account(s).`,
+              metadata: { attempts },
+              occurredAt: refundedAt,
+            });
+            console.error('[stripe-webhook] refund reversal failed for job', jobId, attempts);
+          } else {
+            await writeJobEvent({
+              jobId,
+              type: 'refund_reversed',
+              title: 'Refund reversed — transfers reclaimed',
+              body: `${attempts.length} Stripe transfer${attempts.length === 1 ? '' : 's'} reversed; no platform loss.`,
+              metadata: { attempts },
+              occurredAt: refundedAt,
+            });
+          }
+        }
       } else {
         console.error('[stripe-webhook] charge.refunded: could not match job for', charge.id, paymentIntentId);
       }
