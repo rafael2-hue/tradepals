@@ -40,6 +40,12 @@ function encodeForm(params: Record<string, unknown>): string {
     .join('&');
 }
 
+// SPT-83 — surface whether a failure came from a Stripe response
+// (knownStripeError=true) or from the network / fetch throw
+// (knownStripeError=false). The caller uses this to decide whether to
+// rotate the idempotency key on the next retry.
+type StripeTransferError = Error & { knownStripeError: boolean; stripeCode?: string };
+
 async function stripeTransfer(params: {
   amount_pence: number;
   destination: string;
@@ -56,20 +62,34 @@ async function stripeTransfer(params: {
       Object.entries(params.metadata).map(([k, v]) => [`metadata[${k}]`, v]),
     ),
   });
-  const res = await fetch('https://api.stripe.com/v1/transfers', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${STRIPE_SECRET_KEY}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'Idempotency-Key': params.idempotencyKey,
-      'Stripe-Version': '2024-04-10',
-    },
-    body,
-  });
+  let res: Response;
+  try {
+    res = await fetch('https://api.stripe.com/v1/transfers', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${STRIPE_SECRET_KEY}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Idempotency-Key': params.idempotencyKey,
+        'Stripe-Version': '2024-04-10',
+      },
+      body,
+    });
+  } catch (netErr: any) {
+    // Network / fetch failure — we don't know if Stripe received the
+    // request. Keep the idempotency key so the next retry can dedupe.
+    const err: StripeTransferError = Object.assign(
+      new Error(netErr?.message ?? 'Network error calling Stripe'),
+      { knownStripeError: false },
+    );
+    throw err;
+  }
   const data = await res.json();
   if (!res.ok) {
-    const err = new Error(data?.error?.message ?? `Stripe transfer failed (${res.status})`);
-    (err as any).stripeCode = data?.error?.code;
+    // Stripe responded with an error — safe to rotate the key.
+    const err: StripeTransferError = Object.assign(
+      new Error(data?.error?.message ?? `Stripe transfer failed (${res.status})`),
+      { knownStripeError: true, stripeCode: data?.error?.code },
+    );
     throw err;
   }
   return data;
@@ -94,7 +114,7 @@ serve(async (req) => {
   // ── 1. Electrician payouts ────────────────────────────────────────────
   const { data: dueJobs } = await admin
     .from('jobs')
-    .select('id, electrician_id, electrician_payout_pence, electricians:electricians!jobs_electrician_id_fkey!inner(stripe_account_id, stripe_payouts_enabled)')
+    .select('id, electrician_id, electrician_payout_pence, payout_retry_count, electricians:electricians!jobs_electrician_id_fkey!inner(stripe_account_id, stripe_payouts_enabled)')
     .lte('payout_eligible_at', nowIso)
     .is('payout_at', null)
     .not('electrician_payout_pence', 'is', null)
@@ -115,17 +135,25 @@ serve(async (req) => {
       await admin.from('jobs').update({ payout_at: nowIso }).eq('id', row.id);
       continue;
     }
+    // SPT-83 — key rotates with retry_count so a cached Stripe failure
+    // doesn't pin us for 24h. On a successful run in one go, retry_count
+    // stays 0 and the key is stable.
+    const retryCount = (row.payout_retry_count as number | null) ?? 0;
     try {
       const transfer = await stripeTransfer({
         amount_pence: pence,
         destination: accountId,
-        idempotencyKey: `job-payout-${row.id}`,
+        idempotencyKey: `job-payout-${row.id}-${retryCount}`,
         description: `TradePals payout for job ${row.id}`,
         metadata: { job_id: row.id, kind: 'electrician_payout' },
       });
       await admin
         .from('jobs')
-        .update({ payout_at: nowIso, payout_stripe_transfer_id: transfer.id })
+        .update({
+          payout_at: nowIso,
+          payout_stripe_transfer_id: transfer.id,
+          last_payout_error: null,
+        })
         .eq('id', row.id);
       // SPT-86 — timeline event
       try {
@@ -142,15 +170,22 @@ serve(async (req) => {
       }
       results.electrician_paid++;
     } catch (err: any) {
+      // SPT-83 — record the failure. Known Stripe errors rotate the key
+      // (bump retry_count); network errors leave the key stable so the
+      // next run can dedupe if Stripe actually created the transfer.
       console.error('[issue-payouts] electrician transfer failed:', row.id, err?.message);
       results.errors.push(`job ${row.id}: ${err?.message}`);
+      const bumped = err?.knownStripeError
+        ? { payout_retry_count: retryCount + 1, last_payout_error: err.message }
+        : { last_payout_error: err.message };
+      await admin.from('jobs').update(bumped).eq('id', row.id);
     }
   }
 
   // ── 2. Referrer payouts (SPT-41 ledger settlement) ─────────────────────
   const { data: dueReferrals } = await admin
     .from('referrals')
-    .select('id, referrer_id, payout_amount_pence, electricians:electricians!referrals_referrer_id_fkey(stripe_account_id, stripe_payouts_enabled)')
+    .select('id, referrer_id, payout_amount_pence, payout_retry_count, electricians:electricians!referrals_referrer_id_fkey(stripe_account_id, stripe_payouts_enabled)')
     .lte('payout_eligible_at', nowIso)
     .is('payout_at', null)
     .eq('status', 'paid')
@@ -171,17 +206,18 @@ serve(async (req) => {
       await admin.from('referrals').update({ payout_at: nowIso }).eq('id', row.id);
       continue;
     }
+    const retryCount = (row.payout_retry_count as number | null) ?? 0;
     try {
       const transfer = await stripeTransfer({
         amount_pence: pence,
         destination: accountId,
-        idempotencyKey: `referral-payout-${row.id}`,
+        idempotencyKey: `referral-payout-${row.id}-${retryCount}`,
         description: `TradePals referral payout (${row.id})`,
         metadata: { referral_id: row.id, kind: 'referrer_payout' },
       });
       await admin
         .from('referrals')
-        .update({ payout_at: nowIso, payout_stripe_transfer_id: transfer.id })
+        .update({ payout_at: nowIso, payout_stripe_transfer_id: transfer.id, last_payout_error: null })
         .eq('id', row.id);
       // SPT-86 — timeline event. Fetch job_id from the referrals row
       // for the insert (not selected above; re-query cheaply).
@@ -213,6 +249,11 @@ serve(async (req) => {
     } catch (err: any) {
       console.error('[issue-payouts] referrer transfer failed:', row.id, err?.message);
       results.errors.push(`referral ${row.id}: ${err?.message}`);
+      // SPT-83 — same policy as the electrician sweep.
+      const bumped = err?.knownStripeError
+        ? { payout_retry_count: retryCount + 1, last_payout_error: err.message }
+        : { last_payout_error: err.message };
+      await admin.from('referrals').update(bumped).eq('id', row.id);
     }
   }
 
