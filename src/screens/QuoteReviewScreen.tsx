@@ -171,7 +171,7 @@ export default function QuoteReviewScreen({
                 <Ionicons name="chatbox-ellipses-outline" size={18} color={colors.text.primary} />
               }
             />
-            <Button title="New Request" onPress={handleNewRequest} />
+            <Button variant="payment" title="New Request" onPress={handleNewRequest} />
           </View>
         </View>
       </ScreenContainer>
