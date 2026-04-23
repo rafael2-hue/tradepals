@@ -19,7 +19,7 @@ Before starting ANY task I'm asked to do — whether it's a bug fix, new feature
 1. **Read CLAUDE.md** — Re-read this document to understand the current state, priorities, and what's already built.
 2. **Check the priority list** — Is what I'm being asked to do already on the list? If yes, work on it in its current position. If no, ask me where it should sit in the priority order before starting.
 3. **Check for conflicts** — Does this change break or contradict anything else in the app? Flag it before writing code.
-4. **Scope the task** — Tell me what files you'll touch and what the change involves before making any edits. One sentence is fine.
+4. **Scope the task** — Tell me what files you'll touch and what the change involves before making any edits. One sentence is fine. **Do NOT ask "OK to build?" after scoping** — once we've agreed on the ticket, the scope is a heads-up, not a second approval gate. Just proceed into step 5. If something *changes* mid-scope (a conflict surfaces, the fix needs to expand beyond what we discussed, a destructive action is required), that's when to pause and ask.
 5. **Build it** — Make the change. Only the change.
 6. **Test it** — Run the app, verify it works, check nothing else broke.
 7. **Commit it** — Git commit with a clear message.
