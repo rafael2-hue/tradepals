@@ -225,7 +225,9 @@ export default function JobDetailScreen({
       'Add your bank details so customers can pay you through TradePals. This only takes a minute.',
       [
         { text: 'Not now', style: 'cancel' },
-        { text: 'Set up', onPress: () => navigation.navigate('BankDetails' as never) },
+        // SPT-94 — BankDetails lives in SettingsStack, not JobsStack.
+        // Route via the parent Settings stack so the push resolves.
+        { text: 'Set up', onPress: () => navigation.navigate('Settings' as never, { screen: 'BankDetails' } as never) },
       ],
     );
     return false;
