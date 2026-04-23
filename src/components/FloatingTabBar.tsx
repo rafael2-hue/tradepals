@@ -142,7 +142,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderRadius: radii.pill,
     paddingVertical: 4,
-    paddingHorizontal: 4,
+    paddingHorizontal: 8,
+    gap: 4,
     ...shadows.lg,
   },
   indicator: {
@@ -157,7 +158,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 22,
     borderRadius: radii.pill,
     gap: 2,
   },
