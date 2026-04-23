@@ -1,8 +1,7 @@
-// SPT-80 — persistent banner shown in non-production builds so the
-// electrician (and us during QA) immediately sees they're looking at
-// staging / development data. Reads EXPO_PUBLIC_ENV at bundle time:
-//   • 'production'  → banner hidden
-//   • anything else → banner shown with the env label
+// SPT-80 — small pill shown in non-production builds so we never confuse
+// test data for real customer data. Reads EXPO_PUBLIC_ENV at bundle time:
+//   • 'production'  → hidden
+//   • anything else → compact pill under the status bar
 // Unset defaults to 'development'.
 
 import React from 'react';
@@ -13,8 +12,8 @@ const ENV = (process.env.EXPO_PUBLIC_ENV ?? 'development').toLowerCase();
 const IS_PROD = ENV === 'production' || ENV === 'prod';
 
 const LABELS: Record<string, { text: string; bg: string; fg: string }> = {
-  staging: { text: 'STAGING · TEST DATA', bg: '#FF9500', fg: '#FFFFFF' },
-  development: { text: 'DEV · TEST DATA', bg: '#0D0D0D', fg: '#FFFFFF' },
+  staging: { text: 'STAGING', bg: '#FF9500', fg: '#FFFFFF' },
+  development: { text: 'DEV', bg: '#0D0D0D', fg: '#FFFFFF' },
 };
 
 export default function EnvBanner() {
@@ -27,13 +26,12 @@ export default function EnvBanner() {
       pointerEvents="none"
       style={[
         styles.wrap,
-        {
-          paddingTop: Platform.OS === 'ios' ? insets.top : 4,
-          backgroundColor: bg,
-        },
+        { top: (Platform.OS === 'ios' ? insets.top : 4) + 2 },
       ]}
     >
-      <Text style={[styles.text, { color: fg }]}>{text}</Text>
+      <View style={[styles.pill, { backgroundColor: bg }]}>
+        <Text style={[styles.text, { color: fg }]}>{text}</Text>
+      </View>
     </View>
   );
 }
@@ -41,15 +39,18 @@ export default function EnvBanner() {
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
-    top: 0,
     left: 0,
     right: 0,
-    paddingBottom: 4,
     alignItems: 'center',
     zIndex: 9999,
   },
+  pill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
   text: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
