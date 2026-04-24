@@ -135,7 +135,7 @@ export default function BankDetailsScreen({ navigation }: Props) {
     <ScreenContainer scroll={false} edges={['top']}>
       <ScreenHeader title="Bank details" onBack={() => navigation.goBack()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <Text style={styles.lead}>
             Where should we send your money when a customer pays their invoice? TradePals holds the funds and pays you the net after our commission.
           </Text>
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-    paddingBottom: 160,
+    paddingBottom: spacing.xl,
   },
   lead: {
     ...typography.body,
@@ -299,10 +299,6 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   footer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
     paddingBottom: 34,
