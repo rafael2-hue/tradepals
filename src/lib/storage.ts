@@ -30,6 +30,7 @@ type DbJob = {
   customer_photos: string[] | null;
   customer_push_token: string | null;
   referred_by: string | null;
+  payment_url: string | null;
 };
 
 function dbToJob(row: DbJob): Job {
@@ -58,6 +59,7 @@ function dbToJob(row: DbJob): Job {
     customerPhotos: row.customer_photos ?? undefined,
     customerPushToken: row.customer_push_token ?? undefined,
     referredBy: row.referred_by ?? undefined,
+    paymentUrl: row.payment_url ?? undefined,
   };
 }
 

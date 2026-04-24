@@ -251,7 +251,9 @@ export default function JobDetailScreen({
       return;
     }
     try {
-      const result = await sendInvoice(
+      // SPT-78 \u2014 reuse persisted Stripe Checkout URL on resend rather than
+      // creating a fresh session every time.
+      const paymentUrl = job.paymentUrl ?? (await sendInvoice(
         job.id,
         user.id,
         amount,
@@ -259,8 +261,8 @@ export default function JobDetailScreen({
         job.customerEmail,
         job.customerPhone,
         q.job_summary,
-      );
-      await Clipboard.setStringAsync(result.paymentUrl);
+      )).paymentUrl;
+      await Clipboard.setStringAsync(paymentUrl);
       Alert.alert(
         'Payment link copied',
         `The payment page is opening now. The link has also been copied to your clipboard \u2014 paste it to ${q.customer_name} so they can pay.`,
@@ -270,7 +272,7 @@ export default function JobDetailScreen({
             onPress: async () => {
               // SPT-102 \u2014 await browser close, then confirm whether the
               // link was actually shared before flipping to invoiced.
-              await WebBrowser.openBrowserAsync(result.paymentUrl);
+              await WebBrowser.openBrowserAsync(paymentUrl);
               Alert.alert(
                 'Did you send the invoice?',
                 `If you shared the payment link with ${q.customer_name}, confirm here so we can mark this job as invoiced.`,
@@ -333,20 +335,26 @@ export default function JobDetailScreen({
       // is persisted, but DO NOT flip local state to "sent" yet. We read the
       // composer's dispatch result and only mark sent on confirmed 'sent'
       // or explicit user confirmation in the "Did you send?" prompt.
-      let paymentUrl: string | undefined;
-      try {
-        const result = await sendInvoice(
-          job.id,
-          user.id,
-          amount,
-          q.customer_name,
-          job.customerEmail,
-          job.customerPhone,
-          q.job_summary,
-        );
-        paymentUrl = result.paymentUrl;
-      } catch (err: any) {
-        console.error('[SendInvoice] Stripe Checkout creation failed:', err?.message || err);
+      // SPT-78 — if this job already has a persisted payment_url (i.e. the
+      // electrician is resending), reuse it. Minting a fresh Stripe session
+      // on every resend creates duplicate checkout sessions in the Stripe
+      // dashboard and invalidates previously-shared URLs.
+      let paymentUrl: string | undefined = job.paymentUrl;
+      if (!paymentUrl) {
+        try {
+          const result = await sendInvoice(
+            job.id,
+            user.id,
+            amount,
+            q.customer_name,
+            job.customerEmail,
+            job.customerPhone,
+            q.job_summary,
+          );
+          paymentUrl = result.paymentUrl;
+        } catch (err: any) {
+          console.error('[SendInvoice] Stripe Checkout creation failed:', err?.message || err);
+        }
       }
 
       let dispatchResult: 'sent' | 'cancelled' | 'failed';

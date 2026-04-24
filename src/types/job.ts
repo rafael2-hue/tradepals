@@ -49,4 +49,6 @@ export type Job = {
   customerPushToken?: string;
   /** SPT-41 — electrician who originally owned this lead before referring it. */
   referredBy?: string;
+  /** SPT-78 — persisted Stripe Checkout URL so resends reuse the existing session instead of minting a new one. */
+  paymentUrl?: string;
 };
