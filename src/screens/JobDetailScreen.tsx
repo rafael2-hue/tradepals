@@ -634,21 +634,9 @@ export default function JobDetailScreen({
               </Text>
             </View>
 
-            {quote.notes ? (
-              <View style={styles.notesContainer}>
-                {quote.notes
-                  .split(/(?:\.\s+)/)
-                  .filter((s: string) => s.trim().length > 0)
-                  .map((point: string, idx: number) => (
-                    <View key={idx} style={styles.notesBulletRow}>
-                      <Text style={styles.notesBullet}>{'\u2022'}</Text>
-                      <Text style={styles.notesBulletText}>
-                        {point.trim().replace(/\.$/, '')}
-                      </Text>
-                    </View>
-                  ))}
-              </View>
-            ) : null}
+            {/* SPT-63 \u2014 AI-generated notes are noise for the electrician
+                (they already know the scope). Kept on QuoteReviewScreen
+                where they help customers understand the estimate. */}
           </View>
         )}
       </View>
@@ -1651,29 +1639,6 @@ const styles = StyleSheet.create({
   statusPillText: {
     ...typography.labelSm,
     fontSize: 12,
-  },
-
-  notesContainer: {
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  notesBulletRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  notesBullet: {
-    ...typography.bodySm,
-    color: colors.text.tertiary,
-    lineHeight: 20,
-  },
-  notesBulletText: {
-    ...typography.bodySm,
-    color: colors.text.secondary,
-    lineHeight: 20,
-    flex: 1,
   },
 
   // Collapsible section header — used by all collapsible sections on
