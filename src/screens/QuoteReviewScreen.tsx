@@ -152,9 +152,11 @@ export default function QuoteReviewScreen({
           <View style={styles.successCircle}>
             <Ionicons name="checkmark" size={36} color={colors.white} />
           </View>
-          <Text style={styles.successTitle}>Request Sent</Text>
+          <Text style={styles.successTitle}>{isGuestMode ? 'Request Sent' : 'Quote Sent'}</Text>
           <Text style={styles.successMessage}>
-            {contactName || 'The electrician'} will review your request and arrange a site visit.
+            {isGuestMode
+              ? `${contactName || 'The electrician'} will review your request and arrange a site visit.`
+              : `${quote.customer_name || 'The customer'} has been notified and can review the estimate.`}
           </Text>
 
           <View style={styles.successActions}>
@@ -181,7 +183,10 @@ export default function QuoteReviewScreen({
   // ─── Main Quote View ───
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      <ScreenHeader title="Your Quote" onBack={() => navigation.goBack()} />
+      <ScreenHeader
+        title={isGuestMode ? 'Your Quote' : `${quote.customer_name || "Customer"}'s Quote`}
+        onBack={() => navigation.goBack()}
+      />
 
       <ScrollView
         style={styles.scrollFlex}
@@ -256,7 +261,11 @@ export default function QuoteReviewScreen({
         >
           <Button
             variant="payment"
-            title={bookLoading ? 'Booking...' : 'Book This Job'}
+            title={
+              bookLoading
+                ? (isGuestMode ? 'Booking...' : 'Sending...')
+                : (isGuestMode ? 'Book This Job' : 'Send Quote to Customer')
+            }
             onPress={handleBookJob}
             disabled={bookLoading}
             loading={bookLoading}

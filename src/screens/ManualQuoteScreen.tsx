@@ -19,9 +19,11 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { generateManualQuote } from '../lib/gemini-manual';
 import { useKeyboard } from '../hooks/useKeyboardVisible';
+import { useElectricianContext } from '../hooks/useElectricianContext';
 
 export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
+  const { isGuestMode } = useElectricianContext();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -128,7 +130,10 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
 
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      <ScreenHeader title="Manual Quote" onBack={() => navigation.goBack()} />
+      <ScreenHeader
+        title={isGuestMode ? 'Describe Your Job' : 'Manual Quote'}
+        onBack={() => navigation.goBack()}
+      />
 
       <ScrollView
         style={styles.scrollView}
@@ -141,7 +146,7 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
         <View style={styles.formCard}>
           <TextInput
             style={styles.formInput}
-            placeholder="Your Name"
+            placeholder={isGuestMode ? 'Your Name' : 'Customer Name'}
             placeholderTextColor={colors.text.tertiary}
             value={name}
             onChangeText={setName}
@@ -211,7 +216,11 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
         <View style={styles.descriptionWrapper}>
           <TextInput
             style={styles.descriptionInput}
-            placeholder="E.g. I need 3 new sockets installed in my kitchen, the wiring looks old and I'm not sure if the consumer unit needs replacing..."
+            placeholder={
+              isGuestMode
+                ? "E.g. I need 3 new sockets installed in my kitchen, the wiring looks old and I'm not sure if the consumer unit needs replacing..."
+                : "E.g. Customer wants 3 new sockets installed in their kitchen, wiring looks old, may need a new consumer unit..."
+            }
             placeholderTextColor={colors.text.tertiary}
             value={description}
             onChangeText={setDescription}
@@ -234,7 +243,13 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
         ]}
       >
         <Button
-          title={submitting ? 'Generating Quote...' : 'Get Quote'}
+          title={
+            submitting
+              ? 'Generating Quote...'
+              : isGuestMode
+                ? 'Get Quote'
+                : 'Generate Estimate'
+          }
           onPress={handleSubmit}
           loading={submitting}
           variant="payment"
