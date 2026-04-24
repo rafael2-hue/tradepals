@@ -425,14 +425,7 @@ export default function OfficialQuoteScreen({
           job.customerPhone,
           jobSummary,
         );
-        await sendJobInvoice(job.id, grandTotal);
         await Clipboard.setStringAsync(result.paymentUrl);
-        trackInvoiceSent(posthog, {
-          amount: grandTotal,
-          with_payment_link: true,
-          method: 'link',
-          stripe_attempts: result.attempts,
-        });
         Alert.alert(
           'Payment link copied',
           `The payment page is opening now. The link has also been copied to your clipboard — paste it to ${customerName} in a text, WhatsApp, or email so they can pay.`,
@@ -440,8 +433,35 @@ export default function OfficialQuoteScreen({
             {
               text: 'Open',
               onPress: async () => {
+                // SPT-102 — await the browser closing, then ask whether the
+                // invoice was actually shared with the customer. Don't flip
+                // to invoiced until the electrician confirms. payment_url
+                // is already persisted regardless.
                 await WebBrowser.openBrowserAsync(result.paymentUrl);
-                navigation.goBack();
+                Alert.alert(
+                  'Did you send the invoice?',
+                  `If you shared the payment link with ${customerName}, confirm here so we can mark this job as invoiced.`,
+                  [
+                    {
+                      text: 'Not yet',
+                      style: 'cancel',
+                      onPress: () => navigation.goBack(),
+                    },
+                    {
+                      text: 'Yes, sent',
+                      onPress: async () => {
+                        await sendJobInvoice(job.id, grandTotal);
+                        trackInvoiceSent(posthog, {
+                          amount: grandTotal,
+                          with_payment_link: true,
+                          method: 'link',
+                          stripe_attempts: result.attempts,
+                        });
+                        navigation.goBack();
+                      },
+                    },
+                  ],
+                );
               },
             },
           ],

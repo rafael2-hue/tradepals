@@ -260,17 +260,6 @@ export default function JobDetailScreen({
         job.customerPhone,
         q.job_summary,
       );
-      setJob((prev) =>
-        prev
-          ? {
-              ...prev,
-              paymentStatus: 'invoiced',
-              invoiceAmount: amount,
-              invoiceStatus: prev.invoiceStatus === 'none' ? 'sent' : prev.invoiceStatus,
-              invoiceSentAt: prev.invoiceSentAt ?? Date.now(),
-            }
-          : prev,
-      );
       await Clipboard.setStringAsync(result.paymentUrl);
       Alert.alert(
         'Payment link copied',
@@ -278,7 +267,35 @@ export default function JobDetailScreen({
         [
           {
             text: 'Open',
-            onPress: () => WebBrowser.openBrowserAsync(result.paymentUrl),
+            onPress: async () => {
+              // SPT-102 \u2014 await browser close, then confirm whether the
+              // link was actually shared before flipping to invoiced.
+              await WebBrowser.openBrowserAsync(result.paymentUrl);
+              Alert.alert(
+                'Did you send the invoice?',
+                `If you shared the payment link with ${q.customer_name}, confirm here so we can mark this job as invoiced.`,
+                [
+                  { text: 'Not yet', style: 'cancel' },
+                  {
+                    text: 'Yes, sent',
+                    onPress: async () => {
+                      await sendJobInvoice(job.id, amount);
+                      setJob((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              paymentStatus: 'invoiced',
+                              invoiceAmount: amount,
+                              invoiceStatus: prev.invoiceStatus === 'none' ? 'sent' : prev.invoiceStatus,
+                              invoiceSentAt: prev.invoiceSentAt ?? Date.now(),
+                            }
+                          : prev,
+                      );
+                    },
+                  },
+                ],
+              );
+            },
           },
         ],
       );
