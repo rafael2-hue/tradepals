@@ -19,6 +19,7 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { HelpWalkthrough, ProfileAvatarButton, IconButton } from '../components/ui';
 import type { HelpSlide } from '../components/ui';
+import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
 
 const HELP_SLIDES: HelpSlide[] = [
   {
@@ -42,6 +43,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
   // SPT-92 — walkthrough no longer auto-pops on fresh signup. Manual
   // help button still triggers it via setShowHelp(true).
   const [showHelp, setShowHelp] = useState(false);
+  const hideOnScroll = useScrollToHideTabBar();
 
   const handleDismissHelp = () => {
     setShowHelp(false);
@@ -109,6 +111,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        {...hideOnScroll}
       >
         {/* Voice Quote + Manual Quote — filled black icons */}
         <View style={styles.cardsRow}>

@@ -7,6 +7,7 @@ import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
+import { tabBarVisibility } from '../lib/tabBarVisibility';
 
 // SPT-90 — iOS-style pill: white outer capsule, light-grey inner capsule
 // for the active tab, blue icon + label on active, black on inactive,
@@ -25,6 +26,10 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
   const slideX = useRef(new Animated.Value(0)).current;
   const tabLayouts = useRef<{ x: number; width: number }[]>([]);
   const [ready, setReady] = useState(false);
+  // SPT-101 — scroll-aware hide/reveal. translateY drives the slide-out
+  // animation; subscribed to the global tabBarVisibility store updated by
+  // useScrollToHideTabBar() on any tab-root scroll surface.
+  const translateY = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!ready) return;
@@ -37,6 +42,25 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
       friction: 12,
     }).start();
   }, [state.index, ready]);
+
+  // Reset to visible whenever the active tab changes — switching tabs
+  // shouldn't leave the bar stuck off-screen from the previous tab's
+  // last scroll position.
+  useEffect(() => {
+    tabBarVisibility.reset();
+  }, [state.index]);
+
+  useEffect(() => {
+    const HIDDEN_OFFSET = 120; // pill height + safe-area buffer
+    const unsub = tabBarVisibility.subscribe((hidden) => {
+      Animated.timing(translateY, {
+        toValue: hidden ? HIDDEN_OFFSET : 0,
+        duration: 220,
+        useNativeDriver: true,
+      }).start();
+    });
+    return unsub;
+  }, [translateY]);
 
   const focusedRoute = state.routes[state.index];
   const focusedDescriptor = descriptors[focusedRoute.key];
@@ -61,7 +85,13 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
   const indicatorWidth = tabLayouts.current[state.index]?.width ?? 0;
 
   return (
-    <View style={[styles.outer, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+    <Animated.View
+      style={[
+        styles.outer,
+        { paddingBottom: Math.max(insets.bottom, 8) },
+        { transform: [{ translateY }] },
+      ]}
+    >
       <View style={styles.pill}>
         {ready && (
           <Animated.View
@@ -124,7 +154,7 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
           );
         })}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

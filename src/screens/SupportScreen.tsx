@@ -14,6 +14,7 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { useAuth } from '../contexts/AuthContext';
+import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
 import {
   ScreenContainer,
   SectionHeader,
@@ -75,6 +76,7 @@ function buildContactBody(electrician: any): string {
 
 export default function SupportScreen() {
   const { electrician } = useAuth();
+  const hideOnScroll = useScrollToHideTabBar();
 
   const openFeedbackEmail = (subject: string, bodyIntro: string) => {
     const body = `${bodyIntro}${buildContactBody(electrician)}`;
@@ -105,6 +107,7 @@ export default function SupportScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        {...hideOnScroll}
       >
 
         {/* FAQ Section */}

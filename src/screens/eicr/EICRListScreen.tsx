@@ -23,6 +23,7 @@ import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
 import { loadEICRCertificates, deleteEICRCertificate } from '../../lib/eicr-storage';
 import { useAuth } from '../../contexts/AuthContext';
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo } from '../../lib/subscription';
+import { useScrollToHideTabBar } from '../../hooks/useScrollToHideTabBar';
 
 const conditionColors: Record<string, { bg: string; text: string; label: string }> = {
   satisfactory: { bg: colors.statusBg.success, text: colors.status.success, label: 'Satisfactory' },
@@ -42,6 +43,7 @@ const TABS = [TAB_ALL, TAB_EICR, TAB_EIC, TAB_MEIWC];
 
 export default function EICRListScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
+  const hideOnScroll = useScrollToHideTabBar();
   const [certificates, setCertificates] = useState<EICRCertificate[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState(TAB_ALL);
@@ -269,6 +271,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           keyExtractor={(item) => item.id}
           renderItem={renderCertificate}
           contentContainerStyle={styles.listContent}
+          {...hideOnScroll}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

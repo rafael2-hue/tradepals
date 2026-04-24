@@ -23,6 +23,7 @@ import { Job } from '../types/job';
 import { loadJobs, deleteJob, markJobComplete } from '../lib/storage';
 import { updateLearningFromJob } from '../lib/learning';
 import { useAuth } from '../contexts/AuthContext';
+import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo } from '../lib/subscription';
 import { formatGBP } from '../lib/utils';
 
@@ -88,6 +89,7 @@ const PAID_STATUSES = ['paid', 'captured', 'released'];
 
 export default function JobsListScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
+  const hideOnScroll = useScrollToHideTabBar();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [sortBy, setSortBy] = useState<SortId>('date-new');
@@ -473,6 +475,7 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           renderItem={renderJob}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          {...hideOnScroll}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
