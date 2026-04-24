@@ -19,8 +19,6 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
@@ -35,7 +33,7 @@ type Props = { navigation: any };
 
 export default function BankDetailsScreen({ navigation }: Props) {
   const { electrician, user, refreshProfile } = useAuth();
-  const { visible: keyboardUp } = useKeyboard();
+  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState(electrician?.contact_name?.split(' ')?.slice(1).join(' ') ?? '');
@@ -134,8 +132,8 @@ export default function BankDetailsScreen({ navigation }: Props) {
   return (
     <ScreenContainer scroll={false} edges={['top']}>
       <ScreenHeader title="Bank details" onBack={() => navigation.goBack()} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <View style={{ flex: 1 }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.lead}>
             Where should we send your money when a customer pays their invoice? TradePals holds the funds and pays you the net after our commission.
           </Text>
@@ -182,7 +180,12 @@ export default function BankDetailsScreen({ navigation }: Props) {
           </Text>
         </ScrollView>
 
-        <View style={[styles.footer, keyboardUp && { paddingBottom: spacing.sm }]}>
+        <View
+          style={[
+            styles.footer,
+            keyboardUp && { bottom: keyboardHeight, paddingBottom: spacing.sm },
+          ]}
+        >
           <Button
             title={submitting ? '' : electrician?.stripe_account_id ? 'Update bank details' : 'Save and finish'}
             size="lg"
@@ -193,7 +196,7 @@ export default function BankDetailsScreen({ navigation }: Props) {
           />
           {submitting && <ActivityIndicator style={styles.spinner} color="#fff" />}
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </ScreenContainer>
   );
 }
@@ -243,7 +246,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-    paddingBottom: spacing.xl,
+    paddingBottom: 160,
   },
   lead: {
     ...typography.body,
@@ -299,6 +302,10 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
     paddingBottom: 34,
