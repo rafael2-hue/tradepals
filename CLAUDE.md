@@ -520,11 +520,3 @@ GEMINI_API_KEY, STRIPE_SECRET_KEY, RESEND_API_KEY
 ## Related Projects
 
 - **Marketing Website**: `~/sitepilot/` — Next.js landing page at https://sitepilot-prjt.vercel.app (separate repo)
-
----
-
-## Design Resources
-
-- **Apple iOS 26 UI Kit (Figma)** — https://www.figma.com/design/bftUZimsw4MLykcyh1EgBf/iOS-and-iPadOS-26--Community-?node-id=221-56229&t=qtln3eycXSFfv557-1 — source of truth for Liquid Glass tab bar, native search, share sheet, context menu, alerts. Reference frame names in PRs when implementing native chrome (SPT-112 / 113 / 114).
-- **Apple Design Resources** — https://developer.apple.com/design/resources/
-- **SF Symbols 7** — installed locally (v7.2). Use the app to copy SwiftUI/UIKit/source for any system icon when migrating from Ionicons.

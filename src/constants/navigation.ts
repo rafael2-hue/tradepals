@@ -1,9 +1,7 @@
 /**
- * No-op style retained as a callsite anchor. The native UITabBar from
- * @bottom-tabs/react-navigation (SPT-113) does not honour tabBarStyle, so
- * the four full-screen capture screens (LiveSession, EICRSession,
- * EICRCameraScan, EICRVoiceCapture) can no longer hide the tab bar
- * from JS. Tracked as a follow-up: present those screens as a fullscreen
- * modal at the root navigator level.
+ * Default tab bar style to restore after hiding it on full-screen screens
+ * (LiveSession, EICRSession, EICRCameraScan, EICRVoiceCapture).
+ * With the custom FloatingTabBar, all visual styling is internal —
+ * this just needs to NOT be `{ display: 'none' }`.
  */
 export const TAB_BAR_DEFAULT_STYLE = {} as const;

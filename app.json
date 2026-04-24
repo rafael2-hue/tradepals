@@ -102,8 +102,7 @@
       "expo-web-browser",
       "expo-speech-recognition",
       "expo-mail-composer",
-      "expo-localization",
-      "react-native-bottom-tabs"
+      "expo-localization"
     ],
     "extra": {
       "eas": {
