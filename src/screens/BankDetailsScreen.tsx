@@ -10,7 +10,7 @@
  * `stripe_charges_enabled` / `stripe_payouts_enabled` immediately.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,8 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  Animated,
+  Easing,
 } from 'react-native';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
@@ -33,7 +35,34 @@ type Props = { navigation: any };
 
 export default function BankDetailsScreen({ navigation }: Props) {
   const { electrician, user, refreshProfile } = useAuth();
-  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
+  const { visible: keyboardUp, height: keyboardHeight, meta: keyboardMeta } = useKeyboard();
+
+  // Animate the footer's bottom offset + home-indicator padding in sync with
+  // the keyboard's own slide. Local to this screen so we don't affect other
+  // layouts (process-wide LayoutAnimation collides with nav transitions).
+  const bottomAnim = useRef(new Animated.Value(0)).current;
+  const padBottomAnim = useRef(new Animated.Value(34)).current;
+  useEffect(() => {
+    const easing = keyboardMeta.easing === 'easeIn'
+      ? Easing.in(Easing.ease)
+      : keyboardMeta.easing === 'easeOut'
+        ? Easing.out(Easing.ease)
+        : Easing.inOut(Easing.ease);
+    Animated.parallel([
+      Animated.timing(bottomAnim, {
+        toValue: keyboardUp ? keyboardHeight : 0,
+        duration: keyboardMeta.duration,
+        easing,
+        useNativeDriver: false,
+      }),
+      Animated.timing(padBottomAnim, {
+        toValue: keyboardUp ? spacing.sm : 34,
+        duration: keyboardMeta.duration,
+        easing,
+        useNativeDriver: false,
+      }),
+    ]).start();
+  }, [keyboardUp, keyboardHeight, keyboardMeta.duration, keyboardMeta.easing, bottomAnim, padBottomAnim]);
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState(electrician?.contact_name?.split(' ')?.slice(1).join(' ') ?? '');
@@ -180,10 +209,10 @@ export default function BankDetailsScreen({ navigation }: Props) {
           </Text>
         </ScrollView>
 
-        <View
+        <Animated.View
           style={[
             styles.footer,
-            keyboardUp && { bottom: keyboardHeight, paddingBottom: spacing.sm },
+            { bottom: bottomAnim, paddingBottom: padBottomAnim },
           ]}
         >
           <Button
@@ -195,7 +224,7 @@ export default function BankDetailsScreen({ navigation }: Props) {
             disabled={submitting}
           />
           {submitting && <ActivityIndicator style={styles.spinner} color="#fff" />}
-        </View>
+        </Animated.View>
       </View>
     </ScreenContainer>
   );
