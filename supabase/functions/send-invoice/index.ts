@@ -79,15 +79,17 @@ Deno.serve(async (req) => {
 
     const paymentUrl = session.url;
 
-    // SPT-76 — session creation != sent. Persist Stripe ids + URL + invoice
-    // total so the client can retry / copy the link without regenerating,
-    // but DON'T flip payment_status to 'invoiced' yet. The client flips
-    // state and fires pushes/timeline events only AFTER the composer
-    // confirms the user actually tapped Send.
+    // SPT-76 — session creation != sent. Persist Stripe ids + URL so the
+    // client can retry / copy the link without regenerating, but DON'T write
+    // invoice_amount or flip payment_status yet. invoice_amount is the field
+    // every "sent-looking" UI surface keys off (hero price, Payment section,
+    // download buttons) — it's set by sendJobInvoice() only AFTER the
+    // composer confirms the user actually tapped Send. invoice_total_pence
+    // is kept because it's an internal Stripe-bookkeeping field not shown
+    // to the user.
     const { error: dbError } = await supabase
       .from('jobs')
       .update({
-        invoice_amount: amount,
         payment_intent_id: session.payment_intent as string || session.id,
         payment_url: paymentUrl,
         stripe_payment_intent_id: session.payment_intent as string ?? null,

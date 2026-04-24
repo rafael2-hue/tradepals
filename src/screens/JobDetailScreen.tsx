@@ -24,7 +24,7 @@ import { ScreenContainer, ScreenHeader, Button, Divider, EstimateRangeBar } from
 import { Job, QuoteStage } from '../types/job';
 import { Quote } from '../types/quote';
 import { useAuth } from '../contexts/AuthContext';
-import { updateJobPaymentStatus, deleteJob, updateJobNotes } from '../lib/storage';
+import { updateJobPaymentStatus, deleteJob, updateJobNotes, sendJobInvoice } from '../lib/storage';
 import { sendInvoice } from '../lib/stripe';
 import * as WebBrowser from 'expo-web-browser';
 import * as Clipboard from 'expo-clipboard';
@@ -312,7 +312,10 @@ export default function JobDetailScreen({
     }
 
     const dispatchInvoice = async (method: 'email' | 'sms') => {
-      // Stripe Checkout session with retries (handled inside sendInvoice)
+      // SPT-76 — create the Stripe Checkout session first so jobs.payment_url
+      // is persisted, but DO NOT flip local state to "sent" yet. We read the
+      // composer's dispatch result and only mark sent on confirmed 'sent'
+      // or explicit user confirmation in the "Did you send?" prompt.
       let paymentUrl: string | undefined;
       try {
         const result = await sendInvoice(
@@ -329,21 +332,9 @@ export default function JobDetailScreen({
         console.error('[SendInvoice] Stripe Checkout creation failed:', err?.message || err);
       }
 
-      // Mark as invoiced in local state + DB
-      setJob((prev) =>
-        prev
-          ? {
-              ...prev,
-              paymentStatus: 'invoiced',
-              invoiceAmount: amount,
-              invoiceStatus: 'sent',
-              invoiceSentAt: Date.now(),
-            }
-          : prev,
-      );
-
+      let dispatchResult: 'sent' | 'cancelled' | 'failed';
       if (method === 'email') {
-        await sendInvoiceViaEmail({
+        dispatchResult = await sendInvoiceViaEmail({
           recipientEmail: job.customerEmail!,
           electricianName: electrician?.business_name ?? 'Electrician',
           electricianPhone: electrician?.phone ?? undefined,
@@ -359,7 +350,7 @@ export default function JobDetailScreen({
           paymentUrl,
         });
       } else {
-        sendInvoiceViaSMS({
+        dispatchResult = await sendInvoiceViaSMS({
           phone: job.customerPhone!,
           electricianName: electrician?.business_name ?? 'Electrician',
           customerName: q.customer_name,
@@ -368,6 +359,45 @@ export default function JobDetailScreen({
           paymentUrl,
         });
       }
+
+      const markSent = async () => {
+        await sendJobInvoice(job.id, amount);
+        setJob((prev) =>
+          prev
+            ? {
+                ...prev,
+                paymentStatus: 'invoiced',
+                invoiceAmount: amount,
+                invoiceStatus: 'sent',
+                invoiceSentAt: Date.now(),
+              }
+            : prev,
+        );
+      };
+
+      if (dispatchResult === 'sent') {
+        await markSent();
+        return;
+      }
+
+      if (dispatchResult === 'failed') {
+        Alert.alert(
+          'Couldn’t open your ' + (method === 'email' ? 'mail' : 'messages') + ' app',
+          'The invoice is saved as a draft. You can resend it from this screen when you’re ready.',
+        );
+        return;
+      }
+
+      // 'cancelled' — user dismissed composer, used mailto/sms fallback, or
+      // tapped Save Draft. Ask rather than silently marking sent.
+      Alert.alert(
+        'Did you send the invoice?',
+        `If you tapped Send in ${method === 'email' ? 'Mail' : 'Messages'}, confirm here so we can mark this job as invoiced.`,
+        [
+          { text: 'Not yet', style: 'cancel' },
+          { text: 'Yes, sent', onPress: markSent },
+        ],
+      );
     };
 
     const buttons: any[] = [];
