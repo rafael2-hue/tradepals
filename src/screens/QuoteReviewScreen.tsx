@@ -45,6 +45,10 @@ export default function QuoteReviewScreen({
   const [booked, setBooked] = useState(false);
   const [bookLoading, setBookLoading] = useState(false);
   const jobRef = useRef<Job | null>(null);
+  // SPT-65 — guard against React StrictMode double-invocation and any
+  // re-mount path that would otherwise insert a fresh `jobs` row each
+  // time this screen mounts (was producing 4× / 3× duplicates).
+  const savedRef = useRef(false);
   const { electricianId, businessName, contactName, isGuestMode } =
     useElectricianContext();
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
@@ -53,6 +57,8 @@ export default function QuoteReviewScreen({
 
   useEffect(() => {
     if (!quote || testMode) return;
+    if (savedRef.current) return;
+    savedRef.current = true;
     const job: Job = {
       id: generateUUID(),
       conversation: transcript,
