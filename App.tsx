@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, useNavigationContainerRef, getFocusedRouteNameFromRoute } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeBottomTabNavigator } from '@bottom-tabs/react-navigation';
+import type { AppleIcon } from 'react-native-bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 // Try to import expo-linking (may fail if Expo Go version doesn't match SDK)
@@ -88,7 +89,6 @@ import { colors } from './src/constants/colors';
 import { extractSlugFromUrl, extractInviteTokenFromUrl } from './src/lib/deep-link';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import EnvBanner from './src/components/EnvBanner';
-import FloatingTabBar from './src/components/FloatingTabBar';
 
 import { PostHogProvider as PHProvider, usePostHog } from 'posthog-react-native';
 
@@ -129,7 +129,16 @@ Notifications?.setNotificationHandler?.({
   }),
 });
 
-const Tab = createBottomTabNavigator();
+const Tab = createNativeBottomTabNavigator();
+
+// SPT-113 — SF Symbol per tab. Filled glyphs match the Files-style
+// "same icon, only colour changes" treatment from SPT-90.
+const TAB_SF_SYMBOLS: Record<string, AppleIcon> = {
+  Quote: { sfSymbol: 'banknote.fill' },
+  Certs: { sfSymbol: 'doc.text.fill' },
+  Jobs: { sfSymbol: 'briefcase.fill' },
+  Support: { sfSymbol: 'lifepreserver' },
+};
 const RootStack = createNativeStackNavigator();
 const ElectricianRoot = createNativeStackNavigator();
 const QuoteStack = createNativeStackNavigator();
@@ -229,17 +238,6 @@ function SettingsStackNavigator() {
   );
 }
 
-/** Hide the floating tab bar whenever the user is deeper than the root screen of any stack */
-function hideTabOnSubScreens(route: any) {
-  const state = route.state;
-  // No state = initial render = root screen, show tab bar
-  if (!state) return {};
-  // index 0 = root screen of the stack, show tab bar
-  if (state.index === 0) return {};
-  // Anything deeper = hide tab bar
-  return { tabBarStyle: { display: 'none' as const } };
-}
-
 function ElectricianTabs() {
   const { user } = useAuth();
 
@@ -256,18 +254,16 @@ function ElectricianTabs() {
 
   return (
     <Tab.Navigator
-      tabBar={(props) => <FloatingTabBar {...props} />}
-      screenOptions={{
+      screenOptions={({ route }) => ({
         headerShown: false,
-        // SPT-90 — kill the default tab bar container background; our
-        // FloatingTabBar renders its own white pill with shadow.
-        tabBarStyle: { backgroundColor: 'transparent', borderTopWidth: 0, elevation: 0 },
-      }}
+        tabBarActiveTintColor: colors.payment,
+        tabBarIcon: () => TAB_SF_SYMBOLS[route.name] ?? { sfSymbol: 'circle' },
+      })}
     >
-      <Tab.Screen name="Quote" component={QuoteStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
-      <Tab.Screen name="Certs" component={EICRStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
-      <Tab.Screen name="Jobs" component={JobsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
-      <Tab.Screen name="Support" component={SupportStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
+      <Tab.Screen name="Quote" component={QuoteStackNavigator} />
+      <Tab.Screen name="Certs" component={EICRStackNavigator} />
+      <Tab.Screen name="Jobs" component={JobsStackNavigator} />
+      <Tab.Screen name="Support" component={SupportStackNavigator} />
     </Tab.Navigator>
   );
 }
