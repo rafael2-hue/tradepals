@@ -256,10 +256,13 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           icon={<Ionicons name="cash-outline" size={18} color={colors.payment} />}
           onPress={() => navigation.navigate('Earnings')}
         />
+        {/* SPT-70 — Referral Earnings is now its own primary tab; the
+            Settings row was removed to avoid a duplicate entry point.
+            Support moved into Settings as a sub-row in its place. */}
         <SettingsRow
-          label="Referral Earnings"
-          icon={<Ionicons name="paper-plane" size={18} color={colors.payment} />}
-          onPress={() => navigation.navigate('ReferralEarnings')}
+          label="Support"
+          icon={<Ionicons name="help-buoy-outline" size={18} color={colors.payment} />}
+          onPress={() => navigation.navigate('Support')}
         />
         <SettingsRow
           label="Saved Addresses"

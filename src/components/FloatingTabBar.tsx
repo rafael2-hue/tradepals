@@ -18,7 +18,8 @@ const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
   Quote: 'cash',
   Certs: 'document-text',
   Jobs: 'briefcase',
-  Support: 'help-buoy',
+  // SPT-70 — Referrals replaces Support in the primary nav.
+  Referrals: 'paper-plane',
 };
 
 export default function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {

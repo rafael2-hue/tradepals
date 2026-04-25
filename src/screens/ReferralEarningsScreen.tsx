@@ -15,8 +15,9 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { ScreenContainer, ScreenHeader, EmptyState } from '../components/ui';
+import { ScreenContainer, EmptyState, ProfileAvatarButton } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
+import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
 import { supabase } from '../lib/supabase';
 import {
   listOutgoingReferrals,
@@ -129,12 +130,21 @@ export default function ReferralEarningsScreen({ navigation }: { navigation: any
 
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      <ScreenHeader title="Referral Earnings" onBack={() => navigation.goBack()} />
+      {/* SPT-70 — Referrals is now a primary tab. Tab-root header style:
+          ProfileAvatarButton top-left + page title, matching JobsList /
+          NewQuote / EICRList. */}
+      <View style={styles.fixedHeader}>
+        <View style={styles.headerTopRow}>
+          <ProfileAvatarButton />
+        </View>
+        <Text style={styles.screenTitle}>Referrals</Text>
+      </View>
 
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
+        {...useScrollToHideTabBar()}
       >
         {/* Earnings summary */}
         <View style={styles.summaryCard}>
@@ -221,6 +231,22 @@ function RowCard({ row, onPress }: { row: Row; onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  // SPT-70 — tab-root header (matches JobsListScreen / EICRListScreen).
+  fixedHeader: {
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.lg,
+  },
+  screenTitle: {
+    ...typography.h1,
+    color: colors.text.primary,
+    marginBottom: spacing.lg,
+  },
   content: {
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.md,

@@ -136,6 +136,7 @@ const QuoteStack = createNativeStackNavigator();
 const JobsStack = createNativeStackNavigator();
 const EICRStack = createNativeStackNavigator();
 const SupportStack = createNativeStackNavigator();
+const ReferralsStack = createNativeStackNavigator();
 const SettingsStack = createNativeStackNavigator();
 // ═══════ Electrician Flow (authenticated) ═══════
 
@@ -208,6 +209,15 @@ function SupportStackNavigator() {
   );
 }
 
+// SPT-70 — Referrals promoted from Settings sub-screen to a primary tab.
+function ReferralsStackNavigator() {
+  return (
+    <ReferralsStack.Navigator screenOptions={{ headerShown: false }}>
+      <ReferralsStack.Screen name="ReferralsHome" component={ReferralEarningsScreen} />
+    </ReferralsStack.Navigator>
+  );
+}
+
 function SettingsStackNavigator() {
   return (
     <SettingsStack.Navigator screenOptions={{ headerShown: false }}>
@@ -224,6 +234,10 @@ function SettingsStackNavigator() {
       <SettingsStack.Screen name="Verification" component={VerificationScreen} />
       <SettingsStack.Screen name="BankDetails" component={BankDetailsScreen} />
       <SettingsStack.Screen name="Earnings" component={EarningsScreen} />
+      {/* SPT-70 — Support moved into Settings now that Referrals owns its
+          tab slot. Keep ReferralEarnings registered here so legacy
+          navigation.navigate('ReferralEarnings') deep links still work. */}
+      <SettingsStack.Screen name="Support" component={SupportScreen} />
       <SettingsStack.Screen name="ReferralEarnings" component={ReferralEarningsScreen} />
     </SettingsStack.Navigator>
   );
@@ -267,7 +281,9 @@ function ElectricianTabs() {
       <Tab.Screen name="Quote" component={QuoteStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
       <Tab.Screen name="Certs" component={EICRStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
       <Tab.Screen name="Jobs" component={JobsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
-      <Tab.Screen name="Support" component={SupportStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
+      {/* SPT-70 — Referrals replaces Support in the primary nav.
+          Support now lives in Settings. */}
+      <Tab.Screen name="Referrals" component={ReferralsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
     </Tab.Navigator>
   );
 }
