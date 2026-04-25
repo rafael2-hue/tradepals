@@ -1,0 +1,9 @@
+# SPT-98 — staging tfvars template.
+# Copy to terraform.tfvars (gitignored) and fill in real values.
+
+supabase_org_id      = "REPLACE_ME"        # https://supabase.com/dashboard → org URL
+db_password          = "REPLACE_ME"        # 24+ char random; supabase doesn't show it after creation
+stripe_secret_key    = "sk_test_REPLACE"   # Stripe TEST key for staging — never live
+resend_api_key       = "re_REPLACE"
+gemini_api_key       = "REPLACE_ME"
+payouts_cron_secret  = "REPLACE_ME"        # 32-char random; pg_cron uses it to authenticate

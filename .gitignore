@@ -48,3 +48,11 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# SPT-98 — Terraform
+terraform/**/*.tfvars
+terraform/**/.terraform/
+terraform/**/.terraform.lock.hcl
+terraform/**/terraform.tfstate
+terraform/**/terraform.tfstate.backup
+terraform/**/crash.log

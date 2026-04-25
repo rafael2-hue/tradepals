@@ -1,0 +1,9 @@
+# SPT-98 — prod tfvars template.
+# Copy to terraform.tfvars (gitignored) and fill in real values.
+
+supabase_org_id      = "REPLACE_ME"
+db_password          = "REPLACE_ME"        # 24+ char random
+stripe_secret_key    = "sk_live_REPLACE"   # LIVE key — handle with care
+resend_api_key       = "re_REPLACE"
+gemini_api_key       = "REPLACE_ME"
+payouts_cron_secret  = "REPLACE_ME"
