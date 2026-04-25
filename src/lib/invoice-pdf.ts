@@ -506,8 +506,19 @@ export async function previewInvoicePdf(params: {
     const html = buildInvoiceHtml(params);
     await Print.printAsync({ html });
   } catch (err: any) {
-    // User cancelled print — not an error
-    if (err.message?.includes('cancelled') || err.message?.includes('canceled')) return;
+    // SPT-67 — Backing out of the iOS print sheet rejects with one of
+    // several shapes depending on the system's mood: ERR_PRINT_INCOMPLETE,
+    // "Printing did not complete", "User did not allow printing", or
+    // an empty message. None of those are real errors.
+    const msg = (err?.message ?? '').toLowerCase();
+    const code = err?.code ?? '';
+    const isUserDismiss =
+      code === 'ERR_PRINT_INCOMPLETE' ||
+      msg.includes('cancel') ||
+      msg.includes('did not complete') ||
+      msg.includes('did not allow') ||
+      msg === '';
+    if (isUserDismiss) return;
     console.error('[Invoice-Preview] Error:', err);
     Alert.alert('Preview Error', err.message || 'Failed to preview invoice.');
   }
