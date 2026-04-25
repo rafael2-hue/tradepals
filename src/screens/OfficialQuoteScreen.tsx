@@ -19,7 +19,17 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { Job } from '../types/job';
 import { Quote, LineItem, Material, PartsAllocation } from '../types/quote';
-import { saveOfficialQuote, sendJobInvoice } from '../lib/storage';
+import { saveOfficialQuote, sendJobInvoice, markInvoicePaid } from '../lib/storage';
+import { sendPushNotification } from '../lib/notifications';
+import { supabase } from '../lib/supabase';
+
+// SPT-68 — lazy-load Stripe (unavailable in Expo Go)
+let useStripe: any = null;
+try {
+  useStripe = require('@stripe/stripe-react-native').useStripe;
+} catch {
+  console.log('[OfficialQuote] Stripe not available');
+}
 import { generateSupplierLinks } from '../lib/suppliers';
 import { sendInvoiceViaEmail, sendInvoiceViaSMS, previewInvoicePdf } from '../lib/invoice-pdf';
 import { sendInvoice } from '../lib/stripe';
@@ -55,6 +65,9 @@ export default function OfficialQuoteScreen({
   const preferredSupplier = aiTraining?.preferred_supplier ?? undefined;
   const [showPaywall, setShowPaywall] = useState(false);
   const [subStatus, setSubStatus] = useState<SubscriptionStatus | null>(null);
+  // SPT-68 — Apple Pay tap-to-pay path
+  const stripe = useStripe?.();
+  const [collecting, setCollecting] = useState(false);
 
   // Seed from estimate or start fresh
   const estimate = job?.quote;
@@ -223,8 +236,12 @@ export default function OfficialQuoteScreen({
     }));
   };
 
-  const handleSave = async () => {
-    if (!job || !user?.id) return;
+  // SPT-68 — extracted from handleSave so both "Send Link" and
+  // "Collect Now" paths share the same validation + persist logic.
+  // Returns true if the official quote is now persisted; false if a
+  // gate failed (alerts / paywall already shown).
+  const persistOfficialQuote = async (): Promise<boolean> => {
+    if (!job || !user?.id) return false;
 
     if (!electrician?.stripe_charges_enabled || !electrician?.stripe_payouts_enabled) {
       Alert.alert(
@@ -235,32 +252,27 @@ export default function OfficialQuoteScreen({
           { text: 'Set up', onPress: () => (navigation as any).navigate('BankDetails') },
         ],
       );
-      return;
+      return false;
     }
 
     if (lineItems.length === 0) {
       Alert.alert('No Line Items', 'Add at least one task/line item to the invoice.');
-      return;
+      return false;
     }
 
-    // Check subscription quota before saving
     const status = await getSubscriptionStatus(user.id);
     if (!status.canCreateQuote) {
       setSubStatus(status);
       setShowPaywall(true);
-      return;
+      return false;
     }
 
-    setSaving(true);
-
-    // Increment quote counter
     const allowed = await incrementQuoteCount(user.id);
     if (!allowed) {
-      setSaving(false);
       const refreshed = await getSubscriptionStatus(user.id);
       setSubStatus(refreshed);
       setShowPaywall(true);
-      return;
+      return false;
     }
 
     const officialQuote: Quote = {
@@ -276,7 +288,6 @@ export default function OfficialQuoteScreen({
       ai_description: estimate?.ai_description ?? estimate?.job_summary,
     };
 
-    // Map allocation by material name for storage (ids are ephemeral)
     const allocationByName: PartsAllocation = {};
     materials.forEach((m) => {
       if (partsAllocation[m.id]) {
@@ -285,15 +296,110 @@ export default function OfficialQuoteScreen({
     });
 
     const ok = await saveOfficialQuote(job.id, officialQuote, allocationByName);
-
     if (!ok) {
-      setSaving(false);
       Alert.alert('Error', 'Failed to save the invoice. Please try again.');
-      return;
+      return false;
     }
 
     trackOfficialQuoteCreated(posthog);
+    return true;
+  };
+
+  // SPT-68 — Apple Pay tap-to-pay path. Electrician hands the phone to
+  // the customer who confirms via Face ID. On success the invoice is
+  // marked paid (commission split runs through the existing webhook
+  // path same as a remote Checkout payment) and we go back.
+  const handleCollectNow = async () => {
+    if (!job || !user?.id) return;
+    if (!stripe) {
+      Alert.alert('Apple Pay unavailable', 'Restart the app and try again. If this persists, use Send Payment Link instead.');
+      return;
+    }
+
+    Alert.alert(
+      'Collect payment now',
+      `Charge ${customerName} ${formatGBP(grandTotal)} via Apple Pay on this device?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Collect',
+          onPress: async () => {
+            setCollecting(true);
+            try {
+              const persisted = await persistOfficialQuote();
+              if (!persisted) { setCollecting(false); return; }
+
+              const { data, error } = await supabase.functions.invoke('create-payment-intent', {
+                body: {
+                  amount: Math.round(grandTotal * 100),
+                  currency: 'gbp',
+                  job_id: job.id,
+                  electrician_id: user.id,
+                },
+              });
+              if (error || !data?.clientSecret) {
+                console.error('[OfficialQuote] create-payment-intent failed:', error);
+                Alert.alert('Couldn’t start payment', 'Please try again or use Send Payment Link.');
+                setCollecting(false);
+                return;
+              }
+
+              const { error: initError } = await stripe.initPaymentSheet({
+                paymentIntentClientSecret: data.clientSecret,
+                merchantDisplayName: electrician?.business_name ?? 'TradePals',
+                applePay: { merchantCountryCode: 'GB' },
+                style: 'alwaysDark',
+              });
+              if (initError) {
+                Alert.alert('Couldn’t start payment', initError.message);
+                setCollecting(false);
+                return;
+              }
+
+              const { error: presentError } = await stripe.presentPaymentSheet();
+              if (presentError) {
+                if (presentError.code !== 'Canceled') {
+                  Alert.alert('Payment failed', presentError.message);
+                }
+                setCollecting(false);
+                return;
+              }
+
+              await markInvoicePaid(job.id);
+              await sendJobInvoice(job.id, grandTotal);
+              trackInvoiceSent(posthog, {
+                amount: grandTotal,
+                with_payment_link: false,
+                method: 'apple_pay_in_person',
+                stripe_attempts: 1,
+              });
+              sendPushNotification(
+                user.id,
+                'Payment received',
+                `${customerName} paid ${formatGBP(grandTotal)} via Apple Pay.`,
+                { jobId: job.id },
+              );
+              setCollecting(false);
+              Alert.alert('Payment received', `${formatGBP(grandTotal)} collected from ${customerName}.`, [
+                { text: 'Done', onPress: () => navigation.goBack() },
+              ]);
+            } catch (err: any) {
+              console.error('[OfficialQuote] Collect Now failed:', err);
+              Alert.alert('Payment failed', err?.message ?? 'Please try again.');
+              setCollecting(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handleSave = async () => {
+    if (!job || !user?.id) return;
+    setSaving(true);
+    const persisted = await persistOfficialQuote();
     setSaving(false);
+    if (!persisted) return;
 
     // Shared helper that actually dispatches the invoice: creates a Stripe
     // Checkout session (with retries), marks the job as invoiced in Supabase,
@@ -767,7 +873,7 @@ export default function OfficialQuoteScreen({
           ]}
         >
         <TouchableOpacity
-          style={styles.bottomBtnOutline}
+          style={styles.bottomBtnPreview}
           onPress={handlePreview}
           disabled={previewing}
           activeOpacity={0.7}
@@ -776,17 +882,29 @@ export default function OfficialQuoteScreen({
           <Text style={styles.bottomBtnOutlineText}>{previewing ? 'Loading...' : 'Preview'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={styles.bottomBtnPrimary}
+          style={styles.bottomBtnOutline}
           onPress={handleSave}
-          disabled={saving}
+          disabled={saving || collecting}
           activeOpacity={0.7}
         >
           {saving ? (
+            <ActivityIndicator size="small" color={colors.text.primary} />
+          ) : (
+            <Text style={styles.bottomBtnOutlineText}>Send Link</Text>
+          )}
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.bottomBtnPrimary}
+          onPress={handleCollectNow}
+          disabled={collecting || saving}
+          activeOpacity={0.7}
+        >
+          {collecting ? (
             <ActivityIndicator size="small" color={colors.white} />
           ) : (
             <>
-              <Text style={styles.bottomBtnPrimaryText}>Save & Send</Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.white} />
+              <Ionicons name="logo-apple" size={16} color={colors.white} />
+              <Text style={styles.bottomBtnPrimaryText}>Pay Now</Text>
             </>
           )}
         </TouchableOpacity>
@@ -1034,12 +1152,26 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   bottomBtnOutline: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
     paddingVertical: spacing.md + 2,
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.lg,
+    backgroundColor: colors.bg.card,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+  },
+  // SPT-68 — Preview kept as a small icon-led tile next to Send Link / Pay Now.
+  bottomBtnPreview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.md + 2,
+    paddingHorizontal: spacing.md,
     borderRadius: radii.lg,
     backgroundColor: colors.bg.card,
     borderWidth: 1,

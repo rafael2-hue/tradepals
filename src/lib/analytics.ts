@@ -22,7 +22,7 @@ export function trackInvoiceSent(
   props: {
     amount: number;
     with_payment_link: boolean;
-    method?: 'email' | 'sms';
+    method?: 'email' | 'sms' | 'link' | 'apple_pay_in_person';
     stripe_attempts?: number;
   },
 ): void {
