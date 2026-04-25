@@ -167,6 +167,8 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     alignItems: 'center',
   },
+  // SPT-69 — match the shared IconButton language: white + hairline
+  // border + soft shadows.button. Drops the heavy shadows.lg halo.
   pill: {
     flexDirection: 'row',
     backgroundColor: colors.white,
@@ -174,7 +176,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 8,
     gap: 4,
-    ...shadows.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border.light,
+    ...shadows.button,
   },
   indicator: {
     position: 'absolute',
