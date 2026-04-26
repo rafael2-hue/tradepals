@@ -8,6 +8,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
@@ -21,6 +22,7 @@ import {
   SettingsGroup,
   SettingsRow,
   ProfileAvatarButton,
+  IconButton,
 } from '../components/ui';
 
 const FAQ_ITEMS = [
@@ -77,6 +79,8 @@ function buildContactBody(electrician: any): string {
 export default function SupportScreen() {
   const { electrician } = useAuth();
   const hideOnScroll = useScrollToHideTabBar();
+  const navigation = useNavigation<any>();
+  const canGoBack = navigation.canGoBack();
 
   const openFeedbackEmail = (subject: string, bodyIntro: string) => {
     const body = `${bodyIntro}${buildContactBody(electrician)}`;
@@ -96,7 +100,16 @@ export default function SupportScreen() {
       {/* Fixed header — stays pinned above the scroll */}
       <View style={styles.fixedHeader}>
         <View style={styles.headerTopRow}>
-          <ProfileAvatarButton />
+          {canGoBack ? (
+            <IconButton
+              onPress={() => navigation.goBack()}
+              accessibilityLabel="Back"
+            >
+              <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
+            </IconButton>
+          ) : (
+            <ProfileAvatarButton />
+          )}
         </View>
         <Text style={styles.pageTitle}>Support</Text>
         <Text style={styles.subtitle}>We're here to help. Reach out anytime.</Text>
