@@ -310,6 +310,15 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   const { loadElectricianBySlug } = useGuest();
   const [userRole, setUserRole] = useState<string | null>(null);
   const [roleChecked, setRoleChecked] = useState(false);
+  // SPT-99 — sticky onboarding flag. Without this, the moment OnboardingFlow's
+  // verifyEmail step flips verification_status='verified' and calls
+  // refreshProfile, our gate `(needsProfile || !isVerified)` becomes false
+  // mid-flow and OnboardingFlow gets unmounted before the user can finish
+  // niceToMeet → businessName → serviceArea → companyLogo → notifications →
+  // done. We latch this flag the first time onboarding is required and only
+  // release it when OnboardingFlow's `onComplete` fires (the 'done' step's
+  // "Let's Go" button) or when the session ends.
+  const [onboardingActive, setOnboardingActive] = useState(false);
 
   // Identify user in PostHog when session changes
   const posthog = usePostHog();
@@ -478,7 +487,22 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   // before main app renders; otherwise a fresh signup race-condition
   // unmounts OnboardingFlow before the 6-digit step can show.
   const isVerified = electrician?.verification_status === 'verified';
-  if (session && (needsProfile || !isVerified)) {
+  const needsOnboarding = !!session && (needsProfile || !isVerified);
+
+  // SPT-99 — latch `onboardingActive` once we enter the flow and only
+  // release on either onComplete (the user reaches the `done` step and
+  // taps "Let's Go") or session loss. Without this latch, verifyEmail's
+  // refreshProfile flips the gate mid-flow and the post-verify steps
+  // (niceToMeet, businessName, serviceArea, companyLogo, notifications,
+  // done) become unreachable.
+  useEffect(() => {
+    if (needsOnboarding && !onboardingActive) setOnboardingActive(true);
+  }, [needsOnboarding, onboardingActive]);
+  useEffect(() => {
+    if (!session && onboardingActive) setOnboardingActive(false);
+  }, [session, onboardingActive]);
+
+  if (session && (onboardingActive || needsOnboarding)) {
     return (
       <OnboardingFlow
         skipAuth
@@ -488,6 +512,7 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
           try {
             await refreshProfile();
           } catch {}
+          setOnboardingActive(false);
         }}
       />
     );
