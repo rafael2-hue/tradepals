@@ -129,43 +129,57 @@ function LocationMapCard({ address }: { address: string }) {
     };
   }, [address]);
 
-  // Native module not built into the current dev client — silently
-  // hide rather than show a stub. Address row above the map already
-  // tells the user where the customer is; a "Map will appear after
-  // rebuild" placeholder just adds noise.
-  if (!MapViewLib) return null;
+  // Discrete pin+address caption that sits below the map — same
+  // markup whether the map renders or we're showing a placeholder, so
+  // the visual rhythm stays consistent across every lead stage.
+  const captionRow = (
+    <View style={styles.mapCaptionRow}>
+      <Ionicons name="location-outline" size={13} color={colors.text.tertiary} />
+      <Text style={styles.mapCaption} numberOfLines={1}>
+        {address}
+      </Text>
+    </View>
+  );
 
-  // While geocoding, render nothing rather than a placeholder spinner —
-  // the lookup is fast enough and the map appearing on its own keeps
-  // the layout from "shifting in" mid-scroll.
-  if (loading) return null;
-
-  // Nominatim returned no match — also silently hide. Address row above
-  // is still visible. A future SPT will let users verify the address so
-  // this branch should rarely fire.
-  if (!coord) return null;
-
-  const MapView = MapViewLib.default;
-  const Marker = MapViewLib.Marker;
+  // Native module not built into the current dev client OR geocode in
+  // flight OR Nominatim couldn't resolve the address — render a calm
+  // skeleton placeholder of the same height as the live map so the lead
+  // page doesn't lose vertical real estate at any stage. This is
+  // deliberately quiet — no error copy — because the address row above
+  // and the caption below already tell the user where the job is.
+  const MapView = MapViewLib?.default;
+  const Marker = MapViewLib?.Marker;
+  const showLiveMap = !!MapViewLib && !loading && !!coord;
 
   return (
     <View style={styles.mapInline}>
-      <MapView
-        style={styles.mapInlineView}
-        initialRegion={{
-          latitude: coord.lat,
-          longitude: coord.lng,
-          latitudeDelta: 0.008,
-          longitudeDelta: 0.008,
-        }}
-        scrollEnabled={false}
-        zoomEnabled={false}
-        rotateEnabled={false}
-        pitchEnabled={false}
-        toolbarEnabled={false}
-      >
-        <Marker coordinate={{ latitude: coord.lat, longitude: coord.lng }} />
-      </MapView>
+      {showLiveMap ? (
+        <MapView
+          style={styles.mapInlineView}
+          initialRegion={{
+            latitude: coord!.lat,
+            longitude: coord!.lng,
+            latitudeDelta: 0.008,
+            longitudeDelta: 0.008,
+          }}
+          scrollEnabled={false}
+          zoomEnabled={false}
+          rotateEnabled={false}
+          pitchEnabled={false}
+          toolbarEnabled={false}
+        >
+          <Marker coordinate={{ latitude: coord!.lat, longitude: coord!.lng }} />
+        </MapView>
+      ) : (
+        <View style={[styles.mapInlineView, styles.mapInlinePlaceholder]}>
+          <Ionicons
+            name="map-outline"
+            size={20}
+            color={colors.text.tertiary}
+          />
+        </View>
+      )}
+      {captionRow}
     </View>
   );
 }
@@ -1598,15 +1612,32 @@ const styles = StyleSheet.create({
   },
   // SPT-103 — compact inline map under the email row in the hero card.
   // No border / no header / fixed 100px height — the address row above
-  // and the map itself together carry the location info.
+  // and the discrete caption below together carry the location info.
   mapInline: {
     marginTop: spacing.sm,
-    borderRadius: radii.md,
-    overflow: 'hidden',
   },
   mapInlineView: {
     width: '100%',
     height: 100,
+    borderRadius: radii.md,
+    overflow: 'hidden',
+  },
+  mapInlinePlaceholder: {
+    backgroundColor: colors.bg.input,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mapCaptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingTop: 6,
+    paddingHorizontal: 2,
+  },
+  mapCaption: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    flex: 1,
   },
   sectionTitleRow: {
     flexDirection: 'row',
