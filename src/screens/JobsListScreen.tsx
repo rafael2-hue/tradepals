@@ -9,6 +9,8 @@ import {
   Alert,
   Linking,
   TextInput,
+  Animated,
+  Easing,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
@@ -26,6 +28,43 @@ import { useAuth } from '../contexts/AuthContext';
 import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo } from '../lib/subscription';
 import { formatGBP } from '../lib/utils';
+
+// SPT-104 — small wrapper that runs a one-shot fade + slight upward slide
+// on mount. Stagger by item index so the list cascades in cleanly on
+// initial load, capped at 220ms so a long list doesn't drag. We hold the
+// animated state per-instance so an item that's been mounted, scrolled
+// out of view, and remounted will animate again — that's intentional;
+// FlatList virtualisation makes "first appearance" effectively the same
+// as "re-appearance" and the cascade reads as polish, not a bug.
+function AnimatedJobCard({ index, children }: { index: number; children: React.ReactNode }) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(8)).current;
+  useEffect(() => {
+    const delay = Math.min(index * 35, 220);
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 260,
+        delay,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration: 260,
+        delay,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <Animated.View style={{ opacity, transform: [{ translateY }] }}>
+      {children}
+    </Animated.View>
+  );
+}
 
 // Semantic status colours — each payment state has a specific meaning:
 //   orange = pending / awaiting electrician action
@@ -310,7 +349,7 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     return sorted;
   }, [jobs, filterBy, sortBy, searchQuery]);
 
-  const renderJob = ({ item }: { item: Job }) => {
+  const renderJob = ({ item, index }: { item: Job; index: number }) => {
     const barColor = statusBarColors[item.paymentStatus] || colors.accent;
     const urgencyLabel = (item.quote.urgency ?? 'routine').charAt(0).toUpperCase() + (item.quote.urgency ?? 'routine').slice(1);
     const address = item.quote.customer_address || 'No address provided';
@@ -330,10 +369,11 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     const isReferred = !!item.referredBy;
 
     return (
-      <ListRow
-        title={item.quote.customer_name}
-        subtitle={address.length > 50 ? address.slice(0, 50) + '...' : address}
-        rightLabel={formatGBP(displayPrice)}
+      <AnimatedJobCard index={index}>
+        <ListRow
+          title={item.quote.customer_name}
+          subtitle={address.length > 50 ? address.slice(0, 50) + '...' : address}
+          rightLabel={formatGBP(displayPrice)}
         rightSublabel={`${formatDate(item.createdAt)} \u00B7 ${urgencyLabel}`}
         statusColor={barColor}
         badge={
@@ -352,6 +392,7 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
         }
         onPress={() => navigation.navigate('JobDetail', { job: item })}
       />
+      </AnimatedJobCard>
     );
   };
 
