@@ -90,6 +90,10 @@ export default function OfficialQuoteScreen({
   const [saving, setSaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [voiceMode, setVoiceMode] = useState(false);
+  // SPT-117 — captured signature data URL (PNG). Set when the user comes
+  // back from the SignatureCaptureScreen modal. Embedded into the PDF
+  // every time we generate or preview, optional everywhere.
+  const [signatureDataUrl, setSignatureDataUrl] = useState<string | undefined>(undefined);
 
   const handleVoiceProcess = useCallback(async (transcript: string) => {
     const parsed = await parseVoiceToQuote(transcript);
@@ -142,6 +146,7 @@ export default function OfficialQuoteScreen({
         .reduce((sum, m) => sum + m.estimated_cost * m.quantity, 0),
       invoiceDate: new Date().toISOString(),
       jobId: job?.id ?? 'preview',
+      signatureDataUrl, // SPT-117
       notes: notes || undefined,
     });
     setPreviewing(false);
@@ -457,6 +462,7 @@ export default function OfficialQuoteScreen({
           jobId: job.id,
           notes: notes || undefined,
           paymentUrl,
+          signatureDataUrl, // SPT-117
         });
       } else {
         dispatchResult = await sendInvoiceViaSMS({
@@ -842,6 +848,40 @@ export default function OfficialQuoteScreen({
             />
           </View>
 
+          {/* SPT-117 — signature capture */}
+          <TouchableOpacity
+            style={styles.signatureCard}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('SignatureCapture', {
+              initialSignature: signatureDataUrl,
+              onCapture: (sig: string) => setSignatureDataUrl(sig),
+            })}
+          >
+            {signatureDataUrl ? (
+              <View style={styles.signatureRowCompleted}>
+                <View style={styles.signatureBadge}>
+                  <Ionicons name="checkmark" size={16} color={colors.white} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.signatureTitle}>Signature added</Text>
+                  <Text style={styles.signatureSubtitle}>Tap to update or clear</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+              </View>
+            ) : (
+              <View style={styles.signatureRow}>
+                <View style={styles.signatureIconCircle}>
+                  <Ionicons name="create-outline" size={18} color={colors.text.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.signatureTitle}>Sign before sending</Text>
+                  <Text style={styles.signatureSubtitle}>Adds your signature to the invoice PDF</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+              </View>
+            )}
+          </TouchableOpacity>
+
           {/* Totals */}
           <View style={styles.totalsCard}>
             <View style={styles.totalsRow}>
@@ -1011,6 +1051,52 @@ const styles = StyleSheet.create({
   addBtnText: {
     ...typography.label,
     color: colors.accent,
+  },
+
+  // SPT-117 — signature capture entry row
+  signatureCard: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    marginTop: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    ...shadows.sm,
+  },
+  signatureRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  signatureRowCompleted: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  signatureIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.bg.input,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signatureBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.status.success,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signatureTitle: {
+    ...typography.label,
+    color: colors.text.primary,
+  },
+  signatureSubtitle: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: 2,
   },
 
   // Totals

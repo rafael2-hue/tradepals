@@ -81,6 +81,7 @@ import EICRFieldFillScreen from './src/screens/eicr/EICRFieldFillScreen';
 import EICRVoiceCaptureScreen from './src/screens/eicr/EICRVoiceCaptureScreen';
 import CustomerVoiceQuoteScreen from './src/screens/customer/CustomerVoiceQuoteScreen';
 import OfficialQuoteScreen from './src/screens/OfficialQuoteScreen';
+import SignatureCaptureScreen from './src/screens/SignatureCaptureScreen';
 import CustomerInvoiceScreen from './src/screens/customer/CustomerInvoiceScreen';
 import CustomerInboxScreen from './src/screens/customer/CustomerInboxScreen';
 import SubscriptionScreen from './src/screens/SubscriptionScreen';
@@ -167,6 +168,8 @@ function JobsStackNavigator() {
       <JobsStack.Screen name="JobDetail" component={JobDetailScreen} />
       <JobsStack.Screen name="OfficialQuote" component={OfficialQuoteScreen} />
       <JobsStack.Screen name="ReferJob" component={ReferJobScreen} />
+      {/* SPT-117 — pre-send signature pad */}
+      <JobsStack.Screen name="SignatureCapture" component={SignatureCaptureScreen} />
     </JobsStack.Navigator>
   );
 }

@@ -63,6 +63,10 @@ function buildInvoiceHtml(params: {
   jobId: string;
   notes?: string;
   paymentUrl?: string;
+  // SPT-117 — optional electrician signature, captured pre-send. Data URL
+  // (PNG with transparent background). Embedded in a Signed By block at
+  // the foot of the invoice.
+  signatureDataUrl?: string;
 }): string {
   const {
     electricianName,
@@ -78,6 +82,7 @@ function buildInvoiceHtml(params: {
     jobId,
     notes,
     paymentUrl,
+    signatureDataUrl,
   } = params;
 
   const invoiceNumber = `INV-${jobId.slice(0, 8).toUpperCase()}`;
@@ -285,6 +290,21 @@ function buildInvoiceHtml(params: {
 
     ${paymentSectionHtml}
 
+    ${signatureDataUrl ? `
+    <!-- Signed By (SPT-117) -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 32px;">
+      <tr>
+        <td style="vertical-align: bottom;">
+          <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 8px;">Signed By</p>
+          <img src="${signatureDataUrl}" alt="Signature" style="max-height: 80px; max-width: 280px; display: block;" />
+          <div style="border-bottom: 1px solid #0D0D0D; width: 280px; margin-top: 4px;"></div>
+          <p style="font-size: 13px; color: #444; margin-top: 6px;">${esc(electricianName)}</p>
+          <p style="font-size: 11px; color: #888;">${esc(formattedDate)}</p>
+        </td>
+      </tr>
+    </table>
+    ` : ''}
+
     <!-- Footer -->
     <table width="100%" cellpadding="0" cellspacing="0" style="border-top: 1px solid #E5E5E5; padding-top: 24px;">
       <tr>
@@ -449,6 +469,8 @@ export async function generateInvoicePdf(params: {
   jobId: string;
   notes?: string;
   paymentUrl?: string;
+  // SPT-117 — passed through to the HTML builder. Optional.
+  signatureDataUrl?: string;
 }): Promise<void> {
   if (!Print) {
     Alert.alert('Unavailable', 'PDF generation is not available on this device.');
@@ -497,6 +519,7 @@ export async function previewInvoicePdf(params: {
   jobId: string;
   notes?: string;
   paymentUrl?: string;
+  signatureDataUrl?: string; // SPT-117
 }): Promise<void> {
   if (!Print) {
     Alert.alert('Unavailable', 'PDF preview is not available on this device.');
@@ -554,6 +577,7 @@ export async function sendInvoiceViaEmail(params: {
   jobId: string;
   notes?: string;
   paymentUrl?: string;
+  signatureDataUrl?: string; // SPT-117
 }): Promise<InvoiceDispatchResult> {
   // Generate invoice PDF — includes payment section with the blue "Pay" button
   const pdfUri = await (async () => {
@@ -573,6 +597,7 @@ export async function sendInvoiceViaEmail(params: {
         jobId: params.jobId,
         notes: params.notes,
         paymentUrl: params.paymentUrl,
+        signatureDataUrl: params.signatureDataUrl,
       });
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       return uri;
