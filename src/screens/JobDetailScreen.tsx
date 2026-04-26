@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
   TextInput,
   Platform,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
@@ -30,6 +31,19 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Clipboard from 'expo-clipboard';
 import { sendPushNotification } from '../lib/notifications';
 import { generateInvoicePdf, sendInvoiceViaEmail, sendInvoiceViaSMS } from '../lib/invoice-pdf';
+import { geocodeAddress, GeoCoord } from '../lib/geocoding';
+
+// SPT-103 — react-native-maps is a native dep added alongside the
+// signature-canvas work for SPT-117. Lazy-loaded so the dev client can
+// keep running without it (the existing build doesn't include the
+// native module yet — it'll show a graceful fallback card until the
+// next Xcode rebuild).
+let MapViewLib: any = null;
+try {
+  MapViewLib = require('react-native-maps');
+} catch {
+  console.log('[JobDetail] react-native-maps not available — fallback card');
+}
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature, SubscriptionTier } from '../lib/subscription';
 import { formatGBP, formatGBPRange } from '../lib/utils';
 import { useKeyboard } from '../hooks/useKeyboardVisible';
@@ -91,6 +105,106 @@ const statusLabel: Record<string, { label: string; color: string; bg: string }> 
   released: { label: 'Completed', color: colors.status.success, bg: colors.statusBg.success },
   refunded: { label: 'Refunded', color: colors.status.error, bg: colors.statusBg.error },
 };
+
+// SPT-103 — customer location card on JobDetail. Lazy-loads
+// react-native-maps so the dev client without the native module just
+// shows the fallback "Map will appear after rebuild" hint. Once the
+// native module is available, geocodes the address (Nominatim, cached)
+// and renders a static MapView centred on the pin.
+function LocationMapCard({ address }: { address: string }) {
+  const [coord, setCoord] = useState<GeoCoord | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const result = await geocodeAddress(address);
+      if (!cancelled) {
+        setCoord(result);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [address]);
+
+  // Native module not built into the current dev client — fallback
+  if (!MapViewLib) {
+    return (
+      <View style={styles.mapCard}>
+        <View style={styles.mapHeader}>
+          <Ionicons name="location-outline" size={18} color={colors.text.primary} />
+          <Text style={styles.mapTitle}>{address}</Text>
+        </View>
+        <View style={styles.mapFallback}>
+          <Ionicons name="map-outline" size={28} color={colors.text.tertiary} />
+          <Text style={styles.mapFallbackText}>Map will appear after the next iOS build.</Text>
+        </View>
+      </View>
+    );
+  }
+
+  const MapView = MapViewLib.default;
+  const Marker = MapViewLib.Marker;
+
+  if (loading) {
+    return (
+      <View style={styles.mapCard}>
+        <View style={styles.mapHeader}>
+          <Ionicons name="location-outline" size={18} color={colors.text.primary} />
+          <Text style={styles.mapTitle}>{address}</Text>
+        </View>
+        <View style={styles.mapFallback}>
+          <ActivityIndicator color={colors.text.tertiary} />
+        </View>
+      </View>
+    );
+  }
+
+  if (!coord) {
+    return (
+      <View style={styles.mapCard}>
+        <View style={styles.mapHeader}>
+          <Ionicons name="location-outline" size={18} color={colors.text.primary} />
+          <Text style={styles.mapTitle}>{address}</Text>
+        </View>
+        <View style={styles.mapFallback}>
+          <Ionicons name="alert-circle-outline" size={20} color={colors.text.tertiary} />
+          <Text style={styles.mapFallbackText}>Couldn't pin this address on the map.</Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.mapCard}>
+      <View style={styles.mapHeader}>
+        <Ionicons name="location-outline" size={18} color={colors.text.primary} />
+        <Text style={styles.mapTitle}>{address}</Text>
+      </View>
+      <MapView
+        style={styles.mapView}
+        initialRegion={{
+          latitude: coord.lat,
+          longitude: coord.lng,
+          latitudeDelta: 0.01,
+          longitudeDelta: 0.01,
+        }}
+        // Keep the map calm — interactions live on the JobDetail page,
+        // not the map itself. Tapping the address row would be a follow-up
+        // ("open in Apple Maps") if anyone asks.
+        scrollEnabled={false}
+        zoomEnabled={false}
+        rotateEnabled={false}
+        pitchEnabled={false}
+        toolbarEnabled={false}
+      >
+        <Marker coordinate={{ latitude: coord.lat, longitude: coord.lng }} />
+      </MapView>
+    </View>
+  );
+}
 
 export default function JobDetailScreen({
   route,
@@ -956,6 +1070,14 @@ export default function JobDetailScreen({
           {(!hasOfficialQuote || !quotesAreIdentical(job.officialQuote!, job.quote)) &&
             renderQuoteSection(job.quote, hasOfficialQuote ? 'Original Estimate' : 'Estimate Breakdown', false, 'quoteBreakdown')}
 
+          {/* SPT-103 — customer location. Lives between the quote sections
+              and Payment so the electrician can see it before deciding
+              keep-vs-refer. Geocoded via Nominatim (no API key) and cached
+              in AsyncStorage so repeat opens are instant. */}
+          {job.quote.customer_address ? (
+            <LocationMapCard address={job.quote.customer_address} />
+          ) : null}
+
           {/* Payment — the transaction state (amount, status, commission, payout) */}
           <View style={styles.detailsSection}>
             <TouchableOpacity style={styles.collapsibleHeader} onPress={() => toggleSection('payment')} activeOpacity={0.7}>
@@ -1507,6 +1629,46 @@ const styles = StyleSheet.create({
   detailsSection: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border.light,
+  },
+  // SPT-103 — location map card
+  mapCard: {
+    marginHorizontal: layout.screenPadding,
+    marginBottom: spacing.md,
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    overflow: 'hidden',
+  },
+  mapHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.light,
+  },
+  mapTitle: {
+    ...typography.label,
+    color: colors.text.primary,
+    flex: 1,
+  },
+  mapView: {
+    width: '100%',
+    height: 160,
+  },
+  mapFallback: {
+    height: 120,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  mapFallbackText: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    textAlign: 'center',
   },
   sectionTitleRow: {
     flexDirection: 'row',
