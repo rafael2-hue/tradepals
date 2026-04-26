@@ -121,14 +121,18 @@ export async function searchAddresses(
   if (trimmed.length < 3) return [];
 
   try {
+    // UK bbox (covers GB + Northern Ireland) — forces Photon to only
+    // return matches inside our service area. Earlier versions filtered
+    // country_code locally but Photon doesn't always populate it,
+    // so non-GB results (Wodonga AU, George ZA) leaked through.
+    //   minLon, minLat, maxLon, maxLat
+    const UK_BBOX = '-8.65,49.8,1.78,60.86';
     // `lang=en` so Photon prefers English labels for UK results.
-    // `limit=6` because we filter out duplicates locally and may end up
-    // with 4-5 distinct rows. No country filter on the URL — Photon
-    // ranks by Elasticsearch score, not country, and adding `bbox`
-    // would clip Northern Ireland edges.
+    // `limit=8` — we dedupe and filter locally so over-fetch a bit.
     const url =
       `https://photon.komoot.io/api/` +
-      `?limit=6&lang=en&q=${encodeURIComponent(trimmed)}`;
+      `?limit=8&lang=en&bbox=${UK_BBOX}` +
+      `&q=${encodeURIComponent(trimmed)}`;
     const res = await fetch(url, {
       signal,
       headers: {
@@ -145,10 +149,10 @@ export async function searchAddresses(
 
     for (const f of features) {
       const props = f.properties ?? {};
-      // UK-first per CLAUDE.md — drop non-GB results without removing
-      // the country filter at the API level (which Photon's bbox isn't
-      // great at).
-      if (props.country_code && props.country_code !== 'gb') continue;
+      // Belt-and-braces — Photon's bbox isn't perfect at edges, so
+      // drop anything explicitly tagged non-GB.
+      if (props.country_code && props.country_code.toLowerCase() !== 'gb') continue;
+      if (props.country && !/(United Kingdom|England|Scotland|Wales|Northern Ireland)/i.test(props.country)) continue;
       const coords = f.geometry?.coordinates;
       if (!coords || coords.length !== 2) continue;
       const [lng, lat] = coords;
@@ -166,7 +170,7 @@ export async function searchAddresses(
       seen.add(formatted);
 
       suggestions.push({ formatted, primary, secondary, lat, lng });
-      if (suggestions.length >= 5) break;
+      if (suggestions.length >= 6) break;
     }
 
     return suggestions;

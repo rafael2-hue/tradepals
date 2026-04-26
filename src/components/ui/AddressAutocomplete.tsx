@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  ScrollView,
   TextStyle,
   ViewStyle,
   StyleProp,
@@ -123,6 +124,19 @@ export default function AddressAutocomplete({
   };
 
   const handlePick = (s: AddressSuggestion) => {
+    // SPT-120 v3 — house-number preservation. OSM doesn't index every
+    // individual house, so picking a street-level result like "Apple
+    // Close, Blackburn, BB2 1WA" used to drop the user's typed "10".
+    // If the user's query starts with a number-and-space prefix and
+    // the picked suggestion's primary doesn't already start with that
+    // number, prepend it. Result: "10 Apple Close, Blackburn, BB2 1WA".
+    let finalFormatted = s.formatted;
+    const userNumberMatch = value.trim().match(/^(\d+[a-z]?)\s+/i);
+    const userNumber = userNumberMatch?.[1];
+    if (userNumber && !/^\d/.test(s.primary.trim())) {
+      finalFormatted = `${userNumber} ${s.formatted}`;
+    }
+
     setCommitted(true);
     setSuggestions([]);
     onChange({
@@ -130,7 +144,7 @@ export default function AddressAutocomplete({
       // (Photon's structured fields joined) instead of the raw verbose
       // display_name. What the customer would actually write on their
       // door, what the electrician would actually invoice to.
-      address: s.formatted,
+      address: finalFormatted,
       lat: s.lat,
       lng: s.lng,
       verified: true,
@@ -176,38 +190,59 @@ export default function AddressAutocomplete({
         <View style={styles.suggestionsCard}>
           {loading && suggestions.length === 0 ? (
             <View style={styles.suggestionEmpty}>
-              <Text style={styles.suggestionEmptyText}>Searching…</Text>
+              <ActivityIndicator size="small" color={colors.text.tertiary} />
+              <Text style={styles.suggestionEmptyText}>Searching addresses…</Text>
             </View>
           ) : suggestions.length === 0 ? (
             <View style={styles.suggestionEmpty}>
               <Text style={styles.suggestionEmptyText}>No matches yet — keep typing.</Text>
             </View>
           ) : (
-            suggestions.map((s, i) => (
-              <TouchableOpacity
-                key={`${s.lat},${s.lng}-${i}`}
-                style={[styles.suggestionRow, i > 0 && styles.suggestionDivider]}
-                activeOpacity={0.65}
-                onPress={() => handlePick(s)}
-              >
-                <Ionicons
-                  name="location-outline"
-                  size={16}
-                  color={colors.text.tertiary}
-                  style={styles.suggestionIcon}
-                />
-                <View style={styles.suggestionTextStack}>
-                  <Text style={styles.suggestionPrimary} numberOfLines={1}>
-                    {s.primary}
-                  </Text>
-                  {s.secondary ? (
-                    <Text style={styles.suggestionSecondary} numberOfLines={1}>
-                      {s.secondary}
+            // SPT-120 v3 — wrap the rows in a ScrollView with a max
+            // height so a long suggestion list scrolls inside the card
+            // instead of pushing the rest of the form down. nestedScrollEnabled
+            // lets it work cleanly even when the parent screen is also a
+            // ScrollView. keyboardShouldPersistTaps means picking a
+            // suggestion doesn't dismiss the keyboard before the tap
+            // registers.
+            <ScrollView
+              style={styles.suggestionsScroll}
+              keyboardShouldPersistTaps="always"
+              nestedScrollEnabled
+              showsVerticalScrollIndicator={false}
+            >
+              {suggestions.map((s, i) => (
+                <TouchableOpacity
+                  key={`${s.lat},${s.lng}-${i}`}
+                  style={[styles.suggestionRow, i > 0 && styles.suggestionDivider]}
+                  activeOpacity={0.55}
+                  onPress={() => handlePick(s)}
+                >
+                  <View style={styles.suggestionIconCircle}>
+                    <Ionicons
+                      name="location-outline"
+                      size={14}
+                      color={colors.text.secondary}
+                    />
+                  </View>
+                  <View style={styles.suggestionTextStack}>
+                    <Text style={styles.suggestionPrimary} numberOfLines={1}>
+                      {s.primary}
                     </Text>
-                  ) : null}
-                </View>
-              </TouchableOpacity>
-            ))
+                    {s.secondary ? (
+                      <Text style={styles.suggestionSecondary} numberOfLines={1}>
+                        {s.secondary}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={14}
+                    color={colors.text.tertiary}
+                  />
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
           )}
         </View>
       )}
@@ -237,35 +272,48 @@ const styles = StyleSheet.create({
   spinnerSlot: {
     marginLeft: spacing.sm,
   },
+  // SPT-120 v3 — tighter card. White bg, hairline border, soft shadow.
+  // Capped height so a long list scrolls within itself.
   suggestionsCard: {
     marginTop: spacing.sm,
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border.light,
     overflow: 'hidden',
+  },
+  suggestionsScroll: {
+    maxHeight: 280,
   },
   suggestionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    gap: spacing.sm,
   },
   suggestionDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border.light,
   },
-  suggestionIcon: {
-    marginRight: spacing.sm,
+  // Small grey-circle icon container so the leading pin is visually
+  // anchored even when the primary line is short.
+  suggestionIconCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.bg.input,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   suggestionTextStack: {
     flex: 1,
     flexDirection: 'column',
-    gap: 2,
+    gap: 1,
   },
   suggestionPrimary: {
     ...typography.label,
+    fontSize: 15,
     color: colors.text.primary,
   },
   suggestionSecondary: {
@@ -273,8 +321,11 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
   },
   suggestionEmpty: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   suggestionEmptyText: {
     ...typography.bodySm,
