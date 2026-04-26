@@ -15,7 +15,7 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { ScreenContainer, EmptyState, ProfileAvatarButton } from '../components/ui';
+import { ScreenContainer, EmptyState, ProfileAvatarButton, RevealCard } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
 import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
 import { supabase } from '../lib/supabase';
@@ -174,7 +174,11 @@ export default function ReferralEarningsScreen({ navigation }: { navigation: any
             subtitle="Pass a lead to another electrician from any job page — they take the job, you earn 10% when the customer pays."
           />
         ) : (
-          rows.map((row) => <RowCard key={rowKey(row)} row={row} onPress={() => goToJob(row)} />)
+          rows.map((row, index) => (
+            <RevealCard key={rowKey(row)} index={index}>
+              <RowCard row={row} onPress={() => goToJob(row)} />
+            </RevealCard>
+          ))
         )}
       </ScrollView>
     </ScreenContainer>

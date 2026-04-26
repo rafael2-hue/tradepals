@@ -17,7 +17,7 @@ import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
-import { ScreenContainer, ScreenHeader, EmptyState, TabFilter, ListRow, ProfileAvatarButton } from '../../components/ui';
+import { ScreenContainer, ScreenHeader, EmptyState, TabFilter, ListRow, ProfileAvatarButton, RevealCard } from '../../components/ui';
 import { EICRCertificate, CertificateType } from '../../types/eicr';
 import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
 import { loadEICRCertificates, deleteEICRCertificate } from '../../lib/eicr-storage';
@@ -178,11 +178,12 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     );
   };
 
-  const renderCertificate = ({ item }: { item: EICRCertificate }) => {
+  const renderCertificate = ({ item, index }: { item: EICRCertificate; index: number }) => {
     const status = statusColors[item.status] || statusColors.in_progress;
     const certType = CERTIFICATE_TYPE_INFO[item.certificateType ?? 'eicr'];
 
     return (
+      <RevealCard index={index}>
       <Swipeable
         ref={(ref: Swipeable | null) => {
           if (ref) swipeableRefs.current.set(item.id, ref);
@@ -207,6 +208,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           separator={true}
         />
       </Swipeable>
+      </RevealCard>
     );
   };
 

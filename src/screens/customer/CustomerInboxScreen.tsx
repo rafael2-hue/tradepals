@@ -14,7 +14,7 @@ import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
-import { ScreenContainer, ScreenHeader } from '../../components/ui';
+import { ScreenContainer, ScreenHeader, RevealCard } from '../../components/ui';
 import { Job } from '../../types/job';
 import { loadCustomerJobs } from '../../lib/storage';
 import { getDevicePushToken } from '../../lib/notifications';
@@ -87,12 +87,13 @@ export default function CustomerInboxScreen({ navigation }: { navigation: any })
     }
   };
 
-  const renderJob = ({ item: job }: { item: Job }) => {
+  const renderJob = ({ item: job, index }: { item: Job; index: number }) => {
     const status = statusConfig[job.paymentStatus] || statusConfig.unpaid;
     const activeQuote = job.officialQuote ?? job.quote;
     const hasInvoice = job.paymentStatus === 'invoiced' && job.invoiceAmount;
 
     return (
+      <RevealCard index={index}>
       <TouchableOpacity
         style={styles.jobCard}
         onPress={() => handleJobPress(job)}
@@ -133,6 +134,7 @@ export default function CustomerInboxScreen({ navigation }: { navigation: any })
           </View>
         )}
       </TouchableOpacity>
+      </RevealCard>
     );
   };
 
