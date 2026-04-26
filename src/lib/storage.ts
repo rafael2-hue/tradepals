@@ -276,18 +276,26 @@ export async function sendJobInvoice(
     return false;
   }
 
-  // SPT-86 — timeline event (moved from the edge fn per SPT-76)
+  // SPT-86 — timeline event (moved from the edge fn per SPT-76).
+  // SPT-116 — write through the append_job_event RPC. Direct inserts
+  // were silently failing because job_events has no INSERT RLS policy
+  // (timeline writes are service-role-only by design); the RPC is a
+  // SECURITY DEFINER bridge that verifies the caller owns the job
+  // before writing.
   try {
-    await supabase.from('job_events').insert({
-      job_id: jobId,
-      type: 'invoice_sent',
-      title: 'Invoice sent',
-      body: `£${amount.toLocaleString()} invoice dispatched`,
-      metadata: { amount_pence: Math.round(amount * 100) },
-      occurred_at: sentAt,
+    const { error: eventError } = await supabase.rpc('append_job_event', {
+      p_job_id: jobId,
+      p_type: 'invoice_sent',
+      p_title: 'Invoice sent',
+      p_body: `£${amount.toLocaleString()} invoice dispatched`,
+      p_metadata: { amount_pence: Math.round(amount * 100) },
+      p_occurred_at: sentAt,
     });
+    if (eventError) {
+      console.warn('[job_events] invoice_sent rpc failed:', eventError.message);
+    }
   } catch (e) {
-    console.warn('[job_events] invoice_sent write failed:', (e as Error).message);
+    console.warn('[job_events] invoice_sent rpc threw:', (e as Error).message);
   }
 
   // SPT-76 — "Invoice Sent" pushes were moved out of the send-invoice

@@ -1,6 +1,9 @@
-// SPT-86 — client-side reader for job_events. Writes happen from edge
-// functions (service role) or an authenticated RPC — clients don't insert
-// directly, so this module only exposes reads.
+// SPT-86 — client-side reader for job_events. Most writes happen from
+// edge functions (service role); user-initiated events (invoice sent,
+// future certificate-linked / manual completes) go through the
+// append_job_event RPC added in SPT-116 / migration 023. Clients still
+// can't insert directly into the table — RLS has no INSERT policy — so
+// this module only exposes reads.
 
 import { supabase } from './supabase';
 import { JobEvent, JobEventRow, jobEventFromRow } from '../types/job-event';
