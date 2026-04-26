@@ -98,19 +98,20 @@ export default function SignatureCaptureScreen({ route, navigation }: any) {
 
       <View style={styles.actions}>
         <Button
+          title="Save signature"
+          variant="payment"
+          onPress={() => ref.current?.readSignature()}
+          disabled={!hasSigned}
+          fullWidth
+        />
+        <Button
           title="Clear"
           variant="ghost"
           onPress={() => {
             ref.current?.clearSignature();
             setHasSigned(false);
           }}
-        />
-        <Button
-          title="Save signature"
-          variant="payment"
-          onPress={() => ref.current?.readSignature()}
-          disabled={!hasSigned}
-          style={styles.saveBtn}
+          fullWidth
         />
       </View>
 
@@ -154,14 +155,14 @@ const styles = StyleSheet.create({
     borderColor: colors.border.light,
     backgroundColor: colors.bg.card,
   },
+  // SPT-117 — vertical stack: Save on top, Clear directly underneath.
+  // Row layout pushed Save off the screen edge on smaller iPhones, and
+  // a ghost Clear button reads as the safer secondary action when it's
+  // sitting below the primary blue CTA.
   actions: {
-    flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.sm,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: spacing.lg,
-  },
-  saveBtn: {
-    flex: 1,
   },
   footnote: {
     flexDirection: 'row',
