@@ -1,12 +1,30 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
-import SignatureScreen, { SignatureViewRef } from 'react-native-signature-canvas';
 import { Ionicons } from '@expo/vector-icons';
 
 import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
+
+// SPT-117 — Lazy-load the WebView-backed signature canvas. Without
+// this, importing the package at module-eval time crashes app startup
+// with `TurboModuleRegistry.getEnforcing('RNCWebViewModule')` — because
+// react-native-webview's native module isn't compiled into the dev
+// client until the next `expo prebuild` + Xcode rebuild. Catching at
+// require keeps the rest of the app bootable; if the user navigates to
+// this screen without the rebuild, we surface a clear "rebuild needed"
+// message instead of a hard crash.
+let SignatureScreen: any = null;
+type SignatureViewRef = any;
+let signatureLoadError: string | null = null;
+try {
+  SignatureScreen = require('react-native-signature-canvas').default;
+} catch (e: any) {
+  signatureLoadError =
+    e?.message || 'react-native-signature-canvas failed to load';
+  console.log('[SignatureCapture] webview/canvas not in this build —', signatureLoadError);
+}
 
 // SPT-117 — Pre-send invoice signature pad.
 //
@@ -57,6 +75,36 @@ export default function SignatureCaptureScreen({ route, navigation }: any) {
       'Sign in the box above before saving.',
     );
   };
+
+  // SPT-117 — graceful fallback when the native WebView module isn't
+  // built in. Existing dev client without the rebuild lands here.
+  if (!SignatureScreen) {
+    return (
+      <ScreenContainer scroll={false} padded={false} edges={['top']}>
+        <ScreenHeader
+          title="Sign invoice"
+          onBack={() => navigation.goBack()}
+        />
+        <View style={styles.intro}>
+          <Text style={styles.title}>Rebuild needed</Text>
+          <Text style={styles.subtitle}>
+            The signature pad uses a native WebView module that hasn't
+            been compiled into this build of the app yet. Run an iOS
+            rebuild (npx expo prebuild --platform ios && npx expo run:ios)
+            and the signature canvas will appear here.
+          </Text>
+          <View style={{ marginTop: spacing.lg }}>
+            <Button
+              title="Back"
+              variant="ghost"
+              onPress={() => navigation.goBack()}
+              fullWidth
+            />
+          </View>
+        </View>
+      </ScreenContainer>
+    );
+  }
 
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
