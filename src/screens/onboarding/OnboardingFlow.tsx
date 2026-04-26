@@ -26,10 +26,12 @@ import {
   Linking,
   FlatList,
   Modal,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
+import * as ImagePicker from 'expo-image-picker';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -53,13 +55,18 @@ type Step =
   | 'niceToMeet'
   | 'businessName'
   | 'serviceArea'
+  | 'companyLogo'
   | 'notifications'
   | 'done';
 
+// SPT-99 — companyLogo sits between serviceArea and notifications so the
+// new electrician sees a logo prompt before the main app, but it stays
+// optional (the step has a "Maybe Later" link, like the notifications
+// permission ask).
 const STEP_ORDER: Step[] = [
   'welcome', 'terms', 'phone', 'name', 'email', 'password',
   'creating', 'verifyEmail', 'niceToMeet', 'businessName',
-  'serviceArea', 'notifications', 'done',
+  'serviceArea', 'companyLogo', 'notifications', 'done',
 ];
 
 // Steps that show the green progress bar
@@ -196,6 +203,14 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
   );
   const [verifying, setVerifying] = useState(false);
   const [sendingCode, setSendingCode] = useState(false);
+
+  // SPT-99 — logo upload step state. logoPreviewUri is the local file URI
+  // shown in the preview circle the moment the user picks an image; we
+  // upload to Supabase Storage in the background and let the user move on
+  // either way. The new step is optional, so a missing logo never blocks
+  // signup completion.
+  const [logoPreviewUri, setLogoPreviewUri] = useState<string | null>(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
 
   // Fade transition
   const fadeAnim = useRef(new Animated.Value(1)).current;
@@ -377,6 +392,61 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
       }
     } catch { /* not critical */ }
     animateTo('done');
+  };
+
+  // SPT-99 — pick + upload a company logo during onboarding. Mirrors the
+  // EditDetailsScreen flow (avatars bucket, base64 → Uint8Array, public
+  // URL with cache-buster). Errors fall through silently because this
+  // step is optional; the user can always upload later from Settings.
+  const handlePickLogo = async () => {
+    if (uploadingLogo) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+      base64: true,
+    });
+    if (result.canceled || !result.assets?.[0]) return;
+
+    const asset = result.assets[0];
+    const uid = user?.id;
+    if (!uid) {
+      Alert.alert('Not signed in', 'Please complete signup first, then try uploading a logo.');
+      return;
+    }
+
+    setLogoPreviewUri(asset.uri);
+    setUploadingLogo(true);
+    try {
+      const base64Data = asset.base64;
+      if (!base64Data) throw new Error('No base64 data returned from image picker');
+
+      const binaryString = atob(base64Data);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+
+      const ext = asset.uri.split('.').pop()?.toLowerCase() || 'jpg';
+      const filePath = `logos/${uid}.${ext}`;
+      const contentType = ext === 'png' ? 'image/png' : 'image/jpeg';
+
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, bytes, { contentType, upsert: true });
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(filePath);
+      const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+
+      await supabase.from('electricians').update({ logo_url: publicUrl }).eq('id', uid);
+      await refreshProfile();
+    } catch (e: any) {
+      Alert.alert('Upload Failed', e?.message || 'Could not upload image. You can try again from Settings later.');
+      setLogoPreviewUri(null);
+    }
+    setUploadingLogo(false);
   };
 
   // ── Progress ──
@@ -738,6 +808,52 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
             </View>
           )}
 
+          {/* COMPANY LOGO — SPT-99 */}
+          {step === 'companyLogo' && (
+            <View style={s.flex}>
+              <View style={s.centerBlock}>
+                <TouchableOpacity
+                  onPress={handlePickLogo}
+                  activeOpacity={0.8}
+                  disabled={uploadingLogo}
+                  style={s.logoPickWrap}
+                >
+                  {logoPreviewUri ? (
+                    <Image source={{ uri: logoPreviewUri }} style={s.logoPreview} />
+                  ) : (
+                    <View style={s.logoPlaceholder}>
+                      <Ionicons name="image-outline" size={36} color={colors.text.tertiary} />
+                    </View>
+                  )}
+                  {uploadingLogo && (
+                    <View style={s.logoUploadOverlay}>
+                      <ActivityIndicator color={colors.white} />
+                    </View>
+                  )}
+                </TouchableOpacity>
+                <Text style={s.displayTitle}>Add your company logo</Text>
+                <Text style={s.bodyCenter}>
+                  Customers will see this on every quote and invoice you send. You can change it any time from Settings.
+                </Text>
+              </View>
+              <View style={s.footer}>
+                <TouchableOpacity
+                  style={s.btnPrimary}
+                  onPress={logoPreviewUri ? goNext : handlePickLogo}
+                  activeOpacity={0.8}
+                  disabled={uploadingLogo}
+                >
+                  <Text style={s.btnPrimaryText}>
+                    {uploadingLogo ? 'Uploading…' : logoPreviewUri ? 'Continue' : 'Choose Photo'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={s.linkBtn} onPress={goNext} disabled={uploadingLogo}>
+                  <Text style={s.skipText}>Maybe Later</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           {/* NOTIFICATIONS */}
           {step === 'notifications' && (
             <View style={s.flex}>
@@ -944,6 +1060,39 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: spacing.xxl,
+  },
+
+  // SPT-99 — logo upload step
+  logoPickWrap: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    marginBottom: spacing.xxl,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoPreview: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+  },
+  logoPlaceholder: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: colors.bg.input,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoUploadOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   // ── Card (terms) ──
