@@ -326,11 +326,23 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   // verifyEmail's refreshProfile until the user reaches done. Hooks live
   // here (not lower) so they sit above every early `return` in this
   // component — required for stable hook order across renders.
+  //
+  // SPT-99 v2 — only latch once we have a *resolved* profile signal.
+  // During the brief window between session load and AuthContext's
+  // checkAndFetchProfile completing, electrician is null and the default
+  // needsProfile=false, which made the previous version conclude
+  // !isVerified=true and latch — every relaunch dropped already-verified
+  // users back into OnboardingFlow. Gate on either an explicit
+  // needsProfile=true OR a loaded electrician row that's actually
+  // unverified, so the loading window doesn't trip the latch.
   useEffect(() => {
+    if (!session) return;
+    const profileResolved = !!electrician || needsProfile;
+    if (!profileResolved) return;
     const isVerified = electrician?.verification_status === 'verified';
-    const needs = !!session && (needsProfile || !isVerified);
+    const needs = needsProfile || !isVerified;
     if (needs) setOnboardingActive(true);
-  }, [session, needsProfile, electrician?.verification_status]);
+  }, [session, needsProfile, electrician]);
   useEffect(() => {
     if (!session) setOnboardingActive(false);
   }, [session]);
