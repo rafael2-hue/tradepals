@@ -422,49 +422,74 @@ sitepilot-mobile/
 
 Source of truth: **Linear** (SPT team). Workspace ID + state IDs cached in the assistant's `reference_linear.md` memory.
 
-### Recently shipped (since last CLAUDE.md refresh)
-- **SPT-96** JobsList header → iOS UIMenu via the SPT-95 lib. Groups: Sort (date newest/oldest, price hi/lo, customer A-Z) + Filter (All, Active, Completed, Unpaid, Paid, Referred). Checkmarks reflect current state. Sort + filter persist in AsyncStorage. Folded the old All/Active/Completed TabFilter into the new Filter group. Ships in the same Xcode rebuild as SPT-95.
-- **SPT-95** JobDetail ellipsis → real iOS UIMenu via `@react-native-menu/menu`. Pass / Download Invoice / Delete (destructive) with SF Symbols. **Requires `npx expo prebuild --platform ios` + Xcode rebuild** before it loads — native dep added.
-- **SPT-92** Removed the HelpWalkthrough auto-popup for new users — stripped the `useEffect` auto-trigger from NewQuote, EICRSectionHub, EICRReview; dropped the per-screen AsyncStorage "onboarded" keys and `isNewUser` from `AuthContext`. Manual help button still opens the walkthrough. SPT-54's synchronous `isNewUser` plumbing is now moot.
-- **SPT-91** Atomic referral claim — migration `022_referral_claim_rpc.sql` adds a `public.claim_referral` SECURITY DEFINER RPC that bundles the referrals insert and the `jobs.electrician_id` / `jobs.referred_by` update into one transaction. Both `send-referral` and `claim-invite` edge fns now call it instead of doing two separate writes (the non-atomic two-step was leaving the referred job stuck on the old owner's list). `loadJobs` in `src/lib/storage.ts` also got a defensive filter that strips out jobs where the current user is the referrer with an active/paid referral — belt-and-braces in case the table ever diverges again. Ship steps: apply migration 022, redeploy `send-referral` + `claim-invite` edge fns, run the one-off backfill SQL for job `1b46dbfe-f3ef-4417-900c-a744669e11be` (snippet is in the session notes, not in git).
-- **SPT-81** BankDetailsScreen footer — footer was transparent (referenced `colors.bg.primary`, which doesn't exist on the token → undefined bg) and was being double-shifted up when the keyboard appeared (manual `bottom: keyboardHeight` on top of the wrapping KAV's `behavior="padding"`). Swapped bg to `colors.bg.screen` and dropped the manual shift; kept the home-indicator padding collapse on keyboard-up. Awaiting on-device verification (In Review).
-- **SPT-87** `/invite/<token>` landing on tradepals.co + AASA / assetlinks.json. Universal Links auto-open the app when installed; iOS/Android fallback copies the token to the clipboard for post-install claim; desktop shows a QR hand-off. Committed to `~/sitepilot`. Still to do before shipping: replace placeholder App Store URL, fill Android release-cert SHA-256 into `assetlinks.json`, deploy site, then `supabase secrets unset INVITE_BASE_URL`. Awaiting deploy + device test (In Review).
-- **SPT-74** Customer Request Sent screen — "New Request" CTA switched from default (onyx) to `variant="payment"` so it matches the brand blue used across the booking flow. Awaiting on-device verification (In Review).
-- **SPT-73** Manual Quote graceful fallback — branch on error type (transient / quota / generic), Try Again button re-runs submit with preserved form state
-- **SPT-41** Everyone Earns referral mechanism (schema + ReferJobScreen + send-referral + receiver-side context + invite deep link + claim-invite + commission split in stripe-webhook + ReferralEarningsScreen ledger)
-- **SPT-57** Invoicing + official quotes unlocked on the free tier so commission accrues from all users
-- **SPT-40** ANZ-style onboarding + verification + auth hardening
-- **SPT-47** Support tab scroll clears the floating tab bar
-- **SPT-48** Voice record buttons unified to red + mic + no glow (across all voice surfaces)
-- **SPT-52** `IconButton` design-system component + migration of every back/help/header icon
-- **SPT-53** Apple / Google options on the "already have an account" screen
-- **SPT-54 v2** Returning-user tutorial race-condition fix (synchronous `isNewUser`)
-- **SPT-55** Link-to-Job popup avoids the keyboard
-- **SPT-56** EICR form buttons sit flush against the keyboard (dropped nested KAV + collapse home-indicator padding on keyboard show)
-- **SPT-58** QuoteReview polish — AI Quote card, matched price weight, fine-print notes, line items removed
-- **SPT-59** Estimate breakdown matches the hero £low–£high range
-- **SPT-61** Forgot password flow (ForgotPasswordScreen + `AuthContext.resetPassword`)
-- **SPT-62** Privacy & Terms links under forgot-password / login footer
-- **New AppIcon** Three-layer Liquid Glass bundle (iOS 26+) with flat PNG fallback for iOS ≤25 (iPhone XR, etc.)
+> **This section is a snapshot of Linear at the time of the last refresh.** When in doubt, fetch live state via the Linear API. Last refresh: 2026-04-26 (end of session).
 
-### Launch-cut priorities (in order)
-1. **SPT-86** Stripe-style activity timeline on JobDetailScreen — P1 Urgent. This IS the electrician's dashboard (they never see Stripe's). Append-only `job_events` table + collapsible Activity section. Writes from every webhook/handler. In launch cut.
-2. **SPT-84** Inline quote calibration buttons (−£30 / +£10 / +£30 etc.) that train per-electrician pricing model — P1 Urgent. The real moat: labelled pricing data nobody can replicate. Every week of launch traffic without this is free training data thrown away.
-3. **SPT-80** Live-mode Stripe parity — register live webhook endpoint, rotate keys to live values, delete orphan legacy test-mode endpoint. Mandatory before launch.
-4. **SPT-82** Apply migration 017 + set `app.payouts_cron_secret` GUC so nightly pg_cron sweep authenticates. Mandatory before launch.
-5. **SPT-85** Refund-after-payout reversal — block or reverse, no silent platform loss. High priority before live traffic.
-6. **SPT-83** `issue-payouts` idempotency-key retry semantics — transient transfer failures pollute the key for 24h.
+### In Review — awaiting Rafael's tap-test (3)
+- **SPT-100** *(P2 High)* — Generated quote no longer saved on QuoteReview mount; `saveJob` deferred into `handleBookJob`. Test: generate a quote, back out without booking → no orphan in Jobs list. Then book one → still appears with correct status + push.
+- **SPT-115** — JobDetail Estimate Breakdown total restyled: grey banner removed, value dropped from h3 (18) to 14px label, hairline divider above. Same restyle applies to Invoice "Total" row.
+- **SPT-99** — New optional `companyLogo` step inserted in OnboardingFlow between `serviceArea` and `notifications`. Picker uploads to the existing `avatars` bucket and writes `logo_url`. Skip-able via "Maybe Later" — never blocks signup.
 
-### Open — Todo (post-launch)
-- **SPT-42** Course module — industry learning content
-- **SPT-50** Full voice control mode feature
-- **SPT-100** Generated quote gets added to Jobs list even when user backs out without booking (Backlog)
+### Todo (10)
+Sorted by priority asc then SPT number desc — pick the top by default:
+- **SPT-114** *(P3 Medium, child of SPT-112)* — Replace hand-rolled search rows with native iOS UISearchBar (mic + scope)
+- **SPT-113** *(P3 Medium, child of SPT-112)* — Replace floating tab pill with native iOS 26 Liquid Glass tab bar
+- **SPT-112** *(P3 Medium)* — Adopt iOS 26 Liquid Glass native UI across the app (parent)
+- **SPT-117** — Pre-send invoice signature pad (Adobe-style) before the electrician sends the payment link
+- **SPT-116** *(child of SPT-86)* — Activity timeline shows "No activity yet" after invoice sent — events not being written
+- **SPT-108** — Create AI-personalised images like other apps do
+- **SPT-106** — Match keyboard-button animation to the EICR-form pattern app-wide
+- **SPT-105** — Apple Sign-In verification: no way to verify and no way to back out to a different login method
+- **SPT-104** — Custom animated cards on Jobs (and other relevant pages)
+- **SPT-103** — Show customer location on JobDetail map (helps electrician decide keep vs refer)
 
-### Backlog (future polish / bigger calls)
-- **SPT-63** Rethink the AI-generated notes bullets under the estimate on the lead detail page
-- **SPT-64** Actor-aware copy sweep (customer vs electrician wording) across every shared screen
-- **SPT-65** Duplicate jobs appearing in Jobs list for the same quote — investigation ticket
-- **SPT-66** Tab bar covers the last row on every scrollable tab root (app-wide sweep of the SPT-47 pattern)
+### Backlog
+*Empty.* Next-round bugs and ideas land here as Rafael tests; don't promote them automatically.
+
+### Recently shipped this session (2026-04-26)
+- **SPT-118** *(child of SPT-70)* — chevron-back IconButton on Support when reached from Settings (replaces the legacy ProfileAvatarButton that looped back into Settings)
+- **SPT-70** — Referrals replaces Support in primary nav (Quote/Certs/Jobs/Referrals); Support moved into Settings
+- **SPT-97** — `tradepals-staging` Supabase project + STAGING banner + smoke-test path
+- **SPT-98** — Terraform IaC for Supabase project + Stripe webhook endpoints + edge fn secrets
+
+### Recently shipped (most recent first — pulled from Linear Done state)
+P1 Urgent — all closed:
+- **SPT-89** claim-invite fires automatically after invite signup
+- **SPT-88** Disabled Supabase default email confirmation; 6-digit TradePals code is the source of truth (with **SPT-93** subtask: `send-verification-email` edge fn now returns code cleanly instead of falling through to in-app fallback)
+- **SPT-86** Stripe-style chronological activity timeline on JobDetailScreen — append-only `job_events` table; this is the electrician's dashboard (open subtask: SPT-116 — events aren't being written for invoices in some paths)
+- **SPT-84** Inline quote calibration buttons train the per-electrician AI pricing model
+- **SPT-80** Test/staging/prod parity formalised (split into SPT-97 + SPT-98 for the actual scaffolding)
+- **SPT-79** Stripe Custom Connect — eBay-style holding model: platform holds funds and pays the electrician net of commission + referrer fee
+- **SPT-78** JobDetail can resend an invoice without forcing a full new quote
+- **SPT-76** Invoice "Sent" only flips when Stripe session AND email dispatch both succeed (with **SPT-102** subtask: Open-payment-page path uses the same "Did you send?" confirm prompt)
+- **SPT-75** `send-referral` surfaces the real edge-fn error instead of swallowing it
+- **SPT-72** Sign Up no longer fails with RLS error on `ai_training`
+
+P2 High — all closed:
+- **SPT-87** `/invite/<token>` landing on tradepals.co + AASA / assetlinks.json + Universal/App Links
+- **SPT-85** Refund-after-payout now reverses Stripe transfers (no silent platform loss)
+- **SPT-82** Migration 017 + `app.payouts_cron_secret` GUC applied so nightly pg_cron sweep authenticates
+- **SPT-77** "Open payment page" option in Save & Send sheet (in-app Stripe Checkout)
+- **SPT-73** Manual Quote graceful fallback on Gemini 503 — branched error states + Try Again with preserved form state
+
+P3 Medium — closed:
+- **SPT-83** `issue-payouts` idempotency-key retry semantics fixed (transient transfer failures no longer pollute the key for 24h)
+- **SPT-81** BankDetailsScreen footer keyboard-flush + bg fix (swapped bg to `colors.bg.screen`, dropped manual `bottom: keyboardHeight`)
+- **SPT-74** Customer "Request Sent" — New Request CTA restored to brand blue (`variant="payment"`)
+
+Other recent ships (no priority assigned, but real):
+- **SPT-118** SPT-70 follow-up: chevron-back IconButton on Support when reached from Settings (this commit)
+- **SPT-101** Scroll-aware floating tab bar (Revolut-style hide on scroll down / reveal on scroll up)
+- **SPT-96** JobsList header → iOS UIMenu (Sort + Filter groups, persisted in AsyncStorage)
+- **SPT-95** JobDetail ellipsis → iOS UIMenu via `@react-native-menu/menu` (native dep — required `expo prebuild` + Xcode rebuild)
+- **SPT-94** "Set up" alert from Connect a payment method no longer crashes (BankDetails registered in JobsStack)
+- **SPT-92** Removed HelpWalkthrough auto-popup for new users; SPT-54's `isNewUser` plumbing is now moot
+- **SPT-91** Atomic referral claim RPC — migration 022 bundles the referrals insert + jobs reassignment in one transaction; `loadJobs` has defensive belt-and-braces filter
+- **SPT-90** FloatingTabBar pill restyle to iOS-style reference
+- **SPT-71** Splash + Android adaptive icon rebrand to TradePals
+- **SPT-69** Nav-bar visual refresh — round pill + tightened border/colour
+- **SPT-68** Two-path invoice send: Collect Now (Apple Pay) vs Send Payment Link (Stripe Checkout)
+- **SPT-67** Invoice preview no longer crashes with "Priview Error" on back
+- Plus the long tail of SPT-1 → SPT-65 polish work documented in Linear Done state.
 
 ### Longer-horizon themes (not yet ticketed)
 - **The Orb** — Siri-like animated sphere button for voice AI from anywhere
