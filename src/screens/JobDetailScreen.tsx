@@ -129,71 +129,35 @@ function LocationMapCard({ address }: { address: string }) {
     };
   }, [address]);
 
-  // Native module not built into the current dev client — fallback
-  if (!MapViewLib) {
-    return (
-      <View style={styles.mapCard}>
-        <View style={styles.mapHeader}>
-          <Ionicons name="location-outline" size={18} color={colors.text.primary} />
-          <Text style={styles.mapTitle}>{address}</Text>
-        </View>
-        <View style={styles.mapFallback}>
-          <Ionicons name="map-outline" size={28} color={colors.text.tertiary} />
-          <Text style={styles.mapFallbackText}>Map will appear after the next iOS build.</Text>
-        </View>
-      </View>
-    );
-  }
+  // Native module not built into the current dev client — silently
+  // hide rather than show a stub. Address row above the map already
+  // tells the user where the customer is; a "Map will appear after
+  // rebuild" placeholder just adds noise.
+  if (!MapViewLib) return null;
+
+  // While geocoding, render nothing rather than a placeholder spinner —
+  // the lookup is fast enough and the map appearing on its own keeps
+  // the layout from "shifting in" mid-scroll.
+  if (loading) return null;
+
+  // Nominatim returned no match — also silently hide. Address row above
+  // is still visible. A future SPT will let users verify the address so
+  // this branch should rarely fire.
+  if (!coord) return null;
 
   const MapView = MapViewLib.default;
   const Marker = MapViewLib.Marker;
 
-  if (loading) {
-    return (
-      <View style={styles.mapCard}>
-        <View style={styles.mapHeader}>
-          <Ionicons name="location-outline" size={18} color={colors.text.primary} />
-          <Text style={styles.mapTitle}>{address}</Text>
-        </View>
-        <View style={styles.mapFallback}>
-          <ActivityIndicator color={colors.text.tertiary} />
-        </View>
-      </View>
-    );
-  }
-
-  if (!coord) {
-    return (
-      <View style={styles.mapCard}>
-        <View style={styles.mapHeader}>
-          <Ionicons name="location-outline" size={18} color={colors.text.primary} />
-          <Text style={styles.mapTitle}>{address}</Text>
-        </View>
-        <View style={styles.mapFallback}>
-          <Ionicons name="alert-circle-outline" size={20} color={colors.text.tertiary} />
-          <Text style={styles.mapFallbackText}>Couldn't pin this address on the map.</Text>
-        </View>
-      </View>
-    );
-  }
-
   return (
-    <View style={styles.mapCard}>
-      <View style={styles.mapHeader}>
-        <Ionicons name="location-outline" size={18} color={colors.text.primary} />
-        <Text style={styles.mapTitle}>{address}</Text>
-      </View>
+    <View style={styles.mapInline}>
       <MapView
-        style={styles.mapView}
+        style={styles.mapInlineView}
         initialRegion={{
           latitude: coord.lat,
           longitude: coord.lng,
-          latitudeDelta: 0.01,
-          longitudeDelta: 0.01,
+          latitudeDelta: 0.008,
+          longitudeDelta: 0.008,
         }}
-        // Keep the map calm — interactions live on the JobDetail page,
-        // not the map itself. Tapping the address row would be a follow-up
-        // ("open in Apple Maps") if anyone asks.
         scrollEnabled={false}
         zoomEnabled={false}
         rotateEnabled={false}
@@ -1007,6 +971,14 @@ export default function JobDetailScreen({
             </>
           )}
 
+          {/* SPT-103 — compact location map. Sits inline under the email row
+              so address + pin live in the same identity block at the top
+              of the page. Address row above is rendered subtly, the map
+              itself is the primary visual cue. */}
+          {job.quote.customer_address ? (
+            <LocationMapCard address={job.quote.customer_address} />
+          ) : null}
+
           {/* Invoice/payout details if applicable */}
           {job.invoiceAmount != null && (
             <>
@@ -1069,14 +1041,6 @@ export default function JobDetailScreen({
               would otherwise render identical content (noise). */}
           {(!hasOfficialQuote || !quotesAreIdentical(job.officialQuote!, job.quote)) &&
             renderQuoteSection(job.quote, hasOfficialQuote ? 'Original Estimate' : 'Estimate Breakdown', false, 'quoteBreakdown')}
-
-          {/* SPT-103 — customer location. Lives between the quote sections
-              and Payment so the electrician can see it before deciding
-              keep-vs-refer. Geocoded via Nominatim (no API key) and cached
-              in AsyncStorage so repeat opens are instant. */}
-          {job.quote.customer_address ? (
-            <LocationMapCard address={job.quote.customer_address} />
-          ) : null}
 
           {/* Payment — the transaction state (amount, status, commission, payout) */}
           <View style={styles.detailsSection}>
@@ -1544,8 +1508,10 @@ const styles = StyleSheet.create({
   },
   // Hero row styles
   heroRowText: {
+    // SPT-103 — softened to secondary so the inline map below carries the
+    // visual weight and the address reads as supporting context.
     ...typography.bodySm,
-    color: colors.text.primary,
+    color: colors.text.secondary,
     paddingVertical: 4,
   },
   heroRowMeta: {
@@ -1630,45 +1596,17 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border.light,
   },
-  // SPT-103 — location map card
-  mapCard: {
-    marginHorizontal: layout.screenPadding,
-    marginBottom: spacing.md,
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
+  // SPT-103 — compact inline map under the email row in the hero card.
+  // No border / no header / fixed 100px height — the address row above
+  // and the map itself together carry the location info.
+  mapInline: {
+    marginTop: spacing.sm,
+    borderRadius: radii.md,
     overflow: 'hidden',
   },
-  mapHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
-  },
-  mapTitle: {
-    ...typography.label,
-    color: colors.text.primary,
-    flex: 1,
-  },
-  mapView: {
+  mapInlineView: {
     width: '100%',
-    height: 160,
-  },
-  mapFallback: {
-    height: 120,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-  mapFallbackText: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-    textAlign: 'center',
+    height: 100,
   },
   sectionTitleRow: {
     flexDirection: 'row',
