@@ -126,7 +126,11 @@ export default function AddressAutocomplete({
     setCommitted(true);
     setSuggestions([]);
     onChange({
-      address: s.displayName,
+      // SPT-120 v2 — commit the clean "Street, Town, Postcode" string
+      // (Photon's structured fields joined) instead of the raw verbose
+      // display_name. What the customer would actually write on their
+      // door, what the electrician would actually invoice to.
+      address: s.formatted,
       lat: s.lat,
       lng: s.lng,
       verified: true,
@@ -192,9 +196,16 @@ export default function AddressAutocomplete({
                   color={colors.text.tertiary}
                   style={styles.suggestionIcon}
                 />
-                <Text style={styles.suggestionText} numberOfLines={2}>
-                  {s.displayName}
-                </Text>
+                <View style={styles.suggestionTextStack}>
+                  <Text style={styles.suggestionPrimary} numberOfLines={1}>
+                    {s.primary}
+                  </Text>
+                  {s.secondary ? (
+                    <Text style={styles.suggestionSecondary} numberOfLines={1}>
+                      {s.secondary}
+                    </Text>
+                  ) : null}
+                </View>
               </TouchableOpacity>
             ))
           )}
@@ -248,10 +259,18 @@ const styles = StyleSheet.create({
   suggestionIcon: {
     marginRight: spacing.sm,
   },
-  suggestionText: {
-    ...typography.bodySm,
-    color: colors.text.primary,
+  suggestionTextStack: {
     flex: 1,
+    flexDirection: 'column',
+    gap: 2,
+  },
+  suggestionPrimary: {
+    ...typography.label,
+    color: colors.text.primary,
+  },
+  suggestionSecondary: {
+    ...typography.caption,
+    color: colors.text.tertiary,
   },
   suggestionEmpty: {
     paddingHorizontal: spacing.lg,

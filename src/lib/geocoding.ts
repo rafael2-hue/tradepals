@@ -49,15 +49,69 @@ function normalise(address: string): string {
   return address.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-// SPT-120 — type-ahead suggestions. Returns up to 5 best matches for
-// the partial address, each with the formatted display name and coords.
-// Used by AddressAutocomplete to render the suggestions list under the
-// input as the user types.
+// SPT-120 — type-ahead suggestions for the AddressAutocomplete picker.
+//
+// Backed by Photon (https://photon.komoot.io) instead of Nominatim's
+// /search: Photon indexes the same OSM data into Elasticsearch, so it's
+// noticeably faster on partial queries and ranks "house number + street"
+// matches higher — exactly what type-ahead needs. No API key, no
+// rate-limit policy to police.
+//
+// Each suggestion is broken into a primary / secondary pair:
+//   primary   = "12 Downing Street"          (house number + street)
+//   secondary = "London, SW1A 2AA"           (town + postcode)
+// AddressAutocomplete renders these on two lines so the user can scan
+// the list quickly. The committed value joins them with a comma:
+//   "12 Downing Street, London, SW1A 2AA"
+// — short, parseable, and what the customer would actually write on
+// their door.
 export type AddressSuggestion = {
-  displayName: string;
+  /** Single-line clean address — what we commit when the user taps. */
+  formatted: string;
+  /** Headline line shown in bold in the suggestion list. */
+  primary: string;
+  /** Smaller line under primary — town + postcode. May be empty. */
+  secondary: string;
   lat: number;
   lng: number;
 };
+
+type PhotonFeature = {
+  geometry?: { coordinates?: [number, number] };
+  properties?: {
+    name?: string;
+    housenumber?: string;
+    street?: string;
+    city?: string;
+    town?: string;
+    village?: string;
+    suburb?: string;
+    state?: string;
+    county?: string;
+    postcode?: string;
+    country?: string;
+    country_code?: string;
+    type?: string;
+  };
+};
+
+function buildPrimary(props: NonNullable<PhotonFeature['properties']>): string {
+  const housenumber = props.housenumber?.trim();
+  const street = props.street?.trim();
+  if (housenumber && street) return `${housenumber} ${street}`;
+  if (street) return street;
+  // Fallback to the place name (useful for postcode-only or
+  // city/region queries where there's no street).
+  return props.name?.trim() || '';
+}
+
+function buildSecondary(props: NonNullable<PhotonFeature['properties']>): string {
+  // Pick the best "town" label — Photon doesn't always populate `city`
+  // (rural postcodes use `village` or `town`).
+  const town = props.city?.trim() || props.town?.trim() || props.village?.trim() || props.suburb?.trim() || '';
+  const postcode = props.postcode?.trim();
+  return [town, postcode].filter(Boolean).join(', ');
+}
 
 export async function searchAddresses(
   query: string,
@@ -67,13 +121,14 @@ export async function searchAddresses(
   if (trimmed.length < 3) return [];
 
   try {
-    // `addressdetails=0` keeps the response small. `countrycodes=gb` is
-    // safe to bias UK results to the top — TradePals is UK-first per
-    // CLAUDE.md. Drop or expand once we go international.
+    // `lang=en` so Photon prefers English labels for UK results.
+    // `limit=6` because we filter out duplicates locally and may end up
+    // with 4-5 distinct rows. No country filter on the URL — Photon
+    // ranks by Elasticsearch score, not country, and adding `bbox`
+    // would clip Northern Ireland edges.
     const url =
-      `https://nominatim.openstreetmap.org/search` +
-      `?format=json&addressdetails=0&limit=5&countrycodes=gb` +
-      `&q=${encodeURIComponent(trimmed)}`;
+      `https://photon.komoot.io/api/` +
+      `?limit=6&lang=en&q=${encodeURIComponent(trimmed)}`;
     const res = await fetch(url, {
       signal,
       headers: {
@@ -82,20 +137,40 @@ export async function searchAddresses(
       },
     });
     if (!res.ok) return [];
-    const json = (await res.json()) as Array<{
-      display_name: string;
-      lat: string;
-      lon: string;
-    }>;
-    return json
-      .map((row) => ({
-        displayName: row.display_name,
-        lat: parseFloat(row.lat),
-        lng: parseFloat(row.lon),
-      }))
-      .filter((s) => !Number.isNaN(s.lat) && !Number.isNaN(s.lng));
+    const json = (await res.json()) as { features?: PhotonFeature[] };
+    const features = json.features ?? [];
+
+    const seen = new Set<string>();
+    const suggestions: AddressSuggestion[] = [];
+
+    for (const f of features) {
+      const props = f.properties ?? {};
+      // UK-first per CLAUDE.md — drop non-GB results without removing
+      // the country filter at the API level (which Photon's bbox isn't
+      // great at).
+      if (props.country_code && props.country_code !== 'gb') continue;
+      const coords = f.geometry?.coordinates;
+      if (!coords || coords.length !== 2) continue;
+      const [lng, lat] = coords;
+      if (Number.isNaN(lat) || Number.isNaN(lng)) continue;
+
+      const primary = buildPrimary(props);
+      if (!primary) continue;
+      const secondary = buildSecondary(props);
+      const formatted = secondary ? `${primary}, ${secondary}` : primary;
+
+      // Dedupe on the formatted address — Photon sometimes returns
+      // multiple OSM nodes for the same building (front door + back
+      // door) which collapse to identical strings.
+      if (seen.has(formatted)) continue;
+      seen.add(formatted);
+
+      suggestions.push({ formatted, primary, secondary, lat, lng });
+      if (suggestions.length >= 5) break;
+    }
+
+    return suggestions;
   } catch (err) {
-    // AbortError is expected when the user keeps typing — swallow it.
     if ((err as any)?.name === 'AbortError') return [];
     return [];
   }
