@@ -320,6 +320,21 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   // "Let's Go" button) or when the session ends.
   const [onboardingActive, setOnboardingActive] = useState(false);
 
+  // SPT-99 — latch onboardingActive whenever the gate first opens, and
+  // release it only on session loss. The render-side gate uses the union
+  // of (live conditions || latch), so OnboardingFlow stays mounted past
+  // verifyEmail's refreshProfile until the user reaches done. Hooks live
+  // here (not lower) so they sit above every early `return` in this
+  // component — required for stable hook order across renders.
+  useEffect(() => {
+    const isVerified = electrician?.verification_status === 'verified';
+    const needs = !!session && (needsProfile || !isVerified);
+    if (needs) setOnboardingActive(true);
+  }, [session, needsProfile, electrician?.verification_status]);
+  useEffect(() => {
+    if (!session) setOnboardingActive(false);
+  }, [session]);
+
   // Identify user in PostHog when session changes
   const posthog = usePostHog();
   useEffect(() => {
@@ -488,19 +503,6 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   // unmounts OnboardingFlow before the 6-digit step can show.
   const isVerified = electrician?.verification_status === 'verified';
   const needsOnboarding = !!session && (needsProfile || !isVerified);
-
-  // SPT-99 — latch `onboardingActive` once we enter the flow and only
-  // release on either onComplete (the user reaches the `done` step and
-  // taps "Let's Go") or session loss. Without this latch, verifyEmail's
-  // refreshProfile flips the gate mid-flow and the post-verify steps
-  // (niceToMeet, businessName, serviceArea, companyLogo, notifications,
-  // done) become unreachable.
-  useEffect(() => {
-    if (needsOnboarding && !onboardingActive) setOnboardingActive(true);
-  }, [needsOnboarding, onboardingActive]);
-  useEffect(() => {
-    if (!session && onboardingActive) setOnboardingActive(false);
-  }, [session, onboardingActive]);
 
   if (session && (onboardingActive || needsOnboarding)) {
     return (
