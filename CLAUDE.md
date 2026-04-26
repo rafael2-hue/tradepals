@@ -422,34 +422,35 @@ sitepilot-mobile/
 
 Source of truth: **Linear** (SPT team). Workspace ID + state IDs cached in the assistant's `reference_linear.md` memory.
 
-> **This section is a snapshot of Linear at the time of the last refresh.** When in doubt, fetch live state via the Linear API. Last refresh: 2026-04-26 (end of session).
+> **This section is a snapshot of Linear at the time of the last refresh.** When in doubt, fetch live state via the Linear API. Last refresh: 2026-04-26 (post-second sprint).
 
-### In Review — awaiting Rafael's tap-test (3)
-- **SPT-100** *(P2 High)* — Generated quote no longer saved on QuoteReview mount; `saveJob` deferred into `handleBookJob`. Test: generate a quote, back out without booking → no orphan in Jobs list. Then book one → still appears with correct status + push.
-- **SPT-115** — JobDetail Estimate Breakdown total restyled: grey banner removed, value dropped from h3 (18) to 14px label, hairline divider above. Same restyle applies to Invoice "Total" row.
-- **SPT-99** — New optional `companyLogo` step inserted in OnboardingFlow between `serviceArea` and `notifications`. Picker uploads to the existing `avatars` bucket and writes `logo_url`. Skip-able via "Maybe Later" — never blocks signup.
+### In Review — awaiting Rafael's tap-test (6)
+- **SPT-100** *(P2 High)* — `saveJob` deferred from QuoteReview mount into `handleBookJob`. Generate a quote → back out → no orphan job. Book one → it appears with correct status + push.
+- **SPT-115** — JobDetail Estimate Breakdown total restyled (h3 → 14px, banner → hairline divider).
+- **SPT-105** — Apple/Google sign-in skips the 6-digit verify step and verifyEmail now has a back button that offers sign-out.
+- **SPT-104** — Jobs cards fade + slide up on mount with a 35ms-per-row stagger (capped at 220ms).
+- **SPT-106** — VerificationScreen wrapped in keyboard-aware ScreenContainer; audit confirmed every other active form already follows the EICR pattern.
+- **SPT-116** — `append_job_event` RPC (migration 023) lets clients write `invoice_sent` events through SECURITY DEFINER instead of being blocked by RLS. **Apply migration 023 to staging + prod before this lands for users.**
 
-### Todo (10)
-Sorted by priority asc then SPT number desc — pick the top by default:
-- **SPT-114** *(P3 Medium, child of SPT-112)* — Replace hand-rolled search rows with native iOS UISearchBar (mic + scope)
-- **SPT-113** *(P3 Medium, child of SPT-112)* — Replace floating tab pill with native iOS 26 Liquid Glass tab bar
-- **SPT-112** *(P3 Medium)* — Adopt iOS 26 Liquid Glass native UI across the app (parent)
-- **SPT-117** — Pre-send invoice signature pad (Adobe-style) before the electrician sends the payment link
-- **SPT-116** *(child of SPT-86)* — Activity timeline shows "No activity yet" after invoice sent — events not being written
-- **SPT-108** — Create AI-personalised images like other apps do
-- **SPT-106** — Match keyboard-button animation to the EICR-form pattern app-wide
-- **SPT-105** — Apple Sign-In verification: no way to verify and no way to back out to a different login method
-- **SPT-104** — Custom animated cards on Jobs (and other relevant pages)
-- **SPT-103** — Show customer location on JobDetail map (helps electrician decide keep vs refer)
+### Todo (5) — all deferred for native rebuild / scope
+- **SPT-114** *(P3 Medium, child of SPT-112)* — Native iOS UISearchBar. Needs `expo prebuild` + Xcode rebuild.
+- **SPT-113** *(P3 Medium, child of SPT-112)* — Native iOS 26 Liquid Glass tab bar. Needs `expo prebuild` + Xcode rebuild.
+- **SPT-112** *(P3 Medium)* — iOS 26 Liquid Glass umbrella; closes when 113 + 114 ship.
+- **SPT-117** — Signature pad. **SPT-119** subtask captures the library decision (`react-native-signature-canvas` vs `react-native-svg` + PanResponder vs `@shopify/react-native-skia`); all three require a native rebuild.
+- **SPT-108** — AI-personalised images (multi-day backend pipeline; not a single-session task).
+- **SPT-103** — Customer location on JobDetail map. Needs `react-native-maps` → native rebuild.
 
 ### Backlog
-*Empty.* Next-round bugs and ideas land here as Rafael tests; don't promote them automatically.
+- **SPT-119** *(child of SPT-117)* — Signature-pad library decision + install + prebuild.
 
 ### Recently shipped this session (2026-04-26)
-- **SPT-118** *(child of SPT-70)* — chevron-back IconButton on Support when reached from Settings (replaces the legacy ProfileAvatarButton that looped back into Settings)
-- **SPT-70** — Referrals replaces Support in primary nav (Quote/Certs/Jobs/Referrals); Support moved into Settings
-- **SPT-97** — `tradepals-staging` Supabase project + STAGING banner + smoke-test path
-- **SPT-98** — Terraform IaC for Supabase project + Stripe webhook endpoints + edge fn secrets
+
+Sprint 1 (morning):
+- **SPT-118** *(child of SPT-70)* — chevron-back IconButton on Support when reached from Settings.
+- **SPT-70** — Referrals replaces Support in primary nav; Support moved into Settings.
+- **SPT-97** — `tradepals-staging` Supabase project + STAGING banner + smoke-test path.
+- **SPT-98** — Terraform IaC for Supabase project + Stripe webhook endpoints + edge fn secrets.
+- **SPT-99** — Optional `companyLogo` step inserted in OnboardingFlow between `serviceArea` and `notifications`; required a sticky `onboardingActive` latch in App.tsx so verifyEmail's `refreshProfile` no longer unmounts the flow mid-wizard.
 
 ### Recently shipped (most recent first — pulled from Linear Done state)
 P1 Urgent — all closed:
