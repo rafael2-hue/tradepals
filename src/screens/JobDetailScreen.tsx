@@ -146,15 +146,44 @@ function LocationMapCard({
     };
   }, [address, hasStored]);
 
+  // SPT-103 follow-up — tapping the card hands off to the OS maps app
+  // with driving directions from the user's current location to the
+  // job. iOS opens Apple Maps; Android falls back to Google Maps via
+  // the universal-link form. We prefer coords when available because
+  // they're always exact; otherwise we pass the formatted address and
+  // let Maps geocode it. The handoff doesn't need any permissions on
+  // our side — Maps asks for the user's location itself.
+  const handleOpenDirections = async () => {
+    const dest = coord
+      ? `${coord.lat},${coord.lng}`
+      : encodeURIComponent(address);
+    const url = Platform.select({
+      ios: `https://maps.apple.com/?daddr=${dest}&dirflg=d`,
+      android: `https://www.google.com/maps/dir/?api=1&destination=${dest}`,
+      default: `https://maps.apple.com/?daddr=${dest}`,
+    })!;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert(
+        "Couldn't open Maps",
+        `Copy this address and open Maps manually:\n\n${address}`,
+      );
+    }
+  };
+
   // Discrete pin+address caption that sits below the map — same
   // markup whether the map renders or we're showing a placeholder, so
-  // the visual rhythm stays consistent across every lead stage.
+  // the visual rhythm stays consistent across every lead stage. Adds a
+  // "Get directions" hint on the right so the tap target is obvious.
   const captionRow = (
     <View style={styles.mapCaptionRow}>
       <Ionicons name="location-outline" size={13} color={colors.text.tertiary} />
       <Text style={styles.mapCaption} numberOfLines={1}>
         {address}
       </Text>
+      <Text style={styles.mapCaptionHint}>Get directions</Text>
+      <Ionicons name="chevron-forward" size={12} color={colors.text.tertiary} />
     </View>
   );
 
@@ -169,24 +198,36 @@ function LocationMapCard({
   const showLiveMap = !!MapViewLib && !loading && !!coord;
 
   return (
-    <View style={styles.mapInline}>
+    <TouchableOpacity
+      style={styles.mapInline}
+      activeOpacity={0.85}
+      onPress={handleOpenDirections}
+      accessibilityRole="button"
+      accessibilityLabel={`Open directions to ${address}`}
+    >
       {showLiveMap ? (
-        <MapView
-          style={styles.mapInlineView}
-          initialRegion={{
-            latitude: coord!.lat,
-            longitude: coord!.lng,
-            latitudeDelta: 0.008,
-            longitudeDelta: 0.008,
-          }}
-          scrollEnabled={false}
-          zoomEnabled={false}
-          rotateEnabled={false}
-          pitchEnabled={false}
-          toolbarEnabled={false}
-        >
-          <Marker coordinate={{ latitude: coord!.lat, longitude: coord!.lng }} />
-        </MapView>
+        // SPT-103 follow-up — pointerEvents="none" on the MapView lets
+        // the parent TouchableOpacity catch the tap. Without it, the
+        // map intercepts touches and the directions handoff never
+        // fires.
+        <View pointerEvents="none">
+          <MapView
+            style={styles.mapInlineView}
+            initialRegion={{
+              latitude: coord!.lat,
+              longitude: coord!.lng,
+              latitudeDelta: 0.008,
+              longitudeDelta: 0.008,
+            }}
+            scrollEnabled={false}
+            zoomEnabled={false}
+            rotateEnabled={false}
+            pitchEnabled={false}
+            toolbarEnabled={false}
+          >
+            <Marker coordinate={{ latitude: coord!.lat, longitude: coord!.lng }} />
+          </MapView>
+        </View>
       ) : (
         <View style={[styles.mapInlineView, styles.mapInlinePlaceholder]}>
           <Ionicons
@@ -196,8 +237,13 @@ function LocationMapCard({
           />
         </View>
       )}
+      {/* Floating directions badge top-right so the tap target is
+          discoverable even on a glance. */}
+      <View style={styles.directionsBadge} pointerEvents="none">
+        <Ionicons name="navigate" size={13} color={colors.white} />
+      </View>
       {captionRow}
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -1662,6 +1708,27 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.text.tertiary,
     flex: 1,
+  },
+  // SPT-103 follow-up — "Get directions" hint sits at the right of the
+  // caption row in payment blue so it reads as a tappable affordance.
+  mapCaptionHint: {
+    ...typography.caption,
+    color: colors.payment,
+    fontFamily: 'Inter_500Medium',
+  },
+  // Floating directions badge anchored top-right of the map. The dark
+  // pill keeps it readable on top of the road colours of the map tiles.
+  directionsBadge: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.payment,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.button,
   },
   sectionTitleRow: {
     flexDirection: 'row',
