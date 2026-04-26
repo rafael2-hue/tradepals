@@ -181,7 +181,7 @@ export default function VerificationScreen({ navigation }: { navigation: any }) 
   };
 
   return (
-    <ScreenContainer scroll padded edges={['top']}>
+    <ScreenContainer scroll padded keyboardAvoiding edges={['top']}>
       <ScreenHeader title="Verification" onBack={() => navigation.goBack()} />
 
       <View style={styles.heroCard}>
