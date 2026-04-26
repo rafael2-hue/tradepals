@@ -13,7 +13,7 @@ import {
   PanResponder,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ScreenContainer, ScreenHeader, Button, Divider, SettingsGroup, SettingsRow, SectionHeader, Card } from '../components/ui';
+import { ScreenContainer, ScreenHeader, Button, Divider, SettingsGroup, SettingsRow, SectionHeader, Card, AddressAutocomplete } from '../components/ui';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -270,12 +270,17 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
           />
           <SettingsGroup>
             <View style={styles.settingsInputRow}>
-              <TextInput
-                style={styles.fullWidthInput}
+              {/* SPT-120 — same autocomplete picker as the customer
+                  Manual Quote flow. Service area is a region rather
+                  than a single property, but Nominatim handles
+                  city/county/postcode-area queries fine ("London",
+                  "Greater Manchester", "SW1"). Coords are dropped
+                  here — service_area persists as a text label only. */}
+              <AddressAutocomplete
                 value={training.service_area}
-                onChangeText={(v) => setTraining({ ...training, service_area: v })}
+                onChange={({ address }) => setTraining({ ...training, service_area: address })}
                 placeholder="e.g. London, Surrey, Kent"
-                placeholderTextColor={colors.text.tertiary}
+                textInputStyle={styles.fullWidthInput}
               />
             </View>
           </SettingsGroup>

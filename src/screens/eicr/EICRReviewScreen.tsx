@@ -19,7 +19,7 @@ import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
-import { ScreenHeader, Button, HelpWalkthrough, IconButton } from '../../components/ui';
+import { ScreenHeader, Button, HelpWalkthrough, IconButton, AddressAutocomplete } from '../../components/ui';
 import type { HelpSlide } from '../../components/ui';
 import {
   EICRCertificate,
@@ -222,6 +222,36 @@ function FieldRow({
         placeholderTextColor={colors.text.tertiary}
         keyboardType={keyboardType}
         multiline={multiline}
+      />
+    </View>
+  );
+}
+
+// SPT-120 — same shape as FieldRow but the input is an autocomplete
+// picker. Used for installation + client address on EICR forms so the
+// electrician gets the same suggestion list the customer gets in the
+// Manual Quote flow. Cert paperwork doesn't need the lat/lng (it's a
+// printed PDF, not a map), so we only thread the formatted address
+// back to onChangeText — coords are dropped.
+function AddressFieldRow({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <View style={fieldStyles.container}>
+      <Text style={fieldStyles.label}>{label}</Text>
+      <AddressAutocomplete
+        value={value}
+        onChange={({ address }) => onChangeText(address)}
+        placeholder={placeholder || label}
+        textInputStyle={fieldStyles.input}
       />
     </View>
   );
@@ -686,7 +716,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
 
         {/* Installation Details */}
         <CollapsibleSection title="Installation Details" defaultExpanded={true} sectionKey="installation" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'installation'} hasData={sectionHasData('installation')}>
-          <FieldRow label="Address" value={cert.installationAddress || ''} onChangeText={(v) => updateField('installationAddress', v)} />
+          <AddressFieldRow label="Address" value={cert.installationAddress || ''} onChangeText={(v) => updateField('installationAddress', v)} />
           <FieldRow label="Description" value={cert.installationDescription || ''} onChangeText={(v) => updateField('installationDescription', v)} placeholder="e.g. 3-bed semi-detached house" />
           <FieldRow label="Occupier" value={cert.installationOccupier || ''} onChangeText={(v) => updateField('installationOccupier', v)} />
           <FieldRow label="Date of Inspection" value={cert.dateOfInspection || ''} onChangeText={(v) => updateField('dateOfInspection', v)} placeholder="YYYY-MM-DD" />
@@ -725,7 +755,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         {/* Client Details */}
         <CollapsibleSection title="Client Details" sectionKey="client" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'client'} hasData={sectionHasData('client')}>
           <FieldRow label="Client Name" value={cert.clientName || ''} onChangeText={(v) => updateField('clientName', v)} />
-          <FieldRow label="Client Address" value={cert.clientAddress || ''} onChangeText={(v) => updateField('clientAddress', v)} />
+          <AddressFieldRow label="Client Address" value={cert.clientAddress || ''} onChangeText={(v) => updateField('clientAddress', v)} />
           <FieldRow label="Client Phone" value={cert.clientPhone || ''} onChangeText={(v) => updateField('clientPhone', v)} keyboardType="default" />
           <FieldRow label="Client Email" value={cert.clientEmail || ''} onChangeText={(v) => updateField('clientEmail', v)} />
         </CollapsibleSection>
