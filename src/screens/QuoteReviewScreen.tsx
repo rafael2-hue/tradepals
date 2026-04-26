@@ -15,7 +15,7 @@ import { shadows } from '../constants/shadows';
 import { Quote } from '../types/quote';
 import { Job, ConversationMessage } from '../types/job';
 import { EquipmentHighlight } from '../types/detection';
-import { saveJob, updateJobPaymentStatus, saveCustomerPushToken } from '../lib/storage';
+import { saveJob, saveCustomerPushToken } from '../lib/storage';
 import { generateUUID, formatGBP } from '../lib/utils';
 import { useElectricianContext } from '../hooks/useElectricianContext';
 import { sendPushNotification, getDevicePushToken } from '../lib/notifications';
@@ -55,6 +55,12 @@ export default function QuoteReviewScreen({
 
   const urgency = quote ? (urgencyColors[quote.urgency ?? 'routine'] || urgencyColors.routine) : urgencyColors.routine;
 
+  // SPT-100 — Build the job locally on mount but do NOT persist it yet.
+  // Previously we called saveJob here, which dropped a row into the
+  // electrician's Jobs list as soon as the customer reached this screen
+  // — leaving them staring at orphan quotes whenever the customer backed
+  // out without booking. The save now happens in handleBookJob, so only
+  // committed bookings ever hit the database.
   useEffect(() => {
     if (!quote || testMode) return;
     if (savedRef.current) return;
@@ -73,34 +79,7 @@ export default function QuoteReviewScreen({
       invoiceStatus: 'none',
     };
     jobRef.current = job;
-    console.log('[QuoteReview] Saving job | electricianId:', electricianId, '| guest:', isGuestMode, '| id:', job.id);
-    if (electricianId) {
-      saveJob(job, electricianId).then(async (ok) => {
-        if (!ok) {
-          console.error('[QuoteReview] saveJob FAILED for job:', job.id);
-          return;
-        }
-        console.log('[QuoteReview] Job saved successfully');
-
-        // Register customer's push token on the job for in-app notifications
-        const customerToken = await getDevicePushToken();
-        if (customerToken) {
-          saveCustomerPushToken(job.id, customerToken);
-          console.log('[QuoteReview] Customer push token saved');
-        }
-
-        // Notify electrician that a new quote was generated
-        const sourceLabel = source === 'live' ? 'Live Session' : source === 'voice' ? 'Voice Quote' : 'Manual Quote';
-        sendPushNotification(
-          electricianId,
-          'New Quote Generated',
-          `${quote.customer_name} requested a quote via ${sourceLabel}: ${quote.job_summary.slice(0, 80)}`,
-          { jobId: job.id, source },
-        );
-      });
-    } else {
-      console.warn('[QuoteReview] No electricianId — job NOT saved');
-    }
+    console.log('[QuoteReview] Job built (not yet saved) | electricianId:', electricianId, '| guest:', isGuestMode, '| id:', job.id);
   }, []);
 
   if (!quote) {
@@ -125,8 +104,26 @@ export default function QuoteReviewScreen({
 
     setBookLoading(true);
     try {
+      // SPT-100 — first persist the job (this is the moment of commit),
+      // then register the customer's push token, then notify the
+      // electrician. The status is set to 'requested' on the in-memory
+      // Job before save so the row lands in the right state in one write
+      // — no more dual save+update.
       jobRef.current.paymentStatus = 'requested';
-      await updateJobPaymentStatus(jobRef.current.id, 'requested');
+      const ok = await saveJob(jobRef.current, electricianId);
+      if (!ok) {
+        console.error('[QuoteReview] saveJob FAILED for job:', jobRef.current.id);
+        Alert.alert(
+          'Booking Failed',
+          "Couldn't save your booking. Please try again.",
+        );
+        return;
+      }
+
+      const customerToken = await getDevicePushToken();
+      if (customerToken) {
+        saveCustomerPushToken(jobRef.current.id, customerToken);
+      }
 
       sendPushNotification(
         electricianId,
