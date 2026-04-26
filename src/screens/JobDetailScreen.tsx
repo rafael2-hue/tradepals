@@ -1613,21 +1613,29 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     fontSize: 14,
   },
+  // SPT-115 — total row: drop the grey banner background and shrink the
+  // value from h3 (18) to a 14px semibold so the Min–Max range reads as
+  // a quiet summary line rather than a chunky banner.
   lineItemTotal: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: spacing.md,
+    paddingTop: spacing.sm,
     paddingHorizontal: spacing.lg,
-    backgroundColor: colors.bg.screen,
+    paddingBottom: spacing.xs,
+    marginTop: spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.light,
   },
   lineItemTotalLabel: {
-    ...typography.label,
-    color: colors.text.primary,
+    ...typography.labelSm,
+    color: colors.text.secondary,
   },
   lineItemTotalValue: {
-    ...typography.h3,
+    ...typography.label,
+    fontSize: 14,
     color: colors.text.primary,
+    letterSpacing: -0.2,
   },
 
   // Status pill
