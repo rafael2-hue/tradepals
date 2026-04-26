@@ -75,8 +75,13 @@ const PROGRESS_STEPS: Step[] = [
   'verifyEmail', 'businessName', 'serviceArea',
 ];
 
-// Steps that hide the back button
-const NO_BACK_STEPS: Step[] = ['welcome', 'creating', 'verifyEmail', 'done'];
+// Steps that hide the back button.
+// SPT-105 — verifyEmail used to be in here too, which trapped social-auth
+// users on a screen where their 6-digit code might never arrive (Apple's
+// private relay can bounce our send). Removing it lets us conditionally
+// show a back button that offers sign-out, so the user can switch login
+// methods. The skipAuth-aware sign-out is wired in `goBack`.
+const NO_BACK_STEPS: Step[] = ['welcome', 'creating', 'done'];
 
 // SPT-72 — translate raw Supabase / Postgres errors into copy the user
 // can actually act on. Unknown errors fall through to the original text
@@ -225,9 +230,11 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
   const goBack = () => {
     const idx = STEP_ORDER.indexOf(step);
     if (idx <= 0) return;
-    // If we're at the first step of skipAuth mode, offer sign out
-    if (skipAuth && step === 'niceToMeet') {
-      Alert.alert('Sign Out', 'Do you want to sign out and start over?', [
+    // SPT-105 — verifyEmail is the first reachable step for social-auth
+    // users (skipAuth=true). Tapping back from there offers sign-out so
+    // they can switch login methods (e.g. Apple → email/password).
+    if (skipAuth && (step === 'niceToMeet' || step === 'verifyEmail')) {
+      Alert.alert('Sign Out', 'Do you want to sign out and use a different login method?', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Sign Out', style: 'destructive', onPress: () => signOut() },
       ]);
@@ -327,11 +334,41 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
     Alert.alert('Code Sent', `A new 6-digit code has been sent to ${email.trim()}`);
   };
 
+  // SPT-105 — auto-skip the 6-digit step for social-auth users. Apple and
+  // Google have already verified the email at the OS level; pushing our
+  // own code on top is redundant and routinely fails when Apple's private
+  // relay bounces the send. Mark the row verified and advance straight to
+  // niceToMeet. Falls through to the SPT-88 send-code path below for
+  // email/password signups.
+  useEffect(() => {
+    if (step !== 'verifyEmail') return;
+    const provider = (user as any)?.app_metadata?.provider;
+    if (provider !== 'apple' && provider !== 'google') return;
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const uid = session?.user?.id || user?.id;
+        if (uid) {
+          await supabase
+            .from('electricians')
+            .update({ verification_status: 'verified' })
+            .eq('id', uid);
+        }
+      } catch { /* best effort — onComplete's refreshProfile will catch up */ }
+      animateTo('niceToMeet');
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
   // SPT-88 — on resume (fresh signup remount or relaunch mid-onboarding),
   // the component mounts directly on the verifyEmail step with no cached
   // serverCode. Auto-send one exactly once so the user isn't stranded.
   useEffect(() => {
     if (step === 'verifyEmail' && !serverCode && !sendingCode && email.trim()) {
+      const provider = (user as any)?.app_metadata?.provider;
+      // SPT-105 — don't queue a code for social-auth users; the auto-skip
+      // effect above already advances them past this step.
+      if (provider === 'apple' || provider === 'google') return;
       sendVerificationCode(email.trim());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
