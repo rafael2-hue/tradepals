@@ -42,6 +42,12 @@ export default function QuoteReviewScreen({
   const testMode: boolean = route.params?.testMode === true;
   const customerPhone: string | undefined = route.params?.customerPhone;
   const customerEmail: string | undefined = route.params?.customerEmail;
+  // SPT-120 — verified coords from the AddressAutocomplete picker (only
+  // set when the customer actually tapped a suggestion in ManualQuote).
+  // Threaded onto the Job so saveJob can persist them via set_job_coords.
+  const customerLat: number | undefined = route.params?.customerLat;
+  const customerLng: number | undefined = route.params?.customerLng;
+  const customerAddressVerified: boolean = route.params?.customerAddressVerified === true;
   const [booked, setBooked] = useState(false);
   const [bookLoading, setBookLoading] = useState(false);
   const jobRef = useRef<Job | null>(null);
@@ -77,6 +83,11 @@ export default function QuoteReviewScreen({
       customerEmail,
       quoteStage: 'estimate',
       invoiceStatus: 'none',
+      // SPT-120 — verified address coords (undefined unless the user
+      // picked a suggestion).
+      customerLat,
+      customerLng,
+      customerAddressVerified,
     };
     jobRef.current = job;
     console.log('[QuoteReview] Job built (not yet saved) | electricianId:', electricianId, '| guest:', isGuestMode, '| id:', job.id);

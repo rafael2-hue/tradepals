@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { ScreenContainer, ScreenHeader, Button, SettingsGroup, SettingsRow } from '../components/ui';
+import { ScreenContainer, ScreenHeader, Button, SettingsGroup, SettingsRow, AddressAutocomplete } from '../components/ui';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -28,6 +28,12 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
+  // SPT-120 — captured when the customer picks a suggestion. Plumbed
+  // through QuoteReview into the saved Job so JobDetail's map renders
+  // instantly instead of having to re-geocode.
+  const [addressLat, setAddressLat] = useState<number | undefined>(undefined);
+  const [addressLng, setAddressLng] = useState<number | undefined>(undefined);
+  const [addressVerified, setAddressVerified] = useState(false);
   const [description, setDescription] = useState('');
   const [photos, setPhotos] = useState<{ uri: string; base64: string }[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -83,6 +89,13 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
         source: 'manual',
         customerPhone: phone.trim() || undefined,
         customerEmail: email.trim() || undefined,
+        // SPT-120 — pass through verified coords so saveJob can persist
+        // them; if the customer free-typed without picking, these stay
+        // undefined and the existing runtime-geocode fallback handles
+        // the JobDetail map.
+        customerLat: addressLat,
+        customerLng: addressLng,
+        customerAddressVerified: addressVerified,
       });
     } catch (err: any) {
       const msg = String(err?.message || '');
@@ -172,13 +185,20 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
             autoCapitalize="none"
           />
           <View style={styles.formDivider} />
-          <TextInput
-            style={styles.formInput}
-            placeholder="Property Address"
-            placeholderTextColor={colors.text.tertiary}
+          {/* SPT-120 — search-as-you-type address picker. Falls through
+              to plain typing if no suggestions match (verified stays
+              false in that branch). */}
+          <AddressAutocomplete
             value={address}
-            onChangeText={setAddress}
-            autoCapitalize="words"
+            onChange={({ address: a, lat, lng, verified }) => {
+              setAddress(a);
+              setAddressLat(lat);
+              setAddressLng(lng);
+              setAddressVerified(verified);
+            }}
+            placeholder="Property Address"
+            textInputStyle={styles.formInput}
+            containerStyle={styles.addressFieldWrap}
           />
         </View>
 
@@ -301,6 +321,13 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border.light,
     marginLeft: spacing.lg,
+  },
+  // SPT-120 — wraps the autocomplete so the suggestion list dropping
+  // out of the formCard pushes everything below (Photos / Description)
+  // down rather than overlapping. The wrap has no styling itself; the
+  // input inside still uses formInput's padding/typography.
+  addressFieldWrap: {
+    flex: 0,
   },
 
   // Photo button

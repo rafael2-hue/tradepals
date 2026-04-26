@@ -111,11 +111,28 @@ const statusLabel: Record<string, { label: string; color: string; bg: string }> 
 // shows the fallback "Map will appear after rebuild" hint. Once the
 // native module is available, geocodes the address (Nominatim, cached)
 // and renders a static MapView centred on the pin.
-function LocationMapCard({ address }: { address: string }) {
-  const [coord, setCoord] = useState<GeoCoord | null>(null);
-  const [loading, setLoading] = useState(true);
+//
+// SPT-120 — when the job has stored coords from the
+// AddressAutocomplete picker, skip geocoding entirely and pin straight
+// from the stored values. Verified coords land instantly with no
+// network round-trip and no risk of the geocoder failing.
+function LocationMapCard({
+  address,
+  storedLat,
+  storedLng,
+}: {
+  address: string;
+  storedLat?: number;
+  storedLng?: number;
+}) {
+  const hasStored = storedLat != null && storedLng != null;
+  const [coord, setCoord] = useState<GeoCoord | null>(
+    hasStored ? { lat: storedLat!, lng: storedLng! } : null,
+  );
+  const [loading, setLoading] = useState(!hasStored);
 
   useEffect(() => {
+    if (hasStored) return; // SPT-120 — stored coords win, no geocode
     let cancelled = false;
     (async () => {
       const result = await geocodeAddress(address);
@@ -127,7 +144,7 @@ function LocationMapCard({ address }: { address: string }) {
     return () => {
       cancelled = true;
     };
-  }, [address]);
+  }, [address, hasStored]);
 
   // Discrete pin+address caption that sits below the map — same
   // markup whether the map renders or we're showing a placeholder, so
@@ -988,9 +1005,16 @@ export default function JobDetailScreen({
           {/* SPT-103 — compact location map. Sits inline under the email row
               so address + pin live in the same identity block at the top
               of the page. Address row above is rendered subtly, the map
-              itself is the primary visual cue. */}
+              itself is the primary visual cue.
+              SPT-120 — when verified coords are stored on the job,
+              LocationMapCard pins directly from them; otherwise it falls
+              back to runtime-geocoding the free-text address. */}
           {job.quote.customer_address ? (
-            <LocationMapCard address={job.quote.customer_address} />
+            <LocationMapCard
+              address={job.quote.customer_address}
+              storedLat={job.customerLat}
+              storedLng={job.customerLng}
+            />
           ) : null}
 
           {/* Invoice/payout details if applicable */}

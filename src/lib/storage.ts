@@ -60,6 +60,10 @@ function dbToJob(row: DbJob): Job {
     customerPushToken: row.customer_push_token ?? undefined,
     referredBy: row.referred_by ?? undefined,
     paymentUrl: row.payment_url ?? undefined,
+    // SPT-120 — verified address coords from the AddressAutocomplete picker
+    customerLat: (row as any).customer_lat ?? undefined,
+    customerLng: (row as any).customer_lng ?? undefined,
+    customerAddressVerified: (row as any).customer_address_verified ?? undefined,
   };
 }
 
@@ -125,6 +129,31 @@ export async function saveJob(job: Job, electricianId: string): Promise<boolean>
   }
 
   console.log('[saveJob] Job saved:', job.id);
+
+  // SPT-120 — if the customer picked an address suggestion, persist
+  // the coords + verified flag via the dedicated RPC (anon-callable so
+  // the guest customer flow works without a session). Fire-and-forget;
+  // the underlying job already saved successfully and a missing pin
+  // just falls back to the runtime-geocode path on JobDetail.
+  if (
+    job.customerLat != null &&
+    job.customerLng != null
+  ) {
+    try {
+      const { error: coordError } = await supabase.rpc('set_job_coords', {
+        p_job_id: job.id,
+        p_lat: job.customerLat,
+        p_lng: job.customerLng,
+        p_verified: !!job.customerAddressVerified,
+      });
+      if (coordError) {
+        console.warn('[saveJob] set_job_coords failed:', coordError.message);
+      }
+    } catch (e) {
+      console.warn('[saveJob] set_job_coords threw:', (e as Error).message);
+    }
+  }
+
   return true;
 }
 

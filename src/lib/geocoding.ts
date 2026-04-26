@@ -49,6 +49,58 @@ function normalise(address: string): string {
   return address.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+// SPT-120 — type-ahead suggestions. Returns up to 5 best matches for
+// the partial address, each with the formatted display name and coords.
+// Used by AddressAutocomplete to render the suggestions list under the
+// input as the user types.
+export type AddressSuggestion = {
+  displayName: string;
+  lat: number;
+  lng: number;
+};
+
+export async function searchAddresses(
+  query: string,
+  signal?: AbortSignal,
+): Promise<AddressSuggestion[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 3) return [];
+
+  try {
+    // `addressdetails=0` keeps the response small. `countrycodes=gb` is
+    // safe to bias UK results to the top — TradePals is UK-first per
+    // CLAUDE.md. Drop or expand once we go international.
+    const url =
+      `https://nominatim.openstreetmap.org/search` +
+      `?format=json&addressdetails=0&limit=5&countrycodes=gb` +
+      `&q=${encodeURIComponent(trimmed)}`;
+    const res = await fetch(url, {
+      signal,
+      headers: {
+        'User-Agent': 'TradePals iOS / rafael.jvj22@gmail.com',
+        Accept: 'application/json',
+      },
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as Array<{
+      display_name: string;
+      lat: string;
+      lon: string;
+    }>;
+    return json
+      .map((row) => ({
+        displayName: row.display_name,
+        lat: parseFloat(row.lat),
+        lng: parseFloat(row.lon),
+      }))
+      .filter((s) => !Number.isNaN(s.lat) && !Number.isNaN(s.lng));
+  } catch (err) {
+    // AbortError is expected when the user keeps typing — swallow it.
+    if ((err as any)?.name === 'AbortError') return [];
+    return [];
+  }
+}
+
 export async function geocodeAddress(address: string): Promise<GeoCoord | null> {
   const key = normalise(address);
   if (!key) return null;

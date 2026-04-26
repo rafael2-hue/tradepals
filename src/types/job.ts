@@ -51,4 +51,13 @@ export type Job = {
   referredBy?: string;
   /** SPT-78 — persisted Stripe Checkout URL so resends reuse the existing session instead of minting a new one. */
   paymentUrl?: string;
+  /**
+   * SPT-120 — verified address coords from the AddressAutocomplete picker.
+   * When `customerAddressVerified` is true, JobDetail's map renders from
+   * these coords instantly. Otherwise it falls back to runtime geocoding
+   * the free-text address.
+   */
+  customerLat?: number;
+  customerLng?: number;
+  customerAddressVerified?: boolean;
 };

@@ -24,3 +24,4 @@ export { default as ProfileAvatarButton } from './ProfileAvatarButton';
 export { default as IconButton } from './IconButton';
 export { default as EstimateRangeBar } from './EstimateRangeBar';
 export { default as RevealCard } from './RevealCard';
+export { default as AddressAutocomplete } from './AddressAutocomplete';
