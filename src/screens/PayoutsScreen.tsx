@@ -25,7 +25,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors } from '../constants/colors';
-import { typography } from '../constants/typography';
+import { typography, fontFamilies } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
@@ -284,10 +284,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   heroValue: {
-    ...typography.display,
     color: colors.text.primary,
+    fontFamily: fontFamilies.medium,
     fontSize: 40,
     letterSpacing: -1,
+    lineHeight: 46,
   },
   heroSub: {
     ...typography.caption,
@@ -341,8 +342,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   tileValue: {
-    ...typography.h3,
     color: colors.text.primary,
+    fontFamily: fontFamilies.medium,
+    fontSize: 18,
+    letterSpacing: -0.3,
     marginTop: spacing.xs,
   },
   tileHint: {
@@ -353,13 +356,13 @@ const styles = StyleSheet.create({
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.md,
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border.light,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.xl,
     marginBottom: spacing.lg,
     ...shadows.sm,
   },
@@ -389,7 +392,6 @@ const styles = StyleSheet.create({
   payoutSource: {
     ...typography.body,
     color: colors.text.primary,
-    fontWeight: '600',
   },
   payoutDate: {
     ...typography.caption,
@@ -397,8 +399,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   payoutAmount: {
-    ...typography.body,
     color: colors.text.primary,
-    fontWeight: '600',
+    fontFamily: fontFamilies.medium,
+    fontSize: 16,
   },
 });
