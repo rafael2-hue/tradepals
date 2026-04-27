@@ -203,13 +203,10 @@ export default function PayoutsScreen({ navigation }: { navigation: any }) {
           onPress={() => navigation.navigate('Earnings')}
         >
           <Ionicons name="receipt-outline" size={18} color={colors.text.secondary} />
-          <Text style={styles.linkRowText}>See per-job earnings breakdown</Text>
-          <Ionicons
-            name="chevron-forward"
-            size={18}
-            color={colors.text.tertiary}
-            style={{ marginLeft: 'auto' }}
-          />
+          <Text style={styles.linkRowText} numberOfLines={1}>
+            Per-job earnings breakdown
+          </Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
         </Pressable>
 
         <Text style={styles.sectionHeader}>PAYOUT HISTORY</Text>
@@ -369,6 +366,7 @@ const styles = StyleSheet.create({
   linkRowText: {
     ...typography.body,
     color: colors.text.primary,
+    flex: 1,
   },
   sectionHeader: {
     ...typography.overline,
