@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
       .eq('id', electrician_id)
       .single();
 
-    const businessName = electrician?.business_name || 'QuotePilot Electrician';
+    const businessName = electrician?.business_name || 'TradePals Electrician';
 
     // Create a Stripe Checkout Session with a payment link the customer can click
     const session = await stripe.checkout.sessions.create({
@@ -69,15 +69,21 @@ Deno.serve(async (req) => {
       metadata: {
         job_id,
         electrician_id,
-        platform: 'quotepilot',
+        platform: 'tradepals',
         type: 'invoice',
       },
       customer_email: customer_email || undefined,
-      success_url: `https://quotepilot.com/payment-success?job=${job_id}`,
-      cancel_url: `https://quotepilot.com/payment-cancelled?job=${job_id}`,
+      success_url: `https://tradepals.co/pay/${job_id}/done`,
+      cancel_url: `https://tradepals.co/pay/${job_id}`,
     });
 
-    const paymentUrl = session.url;
+    // SPT-124 — emails / SMS carry the wrapper URL, not the raw Stripe
+    // session URL. Stripe sessions expire at 24h; the wrapper mints a
+    // fresh session every visit so the link in a 3-day-old SMS still
+    // works. Raw session URL is returned as `stripeCheckoutUrl` for any
+    // in-session deep-open path that needs the live URL right now.
+    const stripeCheckoutUrl = session.url;
+    const paymentUrl = `https://tradepals.co/pay/${job_id}`;
 
     // SPT-76 — session creation != sent. Persist Stripe ids + URL so the
     // client can retry / copy the link without regenerating, but DON'T write
@@ -107,6 +113,7 @@ Deno.serve(async (req) => {
         success: true,
         sessionId: session.id,
         paymentUrl,
+        stripeCheckoutUrl,
         invoiceAmount: amount,
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
