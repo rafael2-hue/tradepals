@@ -18,25 +18,48 @@ export type BillingPeriod = 'monthly' | 'yearly';
 export type Feature =
   | 'official_quotes'
   | 'invoicing'
+  | 'push_notifications'
   | 'messaging'
   | 'ai_training'
-  | 'certificates'
   | 'customer_link'
-  | 'push_notifications';
+  | 'live_quote_session'
+  | 'activity_timeline'
+  | 'instant_cashout'
+  | 'certificates'
+  | 'analytics_dashboard';
 
-// SPT-57 — official_quotes + invoicing are now available on the free tier
-// so TradePals can still collect commission on invoice payments from users
-// who stay within their 5-quote monthly cap. The per-month quote limit
-// (see TIER_CONFIG.free.quoteLimit) still applies — free users can create
-// up to 5 official quotes / invoices a month before the paywall fires.
+// SPT-123 — feature distribution across tiers.
+//
+// FREE — universal floor. Everything an electrician needs to actually
+//   take a job and get paid (TradePals earns commission on every paid
+//   invoice regardless of tier, so we never gate the money path).
+//   Push is here because cold-launching every payment notification
+//   behind a paywall kills engagement and hides our best growth signal.
+//
+// STARTER — the active small electrician. Pricing rules, branded link,
+//   live AI session (Gemini Live is expensive — gate it), Stripe-style
+//   timeline, and instant cashout (skip the nightly sweep).
+//
+// PRO — the serious / multi-job-a-day operator. UK compliance certs
+//   and the analytics dashboard (SPT-126).
+//
+// SPT-57 — official_quotes + invoicing stay free so commission keeps
+// flowing on free-tier paid invoices.
 const FEATURE_MIN_TIER: Record<Feature, SubscriptionTier> = {
+  // Free
   official_quotes: 'free',
   invoicing: 'free',
+  push_notifications: 'free',
+  // Starter
   messaging: 'starter',
   ai_training: 'starter',
+  customer_link: 'starter',
+  live_quote_session: 'starter',
+  activity_timeline: 'starter',
+  instant_cashout: 'starter',
+  // Pro
   certificates: 'pro',
-  customer_link: 'pro',
-  push_notifications: 'pro',
+  analytics_dashboard: 'pro',
 };
 
 const TIER_RANK: Record<SubscriptionTier, number> = { free: 0, starter: 1, pro: 2 };
@@ -44,11 +67,15 @@ const TIER_RANK: Record<SubscriptionTier, number> = { free: 0, starter: 1, pro: 
 const FEATURE_LABELS: Record<Feature, { name: string; tier: string }> = {
   official_quotes: { name: 'Official Quotes', tier: 'Free' },
   invoicing: { name: 'Invoicing & Payments', tier: 'Free' },
+  push_notifications: { name: 'Push Notifications', tier: 'Free' },
   messaging: { name: 'Customer Messaging', tier: 'Starter' },
   ai_training: { name: 'AI Training', tier: 'Starter' },
+  customer_link: { name: 'Customer Portal Link', tier: 'Starter' },
+  live_quote_session: { name: 'Live AI Quote Session (camera + voice)', tier: 'Starter' },
+  activity_timeline: { name: 'Job Activity Timeline', tier: 'Starter' },
+  instant_cashout: { name: 'Instant Cashout', tier: 'Starter' },
   certificates: { name: 'Compliance Certificates (BS 7671)', tier: 'Pro' },
-  customer_link: { name: 'Customer Portal Link', tier: 'Pro' },
-  push_notifications: { name: 'Push Notifications', tier: 'Pro' },
+  analytics_dashboard: { name: 'Analytics Dashboard', tier: 'Pro' },
 };
 
 /** Check if a tier has access to a feature */

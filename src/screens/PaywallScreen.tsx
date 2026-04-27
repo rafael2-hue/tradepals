@@ -47,26 +47,35 @@ type Props = {
   onUpgraded: () => void;
 };
 
+// SPT-123 — feature distribution. Money path (quote, invoice, push) stays
+// on Free so commission flows from every tier; Starter unlocks the active-
+// electrician toolkit; Pro is for serious operators (compliance certs +
+// analytics).
 const TIER_FEATURES: Record<SubscriptionTier, string[]> = {
   free: [
     '5 AI quotes per month',
     'Manual quote builder',
     'Voice quoting',
+    'Official quote PDFs',
+    'Invoice & payment links',
+    'Push notifications',
   ],
   starter: [
     '25 AI quotes per month',
-    'Official quote PDFs',
-    'Invoice & payment links',
-    'SMS & call customers directly',
-    'AI Training',
+    'Everything in Free',
+    'AI Training (your pricing rules, services, area)',
+    'Customer Messaging',
+    'Customer portal link (your-name.tradepals.co)',
+    'Live AI Quote Session (camera + voice)',
+    'Job activity timeline',
+    'Instant cashout (skip the nightly sweep)',
   ],
   pro: [
     'Unlimited AI quotes',
     'Everything in Starter',
     'EICR, EIC & MEIWC certificates (BS 7671)',
-    'Priority AI voice sessions',
-    'Customer portal link',
-    'Push notifications',
+    'Voice fill + camera scan on certificates',
+    'Analytics dashboard',
   ],
 };
 
