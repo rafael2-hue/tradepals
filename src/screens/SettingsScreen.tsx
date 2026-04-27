@@ -254,6 +254,14 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           icon={<Ionicons name="receipt-outline" size={18} color={colors.payment} />}
           onPress={() => navigation.navigate('Earnings')}
         />
+        <SettingsRow
+          label="Analytics"
+          icon={<Ionicons name="bar-chart-outline" size={18} color={colors.payment} />}
+          onPress={() => {
+            if (!requireFeature('analytics_dashboard')) return;
+            navigation.navigate('Analytics');
+          }}
+        />
         {/* SPT-70 — Referral Earnings is now its own primary tab; the
             Settings row was removed to avoid a duplicate entry point.
             Support moved into Settings as a sub-row in its place. */}

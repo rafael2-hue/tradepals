@@ -67,6 +67,7 @@ import EditDetailsScreen from './src/screens/EditDetailsScreen';
 import BankDetailsScreen from './src/screens/BankDetailsScreen';
 import EarningsScreen from './src/screens/EarningsScreen';
 import PayoutsScreen from './src/screens/PayoutsScreen';
+import AnalyticsScreen from './src/screens/AnalyticsScreen';
 import OnboardingFlow from './src/screens/onboarding/OnboardingFlow';
 import FeedbackScreen from './src/screens/FeedbackScreen';
 import CompleteProfileScreen from './src/screens/auth/CompleteProfileScreen';
@@ -237,6 +238,7 @@ function SettingsStackNavigator() {
       <SettingsStack.Screen name="BankDetails" component={BankDetailsScreen} />
       <SettingsStack.Screen name="Payouts" component={PayoutsScreen} />
       <SettingsStack.Screen name="Earnings" component={EarningsScreen} />
+      <SettingsStack.Screen name="Analytics" component={AnalyticsScreen} />
       {/* SPT-70 — Support moved into Settings now that Referrals owns its
           tab slot. Keep ReferralEarnings registered here so legacy
           navigation.navigate('ReferralEarnings') deep links still work. */}
