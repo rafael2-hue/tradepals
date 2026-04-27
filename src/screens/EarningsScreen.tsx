@@ -227,10 +227,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   heroValue: {
-    ...typography.display,
     color: colors.text.primary,
+    fontFamily: 'Inter_500Medium',
     fontSize: 36,
     letterSpacing: -1,
+    lineHeight: 42,
   },
   heroSub: {
     ...typography.caption,
@@ -254,8 +255,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   tileValue: {
-    ...typography.h3,
     color: colors.text.primary,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 18,
+    letterSpacing: -0.3,
     marginTop: spacing.xs,
   },
   sectionHeader: {

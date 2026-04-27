@@ -527,11 +527,13 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   tierPrice: {
-    ...typography.label,
+    fontSize: 16,
+    fontFamily: 'Inter_500Medium',
     color: colors.payment,
   },
   tierPerMonth: {
-    ...typography.captionBold,
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
     color: colors.text.tertiary,
     marginTop: -2,
   },

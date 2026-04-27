@@ -354,7 +354,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   codeInput: {
-    ...typography.display,
+    fontSize: 36,
+    fontFamily: 'Inter_500Medium',
     color: colors.text.primary,
     textAlign: 'center',
     backgroundColor: colors.bg.input,
