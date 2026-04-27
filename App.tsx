@@ -67,6 +67,7 @@ import EditDetailsScreen from './src/screens/EditDetailsScreen';
 import VerificationScreen from './src/screens/VerificationScreen';
 import BankDetailsScreen from './src/screens/BankDetailsScreen';
 import EarningsScreen from './src/screens/EarningsScreen';
+import PayoutsScreen from './src/screens/PayoutsScreen';
 import OnboardingFlow from './src/screens/onboarding/OnboardingFlow';
 import FeedbackScreen from './src/screens/FeedbackScreen';
 import CompleteProfileScreen from './src/screens/auth/CompleteProfileScreen';
@@ -236,6 +237,7 @@ function SettingsStackNavigator() {
       <SettingsStack.Screen name="EditDetails" component={EditDetailsScreen} />
       <SettingsStack.Screen name="Verification" component={VerificationScreen} />
       <SettingsStack.Screen name="BankDetails" component={BankDetailsScreen} />
+      <SettingsStack.Screen name="Payouts" component={PayoutsScreen} />
       <SettingsStack.Screen name="Earnings" component={EarningsScreen} />
       {/* SPT-70 — Support moved into Settings now that Referrals owns its
           tab slot. Keep ReferralEarnings registered here so legacy

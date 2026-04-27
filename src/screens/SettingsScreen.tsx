@@ -252,8 +252,13 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           onPress={() => navigation.navigate('BankDetails')}
         />
         <SettingsRow
-          label="Earnings"
+          label="Payouts"
           icon={<Ionicons name="cash-outline" size={18} color={colors.payment} />}
+          onPress={() => navigation.navigate('Payouts')}
+        />
+        <SettingsRow
+          label="Earnings"
+          icon={<Ionicons name="receipt-outline" size={18} color={colors.payment} />}
           onPress={() => navigation.navigate('Earnings')}
         />
         {/* SPT-70 — Referral Earnings is now its own primary tab; the
