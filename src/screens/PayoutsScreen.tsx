@@ -189,12 +189,12 @@ export default function PayoutsScreen({ navigation }: { navigation: any }) {
           <Tile
             label="Pending"
             value={formatGBP(balance.pendingHeldPence / 100)}
-            hint="Held 3 days after payment"
+            hint="3-day hold"
           />
           <Tile
             label="Paid out"
             value={formatGBP(balance.lifetimePaidPence / 100)}
-            hint="Lifetime, after fees"
+            hint="Lifetime"
           />
         </View>
 
@@ -230,9 +230,13 @@ export default function PayoutsScreen({ navigation }: { navigation: any }) {
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <View style={styles.tile}>
-      <Text style={styles.tileLabel}>{label}</Text>
-      <Text style={styles.tileValue}>{value}</Text>
-      {hint && <Text style={styles.tileHint}>{hint}</Text>}
+      <Text style={styles.tileLabel} numberOfLines={1}>{label}</Text>
+      <Text style={styles.tileValue} numberOfLines={1}>{value}</Text>
+      {hint && (
+        <Text style={styles.tileHint} numberOfLines={1}>
+          {hint}
+        </Text>
+      )}
     </View>
   );
 }
@@ -344,8 +348,7 @@ const styles = StyleSheet.create({
   tileHint: {
     ...typography.caption,
     color: colors.text.tertiary,
-    marginTop: 'auto',
-    paddingTop: spacing.xs,
+    marginTop: spacing.xs,
   },
   linkRow: {
     flexDirection: 'row',
