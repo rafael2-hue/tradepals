@@ -164,7 +164,7 @@ export default function BankDetailsScreen({ navigation }: Props) {
       <View style={{ flex: 1 }}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.lead}>
-            Where should we send your money when a customer pays their invoice? TradePals holds the funds and pays you the net after our commission.
+            Where should we send your money when a customer pays their invoice? TradePals holds the funds and pays you the net after TradePals fees.
           </Text>
 
           <Section title="Your details">

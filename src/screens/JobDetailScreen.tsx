@@ -1074,8 +1074,8 @@ export default function JobDetailScreen({
               {job.invoiceStatus === 'paid' && job.commissionAmount != null && (
                 <>
                   <View style={styles.heroDetailRow}>
-                    <Text style={styles.heroDetailLabel}>Commission ({Math.round((job.commissionRate ?? 0) * 100)}%)</Text>
-                    <Text style={[styles.heroDetailValue, { color: colors.status.error }]}>-{formatGBP(job.commissionAmount)}</Text>
+                    <Text style={styles.heroDetailLabel}>TradePals fees ({Math.round((job.commissionRate ?? 0) * 100)}%)</Text>
+                    <Text style={styles.heroDetailValue}>-{formatGBP(job.commissionAmount)}</Text>
                   </View>
                   <View style={styles.heroDetailRow}>
                     <Text style={styles.summaryPayoutLabel}>Your Payout</Text>
@@ -1184,12 +1184,12 @@ export default function JobDetailScreen({
                     {job.invoiceStatus === 'paid' && job.commissionAmount != null && (
                       <>
                         <View style={styles.detailRow}>
-                          <Text style={styles.detailLabel}>Commission</Text>
-                          <Text style={[styles.detailValue, { color: colors.status.error }]}>-{formatGBP(job.commissionAmount)}</Text>
+                          <Text style={styles.detailLabel}>TradePals fees</Text>
+                          <Text style={styles.detailValue}>-{formatGBP(job.commissionAmount)}</Text>
                         </View>
                         <View style={styles.detailRow}>
-                          <Text style={[styles.detailLabel, { fontWeight: '600' }]}>Your Payout</Text>
-                          <Text style={[styles.detailValue, { color: colors.status.success, fontWeight: '600' }]}>{formatGBP((job.invoiceAmount ?? 0) - job.commissionAmount)}</Text>
+                          <Text style={styles.detailLabel}>Your Payout</Text>
+                          <Text style={styles.detailValue}>{formatGBP((job.invoiceAmount ?? 0) - job.commissionAmount)}</Text>
                         </View>
                       </>
                     )}
@@ -1648,22 +1648,22 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   heroDetailLabel: {
-    ...typography.bodySm,
+    ...typography.caption,
     color: colors.text.secondary,
   },
   heroDetailValue: {
-    ...typography.label,
+    ...typography.caption,
     fontFamily: 'Inter_500Medium',
-    color: colors.text.primary,
+    color: colors.text.secondary,
   },
   summaryPayoutLabel: {
-    ...typography.label,
-    color: colors.text.primary,
+    ...typography.caption,
+    color: colors.text.secondary,
   },
   summaryPayoutValue: {
-    ...typography.h3,
+    ...typography.caption,
     fontFamily: 'Inter_500Medium',
-    color: colors.status.success,
+    color: colors.text.secondary,
   },
 
   // Details grouped card
@@ -1771,13 +1771,13 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs + 1,
   },
   detailLabel: {
-    ...typography.bodySm,
+    ...typography.caption,
     color: colors.text.secondary,
   },
   detailValue: {
-    ...typography.label,
+    ...typography.caption,
     fontFamily: 'Inter_500Medium',
-    color: colors.text.primary,
+    color: colors.text.secondary,
   },
   emptyDetail: {
     ...typography.bodySm,

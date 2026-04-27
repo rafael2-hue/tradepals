@@ -148,7 +148,7 @@ async function handlePaymentCompleted(
     jobId,
     type: 'payment_succeeded',
     title: 'Payment received',
-    body: `${formatGBP(amountPence)} paid · ${formatGBP(electricianPayoutPence)} payout after commission`,
+    body: `${formatGBP(amountPence)} paid · ${formatGBP(electricianPayoutPence)} payout after TradePals fees`,
     metadata: {
       amount_pence: amountPence,
       commission_pence: commissionPence,

@@ -39,7 +39,7 @@ const FAQ_ITEMS = [
   {
     question: 'How does payment work?',
     answer:
-      'You send an invoice to the customer after the job. They pay through the app using Apple Pay, Google Pay, or card. TradePals takes a small commission from the payment.',
+      'You send an invoice to the customer after the job. They pay through the app using Apple Pay, Google Pay, or card. TradePals takes a small fee from the payment.',
   },
 ];
 
