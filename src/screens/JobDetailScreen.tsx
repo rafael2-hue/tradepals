@@ -362,7 +362,31 @@ export default function JobDetailScreen({
 
   const ps = statusLabel[job.paymentStatus] || statusLabel.unpaid;
   const hasOfficialQuote = !!job.officialQuote;
-  const activeQuote: Quote = job.officialQuote ?? job.quote;
+  // SPT-127 — Until SPT-41's claim-invite path is audited end-to-end, a
+  // referred lead can land here with quote = null (the original AI estimate
+  // didn't survive reassignment). Without this guard, every render below
+  // crashes on activeQuote.notes / activeQuote.customer_address / etc.
+  const activeQuote: Quote | null = job.officialQuote ?? job.quote ?? null;
+  if (!activeQuote) {
+    return (
+      <ScreenContainer scroll={false} edges={['top']}>
+        <ScreenHeader title="Lead" onBack={() => navigation.goBack()} />
+        <View style={styles.notFoundContainer}>
+          <View style={styles.notFoundIconContainer}>
+            <Ionicons name="alert-circle-outline" size={40} color={colors.status.error} />
+          </View>
+          <Text style={styles.notFoundTitle}>Quote data missing</Text>
+          <Text style={styles.notFoundMessage}>
+            We couldn’t load this lead’s quote details. Try pull-to-refresh on
+            the Jobs list. If it keeps happening, the lead might have been
+            referred before the original quote was finalised — ask the referrer
+            to resend it.
+          </Text>
+          <Button title="Go Back" onPress={() => navigation.goBack()} />
+        </View>
+      </ScreenContainer>
+    );
+  }
 
   const formatDate = (ts: number) =>
     new Date(ts).toLocaleDateString('en-GB', {
