@@ -64,7 +64,6 @@ import JobDetailScreen from './src/screens/JobDetailScreen';
 import ReferJobScreen from './src/screens/ReferJobScreen';
 import TrainAIScreen from './src/screens/TrainAIScreen';
 import EditDetailsScreen from './src/screens/EditDetailsScreen';
-import VerificationScreen from './src/screens/VerificationScreen';
 import BankDetailsScreen from './src/screens/BankDetailsScreen';
 import EarningsScreen from './src/screens/EarningsScreen';
 import PayoutsScreen from './src/screens/PayoutsScreen';
@@ -235,7 +234,6 @@ function SettingsStackNavigator() {
       <SettingsStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
       <SettingsStack.Screen name="Subscription" component={SubscriptionScreen} />
       <SettingsStack.Screen name="EditDetails" component={EditDetailsScreen} />
-      <SettingsStack.Screen name="Verification" component={VerificationScreen} />
       <SettingsStack.Screen name="BankDetails" component={BankDetailsScreen} />
       <SettingsStack.Screen name="Payouts" component={PayoutsScreen} />
       <SettingsStack.Screen name="Earnings" component={EarningsScreen} />

@@ -234,11 +234,6 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           onPress={() => navigation.navigate('EditDetails')}
         />
         <SettingsRow
-          label="Verification"
-          value={electrician?.verification_status === 'verified' ? 'Verified' : 'Not verified'}
-          onPress={() => navigation.navigate('Verification')}
-        />
-        <SettingsRow
           label="Bank details"
           value={
             electrician?.stripe_charges_enabled && electrician?.stripe_payouts_enabled
