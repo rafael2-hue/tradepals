@@ -22,17 +22,22 @@ import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { ScreenContainer, ScreenHeader, SectionHeader, SettingsGroup, SettingsRow, IconButton } from '../components/ui';
 import { getSubscriptionStatus, TIER_CONFIG, SubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature } from '../lib/subscription';
+import { fetchEarnedTodayPence } from '../lib/payouts';
+import { fontFamilies } from '../constants/typography';
+import { formatGBP } from '../lib/utils';
 
 export default function SettingsScreen({ navigation }: { navigation: any }) {
   const { electrician, signOut, user } = useAuth();
   const [notifications, setNotifications] = useState(true);
   const [subStatus, setSubStatus] = useState<SubscriptionStatus | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [earnedTodayPence, setEarnedTodayPence] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
       if (user?.id) {
         getSubscriptionStatus(user.id).then(setSubStatus);
+        fetchEarnedTodayPence(user.id).then(setEarnedTodayPence);
       }
     }, [user?.id]),
   );
@@ -68,8 +73,16 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         <View style={styles.titleRowSpacer} />
       </View>
 
-      {/* Navy Profile Card */}
-      <View style={styles.profileCard}>
+      {/* SPT-128 — Profile card now leads with today's earnings instead of
+          the share link. The slug stays accessible via the Your Quote Code
+          row in the Your Link section below — no functionality lost, just
+          replaced the prominent surface with something that earns the
+          electrician's eye every time they open Settings. */}
+      <TouchableOpacity
+        style={styles.profileCard}
+        activeOpacity={0.85}
+        onPress={() => navigation.navigate('Payouts')}
+      >
         <View style={styles.profileInfo}>
           <Text style={styles.profileBusiness}>
             {electrician?.business_name ?? 'My Business'}
@@ -77,29 +90,14 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           <Text style={styles.profileContact}>
             {electrician?.contact_name ?? 'Not set'}
           </Text>
-          {electrician?.slug ? (
-            <Text style={styles.slugText} numberOfLines={1}>
-              {electrician.slug}
-            </Text>
-          ) : null}
         </View>
-        <TouchableOpacity
-          style={styles.shareButton}
-          activeOpacity={0.7}
-          onPress={() => {
-            if (!requireFeature('customer_link')) return;
-            if (electrician?.slug) {
-              Share.share({
-                message: `Get a free instant quote for your electrical work: https://TradePals.co/${electrician.slug}`,
-                url: `https://TradePals.co/${electrician.slug}`,
-              });
-            }
-          }}
-        >
-          <Ionicons name="share-outline" size={16} color={colors.white} />
-          <Text style={styles.shareButtonText}>Share Link</Text>
-        </TouchableOpacity>
-      </View>
+        <View style={styles.earnedTodayBlock}>
+          <Text style={styles.earnedTodayLabel}>EARNED TODAY</Text>
+          <Text style={styles.earnedTodayValue}>
+            {formatGBP(earnedTodayPence / 100)}
+          </Text>
+        </View>
+      </TouchableOpacity>
 
       {/* Subscription Card */}
       {subStatus && (
@@ -425,23 +423,21 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     marginTop: spacing.xs,
   },
-  slugText: {
-    ...typography.caption,
+  earnedTodayBlock: {
+    alignItems: 'flex-end',
+  },
+  earnedTodayLabel: {
+    ...typography.overline,
+    fontSize: 10,
     color: colors.text.tertiary,
-    marginTop: spacing.sm,
+    letterSpacing: 1,
   },
-  shareButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.accent,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radii.md,
-    gap: spacing.sm,
-  },
-  shareButtonText: {
-    ...typography.buttonSm,
-    color: colors.white,
+  earnedTodayValue: {
+    color: colors.text.primary,
+    fontFamily: fontFamilies.medium,
+    fontSize: 24,
+    letterSpacing: -0.5,
+    marginTop: spacing.xs,
   },
 
   /* Subscription Card */

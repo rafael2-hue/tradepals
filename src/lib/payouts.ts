@@ -57,6 +57,27 @@ export async function fetchPayoutBalance(electricianId: string): Promise<PayoutB
   };
 }
 
+/**
+ * SPT-128 — pence earned today on this electrician's behalf. Sums every
+ * paid job's electrician_payout_pence where paid_at falls on the local
+ * day. Cheaper than the full balance query — just one column, one filter.
+ */
+export async function fetchEarnedTodayPence(electricianId: string): Promise<number> {
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const { data, error } = await supabase
+    .from('jobs')
+    .select('electrician_payout_pence')
+    .eq('electrician_id', electricianId)
+    .gte('paid_at', startOfToday.toISOString());
+  if (error || !data) return 0;
+  return data.reduce(
+    (acc: number, row: { electrician_payout_pence: number | null }) =>
+      acc + Number(row.electrician_payout_pence ?? 0),
+    0,
+  );
+}
+
 export async function fetchPayoutHistory(
   electricianId: string,
   limit = 50,
