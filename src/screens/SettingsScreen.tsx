@@ -149,64 +149,11 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         />
         <SettingsRow
           label="Sign Out"
-          icon={<Ionicons name="log-out-outline" size={18} color={colors.text.secondary} />}
           destructive
           onPress={() => Alert.alert('Sign Out', 'Are you sure?', [
             { text: 'Cancel', style: 'cancel' },
             { text: 'Sign Out', style: 'destructive', onPress: signOut },
           ])}
-          showChevron={false}
-        />
-        <SettingsRow
-          label={deleting ? 'Deleting...' : 'Delete Account'}
-          icon={<Ionicons name="trash-outline" size={18} color={colors.text.secondary} />}
-          destructive
-          onPress={() => {
-            Alert.alert(
-              'Delete Account?',
-              'This will permanently delete your account, all your jobs, quotes, AI training data, certificates, and cannot be undone.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Delete Everything',
-                  style: 'destructive',
-                  onPress: async () => {
-                    if (!user?.id) return;
-                    setDeleting(true);
-                    try {
-                      // Get the user's email for verification — the edge
-                      // function checks that the email matches the user_id
-                      // to prevent unauthorized deletion via guessed UUIDs.
-                      const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
-                      const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
-                      const res = await fetch(`${supabaseUrl}/functions/v1/delete-account`, {
-                        method: 'POST',
-                        headers: {
-                          'Content-Type': 'application/json',
-                          'apikey': anonKey,
-                          'Authorization': `Bearer ${anonKey}`,
-                        },
-                        body: JSON.stringify({
-                          user_id: user.id,
-                          confirm_email: user.email,
-                        }),
-                      });
-                      const data = await res.json();
-                      if (!res.ok || data.error) {
-                        Alert.alert('Error', `Delete failed: ${data.error || res.status}`);
-                        setDeleting(false);
-                        return;
-                      }
-                      await signOut();
-                    } catch (e: any) {
-                      Alert.alert('Error', `Delete failed: ${e?.message || 'Unknown error'}`);
-                      setDeleting(false);
-                    }
-                  },
-                },
-              ],
-            );
-          }}
           showChevron={false}
           separator={false}
         />
@@ -323,6 +270,61 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         <SettingsRow label="Terms of Service" onPress={() => Linking.openURL('https://TradePals.co/terms')} />
         <SettingsRow label="Privacy Policy" onPress={() => Linking.openURL('https://TradePals.co/privacy')} />
         <SettingsRow label="Version" value="1.0.0" separator={false} />
+      </SettingsGroup>
+
+      {/* SPT-142 — Delete Account is the nuclear option; pushed to the very
+          bottom of the page so it's never adjacent to Sign Out and a stray
+          tap can't trigger account deletion. */}
+      <SettingsGroup style={{ marginTop: layout.sectionGap }}>
+        <SettingsRow
+          label={deleting ? 'Deleting...' : 'Delete Account'}
+          destructive
+          onPress={() => {
+            Alert.alert(
+              'Delete Account?',
+              'This will permanently delete your account, all your jobs, quotes, AI training data, certificates, and cannot be undone.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Delete Everything',
+                  style: 'destructive',
+                  onPress: async () => {
+                    if (!user?.id) return;
+                    setDeleting(true);
+                    try {
+                      const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+                      const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+                      const res = await fetch(`${supabaseUrl}/functions/v1/delete-account`, {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          'apikey': anonKey,
+                          'Authorization': `Bearer ${anonKey}`,
+                        },
+                        body: JSON.stringify({
+                          user_id: user.id,
+                          confirm_email: user.email,
+                        }),
+                      });
+                      const data = await res.json();
+                      if (!res.ok || data.error) {
+                        Alert.alert('Error', `Delete failed: ${data.error || res.status}`);
+                        setDeleting(false);
+                        return;
+                      }
+                      await signOut();
+                    } catch (e: any) {
+                      Alert.alert('Error', `Delete failed: ${e?.message || 'Unknown error'}`);
+                      setDeleting(false);
+                    }
+                  },
+                },
+              ],
+            );
+          }}
+          showChevron={false}
+          separator={false}
+        />
       </SettingsGroup>
 
       <View style={{ height: 120 }} />
