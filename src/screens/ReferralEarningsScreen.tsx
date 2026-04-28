@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -123,9 +124,51 @@ export default function ReferralEarningsScreen({ navigation }: { navigation: any
     setRefreshing(false);
   };
 
-  const goToJob = (row: Row) => {
-    const jobId = row.kind === 'referral' ? row.referral.job_id : row.invite.job_id;
-    navigation.navigate('Jobs', { screen: 'JobDetail', params: { job: { id: jobId } } });
+  // SPT-131 — every row on this screen is an OUTGOING referral, so the
+  // current user no longer owns the underlying job (electrician_id has been
+  // flipped to the referee). RLS therefore blocks them from loading it,
+  // and the previous "navigate to JobDetail with {id}" path landed on the
+  // "Quote data missing" fallback. Surface the referral status info we
+  // already have in memory instead of trying to open a record they can't
+  // see.
+  const showReferralDetails = (row: Row) => {
+    if (row.kind === 'invite') {
+      const sent = new Date(row.invite.created_at).toLocaleDateString('en-GB', {
+        day: 'numeric', month: 'short', year: 'numeric',
+      });
+      const expires = new Date(row.invite.expires_at).toLocaleDateString('en-GB', {
+        day: 'numeric', month: 'short', year: 'numeric',
+      });
+      Alert.alert(
+        'Invite sent',
+        [
+          `Customer: ${row.customerName}`,
+          `Sent to: ${row.invite.email}`,
+          `Sent: ${sent}`,
+          `Expires: ${expires}`,
+          '',
+          "Once they sign up through the magic-link, the lead transfers and you'll earn 10% on payment.",
+        ].join('\n'),
+        [{ text: 'OK' }],
+      );
+      return;
+    }
+    const r = row.referral;
+    const sent = new Date(r.created_at).toLocaleDateString('en-GB', {
+      day: 'numeric', month: 'short', year: 'numeric',
+    });
+    const lines = [
+      `Customer: ${row.customerName}`,
+      `Referred to: ${row.refereeName}`,
+      `Status: ${r.status}`,
+      `Sent: ${sent}`,
+    ];
+    if (r.status === 'paid' && r.payout_amount != null) {
+      lines.push(`Payout: ${formatGBP(r.payout_amount)}`);
+    } else if (r.status === 'active') {
+      lines.push(`Your cut: ${Math.round((r.referrer_commission_rate ?? 0) * 100)}% of net when the customer pays.`);
+    }
+    Alert.alert(`Referral · ${row.refereeName}`, lines.join('\n'), [{ text: 'OK' }]);
   };
 
   return (
@@ -176,7 +219,7 @@ export default function ReferralEarningsScreen({ navigation }: { navigation: any
         ) : (
           rows.map((row, index) => (
             <RevealCard key={rowKey(row)} index={index}>
-              <RowCard row={row} onPress={() => goToJob(row)} />
+              <RowCard row={row} onPress={() => showReferralDetails(row)} />
             </RevealCard>
           ))
         )}
