@@ -649,9 +649,9 @@ export default function OfficialQuoteScreen({
             style={{ padding: spacing.xs }}
           >
             <Ionicons
-              name={voiceMode ? 'create-outline' : 'sparkles'}
+              name={voiceMode ? 'create-outline' : 'mic-outline'}
               size={22}
-              color={voiceMode ? colors.accent : colors.payment}
+              color={voiceMode ? colors.accent : colors.text.secondary}
             />
           </TouchableOpacity>
         }

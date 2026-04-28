@@ -455,12 +455,13 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
           <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
         </TouchableOpacity>
 
-        {/* Action buttons — light style. Voice Fill uses the sparkles icon
-            and blue accent to signal AI/voice capability (SPT-6). */}
+        {/* Action buttons — light style. Voice Fill uses the mic icon
+            in subtle grey (SPT-143) so the affordance reads as "speak"
+            instead of generic "AI sparkle". */}
         <View style={styles.actionRow}>
           <TouchableOpacity style={styles.actionBtn} onPress={handleFillAllVoice} activeOpacity={0.7}>
-            <Ionicons name="sparkles" size={20} color={colors.payment} />
-            <Text style={[styles.actionBtnLabel, { color: colors.payment }]}>Voice Fill</Text>
+            <Ionicons name="mic-outline" size={20} color={colors.text.secondary} />
+            <Text style={[styles.actionBtnLabel, { color: colors.text.secondary }]}>Voice Fill</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.actionBtn} onPress={handleScanCamera} activeOpacity={0.7}>
             <Ionicons name="camera" size={20} color={colors.accent} />
