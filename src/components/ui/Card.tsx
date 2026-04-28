@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { TouchableOpacity, View, StyleSheet, ViewStyle } from 'react-native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
 import { spacing } from '../../constants/spacing';
@@ -22,6 +22,8 @@ const paddingMap: Record<CardPadding, number> = {
 };
 
 export default function Card({ children, onPress, padding = 'md', dark, style }: CardProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const cardStyle = [
     styles.card,
     { padding: paddingMap[padding] },
@@ -40,7 +42,7 @@ export default function Card({ children, onPress, padding = 'md', dark, style }:
   return <View style={cardStyle}>{children}</View>;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   card: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
