@@ -142,8 +142,13 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
     }
 
     await refreshTraining();
-    Alert.alert('Saved', 'Your AI training has been updated.');
-    navigation.goBack();
+    // SPT-147 — gate goBack on the alert's OK button. Calling goBack
+    // immediately after Alert.alert raced the screen unmount against
+    // the alert render and made the success alert flash invisibly /
+    // not appear at all on some devices, making Save feel like a no-op.
+    Alert.alert('Saved', 'Your AI training has been updated.', [
+      { text: 'OK', onPress: () => navigation.goBack() },
+    ]);
   };
 
   const toggleService = (service: string) => {

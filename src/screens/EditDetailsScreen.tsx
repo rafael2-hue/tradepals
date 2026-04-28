@@ -117,8 +117,12 @@ export default function EditDetailsScreen({ navigation }: { navigation: any }) {
       if (error) throw error;
 
       await refreshProfile();
-      Alert.alert('Saved', 'Your details have been updated.');
-      navigation.goBack();
+      // SPT-147 — gate goBack on the alert OK so the success alert is
+      // actually visible. Previously goBack ran immediately after
+      // Alert.alert and the screen unmount swallowed the alert.
+      Alert.alert('Saved', 'Your details have been updated.', [
+        { text: 'OK', onPress: () => navigation.goBack() },
+      ]);
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to save. Please try again.');
     }
