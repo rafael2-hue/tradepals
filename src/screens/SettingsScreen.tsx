@@ -99,10 +99,12 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       <SettingsGroup>
         <SettingsRow
           label="Your Details"
+          icon={<Ionicons name="person-outline" size={18} color={colors.text.secondary} />}
           onPress={() => navigation.navigate('EditDetails')}
         />
         <SettingsRow
           label="Bank details"
+          icon={<Ionicons name="business-outline" size={18} color={colors.text.secondary} />}
           value={
             electrician?.stripe_charges_enabled && electrician?.stripe_payouts_enabled
               ? `\u2022\u2022${electrician.bank_last4 ?? ''}`
@@ -114,17 +116,17 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         />
         <SettingsRow
           label="Payouts"
-          icon={<Ionicons name="cash-outline" size={18} color={colors.payment} />}
+          icon={<Ionicons name="cash-outline" size={18} color={colors.text.secondary} />}
           onPress={() => navigation.navigate('Payouts')}
         />
         <SettingsRow
           label="Earnings"
-          icon={<Ionicons name="receipt-outline" size={18} color={colors.payment} />}
+          icon={<Ionicons name="receipt-outline" size={18} color={colors.text.secondary} />}
           onPress={() => navigation.navigate('Earnings')}
         />
         <SettingsRow
           label="Analytics"
-          icon={<Ionicons name="bar-chart-outline" size={18} color={colors.payment} />}
+          icon={<Ionicons name="bar-chart-outline" size={18} color={colors.text.secondary} />}
           onPress={() => {
             if (!requireFeature('analytics_dashboard')) return;
             navigation.navigate('Analytics');
@@ -135,17 +137,19 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
             Support moved into Settings as a sub-row in its place. */}
         <SettingsRow
           label="Support"
-          icon={<Ionicons name="help-buoy-outline" size={18} color={colors.payment} />}
+          icon={<Ionicons name="help-buoy-outline" size={18} color={colors.text.secondary} />}
           onPress={() => navigation.navigate('Support')}
         />
         <SettingsRow
           label="Saved Addresses"
+          icon={<Ionicons name="bookmark-outline" size={18} color={colors.text.secondary} />}
           onPress={() => {
             Alert.alert('Coming Soon', 'Saved addresses will be available in a future update.');
           }}
         />
         <SettingsRow
           label="Sign Out"
+          icon={<Ionicons name="log-out-outline" size={18} color={colors.text.secondary} />}
           destructive
           onPress={() => Alert.alert('Sign Out', 'Are you sure?', [
             { text: 'Cancel', style: 'cancel' },
@@ -155,6 +159,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         />
         <SettingsRow
           label={deleting ? 'Deleting...' : 'Delete Account'}
+          icon={<Ionicons name="trash-outline" size={18} color={colors.text.secondary} />}
           destructive
           onPress={() => {
             Alert.alert(
@@ -215,6 +220,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       <SettingsGroup>
         <SettingsRow
           label="Your Quote Code"
+          icon={<Ionicons name="link-outline" size={18} color={colors.text.secondary} />}
           value={electrician?.slug ?? undefined}
           separator={false}
           onPress={() => {
@@ -258,7 +264,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       <SettingsGroup>
         <SettingsRow
           label="Subscription"
-          icon={<Ionicons name="card-outline" size={18} color={colors.payment} />}
+          icon={<Ionicons name="card-outline" size={18} color={colors.text.secondary} />}
           value={subStatus ? TIER_CONFIG[subStatus.tier].name : undefined}
           separator={false}
           onPress={() => navigation.navigate('Subscription')}
@@ -280,7 +286,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       <SettingsGroup>
         <SettingsRow
           label="Train Your AI"
-          icon={<Ionicons name="sparkles" size={18} color={colors.payment} />}
+          icon={<Ionicons name="sparkles" size={18} color={colors.text.secondary} />}
           separator={false}
           onPress={() => { if (requireFeature('ai_training')) navigation.navigate('TrainAI'); }}
         />
@@ -297,6 +303,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       <SettingsGroup>
         <SettingsRow
           label="Push Notifications"
+          icon={<Ionicons name="notifications-outline" size={18} color={colors.text.secondary} />}
           switchValue={notifications}
           onSwitchChange={() => setNotifications(!notifications)}
           showChevron={false}
