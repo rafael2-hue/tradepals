@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,9 @@ import {
   ScrollView,
   Alert,
   Platform,
+  Dimensions,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
@@ -85,11 +88,39 @@ const tiers: { key: SubscriptionTier; highlight: boolean }[] = [
   { key: 'pro', highlight: false },
 ];
 
+const SCREEN_WIDTH = Dimensions.get('window').width;
+
 export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) {
   const { user } = useAuth();
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('monthly');
+  const initialPage = Math.max(0, tiers.findIndex((t) => t.key === status.tier));
+  const [currentPage, setCurrentPage] = useState(initialPage);
+  const pagerRef = useRef<ScrollView>(null);
+
+  // Land on the user's current tier on mount so they see "Current Plan"
+  // immediately, then can swipe left/right to compare.
+  useEffect(() => {
+    if (initialPage > 0) {
+      // requestAnimationFrame so the ScrollView has measured before we scroll.
+      requestAnimationFrame(() => {
+        pagerRef.current?.scrollTo({
+          x: initialPage * SCREEN_WIDTH,
+          animated: false,
+        });
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const onPagerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const x = e.nativeEvent.contentOffset.x;
+    const page = Math.round(x / SCREEN_WIDTH);
+    if (page !== currentPage && page >= 0 && page < tiers.length) {
+      setCurrentPage(page);
+    }
+  };
 
   const handlePurchase = async (tier: SubscriptionTier) => {
     if (tier === 'free') return;
@@ -304,57 +335,61 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
       <ScreenHeader title="Choose Your Plan" onBack={onDismiss} />
+
+      {/* Subtitle */}
+      <View style={styles.header}>
+        <Text style={styles.subtitle}>
+          You've used {status.quotesUsed} of {status.quoteLimit === Infinity ? 'unlimited' : status.quoteLimit} quotes
+          this month on the {TIER_CONFIG[status.tier].name} plan.
+        </Text>
+      </View>
+
+      {/* Billing Period Toggle */}
+      <View style={styles.toggleContainer}>
+        <View style={styles.toggleTrack}>
+          <TouchableOpacity
+            style={[styles.toggleOption, billingPeriod === 'monthly' && styles.toggleOptionActive]}
+            onPress={() => setBillingPeriod('monthly')}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.toggleText, billingPeriod === 'monthly' && styles.toggleTextActive]}>
+              Monthly
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.toggleOption, billingPeriod === 'yearly' && styles.toggleOptionActive]}
+            onPress={() => setBillingPeriod('yearly')}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.toggleText, billingPeriod === 'yearly' && styles.toggleTextActive]}>
+              Yearly
+            </Text>
+            <View style={styles.savePill}>
+              <Text style={styles.savePillText}>Save 17%</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Horizontal pager — one tier per page */}
       <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        ref={pagerRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onScroll={onPagerScroll}
+        scrollEventThrottle={16}
+        style={styles.pager}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.subtitle}>
-            You've used {status.quotesUsed} of {status.quoteLimit === Infinity ? 'unlimited' : status.quoteLimit} quotes
-            this month on the {TIER_CONFIG[status.tier].name} plan.
-          </Text>
-        </View>
+        {tiers.map(({ key, highlight }) => {
+          const config = TIER_CONFIG[key];
+          const billing = config[billingPeriod];
+          const isCurrent = key === status.tier;
+          const isUpgrade = key !== 'free' && key !== status.tier;
 
-        {/* Billing Period Toggle */}
-        <View style={styles.toggleContainer}>
-          <View style={styles.toggleTrack}>
-            <TouchableOpacity
-              style={[styles.toggleOption, billingPeriod === 'monthly' && styles.toggleOptionActive]}
-              onPress={() => setBillingPeriod('monthly')}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.toggleText, billingPeriod === 'monthly' && styles.toggleTextActive]}>
-                Monthly
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.toggleOption, billingPeriod === 'yearly' && styles.toggleOptionActive]}
-              onPress={() => setBillingPeriod('yearly')}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.toggleText, billingPeriod === 'yearly' && styles.toggleTextActive]}>
-                Yearly
-              </Text>
-              <View style={styles.savePill}>
-                <Text style={styles.savePillText}>Save 17%</Text>
-              </View>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Tier Cards */}
-        <View style={styles.tiersContainer}>
-          {tiers.map(({ key, highlight }) => {
-            const config = TIER_CONFIG[key];
-            const billing = config[billingPeriod];
-            const isCurrent = key === status.tier;
-            const isUpgrade = key !== 'free' && key !== status.tier;
-
-            return (
+          return (
+            <View key={key} style={styles.pagerPage}>
               <View
-                key={key}
                 style={[
                   styles.tierCard,
                   highlight && styles.tierCardHighlight,
@@ -374,7 +409,6 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
                     {'perMonthLabel' in billing ? (billing as any).perMonthLabel : ''} billed yearly
                   </Text>
                 )}
-                {/* Feature list */}
                 <View style={styles.featureList}>
                   {TIER_FEATURES[key].map((feature, fi) => (
                     <View key={fi} style={styles.featureRow}>
@@ -399,43 +433,45 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
                   />
                 ) : null}
               </View>
-            );
-          })}
-        </View>
-
-        {/* Dismiss */}
-        <TouchableOpacity style={styles.dismissButton} onPress={onDismiss}>
-          <Text style={styles.dismissText}>Maybe Later</Text>
-        </TouchableOpacity>
-
-        {/* Restore Purchases — required for App Store compliance */}
-        <TouchableOpacity
-          style={styles.restoreButton}
-          onPress={handleRestore}
-          disabled={restoring}
-          activeOpacity={0.6}
-        >
-          <Text style={styles.restoreText}>
-            {restoring ? 'Restoring...' : 'Restore Purchases'}
-          </Text>
-        </TouchableOpacity>
+            </View>
+          );
+        })}
       </ScrollView>
+
+      {/* Page indicator dots */}
+      <View style={styles.dots}>
+        {tiers.map((_, i) => (
+          <View
+            key={i}
+            style={[styles.dot, i === currentPage && styles.dotActive]}
+          />
+        ))}
+      </View>
+
+      {/* Footer actions */}
+      <TouchableOpacity style={styles.dismissButton} onPress={onDismiss}>
+        <Text style={styles.dismissText}>Maybe Later</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.restoreButton}
+        onPress={handleRestore}
+        disabled={restoring}
+        activeOpacity={0.6}
+      >
+        <Text style={styles.restoreText}>
+          {restoring ? 'Restoring...' : 'Restore Purchases'}
+        </Text>
+      </TouchableOpacity>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xxxl,
-  },
   header: {
     alignItems: 'center',
-    marginBottom: spacing.xl,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.lg,
+    marginBottom: spacing.lg,
   },
   subtitle: {
     ...typography.body,
@@ -447,7 +483,7 @@ const styles = StyleSheet.create({
   // Billing Toggle
   toggleContainer: {
     alignItems: 'center',
-    marginBottom: spacing.xl,
+    marginBottom: spacing.lg,
   },
   toggleTrack: {
     flexDirection: 'row',
@@ -486,12 +522,17 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
 
-  // Tiers
-  tiersContainer: {
-    gap: spacing.md,
-    marginBottom: spacing.xl,
+  // Pager
+  pager: {
+    flex: 1,
+  },
+  pagerPage: {
+    width: SCREEN_WIDTH,
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing.sm,
   },
   tierCard: {
+    flex: 1,
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
     padding: layout.cardPadding,
@@ -565,10 +606,28 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
   },
 
+  // Page dots
+  dots: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.border.light,
+  },
+  dotActive: {
+    backgroundColor: colors.payment,
+    width: 18,
+  },
+
   // Dismiss
   dismissButton: {
     alignItems: 'center',
-    paddingVertical: spacing.lg,
+    paddingVertical: spacing.sm,
   },
   dismissText: {
     ...typography.label,
