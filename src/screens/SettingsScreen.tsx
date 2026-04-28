@@ -7,6 +7,7 @@ import {
   Share,
   Linking,
   TouchableOpacity,
+  ScrollView,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
@@ -18,7 +19,7 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
-import { ScreenContainer, ScreenHeader, SectionHeader, SettingsGroup, SettingsRow, IconButton } from '../components/ui';
+import { ScreenContainer, ScreenHeader, SectionHeader, SettingsGroup, SettingsRow } from '../components/ui';
 import { getSubscriptionStatus, TIER_CONFIG, SubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature } from '../lib/subscription';
 import { fetchEarnedTodayPence } from '../lib/payouts';
 import { fontFamilies } from '../constants/typography';
@@ -57,19 +58,12 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
   };
 
   return (
-    <ScreenContainer
-      edges={['top']}
-      contentContainerStyle={styles.scrollContent}
-    >
-      {/* Back button + title — Settings is now pushed from the tab root
-          via the profile avatar, so it needs a way back. */}
-      <View style={styles.titleRow}>
-        <IconButton onPress={() => navigation.goBack()} accessibilityLabel="Go back">
-          <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
-        </IconButton>
-        <Text style={styles.pageTitle}>Settings</Text>
-        <View style={styles.titleRowSpacer} />
-      </View>
+    <ScreenContainer scroll={false} padded={false} edges={['top']}>
+      <ScreenHeader title="Settings" onBack={() => navigation.goBack()} />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
 
       {/* SPT-128 — Profile card now leads with today's earnings instead of
           the share link. The slug stays accessible via the Your Quote Code
@@ -336,6 +330,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       </SettingsGroup>
 
       <View style={{ height: 120 }} />
+      </ScrollView>
     </ScreenContainer>
   );
 }
@@ -344,28 +339,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingTop: spacing.md,
     paddingBottom: spacing.xxxl,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: layout.screenPadding,
-    marginBottom: spacing.lg,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: -spacing.sm,
-  },
-  titleRowSpacer: {
-    width: 40,
-  },
-  pageTitle: {
-    ...typography.h1,
-    color: colors.text.primary,
-    flex: 1,
-    textAlign: 'center',
   },
 
   /* Profile Card — matches lead page card aesthetic (shadows.sm) */
