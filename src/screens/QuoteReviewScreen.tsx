@@ -166,11 +166,11 @@ export default function QuoteReviewScreen({
           <View style={styles.successCircle}>
             <Ionicons name="checkmark" size={36} color={colors.white} />
           </View>
-          <Text style={styles.successTitle}>{isGuestMode ? 'Request Sent' : 'Quote Sent'}</Text>
+          <Text style={styles.successTitle}>{isGuestMode ? 'Request Sent' : 'Estimate Saved'}</Text>
           <Text style={styles.successMessage}>
             {isGuestMode
               ? `${contactName || 'The electrician'} will review your request and arrange a site visit.`
-              : `${quote.customer_name || 'The customer'} has been notified and can review the estimate.`}
+              : `The estimate is saved on this job. Send it to ${quote.customer_name || 'the customer'} when you're ready.`}
           </Text>
 
           <View style={styles.successActions}>
@@ -277,8 +277,8 @@ export default function QuoteReviewScreen({
             variant="payment"
             title={
               bookLoading
-                ? (isGuestMode ? 'Booking...' : 'Sending...')
-                : (isGuestMode ? 'Book This Job' : 'Send Quote to Customer')
+                ? (isGuestMode ? 'Booking...' : 'Saving...')
+                : (isGuestMode ? 'Book This Job' : 'Save Estimate')
             }
             onPress={handleBookJob}
             disabled={bookLoading}
