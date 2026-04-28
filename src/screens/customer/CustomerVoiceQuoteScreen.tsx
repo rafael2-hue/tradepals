@@ -436,7 +436,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.white,
+    backgroundColor: colors.bg.card,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'flex-start',

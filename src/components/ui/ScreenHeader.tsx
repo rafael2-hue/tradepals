@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../../hooks/useColors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 import { shadows } from '../../constants/shadows';
@@ -21,11 +22,16 @@ export default function ScreenHeader({
   transparent = false,
 }: ScreenHeaderProps) {
   const colors = useColors();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { effective } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, effective), [colors, effective]);
   return (
     <View style={styles.headerOuter}>
       {!transparent && (
-        <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} />
+        <BlurView
+          intensity={80}
+          tint={effective === 'dark' ? 'dark' : 'light'}
+          style={StyleSheet.absoluteFill}
+        />
       )}
       <View style={[styles.header, !transparent && styles.bordered]}>
         <View style={styles.left}>
@@ -44,7 +50,10 @@ export default function ScreenHeader({
   );
 }
 
-const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
+const makeStyles = (
+  colors: ReturnType<typeof useColors>,
+  scheme: 'light' | 'dark',
+) => StyleSheet.create({
   headerOuter: {
     zIndex: 10,
     overflow: 'hidden',
@@ -57,7 +66,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   bordered: {
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(0,0,0,0.06)',
+    borderBottomColor: scheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
   },
   left: {
     width: 40,
@@ -77,7 +86,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.85)',
+    backgroundColor: scheme === 'dark' ? colors.bg.input : 'rgba(255,255,255,0.85)',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,

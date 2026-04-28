@@ -181,11 +181,13 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   // sizing (~26pt icons, ~12pt labels). Pill height grows with content.
   pill: {
     flexDirection: 'row',
-    backgroundColor: colors.white,
+    backgroundColor: colors.bg.card,
     borderRadius: radii.pill,
     paddingVertical: 5,
     paddingHorizontal: 6,
     gap: 3,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border.light,
     ...shadows.button,
   },
   indicator: {
@@ -194,7 +196,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     bottom: 5,
     left: 0,
     borderRadius: radii.pill,
-    backgroundColor: colors.bg.input,
+    backgroundColor: colors.bg.screen,
   },
   tab: {
     alignItems: 'center',

@@ -501,7 +501,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     borderRadius: radii.pill,
   },
   periodOptionActive: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.bg.card,
     ...shadows.button,
   },
   periodLabel: {

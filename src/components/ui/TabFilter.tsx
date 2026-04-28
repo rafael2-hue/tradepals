@@ -46,7 +46,7 @@ export default function TabFilter({ tabs, activeTab, onTabChange }: TabFilterPro
 const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   container: {
     flexDirection: 'row',
-    backgroundColor: '#E8E8ED',
+    backgroundColor: colors.bg.input,
     borderRadius: 9,
     padding: 2,
   },
@@ -58,7 +58,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     justifyContent: 'center',
   },
   tabActive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg.card,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.12,

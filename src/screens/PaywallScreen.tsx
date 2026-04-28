@@ -502,7 +502,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     gap: spacing.xs,
   },
   toggleOptionActive: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.bg.card,
     ...shadows.button,
   },
   toggleText: {
