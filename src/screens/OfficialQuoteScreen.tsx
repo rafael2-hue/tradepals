@@ -283,6 +283,7 @@ export default function OfficialQuoteScreen({
     const officialQuote: Quote = {
       customer_name: customerName,
       job_summary: jobSummary,
+      service_category: estimate?.service_category,
       line_items: lineItems.map(({ id, ...rest }) => rest),
       total_estimate_low: grandTotal,
       total_estimate_high: grandTotal,

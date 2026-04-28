@@ -75,10 +75,17 @@ function computeStats(jobs: Job[]): Stats {
       paidTotalPence += Math.round((job.invoiceAmount ?? 0) * 100);
     }
 
-    // Top services — bucket by job_summary first noun-ish word.
-    const summary = (job.officialQuote ?? job.quote)?.job_summary;
-    if (summary) {
-      const key = summary.split(/[—\-:.,]/)[0].trim() || 'Other';
+    // Top services — prefer the AI's structured service_category (1-3
+    // word label, ideal for analytics). Fall back to a tightly-clipped
+    // first-clause of job_summary for legacy jobs that pre-date the
+    // service_category field, so old data still buckets sensibly.
+    const q = job.officialQuote ?? job.quote;
+    if (q) {
+      const cat = q.service_category?.trim();
+      const fallback = q.job_summary
+        ? q.job_summary.split(/[—\-:.,]/)[0].trim().slice(0, 30)
+        : '';
+      const key = cat || fallback || 'Other';
       const existing = services.get(key) ?? { count: 0, revenuePence: 0 };
       existing.count += 1;
       if (paid && payoutPence > 0) existing.revenuePence += payoutPence;

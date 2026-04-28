@@ -175,6 +175,7 @@ Based on ALL information provided (customer details, description, and any photos
         customer_name: args.customer_name || input.name || 'Customer',
         customer_address: args.customer_address || undefined,
         job_summary: args.job_summary || '',
+        service_category: args.service_category || undefined,
         line_items: lineItems,
         total_estimate_low: args.total_estimate_low || 0,
         total_estimate_high: args.total_estimate_high || 0,

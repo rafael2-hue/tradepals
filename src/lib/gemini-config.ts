@@ -48,6 +48,11 @@ export const generateQuoteDeclaration: FunctionDeclaration = {
         description:
           'Brief summary of the electrical work required based on what was seen and discussed',
       },
+      service_category: {
+        type: Type.STRING,
+        description:
+          "Short 1-3 word category label for the work, used in analytics dashboards. Sentence case with no trailing punctuation. MUST be a generic category so similar jobs bucket together — never a sentence or description. Examples: 'Plug sockets', 'Spotlights', 'Consumer unit', 'EV charger', 'Light fittings', 'Ceiling spotlights', 'Bathroom lights', 'Wiring', 'EICR inspection', 'Smart switch', 'Fuse board', 'Outdoor lighting', 'Extractor fan'. Pick the closest existing-feeling category — do not invent overly specific ones.",
+      },
       line_items: {
         type: Type.STRING,
         description:
@@ -79,6 +84,7 @@ export const generateQuoteDeclaration: FunctionDeclaration = {
     },
     required: [
       'job_summary',
+      'service_category',
       'line_items',
       'total_estimate_low',
       'total_estimate_high',
