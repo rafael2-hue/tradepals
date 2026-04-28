@@ -455,13 +455,13 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
           <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
         </TouchableOpacity>
 
-        {/* Action buttons — light style. Voice Fill uses the mic icon
-            in subtle grey (SPT-143) so the affordance reads as "speak"
-            instead of generic "AI sparkle". */}
+        {/* Action buttons — light style. Voice Fill + Camera Scan are a
+            visual pair: filled icon in accent colour + default bold label
+            so they read as one coherent action group (SPT-143). */}
         <View style={styles.actionRow}>
           <TouchableOpacity style={styles.actionBtn} onPress={handleFillAllVoice} activeOpacity={0.7}>
-            <Ionicons name="mic-outline" size={20} color={colors.text.secondary} />
-            <Text style={[styles.actionBtnLabel, { color: colors.text.secondary }]}>Voice Fill</Text>
+            <Ionicons name="mic" size={20} color={colors.accent} />
+            <Text style={styles.actionBtnLabel}>Voice Fill</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.actionBtn} onPress={handleScanCamera} activeOpacity={0.7}>
             <Ionicons name="camera" size={20} color={colors.accent} />
