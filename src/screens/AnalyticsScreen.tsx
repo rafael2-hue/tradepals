@@ -169,7 +169,7 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
           <EmptyState
             icon="bar-chart-outline"
             title="No data yet"
-            message="Once you start quoting and getting paid, your weekly + monthly numbers and top services will appear here."
+            message="Once you start quoting and getting paid, your weekly + monthly numbers will appear here."
           />
         ) : (
           <>
@@ -207,18 +207,19 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
               />
             </View>
 
-            <Text style={styles.sectionHeader}>TOP SERVICES</Text>
-            {stats.topServices.length === 0 ? (
-              <EmptyState
-                icon="hammer-outline"
-                title="No services yet"
-                message="Once you've quoted a few jobs, the most-quoted services will rank here."
+            <View style={styles.tileRow}>
+              <Tile
+                label="Top service"
+                value={stats.topServices[0]?.name ?? '—'}
+                hint={
+                  stats.topServices[0]
+                    ? `${stats.topServices[0].count} ${stats.topServices[0].count === 1 ? 'quote' : 'quotes'}`
+                    : 'Most-asked service'
+                }
+                valueWraps
               />
-            ) : (
-              stats.topServices.map((svc, i) => (
-                <ServiceRow key={`${svc.name}-${i}`} svc={svc} max={stats.topServices[0].count} />
-              ))
-            )}
+              <View style={{ flex: 1 }} />
+            </View>
           </>
         )}
       </ScrollView>
@@ -226,44 +227,30 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
   );
 }
 
-function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Tile({
+  label,
+  value,
+  hint,
+  valueWraps,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  valueWraps?: boolean;
+}) {
   return (
     <View style={styles.tile}>
       <Text style={styles.tileLabel} numberOfLines={1}>{label}</Text>
-      <Text style={styles.tileValue} numberOfLines={1}>{value}</Text>
+      <Text
+        style={styles.tileValue}
+        numberOfLines={valueWraps ? 2 : 1}
+        ellipsizeMode="tail"
+      >
+        {value}
+      </Text>
       {hint && (
         <Text style={styles.tileHint} numberOfLines={1}>
           {hint}
-        </Text>
-      )}
-    </View>
-  );
-}
-
-function ServiceRow({
-  svc,
-  max,
-}: {
-  svc: { name: string; count: number; revenuePence: number };
-  max: number;
-}) {
-  const fill = max > 0 ? svc.count / max : 0;
-  return (
-    <View style={styles.serviceRow}>
-      <View style={styles.serviceTopRow}>
-        <Text style={styles.serviceName} numberOfLines={2} ellipsizeMode="tail">
-          {svc.name}
-        </Text>
-        <Text style={styles.serviceCount}>
-          {svc.count} {svc.count === 1 ? 'quote' : 'quotes'}
-        </Text>
-      </View>
-      <View style={styles.serviceBarTrack}>
-        <View style={[styles.serviceBarFill, { width: `${Math.max(6, fill * 100)}%` }]} />
-      </View>
-      {svc.revenuePence > 0 && (
-        <Text style={styles.serviceRevenue}>
-          {formatGBP(svc.revenuePence / 100)} earned
         </Text>
       )}
     </View>
@@ -335,58 +322,6 @@ const styles = StyleSheet.create({
   tileHint: {
     ...typography.caption,
     color: colors.text.tertiary,
-    marginTop: spacing.xs,
-  },
-  sectionHeader: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    letterSpacing: 1,
-    marginTop: spacing.lg,
-    marginBottom: spacing.md,
-  },
-  serviceRow: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.sm,
-    ...shadows.sm,
-  },
-  serviceTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: spacing.sm,
-  },
-  serviceName: {
-    ...typography.body,
-    color: colors.text.primary,
-    flex: 1,
-    marginRight: spacing.sm,
-    lineHeight: 22,
-  },
-  serviceCount: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-    flexShrink: 0,
-    marginTop: 2,
-  },
-  serviceBarTrack: {
-    height: 4,
-    backgroundColor: colors.bg.input,
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  serviceBarFill: {
-    height: 4,
-    backgroundColor: colors.payment,
-    borderRadius: 2,
-  },
-  serviceRevenue: {
-    ...typography.caption,
-    color: colors.text.secondary,
     marginTop: spacing.xs,
   },
 });
