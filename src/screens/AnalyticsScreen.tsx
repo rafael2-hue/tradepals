@@ -244,7 +244,7 @@ function ServiceRow({
   return (
     <View style={styles.serviceRow}>
       <View style={styles.serviceTopRow}>
-        <Text style={styles.serviceName}>
+        <Text style={styles.serviceName} numberOfLines={2} ellipsizeMode="tail">
           {svc.name}
         </Text>
         <Text style={styles.serviceCount}>
