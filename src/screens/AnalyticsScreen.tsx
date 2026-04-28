@@ -38,6 +38,10 @@ type Stats = {
   thisMonthJobs: number;
   avgTicketPence: number;
   conversionRate: number; // 0..1
+  pendingPayoutsPence: number;
+  pendingInvoiceCount: number;
+  activeLeads: number;
+  avgDaysToPay: number | null;
   topServices: { name: string; count: number; revenuePence: number }[];
 };
 
@@ -56,10 +60,15 @@ function computeStats(jobs: Job[]): Stats {
   let thisMonthJobs = 0;
   let paidCount = 0;
   let paidTotalPence = 0;
+  let pendingPayoutsPence = 0;
+  let pendingInvoiceCount = 0;
+  let activeLeads = 0;
+  let daysToPaySum = 0;
+  let daysToPayCount = 0;
   const services: Map<string, { count: number; revenuePence: number }> = new Map();
 
   for (const job of jobs) {
-    const paid = (job as any).invoicePaidAt as number | undefined;
+    const paid = job.invoicePaidAt;
     const payoutPounds = job.invoiceAmount && job.commissionAmount != null
       ? job.invoiceAmount - job.commissionAmount
       : null;
@@ -73,6 +82,30 @@ function computeStats(jobs: Job[]): Stats {
       }
       paidCount += 1;
       paidTotalPence += Math.round((job.invoiceAmount ?? 0) * 100);
+
+      // Avg time to pay — invoice sent → paid, in days. Only counted
+      // when both timestamps exist and the gap is non-negative.
+      if (job.invoiceSentAt && paid >= job.invoiceSentAt) {
+        daysToPaySum += (paid - job.invoiceSentAt) / MS_DAY;
+        daysToPayCount += 1;
+      }
+    }
+
+    // Pending payouts — invoice has been sent, customer hasn't paid yet.
+    // Net of TradePals fees so the figure matches the "this week" hero.
+    if (job.invoiceStatus === 'sent' && !paid && job.invoiceAmount) {
+      const netPence = job.commissionAmount != null
+        ? Math.round((job.invoiceAmount - job.commissionAmount) * 100)
+        : Math.round(job.invoiceAmount * 100);
+      if (netPence > 0) {
+        pendingPayoutsPence += netPence;
+        pendingInvoiceCount += 1;
+      }
+    }
+
+    // Active leads — anything still in the pipeline (not paid, not refunded).
+    if (job.paymentStatus !== 'paid' && job.paymentStatus !== 'refunded') {
+      activeLeads += 1;
     }
 
     // Top services — prefer the AI's structured service_category (1-3
@@ -101,12 +134,18 @@ function computeStats(jobs: Job[]): Stats {
     .sort((a, b) => b.count - a.count)
     .slice(0, 5);
 
+  const avgDaysToPay = daysToPayCount > 0 ? daysToPaySum / daysToPayCount : null;
+
   return {
     thisWeekPence,
     thisMonthPence,
     thisMonthJobs,
     avgTicketPence,
     conversionRate,
+    pendingPayoutsPence,
+    pendingInvoiceCount,
+    activeLeads,
+    avgDaysToPay,
     topServices,
   };
 }
@@ -209,6 +248,36 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
 
             <View style={styles.tileRow}>
               <Tile
+                label="Pending payouts"
+                value={formatGBP(stats.pendingPayoutsPence / 100)}
+                hint={
+                  stats.pendingInvoiceCount > 0
+                    ? `${stats.pendingInvoiceCount} ${stats.pendingInvoiceCount === 1 ? 'invoice' : 'invoices'} unpaid`
+                    : 'Nothing outstanding'
+                }
+              />
+              <Tile
+                label="Active leads"
+                value={String(stats.activeLeads)}
+                hint="In pipeline"
+              />
+            </View>
+
+            <View style={styles.tileRow}>
+              <Tile
+                label="Avg time to pay"
+                value={
+                  stats.avgDaysToPay != null
+                    ? `${stats.avgDaysToPay.toFixed(1)}d`
+                    : '—'
+                }
+                hint="Invoice → paid"
+              />
+              <View style={{ flex: 1 }} />
+            </View>
+
+            <View style={styles.tileRow}>
+              <Tile
                 label="Top service"
                 value={stats.topServices[0]?.name ?? '—'}
                 hint={
@@ -216,9 +285,7 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
                     ? `${stats.topServices[0].count} ${stats.topServices[0].count === 1 ? 'quote' : 'quotes'}`
                     : 'Most-asked service'
                 }
-                valueWraps
               />
-              <View style={{ flex: 1 }} />
             </View>
           </>
         )}
@@ -227,25 +294,11 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
   );
 }
 
-function Tile({
-  label,
-  value,
-  hint,
-  valueWraps,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  valueWraps?: boolean;
-}) {
+function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <View style={styles.tile}>
       <Text style={styles.tileLabel} numberOfLines={1}>{label}</Text>
-      <Text
-        style={styles.tileValue}
-        numberOfLines={valueWraps ? 2 : 1}
-        ellipsizeMode="tail"
-      >
+      <Text style={styles.tileValue} numberOfLines={1} ellipsizeMode="tail">
         {value}
       </Text>
       {hint && (
