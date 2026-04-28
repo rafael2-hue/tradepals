@@ -113,6 +113,8 @@ function SettingsModal({
   voiceName: string;
   onChangeVoice: (voice: string) => void;
 }) {
+  const colors = useColors();
+  const modalStyles = useMemo(() => makeModalStyles(colors), [colors]);
   return (
     <Modal visible={visible} transparent animationType="slide">
       <View style={modalStyles.backdrop}>
@@ -737,7 +739,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
 });
 
-const modalStyles = StyleSheet.create({
+const makeModalStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',

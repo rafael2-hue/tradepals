@@ -41,7 +41,16 @@ try {
   console.log('[App] @stripe/stripe-react-native not available (Expo Go mode)');
 }
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
-import { ThemeProvider } from './src/contexts/ThemeContext';
+import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
+
+// SPT-149/150 — StatusBar style needs to follow our in-app override
+// (Light / Dark / System), not just system colour scheme. style="auto"
+// reads system, so when user picks Dark while iPhone is in Light, the
+// status bar would render dark glyphs on our dark app → invisible.
+function ThemedStatusBar() {
+  const { effective } = useTheme();
+  return <StatusBar style={effective === 'dark' ? 'light' : 'dark'} />;
+}
 import { registerPushToken, setupNotificationListeners } from './src/lib/notifications';
 import { GuestProvider, useGuest } from './src/contexts/GuestContext';
 import CustomerLoginScreen from './src/screens/customer/CustomerLoginScreen';
@@ -611,7 +620,7 @@ function App() {
             }}
           >
             <NavigationContainer ref={navigationRef}>
-              <StatusBar style="auto" />
+              <ThemedStatusBar />
               <PostHogScreenTracker navigationRef={navigationRef} />
               <AppContent navigationRef={navigationRef} />
               <EnvBanner />
@@ -619,7 +628,7 @@ function App() {
           </PHProvider>
         ) : (
           <NavigationContainer ref={navigationRef}>
-            <StatusBar style="auto" />
+            <ThemedStatusBar />
             <AppContent navigationRef={navigationRef} />
             <EnvBanner />
           </NavigationContainer>

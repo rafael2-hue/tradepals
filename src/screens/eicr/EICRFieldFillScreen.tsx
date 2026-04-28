@@ -46,7 +46,7 @@ function SectionProgressBar({
   filledSections: Set<string>;
 }) {
   const colors = useColors();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const progressStyles = useMemo(() => makeProgressStyles(colors), [colors]);
   return (
     <View style={progressStyles.bar}>
       {sections.map((sec, i) => {
@@ -69,7 +69,7 @@ function SectionProgressBar({
   );
 }
 
-const progressStyles = StyleSheet.create({
+const makeProgressStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   bar: {
     flexDirection: 'row',
     height: 6,
@@ -121,6 +121,8 @@ function FieldRow({
   onChangeText: (text: string) => void;
   onLayout?: (y: number) => void;
 }) {
+  const colors = useColors();
+  const fieldStyles = useMemo(() => makeFieldStyles(colors), [colors]);
   // Show raw partial while listening/cleaning, final value once done
   const displayValue = isActive && (isListening || isCleaning) && !value
     ? partialResult
@@ -176,7 +178,7 @@ function FieldRow({
   );
 }
 
-const fieldStyles = StyleSheet.create({
+const makeFieldStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -239,6 +241,8 @@ function DynamicSectionCard({
   onSkip: () => void;
   onOpenAI: () => void;
 }) {
+  const colors = useColors();
+  const dynamicStyles = useMemo(() => makeDynamicStyles(colors), [colors]);
   return (
     <View style={dynamicStyles.card}>
       <Ionicons name="information-circle-outline" size={32} color={colors.text.tertiary} />
@@ -259,7 +263,7 @@ function DynamicSectionCard({
   );
 }
 
-const dynamicStyles = StyleSheet.create({
+const makeDynamicStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   card: {
     alignItems: 'center',
     padding: spacing.xxl,
@@ -325,6 +329,8 @@ function OnboardingModal({
   mode: 'voice' | 'camera';
   onDismiss: () => void;
 }) {
+  const colors = useColors();
+  const onboardingStyles = useMemo(() => makeOnboardingStyles(colors), [colors]);
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={onboardingStyles.overlay}>
@@ -351,7 +357,7 @@ function OnboardingModal({
   );
 }
 
-const onboardingStyles = StyleSheet.create({
+const makeOnboardingStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

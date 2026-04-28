@@ -198,7 +198,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   gotItBtn: {
     marginTop: spacing.xl,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
     borderRadius: radii.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.xxxl,

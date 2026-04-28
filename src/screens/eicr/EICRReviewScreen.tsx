@@ -98,6 +98,8 @@ function CollapsibleSection({
   forceExpanded?: boolean;
   hasData?: boolean;
 }) {
+  const colors = useColors();
+  const sectionStyles = useMemo(() => makeSectionStyles(colors), [colors]);
   const [expanded, setExpanded] = useState(defaultExpanded || forceExpanded === true);
 
   useEffect(() => {
@@ -141,7 +143,7 @@ function CollapsibleSection({
   );
 }
 
-const sectionStyles = StyleSheet.create({
+const makeSectionStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   container: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
@@ -212,6 +214,8 @@ function FieldRow({
   keyboardType?: 'default' | 'numeric' | 'decimal-pad';
   multiline?: boolean;
 }) {
+  const colors = useColors();
+  const fieldStyles = useMemo(() => makeFieldStyles(colors), [colors]);
   return (
     <View style={fieldStyles.container}>
       <Text style={fieldStyles.label}>{label}</Text>
@@ -245,6 +249,8 @@ function AddressFieldRow({
   onChangeText: (text: string) => void;
   placeholder?: string;
 }) {
+  const colors = useColors();
+  const fieldStyles = useMemo(() => makeFieldStyles(colors), [colors]);
   return (
     <View style={fieldStyles.container}>
       <Text style={fieldStyles.label}>{label}</Text>
@@ -258,7 +264,7 @@ function AddressFieldRow({
   );
 }
 
-const fieldStyles = StyleSheet.create({
+const makeFieldStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   container: {
     marginBottom: spacing.lg,
   },
@@ -290,7 +296,7 @@ const fieldStyles = StyleSheet.create({
 
 function CodeBadge({ code }: { code: EICRObservationCode }) {
   const colors = useColors();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const badgeStyles = useMemo(() => makeBadgeStyles(colors), [colors]);
   const color = codeColors[code] || codeColors['N/A'];
   return (
     <View style={[badgeStyles.badge, { backgroundColor: color.bg }]}>
@@ -299,7 +305,7 @@ function CodeBadge({ code }: { code: EICRObservationCode }) {
   );
 }
 
-const badgeStyles = StyleSheet.create({
+const makeBadgeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   badge: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
@@ -321,6 +327,8 @@ function InspectionScheduleSection({
   outcomes: Record<string, EICRInspectionOutcome>;
   onUpdateOutcome: (itemId: string, outcome: EICRInspectionOutcome) => void;
 }) {
+  const colors = useColors();
+  const schedStyles = useMemo(() => makeSchedStyles(colors), [colors]);
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
 
   // Group by section
@@ -398,7 +406,7 @@ function InspectionScheduleSection({
   );
 }
 
-const schedStyles = StyleSheet.create({
+const makeSchedStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   itemRow: {
     marginBottom: spacing.sm,
   },
@@ -455,7 +463,7 @@ const schedStyles = StyleSheet.create({
 
 function NumberedLabel({ number }: { number: number }) {
   const colors = useColors();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const numberedStyles = useMemo(() => makeNumberedStyles(colors), [colors]);
   const formatted = number < 10 ? `0${number}` : `${number}`;
   return (
     <View style={numberedStyles.container}>
@@ -464,7 +472,7 @@ function NumberedLabel({ number }: { number: number }) {
   );
 }
 
-const numberedStyles = StyleSheet.create({
+const makeNumberedStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   container: {
     width: 36,
     marginRight: spacing.md,
@@ -484,6 +492,7 @@ const numberedStyles = StyleSheet.create({
 export default function EICRReviewScreen({ navigation, route }: { navigation: any; route: any }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const fieldStyles = useMemo(() => makeFieldStyles(colors), [colors]);
   const { user } = useAuth();
   const initialCert = route.params?.certificate as EICRCertificate;
   const scrollToSection = route.params?.scrollToSection as string | undefined;
