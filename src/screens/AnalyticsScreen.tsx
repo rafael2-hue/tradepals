@@ -17,6 +17,7 @@ import {
   ScrollView,
   ActivityIndicator,
   RefreshControl,
+  TouchableOpacity,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -39,6 +40,9 @@ type Stats = {
   thisMonthPence: number;
   lastMonthPence: number;
   thisMonthJobs: number;
+  thisYearPence: number;
+  lastYearPence: number;
+  thisYearJobs: number;
   avgTicketPence: number;
   conversionRate: number; // 0..1
   pendingPayoutsPence: number;
@@ -65,12 +69,28 @@ function computeStats(jobs: Job[]): Stats {
     d.setMonth(d.getMonth() - 1);
     return d.getTime();
   })();
+  const startOfYear = (() => {
+    const d = new Date();
+    d.setMonth(0, 1);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  })();
+  const startOfPriorYear = (() => {
+    const d = new Date();
+    d.setMonth(0, 1);
+    d.setHours(0, 0, 0, 0);
+    d.setFullYear(d.getFullYear() - 1);
+    return d.getTime();
+  })();
 
   let thisWeekPence = 0;
   let lastWeekPence = 0;
   let thisMonthPence = 0;
   let lastMonthPence = 0;
   let thisMonthJobs = 0;
+  let thisYearPence = 0;
+  let lastYearPence = 0;
+  let thisYearJobs = 0;
   let paidCount = 0;
   let paidTotalPence = 0;
   let pendingPayoutsPence = 0;
@@ -94,6 +114,10 @@ function computeStats(jobs: Job[]): Stats {
         thisMonthPence += payoutPence;
         thisMonthJobs += 1;
       } else if (paid >= startOfPriorMonth) lastMonthPence += payoutPence;
+      if (paid >= startOfYear) {
+        thisYearPence += payoutPence;
+        thisYearJobs += 1;
+      } else if (paid >= startOfPriorYear) lastYearPence += payoutPence;
       paidCount += 1;
       paidTotalPence += Math.round((job.invoiceAmount ?? 0) * 100);
 
@@ -156,6 +180,9 @@ function computeStats(jobs: Job[]): Stats {
     thisMonthPence,
     lastMonthPence,
     thisMonthJobs,
+    thisYearPence,
+    lastYearPence,
+    thisYearJobs,
     avgTicketPence,
     conversionRate,
     pendingPayoutsPence,
@@ -165,6 +192,8 @@ function computeStats(jobs: Job[]): Stats {
     topServices,
   };
 }
+
+type Period = 'week' | 'month' | 'year';
 
 // SPT-140 — pretty-print a percentage delta vs a previous period.
 // Returns null when the previous period is zero (no baseline to compare).
@@ -179,6 +208,7 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [period, setPeriod] = useState<Period>('week');
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -236,39 +266,77 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
           />
         ) : (
           <>
-            <View style={[styles.heroCard, styles.heroCardGreen]}>
-              <View style={[styles.toneBar, { backgroundColor: colors.status.success }]} />
-              <Text style={styles.heroLabel}>THIS WEEK</Text>
-              <Text style={styles.heroValue}>
-                {formatGBP(stats.thisWeekPence / 100)}
-              </Text>
-              {(() => {
-                const d = pctDelta(stats.thisWeekPence, stats.lastWeekPence);
-                return d ? (
-                  <View
-                    style={[
-                      styles.deltaPill,
-                      { backgroundColor: d.up ? colors.statusBg.success : colors.statusBg.error, marginTop: spacing.sm },
-                    ]}
-                  >
-                    <Ionicons
-                      name={d.up ? 'arrow-up' : 'arrow-down'}
-                      size={12}
-                      color={d.up ? colors.status.success : colors.status.error}
-                    />
-                    <Text
+            {/* SPT-138 — period selector drives the hero card. Tiles below
+                are period-independent (lifetime / current) for now. Custom
+                day/multi-day picker is a follow-up. */}
+            <View style={styles.periodTrack}>
+              {(['week', 'month', 'year'] as Period[]).map((p) => (
+                <TouchableOpacity
+                  key={p}
+                  style={[styles.periodOption, period === p && styles.periodOptionActive]}
+                  onPress={() => setPeriod(p)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.periodLabel, period === p && styles.periodLabelActive]}>
+                    {p === 'week' ? 'Week' : p === 'month' ? 'Month' : 'Year'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {(() => {
+              const heroValue =
+                period === 'week' ? stats.thisWeekPence
+                : period === 'month' ? stats.thisMonthPence
+                : stats.thisYearPence;
+              const heroPrev =
+                period === 'week' ? stats.lastWeekPence
+                : period === 'month' ? stats.lastMonthPence
+                : stats.lastYearPence;
+              const heroLabel =
+                period === 'week' ? 'THIS WEEK'
+                : period === 'month' ? 'THIS MONTH'
+                : 'THIS YEAR';
+              const heroSub =
+                period === 'week' ? 'Net of TradePals fees, last 7 days'
+                : period === 'month' ? 'Net of TradePals fees, this calendar month'
+                : 'Net of TradePals fees, this calendar year';
+              const heroCompare =
+                period === 'week' ? 'vs last week'
+                : period === 'month' ? 'vs last month'
+                : 'vs last year';
+              const d = pctDelta(heroValue, heroPrev);
+              return (
+                <View style={[styles.heroCard, styles.heroCardGreen]}>
+                  <View style={[styles.toneBar, { backgroundColor: colors.status.success }]} />
+                  <Text style={styles.heroLabel}>{heroLabel}</Text>
+                  <Text style={styles.heroValue}>{formatGBP(heroValue / 100)}</Text>
+                  {d && (
+                    <View
                       style={[
-                        styles.deltaText,
-                        { color: d.up ? colors.status.success : colors.status.error, fontSize: 12 },
+                        styles.deltaPill,
+                        { backgroundColor: d.up ? colors.statusBg.success : colors.statusBg.error, marginTop: spacing.sm },
                       ]}
                     >
-                      {d.pct}% vs last week
-                    </Text>
-                  </View>
-                ) : null;
-              })()}
-              <Text style={styles.heroSub}>Net of TradePals fees, last 7 days</Text>
-            </View>
+                      <Ionicons
+                        name={d.up ? 'arrow-up' : 'arrow-down'}
+                        size={12}
+                        color={d.up ? colors.status.success : colors.status.error}
+                      />
+                      <Text
+                        style={[
+                          styles.deltaText,
+                          { color: d.up ? colors.status.success : colors.status.error, fontSize: 12 },
+                        ]}
+                      >
+                        {d.pct}% {heroCompare}
+                      </Text>
+                    </View>
+                  )}
+                  <Text style={styles.heroSub}>{heroSub}</Text>
+                </View>
+              );
+            })()}
 
             <View style={styles.tileRow}>
               <Tile
@@ -412,6 +480,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.md,
     paddingBottom: spacing.xxxl + layout.tabBarHeight,
+  },
+  // Period selector — iOS segmented control
+  periodTrack: {
+    flexDirection: 'row',
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.pill,
+    padding: 3,
+    marginBottom: spacing.md,
+  },
+  periodOption: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderRadius: radii.pill,
+  },
+  periodOptionActive: {
+    backgroundColor: colors.white,
+    ...shadows.button,
+  },
+  periodLabel: {
+    ...typography.label,
+    color: colors.text.tertiary,
+  },
+  periodLabelActive: {
+    color: colors.text.primary,
   },
   heroCard: {
     backgroundColor: colors.bg.card,
