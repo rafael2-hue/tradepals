@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../../hooks/useColors';
 import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../constants/typography';
@@ -23,7 +24,16 @@ export default function ScreenHeader({
 }: ScreenHeaderProps) {
   const colors = useColors();
   const { effective } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, effective), [colors, effective]);
+  const insets = useSafeAreaInsets();
+  // Pull the header up by the screen's top safe-area inset and pad
+  // its content back down by the same amount. The BlurView (and any
+  // border) then covers the full status-bar + header zone as one
+  // continuous strip — no more black-grey-black sandwich at the top
+  // of stacked screens (SPT-150).
+  const styles = useMemo(
+    () => makeStyles(colors, effective, insets.top),
+    [colors, effective, insets.top],
+  );
   return (
     <View style={styles.headerOuter}>
       {!transparent && (
@@ -53,10 +63,17 @@ export default function ScreenHeader({
 const makeStyles = (
   colors: ReturnType<typeof useColors>,
   scheme: 'light' | 'dark',
+  topInset: number,
 ) => StyleSheet.create({
   headerOuter: {
     zIndex: 10,
     overflow: 'hidden',
+    // Negative top margin pulls the entire header (including BlurView)
+    // up into the safe-area inset, so the status-bar zone shares the
+    // header's blurred surface. Padding inside `header` pushes the
+    // back button + title back down past the inset.
+    marginTop: -topInset,
+    paddingTop: topInset,
   },
   header: {
     flexDirection: 'row',
