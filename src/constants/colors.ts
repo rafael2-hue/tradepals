@@ -1,6 +1,14 @@
 /**
  * TradePals design tokens — White / Onyx / Blue palette (SPT-16).
  *
+ * SPT-145 — dark theme companion to the default light palette is at the
+ * bottom of this file as `colorsDark`. The `useColors()` hook in
+ * src/hooks/useColors.ts picks the appropriate one based on
+ * useColorScheme(). NOTE: most screens currently use static
+ * `import { colors }` + StyleSheet.create, which freezes the light tokens
+ * at module init — those screens will need to migrate to useColors() in
+ * a v1.1 conversion pass.
+ *
  * Colour rules:
  *   • Primary brand colour is ONYX (#0D0D0D). Used for: most CTA buttons,
  *     pipeline active states, nav active icons, borders and headings.
@@ -120,6 +128,96 @@ export const colors = {
   },
 
   // Convenience
+  white: '#FFFFFF',
+  black: '#0D0D0D',
+};
+
+/**
+ * SPT-145 — dark theme. Colours flipped to keep readability + brand
+ * (blue stays as the payment accent; onyx surfaces become near-black,
+ * text inverts to off-white, status colours brighten slightly so they
+ * pop on dark cards).
+ */
+export const colorsDark: typeof colors = {
+  primary: '#FFFFFF',
+  primaryLight: '#1C1C1E',
+
+  accent: '#FFFFFF',
+  payment: '#0A84FF', // iOS dark mode blue — slightly brighter for contrast
+
+  selected: '#FFFFFF',
+  selectedLight: '#1C1C1E',
+
+  text: {
+    primary: '#FFFFFF',
+    secondary: '#AEAEB2',
+    tertiary: '#8E8E93',
+    inverse: '#0D0D0D',
+    link: '#0A84FF',
+  },
+
+  bg: {
+    screen: '#000000',
+    card: '#1C1C1E',
+    input: '#2C2C2E',
+    elevated: '#2C2C2E',
+  },
+
+  border: {
+    default: '#3A3A3C',
+    light: '#2C2C2E',
+    focus: '#FFFFFF',
+  },
+
+  status: {
+    success: '#30D158',
+    warning: '#FF9F0A',
+    error: '#FF453A',
+    info: '#0A84FF',
+  },
+
+  statusBg: {
+    success: '#0F2A14',
+    warning: '#2B1D08',
+    error: '#2D0F0E',
+    info: '#0A1A2E',
+  },
+
+  statusText: {
+    warning: '#FF9F0A',
+  },
+
+  nav: {
+    activeIcon: '#FFFFFF',
+    activeLabel: '#FFFFFF',
+    inactiveIcon: '#8E8E93',
+    inactiveLabel: '#8E8E93',
+  },
+
+  // Session screens are already always-dark — no change.
+  session: {
+    bg: '#0D0D0D',
+    surface: '#1A1A1A',
+    text: '#FFFFFF',
+    textSecondary: '#8E8E93',
+    accent: '#0A84FF',
+    border: '#2A2A2A',
+  },
+
+  hero: {
+    titleOpacity: 0.9,
+    subtitleOpacity: 0.7,
+    overlayLight: 'rgba(255,255,255,0.15)',
+    overlayFaint: 'rgba(255,255,255,0.08)',
+  },
+
+  eicr: {
+    c3Bg: '#2B1D08',
+    c3Text: '#FF9F0A',
+    limBg: '#2A0F2D',
+    limText: '#BF5AF2',
+  },
+
   white: '#FFFFFF',
   black: '#0D0D0D',
 };

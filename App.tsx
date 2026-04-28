@@ -609,7 +609,7 @@ function App() {
             }}
           >
             <NavigationContainer ref={navigationRef}>
-              <StatusBar style="dark" />
+              <StatusBar style="auto" />
               <PostHogScreenTracker navigationRef={navigationRef} />
               <AppContent navigationRef={navigationRef} />
               <EnvBanner />
