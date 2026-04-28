@@ -337,6 +337,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
 
 const styles = StyleSheet.create({
   scrollContent: {
+    paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.md,
     paddingBottom: spacing.xxxl,
   },
