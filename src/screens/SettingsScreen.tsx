@@ -91,100 +91,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         </View>
       </TouchableOpacity>
 
-      {/* Subscription Card */}
-      {subStatus && (
-        <TouchableOpacity
-          style={styles.subCard}
-          activeOpacity={0.7}
-          onPress={() => navigation.navigate('Subscription')}
-        >
-          <View style={styles.subCardLeft}>
-            <View style={styles.subPlanRow}>
-              <Text style={styles.subPlanName}>{TIER_CONFIG[subStatus.tier].name} Plan</Text>
-              {subStatus.tier === 'free' && (
-                <View style={styles.upgradePill}>
-                  <Text style={styles.upgradePillText}>Upgrade</Text>
-                </View>
-              )}
-            </View>
-            <Text style={styles.subQuotesUsed}>
-              {subStatus.quoteLimit === Infinity
-                ? `${subStatus.quotesUsed} quotes used`
-                : `${subStatus.quotesUsed} / ${subStatus.quoteLimit} quotes used`}
-            </Text>
-            {subStatus.tier === 'free' && (
-              <View style={styles.subProgressTrack}>
-                <View
-                  style={[
-                    styles.subProgressFill,
-                    { width: `${Math.min(100, (subStatus.quotesUsed / subStatus.quoteLimit) * 100)}%` },
-                  ]}
-                />
-              </View>
-            )}
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
-        </TouchableOpacity>
-      )}
-
-      {/* AI Section */}
-      <SectionHeader
-        title="AI"
-        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
-      />
-      <SettingsGroup>
-        <SettingsRow
-          label="Train Your AI"
-          icon={<Ionicons name="sparkles" size={18} color={colors.payment} />}
-          separator={false}
-          onPress={() => { if (requireFeature('ai_training')) navigation.navigate('TrainAI'); }}
-        />
-      </SettingsGroup>
-      <Text style={styles.footnote}>
-        Set pricing, services, and custom instructions for your AI.
-      </Text>
-
-      {/* Your Link Section */}
-      <SectionHeader
-        title="YOUR LINK"
-        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
-      />
-      <SettingsGroup>
-        <SettingsRow
-          label="Your Quote Code"
-          value={electrician?.slug ?? undefined}
-          separator={false}
-          onPress={() => {
-            if (electrician?.slug) {
-              Alert.alert('Quote Code', electrician.slug, [
-                {
-                  text: 'Copy Code',
-                  onPress: () => {
-                    Clipboard.setStringAsync(electrician.slug!);
-                    Alert.alert('Copied!', 'Quote code copied to clipboard.');
-                  },
-                },
-                {
-                  text: 'Share Link',
-                  onPress: () => {
-                    if (!requireFeature('customer_link')) return;
-                    Share.share({
-                      message: `Get a free instant quote for your electrical work: https://TradePals.co/${electrician.slug}`,
-                      url: `https://TradePals.co/${electrician.slug}`,
-                    });
-                  },
-                },
-                { text: 'Cancel', style: 'cancel' },
-              ]);
-            }
-          }}
-        />
-      </SettingsGroup>
-      <Text style={styles.footnote}>
-        Share this link with customers so they can get an instant AI quote.
-      </Text>
-
-      {/* Account Section — now includes Sign Out */}
+      {/* Account Section — top of page per SPT-134 */}
       <SectionHeader
         title="ACCOUNT"
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
@@ -300,6 +207,88 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         />
       </SettingsGroup>
 
+      {/* Your Link Section */}
+      <SectionHeader
+        title="YOUR LINK"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        <SettingsRow
+          label="Your Quote Code"
+          value={electrician?.slug ?? undefined}
+          separator={false}
+          onPress={() => {
+            if (electrician?.slug) {
+              Alert.alert('Quote Code', electrician.slug, [
+                {
+                  text: 'Copy Code',
+                  onPress: () => {
+                    Clipboard.setStringAsync(electrician.slug!);
+                    Alert.alert('Copied!', 'Quote code copied to clipboard.');
+                  },
+                },
+                {
+                  text: 'Share Link',
+                  onPress: () => {
+                    if (!requireFeature('customer_link')) return;
+                    Share.share({
+                      message: `Get a free instant quote for your electrical work: https://TradePals.co/${electrician.slug}`,
+                      url: `https://TradePals.co/${electrician.slug}`,
+                    });
+                  },
+                },
+                { text: 'Cancel', style: 'cancel' },
+              ]);
+            }
+          }}
+        />
+      </SettingsGroup>
+      <Text style={styles.footnote}>
+        Share this link with customers so they can get an instant AI quote.
+      </Text>
+
+      {/* Subscription Section — SPT-134: demoted from a hero card to a single
+          row that mirrors the rest of Settings. The right-side value shows
+          the current tier; tapping pushes the same SubscriptionScreen as
+          before. */}
+      <SectionHeader
+        title="SUBSCRIPTION"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        <SettingsRow
+          label="Subscription"
+          icon={<Ionicons name="card-outline" size={18} color={colors.payment} />}
+          value={subStatus ? TIER_CONFIG[subStatus.tier].name : undefined}
+          separator={false}
+          onPress={() => navigation.navigate('Subscription')}
+        />
+      </SettingsGroup>
+      {subStatus && (
+        <Text style={styles.footnote}>
+          {subStatus.quoteLimit === Infinity
+            ? `${subStatus.quotesUsed} quotes used this month.`
+            : `${subStatus.quotesUsed} of ${subStatus.quoteLimit} quotes used this month.`}
+        </Text>
+      )}
+
+      {/* AI Section */}
+      <SectionHeader
+        title="AI"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        <SettingsRow
+          label="Train Your AI"
+          icon={<Ionicons name="sparkles" size={18} color={colors.payment} />}
+          separator={false}
+          onPress={() => { if (requireFeature('ai_training')) navigation.navigate('TrainAI'); }}
+        />
+      </SettingsGroup>
+      <Text style={styles.footnote}>
+        Set pricing, services, and custom instructions for your AI.
+      </Text>
+
       {/* Notifications Section */}
       <SectionHeader
         title="NOTIFICATIONS"
@@ -382,62 +371,6 @@ const styles = StyleSheet.create({
     fontSize: 24,
     letterSpacing: -0.5,
     marginTop: spacing.xs,
-  },
-
-  /* Subscription Card */
-  subCard: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    padding: layout.cardPadding,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: colors.border.light,
-    marginTop: spacing.lg,
-    ...shadows.sm,
-  },
-  subCardLeft: {
-    flex: 1,
-    marginRight: spacing.md,
-  },
-  subPlanRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  subPlanName: {
-    ...typography.label,
-    color: colors.text.primary,
-    fontSize: 16,
-  },
-  upgradePill: {
-    backgroundColor: colors.accent,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-  },
-  upgradePillText: {
-    ...typography.captionBold,
-    color: colors.white,
-    fontSize: 10,
-  },
-  subQuotesUsed: {
-    ...typography.bodySm,
-    color: colors.text.secondary,
-  },
-  subProgressTrack: {
-    height: 4,
-    backgroundColor: colors.bg.input,
-    borderRadius: 2,
-    marginTop: spacing.sm,
-    overflow: 'hidden',
-  },
-  subProgressFill: {
-    height: 4,
-    backgroundColor: colors.accent,
-    borderRadius: 2,
   },
 
   /* Footnote */
