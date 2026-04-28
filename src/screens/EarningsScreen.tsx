@@ -122,14 +122,15 @@ export default function EarningsScreen({ navigation }: { navigation: any }) {
         }
       >
         <View style={styles.heroCard}>
+          <View style={[styles.toneBar, { backgroundColor: colors.status.warning }]} />
           <Text style={styles.heroLabel}>PENDING PAYOUT</Text>
           <Text style={styles.heroValue}>{formatGBP(totals.pending / 100)}</Text>
           <Text style={styles.heroSub}>Next payout on or after {nextPayoutLabel}</Text>
         </View>
 
         <View style={styles.tileRow}>
-          <Tile label="Paid out" value={formatGBP(totals.paidOut / 100)} />
-          <Tile label="Gross invoiced" value={formatGBP(totals.gross / 100)} />
+          <Tile label="Paid out" value={formatGBP(totals.paidOut / 100)} tone="green" />
+          <Tile label="Gross invoiced" value={formatGBP(totals.gross / 100)} tone="blue" />
         </View>
         <View style={styles.tileRow}>
           <Tile label="Platform fees" value={formatGBP(totals.platform / 100)} muted />
@@ -153,9 +154,29 @@ export default function EarningsScreen({ navigation }: { navigation: any }) {
   );
 }
 
-function Tile({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+type Tone = 'green' | 'amber' | 'blue' | 'neutral';
+
+const toneBarColor: Record<Tone, string> = {
+  green: colors.status.success,
+  amber: colors.status.warning,
+  blue: colors.payment,
+  neutral: 'transparent',
+};
+
+function Tile({
+  label,
+  value,
+  muted,
+  tone = 'neutral',
+}: {
+  label: string;
+  value: string;
+  muted?: boolean;
+  tone?: Tone;
+}) {
   return (
     <View style={styles.tile}>
+      {tone !== 'neutral' && <View style={[styles.toneBar, { backgroundColor: toneBarColor[tone] }]} />}
       <Text style={styles.tileLabel}>{label}</Text>
       <Text style={[styles.tileValue, muted && { color: colors.text.secondary }]}>{value}</Text>
     </View>
@@ -218,7 +239,15 @@ const styles = StyleSheet.create({
     borderColor: colors.border.light,
     padding: spacing.xl,
     marginBottom: spacing.md,
+    overflow: 'hidden',
     ...shadows.sm,
+  },
+  toneBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    bottom: 0,
+    width: 3,
   },
   heroLabel: {
     ...typography.overline,
@@ -246,6 +275,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border.light,
     padding: spacing.md,
+    overflow: 'hidden',
     ...shadows.sm,
   },
   tileLabel: {

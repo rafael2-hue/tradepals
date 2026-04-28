@@ -19,6 +19,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/colors';
 import { typography, fontFamilies } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -34,7 +35,9 @@ const MS_DAY = 24 * 60 * 60 * 1000;
 
 type Stats = {
   thisWeekPence: number;
+  lastWeekPence: number;
   thisMonthPence: number;
+  lastMonthPence: number;
   thisMonthJobs: number;
   avgTicketPence: number;
   conversionRate: number; // 0..1
@@ -48,15 +51,25 @@ type Stats = {
 function computeStats(jobs: Job[]): Stats {
   const now = Date.now();
   const startOfWeek = now - 7 * MS_DAY;
+  const startOfPriorWeek = now - 14 * MS_DAY;
   const startOfMonth = (() => {
     const d = new Date();
     d.setDate(1);
     d.setHours(0, 0, 0, 0);
     return d.getTime();
   })();
+  const startOfPriorMonth = (() => {
+    const d = new Date();
+    d.setDate(1);
+    d.setHours(0, 0, 0, 0);
+    d.setMonth(d.getMonth() - 1);
+    return d.getTime();
+  })();
 
   let thisWeekPence = 0;
+  let lastWeekPence = 0;
   let thisMonthPence = 0;
+  let lastMonthPence = 0;
   let thisMonthJobs = 0;
   let paidCount = 0;
   let paidTotalPence = 0;
@@ -76,10 +89,11 @@ function computeStats(jobs: Job[]): Stats {
 
     if (paid && payoutPence > 0) {
       if (paid >= startOfWeek) thisWeekPence += payoutPence;
+      else if (paid >= startOfPriorWeek) lastWeekPence += payoutPence;
       if (paid >= startOfMonth) {
         thisMonthPence += payoutPence;
         thisMonthJobs += 1;
-      }
+      } else if (paid >= startOfPriorMonth) lastMonthPence += payoutPence;
       paidCount += 1;
       paidTotalPence += Math.round((job.invoiceAmount ?? 0) * 100);
 
@@ -138,7 +152,9 @@ function computeStats(jobs: Job[]): Stats {
 
   return {
     thisWeekPence,
+    lastWeekPence,
     thisMonthPence,
+    lastMonthPence,
     thisMonthJobs,
     avgTicketPence,
     conversionRate,
@@ -148,6 +164,14 @@ function computeStats(jobs: Job[]): Stats {
     avgDaysToPay,
     topServices,
   };
+}
+
+// SPT-140 — pretty-print a percentage delta vs a previous period.
+// Returns null when the previous period is zero (no baseline to compare).
+function pctDelta(current: number, previous: number): { pct: number; up: boolean } | null {
+  if (previous === 0) return current > 0 ? { pct: 100, up: true } : null;
+  const pct = Math.round(((current - previous) / previous) * 100);
+  return { pct: Math.abs(pct), up: pct >= 0 };
 }
 
 export default function AnalyticsScreen({ navigation }: { navigation: any }) {
@@ -212,11 +236,37 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
           />
         ) : (
           <>
-            <View style={styles.heroCard}>
+            <View style={[styles.heroCard, styles.heroCardGreen]}>
+              <View style={[styles.toneBar, { backgroundColor: colors.status.success }]} />
               <Text style={styles.heroLabel}>THIS WEEK</Text>
               <Text style={styles.heroValue}>
                 {formatGBP(stats.thisWeekPence / 100)}
               </Text>
+              {(() => {
+                const d = pctDelta(stats.thisWeekPence, stats.lastWeekPence);
+                return d ? (
+                  <View
+                    style={[
+                      styles.deltaPill,
+                      { backgroundColor: d.up ? colors.statusBg.success : colors.statusBg.error, marginTop: spacing.sm },
+                    ]}
+                  >
+                    <Ionicons
+                      name={d.up ? 'arrow-up' : 'arrow-down'}
+                      size={12}
+                      color={d.up ? colors.status.success : colors.status.error}
+                    />
+                    <Text
+                      style={[
+                        styles.deltaText,
+                        { color: d.up ? colors.status.success : colors.status.error, fontSize: 12 },
+                      ]}
+                    >
+                      {d.pct}% vs last week
+                    </Text>
+                  </View>
+                ) : null;
+              })()}
               <Text style={styles.heroSub}>Net of TradePals fees, last 7 days</Text>
             </View>
 
@@ -225,11 +275,14 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
                 label="This month"
                 value={formatGBP(stats.thisMonthPence / 100)}
                 hint={`${stats.thisMonthJobs} ${stats.thisMonthJobs === 1 ? 'job' : 'jobs'} paid`}
+                tone="green"
+                delta={pctDelta(stats.thisMonthPence, stats.lastMonthPence)}
               />
               <Tile
                 label="Avg ticket"
                 value={formatGBP(stats.avgTicketPence / 100)}
                 hint="Per paid invoice"
+                tone="blue"
               />
             </View>
 
@@ -242,11 +295,13 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
                     ? `${stats.pendingInvoiceCount} ${stats.pendingInvoiceCount === 1 ? 'invoice' : 'invoices'} unpaid`
                     : 'Nothing outstanding'
                 }
+                tone="amber"
               />
               <Tile
                 label="Active leads"
                 value={String(stats.activeLeads)}
                 hint={`of ${jobs.length} lifetime`}
+                tone="blue"
               />
             </View>
 
@@ -255,11 +310,13 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
                 label="Conversion"
                 value={`${Math.round(stats.conversionRate * 100)}%`}
                 hint="Quotes → paid"
+                tone="green"
               />
               <Tile
                 label="Time to pay"
                 value={formatDaysToPay(stats.avgDaysToPay)}
                 hint="Invoice → paid"
+                tone="amber"
               />
             </View>
 
@@ -289,14 +346,58 @@ function formatDaysToPay(days: number | null): string {
   return `${Math.round(days)}d`;
 }
 
-function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+type Tone = 'green' | 'amber' | 'blue' | 'neutral';
+
+const toneBarColor: Record<Tone, string> = {
+  green: colors.status.success,
+  amber: colors.status.warning,
+  blue: colors.payment,
+  neutral: 'transparent',
+};
+
+function Tile({
+  label,
+  value,
+  hint,
+  tone = 'neutral',
+  delta,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: Tone;
+  delta?: { pct: number; up: boolean } | null;
+}) {
   return (
     <View style={styles.tile}>
+      {tone !== 'neutral' && <View style={[styles.toneBar, { backgroundColor: toneBarColor[tone] }]} />}
       <Text style={styles.tileLabel} numberOfLines={2}>{label}</Text>
       <Text style={styles.tileValue} numberOfLines={1} ellipsizeMode="tail">
         {value}
       </Text>
-      {hint && (
+      {delta && (
+        <View
+          style={[
+            styles.deltaPill,
+            { backgroundColor: delta.up ? colors.statusBg.success : colors.statusBg.error },
+          ]}
+        >
+          <Ionicons
+            name={delta.up ? 'arrow-up' : 'arrow-down'}
+            size={10}
+            color={delta.up ? colors.status.success : colors.status.error}
+          />
+          <Text
+            style={[
+              styles.deltaText,
+              { color: delta.up ? colors.status.success : colors.status.error },
+            ]}
+          >
+            {delta.pct}%
+          </Text>
+        </View>
+      )}
+      {hint && !delta && (
         <Text style={styles.tileHint} numberOfLines={1}>
           {hint}
         </Text>
@@ -319,7 +420,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border.light,
     padding: spacing.xl,
     marginBottom: spacing.md,
+    overflow: 'hidden',
     ...shadows.sm,
+  },
+  heroCardGreen: {
+    // tone bar handled by inline View; just ensure overflow hides it.
   },
   heroLabel: {
     ...typography.overline,
@@ -352,7 +457,31 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border.light,
     padding: spacing.md,
+    overflow: 'hidden',
     ...shadows.sm,
+  },
+  toneBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    bottom: 0,
+    width: 3,
+  },
+  deltaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radii.pill,
+    marginTop: spacing.xs,
+  },
+  deltaText: {
+    ...typography.caption,
+    fontSize: 11,
+    lineHeight: 14,
+    fontFamily: fontFamilies.medium,
   },
   tileLabel: {
     ...typography.caption,
