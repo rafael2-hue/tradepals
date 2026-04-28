@@ -21,10 +21,15 @@
 
 import { useColorScheme } from 'react-native';
 import { colors as light, colorsDark as dark } from '../constants/colors';
+import { useTheme } from '../contexts/ThemeContext';
 
 export function useColors(): typeof light {
-  const scheme = useColorScheme();
-  return scheme === 'dark' ? dark : light;
+  // SPT-150 — in-app override beats system. Falls back to system when
+  // the preference is 'system'. Defaults to light until the context is
+  // mounted (App.tsx wraps the tree in ThemeProvider so this only
+  // matters during the very first render).
+  const { effective } = useTheme();
+  return effective === 'dark' ? dark : light;
 }
 
 /** Synchronous one-shot reader — for files outside React (utils, libs). */

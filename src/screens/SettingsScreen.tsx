@@ -22,6 +22,7 @@ import { supabase } from '../lib/supabase';
 import { ScreenContainer, ScreenHeader, SectionHeader, SettingsGroup, SettingsRow } from '../components/ui';
 import { getSubscriptionStatus, TIER_CONFIG, SubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature } from '../lib/subscription';
 import { fetchEarnedTodayPence } from '../lib/payouts';
+import { useTheme, ThemePreference } from '../contexts/ThemeContext';
 import { fontFamilies } from '../constants/typography';
 import { formatGBP } from '../lib/utils';
 
@@ -29,6 +30,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { electrician, signOut, user } = useAuth();
+  const { preference: themePreference, setPreference: setThemePreference } = useTheme();
   const [notifications, setNotifications] = useState(true);
   const [subStatus, setSubStatus] = useState<SubscriptionStatus | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -261,6 +263,38 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       </SettingsGroup>
       <Text style={styles.footnote}>
         Get notified when your quote is ready.
+      </Text>
+
+      {/* Appearance Section — SPT-150 */}
+      <SectionHeader
+        title="APPEARANCE"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        {(['light', 'dark', 'system'] as ThemePreference[]).map((opt, i, arr) => {
+          const label = opt === 'light' ? 'Light' : opt === 'dark' ? 'Dark' : 'System';
+          const iconName: 'sunny' | 'moon' | 'phone-portrait' =
+            opt === 'light' ? 'sunny' : opt === 'dark' ? 'moon' : 'phone-portrait';
+          const isSelected = themePreference === opt;
+          return (
+            <SettingsRow
+              key={opt}
+              label={label}
+              icon={<Ionicons name={iconName} size={18} color={colors.text.secondary} />}
+              rightContent={
+                isSelected ? (
+                  <Ionicons name="checkmark" size={18} color={colors.payment} />
+                ) : undefined
+              }
+              showChevron={false}
+              separator={i !== arr.length - 1}
+              onPress={() => setThemePreference(opt)}
+            />
+          );
+        })}
+      </SettingsGroup>
+      <Text style={styles.footnote}>
+        Choose how the app looks. System follows your iPhone's Display setting.
       </Text>
 
       {/* About Section */}

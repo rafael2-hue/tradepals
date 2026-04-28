@@ -41,6 +41,7 @@ try {
   console.log('[App] @stripe/stripe-react-native not available (Expo Go mode)');
 }
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
+import { ThemeProvider } from './src/contexts/ThemeContext';
 import { registerPushToken, setupNotificationListeners } from './src/lib/notifications';
 import { GuestProvider, useGuest } from './src/contexts/GuestContext';
 import CustomerLoginScreen from './src/screens/customer/CustomerLoginScreen';
@@ -597,6 +598,7 @@ function App() {
   }
 
   const content = (
+    <ThemeProvider>
     <AuthProvider>
       <GuestProvider>
         {POSTHOG_API_KEY ? (
@@ -617,13 +619,14 @@ function App() {
           </PHProvider>
         ) : (
           <NavigationContainer ref={navigationRef}>
-            <StatusBar style="dark" />
+            <StatusBar style="auto" />
             <AppContent navigationRef={navigationRef} />
             <EnvBanner />
           </NavigationContainer>
         )}
       </GuestProvider>
     </AuthProvider>
+    </ThemeProvider>
   );
 
   return (
