@@ -11,7 +11,7 @@
  * Every value is a token — no hardcoded hex, px, or font strings.
  */
 
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -32,7 +32,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
@@ -169,6 +169,8 @@ type Props = {
 // ── Main component ────────────────────────────────────────────────────
 
 export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSignIn }: Props) {
+  const colors = useColors();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { signUp, refreshProfile, user, electrician, signOut } = useAuth();
 
   // SPT-88 — resume path. Fresh signup: OnboardingFlow unmounts after the
@@ -997,7 +999,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
 // ── Styles ─────────────────────────────────────────────────────────────
 // Every value is a design token. No hardcoded hex, px, or font strings.
 
-const s = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.bg.screen,

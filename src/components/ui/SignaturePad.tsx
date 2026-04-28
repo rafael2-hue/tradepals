@@ -15,9 +15,9 @@
  * module. Once prebuild lands, flip USE_NATIVE to true.
  */
 
-import React, { useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 
@@ -45,6 +45,8 @@ export type SignaturePadProps = {
 
 const SignaturePad = React.forwardRef<SignaturePadHandle, SignaturePadProps>(
   ({ onCapture, onClear, height = 240 }, ref) => {
+    const colors = useColors();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const innerRef = useRef<any>(null);
 
     React.useImperativeHandle(ref, () => ({
@@ -95,7 +97,7 @@ SignaturePad.displayName = 'SignaturePad';
 
 export default SignaturePad;
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   placeholder: {
     borderRadius: 12,
     borderWidth: 1,
