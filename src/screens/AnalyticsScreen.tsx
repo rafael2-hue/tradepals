@@ -78,7 +78,7 @@ function computeStats(jobs: Job[]): Stats {
     // Top services — bucket by job_summary first noun-ish word.
     const summary = (job.officialQuote ?? job.quote)?.job_summary;
     if (summary) {
-      const key = summary.split(/[—\-:.,]/)[0].trim().slice(0, 40) || 'Other';
+      const key = summary.split(/[—\-:.,]/)[0].trim() || 'Other';
       const existing = services.get(key) ?? { count: 0, revenuePence: 0 };
       existing.count += 1;
       if (paid && payoutPence > 0) existing.revenuePence += payoutPence;
@@ -244,7 +244,7 @@ function ServiceRow({
   return (
     <View style={styles.serviceRow}>
       <View style={styles.serviceTopRow}>
-        <Text style={styles.serviceName} numberOfLines={1}>
+        <Text style={styles.serviceName}>
           {svc.name}
         </Text>
         <Text style={styles.serviceCount}>
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
   serviceTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: spacing.sm,
   },
   serviceName: {
@@ -358,10 +358,13 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     flex: 1,
     marginRight: spacing.sm,
+    lineHeight: 22,
   },
   serviceCount: {
     ...typography.caption,
     color: colors.text.tertiary,
+    flexShrink: 0,
+    marginTop: 2,
   },
   serviceBarTrack: {
     height: 4,
