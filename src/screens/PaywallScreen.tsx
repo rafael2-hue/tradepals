@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,7 @@ import {
   NativeSyntheticEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -91,6 +91,8 @@ const tiers: { key: SubscriptionTier; highlight: boolean }[] = [
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
@@ -466,7 +468,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   header: {
     alignItems: 'center',
     paddingHorizontal: layout.screenPadding,

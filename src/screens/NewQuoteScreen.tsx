@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -40,6 +40,8 @@ const HELP_SLIDES: HelpSlide[] = [
 ];
 
 export default function NewQuoteScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   // SPT-92 — walkthrough no longer auto-pops on fresh signup. Manual
   // help button still triggers it via setShowHelp(true).
   const [showHelp, setShowHelp] = useState(false);
@@ -160,7 +162,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.bg.screen,

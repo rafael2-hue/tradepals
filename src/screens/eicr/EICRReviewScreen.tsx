@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackActions } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { useColors } from '../../hooks/useColors';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -288,6 +289,8 @@ const fieldStyles = StyleSheet.create({
 // ── Observation Code Badge ───────────────────────────────────────────
 
 function CodeBadge({ code }: { code: EICRObservationCode }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const color = codeColors[code] || codeColors['N/A'];
   return (
     <View style={[badgeStyles.badge, { backgroundColor: color.bg }]}>
@@ -451,6 +454,8 @@ const schedStyles = StyleSheet.create({
 // ── Numbered Item helper ─────────────────────────────────────────────
 
 function NumberedLabel({ number }: { number: number }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const formatted = number < 10 ? `0${number}` : `${number}`;
   return (
     <View style={numberedStyles.container}>
@@ -477,6 +482,8 @@ const numberedStyles = StyleSheet.create({
 // ── Main Screen ────────────────────────────────────────────────────────
 
 export default function EICRReviewScreen({ navigation, route }: { navigation: any; route: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const initialCert = route.params?.certificate as EICRCertificate;
   const scrollToSection = route.params?.scrollToSection as string | undefined;
@@ -1063,7 +1070,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.screen,

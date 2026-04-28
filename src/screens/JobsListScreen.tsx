@@ -15,6 +15,7 @@ import { MenuView } from '@react-native-menu/menu';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import { ScreenContainer, EmptyState, ListRow, Badge, ProfileAvatarButton, RevealCard } from '../components/ui';
+import { useColors } from '../hooks/useColors';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -88,6 +89,8 @@ const COMPLETED_STATUSES = ['released', 'refunded', 'paid'];
 const PAID_STATUSES = ['paid', 'captured', 'released'];
 
 export default function JobsListScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const hideOnScroll = useScrollToHideTabBar();
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -491,7 +494,7 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   headerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',

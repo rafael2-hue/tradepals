@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
@@ -17,6 +17,8 @@ import { ScreenContainer, ScreenHeader } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 
 export default function CustomerJobDetailScreen({ route, navigation }: { route: any; navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { job: initialJob } = route.params;
   const [job, setJob] = useState<any>(initialJob);
 
@@ -95,7 +97,7 @@ export default function CustomerJobDetailScreen({ route, navigation }: { route: 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   statusCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,

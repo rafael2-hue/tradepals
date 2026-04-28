@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 import { shadows } from '../../constants/shadows';
@@ -20,6 +20,8 @@ interface TabFilterProps {
  * have dark text sitting directly on the grey background.
  */
 export default function TabFilter({ tabs, activeTab, onTabChange }: TabFilterProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.container}>
       {tabs.map((tab) => {
@@ -41,7 +43,7 @@ export default function TabFilter({ tabs, activeTab, onTabChange }: TabFilterPro
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   container: {
     flexDirection: 'row',
     backgroundColor: '#E8E8ED',

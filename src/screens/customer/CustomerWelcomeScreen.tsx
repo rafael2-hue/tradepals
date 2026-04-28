@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
@@ -23,6 +23,8 @@ import { useGuest } from '../../contexts/GuestContext';
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 export default function CustomerWelcomeScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { electrician, loading, error, loadElectricianBySlug } = useGuest();
   const [slug, setSlug] = useState('');
 
@@ -118,7 +120,7 @@ export default function CustomerWelcomeScreen({ navigation }: { navigation: any 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.bg.screen,

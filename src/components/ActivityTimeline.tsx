@@ -2,10 +2,11 @@
 // Renders newest-first with a connector line between rows, an icon per
 // event type, title + optional body + timestamp. Used in JobDetailScreen.
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { JobEvent, JobEventType } from '../types/job-event';
+import { useColors } from '../hooks/useColors';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing } from '../constants/spacing';
@@ -60,6 +61,8 @@ type RowProps = {
 };
 
 function TimelineRow({ event, isLast }: RowProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const icon = ICONS[event.type] ?? DEFAULT_ICON;
   return (
     <View style={styles.row}>
@@ -85,6 +88,8 @@ type Props = {
 };
 
 export default function ActivityTimeline({ events }: Props) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   if (events.length === 0) {
     return (
       <Text style={styles.empty}>
@@ -104,7 +109,7 @@ export default function ActivityTimeline({ events }: Props) {
 
 const ICON_SIZE = 28;
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: spacing.md,

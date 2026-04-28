@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ViewStyle, StyleProp } from 'react-native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 import { formatGBP } from '../../lib/utils';
@@ -16,6 +16,8 @@ export type EstimateRangeBarProps = {
 };
 
 export default function EstimateRangeBar({ low, high, style }: EstimateRangeBarProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={[styles.wrap, style]}>
       <View style={styles.row}>
@@ -34,7 +36,7 @@ export default function EstimateRangeBar({ low, high, style }: EstimateRangeBarP
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   wrap: {
     width: '100%',
     alignItems: 'center',

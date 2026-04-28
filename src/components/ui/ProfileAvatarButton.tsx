@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { TouchableOpacity, StyleSheet, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { shadows } from '../../constants/shadows';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -12,6 +12,8 @@ import { useAuth } from '../../contexts/AuthContext';
  * outline icon. Tapping pushes the Settings stack.
  */
 export default function ProfileAvatarButton() {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation<any>();
   const { electrician } = useAuth();
 
@@ -32,7 +34,7 @@ export default function ProfileAvatarButton() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   button: {
     width: 40,
     height: 40,

@@ -1,9 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 
@@ -47,6 +47,8 @@ type RouteParams = {
 };
 
 export default function SignatureCaptureScreen({ route, navigation }: any) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { onCapture, initialSignature } = (route?.params ?? {}) as RouteParams;
   const ref = useRef<SignatureViewRef>(null);
   const [hasSigned, setHasSigned] = useState(!!initialSignature);
@@ -178,7 +180,7 @@ export default function SignatureCaptureScreen({ route, navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   intro: {
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.md,

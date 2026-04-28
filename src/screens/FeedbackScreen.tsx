@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -38,6 +38,8 @@ export default function FeedbackScreen({
   route: any;
   navigation: any;
 }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const params = route.params as { jobId?: string; electricianId?: string } | undefined;
   const jobId = params?.jobId;
   const electricianId = params?.electricianId;
@@ -217,7 +219,7 @@ export default function FeedbackScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   scrollContent: {
     paddingTop: 0,
     paddingBottom: spacing.xxxl,

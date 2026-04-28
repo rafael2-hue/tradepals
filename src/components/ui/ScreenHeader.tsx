@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 import { shadows } from '../../constants/shadows';
@@ -20,6 +20,8 @@ export default function ScreenHeader({
   rightAction,
   transparent = false,
 }: ScreenHeaderProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.headerOuter}>
       {!transparent && (
@@ -42,7 +44,7 @@ export default function ScreenHeader({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   headerOuter: {
     zIndex: 10,
     overflow: 'hidden',

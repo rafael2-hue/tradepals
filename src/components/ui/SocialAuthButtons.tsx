@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
@@ -28,6 +28,8 @@ export default function SocialAuthButtons({
   onEmail,
   emailLabel = 'Sign in with email',
 }: SocialAuthButtonsProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <>
       <View style={styles.socialButtons}>
@@ -86,7 +88,7 @@ export default function SocialAuthButtons({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   socialButtons: {
     gap: spacing.md,
     marginBottom: spacing.xl,

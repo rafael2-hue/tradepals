@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useColors } from '../../hooks/useColors';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -33,6 +34,8 @@ const statusConfig: Record<string, { label: string; color: string; bg: string; i
 };
 
 export default function CustomerInboxScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -180,7 +183,7 @@ export default function CustomerInboxScreen({ navigation }: { navigation: any })
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   centered: {
     flex: 1,
     justifyContent: 'center',

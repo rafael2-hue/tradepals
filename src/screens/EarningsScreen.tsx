@@ -7,7 +7,7 @@
  * pence-integer columns populated by stripe-webhook so nothing ever drifts.
  */
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { useColors } from '../hooks/useColors';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -40,6 +41,8 @@ type JobRow = {
 };
 
 export default function EarningsScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -174,6 +177,8 @@ function Tile({
   muted?: boolean;
   tone?: Tone;
 }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.tile}>
       {tone !== 'neutral' && <View style={[styles.toneBar, { backgroundColor: toneBarColor[tone] }]} />}
@@ -184,6 +189,8 @@ function Tile({
 }
 
 function JobEarningRow({ row }: { row: JobRow }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const gross = (row.invoice_total_pence ?? 0) / 100;
   const platform = (row.platform_fee_pence ?? 0) / 100;
   const referrer = (row.referrer_fee_pence ?? 0) / 100;
@@ -217,6 +224,8 @@ function JobEarningRow({ row }: { row: JobRow }) {
 }
 
 function BreakdownRow({ label, value }: { label: string; value: string }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.breakdownRow}>
       <Text style={styles.breakdownLabel}>{label}</Text>
@@ -225,7 +234,7 @@ function BreakdownRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   scroll: {
     paddingHorizontal: layout.screenPadding,

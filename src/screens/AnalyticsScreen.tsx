@@ -21,6 +21,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { useColors } from '../hooks/useColors';
 import { colors } from '../constants/colors';
 import { typography, fontFamilies } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -204,6 +205,8 @@ function pctDelta(current: number, previous: number): { pct: number; up: boolean
 }
 
 export default function AnalyticsScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -436,6 +439,8 @@ function Tile({
   tone?: Tone;
   delta?: { pct: number; up: boolean } | null;
 }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.tile}>
       {tone !== 'neutral' && <View style={[styles.toneBar, { backgroundColor: toneBarColor[tone] }]} />}
@@ -474,7 +479,7 @@ function Tile({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   scroll: {
     paddingHorizontal: layout.screenPadding,

@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
+import { useColors } from '../../hooks/useColors';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { radii } from '../../constants/radii';
@@ -21,6 +22,8 @@ const variantColors: Record<BadgeVariant, { bg: string; text: string }> = {
 };
 
 export default function Badge({ label, variant = 'neutral', style }: BadgeProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const colorConfig = variantColors[variant];
 
   return (
@@ -30,7 +33,7 @@ export default function Badge({ label, variant = 'neutral', style }: BadgeProps)
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   badge: {
     paddingHorizontal: 8,
     paddingVertical: 3,

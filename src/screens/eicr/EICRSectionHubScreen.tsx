@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
+import { useColors } from '../../hooks/useColors';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -100,6 +101,8 @@ function getSectionCount(key: string, cert: EICRCertificate): string | undefined
 // ── Circular Progress Ring ──────────────────────────────────────────
 
 function ProgressRing({ completed, total }: { completed: number; total: number }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
   // We use a borderWidth trick to simulate a ring
   const ringSize = 120;
@@ -207,6 +210,8 @@ const EICR_HELP_SLIDES: HelpSlide[] = [
 // ── Main Screen ────────────────────────────────────────────────────────
 
 export default function EICRSectionHubScreen({ navigation, route }: { navigation: any; route: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
   const existingCert = route.params?.certificate as EICRCertificate | undefined;
@@ -668,7 +673,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   scroll: {
     flex: 1,
   },

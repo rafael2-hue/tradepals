@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
@@ -23,6 +23,8 @@ const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
 };
 
 export default function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const slideX = useRef(new Animated.Value(0)).current;
   const tabLayouts = useRef<{ x: number; width: number }[]>([]);
@@ -89,7 +91,11 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
     <Animated.View
       style={[
         styles.outer,
-        { paddingBottom: Math.max(insets.bottom, 8) },
+        // SPT-69 v3 — pill should hover *just above* the home indicator
+        // line, not touch it. v2 (insets.bottom * 0.4) was too aggressive
+        // and the pill collided with the indicator. Files keeps ~70% of
+        // the safe-area inset as breathing room.
+        { paddingBottom: insets.bottom > 0 ? insets.bottom * 0.7 : 8 },
         { transform: [{ translateY }] },
       ]}
     >
@@ -140,7 +146,7 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
             >
               <Ionicons
                 name={iconName}
-                size={28}
+                size={26}
                 color={focused ? colors.payment : colors.text.primary}
               />
               <Text
@@ -159,32 +165,33 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   outer: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    paddingTop: 8,
+    // SPT-69 v2 — tighten the gap above the home indicator so the pill
+    // sits closer to the bottom of the screen, matching iOS Files / Mail.
+    paddingTop: 4,
     alignItems: 'center',
   },
-  // SPT-69 — match the shared IconButton language: white + hairline
-  // border + soft shadows.button. Drops the heavy shadows.lg halo.
+  // SPT-69 v3 — pill matches the iOS Files look (no border, soft shadow,
+  // pure white) but icons + labels scale up to Apple's typical bottom-bar
+  // sizing (~26pt icons, ~12pt labels). Pill height grows with content.
   pill: {
     flexDirection: 'row',
     backgroundColor: colors.white,
     borderRadius: radii.pill,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    gap: 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
+    paddingVertical: 5,
+    paddingHorizontal: 6,
+    gap: 3,
     ...shadows.button,
   },
   indicator: {
     position: 'absolute',
-    top: 4,
-    bottom: 4,
+    top: 5,
+    bottom: 5,
     left: 0,
     borderRadius: radii.pill,
     backgroundColor: colors.bg.input,
@@ -193,12 +200,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
-    paddingHorizontal: 22,
+    paddingHorizontal: 18,
     borderRadius: radii.pill,
     gap: 2,
   },
   label: {
     ...typography.tiny,
     fontWeight: '600',
+    fontSize: 12,
   },
 });

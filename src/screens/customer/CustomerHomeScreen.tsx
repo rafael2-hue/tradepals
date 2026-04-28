@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
@@ -35,6 +35,8 @@ type CustomerJob = {
 };
 
 export default function CustomerHomeScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user, signOut } = useAuth();
   const { loadElectricianBySlug } = useGuest();
   const [jobs, setJobs] = useState<CustomerJob[]>([]);
@@ -202,7 +204,7 @@ export default function CustomerHomeScreen({ navigation }: { navigation: any }) 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',

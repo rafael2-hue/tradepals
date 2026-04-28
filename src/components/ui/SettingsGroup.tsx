@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
@@ -13,6 +13,8 @@ interface SettingsGroupProps {
 }
 
 export default function SettingsGroup({ children, title, style }: SettingsGroupProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.wrapper}>
       {title && <Text style={styles.title}>{title}</Text>}
@@ -21,7 +23,7 @@ export default function SettingsGroup({ children, title, style }: SettingsGroupP
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   wrapper: {
     marginBottom: spacing.xl,
   },

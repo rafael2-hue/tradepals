@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer, ScreenHeader, Button, Divider, SettingsGroup, SettingsRow, SectionHeader, Card, AddressAutocomplete } from '../components/ui';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -52,6 +52,8 @@ type TrainingState = {
 };
 
 export default function TrainAIScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user, refreshTraining } = useAuth();
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
   const [loading, setLoading] = useState(true);
@@ -429,7 +431,7 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',

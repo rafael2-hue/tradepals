@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -32,6 +32,8 @@ import { DEFAULT_REFERRER_COMMISSION_RATE } from '../types/referral';
  * truth for self-referral, double-referral and paid-job guards.
  */
 export default function ReferJobScreen({ route, navigation }: { route: any; navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const jobId: string = route.params?.jobId;
   const jobSummary: string = route.params?.jobSummary ?? 'this lead';
   const customerName: string = route.params?.customerName ?? 'the customer';
@@ -152,7 +154,7 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   content: {
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.lg,

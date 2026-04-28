@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   TextInput as RNTextInput,
@@ -7,7 +7,7 @@ import {
   ViewStyle,
   TextInputProps as RNTextInputProps,
 } from 'react-native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { radii } from '../../constants/radii';
 import { spacing, layout } from '../../constants/spacing';
@@ -29,6 +29,8 @@ export default function AppTextInput({
   dark,
   ...props
 }: AppTextInputProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [focused, setFocused] = useState(false);
 
   return (
@@ -60,7 +62,7 @@ export default function AppTextInput({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   label: {
     ...typography.labelSm,
     color: colors.text.secondary,

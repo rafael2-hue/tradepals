@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ViewStyle } from 'react-native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 
@@ -27,6 +27,8 @@ export default function ListRow({
   separator = true,
   style,
 }: ListRowProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const content = (
     <View style={[styles.container, style]}>
       {statusColor && <View style={[styles.statusBar, { backgroundColor: statusColor }]} />}
@@ -60,7 +62,7 @@ export default function ListRow({
   return content;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   container: {
     backgroundColor: colors.bg.card,
     minHeight: 72,

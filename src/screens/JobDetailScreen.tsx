@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
+import { useColors } from '../hooks/useColors';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -125,6 +126,8 @@ function LocationMapCard({
   storedLat?: number;
   storedLng?: number;
 }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const hasStored = storedLat != null && storedLng != null;
   const [coord, setCoord] = useState<GeoCoord | null>(
     hasStored ? { lat: storedLat!, lng: storedLng! } : null,
@@ -254,6 +257,8 @@ export default function JobDetailScreen({
   route: any;
   navigation: any;
 }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user, aiTraining, electrician } = useAuth();
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
   const passedJob: Job | undefined = route.params?.job;
@@ -1469,7 +1474,7 @@ export default function JobDetailScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   notFoundContainer: {
     flex: 1,
     justifyContent: 'center',

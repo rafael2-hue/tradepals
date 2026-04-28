@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   TouchableOpacity,
   Text,
@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { radii } from '../../constants/radii';
 import { layout } from '../../constants/spacing';
@@ -38,7 +38,11 @@ const sizeStyles: Record<ButtonSize, { height: number; paddingHorizontal: number
   lg: { height: layout.buttonHeight, paddingHorizontal: 24, text: typography.button },
 };
 
-function getVariantStyles(variant: ButtonVariant, disabled: boolean) {
+function getVariantStyles(
+  variant: ButtonVariant,
+  disabled: boolean,
+  colors: ReturnType<typeof useColors>,
+) {
   const opacity = disabled ? 0.3 : 1;
 
   switch (variant) {
@@ -100,8 +104,10 @@ export default function Button({
   textStyle,
   fullWidth = true,
 }: ButtonProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const sizeConfig = sizeStyles[size];
-  const variantConfig = getVariantStyles(variant, disabled || loading);
+  const variantConfig = getVariantStyles(variant, disabled || loading, colors);
 
   return (
     <TouchableOpacity
@@ -135,7 +141,7 @@ export default function Button({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   base: {
     borderRadius: radii.lg,
     alignItems: 'center',

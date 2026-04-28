@@ -11,7 +11,7 @@
  * and the lifetime tile is total paid out across all transfers.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -24,7 +24,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography, fontFamilies } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -42,6 +42,8 @@ import {
 } from '../lib/payouts';
 
 export default function PayoutsScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user, electrician } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -225,6 +227,8 @@ export default function PayoutsScreen({ navigation }: { navigation: any }) {
 }
 
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.tile}>
       <Text style={styles.tileLabel} numberOfLines={1}>{label}</Text>
@@ -239,6 +243,8 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 function PayoutRow({ row }: { row: PayoutHistoryRow }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const dateLabel = row.paidAt
     ? new Date(row.paidAt).toLocaleDateString('en-GB', {
         day: 'numeric',
@@ -258,7 +264,7 @@ function PayoutRow({ row }: { row: PayoutHistoryRow }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   scroll: {
     paddingHorizontal: layout.screenPadding,

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback, useState } from 'react';
+import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Audio } from 'expo-av';
+import { useColors } from '../hooks/useColors';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -51,6 +52,8 @@ function HighlightOverlay({
   onConfirm: () => void;
   onDismiss: () => void;
 }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const pos = regionPositions[highlight.region] || regionPositions['centre'];
   const borderColor =
     highlight.concern_level === 'serious'
@@ -193,6 +196,8 @@ function SettingsModal({
 // ── Main Screen ────────────────────────────────────────────────────────
 
 export default function LiveSessionScreen({ navigation, route }: { navigation: any; route?: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const cameraRef = useRef<any>(null);
   const { electricianId, geminiTraining, learningData, isGuestMode } = useElectricianContext();
   const hasNavigatedRef = useRef(false);
@@ -472,7 +477,7 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.session.bg,

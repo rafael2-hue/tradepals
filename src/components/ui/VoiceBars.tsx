@@ -1,7 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useMemo } from 'react';
 import { View, Animated, StyleSheet } from 'react-native';
+import { useColors } from '../../hooks/useColors';
 import { colors } from '../../constants/colors';
-
 const NUM_BARS = 24;
 
 interface VoiceBarsProps {
@@ -9,6 +9,8 @@ interface VoiceBarsProps {
 }
 
 export default function VoiceBars({ color = colors.session.accent }: VoiceBarsProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const anims = useRef(
     Array.from({ length: NUM_BARS }, () => new Animated.Value(0.2))
   ).current;
@@ -56,7 +58,7 @@ export default function VoiceBars({ color = colors.session.accent }: VoiceBarsPr
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   barsContainer: {
     flexDirection: 'row',
     alignItems: 'center',

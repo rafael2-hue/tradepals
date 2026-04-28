@@ -1,7 +1,6 @@
-import React, { useRef, useEffect, useCallback } from 'react';
+import React, { useRef, useEffect, useCallback, useMemo } from 'react';
 import { View, Animated, StyleSheet } from 'react-native';
-import { colors } from '../../constants/colors';
-
+import { useColors } from '../../hooks/useColors';
 const BAR_COUNT = 40;
 const BAR_WIDTH = 3.5;
 const BAR_GAP = 2;
@@ -26,6 +25,8 @@ type Props = {
 };
 
 export default function LiveWaveform({ amplitude, isActive, color }: Props) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const barColor = color ?? colors.accent;
   const animatedHeights = useRef(
     Array.from({ length: BAR_COUNT }, () => new Animated.Value(MIN_HEIGHT)),
@@ -74,7 +75,7 @@ export default function LiveWaveform({ amplitude, isActive, color }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',

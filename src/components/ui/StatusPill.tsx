@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import ShimmerText from './ShimmerText';
 
@@ -23,6 +23,8 @@ export default function StatusPill({
   aiThinking,
   muted,
 }: StatusPillProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   let dotColor = colors.accent;
   let label = 'Offline';
   let bgColor = 'rgba(0,0,0,0.6)';
@@ -69,7 +71,7 @@ export default function StatusPill({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   statusBar: {
     position: 'absolute',
     top: 60,

@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { useAuth } from '../contexts/AuthContext';
 import { getSubscriptionStatus, SubscriptionStatus } from '../lib/subscription';
 import PaywallScreen from './PaywallScreen';
 
 export default function SubscriptionScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const [status, setStatus] = useState<SubscriptionStatus | null>(null);
 
@@ -31,7 +33,7 @@ export default function SubscriptionScreen({ navigation }: { navigation: any }) 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   loading: {
     flex: 1,
     alignItems: 'center',

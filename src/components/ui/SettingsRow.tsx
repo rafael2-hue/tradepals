@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 
@@ -30,6 +30,8 @@ export default function SettingsRow({
   separator = true,
   rightContent,
 }: SettingsRowProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const content = (
     <View style={[styles.row, separator && styles.separator]}>
       {icon && <View style={styles.icon}>{icon}</View>}
@@ -68,7 +70,7 @@ export default function SettingsRow({
   return content;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',

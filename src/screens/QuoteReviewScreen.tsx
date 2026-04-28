@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useColors } from '../hooks/useColors';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -35,6 +36,8 @@ export default function QuoteReviewScreen({
   route: any;
   navigation: any;
 }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const quote: Quote | undefined = route.params?.quote;
   const transcript: ConversationMessage[] = route.params?.transcript || [];
   const equipment: EquipmentHighlight[] = route.params?.equipment || [];
@@ -277,7 +280,7 @@ export default function QuoteReviewScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   scrollFlex: {
     flex: 1,
   },

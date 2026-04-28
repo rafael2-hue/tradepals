@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { TouchableOpacity, StyleSheet, ViewStyle, StyleProp } from 'react-native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { shadows } from '../../constants/shadows';
 
 // SPT-52 — canonical round icon-button used across headers and surface
@@ -29,6 +29,8 @@ export default function IconButton({
   activeOpacity = 0.7,
   accessibilityLabel,
 }: IconButtonProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const base = variant === 'onDark' ? styles.onDark : styles.light;
   const dims = { width: size, height: size, borderRadius: size / 2 };
   return (
@@ -45,7 +47,7 @@ export default function IconButton({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   baseLayout: {
     alignItems: 'center',
     justifyContent: 'center',

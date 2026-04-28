@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
@@ -27,6 +27,8 @@ const PRIVACY_URL = 'https://TradePals.co/privacy';
 const TERMS_URL = 'https://TradePals.co/terms';
 
 export default function CustomerEmailLoginScreen({ route, navigation }: { route: any; navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const role = route.params?.role || 'customer';
   const { signIn, signInWithApple, signInWithOAuth } = useAuth();
   const [email, setEmail] = useState('');
@@ -174,7 +176,7 @@ export default function CustomerEmailLoginScreen({ route, navigation }: { route:
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.bg.screen,

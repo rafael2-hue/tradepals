@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -44,6 +44,8 @@ const FAQ_ITEMS = [
 ];
 
 function FAQItem({ question, answer }: { question: string; answer: string }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -77,6 +79,8 @@ function buildContactBody(electrician: any): string {
 }
 
 export default function SupportScreen() {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { electrician } = useAuth();
   const hideOnScroll = useScrollToHideTabBar();
   const navigation = useNavigation<any>();
@@ -184,7 +188,7 @@ export default function SupportScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   scroll: {
     flex: 1,
   },

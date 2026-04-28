@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { ScreenContainer, ScreenHeader, Button, SettingsGroup, SettingsRow, AddressAutocomplete } from '../components/ui';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -22,6 +22,8 @@ import { useKeyboard } from '../hooks/useKeyboardVisible';
 import { useElectricianContext } from '../hooks/useElectricianContext';
 
 export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
   const { isGuestMode } = useElectricianContext();
   const [name, setName] = useState('');
@@ -281,7 +283,7 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   scrollView: {
     flex: 1,
   },

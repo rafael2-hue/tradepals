@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { TAB_BAR_DEFAULT_STYLE } from '../../constants/navigation';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -56,6 +56,8 @@ const SLIDES = [
 type ScreenState = 'onboarding' | 'idle' | 'recording' | 'processing';
 
 export default function EICRVoiceCaptureScreen({ navigation, route }: { navigation: any; route: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const certificate = route.params?.certificate as EICRCertificate;
   const forceOnboarding = route.params?.forceOnboarding as boolean | undefined;
   const insets = useSafeAreaInsets();
@@ -297,7 +299,7 @@ export default function EICRVoiceCaptureScreen({ navigation, route }: { navigati
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.screen,

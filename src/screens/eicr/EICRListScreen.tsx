@@ -12,6 +12,7 @@ import {
 import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useColors } from '../../hooks/useColors';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -42,6 +43,8 @@ const TAB_MEIWC = 'MEIWC';
 const TABS = [TAB_ALL, TAB_EICR, TAB_EIC, TAB_MEIWC];
 
 export default function EICRListScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const hideOnScroll = useScrollToHideTabBar();
   const [certificates, setCertificates] = useState<EICRCertificate[]>([]);
@@ -287,7 +290,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   fixedHeader: {
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.md,

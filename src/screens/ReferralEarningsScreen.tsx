@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useColors } from '../hooks/useColors';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -42,6 +43,8 @@ type Row =
   | { kind: 'invite'; invite: PendingInvite; customerName: string };
 
 export default function ReferralEarningsScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -233,6 +236,8 @@ function rowKey(row: Row): string {
 }
 
 function RowCard({ row, onPress }: { row: Row; onPress: () => void }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   if (row.kind === 'invite') {
     return (
       <TouchableOpacity style={styles.rowCard} onPress={onPress} activeOpacity={0.7}>
@@ -277,7 +282,7 @@ function RowCard({ row, onPress }: { row: Row; onPress: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   // SPT-70 — tab-root header (matches JobsListScreen / EICRListScreen).
   fixedHeader: {
     paddingHorizontal: layout.screenPadding,

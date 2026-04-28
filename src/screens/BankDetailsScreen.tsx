@@ -10,7 +10,7 @@
  * `stripe_charges_enabled` / `stripe_payouts_enabled` immediately.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -22,7 +22,7 @@ import {
   Animated,
   Easing,
 } from 'react-native';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -34,6 +34,8 @@ import { submitConnectOnboarding } from '../lib/connect';
 type Props = { navigation: any };
 
 export default function BankDetailsScreen({ navigation }: Props) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { electrician, user, refreshProfile } = useAuth();
   const { visible: keyboardUp, height: keyboardHeight, meta: keyboardMeta } = useKeyboard();
 
@@ -231,6 +233,8 @@ export default function BankDetailsScreen({ navigation }: Props) {
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -240,6 +244,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Row({ children }: { children: React.ReactNode }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return <View style={styles.row}>{children}</View>;
 }
 
@@ -254,6 +260,8 @@ type FieldProps = {
   hint?: string;
 };
 function Field({ label, value, onChangeText, keyboardType, autoCapitalize, maxLength, flex, hint }: FieldProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={[styles.field, flex != null && { flex }]}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -271,7 +279,7 @@ function Field({ label, value, onChangeText, keyboardType, autoCapitalize, maxLe
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   content: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,

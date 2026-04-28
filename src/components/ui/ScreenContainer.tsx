@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, ScrollView, StyleSheet, ViewStyle, KeyboardAvoidingView, Platform, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { layout } from '../../constants/spacing';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -29,6 +29,8 @@ export default function ScreenContainer({
   heroColor,
   scrollViewStyle,
 }: ScreenContainerProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const content = scroll ? (
     <ScrollView
       style={[styles.flex, scrollViewStyle]}
@@ -72,7 +74,7 @@ export default function ScreenContainer({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.screen,

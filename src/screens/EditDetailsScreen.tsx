@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -25,6 +25,8 @@ import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
 import { useKeyboard } from '../hooks/useKeyboardVisible';
 
 export default function EditDetailsScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { electrician, user, refreshProfile } = useAuth();
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
 
@@ -241,7 +243,7 @@ export default function EditDetailsScreen({ navigation }: { navigation: any }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   scroll: {
     flex: 1,
   },

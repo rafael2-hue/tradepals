@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Animated, StyleSheet, ViewStyle } from 'react-native';
+import { useColors } from '../../hooks/useColors';
 import { colors } from '../../constants/colors';
 import { spacing } from '../../constants/spacing';
 
@@ -22,6 +23,8 @@ export default function CarouselDots({
   color = colors.accent,
   style,
 }: Props) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={[styles.dots, style]}>
       {Array.from({ length: count }).map((_, i) => {
@@ -60,7 +63,7 @@ export default function CarouselDots({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   dots: {
     flexDirection: 'row',
     justifyContent: 'center',

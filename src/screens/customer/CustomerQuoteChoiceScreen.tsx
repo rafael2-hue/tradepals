@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,7 @@ import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
@@ -45,6 +45,8 @@ const HELP_SLIDES: HelpSlide[] = [
 ];
 
 export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { electrician, loadElectricianBySlug } = useGuest();
   const [showHelp, setShowHelp] = useState(false);
 
@@ -211,7 +213,7 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.bg.screen,

@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Text, StyleSheet, ViewStyle } from 'react-native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 
@@ -10,12 +10,14 @@ interface SectionHeaderProps {
 }
 
 export default function SectionHeader({ title, style }: SectionHeaderProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <Text style={[styles.header, style]}>{title}</Text>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   header: {
     ...typography.overline,
     color: colors.text.secondary,

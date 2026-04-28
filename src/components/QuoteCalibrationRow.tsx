@@ -2,7 +2,7 @@
 // correction as training signal into ai_learning.pricing_history so
 // future AI quotes bias toward their actual price.
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,7 @@ import {
 import { usePostHog } from 'posthog-react-native';
 import { Job } from '../types/job';
 import { recordPricingCalibration } from '../lib/learning';
-import { colors } from '../constants/colors';
+import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -37,6 +37,8 @@ type Props = {
 };
 
 export default function QuoteCalibrationRow({ job, electricianId, onCalibrated }: Props) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const posthog = usePostHog();
   const [saving, setSaving] = useState<number | 'custom' | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -150,7 +152,7 @@ export default function QuoteCalibrationRow({ job, electricianId, onCalibrated }
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   wrap: {
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback, useState } from 'react';
+import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
@@ -35,6 +35,8 @@ function SectionProgress({
   completedSections: Set<string>;
   currentSection: string;
 }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.progressContainer}>
       {/* Segment bar */}
@@ -80,6 +82,8 @@ function SectionFieldsList({
   section: string;
   certificate: Record<string, any>;
 }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   // Dynamic sections: show a count summary
   if (DYNAMIC_SECTIONS.has(section)) {
     let count = 0;
@@ -150,6 +154,8 @@ function SectionFieldsList({
 // ── Main Screen ────────────────────────────────────────────────────────
 
 export default function EICRSessionScreen({ route, navigation }: { route: any; navigation: any }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const certificateType = route?.params?.certificateType ?? 'eicr';
   const { electrician } = useAuth();
   const [permissionsReady, setPermissionsReady] = useState(false);
@@ -400,7 +406,7 @@ export default function EICRSessionScreen({ route, navigation }: { route: any; n
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.session.bg,
