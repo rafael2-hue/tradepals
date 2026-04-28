@@ -39,7 +39,6 @@ export default function QuoteReviewScreen({
   const transcript: ConversationMessage[] = route.params?.transcript || [];
   const equipment: EquipmentHighlight[] = route.params?.equipment || [];
   const source: 'live' | 'manual' | 'voice' = route.params?.source || 'live';
-  const testMode: boolean = route.params?.testMode === true;
   const customerPhone: string | undefined = route.params?.customerPhone;
   const customerEmail: string | undefined = route.params?.customerEmail;
   // SPT-120 — verified coords from the AddressAutocomplete picker (only
@@ -68,7 +67,7 @@ export default function QuoteReviewScreen({
   // out without booking. The save now happens in handleBookJob, so only
   // committed bookings ever hit the database.
   useEffect(() => {
-    if (!quote || testMode) return;
+    if (!quote) return;
     if (savedRef.current) return;
     savedRef.current = true;
     const job: Job = {
@@ -245,28 +244,14 @@ export default function QuoteReviewScreen({
           <Text style={styles.notesCompact}>{quote.notes}</Text>
         ) : null}
 
-        {/* Test Mode Banner */}
-        {testMode && (
-          <View style={styles.testModeSection}>
-            <View style={styles.testModeHeader}>
-              <Ionicons name="flask-outline" size={20} color={colors.status.warning} />
-              <Text style={styles.testModeTitle}>Test Quote</Text>
-            </View>
-            <Text style={styles.testModeDesc}>
-              This is a preview of what your customers will see. No job was created and no payment will be taken.
-            </Text>
-            <Button title="Back to Settings" onPress={() => navigation.popToTop()} />
-          </View>
-        )}
-
         {/* Space for the Book This Job bar */}
-        <View style={{ height: !testMode ? 110 : 20 }} />
+        <View style={{ height: 110 }} />
       </ScrollView>
 
       {/* Book This Job bar — money-moving action, uses payment (blue) variant.
           SPT-56: absolute-positioned; when keyboard is up, shift bottom by
           keyboardHeight so it sits flush on top of the keyboard. */}
-      {!testMode && (
+      {(
         <View
           style={[
             styles.bookExtension,
@@ -415,32 +400,6 @@ const styles = StyleSheet.create({
   },
   bookExtensionKeyboard: {
     paddingBottom: spacing.sm,
-  },
-
-  // ─── Test Mode ────────────────────────────────────────────
-  testModeSection: {
-    backgroundColor: colors.statusBg.warning,
-    borderRadius: radii.md,
-    padding: spacing.xl,
-    alignItems: 'center',
-    marginBottom: spacing.xl,
-  },
-  testModeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  testModeTitle: {
-    ...typography.h3,
-    color: colors.status.warning,
-  },
-  testModeDesc: {
-    ...typography.bodySm,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    marginBottom: spacing.xl,
-    lineHeight: 22,
   },
 
   // ─── Success State ────────────────────────────────────────

@@ -11,8 +11,6 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
-import { Camera } from 'expo-camera';
-import { Audio } from 'expo-av';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -144,43 +142,12 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         <SettingsRow
           label="Train Your AI"
           icon={<Ionicons name="sparkles" size={18} color={colors.payment} />}
-          onPress={() => { if (requireFeature('ai_training')) navigation.navigate('TrainAI'); }}
-        />
-        <SettingsRow
-          label="Test Your AI"
-          icon={<Ionicons name="sparkles" size={18} color={colors.payment} />}
           separator={false}
-          onPress={async () => {
-            const camResult = await Camera.requestCameraPermissionsAsync();
-            if (!camResult.granted) {
-              Alert.alert(
-                'Camera Required',
-                'Camera access is needed for the AI session.',
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Open Settings', onPress: () => Linking.openSettings() },
-                ],
-              );
-              return;
-            }
-            const micResult = await Audio.requestPermissionsAsync();
-            if (!micResult.granted) {
-              Alert.alert(
-                'Microphone Required',
-                'Microphone access is needed for the AI session.',
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Open Settings', onPress: () => Linking.openSettings() },
-                ],
-              );
-              return;
-            }
-            navigation.navigate('TestLiveSession', { testMode: true });
-          }}
+          onPress={() => { if (requireFeature('ai_training')) navigation.navigate('TrainAI'); }}
         />
       </SettingsGroup>
       <Text style={styles.footnote}>
-        Set pricing, services, and custom instructions. Test how your AI performs before sharing with customers.
+        Set pricing, services, and custom instructions for your AI.
       </Text>
 
       {/* Your Link Section */}

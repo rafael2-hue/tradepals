@@ -163,7 +163,7 @@ Customer taps electrician's link
 - **Bottom tab bar** — Quote | Certs | Jobs | Support (floating pill with blue active state)
 - **Profile avatar** — Top-left on every tab root, pushes Settings as a modal stack
 - **Fixed headers** — All tab roots pin their header (avatar + title + search/filter) above scrollable content
-- **Settings stack** — Pushed from avatar: Train AI, Test AI, Edit Details, Verification, Subscription
+- **Settings stack** — Pushed from avatar: Train AI, Edit Details, Verification, Subscription
 
 ### Design System
 - **Palette** — White / Onyx (#0D0D0D) / Blue (#007AFF). **Blue is reserved for money-moving actions only** (Book This Job, Pay, Sign In, Send Invoice). AI / voice / recording do NOT use blue.

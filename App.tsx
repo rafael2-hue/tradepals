@@ -227,11 +227,6 @@ function SettingsStackNavigator() {
     <SettingsStack.Navigator screenOptions={{ headerShown: false }}>
       <SettingsStack.Screen name="SettingsHome" component={SettingsScreen} />
       <SettingsStack.Screen name="TrainAI" component={TrainAIScreen} />
-      <SettingsStack.Screen
-        name="TestLiveSession"
-        component={LiveSessionScreen}
-        options={{ gestureEnabled: false }}
-      />
       <SettingsStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
       <SettingsStack.Screen name="Subscription" component={SubscriptionScreen} />
       <SettingsStack.Screen name="EditDetails" component={EditDetailsScreen} />

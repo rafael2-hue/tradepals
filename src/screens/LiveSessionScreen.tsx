@@ -194,7 +194,6 @@ function SettingsModal({
 
 export default function LiveSessionScreen({ navigation, route }: { navigation: any; route?: any }) {
   const cameraRef = useRef<any>(null);
-  const testMode = route?.params?.testMode === true;
   const { electricianId, geminiTraining, learningData, isGuestMode } = useElectricianContext();
   const hasNavigatedRef = useRef(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -305,7 +304,6 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
         transcript: getTranscript(),
         equipment: getConfirmedEquipment(),
         source: 'live',
-        testMode,
       });
     }
   }, [quote, aiSpeaking, audioPlaying]);
@@ -406,14 +404,6 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
           </TouchableOpacity>
         </View>
       </View>
-
-      {/* Test mode banner */}
-      {testMode && (
-        <View style={styles.testBanner}>
-          <Ionicons name="flask-outline" size={14} color={colors.session.bg} />
-          <Text style={styles.testBannerText}>TEST MODE</Text>
-        </View>
-      )}
 
       {/* Voice visualizer */}
       {(aiSpeaking || audioPlaying) && (
@@ -656,27 +646,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.1)',
     justifyContent: 'center',
     alignItems: 'center',
-  },
-
-  // ── Test banner ──
-  testBanner: {
-    position: 'absolute',
-    top: 110,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.session.accent,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radii.pill,
-    zIndex: 12,
-  },
-  testBannerText: {
-    ...typography.overline,
-    fontSize: 11,
-    color: colors.session.bg,
-    letterSpacing: 1,
   },
 
   // ── Voice container ──
