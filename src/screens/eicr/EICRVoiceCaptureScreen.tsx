@@ -267,16 +267,17 @@ export default function EICRVoiceCaptureScreen({ navigation, route }: { navigati
 
             {error && <Text style={styles.errorText}>{error}</Text>}
 
-            {/* Done button with glow */}
+            {/* Stop button — SPT-146: red stop button while recording so
+                it reads "tap to stop" rather than "submit". */}
             <View style={styles.doneWrapper}>
               <TouchableOpacity
                 style={styles.doneButton}
                 onPress={handleDone}
                 activeOpacity={0.7}
               >
-                <Ionicons name="checkmark" size={32} color={colors.white} />
+                <Ionicons name="stop" size={28} color={colors.white} />
               </TouchableOpacity>
-              <Text style={styles.doneHint}>Tap when finished</Text>
+              <Text style={styles.doneHint}>Tap to stop</Text>
               <TouchableOpacity onPress={handleCancel} style={styles.cancelTouch}>
                 <Text style={styles.cancelText}>Cancel</Text>
               </TouchableOpacity>
@@ -476,7 +477,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: colors.status.success,
+    backgroundColor: colors.status.error,
     justifyContent: 'center',
     alignItems: 'center',
     ...shadows.button,
