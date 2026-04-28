@@ -116,7 +116,7 @@ function computeStats(jobs: Job[]): Stats {
     if (q) {
       const cat = q.service_category?.trim();
       const fallback = q.job_summary
-        ? q.job_summary.split(/[—\-:.,]/)[0].trim().slice(0, 30)
+        ? q.job_summary.split(/[—\-:.,]/)[0].trim()
         : '';
       const key = cat || fallback || 'Other';
       const existing = services.get(key) ?? { count: 0, revenuePence: 0 };
@@ -235,19 +235,6 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
 
             <View style={styles.tileRow}>
               <Tile
-                label="Conversion"
-                value={`${Math.round(stats.conversionRate * 100)}%`}
-                hint="Quotes → paid"
-              />
-              <Tile
-                label="Total leads"
-                value={String(jobs.length)}
-                hint="Lifetime"
-              />
-            </View>
-
-            <View style={styles.tileRow}>
-              <Tile
                 label="Pending payouts"
                 value={formatGBP(stats.pendingPayoutsPence / 100)}
                 hint={
@@ -259,21 +246,21 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
               <Tile
                 label="Active leads"
                 value={String(stats.activeLeads)}
-                hint="In pipeline"
+                hint={`of ${jobs.length} lifetime`}
               />
             </View>
 
             <View style={styles.tileRow}>
               <Tile
-                label="Avg time to pay"
-                value={
-                  stats.avgDaysToPay != null
-                    ? `${stats.avgDaysToPay.toFixed(1)}d`
-                    : '—'
-                }
+                label="Conversion"
+                value={`${Math.round(stats.conversionRate * 100)}%`}
+                hint="Quotes → paid"
+              />
+              <Tile
+                label="Time to pay"
+                value={formatDaysToPay(stats.avgDaysToPay)}
                 hint="Invoice → paid"
               />
-              <View style={{ flex: 1 }} />
             </View>
 
             <View style={styles.tileRow}>
@@ -294,10 +281,18 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
   );
 }
 
+function formatDaysToPay(days: number | null): string {
+  if (days == null) return '—';
+  if (days < 0.5) return 'Same day';
+  if (days < 1) return '<1d';
+  if (days < 10) return `${days.toFixed(1)}d`;
+  return `${Math.round(days)}d`;
+}
+
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <View style={styles.tile}>
-      <Text style={styles.tileLabel} numberOfLines={1}>{label}</Text>
+      <Text style={styles.tileLabel} numberOfLines={2}>{label}</Text>
       <Text style={styles.tileValue} numberOfLines={1} ellipsizeMode="tail">
         {value}
       </Text>
