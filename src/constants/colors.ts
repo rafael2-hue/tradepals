@@ -156,16 +156,21 @@ export const colorsDark: typeof colors = {
     link: '#0A84FF',
   },
 
+  // SPT-150 — dark surfaces follow iOS-native "elevated" hierarchy:
+  // body and header share the SAME subtle-grey base so there's no
+  // visible seam between the header strip and the body. Cards / lists
+  // are one step lighter so they read as "raised" surfaces over the
+  // body. Inputs and segmented controls a touch lighter still.
   bg: {
-    screen: '#000000',
-    card: '#1C1C1E',
+    screen: '#1C1C1E',
+    card: '#2C2C2E',
     input: '#2C2C2E',
-    elevated: '#2C2C2E',
+    elevated: '#1C1C1E',
   },
 
   border: {
     default: '#3A3A3C',
-    light: '#2C2C2E',
+    light: '#3A3A3C',
     focus: '#FFFFFF',
   },
 
