@@ -6,9 +6,11 @@ import {
   Linking,
   TouchableOpacity,
   ScrollView,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import * as MailComposer from 'expo-mail-composer';
 
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
@@ -86,13 +88,45 @@ export default function SupportScreen() {
   const navigation = useNavigation<any>();
   const canGoBack = navigation.canGoBack();
 
-  const openFeedbackEmail = (subject: string, bodyIntro: string) => {
+  const openFeedbackEmail = async (subject: string, bodyIntro: string) => {
     const body = `${bodyIntro}${buildContactBody(electrician)}`;
-    const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    Linking.openURL(url).catch(() => {
-      // Fallback: just open mailto with the address (no body) if the composer errors
-      Linking.openURL(`mailto:${SUPPORT_EMAIL}`);
-    });
+
+    // Try the native mail composer first — works on real devices with Mail
+    // (or Gmail) configured. Returns false on simulators with no mail account.
+    try {
+      const isAvailable = await MailComposer.isAvailableAsync();
+      if (isAvailable) {
+        await MailComposer.composeAsync({
+          recipients: [SUPPORT_EMAIL],
+          subject,
+          body,
+        });
+        return;
+      }
+    } catch {
+      // fall through to alternates
+    }
+
+    // Fall back to mailto: — works when a default mail client is set up.
+    const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    try {
+      const canMailto = await Linking.canOpenURL(mailto);
+      if (canMailto) {
+        await Linking.openURL(mailto);
+        return;
+      }
+    } catch {}
+
+    // Last resort: open Gmail's web compose so the user can still send.
+    const gmailWeb = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(SUPPORT_EMAIL)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    try {
+      await Linking.openURL(gmailWeb);
+    } catch {
+      Alert.alert(
+        'No email app available',
+        `Please email us directly at ${SUPPORT_EMAIL}.`,
+      );
+    }
   };
 
   return (
