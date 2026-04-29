@@ -57,8 +57,13 @@ async function fetchKeys(): Promise<{ geminiApiKey: string; deepgramApiKey: stri
       cachedGeminiKey = data.geminiApiKey || null;
       cachedDeepgramKey = data.deepgramApiKey || null;
     } catch (e: any) {
-      console.warn('[api-keys] Edge Function unavailable, falling back to env vars:', e.message);
-      cachedGeminiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '';
+      // No client-side Gemini fallback any more — the only legitimate
+      // source of the key is the Supabase edge-function env. If
+      // get-session-keys is unreachable, surface the failure cleanly
+      // instead of silently using a stale (and possibly delinquent)
+      // bundled key.
+      console.warn('[api-keys] get-session-keys unavailable:', e.message);
+      cachedGeminiKey = '';
       cachedDeepgramKey = process.env.EXPO_PUBLIC_DEEPGRAM_API_KEY ?? '';
     }
   })();
