@@ -119,29 +119,39 @@ export default function QuoteCalibrationRow({ job, electricianId, onCalibrated }
         ))}
       </View>
       {customMode ? (
-        <View style={styles.customRow}>
-          <Text style={styles.customPrefix}>£</Text>
-          <TextInput
-            style={styles.customInput}
-            value={customValue}
-            onChangeText={setCustomValue}
-            placeholder="Your price"
-            placeholderTextColor={colors.text.tertiary}
-            keyboardType="numeric"
-            autoFocus
-          />
-          <TouchableOpacity
-            style={styles.customSubmit}
-            onPress={submitCustom}
-            disabled={saving !== null}
-            activeOpacity={0.7}
-          >
-            {saving === 'custom' ? (
-              <ActivityIndicator size="small" color={colors.white} />
-            ) : (
-              <Text style={styles.customSubmitText}>Save</Text>
-            )}
-          </TouchableOpacity>
+        <View style={styles.customWrap}>
+          <Text style={styles.customLabel}>
+            Total you'd actually quote (£)
+          </Text>
+          <Text style={styles.customHint}>
+            AI estimated {`£${Math.round(job.quote.total_estimate_low)}–£${Math.round(job.quote.total_estimate_high)}`}
+            {' · '}
+            mid £{Math.round((job.quote.total_estimate_low + job.quote.total_estimate_high) / 2)}
+          </Text>
+          <View style={styles.customRow}>
+            <Text style={styles.customPrefix}>£</Text>
+            <TextInput
+              style={styles.customInput}
+              value={customValue}
+              onChangeText={setCustomValue}
+              placeholder={`e.g. ${Math.round((job.quote.total_estimate_low + job.quote.total_estimate_high) / 2)}`}
+              placeholderTextColor={colors.text.tertiary}
+              keyboardType="numeric"
+              autoFocus
+            />
+            <TouchableOpacity
+              style={styles.customSubmit}
+              onPress={submitCustom}
+              disabled={saving !== null}
+              activeOpacity={0.7}
+            >
+              {saving === 'custom' ? (
+                <ActivityIndicator size="small" color={colors.white} />
+              ) : (
+                <Text style={styles.customSubmitText}>Save</Text>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
       ) : (
         <TouchableOpacity onPress={() => setCustomMode(true)} style={styles.linkBtn}>
@@ -198,10 +208,23 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     color: colors.payment,
     fontWeight: '600',
   },
+  customWrap: {
+    marginTop: spacing.md,
+  },
+  customLabel: {
+    ...typography.caption,
+    color: colors.text.primary,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  customHint: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginBottom: spacing.sm,
+  },
   customRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: spacing.md,
     backgroundColor: colors.bg.input,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
