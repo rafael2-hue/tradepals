@@ -57,13 +57,14 @@ async function fetchKeys(): Promise<{ geminiApiKey: string; deepgramApiKey: stri
       cachedGeminiKey = data.geminiApiKey || null;
       cachedDeepgramKey = data.deepgramApiKey || null;
     } catch (e: any) {
-      // No client-side Gemini fallback any more — the only legitimate
-      // source of the key is the Supabase edge-function env. If
-      // get-session-keys is unreachable, surface the failure cleanly
-      // instead of silently using a stale (and possibly delinquent)
-      // bundled key.
-      console.warn('[api-keys] get-session-keys unavailable:', e.message);
-      cachedGeminiKey = '';
+      // Customer guest flow + Gemini Live WebSocket need a client-side
+      // key (no auth, no REST-proxyable channel). Fall back to the env
+      // bundle. Risks are bounded by AI Studio key restrictions
+      // (Generative Language API only) + the billing cap on the Cloud
+      // project. Authenticated paths use get-session-keys above this
+      // catch — they never hit this fallback.
+      console.warn('[api-keys] get-session-keys unavailable, using bundled fallback:', e.message);
+      cachedGeminiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '';
       cachedDeepgramKey = process.env.EXPO_PUBLIC_DEEPGRAM_API_KEY ?? '';
     }
   })();
