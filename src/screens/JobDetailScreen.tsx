@@ -121,10 +121,17 @@ function LocationMapCard({
   address,
   storedLat,
   storedLng,
+  addressVerified,
 }: {
   address: string;
   storedLat?: number;
   storedLng?: number;
+  /** SPT-151 — true when coords came from the AddressAutocomplete
+   *  picker (SPT-120). Apple Maps directions use the address text
+   *  rather than our coords when this is false, because Apple's
+   *  geocoder is generally more accurate for UK addresses than the
+   *  Nominatim fallback we use locally. */
+  addressVerified?: boolean;
 }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -157,13 +164,23 @@ function LocationMapCard({
   // let Maps geocode it. The handoff doesn't need any permissions on
   // our side — Maps asks for the user's location itself.
   const handleOpenDirections = async () => {
-    const dest = coord
-      ? `${coord.lat},${coord.lng}`
+    // SPT-151 — prefer coords ONLY when they came from the
+    // autocomplete picker (verified). Otherwise hand the raw address
+    // text to Apple/Google Maps and let their (better) geocoder
+    // resolve it; our Nominatim fallback often lands on the postcode
+    // centroid rather than the exact house, which is what users were
+    // seeing as "wrong address on Apple Maps".
+    const useExactCoords = coord && addressVerified;
+    const dest = useExactCoords
+      ? `${coord!.lat},${coord!.lng}`
       : encodeURIComponent(address);
+    // Also include the address as `q=` so Apple Maps shows it as the
+    // destination label even when we're sending coords.
+    const labelQuery = useExactCoords ? `&q=${encodeURIComponent(address)}` : '';
     const url = Platform.select({
-      ios: `https://maps.apple.com/?daddr=${dest}&dirflg=d`,
+      ios: `https://maps.apple.com/?daddr=${dest}${labelQuery}&dirflg=d`,
       android: `https://www.google.com/maps/dir/?api=1&destination=${dest}`,
-      default: `https://maps.apple.com/?daddr=${dest}`,
+      default: `https://maps.apple.com/?daddr=${dest}${labelQuery}`,
     })!;
     try {
       await Linking.openURL(url);
@@ -1142,6 +1159,7 @@ export default function JobDetailScreen({
               address={job.quote.customer_address}
               storedLat={job.customerLat}
               storedLng={job.customerLng}
+              addressVerified={job.customerAddressVerified}
             />
           ) : null}
 
