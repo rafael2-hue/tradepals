@@ -36,12 +36,11 @@ export default function ScreenHeader({
   );
   return (
     <View style={styles.headerOuter}>
-      {!transparent && (
-        <BlurView
-          intensity={80}
-          tint={effective === 'dark' ? 'dark' : 'light'}
-          style={StyleSheet.absoluteFill}
-        />
+      {!transparent && effective === 'dark' && (
+        <View style={[StyleSheet.absoluteFill, styles.darkFill]} />
+      )}
+      {!transparent && effective !== 'dark' && (
+        <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} />
       )}
       <View style={[styles.header, !transparent && styles.bordered]}>
         <View style={styles.left}>
@@ -68,12 +67,20 @@ const makeStyles = (
   headerOuter: {
     zIndex: 10,
     overflow: 'hidden',
-    // Negative top margin pulls the entire header (including BlurView)
-    // up into the safe-area inset, so the status-bar zone shares the
-    // header's blurred surface. Padding inside `header` pushes the
+    // Negative top margin pulls the entire header (including BlurView /
+    // dark fill) up into the safe-area inset, so the status-bar zone
+    // shares the header's surface. Padding inside `header` pushes the
     // back button + title back down past the inset.
     marginTop: -topInset,
     paddingTop: topInset,
+  },
+  // SPT-150 — solid fill in dark mode. BlurView's resolved tint in dark
+  // lands almost exactly on top of colors.bg.card, which made the
+  // header, body gap, and first hero card visually blend into one slab.
+  // bg.elevated (#2C2C2E) is one notch lighter so there's clear
+  // separation between header and the cards beneath.
+  darkFill: {
+    backgroundColor: colors.bg.elevated,
   },
   header: {
     flexDirection: 'row',
