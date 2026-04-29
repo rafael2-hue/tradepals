@@ -435,9 +435,14 @@ export default function JobDetailScreen({
       return;
     }
     try {
-      // SPT-78 \u2014 reuse persisted Stripe Checkout URL on resend rather than
-      // creating a fresh session every time.
-      const paymentUrl = job.paymentUrl ?? (await sendInvoice(
+      // SPT-158 \u2014 Always call sendInvoice here (rather than reusing
+      // job.paymentUrl) so we get a fresh `stripeCheckoutUrl` to open in
+      // the browser. The wrapper URL (paymentUrl) is for the *customer*
+      // who might open the link days later \u2014 the electrician opening it
+      // RIGHT NOW should land directly on Stripe, not bounce through the
+      // tradepals.co/pay/<id> wrapper that previously surfaced as a
+      // marketing-looking page in the in-app browser.
+      const result = await sendInvoice(
         job.id,
         user.id,
         amount,
@@ -445,7 +450,9 @@ export default function JobDetailScreen({
         job.customerEmail,
         job.customerPhone,
         q.job_summary,
-      )).paymentUrl;
+      );
+      const paymentUrl = result.paymentUrl;
+      const stripeCheckoutUrl = result.stripeCheckoutUrl;
       await Clipboard.setStringAsync(paymentUrl);
       Alert.alert(
         'Payment link copied',
@@ -456,7 +463,7 @@ export default function JobDetailScreen({
             onPress: async () => {
               // SPT-102 \u2014 await browser close, then confirm whether the
               // link was actually shared before flipping to invoiced.
-              await WebBrowser.openBrowserAsync(paymentUrl);
+              await WebBrowser.openBrowserAsync(stripeCheckoutUrl);
               Alert.alert(
                 'Did you send the invoice?',
                 `If you shared the payment link with ${q.customer_name}, confirm here so we can mark this job as invoiced.`,

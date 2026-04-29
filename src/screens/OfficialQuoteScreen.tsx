@@ -552,7 +552,10 @@ export default function OfficialQuoteScreen({
                 // invoice was actually shared with the customer. Don't flip
                 // to invoiced until the electrician confirms. payment_url
                 // is already persisted regardless.
-                await WebBrowser.openBrowserAsync(result.paymentUrl);
+                // SPT-158 — open the live Stripe Checkout URL directly
+                // rather than the wrapper so the in-session preview lands
+                // on Stripe, not the tradepals.co/pay/<id> redirect page.
+                await WebBrowser.openBrowserAsync(result.stripeCheckoutUrl);
                 Alert.alert(
                   'Did you send the invoice?',
                   `If you shared the payment link with ${customerName}, confirm here so we can mark this job as invoiced.`,

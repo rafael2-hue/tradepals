@@ -4,7 +4,16 @@ import { unwrapInvokeError } from './invoke-errors';
 export type SendInvoiceResult = {
   success: boolean;
   sessionId: string;
+  /** Wrapper URL (`tradepals.co/pay/<id>`) — persistent, mints a fresh
+   *  Stripe session on each visit. Use this for customer-facing share
+   *  links (email / SMS / clipboard) where the link may be opened days
+   *  later, after the underlying Stripe session has expired. */
   paymentUrl: string;
+  /** Raw Stripe Checkout Session URL — live for ~24h. Use this when
+   *  opening the payment page IN THE CURRENT SESSION (e.g. the
+   *  electrician's "Open Payment Page" preview), so the user lands
+   *  directly on Stripe instead of bouncing through the wrapper. */
+  stripeCheckoutUrl: string;
   invoiceAmount: number;
   /** Number of attempts needed to succeed (1 = first try, ≥2 = retried). */
   attempts: number;
