@@ -55,18 +55,21 @@ type Step =
   | 'niceToMeet'
   | 'businessName'
   | 'serviceArea'
+  | 'hourlyRate'
   | 'companyLogo'
   | 'notifications'
   | 'done';
 
-// SPT-99 — companyLogo sits between serviceArea and notifications so the
+// SPT-99 — companyLogo sits between hourlyRate and notifications so the
 // new electrician sees a logo prompt before the main app, but it stays
 // optional (the step has a "Maybe Later" link, like the notifications
 // permission ask).
+// SPT-156 — hourlyRate sits after serviceArea so AI quotes are accurate
+// from day 1 (no waiting for the user to discover Train AI in Settings).
 const STEP_ORDER: Step[] = [
   'welcome', 'terms', 'phone', 'name', 'email', 'password',
   'creating', 'verifyEmail', 'niceToMeet', 'businessName',
-  'serviceArea', 'companyLogo', 'notifications', 'done',
+  'serviceArea', 'hourlyRate', 'companyLogo', 'notifications', 'done',
 ];
 
 // Steps that show the green progress bar
@@ -191,6 +194,9 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
   const [password, setPassword] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [serviceArea, setServiceArea] = useState('');
+  // SPT-156 — captured during onboarding so the AI's first generated
+  // quote already reflects the electrician's labour rate.
+  const [hourlyRate, setHourlyRate] = useState('');
   // Step management — SPT-88: resume at verifyEmail for unverified users
   // coming through the skipAuth branch (fresh signup remount or app relaunch
   // mid-onboarding).
@@ -417,6 +423,28 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
         await refreshProfile();
       }
     } catch { /* best effort */ }
+    setLoading(false);
+    goNext();
+  };
+
+  // SPT-156 — write the hourly rate into ai_training so quotes are
+  // calibrated from the very first generation. ai_training row already
+  // exists (created at signup per SPT-72), so this is an UPDATE.
+  const handleSaveHourlyRate = async () => {
+    setLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session?.user?.id || user?.id;
+      const parsed = parseFloat(hourlyRate.replace(/[^0-9.]/g, ''));
+      if (uid && !Number.isNaN(parsed) && parsed > 0) {
+        await supabase
+          .from('ai_training')
+          .update({ hourly_rate: parsed })
+          .eq('electrician_id', uid);
+      }
+    } catch {
+      /* best effort — don't block onboarding */
+    }
     setLoading(false);
     goNext();
   };
@@ -847,6 +875,36 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
             </View>
           )}
 
+          {/* HOURLY RATE — SPT-156 */}
+          {step === 'hourlyRate' && (
+            <View style={s.flex}>
+              <Text style={s.title}>What do you charge per hour?</Text>
+              <Text style={s.subtitle}>
+                Helps the AI generate quotes that match your real pricing from day 1. You can fine-tune this any time in Settings → Train Your AI.
+              </Text>
+              <View style={s.currencyRow}>
+                <Text style={s.currencyPrefix}>£</Text>
+                <TextInput
+                  style={s.currencyField}
+                  value={hourlyRate}
+                  onChangeText={setHourlyRate}
+                  placeholder="e.g. 65"
+                  placeholderTextColor={colors.text.tertiary}
+                  keyboardType="decimal-pad"
+                  autoFocus
+                />
+              </View>
+              <View style={s.footer}>
+                <TouchableOpacity style={s.btnPrimary} onPress={handleSaveHourlyRate} activeOpacity={0.8}>
+                  <Text style={s.btnPrimaryText}>Continue</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={s.linkBtn} onPress={() => { setHourlyRate(''); handleSaveHourlyRate(); }}>
+                  <Text style={s.skipText}>Skip for now</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           {/* COMPANY LOGO — SPT-99 */}
           {step === 'companyLogo' && (
             <View style={s.flex}>
@@ -1194,6 +1252,25 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     borderRadius: radii.md,
     paddingHorizontal: spacing.lg,
     height: layout.inputHeight,
+  },
+  // SPT-156 — currency input row for the hourly-rate onboarding step.
+  currencyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    height: layout.inputHeight,
+    gap: spacing.sm,
+  },
+  currencyPrefix: {
+    ...typography.body,
+    color: colors.text.tertiary,
+  },
+  currencyField: {
+    ...typography.body,
+    color: colors.text.primary,
+    flex: 1,
   },
   countryPicker: {
     flexDirection: 'row',
