@@ -22,6 +22,7 @@ import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { Job } from '../types/job';
 import { loadJobs, deleteJob, markJobComplete } from '../lib/storage';
+import { supabase } from '../lib/supabase';
 import { updateLearningFromJob } from '../lib/learning';
 import { useAuth } from '../contexts/AuthContext';
 import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
@@ -139,6 +140,32 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
       fetchJobs();
     }, [fetchJobs]),
   );
+
+  // SPT-152 — Realtime subscription so the lead card flips green +
+  // status pill flips to PAID the instant the Stripe webhook updates
+  // the row. Without this the user has to navigate away + back (or
+  // pull-to-refresh) to see a payment they just received.
+  useEffect(() => {
+    if (!user?.id) return;
+    const channel = supabase
+      .channel(`jobs-list:${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'jobs',
+          filter: `electrician_id=eq.${user.id}`,
+        },
+        () => {
+          fetchJobs();
+        },
+      )
+      .subscribe();
+    return () => {
+      channel.unsubscribe();
+    };
+  }, [user?.id, fetchJobs]);
 
   const onRefresh = async () => {
     setRefreshing(true);

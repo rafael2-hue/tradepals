@@ -326,6 +326,52 @@ export default function JobDetailScreen({
   // ScrollView ref so we can scroll to the notes input when the keyboard opens.
   const scrollViewRef = useRef<ScrollView>(null);
 
+  // SPT-152 — Realtime subscription on this specific job. When the
+  // Stripe webhook flips payment_status / invoice_status / paid_at on
+  // the row, merge the new values into local state so the pipeline
+  // tracker advances to "Paid" automatically and any payment-status
+  // pill updates without a manual refresh.
+  React.useEffect(() => {
+    if (!passedJob?.id) return;
+    const channel = supabase
+      .channel(`job-detail:${passedJob.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'jobs',
+          filter: `id=eq.${passedJob.id}`,
+        },
+        (payload) => {
+          const r = payload.new as Record<string, any>;
+          setJob((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  paymentStatus: (r.payment_status as Job['paymentStatus']) ?? prev.paymentStatus,
+                  invoiceStatus: r.invoice_status ?? prev.invoiceStatus,
+                  invoiceAmount: r.invoice_amount ?? prev.invoiceAmount,
+                  invoicePaidAt: r.invoice_paid_at ? new Date(r.invoice_paid_at).getTime() : prev.invoicePaidAt,
+                  invoiceSentAt: r.invoice_sent_at ? new Date(r.invoice_sent_at).getTime() : prev.invoiceSentAt,
+                  completedAt: r.completed_at ? new Date(r.completed_at).getTime() : prev.completedAt,
+                  commissionAmount: r.commission_amount ?? prev.commissionAmount,
+                  commissionRate: r.commission_rate ?? prev.commissionRate,
+                  paymentUrl: r.payment_url ?? prev.paymentUrl,
+                }
+              : prev,
+          );
+          // Refresh the timeline + linked certs in case the webhook
+          // added a payment_succeeded event.
+          loadJobEvents(passedJob.id).then(setJobEvents);
+        },
+      )
+      .subscribe();
+    return () => {
+      channel.unsubscribe();
+    };
+  }, [passedJob?.id]);
+
   // Load subscription tier
   React.useEffect(() => {
     if (user?.id) {
