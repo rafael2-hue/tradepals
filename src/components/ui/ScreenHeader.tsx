@@ -25,22 +25,36 @@ export default function ScreenHeader({
   const colors = useColors();
   const { effective } = useTheme();
   const insets = useSafeAreaInsets();
-  // Pull the header up by the screen's top safe-area inset and pad
-  // its content back down by the same amount. The BlurView (and any
-  // border) then covers the full status-bar + header zone as one
-  // continuous strip — no more black-grey-black sandwich at the top
-  // of stacked screens (SPT-150).
+  // SPT-150 — header surface (BlurView in light, solid bg.elevated in
+  // dark) extends ABOVE its layout box into the status-bar inset so
+  // the top of the screen reads as one continuous strip rather than a
+  // black-grey-black sandwich.
   const styles = useMemo(
-    () => makeStyles(colors, effective, insets.top),
-    [colors, effective, insets.top],
+    () => makeStyles(colors, effective),
+    [colors, effective],
   );
   return (
     <View style={styles.headerOuter}>
+      {/* Surface fill extends ABOVE the header's layout box up into the
+          safe-area inset, so the status-bar zone shares the header's
+          surface as one continuous strip. (SPT-150) */}
       {!transparent && effective === 'dark' && (
-        <View style={[StyleSheet.absoluteFill, styles.darkFill]} />
+        <View
+          style={[
+            styles.fillExtended,
+            { top: -insets.top, height: insets.top + 58 },
+          ]}
+        />
       )}
       {!transparent && effective !== 'dark' && (
-        <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} />
+        <BlurView
+          intensity={80}
+          tint="light"
+          style={[
+            styles.blurExtended,
+            { top: -insets.top, height: insets.top + 58 },
+          ]}
+        />
       )}
       <View style={[styles.header, !transparent && styles.bordered]}>
         <View style={styles.left}>
@@ -62,25 +76,23 @@ export default function ScreenHeader({
 const makeStyles = (
   colors: ReturnType<typeof useColors>,
   scheme: 'light' | 'dark',
-  topInset: number,
 ) => StyleSheet.create({
   headerOuter: {
     zIndex: 10,
-    overflow: 'hidden',
-    // Negative top margin pulls the entire header (including BlurView /
-    // dark fill) up into the safe-area inset, so the status-bar zone
-    // shares the header's surface. Padding inside `header` pushes the
-    // back button + title back down past the inset.
-    marginTop: -topInset,
-    paddingTop: topInset,
+    // overflow MUST be visible so the absolute fill below can extend
+    // above the layout box into the safe-area inset. (SPT-150)
+    overflow: 'visible',
   },
-  // SPT-150 — solid fill in dark mode. BlurView's resolved tint in dark
-  // lands almost exactly on top of colors.bg.card, which made the
-  // header, body gap, and first hero card visually blend into one slab.
-  // bg.elevated (#2C2C2E) is one notch lighter so there's clear
-  // separation between header and the cards beneath.
-  darkFill: {
+  fillExtended: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
     backgroundColor: colors.bg.elevated,
+  },
+  blurExtended: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
   },
   header: {
     flexDirection: 'row',
