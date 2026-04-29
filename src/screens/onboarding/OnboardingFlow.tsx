@@ -174,7 +174,7 @@ type Props = {
 export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSignIn }: Props) {
   const colors = useColors();
   const s = useMemo(() => makeStyles(colors), [colors]);
-  const { signUp, refreshProfile, user, electrician, signOut } = useAuth();
+  const { signUp, refreshProfile, refreshTraining, user, electrician, signOut } = useAuth();
 
   // SPT-88 — resume path. Fresh signup: OnboardingFlow unmounts after the
   // auth session is created (because App.tsx swaps into a different subtree
@@ -428,8 +428,14 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
   };
 
   // SPT-156 — write the hourly rate into ai_training so quotes are
-  // calibrated from the very first generation. ai_training row already
-  // exists (created at signup per SPT-72), so this is an UPDATE.
+  // calibrated from the very first generation, AND so TrainAIScreen
+  // shows the value the user just entered. Per SPT-72 the row is NOT
+  // seeded at signup — it's created lazily by the first learning write
+  // — so .update().eq() would silently no-op for users who haven't
+  // generated a quote yet (no row to match). Use upsert on the unique
+  // electrician_id constraint so the row is created if missing and
+  // updated if present, and refresh AuthContext's cached training so
+  // downstream screens (TrainAI, quote generation) see the new value.
   const handleSaveHourlyRate = async () => {
     setLoading(true);
     try {
@@ -437,13 +443,20 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
       const uid = session?.user?.id || user?.id;
       const parsed = parseFloat(hourlyRate.replace(/[^0-9.]/g, ''));
       if (uid && !Number.isNaN(parsed) && parsed > 0) {
-        await supabase
+        const { error } = await supabase
           .from('ai_training')
-          .update({ hourly_rate: parsed })
-          .eq('electrician_id', uid);
+          .upsert(
+            { electrician_id: uid, hourly_rate: parsed },
+            { onConflict: 'electrician_id' },
+          );
+        if (error) {
+          console.warn('[onboarding] hourly_rate upsert failed:', error.message);
+        } else {
+          await refreshTraining();
+        }
       }
-    } catch {
-      /* best effort — don't block onboarding */
+    } catch (e: any) {
+      console.warn('[onboarding] hourly_rate save error:', e?.message);
     }
     setLoading(false);
     goNext();
