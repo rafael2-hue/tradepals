@@ -39,6 +39,13 @@ Deno.serve(async (req) => {
     const paymentIntent = await stripe.paymentIntents.create({
       amount, // in pence
       currency,
+      // SPT-157 — automatic_payment_methods lets Stripe surface every
+      // payment method enabled in the dashboard (card, Apple Pay,
+      // Google Pay, Link, Klarna, etc.) without us hand-listing each.
+      // Default behaviour without this is card-only, which was why
+      // some customer payment flows weren't presenting card input
+      // alongside Apple Pay / Google Pay.
+      automatic_payment_methods: { enabled: true },
       metadata: {
         job_id,
         electrician_id,

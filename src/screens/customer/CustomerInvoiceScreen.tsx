@@ -120,10 +120,19 @@ export default function CustomerInvoiceScreen({
         return;
       }
 
-      // Open Stripe Payment Sheet
+      // SPT-157 — explicitly enable Apple Pay + Google Pay so the
+      // Payment Sheet surfaces card input AND wallet options to the
+      // customer. Without these props, Apple/Google Pay are hidden
+      // even when the underlying PaymentIntent supports them.
       const { error: initError } = await stripe.initPaymentSheet({
         paymentIntentClientSecret: data.clientSecret,
         merchantDisplayName: invoice.electrician_business_name,
+        applePay: { merchantCountryCode: 'GB' },
+        googlePay: {
+          merchantCountryCode: 'GB',
+          currencyCode: 'GBP',
+          testEnv: __DEV__,
+        },
         style: 'alwaysDark',
       });
 
