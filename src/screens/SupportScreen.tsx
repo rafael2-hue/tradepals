@@ -67,9 +67,9 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
   );
 }
 
-// The founder's email — feedback, bug reports, feature requests all land here.
-// Keep this in sync with anywhere else the support contact is referenced.
-const SUPPORT_EMAIL = 'rafael.jvj22@gmail.com';
+// SPT-159 — branded alias forwards to rafael@tradepals.co. Use this
+// (not the personal Gmail) for any user-facing support entry point.
+const SUPPORT_EMAIL = 'support@tradepals.co';
 
 function buildContactBody(electrician: any): string {
   const name = electrician?.business_name || electrician?.contact_name || '';

@@ -9,7 +9,7 @@
 //   • caching of results so we don't re-query identical addresses
 //
 // We hit those by:
-//   • setting User-Agent: "TradePals iOS / contact: rafael.jvj22@gmail.com"
+//   • setting User-Agent: "TradePals iOS / contact@tradepals.co"
 //   • caching every successful lookup in an in-memory Map (process
 //     lifetime); the lookup volume per session is tiny (~1 per JobDetail
 //     open) so AsyncStorage persistence isn't worth the complexity yet.
@@ -136,7 +136,7 @@ export async function searchAddresses(
     const res = await fetch(url, {
       signal,
       headers: {
-        'User-Agent': 'TradePals iOS / rafael.jvj22@gmail.com',
+        'User-Agent': 'TradePals iOS / contact@tradepals.co',
         Accept: 'application/json',
       },
     });
@@ -200,7 +200,7 @@ export async function geocodeAddress(address: string): Promise<GeoCoord | null> 
       headers: {
         // Nominatim requires a UA. Keep this honest and contactable so
         // they can reach us if usage spikes.
-        'User-Agent': 'TradePals iOS / rafael.jvj22@gmail.com',
+        'User-Agent': 'TradePals iOS / contact@tradepals.co',
         Accept: 'application/json',
       },
     });
