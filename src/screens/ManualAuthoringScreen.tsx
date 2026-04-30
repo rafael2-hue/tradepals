@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -26,6 +25,7 @@ import { shadows } from '../constants/shadows';
 import { useVoiceCapture } from '../hooks/useVoiceCapture';
 import { parseVoiceToQuote } from '../lib/voice-quote-parser';
 import { useAuth } from '../contexts/AuthContext';
+import { useKeyboard } from '../hooks/useKeyboardVisible';
 import { supabase } from '../lib/supabase';
 import { Quote, LineItem } from '../types/quote';
 import { formatGBP } from '../lib/utils';
@@ -64,6 +64,7 @@ export default function ManualAuthoringScreen({
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
+  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
   const [vatRegistered, setVatRegistered] = useState(false);
 
   // ai_training.vat_registered isn't on the AuthContext cache today, so
@@ -253,6 +254,7 @@ export default function ManualAuthoringScreen({
               }
             }}
             style={{ padding: spacing.xs }}
+            activeOpacity={0.7}
             accessibilityLabel={voiceMode ? 'Exit voice mode' : 'Dictate quote'}
           >
             <Ionicons
@@ -278,10 +280,14 @@ export default function ManualAuthoringScreen({
 
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          // Reserve space so the sticky bottom bar (Continue button) never
+          // overlaps the totals card or footnote at rest.
+          { paddingBottom: spacing.xxxl + 80 },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       >
         {/* Customer block */}
         <Text style={styles.sectionLabel}>CUSTOMER</Text>
@@ -344,7 +350,7 @@ export default function ManualAuthoringScreen({
         {/* Line items */}
         <View style={styles.lineHeaderRow}>
           <Text style={styles.sectionLabel}>LINE ITEMS</Text>
-          <TouchableOpacity onPress={addLineItem} style={styles.addLineButton}>
+          <TouchableOpacity onPress={addLineItem} style={styles.addLineButton} activeOpacity={0.7}>
             <Ionicons name="add" size={16} color={colors.accent} />
             <Text style={styles.addLineText}>Add line</Text>
           </TouchableOpacity>
@@ -356,6 +362,7 @@ export default function ManualAuthoringScreen({
               <TouchableOpacity
                 onPress={() => removeLineItem(li.id)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                activeOpacity={0.7}
               >
                 <Ionicons
                   name="trash-outline"
@@ -433,16 +440,33 @@ export default function ManualAuthoringScreen({
           </View>
         </View>
 
-        <Button
-          title="Continue to Review"
-          onPress={handleSave}
-          style={styles.saveButton}
-        />
-
         <Text style={styles.footnote}>
-          Every figure on this quote is yours — no AI pricing was applied.
+          Every figure on this quote is yours, no AI pricing was applied.
         </Text>
       </ScrollView>
+
+      {/* Sticky bottom bar — keeps the primary CTA reachable while the
+          keyboard is open. Same pattern as OfficialQuoteScreen
+          (`src/screens/OfficialQuoteScreen.tsx`) so the bar lifts flush
+          above the keyboard via dynamic paddingBottom rather than
+          KeyboardAvoidingView, which behaves unreliably on iOS 26. The
+          button uses variant="payment" for the standard interactive
+          blue called for in CLAUDE.md's footer-button convention. */}
+      {!voiceMode && (
+        <View
+          style={[
+            styles.bottomBar,
+            keyboardUp && { paddingBottom: keyboardHeight + spacing.sm },
+          ]}
+        >
+          <Button
+            title="Continue to Review"
+            onPress={handleSave}
+            variant="payment"
+            fullWidth
+          />
+        </View>
+      )}
     </ScreenContainer>
   );
 }
@@ -598,14 +622,24 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       color: colors.text.primary,
     },
 
-    saveButton: {
-      marginTop: spacing.xl,
-    },
     footnote: {
       ...typography.caption,
       color: colors.text.tertiary,
       textAlign: 'center',
       marginTop: spacing.md,
       lineHeight: 18,
+    },
+
+    // Sticky bottom bar — see CLAUDE.md ("Coding Conventions" → keyboard
+    // avoidance + footer button rules). 34pt baseline padding accounts
+    // for the home indicator; collapses to spacing.sm when the keyboard
+    // is up so the button sits flush above the keys.
+    bottomBar: {
+      paddingHorizontal: layout.screenPadding,
+      paddingTop: spacing.md,
+      paddingBottom: 34,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border.light,
+      backgroundColor: colors.bg.screen,
     },
   });

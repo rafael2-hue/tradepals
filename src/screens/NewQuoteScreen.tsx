@@ -138,6 +138,19 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           </TouchableOpacity>
         </View>
 
+        {/* SPT-161 — AI-free authoring path, sits above Live Session so
+            electricians who want full control find it before the camera
+            session option. */}
+        <TouchableOpacity
+          style={styles.cardLightFull}
+          onPress={() => navigation.navigate('ManualAuthoring')}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="pencil" size={22} color={colors.text.primary} style={styles.cardIcon} />
+          <Text style={styles.cardLightTitle}>Write it yourself</Text>
+          <Text style={styles.cardLightDesc}>Type or dictate every line yourself</Text>
+        </TouchableOpacity>
+
         {/* Full-width white card — Live Session */}
         <TouchableOpacity
           style={styles.cardLightFull}
@@ -150,21 +163,6 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           <View style={styles.betaBadge}>
             <Text style={styles.betaText}>Beta</Text>
           </View>
-        </TouchableOpacity>
-
-        {/* SPT-161 — AI-free authoring path. Sits below Live Session so
-            the AI options are still the default look-at-this for new
-            users; electricians who want full control discover it next. */}
-        <TouchableOpacity
-          style={styles.cardLightFull}
-          onPress={() => navigation.navigate('ManualAuthoring')}
-          activeOpacity={0.85}
-        >
-          <Ionicons name="pencil" size={22} color={colors.text.primary} style={styles.cardIcon} />
-          <Text style={styles.cardLightTitle}>Write it yourself</Text>
-          <Text style={styles.cardLightDesc}>
-            Type or dictate every line — no AI pricing
-          </Text>
         </TouchableOpacity>
       </ScrollView>
 
