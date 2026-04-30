@@ -42,7 +42,7 @@ import { incrementQuoteCount, getSubscriptionStatus, SubscriptionStatus } from '
 import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
 import { formatGBP, formatGBPRange } from '../lib/utils';
 import NumericTextInput from '../components/ui/NumericTextInput';
-import LiveWaveform from '../components/ui/LiveWaveform';
+import VoiceDictationOverlay from '../components/ui/VoiceDictationOverlay';
 import PartCard from '../components/ui/PartCard';
 import PaywallScreen from './PaywallScreen';
 import { useVoiceCapture } from '../hooks/useVoiceCapture';
@@ -662,63 +662,12 @@ export default function OfficialQuoteScreen({
         }
       />
 
-      {/* Voice Mode Overlay */}
       {voiceMode && (
-        <View style={styles.voiceOverlay}>
-          <View style={styles.voiceContent}>
-            <Text style={styles.voiceTitle}>
-              {voice.isProcessing ? 'Processing...' : voice.isRecording ? 'Listening...' : 'Tap to start dictating'}
-            </Text>
-            <Text style={styles.voiceHint}>
-              {voice.isRecording
-                ? 'Describe the job, tasks, costs, and materials'
-                : voice.isProcessing
-                  ? 'AI is parsing your invoice'
-                  : 'Press the mic button below to dictate your invoice'}
-            </Text>
-
-            {voice.isRecording && (
-              <LiveWaveform amplitude={voice.amplitude} isActive={voice.isRecording} />
-            )}
-
-            {voice.isProcessing && (
-              <ActivityIndicator size="large" color={colors.payment} style={{ marginVertical: spacing.xl }} />
-            )}
-
-            {(voice.transcript || voice.partialTranscript) && (
-              <View style={styles.voiceTranscriptCard}>
-                <Text style={styles.voiceTranscriptText}>
-                  {voice.transcript}
-                  {voice.partialTranscript ? ` ${voice.partialTranscript}` : ''}
-                </Text>
-              </View>
-            )}
-
-            {voice.error && (
-              <Text style={styles.voiceError}>{voice.error}</Text>
-            )}
-
-            {voice.isRecording && (
-              <Text style={styles.voiceDuration}>
-                {Math.floor(voice.duration / 60).toString().padStart(2, '0')}:{(voice.duration % 60).toString().padStart(2, '0')}
-              </Text>
-            )}
-          </View>
-
-          <View style={styles.voiceActions}>
-            {!voice.isRecording && !voice.isProcessing && (
-              <TouchableOpacity style={styles.voiceMicButton} onPress={voice.startRecording} activeOpacity={0.7}>
-                <Ionicons name="mic" size={32} color={colors.white} />
-              </TouchableOpacity>
-            )}
-            {voice.isRecording && (
-              <TouchableOpacity style={styles.voiceDoneButton} onPress={voice.finish} activeOpacity={0.7}>
-                <Ionicons name="checkmark" size={24} color={colors.white} />
-                <Text style={styles.voiceDoneText}>Done</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+        <VoiceDictationOverlay
+          voice={voice}
+          topOffset={52}
+          hint={voice.isProcessing ? 'AI is parsing your invoice' : undefined}
+        />
       )}
 
       {/* SPT-56 — replaced KeyboardAvoidingView with manual keyboard-height
@@ -1146,87 +1095,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
 
   // Voice mode
-  voiceOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    top: 52,
-    backgroundColor: colors.bg.screen,
-    zIndex: 10,
-    justifyContent: 'space-between',
-    paddingBottom: 140,
-  },
-  voiceContent: {
-    flex: 1,
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.xxxl,
-    alignItems: 'center',
-  },
-  voiceTitle: {
-    ...typography.h2,
-    color: colors.text.primary,
-    marginBottom: spacing.sm,
-    textAlign: 'center',
-  },
-  voiceHint: {
-    ...typography.bodySm,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    marginBottom: spacing.xl,
-    lineHeight: 20,
-  },
-  voiceTranscriptCard: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    padding: layout.cardPadding,
-    marginTop: spacing.xl,
-    width: '100%',
-    maxHeight: 200,
-    ...shadows.sm,
-  },
-  voiceTranscriptText: {
-    ...typography.body,
-    color: colors.text.primary,
-    lineHeight: 24,
-  },
-  voiceError: {
-    ...typography.bodySm,
-    color: colors.status.error,
-    marginTop: spacing.md,
-    textAlign: 'center',
-  },
-  voiceDuration: {
-    ...typography.h3,
-    color: colors.text.tertiary,
-    marginTop: spacing.lg,
-  },
-  voiceActions: {
-    alignItems: 'center',
-    paddingBottom: spacing.xl,
-  },
-  // SPT-48 — voice record button: red, no blue glow, standard button shadow.
-  voiceMicButton: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.status.error,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...shadows.button,
-  },
-  voiceDoneButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.status.success,
-    paddingHorizontal: spacing.xxxl,
-    paddingVertical: spacing.lg,
-    borderRadius: radii.pill,
-    ...shadows.md,
-  },
-  voiceDoneText: {
-    ...typography.label,
-    color: colors.white,
-  },
-
   // Bottom bar
   bottomBar: {
     flexDirection: 'row',

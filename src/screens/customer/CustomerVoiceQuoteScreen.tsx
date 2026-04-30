@@ -22,16 +22,10 @@ import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
 import { useVoiceCapture } from '../../hooks/useVoiceCapture';
 import { generateManualQuote } from '../../lib/gemini-manual';
-import LiveWaveform from '../../components/ui/LiveWaveform';
+import VoiceDictationOverlay from '../../components/ui/VoiceDictationOverlay';
 import { Quote } from '../../types/quote';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-function formatDuration(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-}
 
 type ScreenState = 'onboarding' | 'idle' | 'recording' | 'processing' | 'contact';
 
@@ -373,49 +367,42 @@ export default function CustomerVoiceQuoteScreen({
   }
 
   // ── Recording state ──
+  // SPT-161 — render the shared VoiceDictationOverlay so this surface
+  // matches the Invoice voice overlay (`OfficialQuoteScreen.tsx`)
+  // pixel-for-pixel: "Listening..." headline, subtitle, waveform,
+  // transcript card, MM:SS timer, big green "✓ Done" pill.
+  const voiceState = {
+    isRecording,
+    isProcessing,
+    amplitude,
+    transcript,
+    partialTranscript,
+    duration,
+    error,
+    startRecording: handleStartRecording,
+    finish: handleDone,
+  };
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={styles.container}>
+      <VoiceDictationOverlay voice={voiceState} topOffset={0} />
       <TouchableOpacity
         onPress={handleBack}
-        style={styles.backButton}
+        style={[
+          styles.backButton,
+          styles.backButtonOverlayed,
+          { top: insets.top + spacing.sm },
+        ]}
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       >
         <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
       </TouchableOpacity>
-
-      <View style={styles.centre}>
-        <LiveWaveform amplitude={amplitude} isActive={isRecording} color={colors.payment} />
-
-        <Text style={styles.duration}>{formatDuration(duration)}</Text>
-
-        {/* Live partial transcript */}
-        {(partialTranscript || transcript) && (
-          <View style={styles.transcriptBox}>
-            <Text style={styles.transcriptText} numberOfLines={4}>
-              {partialTranscript || transcript.slice(-200)}
-            </Text>
-          </View>
-        )}
-
-        {error && <Text style={styles.errorText}>{error}</Text>}
-
-        {/* Stop button — SPT-146: replaces the green "Done" checkmark with
-            a red stop button so the affordance reads as "this is recording,
-            tap to stop" rather than "submit". */}
-        <View style={styles.doneWrapper}>
-          <TouchableOpacity
-            style={styles.doneButton}
-            onPress={handleDone}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="stop" size={28} color={colors.white} />
-          </TouchableOpacity>
-          <Text style={styles.doneHint}>Tap to stop</Text>
-          <TouchableOpacity onPress={handleCancel} style={styles.cancelTouch}>
-            <Text style={styles.cancelText}>Cancel</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <TouchableOpacity
+        onPress={handleCancel}
+        style={[styles.cancelOverlayTouch, { top: insets.top + spacing.md }]}
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      >
+        <Text style={styles.cancelText}>Cancel</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -554,23 +541,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
 
   // ── Recording ──
-  duration: {
-    ...typography.h1,
-    color: colors.text.primary,
-    marginTop: spacing.xl,
-    fontVariant: ['tabular-nums'],
-  },
-  transcriptBox: {
-    marginTop: spacing.xl,
-    paddingHorizontal: spacing.lg,
-    maxHeight: 100,
-  },
-  transcriptText: {
-    ...typography.bodySm,
-    color: colors.text.tertiary,
-    textAlign: 'center',
-    fontStyle: 'italic',
-  },
   errorText: {
     ...typography.bodySm,
     color: colors.status.error,
@@ -578,28 +548,21 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     marginTop: spacing.md,
   },
 
-  // ── Done button ──
-  doneWrapper: {
-    alignItems: 'center',
-    marginTop: spacing.xxl,
+  // SPT-161 — recording state now uses VoiceDictationOverlay; the back
+  // button is layered on top with a higher zIndex than the overlay
+  // (overlay is zIndex 10) so it stays tappable.
+  backButtonOverlayed: {
+    position: 'absolute',
+    left: spacing.lg,
+    zIndex: 11,
+    marginLeft: 0,
+    marginTop: 0,
   },
-  doneButton: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.status.error,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...shadows.button,
-  },
-  doneHint: {
-    ...typography.caption,
-    color: colors.text.secondary,
-    marginTop: spacing.md,
-  },
-  cancelTouch: {
-    marginTop: spacing.lg,
+  cancelOverlayTouch: {
+    position: 'absolute',
+    right: spacing.lg,
     padding: spacing.sm,
+    zIndex: 11,
   },
   cancelText: {
     ...typography.bodySm,
