@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -64,8 +65,25 @@ export default function ManualAuthoringScreen({
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
-  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
+  const { visible: keyboardUp, height: keyboardHeight, meta: kbMeta } =
+    useKeyboard();
   const [vatRegistered, setVatRegistered] = useState(false);
+
+  // Sticky bottom-bar slide. iOS reports the keyboard's animation
+  // duration on keyboardWillShow/Hide; we pipe it into Animated.timing
+  // so the bar tracks the keyboard frame-perfectly instead of snapping
+  // when paddingBottom flips. 34pt is the home-indicator inset; rises
+  // to `keyboardHeight + spacing.sm` while the keyboard is up. Native
+  // driver is off because paddingBottom isn't transform-backed.
+  const HOME_INDICATOR_PAD = 34;
+  const padBottom = useRef(new Animated.Value(HOME_INDICATOR_PAD)).current;
+  useEffect(() => {
+    Animated.timing(padBottom, {
+      toValue: keyboardUp ? keyboardHeight + spacing.sm : HOME_INDICATOR_PAD,
+      duration: kbMeta.duration,
+      useNativeDriver: false,
+    }).start();
+  }, [keyboardUp, keyboardHeight, kbMeta.duration, padBottom]);
 
   // ai_training.vat_registered isn't on the AuthContext cache today, so
   // fetch the single column on mount. Falls back to false if the row
@@ -453,19 +471,14 @@ export default function ManualAuthoringScreen({
           button uses variant="payment" for the standard interactive
           blue called for in CLAUDE.md's footer-button convention. */}
       {!voiceMode && (
-        <View
-          style={[
-            styles.bottomBar,
-            keyboardUp && { paddingBottom: keyboardHeight + spacing.sm },
-          ]}
-        >
+        <Animated.View style={[styles.bottomBar, { paddingBottom: padBottom }]}>
           <Button
             title="Continue to Review"
             onPress={handleSave}
             variant="payment"
             fullWidth
           />
-        </View>
+        </Animated.View>
       )}
     </ScreenContainer>
   );
@@ -631,13 +644,12 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     },
 
     // Sticky bottom bar — see CLAUDE.md ("Coding Conventions" → keyboard
-    // avoidance + footer button rules). 34pt baseline padding accounts
-    // for the home indicator; collapses to spacing.sm when the keyboard
-    // is up so the button sits flush above the keys.
+    // avoidance + footer button rules). paddingBottom is owned by an
+    // Animated.Value driven by useKeyboard().meta.duration so the bar
+    // slides smoothly with the keyboard instead of snapping.
     bottomBar: {
       paddingHorizontal: layout.screenPadding,
       paddingTop: spacing.md,
-      paddingBottom: 34,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border.light,
       backgroundColor: colors.bg.screen,
