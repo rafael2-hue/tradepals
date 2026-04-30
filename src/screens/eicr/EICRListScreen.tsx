@@ -19,7 +19,7 @@ import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
 import { ScreenContainer, ScreenHeader, EmptyState, TabFilter, ListRow, ProfileAvatarButton, RevealCard } from '../../components/ui';
-import { EICRCertificate, CertificateType } from '../../types/eicr';
+import { EICRCertificate } from '../../types/eicr';
 import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
 import { loadEICRCertificates, deleteEICRCertificate } from '../../lib/eicr-storage';
 import { useAuth } from '../../contexts/AuthContext';
@@ -164,23 +164,6 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     return colors.border.default;
   };
 
-  const handleNewCertificate = async (type: CertificateType) => {
-    navigation.navigate('EICRSectionHub', { certificateType: type });
-  };
-
-  const showTypePicker = () => {
-    Alert.alert(
-      'New Certificate',
-      'What type of certificate?',
-      [
-        { text: 'EICR', onPress: () => handleNewCertificate('eicr') },
-        { text: 'EIC', onPress: () => handleNewCertificate('eic') },
-        { text: 'MEIWC', onPress: () => handleNewCertificate('meiwc') },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-    );
-  };
-
   const renderCertificate = ({ item, index }: { item: EICRCertificate; index: number }) => {
     const status = statusColors[item.status] || statusColors.in_progress;
     const certType = CERTIFICATE_TYPE_INFO[item.certificateType ?? 'eicr'];
@@ -221,10 +204,6 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
       <View style={styles.fixedHeader}>
         <View style={styles.headerTopRow}>
           <ProfileAvatarButton />
-          <View style={{ flex: 1 }} />
-          <TouchableOpacity style={styles.addButton} onPress={showTypePicker} activeOpacity={0.7}>
-            <Ionicons name="add" size={22} color={colors.text.primary} />
-          </TouchableOpacity>
         </View>
         <Text style={styles.listTitle}>Certificates</Text>
         {certificates.length > 0 && (
@@ -362,17 +341,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: spacing.lg,
-  },
-  addButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.bg.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
-    ...shadows.button,
   },
   comingSoonBanner: {
     flexDirection: 'row',
