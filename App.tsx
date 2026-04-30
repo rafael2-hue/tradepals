@@ -65,6 +65,7 @@ import CustomerQuoteChoiceScreen from './src/screens/customer/CustomerQuoteChoic
 import NewQuoteScreen from './src/screens/NewQuoteScreen';
 import LiveSessionScreen from './src/screens/LiveSessionScreen';
 import ManualQuoteScreen from './src/screens/ManualQuoteScreen';
+import ManualAuthoringScreen from './src/screens/ManualAuthoringScreen';
 import QuoteReviewScreen from './src/screens/QuoteReviewScreen';
 import SupportScreen from './src/screens/SupportScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
@@ -167,6 +168,7 @@ function QuoteStackNavigator() {
         options={{ gestureEnabled: false }}
       />
       <QuoteStack.Screen name="ManualQuote" component={ManualQuoteScreen} />
+      <QuoteStack.Screen name="ManualAuthoring" component={ManualAuthoringScreen} />
       <QuoteStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
     </QuoteStack.Navigator>
   );
