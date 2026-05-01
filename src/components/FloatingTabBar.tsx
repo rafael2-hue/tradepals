@@ -169,8 +169,9 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
           accessibilityRole="button"
           accessibilityLabel="Create"
         >
-          <Ionicons name="add" size={20} color={colors.white} />
+          <Ionicons name="add" size={28} color={colors.white} />
         </TouchableOpacity>
+        <Text style={styles.plusLabel}>Create</Text>
       </View>
     </MenuView>
   );
@@ -310,21 +311,29 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     fontWeight: '600',
     fontSize: 12,
   },
-  // SPT-162 — wrapper matches a tab cell's vertical rhythm so the "+" sits
-  // on the same row as the other tab icons (not floating in the pill's
-  // vertical centre).
+  // SPT-162 — Shell-app style: the "+" protrudes above the pill in its
+  // own slot, with a "Create" label sitting on the same baseline as the
+  // adjacent tab labels.
   plusSlot: {
     paddingVertical: 8,
     paddingHorizontal: 6,
     alignItems: 'center',
-    justifyContent: 'flex-start',
+    overflow: 'visible',
   },
   plusBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: colors.text.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: -28,
+    ...shadows.button,
+  },
+  plusLabel: {
+    ...typography.tiny,
+    fontWeight: '600',
+    fontSize: 12,
+    marginTop: 6,
   },
 });
