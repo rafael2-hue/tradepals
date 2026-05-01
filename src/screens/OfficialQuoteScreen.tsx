@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -40,6 +40,7 @@ import { trackOfficialQuoteCreated, trackInvoiceSent, trackStripeCheckoutFailed 
 import { useAuth } from '../contexts/AuthContext';
 import { incrementQuoteCount, getSubscriptionStatus, SubscriptionStatus } from '../lib/subscription';
 import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
+import BottomSheet from '../components/ui/BottomSheet';
 import { formatGBP, formatGBPRange } from '../lib/utils';
 import NumericTextInput from '../components/ui/NumericTextInput';
 import VoiceDictationOverlay from '../components/ui/VoiceDictationOverlay';
@@ -96,6 +97,16 @@ export default function OfficialQuoteScreen({
   // back from the SignatureCaptureScreen modal. Embedded into the PDF
   // every time we generate or preview, optional everywhere.
   const [signatureDataUrl, setSignatureDataUrl] = useState<string | undefined>(undefined);
+  // SPT-164 — bottom sheet for the post-save send choice (replaces the
+  // old Alert.alert). Refs hold the dispatch closures so the sheet rows
+  // can fire them after the user picks.
+  const [showSendSheet, setShowSendSheet] = useState(false);
+  const sendActionsRef = useRef<{
+    email?: () => Promise<void> | void;
+    sms?: () => Promise<void> | void;
+    payment?: () => Promise<void> | void;
+    later?: () => void;
+  }>({});
 
   const handleVoiceProcess = useCallback(async (transcript: string) => {
     const parsed = await parseVoiceToQuote(transcript);
@@ -590,21 +601,15 @@ export default function OfficialQuoteScreen({
       }
     };
 
-    const buttons: any[] = [];
-    if (job.customerEmail) {
-      buttons.push({ text: 'Send via Email', onPress: () => dispatchInvoice('email') });
-    }
-    if (job.customerPhone) {
-      buttons.push({ text: 'Send via SMS', onPress: () => dispatchInvoice('sms') });
-    }
-    buttons.push({ text: 'Open payment page', onPress: () => openPaymentPage() });
-    buttons.push({ text: 'Later', style: 'cancel' as const, onPress: () => navigation.goBack() });
-
-    Alert.alert(
-      'Invoice Saved',
-      `${formatGBP(grandTotal)} invoice ready. How would you like to send it to ${customerName}?\n\nPick "Later" to save as a draft and send it from the job detail screen when you're ready.`,
-      buttons,
-    );
+    // SPT-164 — replace the old Alert.alert with a bottom sheet. Stash
+    // the dispatch closures in a ref so the sheet rows can fire them.
+    sendActionsRef.current = {
+      email: job.customerEmail ? () => dispatchInvoice('email') : undefined,
+      sms: job.customerPhone ? () => dispatchInvoice('sms') : undefined,
+      payment: () => openPaymentPage(),
+      later: () => navigation.goBack(),
+    };
+    setShowSendSheet(true);
   };
 
   // Paywall overlay
@@ -905,6 +910,90 @@ export default function OfficialQuoteScreen({
         </TouchableOpacity>
       </View>
       </View>
+      <BottomSheet
+        visible={showSendSheet}
+        onDismiss={() => {
+          setShowSendSheet(false);
+          sendActionsRef.current.later?.();
+        }}
+        title="Invoice saved"
+      >
+        <View style={styles.sendSummary}>
+          <Text style={styles.sendSummaryName}>{customerName || 'Customer'}</Text>
+          <Text style={styles.sendSummaryTotal}>{formatGBP(grandTotal)}</Text>
+        </View>
+        {sendActionsRef.current.email ? (
+          <TouchableOpacity
+            style={styles.sendRow}
+            activeOpacity={0.7}
+            onPress={() => {
+              setShowSendSheet(false);
+              sendActionsRef.current.email?.();
+            }}
+          >
+            <View style={styles.sendRowIcon}>
+              <Ionicons name="mail-outline" size={20} color={colors.text.primary} />
+            </View>
+            <View style={styles.sendRowText}>
+              <Text style={styles.sendRowTitle}>Send via Email</Text>
+              <Text style={styles.sendRowSub}>{job?.customerEmail}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+          </TouchableOpacity>
+        ) : null}
+        {sendActionsRef.current.sms ? (
+          <TouchableOpacity
+            style={styles.sendRow}
+            activeOpacity={0.7}
+            onPress={() => {
+              setShowSendSheet(false);
+              sendActionsRef.current.sms?.();
+            }}
+          >
+            <View style={styles.sendRowIcon}>
+              <Ionicons name="chatbubble-outline" size={20} color={colors.text.primary} />
+            </View>
+            <View style={styles.sendRowText}>
+              <Text style={styles.sendRowTitle}>Send via SMS</Text>
+              <Text style={styles.sendRowSub}>{job?.customerPhone}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+          </TouchableOpacity>
+        ) : null}
+        <TouchableOpacity
+          style={styles.sendRow}
+          activeOpacity={0.7}
+          onPress={() => {
+            setShowSendSheet(false);
+            sendActionsRef.current.payment?.();
+          }}
+        >
+          <View style={styles.sendRowIcon}>
+            <Ionicons name="card-outline" size={20} color={colors.text.primary} />
+          </View>
+          <View style={styles.sendRowText}>
+            <Text style={styles.sendRowTitle}>Open payment page</Text>
+            <Text style={styles.sendRowSub}>Take payment in-app or copy the link</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.sendRow, styles.sendRowMuted]}
+          activeOpacity={0.7}
+          onPress={() => {
+            setShowSendSheet(false);
+            sendActionsRef.current.later?.();
+          }}
+        >
+          <View style={styles.sendRowIcon}>
+            <Ionicons name="time-outline" size={20} color={colors.text.secondary} />
+          </View>
+          <View style={styles.sendRowText}>
+            <Text style={[styles.sendRowTitle, { color: colors.text.secondary }]}>Save as draft</Text>
+            <Text style={styles.sendRowSub}>Send later from the job</Text>
+          </View>
+        </TouchableOpacity>
+      </BottomSheet>
     </ScreenContainer>
   );
 }
@@ -1160,5 +1249,57 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     ...typography.captionBold,
     color: colors.accent,
     fontSize: 11,
+  },
+  // SPT-164 — Save & Send bottom sheet
+  sendSummary: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radii.md,
+    backgroundColor: colors.bg.screen,
+    marginBottom: spacing.md,
+  },
+  sendSummaryName: {
+    ...typography.body,
+    color: colors.text.primary,
+    flex: 1,
+    marginRight: spacing.sm,
+  },
+  sendSummaryTotal: {
+    ...typography.h3,
+    color: colors.text.primary,
+  },
+  sendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.light,
+  },
+  sendRowMuted: {
+    opacity: 0.85,
+  },
+  sendRowIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.bg.screen,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+  },
+  sendRowText: {
+    flex: 1,
+  },
+  sendRowTitle: {
+    ...typography.body,
+    color: colors.text.primary,
+  },
+  sendRowSub: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    marginTop: 2,
   },
 });
