@@ -79,7 +79,9 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
   StyleSheet.create({
     wrap: {
       position: 'absolute',
-      right: spacing.lg,
+      left: 0,
+      right: 0,
+      alignItems: 'center',
     },
     button: {
       width: FAB_SIZE,
