@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated, LayoutChangeEvent } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Animated, Alert, LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
@@ -9,6 +9,11 @@ import { typography } from '../constants/typography';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { tabBarVisibility } from '../lib/tabBarVisibility';
+import { useAuth } from '../contexts/AuthContext';
+import { generateUUID } from '../lib/utils';
+import { saveJob } from '../lib/storage';
+import type { Job } from '../types/job';
+import type { Quote } from '../types/quote';
 
 // SPT-90 — iOS-style pill: white outer capsule, light-grey inner capsule
 // for the active tab, blue icon + label on active, black on inactive,
@@ -88,11 +93,47 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
 
   const indicatorWidth = tabLayouts.current[state.index]?.width ?? 0;
 
-  const handleCreate = (event: string) => {
+  const { user } = useAuth();
+
+  const handleCreate = async (event: string) => {
     if (event === 'newQuote') {
       navigation.navigate('Quote', { screen: 'NewQuote' } as never);
     } else if (event === 'newInvoice') {
-      navigation.navigate('Jobs', { screen: 'JobsList' } as never);
+      // SPT-162 — open the OfficialQuote (invoice builder) directly with
+      // a blank draft job. The job is persisted up-front so the screen's
+      // saveOfficialQuote / sendInvoice UPDATE calls land on a real row;
+      // an empty draft lives in JobsList until completed or swiped away.
+      if (!user?.id) {
+        Alert.alert('Sign in required', 'Sign in to create an invoice.');
+        return;
+      }
+      const blankQuote: Quote = {
+        customer_name: '',
+        job_summary: '',
+        line_items: [],
+        total_estimate_low: 0,
+        total_estimate_high: 0,
+        notes: '',
+        urgency: '',
+        timestamp: new Date().toISOString(),
+      };
+      const job: Job = {
+        id: generateUUID(),
+        conversation: [],
+        quote: blankQuote,
+        equipment: [],
+        paymentStatus: 'unpaid',
+        createdAt: Date.now(),
+        source: 'manual',
+        quoteStage: 'final',
+        invoiceStatus: 'none',
+      };
+      const ok = await saveJob(job, user.id);
+      if (!ok) {
+        Alert.alert('Could not start invoice', 'Please try again.');
+        return;
+      }
+      navigation.navigate('Jobs', { screen: 'OfficialQuote', params: { job } } as never);
     } else if (event === 'eicr' || event === 'eic' || event === 'meiwc') {
       navigation.navigate('Certs', {
         screen: 'EICRSectionHub',
@@ -121,14 +162,16 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
         { id: 'newInvoice', title: 'New Invoice' },
       ]}
     >
-      <TouchableOpacity
-        style={styles.plus}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityLabel="Create"
-      >
-        <Ionicons name="add" size={22} color={colors.white} />
-      </TouchableOpacity>
+      <View style={styles.plusSlot}>
+        <TouchableOpacity
+          style={styles.plusBtn}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Create"
+        >
+          <Ionicons name="add" size={20} color={colors.white} />
+        </TouchableOpacity>
+      </View>
     </MenuView>
   );
 
@@ -267,15 +310,21 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     fontWeight: '600',
     fontSize: 12,
   },
-  plus: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  // SPT-162 — wrapper matches a tab cell's vertical rhythm so the "+" sits
+  // on the same row as the other tab icons (not floating in the pill's
+  // vertical centre).
+  plusSlot: {
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
+  plusBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: colors.text.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'center',
-    marginHorizontal: 4,
-    ...shadows.button,
   },
 });
