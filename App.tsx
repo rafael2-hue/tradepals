@@ -102,7 +102,6 @@ import { extractSlugFromUrl, extractInviteTokenFromUrl } from './src/lib/deep-li
 import ErrorBoundary from './src/components/ErrorBoundary';
 import EnvBanner from './src/components/EnvBanner';
 import FloatingTabBar from './src/components/FloatingTabBar';
-import FloatingActionButton from './src/components/FloatingActionButton';
 
 import { PostHogProvider as PHProvider, usePostHog } from 'posthog-react-native';
 
@@ -283,12 +282,7 @@ function ElectricianTabs() {
 
   return (
     <Tab.Navigator
-      tabBar={(props) => (
-        <>
-          <FloatingActionButton {...props} />
-          <FloatingTabBar {...props} />
-        </>
-      )}
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         // SPT-90 — kill the default tab bar container background; our

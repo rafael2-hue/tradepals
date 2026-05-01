@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { MenuView } from '@react-native-menu/menu';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
@@ -87,6 +88,50 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
 
   const indicatorWidth = tabLayouts.current[state.index]?.width ?? 0;
 
+  const handleCreate = (event: string) => {
+    if (event === 'newQuote') {
+      navigation.navigate('Quote', { screen: 'NewQuote' } as never);
+    } else if (event === 'newInvoice') {
+      navigation.navigate('Jobs', { screen: 'JobsList' } as never);
+    } else if (event === 'eicr' || event === 'eic' || event === 'meiwc') {
+      navigation.navigate('Certs', {
+        screen: 'EICRSectionHub',
+        params: { certificateType: event },
+      } as never);
+    }
+  };
+
+  const plusButton = (
+    <MenuView
+      key="__plus"
+      title="Create"
+      onPressAction={({ nativeEvent }) => handleCreate(nativeEvent.event)}
+      shouldOpenOnLongPress={false}
+      actions={[
+        { id: 'newQuote', title: 'New Quote' },
+        {
+          id: 'newCertificate',
+          title: 'New Certificate',
+          subactions: [
+            { id: 'eicr', title: 'EICR' },
+            { id: 'eic', title: 'EIC' },
+            { id: 'meiwc', title: 'MEIWC' },
+          ],
+        },
+        { id: 'newInvoice', title: 'New Invoice' },
+      ]}
+    >
+      <TouchableOpacity
+        style={styles.plus}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel="Create"
+      >
+        <Ionicons name="add" size={22} color={colors.white} />
+      </TouchableOpacity>
+    </MenuView>
+  );
+
   return (
     <Animated.View
       style={[
@@ -132,7 +177,7 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
             navigation.emit({ type: 'tabLongPress', target: route.key });
           };
 
-          return (
+          const tabEl = (
             <TouchableOpacity
               key={route.key}
               accessibilityRole="button"
@@ -159,6 +204,17 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
               </Text>
             </TouchableOpacity>
           );
+
+          // Inject the create-action "+" between Certs (idx 1) and Jobs (idx 2)
+          if (index === 1) {
+            return (
+              <React.Fragment key={route.key}>
+                {tabEl}
+                {plusButton}
+              </React.Fragment>
+            );
+          }
+          return tabEl;
         })}
       </View>
     </Animated.View>
@@ -210,5 +266,16 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     ...typography.tiny,
     fontWeight: '600',
     fontSize: 12,
+  },
+  plus: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.text.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginHorizontal: 4,
+    ...shadows.button,
   },
 });
