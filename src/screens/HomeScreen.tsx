@@ -10,6 +10,7 @@ import {
   Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { MenuView } from '@react-native-menu/menu';
 import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
 import { useFocusEffect } from '@react-navigation/native';
@@ -20,9 +21,10 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { ScreenContainer, ProfileAvatarButton, ListRow, EmptyState } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
-import { loadJobs } from '../lib/storage';
+import { loadJobs, saveJob } from '../lib/storage';
 import { Job } from '../types/job';
-import { formatGBP } from '../lib/utils';
+import type { Quote } from '../types/quote';
+import { formatGBP, generateUUID } from '../lib/utils';
 import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
 
 const greetingFor = (hour: number) => {
@@ -115,6 +117,47 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     if (ok) navigation.navigate('LiveSession');
   };
 
+  const handleNewInvoice = async () => {
+    if (!user?.id) {
+      Alert.alert('Sign in required', 'Sign in to create an invoice.');
+      return;
+    }
+    const blankQuote: Quote = {
+      customer_name: '',
+      job_summary: '',
+      line_items: [],
+      total_estimate_low: 0,
+      total_estimate_high: 0,
+      notes: '',
+      urgency: '',
+      timestamp: new Date().toISOString(),
+    };
+    const job: Job = {
+      id: generateUUID(),
+      conversation: [],
+      quote: blankQuote,
+      equipment: [],
+      paymentStatus: 'unpaid',
+      createdAt: Date.now(),
+      source: 'manual',
+      quoteStage: 'final',
+      invoiceStatus: 'none',
+    };
+    const ok = await saveJob(job, user.id);
+    if (!ok) {
+      Alert.alert('Could not start invoice', 'Please try again.');
+      return;
+    }
+    navigation.navigate('Jobs', { screen: 'OfficialQuote', params: { job } });
+  };
+
+  const handleNewCertificate = (type: 'eicr' | 'eic' | 'meiwc') => {
+    navigation.navigate('Certs', {
+      screen: 'EICRSectionHub',
+      params: { certificateType: type },
+    });
+  };
+
   const formatDate = (ts: number) =>
     new Date(ts).toLocaleDateString('en-GB', {
       day: 'numeric',
@@ -194,6 +237,46 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         )}
 
         <Text style={styles.sectionLabel}>QUICK ACTIONS</Text>
+
+        <TouchableOpacity
+          style={styles.actionCard}
+          onPress={handleNewInvoice}
+          activeOpacity={0.85}
+        >
+          <View style={styles.actionIcon}>
+            <Ionicons name="receipt-outline" size={22} color={colors.text.primary} />
+          </View>
+          <View style={styles.actionText}>
+            <Text style={styles.actionTitle}>New Invoice</Text>
+            <Text style={styles.actionDesc}>Bill a customer for completed work</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+        </TouchableOpacity>
+
+        <MenuView
+          title="New Certificate"
+          onPressAction={({ nativeEvent }) =>
+            handleNewCertificate(nativeEvent.event as 'eicr' | 'eic' | 'meiwc')
+          }
+          shouldOpenOnLongPress={false}
+          actions={[
+            { id: 'eicr', title: 'EICR' },
+            { id: 'eic', title: 'EIC' },
+            { id: 'meiwc', title: 'MEIWC' },
+          ]}
+        >
+          <TouchableOpacity style={styles.actionCard} activeOpacity={0.85}>
+            <View style={styles.actionIcon}>
+              <Ionicons name="document-text-outline" size={22} color={colors.text.primary} />
+            </View>
+            <View style={styles.actionText}>
+              <Text style={styles.actionTitle}>New Certificate</Text>
+              <Text style={styles.actionDesc}>Start an EICR, EIC, or MEIWC</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+          </TouchableOpacity>
+        </MenuView>
+
         <TouchableOpacity
           style={styles.actionCard}
           onPress={handleLiveSession}
