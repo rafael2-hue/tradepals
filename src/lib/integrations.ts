@@ -1,0 +1,110 @@
+// SPT-154 — accounting integration helpers. v1 covers FreeAgent only;
+// the same shape is reused for Xero / QuickBooks (SPT-155 umbrella).
+
+import * as WebBrowser from 'expo-web-browser';
+import { supabase } from './supabase';
+
+export type IntegrationProvider = 'freeagent' | 'xero' | 'quickbooks' | 'wave';
+
+export type IntegrationStatus = 'connected' | 'broken' | 'disconnected';
+
+export type IntegrationRow = {
+  id: string;
+  electrician_id: string;
+  provider: IntegrationProvider;
+  status: IntegrationStatus;
+  expires_at: string | null;
+  account_id: string | null;
+  created_at: string;
+  updated_at: string;
+  metadata: Record<string, unknown>;
+};
+
+/**
+ * Fetch the current electrician's row for a given provider, or null
+ * if no integration has been connected for that provider yet.
+ */
+export async function getIntegration(
+  electricianId: string,
+  provider: IntegrationProvider,
+): Promise<IntegrationRow | null> {
+  const { data, error } = await supabase
+    .from('integrations')
+    .select('id, electrician_id, provider, status, expires_at, account_id, created_at, updated_at, metadata')
+    .eq('electrician_id', electricianId)
+    .eq('provider', provider)
+    .maybeSingle();
+  if (error) {
+    console.error('[integrations] getIntegration failed:', error.message);
+    return null;
+  }
+  return (data as IntegrationRow | null) ?? null;
+}
+
+/**
+ * Walks the electrician through the FreeAgent OAuth flow. Resolves
+ * with `true` when the integration row has appeared (or updated) in
+ * the database after the in-app browser bounces back via deep link.
+ */
+export async function connectFreeAgent(electricianId: string): Promise<boolean> {
+  // 1. Ask the edge function to build the authorize URL — keeps client_id +
+  //    sandbox/production base URL on the server.
+  const { data, error } = await supabase.functions.invoke('freeagent-auth-url');
+  if (error || !data?.url) {
+    console.error('[integrations] freeagent-auth-url failed:', error);
+    return false;
+  }
+
+  // 2. Open the URL in an in-app auth session. expo-web-browser handles
+  //    the round-trip — when our callback edge fn 302s to
+  //    quotepilot://settings/integrations?provider=freeagent&status=ok,
+  //    openAuthSessionAsync resolves with that URL.
+  const result = await WebBrowser.openAuthSessionAsync(
+    data.url as string,
+    'quotepilot://settings/integrations',
+  );
+  if (result.type !== 'success' || !result.url) {
+    return false;
+  }
+
+  // 3. Poll the integrations row up to ~3s — the callback fn upserts
+  //    just before redirecting, so it should be there immediately.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const row = await getIntegration(electricianId, 'freeagent');
+    if (row && row.status === 'connected') return true;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return false;
+}
+
+/**
+ * Soft-disconnect: flip status to 'disconnected'. Tokens are still
+ * kept around briefly in case the user reconnects (less re-auth
+ * friction); a future cleanup job can hard-delete after 30 days.
+ */
+export async function disconnectFreeAgent(electricianId: string): Promise<boolean> {
+  const { error } = await supabase
+    .from('integrations')
+    .update({ status: 'disconnected' })
+    .eq('electrician_id', electricianId)
+    .eq('provider', 'freeagent');
+  if (error) {
+    console.error('[integrations] disconnect failed:', error.message);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Format a status for the Settings row: "Connected · 28 days left",
+ * "Reconnect", "Not connected", etc.
+ */
+export function describeIntegration(row: IntegrationRow | null): string {
+  if (!row || row.status === 'disconnected') return 'Not connected';
+  if (row.status === 'broken') return 'Reconnect';
+  if (!row.expires_at) return 'Connected';
+  const ms = new Date(row.expires_at).getTime() - Date.now();
+  const days = Math.max(0, Math.floor(ms / (1000 * 60 * 60 * 24)));
+  if (days <= 0) return 'Reconnect';
+  return `Connected · ${days}d left`;
+}

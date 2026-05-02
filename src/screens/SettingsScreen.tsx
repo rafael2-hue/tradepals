@@ -25,6 +25,13 @@ import { fetchEarnedTodayPence } from '../lib/payouts';
 import { useTheme, ThemePreference } from '../contexts/ThemeContext';
 import { fontFamilies } from '../constants/typography';
 import { formatGBP } from '../lib/utils';
+import {
+  connectFreeAgent,
+  disconnectFreeAgent,
+  describeIntegration,
+  getIntegration,
+  IntegrationRow,
+} from '../lib/integrations';
 
 export default function SettingsScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
@@ -35,14 +42,58 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
   const [subStatus, setSubStatus] = useState<SubscriptionStatus | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [earnedTodayPence, setEarnedTodayPence] = useState(0);
+  // SPT-154 — FreeAgent integration row (or null if not connected).
+  const [freeagent, setFreeagent] = useState<IntegrationRow | null>(null);
+  const [freeagentBusy, setFreeagentBusy] = useState(false);
+
+  const refreshFreeagent = useCallback(async () => {
+    if (!user?.id) return;
+    const row = await getIntegration(user.id, 'freeagent');
+    setFreeagent(row);
+  }, [user?.id]);
+
+  const handleFreeagentTap = useCallback(async () => {
+    if (!user?.id) return;
+    if (freeagent && freeagent.status === 'connected') {
+      Alert.alert(
+        'Disconnect FreeAgent?',
+        'TradePals will stop pushing your paid invoices and platform fees to FreeAgent.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Disconnect',
+            style: 'destructive',
+            onPress: async () => {
+              setFreeagentBusy(true);
+              await disconnectFreeAgent(user.id);
+              await refreshFreeagent();
+              setFreeagentBusy(false);
+            },
+          },
+        ],
+      );
+      return;
+    }
+    setFreeagentBusy(true);
+    const ok = await connectFreeAgent(user.id);
+    await refreshFreeagent();
+    setFreeagentBusy(false);
+    if (!ok) {
+      Alert.alert(
+        'Could not connect FreeAgent',
+        'Please try again. If the issue persists, contact support.',
+      );
+    }
+  }, [user?.id, freeagent, refreshFreeagent]);
 
   useFocusEffect(
     useCallback(() => {
       if (user?.id) {
         getSubscriptionStatus(user.id).then(setSubStatus);
         fetchEarnedTodayPence(user.id).then(setEarnedTodayPence);
+        refreshFreeagent();
       }
-    }, [user?.id]),
+    }, [user?.id, refreshFreeagent]),
   );
 
   const tier = subStatus?.tier ?? 'free';
@@ -135,6 +186,14 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
             if (!requireFeature('analytics_dashboard')) return;
             navigation.navigate('Analytics');
           }}
+        />
+        {/* SPT-154 — FreeAgent integration. Auto-pushes paid invoices +
+            platform fees so HMRC bookkeeping requires no manual entry. */}
+        <SettingsRow
+          label="FreeAgent"
+          icon={<Ionicons name="cube" size={18} color={colors.text.secondary} />}
+          value={freeagentBusy ? 'Connecting...' : describeIntegration(freeagent)}
+          onPress={handleFreeagentTap}
         />
         {/* SPT-70 — Referral Earnings is now its own primary tab; the
             Settings row was removed to avoid a duplicate entry point.
