@@ -321,8 +321,14 @@ Deno.serve(async (req) => {
       const session = event.data.object as Stripe.Checkout.Session;
       const metadata = session.metadata || {};
 
-      if (metadata.platform !== 'quotepilot' || metadata.type !== 'invoice') {
-        // Not our invoice — ignore
+      // SPT-169 — `send-invoice` stamps `platform: 'tradepals'` since the
+      // SPT-167 raw-URL change; `create-payment-intent` still stamps
+      // `'quotepilot'`. Accept either so both paths flip payment_status
+      // and trigger the FreeAgent push.
+      const isOurs =
+        (metadata.platform === 'tradepals' || metadata.platform === 'quotepilot') &&
+        metadata.type === 'invoice';
+      if (!isOurs) {
         return new Response(JSON.stringify({ received: true }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
@@ -525,7 +531,11 @@ Deno.serve(async (req) => {
       const paymentIntent = event.data.object as Stripe.PaymentIntent;
       const metadata = paymentIntent.metadata || {};
 
-      if (metadata.platform !== 'quotepilot' || metadata.type !== 'invoice') {
+      // SPT-169 — accept both rebrand strings; see checkout.session.completed above.
+      const isOurs =
+        (metadata.platform === 'tradepals' || metadata.platform === 'quotepilot') &&
+        metadata.type === 'invoice';
+      if (!isOurs) {
         return new Response(JSON.stringify({ received: true }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
