@@ -300,6 +300,7 @@ Deno.serve(async (req) => {
 
   try {
     const { job_id, kind = 'paid' } = await req.json();
+    console.log(`[push-to-freeagent] start job=${job_id} kind=${kind} live_push=${LIVE_PUSH}`);
     if (!job_id) return jsonResponse(400, { error: 'job_id required' });
 
     const { data: job, error: jobErr } = await supabase
@@ -307,7 +308,15 @@ Deno.serve(async (req) => {
       .select('*')
       .eq('id', job_id)
       .single();
-    if (jobErr || !job) return jsonResponse(404, { error: 'job_not_found' });
+    if (jobErr || !job) {
+      console.error(`[push-to-freeagent] job_not_found job=${job_id} err=${jobErr?.message}`);
+      return jsonResponse(404, { error: 'job_not_found' });
+    }
+    console.log(
+      `[push-to-freeagent] job loaded electrician=${job.electrician_id} ` +
+        `invoice_amount=${job.invoice_amount} platform_fee_pence=${job.platform_fee_pence} ` +
+        `referrer_fee_pence=${job.referrer_fee_pence} customer_email=${job.customer_email}`,
+    );
 
     const { data: integration } = await supabase
       .from('integrations')
@@ -318,8 +327,10 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (!integration) {
+      console.log(`[push-to-freeagent] no_integration electrician=${job.electrician_id}`);
       return jsonResponse(200, { skipped: 'no_integration' });
     }
+    console.log(`[push-to-freeagent] integration found id=${integration.id} expires_at=${integration.expires_at}`);
 
     const fresh = await refreshIfNeeded(integration as Integration);
     const apiBase = (fresh.metadata?.api_base as string)
@@ -361,11 +372,17 @@ Deno.serve(async (req) => {
     const customerAddress: string | null =
       sourceQuote.customer_address ?? null;
 
+    console.log(
+      `[push-to-freeagent] live push: api_base=${apiBase} totalPounds=${totalPounds} ` +
+        `customer={name=${customerName}, email=${customerEmail}}`,
+    );
+
     const contactUrl = await ensureContact(apiBase, fresh.access_token, {
       name: customerName,
       email: customerEmail,
       address: customerAddress,
     });
+    console.log(`[push-to-freeagent] customer contact ready url=${contactUrl}`);
 
     const invoice = await pushInvoice(
       apiBase,
@@ -374,6 +391,7 @@ Deno.serve(async (req) => {
       job,
       totalPounds,
     );
+    console.log(`[push-to-freeagent] invoice pushed id=${invoice.id} url=${invoice.url}`);
 
     // SPT-171 — fee Bills. The platform fee + (if applicable) referrer
     // fee record as deductible expenses against the same job. Both
@@ -399,6 +417,7 @@ Deno.serve(async (req) => {
     if (!feeBillId && platformFeePence > 0) {
       try {
         const supplierUrl = await ensureTradePalsSupplier();
+        console.log(`[push-to-freeagent] tradepals supplier ready url=${supplierUrl}`);
         const bill = await pushBill(apiBase, fresh.access_token, {
           contactUrl: supplierUrl,
           totalPounds: platformFeePence / 100,
@@ -407,6 +426,7 @@ Deno.serve(async (req) => {
           datedOn: today,
         });
         feeBillId = bill.id;
+        console.log(`[push-to-freeagent] platform fee bill pushed id=${feeBillId}`);
       } catch (err: any) {
         console.error('[push-to-freeagent] platform fee bill failed:', err?.message || err);
       }
@@ -424,6 +444,7 @@ Deno.serve(async (req) => {
           datedOn: today,
         });
         referrerBillId = bill.id;
+        console.log(`[push-to-freeagent] referrer fee bill pushed id=${referrerBillId}`);
       } catch (err: any) {
         console.error('[push-to-freeagent] referrer bill failed:', err?.message || err);
       }
