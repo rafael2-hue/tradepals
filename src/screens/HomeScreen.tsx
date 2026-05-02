@@ -65,7 +65,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     const todayMs = todayStart.getTime();
     const moneyInToday = jobs
       .filter((j) => j.paymentStatus === 'paid' && (j.invoicePaidAt ?? 0) >= todayMs)
-      .reduce((sum, j) => sum + (j.amountPaid ?? j.invoiceAmount ?? 0), 0);
+      .reduce((sum, j) => sum + (j.invoiceAmount ?? j.amountPaid ?? 0), 0);
     const pendingInvoices = jobs.filter(
       (j) => j.invoiceStatus === 'sent' && j.paymentStatus !== 'paid',
     ).length;

@@ -135,6 +135,13 @@ async function handlePaymentCompleted(
       referrer_fee_pence: referrerPayoutPence,
       electrician_payout_pence: electricianPayoutPence,
       payout_eligible_at: payoutEligibleAt,
+      // SPT-169 — backfill invoice_amount from the actual Stripe paid
+      // amount. Pre-fix, this column was only written by the client-side
+      // sendJobInvoice flow, so jobs paid via the raw-URL path landed
+      // with invoice_amount=null — which broke Home 'Money in Today'
+      // (zero contribution) and push-to-freeagent (£0 invoice → FreeAgent
+      // rejected → cascade-failed both bills).
+      invoice_amount: amountPounds,
     })
     .eq('id', jobId);
 
