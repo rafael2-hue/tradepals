@@ -9,3 +9,9 @@ verify_jwt = false
 
 [functions.issue-payouts]
 verify_jwt = false
+
+# SPT-154 — FreeAgent redirects the customer's browser back here after
+# OAuth approval; there's no JWT in that request. State-param check is
+# done inside the function (electrician_id round-trips through `state`).
+[functions.freeagent-oauth-callback]
+verify_jwt = false
