@@ -188,7 +188,9 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         <View style={styles.tilesRow}>
           <View style={[styles.tile, styles.tileLeft]}>
             <Text style={styles.tileLabel}>MONEY IN TODAY</Text>
-            <Text style={styles.tileValue}>{formatGBP(stats.moneyInToday)}</Text>
+            <Text style={[styles.tileValue, styles.tileValueMoney]}>
+              {formatGBP(stats.moneyInToday)}
+            </Text>
           </View>
           <View style={[styles.tile, styles.tileRight]}>
             <Text style={styles.tileLabel}>AWAITING PAYMENT</Text>
@@ -340,6 +342,9 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     tileValue: {
       ...typography.h2,
       color: colors.text.primary,
+    },
+    tileValueMoney: {
+      color: colors.status.success,
     },
     sectionHeaderRow: {
       flexDirection: 'row',
