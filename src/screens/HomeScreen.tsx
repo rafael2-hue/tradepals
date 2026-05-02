@@ -244,7 +244,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           activeOpacity={0.85}
         >
           <View style={styles.actionIcon}>
-            <Ionicons name="receipt-outline" size={22} color={colors.text.primary} />
+            <Ionicons name="receipt" size={22} color={colors.text.primary} />
           </View>
           <View style={styles.actionText}>
             <Text style={styles.actionTitle}>New Invoice</Text>
@@ -267,7 +267,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         >
           <TouchableOpacity style={styles.actionCard} activeOpacity={0.85}>
             <View style={styles.actionIcon}>
-              <Ionicons name="document-text-outline" size={22} color={colors.text.primary} />
+              <Ionicons name="document-text" size={22} color={colors.text.primary} />
             </View>
             <View style={styles.actionText}>
               <Text style={styles.actionTitle}>New Certificate</Text>
