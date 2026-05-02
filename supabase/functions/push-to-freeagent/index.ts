@@ -250,6 +250,37 @@ async function pushInvoice(
 }
 
 /**
+ * SPT-169 — flip an invoice from Draft → Sent so it shows up under the
+ * default 'Invoices' view in the FA UI. POST /v2/invoices/{id}/transitions/mark_as_sent
+ * is idempotent on the FA side (already-Sent transitions just 200/422
+ * harmlessly). Failures are non-fatal — the invoice still exists, just
+ * stays as Draft until the user marks it manually.
+ */
+async function markInvoiceSent(
+  apiBase: string,
+  token: string,
+  invoiceUrl: string,
+): Promise<{ status: number; body: string } | null> {
+  try {
+    // FA uses PUT for invoice state transitions per their v2 docs.
+    const res = await fetch(`${invoiceUrl}/transitions/mark_as_sent`, {
+      method: 'PUT',
+      headers: faHeaders(token),
+    });
+    const text = await res.text();
+    if (!res.ok && res.status !== 422) {
+      console.error(`[push-to-freeagent] mark_as_sent failed ${res.status}: ${text.slice(0, 200)}`);
+    } else {
+      console.log(`[push-to-freeagent] mark_as_sent ok status=${res.status}`);
+    }
+    return { status: res.status, body: text.slice(0, 200) };
+  } catch (err: any) {
+    console.error('[push-to-freeagent] mark_as_sent threw:', err?.message || err);
+    return null;
+  }
+}
+
+/**
  * SPT-171 — POST /v2/bills for a single platform/referrer fee. Returns
  * the new bill's URL + ID, or throws on a non-2xx so the handler can
  * log + skip cleanly without taking down the invoice push.
@@ -336,10 +367,90 @@ Deno.serve(async (req) => {
     const apiBase = (fresh.metadata?.api_base as string)
       ?? 'https://api.sandbox.freeagent.com';
 
+    // SPT-169 diag — fetch the connected FA company up front so it
+    // surfaces in every response (even idempotency-skipped ones), so we
+    // can verify the user's browser session is on the same FA account
+    // we OAuth'd into.
+    let connectedCompany: { name?: string; type?: string; subdomain?: string } | null = null;
+    try {
+      const companyRes = await fetch(`${apiBase}/v2/company`, {
+        headers: faHeaders(fresh.access_token),
+      });
+      if (companyRes.ok) {
+        const cjson = await companyRes.json();
+        connectedCompany = {
+          name: cjson?.company?.name,
+          type: cjson?.company?.type,
+          subdomain: cjson?.company?.subdomain,
+        };
+      } else {
+        console.error(`[push-to-freeagent] /v2/company lookup failed: ${companyRes.status}`);
+      }
+    } catch (err: any) {
+      console.error('[push-to-freeagent] /v2/company threw:', err?.message || err);
+    }
+    console.log(`[push-to-freeagent] connected_company=${JSON.stringify(connectedCompany)}`);
+
+    // SPT-169 diag — list the most recent invoices via API so we can
+    // tell whether the FA UI is just stale or our invoices truly aren't
+    // landing in the connected account.
+    let recentInvoices: any[] = [];
+    try {
+      const listRes = await fetch(`${apiBase}/v2/invoices?per_page=10&sort=-dated_on`, {
+        headers: faHeaders(fresh.access_token),
+      });
+      if (listRes.ok) {
+        const ljson = await listRes.json();
+        recentInvoices = (ljson?.invoices ?? []).map((inv: any) => ({
+          url: inv.url,
+          reference: inv.reference,
+          dated_on: inv.dated_on,
+          total_value: inv.total_value,
+          status: inv.status,
+        }));
+      } else {
+        console.error(`[push-to-freeagent] /v2/invoices list failed: ${listRes.status}`);
+      }
+    } catch (err: any) {
+      console.error('[push-to-freeagent] /v2/invoices list threw:', err?.message || err);
+    }
+
     const externalIds = (job.external_ids ?? {}) as Record<string, any>;
     const existingFA = externalIds.freeagent ?? {};
     if (kind === 'paid' && existingFA.invoice_id) {
-      return jsonResponse(200, { skipped: 'already_pushed', invoice_id: existingFA.invoice_id });
+      // SPT-169 — backfill mark_as_sent on the existing invoice in case
+      // it was created before we added the transition step (or any prior
+      // run died before flipping). Idempotent on FA.
+      let markRes: any = null;
+      if (existingFA.invoice_url) {
+        markRes = await markInvoiceSent(apiBase, fresh.access_token, existingFA.invoice_url);
+      }
+      // Re-fetch list AFTER mark so the response reflects current state.
+      let postMarkInvoices: any[] = [];
+      try {
+        const listRes = await fetch(`${apiBase}/v2/invoices?per_page=10&sort=-dated_on`, {
+          headers: faHeaders(fresh.access_token),
+        });
+        if (listRes.ok) {
+          const ljson = await listRes.json();
+          postMarkInvoices = (ljson?.invoices ?? []).map((inv: any) => ({
+            url: inv.url,
+            reference: inv.reference,
+            total_value: inv.total_value,
+            status: inv.status,
+          }));
+        }
+      } catch {
+        /* non-fatal */
+      }
+      return jsonResponse(200, {
+        skipped: 'already_pushed',
+        invoice_id: existingFA.invoice_id,
+        invoice_url: existingFA.invoice_url ?? null,
+        connected_company: connectedCompany,
+        mark_sent_result: markRes,
+        invoices_after_mark: postMarkInvoices,
+      });
     }
     if (kind === 'refund' && existingFA.credit_note_id) {
       return jsonResponse(200, { skipped: 'already_credited', credit_note_id: existingFA.credit_note_id });
@@ -392,6 +503,11 @@ Deno.serve(async (req) => {
       totalPounds,
     );
     console.log(`[push-to-freeagent] invoice pushed id=${invoice.id} url=${invoice.url}`);
+
+    // SPT-169 — FA creates invoices in Draft regardless of the status
+    // field we pass; flip to Sent so it shows up in the default UI list.
+    await markInvoiceSent(apiBase, fresh.access_token, invoice.url);
+    console.log(`[push-to-freeagent] invoice marked Sent id=${invoice.id}`);
 
     // SPT-171 — fee Bills. The platform fee + (if applicable) referrer
     // fee record as deductible expenses against the same job. Both
@@ -477,6 +593,7 @@ Deno.serve(async (req) => {
       referrer_bill_id: referrerBillId ?? null,
       api_base: apiBase,
       job_id,
+      connected_company: connectedCompany,
     });
   } catch (err: any) {
     // Don't fail the calling webhook — payment is already recorded
