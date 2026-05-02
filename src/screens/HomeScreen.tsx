@@ -344,7 +344,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       color: colors.text.primary,
     },
     tileValueMoney: {
-      color: colors.status.success,
+      color: colors.statusText.success,
     },
     sectionHeaderRow: {
       flexDirection: 'row',

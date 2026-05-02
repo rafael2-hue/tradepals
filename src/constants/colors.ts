@@ -88,6 +88,10 @@ export const colors = {
   // Status text — used inline in badges / pills
   statusText: {
     warning: '#FF9500',
+    // Deeper than `status.success` (#34C759 reads neon on white at large
+    // type sizes) — for big income figures like the Home 'Money in Today'
+    // tile where the iOS system green looks toy-ish.
+    success: '#15803D',
   },
 
   // Navigation — bottom tab bar
