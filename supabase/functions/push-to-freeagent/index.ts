@@ -15,9 +15,12 @@
 //      bank reconciliation explanation against it is created — that's
 //      the user's normal monthly workflow, so we don't try to fake a
 //      bank account here).
-//   3. The TradePals platform fee + referrer fee remain TODO; the
-//      electrician can categorise the Stripe payout drop manually
-//      until we add Bills/Expenses logic.
+//   3. SPT-171 — TradePals platform-fee Bill against a shared
+//      'TradePals' supplier, categorised as Bank/Finance Charges. Net
+//      effect: gross income on the invoice + matched deduction on the
+//      Bill = correct taxable position for HMRC.
+//   4. SPT-171 — Referrer-fee Bill against the same supplier when the
+//      job was passed through SPT-41's referral flow.
 //
 // On refund: TODO — credit-note path lands in a follow-up.
 
@@ -30,6 +33,13 @@ const supabase = createClient(supabaseUrl, serviceKey);
 const CLIENT_ID = Deno.env.get('FREEAGENT_CLIENT_ID')!;
 const CLIENT_SECRET = Deno.env.get('FREEAGENT_CLIENT_SECRET')!;
 const LIVE_PUSH = Deno.env.get('FREEAGENT_LIVE_PUSH') === 'true';
+
+// SPT-171 — FreeAgent /v2/bills requires a category URL. Default to
+// 285 (Bank/Finance Charges) which is part of FreeAgent's standard UK
+// chart of accounts and present on every UK account incl. sandbox.
+// Override via env if a customer's chart uses a different code.
+const FEE_CATEGORY_PATH =
+  Deno.env.get('FREEAGENT_FEE_CATEGORY_PATH') ?? '/v2/categories/285';
 
 type Provider = 'freeagent';
 type Integration = {
@@ -239,6 +249,48 @@ async function pushInvoice(
   return { url, id };
 }
 
+/**
+ * SPT-171 — POST /v2/bills for a single platform/referrer fee. Returns
+ * the new bill's URL + ID, or throws on a non-2xx so the handler can
+ * log + skip cleanly without taking down the invoice push.
+ */
+async function pushBill(
+  apiBase: string,
+  token: string,
+  params: {
+    contactUrl: string;
+    totalPounds: number;
+    reference: string;
+    comment: string;
+    datedOn: string;
+  },
+): Promise<{ url: string; id: string }> {
+  const res = await fetch(`${apiBase}/v2/bills`, {
+    method: 'POST',
+    headers: faHeaders(token),
+    body: JSON.stringify({
+      bill: {
+        contact: params.contactUrl,
+        reference: params.reference,
+        dated_on: params.datedOn,
+        due_on: params.datedOn,
+        currency: 'GBP',
+        total_value: params.totalPounds.toFixed(2),
+        category: `${apiBase}${FEE_CATEGORY_PATH}`,
+        comment: params.comment,
+      },
+    }),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`pushBill failed ${res.status}: ${text.slice(0, 300)}`);
+  }
+  const data = await res.json();
+  const url = data?.bill?.url as string;
+  const id = url?.split('/').pop() ?? '';
+  return { url, id };
+}
+
 // ── Handler ──────────────────────────────────────────────────────────
 
 Deno.serve(async (req) => {
@@ -323,6 +375,60 @@ Deno.serve(async (req) => {
       totalPounds,
     );
 
+    // SPT-171 — fee Bills. The platform fee + (if applicable) referrer
+    // fee record as deductible expenses against the same job. Both
+    // bills point at a shared 'TradePals' supplier contact so the
+    // electrician sees one supplier in their FreeAgent ledger.
+    // Failures are logged + swallowed — the invoice push is the
+    // primary record; bills can be retried by replaying the webhook.
+    const today = new Date().toISOString().slice(0, 10);
+    const platformFeePence = Number(job.platform_fee_pence ?? 0);
+    const referrerFeePence = Number(job.referrer_fee_pence ?? 0);
+
+    let tradePalsSupplierUrl: string | null = existingFA.tradepals_supplier_url ?? null;
+    const ensureTradePalsSupplier = async (): Promise<string> => {
+      if (tradePalsSupplierUrl) return tradePalsSupplierUrl;
+      tradePalsSupplierUrl = await ensureContact(apiBase, fresh.access_token, {
+        name: 'TradePals',
+        email: 'fees@tradepals.co',
+      });
+      return tradePalsSupplierUrl;
+    };
+
+    let feeBillId: string | undefined = existingFA.fee_bill_id;
+    if (!feeBillId && platformFeePence > 0) {
+      try {
+        const supplierUrl = await ensureTradePalsSupplier();
+        const bill = await pushBill(apiBase, fresh.access_token, {
+          contactUrl: supplierUrl,
+          totalPounds: platformFeePence / 100,
+          reference: `TP-FEE-${String(job.id).slice(0, 8)}`,
+          comment: `TradePals platform fee for job ${job.id}`,
+          datedOn: today,
+        });
+        feeBillId = bill.id;
+      } catch (err: any) {
+        console.error('[push-to-freeagent] platform fee bill failed:', err?.message || err);
+      }
+    }
+
+    let referrerBillId: string | undefined = existingFA.referrer_bill_id;
+    if (!referrerBillId && referrerFeePence > 0) {
+      try {
+        const supplierUrl = await ensureTradePalsSupplier();
+        const bill = await pushBill(apiBase, fresh.access_token, {
+          contactUrl: supplierUrl,
+          totalPounds: referrerFeePence / 100,
+          reference: `TP-REF-${String(job.id).slice(0, 8)}`,
+          comment: `Referrer fee for job ${job.id} (TradePals network)`,
+          datedOn: today,
+        });
+        referrerBillId = bill.id;
+      } catch (err: any) {
+        console.error('[push-to-freeagent] referrer bill failed:', err?.message || err);
+      }
+    }
+
     await supabase
       .from('jobs')
       .update({
@@ -333,6 +439,11 @@ Deno.serve(async (req) => {
             contact_url: contactUrl,
             invoice_url: invoice.url,
             invoice_id: invoice.id,
+            ...(tradePalsSupplierUrl
+              ? { tradepals_supplier_url: tradePalsSupplierUrl }
+              : {}),
+            ...(feeBillId ? { fee_bill_id: feeBillId } : {}),
+            ...(referrerBillId ? { referrer_bill_id: referrerBillId } : {}),
           },
         },
       })
@@ -341,6 +452,8 @@ Deno.serve(async (req) => {
     return jsonResponse(200, {
       ok: true,
       invoice_id: invoice.id,
+      fee_bill_id: feeBillId ?? null,
+      referrer_bill_id: referrerBillId ?? null,
       api_base: apiBase,
       job_id,
     });
