@@ -251,6 +251,23 @@ async function handlePaymentCompleted(
       console.error('Customer push error:', pushErr);
     }
   }
+
+  // SPT-154 — fan out to accounting integrations. Fire-and-forget; the
+  // payment is already recorded in our DB whether or not the third
+  // party push lands. push-to-freeagent no-ops if the electrician
+  // hasn't connected FreeAgent.
+  try {
+    await fetch(`${supabaseUrl}/functions/v1/push-to-freeagent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${supabaseServiceKey}`,
+      },
+      body: JSON.stringify({ job_id: jobId, kind: 'paid' }),
+    });
+  } catch (pushFA) {
+    console.error('[stripe-webhook] push-to-freeagent invoke failed:', pushFA);
+  }
 }
 
 Deno.serve(async (req) => {
@@ -479,6 +496,20 @@ Deno.serve(async (req) => {
               occurredAt: refundedAt,
             });
           }
+        }
+
+        // SPT-154 — fan out to FreeAgent for credit-note + bill reversals.
+        try {
+          await fetch(`${supabaseUrl}/functions/v1/push-to-freeagent`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${supabaseServiceKey}`,
+            },
+            body: JSON.stringify({ job_id: jobId, kind: 'refund' }),
+          });
+        } catch (pushFA) {
+          console.error('[stripe-webhook] refund push-to-freeagent failed:', pushFA);
         }
       } else {
         console.error('[stripe-webhook] charge.refunded: could not match job for', charge.id, paymentIntentId);
