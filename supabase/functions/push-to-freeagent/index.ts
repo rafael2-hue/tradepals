@@ -1,30 +1,25 @@
 // SPT-154 — Push a paid invoice to the electrician's FreeAgent ledger.
 //
-// Called by `stripe-webhook` on `payment_intent.succeeded` / refund
-// events. Idempotent: keys against `jobs.external_ids.freeagent` to
-// skip if the invoice is already pushed.
+// Called by `stripe-webhook` on payment success / refund events.
+// Idempotent against `jobs.external_ids.freeagent`.
 //
-// Steps for a normal paid invoice:
-//   1. Look up integrations row for (electrician, 'freeagent'). If
-//      missing or status != 'connected', no-op.
-//   2. Refresh the access token if it's near expiry.
-//   3. Resolve / create the FreeAgent contact for this customer.
-//   4. POST /v2/invoices — gross invoice, status = 'Paid', dated to
-//      the payment date, with line items copied from
-//      jobs.officialQuote.line_items.
-//   5. POST /v2/bills — TradePals platform fee as a deductible
-//      expense, linked to the same job for traceability.
-//   6. POST /v2/bills — referrer fee (if SPT-41 referral applies).
-//   7. Persist the resulting IDs into jobs.external_ids.freeagent.
+// Live-push gating:
+//   - FREEAGENT_LIVE_PUSH=true on the env → real POSTs to FreeAgent.
+//   - Otherwise → log-only (returns a `dry_run` flag) so the function
+//     is safe to deploy while the integration is being verified end
+//     to end. Flip the env var when you're confident.
 //
-// Refunds:
-//   - Look up jobs.external_ids.freeagent.invoice_id.
-//   - POST /v2/credit_notes referencing it; reverse the bills.
+// What lands in FreeAgent on a successful paid push:
+//   1. Customer contact (search-by-email; create if missing).
+//   2. Invoice with `status: Sent` (FreeAgent auto-marks paid when the
+//      bank reconciliation explanation against it is created — that's
+//      the user's normal monthly workflow, so we don't try to fake a
+//      bank account here).
+//   3. The TradePals platform fee + referrer fee remain TODO; the
+//      electrician can categorise the Stripe payout drop manually
+//      until we add Bills/Expenses logic.
 //
-// SCAFFOLDING: this file holds the shape and idempotency / token
-// refresh logic. The FreeAgent API calls are stubbed with TODOs so
-// the function can be deployed and called without doing real damage
-// on FreeAgent until the live API integration lands.
+// On refund: TODO — credit-note path lands in a follow-up.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 
@@ -34,9 +29,9 @@ const supabase = createClient(supabaseUrl, serviceKey);
 
 const CLIENT_ID = Deno.env.get('FREEAGENT_CLIENT_ID')!;
 const CLIENT_SECRET = Deno.env.get('FREEAGENT_CLIENT_SECRET')!;
+const LIVE_PUSH = Deno.env.get('FREEAGENT_LIVE_PUSH') === 'true';
 
 type Provider = 'freeagent';
-
 type Integration = {
   id: string;
   electrician_id: string;
@@ -82,7 +77,6 @@ async function refreshIfNeeded(integration: Integration): Promise<Integration> {
   });
   const json = await res.json();
   if (!res.ok || !json.access_token) {
-    // Refresh failed — mark broken so the UI can prompt reconnect.
     await supabase
       .from('integrations')
       .update({ status: 'broken' })
@@ -111,6 +105,142 @@ async function refreshIfNeeded(integration: Integration): Promise<Integration> {
   };
 }
 
+// ── FreeAgent API helpers ────────────────────────────────────────────
+
+function faHeaders(token: string): HeadersInit {
+  return {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    'User-Agent': 'TradePals/1.0',
+  };
+}
+
+/**
+ * Look up an existing FreeAgent contact by email; create one if not
+ * found. Returns the contact's FreeAgent URL (which is how FA refers
+ * to relations in subsequent payloads).
+ */
+async function ensureContact(
+  apiBase: string,
+  token: string,
+  customer: { name?: string | null; email?: string | null; address?: string | null },
+): Promise<string> {
+  const headers = faHeaders(token);
+
+  if (customer.email) {
+    const search = await fetch(
+      `${apiBase}/v2/contacts?view=all&q=${encodeURIComponent(customer.email)}`,
+      { headers },
+    );
+    if (search.ok) {
+      const data = await search.json();
+      const match = (data?.contacts ?? []).find(
+        (c: any) =>
+          (c.email ?? '').toLowerCase() === customer.email!.toLowerCase(),
+      );
+      if (match?.url) return match.url as string;
+    }
+  }
+
+  const fullName = (customer.name ?? '').trim() || 'Customer';
+  const [first, ...rest] = fullName.split(/\s+/);
+  const last = rest.join(' ') || '-';
+
+  const create = await fetch(`${apiBase}/v2/contacts`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      contact: {
+        first_name: first,
+        last_name: last,
+        email: customer.email || undefined,
+        address1: customer.address || undefined,
+      },
+    }),
+  });
+  if (!create.ok) {
+    const text = await create.text();
+    throw new Error(`ensureContact failed ${create.status}: ${text.slice(0, 300)}`);
+  }
+  const data = await create.json();
+  return data?.contact?.url as string;
+}
+
+/**
+ * Create a Sent invoice in FreeAgent matching the job's officialQuote
+ * (or estimate quote, if officialQuote is missing). Falls back to a
+ * single-line invoice if there are no line items.
+ */
+async function pushInvoice(
+  apiBase: string,
+  token: string,
+  contactUrl: string,
+  job: any,
+  totalPounds: number,
+): Promise<{ url: string; id: string }> {
+  const sourceQuote = job.official_quote || job.quote || {};
+  const lineItems: any[] = sourceQuote.line_items ?? [];
+  const materials: any[] = (sourceQuote.materials ?? []).filter(Boolean);
+
+  const items: any[] = [];
+  lineItems.forEach((li, i) => {
+    items.push({
+      position: i + 1,
+      description: li.description || 'Electrical work',
+      quantity: '1',
+      price: Number(li.estimated_cost ?? 0).toFixed(2),
+      item_type: 'Services',
+    });
+  });
+  materials.forEach((m, i) => {
+    items.push({
+      position: lineItems.length + i + 1,
+      description: m.name || 'Material',
+      quantity: String(m.quantity ?? 1),
+      price: Number(m.estimated_cost ?? 0).toFixed(2),
+      item_type: 'Products',
+    });
+  });
+
+  if (items.length === 0) {
+    items.push({
+      position: 1,
+      description: sourceQuote.job_summary || 'Electrical work',
+      quantity: '1',
+      price: totalPounds.toFixed(2),
+      item_type: 'Services',
+    });
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const res = await fetch(`${apiBase}/v2/invoices`, {
+    method: 'POST',
+    headers: faHeaders(token),
+    body: JSON.stringify({
+      invoice: {
+        contact: contactUrl,
+        dated_on: today,
+        payment_terms_in_days: 0,
+        currency: 'GBP',
+        status: 'Sent',
+        invoice_items: items,
+        comments: `TradePals invoice — job ${job.id}`,
+      },
+    }),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`pushInvoice failed ${res.status}: ${text.slice(0, 300)}`);
+  }
+  const data = await res.json();
+  const url = data?.invoice?.url as string;
+  const id = url?.split('/').pop() ?? '';
+  return { url, id };
+}
+
+// ── Handler ──────────────────────────────────────────────────────────
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -127,8 +257,6 @@ Deno.serve(async (req) => {
       .single();
     if (jobErr || !job) return jsonResponse(404, { error: 'job_not_found' });
 
-    // Look up the electrician's FreeAgent integration. If missing /
-    // disconnected, no-op — not every electrician uses FreeAgent.
     const { data: integration } = await supabase
       .from('integrations')
       .select('*')
@@ -145,7 +273,6 @@ Deno.serve(async (req) => {
     const apiBase = (fresh.metadata?.api_base as string)
       ?? 'https://api.sandbox.freeagent.com';
 
-    // Idempotency check.
     const externalIds = (job.external_ids ?? {}) as Record<string, any>;
     const existingFA = externalIds.freeagent ?? {};
     if (kind === 'paid' && existingFA.invoice_id) {
@@ -155,44 +282,73 @@ Deno.serve(async (req) => {
       return jsonResponse(200, { skipped: 'already_credited', credit_note_id: existingFA.credit_note_id });
     }
 
-    // TODO: real FreeAgent API calls. Stubbed for now so the function
-    // is safe to deploy; the wiring (stripe-webhook → push-to-freeagent
-    // → integrations row resolution → token refresh → idempotency) is
-    // exercised end-to-end without writing to FreeAgent.
-    //
-    // Implementation outline:
-    //   const headers = {
-    //     'Authorization': `Bearer ${fresh.access_token}`,
-    //     'Content-Type': 'application/json',
-    //     'Accept': 'application/json',
-    //   };
-    //   const contactId = await ensureContact(apiBase, headers, job);
-    //   const invoiceId = await pushInvoice(apiBase, headers, job, contactId);
-    //   const feeBillId = await pushPlatformFeeBill(apiBase, headers, job, invoiceId);
-    //   const referrerBillId = job.referred_by
-    //     ? await pushReferrerBill(apiBase, headers, job, invoiceId)
-    //     : null;
-    //   await supabase.from('jobs').update({
-    //     external_ids: {
-    //       ...externalIds,
-    //       freeagent: { invoice_id: invoiceId, fee_bill_id: feeBillId, referrer_bill_id: referrerBillId },
-    //     },
-    //   }).eq('id', job_id);
+    if (kind === 'refund') {
+      // Refund credit-note path is a follow-up. Fail soft so the
+      // payment refund flow itself is unblocked.
+      console.log(
+        `[push-to-freeagent] refund credit-note skipped (TODO) for job ${job_id}`,
+      );
+      return jsonResponse(200, { ok: true, skipped: 'refund_todo', job_id });
+    }
 
-    console.log(
-      `[push-to-freeagent] ${kind} push pending for job ${job_id}` +
-        ` against ${apiBase} (live API call stubbed)`,
+    if (!LIVE_PUSH) {
+      console.log(
+        `[push-to-freeagent] DRY RUN — would push invoice for job ${job_id} ` +
+          `to ${apiBase} (set FREEAGENT_LIVE_PUSH=true to enable real calls)`,
+      );
+      return jsonResponse(200, { ok: true, dry_run: true, api_base: apiBase, job_id });
+    }
+
+    // ── Live push ────────────────────────────────────────────────
+    const totalPounds = Number(job.invoice_amount ?? job.amount_paid ?? 0);
+    const sourceQuote = job.official_quote || job.quote || {};
+    const customerName: string | null =
+      sourceQuote.customer_name ?? job.customer_name ?? null;
+    const customerEmail: string | null =
+      job.customer_email ?? null;
+    const customerAddress: string | null =
+      sourceQuote.customer_address ?? null;
+
+    const contactUrl = await ensureContact(apiBase, fresh.access_token, {
+      name: customerName,
+      email: customerEmail,
+      address: customerAddress,
+    });
+
+    const invoice = await pushInvoice(
+      apiBase,
+      fresh.access_token,
+      contactUrl,
+      job,
+      totalPounds,
     );
+
+    await supabase
+      .from('jobs')
+      .update({
+        external_ids: {
+          ...externalIds,
+          freeagent: {
+            ...existingFA,
+            contact_url: contactUrl,
+            invoice_url: invoice.url,
+            invoice_id: invoice.id,
+          },
+        },
+      })
+      .eq('id', job_id);
 
     return jsonResponse(200, {
       ok: true,
-      stubbed: true,
+      invoice_id: invoice.id,
       api_base: apiBase,
       job_id,
-      kind,
     });
   } catch (err: any) {
+    // Don't fail the calling webhook — payment is already recorded
+    // in our DB. Log and surface the error in the response so the
+    // operator can see it in the function logs.
     console.error('[push-to-freeagent] error:', err?.message || err);
-    return jsonResponse(500, { error: err?.message || 'unknown' });
+    return jsonResponse(200, { ok: false, error: err?.message || 'unknown' });
   }
 });
