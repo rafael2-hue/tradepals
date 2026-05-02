@@ -25,7 +25,7 @@ const HELP_SLIDES: HelpSlide[] = [
   {
     icon: 'options',
     title: 'Choose an Option',
-    subtitle: 'Show the work on camera, describe it by voice, or type the details — pick whichever is fastest for the job at hand.',
+    subtitle: 'Send a rough Estimate, write up each line yourself, or run a live camera session — pick whichever is fastest for the job at hand.',
   },
   {
     icon: 'flash',
@@ -71,26 +71,9 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
     return true;
   };
 
-  const requestMic = async (): Promise<boolean> => {
-    const mic = await Audio.requestPermissionsAsync();
-    if (!mic.granted) {
-      Alert.alert('Microphone Required', 'TradePals needs microphone access so you can describe the job.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Open Settings', onPress: () => Linking.openSettings() },
-      ]);
-      return false;
-    }
-    return true;
-  };
-
   const handleLiveSession = async () => {
     const ok = await requestCameraAndMic();
     if (ok) navigation.navigate('LiveSession');
-  };
-
-  const handleVoiceQuote = async () => {
-    const ok = await requestMic();
-    if (ok) navigation.navigate('VoiceQuote');
   };
 
   return (
@@ -115,28 +98,20 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
         showsVerticalScrollIndicator={false}
         {...hideOnScroll}
       >
-        {/* Voice Quote + Manual Quote — filled black icons */}
-        <View style={styles.cardsRow}>
-          <TouchableOpacity
-            style={styles.cardHalf}
-            onPress={handleVoiceQuote}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="mic" size={26} color={colors.text.primary} style={styles.cardIcon} />
-            <Text style={styles.cardLightTitle}>Voice{'\n'}Quote</Text>
-            <Text style={styles.cardLightDesc}>Describe by voice</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.cardHalf}
-            onPress={() => navigation.navigate('ManualQuote')}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="create" size={26} color={colors.text.primary} style={styles.cardIcon} />
-            <Text style={styles.cardLightTitle}>Manual{'\n'}Quote</Text>
-            <Text style={styles.cardLightDesc}>Photos + text</Text>
-          </TouchableOpacity>
-        </View>
+        {/* SPT-165 — Voice Quote folded into Estimate. The Estimate flow
+            (formerly Manual Quote) supports both typing and dictating
+            via the in-screen mic. */}
+        <TouchableOpacity
+          style={styles.cardLightFull}
+          onPress={() => navigation.navigate('ManualQuote')}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="cash-outline" size={22} color={colors.text.primary} style={styles.cardIcon} />
+          <Text style={styles.cardLightTitle}>Estimate</Text>
+          <Text style={styles.cardLightDesc}>
+            Send a rough price range — low end if it's straightforward, higher if surprises come up
+          </Text>
+        </TouchableOpacity>
 
         {/* SPT-161 — AI-free authoring path, sits above Live Session so
             electricians who want full control find it before the camera
@@ -209,29 +184,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     marginBottom: spacing.xl,
   },
 
-  // Card grid
-  cardsRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-
-  // Half-width white card (Voice Quote + Manual Quote row)
-  // Matches the lead page card aesthetic: subtle shadow, hairline border,
-  // radii.lg corners, spacing.lg padding.
-  cardHalf: {
-    flex: 1,
-    backgroundColor: colors.bg.card,
-    borderWidth: 1,
-    borderColor: colors.border.light,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    height: 170,
-    justifyContent: 'flex-end',
-    ...shadows.sm,
-  },
-
-  // Full-width white card (Live Session)
+  // Full-width white card
   cardLightFull: {
     backgroundColor: colors.bg.card,
     borderWidth: 1,

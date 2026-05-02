@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { ScreenContainer, ScreenHeader, Button, SettingsGroup, SettingsRow, AddressAutocomplete } from '../components/ui';
+import VoiceDictationOverlay from '../components/ui/VoiceDictationOverlay';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -20,6 +21,8 @@ import { shadows } from '../constants/shadows';
 import { generateManualQuote } from '../lib/gemini-manual';
 import { useKeyboard } from '../hooks/useKeyboardVisible';
 import { useElectricianContext } from '../hooks/useElectricianContext';
+import { useVoiceCapture } from '../hooks/useVoiceCapture';
+import { parseVoiceToQuote } from '../lib/voice-quote-parser';
 
 export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
@@ -39,6 +42,29 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
   const [description, setDescription] = useState('');
   const [photos, setPhotos] = useState<{ uri: string; base64: string }[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  // SPT-165 — voice dictation folded into the Estimate flow. Mirrors
+  // ManualAuthoringScreen's pattern (mic in the header → overlay).
+  const [voiceMode, setVoiceMode] = useState(false);
+
+  const handleVoiceProcess = useCallback(async (transcript: string) => {
+    try {
+      const parsed = await parseVoiceToQuote(transcript);
+      if (parsed.customerName && !name) setName(parsed.customerName);
+      const summary = parsed.jobSummary?.trim();
+      if (summary) {
+        setDescription((prev) => (prev ? `${prev}\n${summary}` : summary));
+      } else if (transcript.trim()) {
+        setDescription((prev) => (prev ? `${prev}\n${transcript}` : transcript));
+      }
+    } catch {
+      // Parsing failure — fall back to raw transcript so nothing is lost.
+      setDescription((prev) => (prev ? `${prev}\n${transcript}` : transcript));
+    }
+    setVoiceMode(false);
+    return null;
+  }, [name]);
+
+  const voice = useVoiceCapture({ onProcess: handleVoiceProcess });
 
   const handleAddPhotos = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -146,9 +172,51 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
       <ScreenHeader
-        title={isGuestMode ? 'Describe Your Job' : 'Manual Quote'}
-        onBack={() => navigation.goBack()}
+        title={isGuestMode ? 'Describe Your Job' : 'Estimate'}
+        onBack={() => {
+          if (voiceMode) {
+            voice.cancel?.();
+            setVoiceMode(false);
+            return;
+          }
+          navigation.goBack();
+        }}
+        rightAction={
+          isGuestMode ? undefined : (
+            <TouchableOpacity
+              onPress={() => {
+                if (voiceMode) {
+                  voice.cancel?.();
+                  setVoiceMode(false);
+                } else {
+                  setVoiceMode(true);
+                }
+              }}
+              style={{ padding: spacing.xs }}
+              activeOpacity={0.7}
+              accessibilityLabel={voiceMode ? 'Exit voice mode' : 'Dictate estimate'}
+            >
+              <Ionicons
+                name={voiceMode ? 'create-outline' : 'mic-outline'}
+                size={22}
+                color={voiceMode ? colors.accent : colors.text.secondary}
+              />
+            </TouchableOpacity>
+          )
+        }
       />
+
+      {voiceMode && (
+        <VoiceDictationOverlay
+          voice={voice}
+          topOffset={52}
+          hint={
+            voice.isProcessing
+              ? 'Pulling out the customer name and job summary'
+              : 'Describe the job — customer name, address, and what needs doing'
+          }
+        />
+      )}
 
       <ScrollView
         style={styles.scrollView}
