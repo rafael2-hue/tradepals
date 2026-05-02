@@ -4,15 +4,16 @@ import { unwrapInvokeError } from './invoke-errors';
 export type SendInvoiceResult = {
   success: boolean;
   sessionId: string;
-  /** Wrapper URL (`tradepals.co/pay/<id>`) — persistent, mints a fresh
-   *  Stripe session on each visit. Use this for customer-facing share
-   *  links (email / SMS / clipboard) where the link may be opened days
-   *  later, after the underlying Stripe session has expired. */
+  /** Stripe Checkout Session URL — live for ~24h after creation. Sent
+   *  to the customer in email / SMS / clipboard. If a customer revisits
+   *  after expiry the electrician resends from JobDetail, which mints a
+   *  fresh session via `sendInvoice`. SPT-167 dropped the old
+   *  `tradepals.co/pay/<id>` wrapper because the domain pointed at a
+   *  GoDaddy parking site rather than the Vercel marketing app. */
   paymentUrl: string;
-  /** Raw Stripe Checkout Session URL — live for ~24h. Use this when
-   *  opening the payment page IN THE CURRENT SESSION (e.g. the
-   *  electrician's "Open Payment Page" preview), so the user lands
-   *  directly on Stripe instead of bouncing through the wrapper. */
+  /** Same Stripe URL as `paymentUrl`. Kept as a separate field for
+   *  backwards-compat with callers that referenced the old wrapper /
+   *  raw-URL distinction. */
   stripeCheckoutUrl: string;
   invoiceAmount: number;
   /** Number of attempts needed to succeed (1 = first try, ≥2 = retried). */

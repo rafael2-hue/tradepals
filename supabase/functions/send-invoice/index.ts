@@ -73,17 +73,23 @@ Deno.serve(async (req) => {
         type: 'invoice',
       },
       customer_email: customer_email || undefined,
-      success_url: `https://tradepals.co/pay/${job_id}/done`,
-      cancel_url: `https://tradepals.co/pay/${job_id}`,
+      // SPT-167 — tradepals.co is on GoDaddy parking, not the Vercel
+      // marketing app, so /pay/<id>/done returned 404 to customers
+      // landing post-payment. Point success/cancel at a known-working
+      // URL on the Vercel deploy until DNS lands. Stripe shows its own
+      // "Payment received" confirmation before redirecting.
+      success_url: 'https://sitepilot-prjt.vercel.app/',
+      cancel_url: 'https://sitepilot-prjt.vercel.app/',
     });
 
-    // SPT-124 — emails / SMS carry the wrapper URL, not the raw Stripe
-    // session URL. Stripe sessions expire at 24h; the wrapper mints a
-    // fresh session every visit so the link in a 3-day-old SMS still
-    // works. Raw session URL is returned as `stripeCheckoutUrl` for any
-    // in-session deep-open path that needs the live URL right now.
+    // SPT-167 — drop the SPT-124 wrapper. Customers receive the raw
+    // Stripe Checkout URL. Sessions expire after 24h; if a link goes
+    // stale the electrician resends from JobDetail, which mints a
+    // fresh session. `stripeCheckoutUrl` is kept as a separate field
+    // for backwards-compat with callers that read it; both fields
+    // point at the same Stripe URL now.
     const stripeCheckoutUrl = session.url;
-    const paymentUrl = `https://tradepals.co/pay/${job_id}`;
+    const paymentUrl = session.url;
 
     // SPT-76 — session creation != sent. Persist Stripe ids + URL so the
     // client can retry / copy the link without regenerating, but DON'T write

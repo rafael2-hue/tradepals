@@ -589,26 +589,25 @@ export default function JobDetailScreen({
       // is persisted, but DO NOT flip local state to "sent" yet. We read the
       // composer's dispatch result and only mark sent on confirmed 'sent'
       // or explicit user confirmation in the "Did you send?" prompt.
-      // SPT-78 — if this job already has a persisted payment_url (i.e. the
-      // electrician is resending), reuse it. Minting a fresh Stripe session
-      // on every resend creates duplicate checkout sessions in the Stripe
-      // dashboard and invalidates previously-shared URLs.
-      let paymentUrl: string | undefined = job.paymentUrl;
-      if (!paymentUrl) {
-        try {
-          const result = await sendInvoice(
-            job.id,
-            user.id,
-            amount,
-            q.customer_name,
-            job.customerEmail,
-            job.customerPhone,
-            q.job_summary,
-          );
-          paymentUrl = result.paymentUrl;
-        } catch (err: any) {
-          console.error('[SendInvoice] Stripe Checkout creation failed:', err?.message || err);
-        }
+      // SPT-167 — always mint a fresh Stripe Checkout session on resend.
+      // The previous SPT-78 cache reused `job.paymentUrl`, which is fine
+      // when the wrapper re-mints on visit, but with raw Stripe URLs the
+      // cached one expires after 24h and goes dead. Stripe sessions are
+      // cheap to create.
+      let paymentUrl: string | undefined;
+      try {
+        const result = await sendInvoice(
+          job.id,
+          user.id,
+          amount,
+          q.customer_name,
+          job.customerEmail,
+          job.customerPhone,
+          q.job_summary,
+        );
+        paymentUrl = result.paymentUrl;
+      } catch (err: any) {
+        console.error('[SendInvoice] Stripe Checkout creation failed:', err?.message || err);
       }
 
       let dispatchResult: 'sent' | 'cancelled' | 'failed';
