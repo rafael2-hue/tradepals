@@ -281,6 +281,74 @@ async function markInvoiceSent(
 }
 
 /**
+ * SPT-177 — flip a Sent FA invoice to Paid by creating a bank-transaction
+ * explanation against the user's default bank account. FA doesn't expose
+ * a direct mark_as_paid transition; their data model requires a payment
+ * record (bank_transaction_explanation with paid_invoice) which FA then
+ * uses to auto-flip the invoice status to Paid.
+ *
+ * Picks the first current_account-style bank account on the connected
+ * FA. Sandbox accounts always have a default; production accounts
+ * usually do too. If none, we log + return null and the invoice stays
+ * Sent until the user reconciles manually.
+ */
+async function markInvoicePaid(
+  apiBase: string,
+  token: string,
+  params: {
+    invoiceUrl: string;
+    grossValue: number;
+    paidOn: string;
+  },
+): Promise<{ explanation_url: string } | null> {
+  try {
+    const baRes = await fetch(`${apiBase}/v2/bank_accounts`, {
+      headers: faHeaders(token),
+    });
+    if (!baRes.ok) {
+      console.error(`[push-to-freeagent] bank_accounts list failed: ${baRes.status}`);
+      return null;
+    }
+    const baJson = await baRes.json();
+    const bankAccountUrl = baJson?.bank_accounts?.[0]?.url as string | undefined;
+    if (!bankAccountUrl) {
+      console.error('[push-to-freeagent] no bank account on connected FA');
+      return null;
+    }
+
+    const explRes = await fetch(`${apiBase}/v2/bank_transaction_explanations`, {
+      method: 'POST',
+      headers: faHeaders(token),
+      body: JSON.stringify({
+        bank_transaction_explanation: {
+          bank_account: bankAccountUrl,
+          dated_on: params.paidOn,
+          gross_value: params.grossValue.toFixed(2),
+          paid_invoice: params.invoiceUrl,
+          description: 'Stripe payment via TradePals',
+        },
+      }),
+    });
+    if (!explRes.ok) {
+      const text = await explRes.text();
+      console.error(`[push-to-freeagent] explanation failed ${explRes.status}: ${text.slice(0, 300)}`);
+      return null;
+    }
+    const ej = await explRes.json();
+    const explanationUrl = ej?.bank_transaction_explanation?.url as string | undefined;
+    if (!explanationUrl) {
+      console.error('[push-to-freeagent] explanation response missing url');
+      return null;
+    }
+    console.log(`[push-to-freeagent] mark_as_paid ok explanation=${explanationUrl}`);
+    return { explanation_url: explanationUrl };
+  } catch (err: any) {
+    console.error('[push-to-freeagent] markInvoicePaid threw:', err?.message || err);
+    return null;
+  }
+}
+
+/**
  * SPT-171 — POST /v2/bills for a single platform/referrer fee. Returns
  * the new bill's URL + ID, or throws on a non-2xx so the handler can
  * log + skip cleanly without taking down the invoice push.
@@ -418,14 +486,60 @@ Deno.serve(async (req) => {
     const externalIds = (job.external_ids ?? {}) as Record<string, any>;
     const existingFA = externalIds.freeagent ?? {};
     if (kind === 'paid' && existingFA.invoice_id) {
-      // SPT-169 — backfill mark_as_sent on the existing invoice in case
-      // it was created before we added the transition step (or any prior
-      // run died before flipping). Idempotent on FA.
-      let markRes: any = null;
+      // SPT-169/SPT-177 — backfill mark_as_sent + mark_as_paid on the
+      // existing invoice. Idempotent on FA: re-marking a Sent invoice
+      // is a no-op; the bank-transaction-explanation idempotency is
+      // tracked via external_ids.freeagent.payment_explanation_url so
+      // we don't double-record the same payment.
+      let markSentRes: any = null;
+      let markPaidRes: any = null;
       if (existingFA.invoice_url) {
-        markRes = await markInvoiceSent(apiBase, fresh.access_token, existingFA.invoice_url);
+        markSentRes = await markInvoiceSent(apiBase, fresh.access_token, existingFA.invoice_url);
+
+        if (!existingFA.payment_explanation_url) {
+          // Read FA's authoritative total_value so we record the right
+          // amount — handles the case where job.invoice_amount was null
+          // but the FA invoice has line items summing to a real total.
+          let invoiceTotalPounds = Number(job.invoice_amount ?? 0);
+          let invoicePaidOn = job.invoice_paid_at
+            ? new Date(job.invoice_paid_at).toISOString().slice(0, 10)
+            : new Date().toISOString().slice(0, 10);
+          try {
+            const invRes = await fetch(existingFA.invoice_url, { headers: faHeaders(fresh.access_token) });
+            if (invRes.ok) {
+              const invJson = await invRes.json();
+              const tv = Number(invJson?.invoice?.total_value ?? 0);
+              if (tv > 0) invoiceTotalPounds = tv;
+            }
+          } catch {
+            /* non-fatal — fall back to job.invoice_amount */
+          }
+          if (invoiceTotalPounds > 0) {
+            markPaidRes = await markInvoicePaid(apiBase, fresh.access_token, {
+              invoiceUrl: existingFA.invoice_url,
+              grossValue: invoiceTotalPounds,
+              paidOn: invoicePaidOn,
+            });
+            if (markPaidRes?.explanation_url) {
+              await supabase
+                .from('jobs')
+                .update({
+                  external_ids: {
+                    ...externalIds,
+                    freeagent: {
+                      ...existingFA,
+                      payment_explanation_url: markPaidRes.explanation_url,
+                    },
+                  },
+                })
+                .eq('id', job_id);
+            }
+          }
+        } else {
+          console.log(`[push-to-freeagent] payment already recorded: ${existingFA.payment_explanation_url}`);
+        }
       }
-      // Re-fetch list AFTER mark so the response reflects current state.
+      // Re-fetch list AFTER marks so the response reflects current state.
       let postMarkInvoices: any[] = [];
       try {
         const listRes = await fetch(`${apiBase}/v2/invoices?per_page=10&sort=-dated_on`, {
@@ -448,7 +562,8 @@ Deno.serve(async (req) => {
         invoice_id: existingFA.invoice_id,
         invoice_url: existingFA.invoice_url ?? null,
         connected_company: connectedCompany,
-        mark_sent_result: markRes,
+        mark_sent_result: markSentRes,
+        mark_paid_result: markPaidRes,
         invoices_after_mark: postMarkInvoices,
       });
     }
@@ -508,6 +623,21 @@ Deno.serve(async (req) => {
     // field we pass; flip to Sent so it shows up in the default UI list.
     await markInvoiceSent(apiBase, fresh.access_token, invoice.url);
     console.log(`[push-to-freeagent] invoice marked Sent id=${invoice.id}`);
+
+    // SPT-177 — record the Stripe payment as a bank-transaction
+    // explanation so FA flips the invoice from Sent → Paid. Use the
+    // actual Stripe paid date so cashflow reporting is correct.
+    const paidOn = job.invoice_paid_at
+      ? new Date(job.invoice_paid_at).toISOString().slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+    const paymentResult = await markInvoicePaid(apiBase, fresh.access_token, {
+      invoiceUrl: invoice.url,
+      grossValue: totalPounds,
+      paidOn,
+    });
+    if (paymentResult?.explanation_url) {
+      console.log(`[push-to-freeagent] invoice marked Paid explanation=${paymentResult.explanation_url}`);
+    }
 
     // SPT-171 — fee Bills. The platform fee + (if applicable) referrer
     // fee record as deductible expenses against the same job. Both
@@ -581,6 +711,9 @@ Deno.serve(async (req) => {
               : {}),
             ...(feeBillId ? { fee_bill_id: feeBillId } : {}),
             ...(referrerBillId ? { referrer_bill_id: referrerBillId } : {}),
+            ...(paymentResult?.explanation_url
+              ? { payment_explanation_url: paymentResult.explanation_url }
+              : {}),
           },
         },
       })
