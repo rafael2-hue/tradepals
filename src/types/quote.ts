@@ -30,6 +30,11 @@ export type Quote = {
   timestamp: string;
   materials?: Material[];
   ai_description?: string;
+  /** SPT-168 — the customer's own words from the "describe your work" box.
+   *  Preserved verbatim so QuoteReview can show it under the price in
+   *  quote marks. Only set when the quote came from a customer-side flow
+   *  (CustomerVoiceQuote / customer-mode ManualQuote). */
+  customer_description?: string;
 };
 
 export type PartsAllocation = Record<string, 'customer' | 'electrician'>;

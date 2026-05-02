@@ -222,6 +222,16 @@ export default function QuoteReviewScreen({
           <Text style={styles.customerNameWhite}>{quote.customer_name}</Text>
         </View>
 
+        {/* SPT-168 — customer's own description verbatim. Only present
+            on quotes generated via the customer-side flow (the
+            electrician's public link). Rendered in speech marks so it
+            reads as the customer's own words to the electrician. */}
+        {quote.customer_description ? (
+          <Text style={styles.customerQuote}>
+            “{quote.customer_description}”
+          </Text>
+        ) : null}
+
         {/* Estimate badge */}
         <View style={styles.estimateNotice}>
           <Ionicons name="information-circle-outline" size={16} color={colors.text.secondary} />
@@ -333,6 +343,17 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     ...typography.caption,
     color: colors.text.secondary,
     flex: 1,
+  },
+
+  // SPT-168 — customer's own words, italicised under the price.
+  customerQuote: {
+    ...typography.body,
+    color: colors.text.secondary,
+    fontStyle: 'italic',
+    lineHeight: 22,
+    marginTop: spacing.xs,
+    marginBottom: spacing.lg,
+    paddingHorizontal: spacing.sm,
   },
 
   // ─── AI Quote card — same shell as the total hero ──────────

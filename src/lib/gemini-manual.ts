@@ -183,6 +183,7 @@ Based on ALL information provided (customer details, description, and any photos
         urgency: args.urgency || 'routine',
         timestamp: new Date().toISOString(),
         materials,
+        customer_description: input.description, // SPT-168 — verbatim
       };
     }
   }
