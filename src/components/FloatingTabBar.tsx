@@ -21,7 +21,8 @@ import type { Quote } from '../types/quote';
 // SPT-90 — Files-app style: same filled icon for active and inactive,
 // only the color changes (blue vs black). Solid glyphs throughout.
 const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
-  Quote: 'cash',
+  // SPT-166 — Home replaces Quote as the first tab.
+  Home: 'home',
   Certs: 'document-text',
   Jobs: 'briefcase',
   // SPT-70 — Referrals replaces Support in the primary nav.
@@ -96,9 +97,7 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
   const { user } = useAuth();
 
   const handleCreate = async (event: string) => {
-    if (event === 'newQuote') {
-      navigation.navigate('Quote', { screen: 'NewQuote' } as never);
-    } else if (event === 'newInvoice') {
+    if (event === 'newInvoice') {
       // SPT-162 — open the OfficialQuote (invoice builder) directly with
       // a blank draft job. The job is persisted up-front so the screen's
       // saveOfficialQuote / sendInvoice UPDATE calls land on a real row;
@@ -149,7 +148,7 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
       onPressAction={({ nativeEvent }) => handleCreate(nativeEvent.event)}
       shouldOpenOnLongPress={false}
       actions={[
-        { id: 'newQuote', title: 'New Quote' },
+        { id: 'newInvoice', title: 'New Invoice' },
         {
           id: 'newCertificate',
           title: 'New Certificate',
@@ -159,7 +158,6 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
             { id: 'meiwc', title: 'MEIWC' },
           ],
         },
-        { id: 'newInvoice', title: 'New Invoice' },
       ]}
     >
       <View style={styles.plusSlot}>

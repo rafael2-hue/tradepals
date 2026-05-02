@@ -63,6 +63,7 @@ import ForgotPasswordScreen from './src/screens/auth/ForgotPasswordScreen';
 import CustomerWelcomeScreen from './src/screens/customer/CustomerWelcomeScreen';
 import CustomerQuoteChoiceScreen from './src/screens/customer/CustomerQuoteChoiceScreen';
 import NewQuoteScreen from './src/screens/NewQuoteScreen';
+import HomeScreen from './src/screens/HomeScreen';
 import LiveSessionScreen from './src/screens/LiveSessionScreen';
 import ManualQuoteScreen from './src/screens/ManualQuoteScreen';
 import ManualAuthoringScreen from './src/screens/ManualAuthoringScreen';
@@ -156,6 +157,10 @@ const SettingsStack = createNativeStackNavigator();
 function QuoteStackNavigator() {
   return (
     <QuoteStack.Navigator screenOptions={{ headerShown: false }}>
+      {/* SPT-166 — Home is the new tab root. NewQuote stays in the
+          stack so any deep links / customer guest flows that referenced
+          it still work; just no longer the landing page. */}
+      <QuoteStack.Screen name="Home" component={HomeScreen} />
       <QuoteStack.Screen name="NewQuote" component={NewQuoteScreen} />
       <QuoteStack.Screen
         name="LiveSession"
@@ -290,7 +295,7 @@ function ElectricianTabs() {
         tabBarStyle: { backgroundColor: 'transparent', borderTopWidth: 0, elevation: 0 },
       }}
     >
-      <Tab.Screen name="Quote" component={QuoteStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
+      <Tab.Screen name="Home" component={QuoteStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
       <Tab.Screen name="Certs" component={EICRStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
       <Tab.Screen name="Jobs" component={JobsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
       {/* SPT-70 — Referrals replaces Support in the primary nav.
