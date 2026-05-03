@@ -212,11 +212,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
 
         {recentLeads.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <EmptyState
-              icon="briefcase-outline"
-              title="No leads yet"
-              message="New customer leads land here. Start a Live Session or send out an invoice to get going."
-            />
+            <Text style={styles.emptyTitle}>No leads yet</Text>
           </View>
         ) : (
           <View style={styles.leadsCard}>
@@ -373,7 +369,12 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       overflow: 'hidden',
     },
     emptyWrap: {
-      paddingVertical: spacing.lg,
+      paddingVertical: spacing.md,
+      alignItems: 'center',
+    },
+    emptyTitle: {
+      ...typography.h3,
+      color: colors.text.secondary,
     },
     actionCard: {
       flexDirection: 'row',
