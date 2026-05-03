@@ -41,6 +41,33 @@ const LIVE_PUSH = Deno.env.get('FREEAGENT_LIVE_PUSH') === 'true';
 const FEE_CATEGORY_PATH =
   Deno.env.get('FREEAGENT_FEE_CATEGORY_PATH') ?? '/v2/categories/285';
 
+/**
+ * SPT-181 diag — persistent breadcrumb on `job_events` so failure
+ * mode is reconstructable from data without log access. Mirrors
+ * stripe-webhook's writeJobEvent helper.
+ */
+async function writeJobEvent(args: {
+  jobId: string;
+  type: string;
+  title: string;
+  body?: string;
+  metadata?: Record<string, unknown>;
+}) {
+  try {
+    const { error } = await supabase.from('job_events').insert({
+      job_id: args.jobId,
+      type: args.type,
+      title: args.title,
+      body: args.body ?? null,
+      metadata: args.metadata ?? {},
+      occurred_at: new Date().toISOString(),
+    });
+    if (error) console.error('[job_events] insert failed:', error.message);
+  } catch (e) {
+    console.error('[job_events] write threw:', e);
+  }
+}
+
 type Provider = 'freeagent';
 type Integration = {
   id: string;
@@ -417,10 +444,26 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  let reqBody: any = null;
   try {
-    const reqBody = await req.json();
-    const { job_id, kind = 'paid', mode, electrician_id } = reqBody;
+    reqBody = await req.json();
+    const { job_id, kind = 'paid', mode, electrician_id } = reqBody ?? {};
     console.log(`[push-to-freeagent] start mode=${mode ?? 'single'} job=${job_id} kind=${kind} live_push=${LIVE_PUSH}`);
+
+    // SPT-181 diag — read job_events for a job. Lets us pull the
+    // freeagent_push_attempt / _succeeded / _failed trail without
+    // needing direct DB access.
+    if (mode === 'recent_events') {
+      const target = (reqBody?.job_id ?? null) as string | null;
+      if (!target) return jsonResponse(400, { error: 'job_id required for recent_events' });
+      const { data: events } = await supabase
+        .from('job_events')
+        .select('type, title, body, metadata, occurred_at')
+        .eq('job_id', target)
+        .order('occurred_at', { ascending: false })
+        .limit(20);
+      return jsonResponse(200, { job_id: target, events: events ?? [] });
+    }
 
     // SPT-169 diag — list paid jobs for an electrician that haven't been
     // pushed to FA yet. One-shot lookup so we can find ghost rows from
@@ -481,6 +524,16 @@ Deno.serve(async (req) => {
 
     if (!job_id) return jsonResponse(400, { error: 'job_id required' });
 
+    // SPT-181 diag — first event on every invocation so we can prove
+    // push-to-freeagent was reached for a given job.
+    await writeJobEvent({
+      jobId: job_id,
+      type: 'freeagent_push_attempt',
+      title: 'FreeAgent push started',
+      body: `kind=${kind} live_push=${LIVE_PUSH}`,
+      metadata: { kind, live_push: LIVE_PUSH },
+    });
+
     const { data: job, error: jobErr } = await supabase
       .from('jobs')
       .select('*')
@@ -488,6 +541,13 @@ Deno.serve(async (req) => {
       .single();
     if (jobErr || !job) {
       console.error(`[push-to-freeagent] job_not_found job=${job_id} err=${jobErr?.message}`);
+      await writeJobEvent({
+        jobId: job_id,
+        type: 'freeagent_push_failed',
+        title: 'FreeAgent push failed',
+        body: `job_not_found: ${jobErr?.message ?? 'unknown'}`,
+        metadata: { stage: 'load_job', error: jobErr?.message ?? null },
+      });
       return jsonResponse(404, { error: 'job_not_found' });
     }
     console.log(
@@ -506,6 +566,13 @@ Deno.serve(async (req) => {
 
     if (!integration) {
       console.log(`[push-to-freeagent] no_integration electrician=${job.electrician_id}`);
+      await writeJobEvent({
+        jobId: job_id,
+        type: 'freeagent_push_skipped',
+        title: 'FreeAgent push skipped',
+        body: 'No connected FreeAgent integration for this electrician.',
+        metadata: { reason: 'no_integration', electrician_id: job.electrician_id },
+      });
       return jsonResponse(200, { skipped: 'no_integration' });
     }
     console.log(`[push-to-freeagent] integration found id=${integration.id} expires_at=${integration.expires_at}`);
@@ -636,6 +703,18 @@ Deno.serve(async (req) => {
       } catch {
         /* non-fatal */
       }
+      await writeJobEvent({
+        jobId: job_id,
+        type: 'freeagent_push_skipped',
+        title: 'FreeAgent push: already recorded',
+        body: `Invoice ${existingFA.invoice_id} already on file; backfill ran (mark_sent, mark_paid).`,
+        metadata: {
+          reason: 'already_pushed',
+          invoice_id: existingFA.invoice_id,
+          mark_sent_status: markSentRes?.status ?? null,
+          mark_paid_explanation_url: markPaidRes?.explanation_url ?? null,
+        },
+      });
       return jsonResponse(200, {
         skipped: 'already_pushed',
         invoice_id: existingFA.invoice_id,
@@ -664,6 +743,13 @@ Deno.serve(async (req) => {
         `[push-to-freeagent] DRY RUN — would push invoice for job ${job_id} ` +
           `to ${apiBase} (set FREEAGENT_LIVE_PUSH=true to enable real calls)`,
       );
+      await writeJobEvent({
+        jobId: job_id,
+        type: 'freeagent_push_skipped',
+        title: 'FreeAgent push: dry-run',
+        body: 'FREEAGENT_LIVE_PUSH=false; no real FA calls made.',
+        metadata: { reason: 'dry_run', api_base: apiBase },
+      });
       return jsonResponse(200, { ok: true, dry_run: true, api_base: apiBase, job_id });
     }
 
@@ -798,6 +884,19 @@ Deno.serve(async (req) => {
       })
       .eq('id', job_id);
 
+    await writeJobEvent({
+      jobId: job_id,
+      type: 'freeagent_push_succeeded',
+      title: 'FreeAgent push completed',
+      body: `Invoice ${invoice.id} created${feeBillId ? `, platform-fee bill ${feeBillId}` : ''}${referrerBillId ? `, referrer-fee bill ${referrerBillId}` : ''}.`,
+      metadata: {
+        invoice_id: invoice.id,
+        fee_bill_id: feeBillId ?? null,
+        referrer_bill_id: referrerBillId ?? null,
+        api_base: apiBase,
+        connected_company: connectedCompany,
+      },
+    });
     return jsonResponse(200, {
       ok: true,
       invoice_id: invoice.id,
@@ -812,6 +911,21 @@ Deno.serve(async (req) => {
     // in our DB. Log and surface the error in the response so the
     // operator can see it in the function logs.
     console.error('[push-to-freeagent] error:', err?.message || err);
+    // SPT-181 diag — persistent failure trace. job_id is read from req
+    // body before this catch can fire on a malformed payload, so we
+    // try to recover it from the failed request body cache.
+    try {
+      const failedJobId = (typeof reqBody?.job_id === 'string' ? reqBody.job_id : null);
+      if (failedJobId) {
+        await writeJobEvent({
+          jobId: failedJobId,
+          type: 'freeagent_push_failed',
+          title: 'FreeAgent push failed',
+          body: (err?.message || 'unknown').slice(0, 500),
+          metadata: { error: err?.message ?? null, stack: err?.stack?.slice(0, 500) ?? null },
+        });
+      }
+    } catch (_) { /* logging best-effort */ }
     return jsonResponse(200, { ok: false, error: err?.message || 'unknown' });
   }
 });

@@ -259,15 +259,22 @@ async function handlePaymentCompleted(
     }
   }
 
-  // SPT-154 — fan out to accounting integrations. SPT-181: was
-  // fire-and-forget but the Deno Deploy runtime tears the parent
-  // isolate down once stripe-webhook returns 200 to Stripe, which
-  // could drop push-to-freeagent's in-flight FA API roundtrips
-  // (4-6 sequential calls = several seconds). Now we await the
-  // response body so the parent stays alive until push completes.
-  // Stripe's 10s webhook timeout is fine — push usually 2-4s. If we
-  // ever push that envelope, the right answer is a durable queue
-  // (SPT-181 follow-up), not going back to fire-and-forget.
+  // SPT-154 — fan out to accounting integrations. SPT-181: full
+  // diagnostic chain — write a freeagent_invoke_attempt event before
+  // the fetch, freeagent_invoke_response after with status + body
+  // excerpt, freeagent_invoke_threw if the await throws. With the
+  // matching freeagent_push_attempt / _succeeded / _failed events
+  // emitted from inside push-to-freeagent, JobDetail's Activity
+  // timeline now shows exactly where the path dies for every fresh
+  // payment — no log access required.
+  await writeJobEvent({
+    jobId,
+    type: 'freeagent_invoke_attempt',
+    title: 'FreeAgent push: invoking',
+    body: `Calling push-to-freeagent for job ${jobId}.`,
+    metadata: { url: `${supabaseUrl}/functions/v1/push-to-freeagent` },
+  });
+
   try {
     const pushRes = await fetch(`${supabaseUrl}/functions/v1/push-to-freeagent`, {
       method: 'POST',
@@ -277,19 +284,48 @@ async function handlePaymentCompleted(
       },
       body: JSON.stringify({ job_id: jobId, kind: 'paid' }),
     });
-    const pushBody = await pushRes.json().catch(() => null);
-    if (!pushRes.ok || pushBody?.ok === false) {
+    const rawBody = await pushRes.text().catch(() => '');
+    let parsedBody: any = null;
+    try { parsedBody = JSON.parse(rawBody); } catch { /* not JSON */ }
+    const ok = pushRes.ok && parsedBody?.ok !== false;
+
+    if (!ok) {
       console.error(
-        `[stripe-webhook] push-to-freeagent failed status=${pushRes.status} body=${JSON.stringify(pushBody)?.slice(0, 400)}`,
+        `[stripe-webhook] push-to-freeagent failed status=${pushRes.status} body=${rawBody.slice(0, 400)}`,
       );
     } else {
       console.log(
         `[stripe-webhook] push-to-freeagent ok status=${pushRes.status} ` +
-          `invoice=${pushBody?.invoice_id ?? 'n/a'} fee_bill=${pushBody?.fee_bill_id ?? 'n/a'}`,
+          `invoice=${parsedBody?.invoice_id ?? 'n/a'} fee_bill=${parsedBody?.fee_bill_id ?? 'n/a'}`,
       );
     }
-  } catch (pushFA) {
+
+    await writeJobEvent({
+      jobId,
+      type: 'freeagent_invoke_response',
+      title: ok ? 'FreeAgent push: invoke OK' : 'FreeAgent push: invoke FAILED',
+      body: ok
+        ? `status=${pushRes.status} invoice=${parsedBody?.invoice_id ?? 'n/a'} fee_bill=${parsedBody?.fee_bill_id ?? 'n/a'}`
+        : `status=${pushRes.status} body=${rawBody.slice(0, 400)}`,
+      metadata: {
+        ok,
+        status: pushRes.status,
+        body_excerpt: rawBody.slice(0, 800),
+        invoice_id: parsedBody?.invoice_id ?? null,
+        fee_bill_id: parsedBody?.fee_bill_id ?? null,
+        skipped: parsedBody?.skipped ?? null,
+        push_error: parsedBody?.error ?? null,
+      },
+    });
+  } catch (pushFA: any) {
     console.error('[stripe-webhook] push-to-freeagent invoke threw:', pushFA);
+    await writeJobEvent({
+      jobId,
+      type: 'freeagent_invoke_threw',
+      title: 'FreeAgent push: invoke threw before response',
+      body: (pushFA?.message || String(pushFA)).slice(0, 400),
+      metadata: { error: pushFA?.message ?? String(pushFA) },
+    });
   }
 }
 

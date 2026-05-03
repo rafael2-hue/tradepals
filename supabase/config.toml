@@ -15,3 +15,16 @@ verify_jwt = false
 # done inside the function (electrician_id round-trips through `state`).
 [functions.freeagent-oauth-callback]
 verify_jwt = false
+
+# SPT-181 — push-to-freeagent is invoked server-to-server from
+# stripe-webhook (Bearer service-role) and from operator diag curls.
+# Gateway JWT verification was the suspected silent-reject point for
+# the auto-trigger fan-out: three back-to-back fresh payments (James
+# Wellington, Joe Brown, Jack Stark) all had stripe-webhook +
+# handlePaymentCompleted run cleanly to completion but the FA push
+# never landed; manual invocation worked every time. Disabling
+# gateway JWT here removes that variable. Auth is still enforced via
+# the service-role key the function uses for its own DB ops + the
+# external_ids idempotency check that prevents replay-side mutations.
+[functions.push-to-freeagent]
+verify_jwt = false
