@@ -20,6 +20,7 @@ import { useColors } from '../../hooks/useColors';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
+import { TAB_BAR_DEFAULT_STYLE } from '../../constants/navigation';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
 import { EICRCertificate, CertificateType } from '../../types/eicr';
@@ -379,6 +380,19 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
       if (linked) setLinkedJobName(linked.quote.customer_name);
     });
   }, [cert.jobId, user?.id]);
+
+  // SPT-188 — same fix as OfficialQuote: hide the floating tab pill
+  // while this screen is focused so it doesn't overlap the section
+  // list / Save action when reached via FAB → New Certificate.
+  useEffect(() => {
+    const parent = navigation.getParent?.();
+    if (parent) {
+      parent.setOptions({ tabBarStyle: { display: 'none' } });
+      return () => {
+        parent.setOptions({ tabBarStyle: TAB_BAR_DEFAULT_STYLE });
+      };
+    }
+  }, [navigation]);
 
   const handleLinkToJob = async () => {
     if (!user?.id) return;
