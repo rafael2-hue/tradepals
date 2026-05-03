@@ -54,7 +54,20 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
 
   const handleFreeagentTap = useCallback(async () => {
     if (!user?.id) return;
-    if (freeagent && freeagent.status === 'connected') {
+    // SPT-186 — match describeIntegration's logic so the tap behaviour
+    // agrees with the row label. If the integration is broken OR the
+    // token has expired (days <= 0), the label says 'Reconnect' — so
+    // route directly to the OAuth flow instead of showing 'Disconnect'.
+    const isFreshlyConnected =
+      !!freeagent &&
+      freeagent.status === 'connected' &&
+      (() => {
+        if (!freeagent.expires_at) return true;
+        const ms = new Date(freeagent.expires_at).getTime() - Date.now();
+        return ms > 0;
+      })();
+
+    if (isFreshlyConnected) {
       Alert.alert(
         'Disconnect FreeAgent?',
         'TradePals will stop pushing your paid invoices and platform fees to FreeAgent.',
@@ -143,6 +156,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           <Text style={styles.earnedTodayValue}>
             {formatGBP(earnedTodayPence / 100)}
           </Text>
+          <Text style={styles.earnedTodaySubLabel}>After TradePals fees</Text>
         </View>
       </TouchableOpacity>
 
@@ -475,6 +489,11 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     fontSize: 24,
     letterSpacing: -0.5,
     marginTop: spacing.xs,
+  },
+  earnedTodaySubLabel: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: 2,
   },
 
   /* Footnote */
