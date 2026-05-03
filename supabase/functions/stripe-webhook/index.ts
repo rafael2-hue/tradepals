@@ -259,12 +259,17 @@ async function handlePaymentCompleted(
     }
   }
 
-  // SPT-154 — fan out to accounting integrations. Fire-and-forget; the
-  // payment is already recorded in our DB whether or not the third
-  // party push lands. push-to-freeagent no-ops if the electrician
-  // hasn't connected FreeAgent.
+  // SPT-154 — fan out to accounting integrations. SPT-181: was
+  // fire-and-forget but the Deno Deploy runtime tears the parent
+  // isolate down once stripe-webhook returns 200 to Stripe, which
+  // could drop push-to-freeagent's in-flight FA API roundtrips
+  // (4-6 sequential calls = several seconds). Now we await the
+  // response body so the parent stays alive until push completes.
+  // Stripe's 10s webhook timeout is fine — push usually 2-4s. If we
+  // ever push that envelope, the right answer is a durable queue
+  // (SPT-181 follow-up), not going back to fire-and-forget.
   try {
-    await fetch(`${supabaseUrl}/functions/v1/push-to-freeagent`, {
+    const pushRes = await fetch(`${supabaseUrl}/functions/v1/push-to-freeagent`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -272,8 +277,19 @@ async function handlePaymentCompleted(
       },
       body: JSON.stringify({ job_id: jobId, kind: 'paid' }),
     });
+    const pushBody = await pushRes.json().catch(() => null);
+    if (!pushRes.ok || pushBody?.ok === false) {
+      console.error(
+        `[stripe-webhook] push-to-freeagent failed status=${pushRes.status} body=${JSON.stringify(pushBody)?.slice(0, 400)}`,
+      );
+    } else {
+      console.log(
+        `[stripe-webhook] push-to-freeagent ok status=${pushRes.status} ` +
+          `invoice=${pushBody?.invoice_id ?? 'n/a'} fee_bill=${pushBody?.fee_bill_id ?? 'n/a'}`,
+      );
+    }
   } catch (pushFA) {
-    console.error('[stripe-webhook] push-to-freeagent invoke failed:', pushFA);
+    console.error('[stripe-webhook] push-to-freeagent invoke threw:', pushFA);
   }
 }
 
