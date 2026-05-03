@@ -286,6 +286,24 @@ export async function sendJobInvoice(
   amount: number,
   paymentIntentId?: string,
 ): Promise<boolean> {
+  // SPT-185 — sendJobInvoice is reachable from multiple code paths
+  // (Apple Pay confirm, payment-link confirm, resend), and a user can
+  // double-tap the 'Yes, sent' alert. Dedup: if the row is already
+  // 'sent' within the last 5 minutes, treat as a no-op so we don't
+  // emit a duplicate invoice_sent timeline event. Mutation is
+  // idempotent at the DB level either way (same values).
+  const { data: existing } = await supabase
+    .from('jobs')
+    .select('invoice_status, invoice_sent_at')
+    .eq('id', jobId)
+    .maybeSingle();
+  if (existing?.invoice_status === 'sent' && existing?.invoice_sent_at) {
+    const ms = Date.now() - new Date(existing.invoice_sent_at).getTime();
+    if (ms < 5 * 60 * 1000) {
+      return true;
+    }
+  }
+
   const sentAt = new Date().toISOString();
   const updates: Record<string, any> = {
     payment_status: 'invoiced',
