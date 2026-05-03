@@ -1115,6 +1115,20 @@ export default function JobDetailScreen({
 
           <View style={styles.heroDivider} />
 
+          {/* SPT-184 — when the customer typed their own description on
+              the quote (customer-initiated voice/manual flow), show it
+              verbatim in speech marks underneath the price. The
+              AI-generated job_summary stays underneath as the
+              electrician-facing one-liner. */}
+          {activeQuote.customer_description ? (
+            <>
+              <Text style={styles.heroCustomerQuote}>
+                "{activeQuote.customer_description}"
+              </Text>
+              <View style={styles.heroDivider} />
+            </>
+          ) : null}
+
           <Text style={styles.heroSummary}>{activeQuote.job_summary}</Text>
 
           <View style={styles.heroDivider} />
@@ -1733,6 +1747,13 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     ...typography.bodySm,
     color: colors.text.secondary,
     lineHeight: 20,
+    marginTop: spacing.sm,
+  },
+  heroCustomerQuote: {
+    ...typography.body,
+    color: colors.text.primary,
+    fontStyle: 'italic',
+    lineHeight: 22,
     marginTop: spacing.sm,
   },
   heroDivider: {
