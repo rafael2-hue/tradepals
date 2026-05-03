@@ -127,6 +127,20 @@ function faHeaders(token: string): HeadersInit {
 }
 
 /**
+ * SPT-187 follow-up — same email-shape regex as send-invoice. FA's
+ * /v2/contacts also 422s on malformed emails; without this coercion
+ * any job whose customer has a bad/typo'd email would silently fail
+ * the entire push (invoice + bills) when stripe-webhook fan-out
+ * called us.
+ */
+function isValidEmail(email: string | null | undefined): email is string {
+  return (
+    typeof email === 'string' &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  );
+}
+
+/**
  * Look up an existing FreeAgent contact by email; create one if not
  * found. Returns the contact's FreeAgent URL (which is how FA refers
  * to relations in subsequent payloads).
@@ -137,17 +151,23 @@ async function ensureContact(
   customer: { name?: string | null; email?: string | null; address?: string | null },
 ): Promise<string> {
   const headers = faHeaders(token);
+  const validEmail = isValidEmail(customer.email) ? customer.email!.trim() : null;
+  if (customer.email && !validEmail) {
+    console.warn(
+      `[push-to-freeagent] dropping malformed email='${customer.email}' for FA contact creation`,
+    );
+  }
 
-  if (customer.email) {
+  if (validEmail) {
     const search = await fetch(
-      `${apiBase}/v2/contacts?view=all&q=${encodeURIComponent(customer.email)}`,
+      `${apiBase}/v2/contacts?view=all&q=${encodeURIComponent(validEmail)}`,
       { headers },
     );
     if (search.ok) {
       const data = await search.json();
       const match = (data?.contacts ?? []).find(
         (c: any) =>
-          (c.email ?? '').toLowerCase() === customer.email!.toLowerCase(),
+          (c.email ?? '').toLowerCase() === validEmail.toLowerCase(),
       );
       if (match?.url) return match.url as string;
     }
@@ -164,7 +184,7 @@ async function ensureContact(
       contact: {
         first_name: first,
         last_name: last,
-        email: customer.email || undefined,
+        email: validEmail || undefined,
         address1: customer.address || undefined,
       },
     }),
