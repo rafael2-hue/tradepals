@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
+import { TAB_BAR_DEFAULT_STYLE } from '../constants/navigation';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { Job } from '../types/job';
@@ -62,6 +63,20 @@ export default function OfficialQuoteScreen({
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const job: Job = route.params?.job;
+
+  // SPT-188 — hide the floating tab pill while this screen is focused.
+  // The pill stayed visible when reached via FAB → New Invoice and
+  // overlapped the sticky bottom CTA / totals row, blocking taps.
+  useEffect(() => {
+    const parent = navigation.getParent?.();
+    if (parent) {
+      parent.setOptions({ tabBarStyle: { display: 'none' } });
+      return () => {
+        parent.setOptions({ tabBarStyle: TAB_BAR_DEFAULT_STYLE });
+      };
+    }
+  }, [navigation]);
+
   const { user, aiTraining, electrician } = useAuth();
   const posthog = usePostHog();
   const preferredSupplier = aiTraining?.preferred_supplier ?? undefined;
