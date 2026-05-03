@@ -398,8 +398,67 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { job_id, kind = 'paid' } = await req.json();
-    console.log(`[push-to-freeagent] start job=${job_id} kind=${kind} live_push=${LIVE_PUSH}`);
+    const reqBody = await req.json();
+    const { job_id, kind = 'paid', mode, electrician_id } = reqBody;
+    console.log(`[push-to-freeagent] start mode=${mode ?? 'single'} job=${job_id} kind=${kind} live_push=${LIVE_PUSH}`);
+
+    // SPT-169 diag — list paid jobs for an electrician that haven't been
+    // pushed to FA yet. One-shot lookup so we can find ghost rows from
+    // before LIVE_PUSH was flipped without guessing job_ids.
+    if (mode === 'list_unpushed') {
+      if (!electrician_id) return jsonResponse(400, { error: 'electrician_id required for list_unpushed' });
+      const { data: rows } = await supabase
+        .from('jobs')
+        .select('id, customer_name, invoice_amount, paid_at, external_ids')
+        .eq('electrician_id', electrician_id)
+        .eq('payment_status', 'paid')
+        .order('paid_at', { ascending: false });
+      const unpushed = (rows ?? []).filter((r: any) => !r.external_ids?.freeagent?.invoice_id);
+      return jsonResponse(200, {
+        electrician_id,
+        unpushed_count: unpushed.length,
+        unpushed: unpushed.map((r: any) => ({
+          id: r.id,
+          customer_name: r.customer_name,
+          invoice_amount: r.invoice_amount,
+          paid_at: r.paid_at,
+        })),
+      });
+    }
+
+    // SPT-169 diag — backfill invoice_amount on legacy paid jobs where
+    // it was left null (rows paid before the SPT-169-followup webhook
+    // fix). Derives the gross amount from the SPT-79 settlement fields
+    // (platform_fee_pence + referrer_fee_pence + electrician_payout_pence).
+    // Fixes Home 'Money in Today' undercounting on those rows.
+    if (mode === 'backfill_invoice_amount') {
+      if (!electrician_id) return jsonResponse(400, { error: 'electrician_id required for backfill_invoice_amount' });
+      const { data: rows } = await supabase
+        .from('jobs')
+        .select('id, customer_name, invoice_amount, platform_fee_pence, referrer_fee_pence, electrician_payout_pence')
+        .eq('electrician_id', electrician_id)
+        .eq('payment_status', 'paid')
+        .is('invoice_amount', null);
+
+      const fixed: any[] = [];
+      for (const row of rows ?? []) {
+        const amountPence =
+          Number(row.platform_fee_pence ?? 0) +
+          Number(row.referrer_fee_pence ?? 0) +
+          Number(row.electrician_payout_pence ?? 0);
+        if (amountPence <= 0) continue;
+        const amountPounds = amountPence / 100;
+        const { error: updErr } = await supabase
+          .from('jobs')
+          .update({ invoice_amount: amountPounds })
+          .eq('id', row.id);
+        if (!updErr) {
+          fixed.push({ id: row.id, customer_name: row.customer_name, invoice_amount: amountPounds });
+        }
+      }
+      return jsonResponse(200, { electrician_id, fixed_count: fixed.length, fixed });
+    }
+
     if (!job_id) return jsonResponse(400, { error: 'job_id required' });
 
     const { data: job, error: jobErr } = await supabase
