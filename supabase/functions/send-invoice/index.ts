@@ -38,6 +38,22 @@ Deno.serve(async (req) => {
       );
     }
 
+    // SPT-187 — Stripe Checkout rejects sessions with a malformed
+    // customer_email and bubbles a 500 to the client (3-retry then
+    // generic 'non-2xx' alert). Coerce invalid → undefined so the
+    // session creates regardless and the customer enters their own
+    // email at checkout. Empty / null already falls through cleanly.
+    const validatedEmail =
+      typeof customer_email === 'string' &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer_email.trim())
+        ? customer_email.trim()
+        : undefined;
+    if (customer_email && !validatedEmail) {
+      console.warn(
+        `[send-invoice] dropping malformed customer_email='${customer_email}' for job ${job_id} — Stripe would reject`,
+      );
+    }
+
     const amountPence = Math.round(amount * 100);
 
     // Get electrician details
@@ -72,7 +88,7 @@ Deno.serve(async (req) => {
         platform: 'tradepals',
         type: 'invoice',
       },
-      customer_email: customer_email || undefined,
+      customer_email: validatedEmail,
       // SPT-167 — tradepals.co is on GoDaddy parking, not the Vercel
       // marketing app, so /pay/<id>/done returned 404 to customers
       // landing post-payment. Point success/cancel at a known-working
