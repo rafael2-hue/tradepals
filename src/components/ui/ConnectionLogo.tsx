@@ -26,10 +26,11 @@ const BRANDS: Record<SupportedProvider, Brand> = {
   wave: { initials: 'W', background: '#1F45FF', foreground: '#FFFFFF' },
 };
 
-// Drop real PNG/SVG asset paths in here when available. The component
-// uses the badge fallback when an entry is missing.
+// Real PNG/SVG brand assets. When an entry is present, the component
+// renders the image inside a white circle. When missing, the
+// initials-on-coloured-circle badge fallback is used.
 const SUPPLIER_BRAND_ASSETS: Partial<Record<SupportedProvider, ImageSourcePropType>> = {
-  // freeagent: require('../../../assets/connections/freeagent.png'),
+  freeagent: require('../../../assets/connections/freeagent.png'),
   // xero: require('../../../assets/connections/xero.png'),
 };
 
@@ -42,13 +43,25 @@ export default function ConnectionLogo({ provider, size = 28 }: Props) {
   const key = provider.toLowerCase() as SupportedProvider;
   const asset = SUPPLIER_BRAND_ASSETS[key];
   if (asset) {
+    // SPT-182 — keep the circular badge shape Rafael asked for, but
+    // render the real brand mark inside a white circle. Logo is
+    // inset ~70% so it doesn't crowd the edges.
+    const innerSize = Math.round(size * 0.7);
     return (
-      <Image
-        source={asset}
-        style={{ width: size, height: size, borderRadius: size / 6 }}
-        resizeMode="contain"
+      <View
+        style={[
+          styles.assetCircle,
+          { width: size, height: size, borderRadius: size / 2 },
+        ]}
+        accessible
         accessibilityLabel={`${provider} logo`}
-      />
+      >
+        <Image
+          source={asset}
+          style={{ width: innerSize, height: innerSize }}
+          resizeMode="contain"
+        />
+      </View>
     );
   }
 
@@ -86,5 +99,12 @@ const styles = StyleSheet.create({
   badge: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  assetCircle: {
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E5E5E5',
   },
 });
