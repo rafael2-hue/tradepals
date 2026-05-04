@@ -16,7 +16,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
 import { useColors } from '../hooks/useColors';
-import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -95,7 +94,11 @@ function quotesAreIdentical(a: Quote, b: Quote): boolean {
 
 // Semantic status colours — see JobsListScreen.tsx for the canonical mapping.
 // Orange = pending attention. Blue = money in motion. Green = done. Red = error.
-const statusLabel: Record<string, { label: string; color: string; bg: string }> = {
+// SPT-183 — factory takes the live palette so badges follow the
+// active light/dark theme.
+const buildStatusLabel = (
+  colors: ReturnType<typeof useColors>,
+): Record<string, { label: string; color: string; bg: string }> => ({
   unpaid: { label: 'Estimate Sent', color: colors.status.warning, bg: colors.statusBg.warning },
   requested: { label: 'Requested', color: colors.status.warning, bg: colors.statusBg.warning },
   accepted: { label: 'Accepted', color: colors.status.warning, bg: colors.statusBg.warning },
@@ -105,7 +108,7 @@ const statusLabel: Record<string, { label: string; color: string; bg: string }> 
   captured: { label: 'Paid', color: colors.status.success, bg: colors.statusBg.success },
   released: { label: 'Completed', color: colors.status.success, bg: colors.statusBg.success },
   refunded: { label: 'Refunded', color: colors.status.error, bg: colors.statusBg.error },
-};
+});
 
 // SPT-103 — customer location card on JobDetail. Lazy-loads
 // react-native-maps so the dev client without the native module just
@@ -428,6 +431,7 @@ export default function JobDetailScreen({
     );
   }
 
+  const statusLabel = buildStatusLabel(colors);
   const ps = statusLabel[job.paymentStatus] || statusLabel.unpaid;
   const hasOfficialQuote = !!job.officialQuote;
   // SPT-127 — Until SPT-41's claim-invite path is audited end-to-end, a

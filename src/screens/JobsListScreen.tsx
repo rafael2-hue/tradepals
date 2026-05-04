@@ -16,7 +16,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import { ScreenContainer, EmptyState, ListRow, Badge, ProfileAvatarButton, RevealCard } from '../components/ui';
 import { useColors } from '../hooks/useColors';
-import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -35,7 +34,12 @@ import { formatGBP } from '../lib/utils';
 //   green  = done / paid / completed
 //   red    = error / refunded
 //   onyx   = neutral / initial state
-const statusBarColors: Record<string, string> = {
+// SPT-183 — colour map factory takes the live palette (light or dark)
+// so the status bar swaps when the user toggles theme. Building this
+// at module level with the static `colors` import froze it to light.
+const buildStatusBarColors = (
+  colors: ReturnType<typeof useColors>,
+): Record<string, string> => ({
   unpaid: colors.status.warning,    // pending — needs action
   requested: colors.status.warning, // pending — customer booked
   accepted: colors.status.warning,  // pending — you accepted
@@ -45,7 +49,7 @@ const statusBarColors: Record<string, string> = {
   paid: colors.status.success,
   released: colors.status.success,  // green — completed
   refunded: colors.status.error,    // red — refunded
-};
+});
 
 const statusLabels: Record<string, string> = {
   unpaid: 'Unpaid',
@@ -92,6 +96,9 @@ const PAID_STATUSES = ['paid', 'captured', 'released'];
 export default function JobsListScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // SPT-183 — rebuild the status bar palette whenever the theme flips
+  // so paid / unpaid / refunded bars use the dark palette tokens.
+  const statusBarColors = useMemo(() => buildStatusBarColors(colors), [colors]);
   const { user } = useAuth();
   const hideOnScroll = useScrollToHideTabBar();
   const [jobs, setJobs] = useState<Job[]>([]);

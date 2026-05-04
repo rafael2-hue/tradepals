@@ -13,7 +13,6 @@ import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useColors } from '../../hooks/useColors';
-import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
@@ -26,15 +25,21 @@ import { useAuth } from '../../contexts/AuthContext';
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo } from '../../lib/subscription';
 import { useScrollToHideTabBar } from '../../hooks/useScrollToHideTabBar';
 
-const conditionColors: Record<string, { bg: string; text: string; label: string }> = {
+// SPT-183 — factories take the live palette so the badges follow the
+// active light/dark theme instead of being frozen to light at module init.
+const buildConditionColors = (
+  colors: ReturnType<typeof useColors>,
+): Record<string, { bg: string; text: string; label: string }> => ({
   satisfactory: { bg: colors.statusBg.success, text: colors.status.success, label: 'Satisfactory' },
   unsatisfactory: { bg: colors.statusBg.error, text: colors.status.error, label: 'Unsatisfactory' },
-};
+});
 
-const statusColors: Record<string, { bg: string; text: string; label: string }> = {
+const buildStatusColors = (
+  colors: ReturnType<typeof useColors>,
+): Record<string, { bg: string; text: string; label: string }> => ({
   in_progress: { bg: colors.statusBg.warning, text: colors.status.warning, label: 'In Progress' },
   completed: { bg: colors.statusBg.success, text: colors.status.success, label: 'Completed' },
-};
+});
 
 const TAB_ALL = 'All';
 const TAB_EICR = 'EICR';
@@ -163,6 +168,10 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     if (status === 'completed') return colors.status.success;
     return colors.border.default;
   };
+
+  // SPT-183 — rebuild palette-driven label maps when theme flips.
+  const statusColors = buildStatusColors(colors);
+  const conditionColors = buildConditionColors(colors);
 
   const renderCertificate = ({ item, index }: { item: EICRCertificate; index: number }) => {
     const status = statusColors[item.status] || statusColors.in_progress;

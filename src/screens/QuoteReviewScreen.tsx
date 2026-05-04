@@ -8,7 +8,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../hooks/useColors';
-import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -23,11 +22,15 @@ import { sendPushNotification, getDevicePushToken } from '../lib/notifications';
 import { ScreenContainer, ScreenHeader, Button, EstimateRangeBar } from '../components/ui';
 import { useKeyboard } from '../hooks/useKeyboardVisible';
 
-const urgencyColors: Record<string, { bg: string; text: string }> = {
+// SPT-183 — factory takes the live palette so urgency badges swap
+// when the user toggles theme.
+const buildUrgencyColors = (
+  colors: ReturnType<typeof useColors>,
+): Record<string, { bg: string; text: string }> => ({
   urgent: { bg: colors.statusBg.error, text: colors.status.error },
   soon: { bg: colors.statusBg.warning, text: colors.status.warning },
   routine: { bg: colors.statusBg.success, text: colors.status.success },
-};
+});
 
 export default function QuoteReviewScreen({
   route,
@@ -61,6 +64,7 @@ export default function QuoteReviewScreen({
     useElectricianContext();
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
 
+  const urgencyColors = useMemo(() => buildUrgencyColors(colors), [colors]);
   const urgency = quote ? (urgencyColors[quote.urgency ?? 'routine'] || urgencyColors.routine) : urgencyColors.routine;
 
   // SPT-100 — Build the job locally on mount but do NOT persist it yet.
