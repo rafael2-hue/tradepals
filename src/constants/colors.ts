@@ -194,6 +194,11 @@ export const colorsDark: typeof colors = {
 
   statusText: {
     warning: '#FF9F0A',
+    // SPT-183 follow-up — dark counterpart to the light-mode green-700.
+    // Without this, Home 'Money in Today' fell back to undefined and
+    // rendered as the inherited text color (white-ish), so the green
+    // 'collected money' affordance was lost in dark mode.
+    success: '#4ADE80',
   },
 
   nav: {

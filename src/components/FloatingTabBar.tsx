@@ -180,7 +180,11 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
           accessibilityRole="button"
           accessibilityLabel="Create"
         >
-          <Ionicons name="add" size={28} color={colors.white} />
+          {/* SPT-183 follow-up — colors.white was hardcoded, so in
+              dark mode the white-on-white FAB rendered the "+" invisible.
+              text.inverse flips automatically: white "+" on dark FAB in
+              light mode, dark "+" on light FAB in dark mode. */}
+          <Ionicons name="add" size={28} color={colors.text.inverse} />
         </TouchableOpacity>
         <Text style={styles.plusLabel}>Create</Text>
       </View>
