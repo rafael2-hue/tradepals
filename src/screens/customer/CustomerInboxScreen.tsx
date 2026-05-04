@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../../hooks/useColors';
-import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
@@ -21,7 +20,11 @@ import { loadCustomerJobs } from '../../lib/storage';
 import { getDevicePushToken } from '../../lib/notifications';
 import { formatGBP, formatGBPRange } from '../../lib/utils';
 
-const statusConfig: Record<string, { label: string; color: string; bg: string; icon: keyof typeof Ionicons.glyphMap }> = {
+// SPT-183 sweep — was a module-level static record using static
+// `import { colors }`. Frozen to LIGHT palette regardless of theme.
+const buildStatusConfig = (
+  colors: ReturnType<typeof useColors>,
+): Record<string, { label: string; color: string; bg: string; icon: keyof typeof Ionicons.glyphMap }> => ({
   unpaid: { label: 'Estimate', color: colors.text.tertiary, bg: colors.bg.input, icon: 'document-text-outline' },
   requested: { label: 'Requested', color: colors.status.info, bg: colors.statusBg.info, icon: 'time-outline' },
   accepted: { label: 'Accepted', color: colors.status.success, bg: colors.statusBg.success, icon: 'checkmark-circle-outline' },
@@ -31,11 +34,13 @@ const statusConfig: Record<string, { label: string; color: string; bg: string; i
   captured: { label: 'Paid', color: colors.status.success, bg: colors.statusBg.success, icon: 'checkmark-done-outline' },
   released: { label: 'Complete', color: colors.status.success, bg: colors.statusBg.success, icon: 'ribbon-outline' },
   refunded: { label: 'Refunded', color: colors.status.error, bg: colors.statusBg.error, icon: 'return-down-back-outline' },
-};
+});
 
 export default function CustomerInboxScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // SPT-183 sweep — rebuild from the live palette so badges follow theme.
+  const statusConfig = useMemo(() => buildStatusConfig(colors), [colors]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

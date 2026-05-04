@@ -15,7 +15,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackActions } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../../hooks/useColors';
-import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
@@ -37,15 +36,21 @@ import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
 import { useAuth } from '../../contexts/AuthContext';
 import { useKeyboardVisible } from '../../hooks/useKeyboardVisible';
 
-const codeColors: Record<EICRObservationCode, { bg: string; text: string }> = {
+// SPT-183 sweep \u2014 was a module-level static record using static
+// `import { colors }`. Frozen to LIGHT regardless of theme.
+const buildCodeColors = (
+  colors: ReturnType<typeof useColors>,
+): Record<EICRObservationCode, { bg: string; text: string }> => ({
   'C1': { bg: colors.statusBg.error, text: colors.status.error },
   'C2': { bg: colors.statusBg.warning, text: colors.status.warning },
   'C3': { bg: colors.eicr.c3Bg, text: colors.eicr.c3Text },
   'FI': { bg: colors.statusBg.info, text: colors.text.secondary },
   'N/A': { bg: colors.bg.input, text: colors.text.tertiary },
-};
+});
 
-const outcomeColors: Record<EICRInspectionOutcome, { bg: string; text: string }> = {
+const buildOutcomeColors = (
+  colors: ReturnType<typeof useColors>,
+): Record<EICRInspectionOutcome, { bg: string; text: string }> => ({
   '\u2713': { bg: colors.statusBg.success, text: colors.status.success },
   'C1': { bg: colors.statusBg.error, text: colors.status.error },
   'C2': { bg: colors.statusBg.warning, text: colors.status.warning },
@@ -54,7 +59,7 @@ const outcomeColors: Record<EICRInspectionOutcome, { bg: string; text: string }>
   'N/A': { bg: colors.bg.input, text: colors.text.tertiary },
   'LIM': { bg: colors.eicr.limBg, text: colors.eicr.limText },
   'N/V': { bg: colors.bg.input, text: colors.text.secondary },
-};
+});
 
 const ALL_OUTCOMES: EICRInspectionOutcome[] = ['\u2713', 'C1', 'C2', 'C3', 'FI', 'N/A', 'LIM', 'N/V'];
 
@@ -297,6 +302,7 @@ const makeFieldStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.cre
 function CodeBadge({ code }: { code: EICRObservationCode }) {
   const colors = useColors();
   const badgeStyles = useMemo(() => makeBadgeStyles(colors), [colors]);
+  const codeColors = useMemo(() => buildCodeColors(colors), [colors]);
   const color = codeColors[code] || codeColors['N/A'];
   return (
     <View style={[badgeStyles.badge, { backgroundColor: color.bg }]}>
@@ -329,6 +335,7 @@ function InspectionScheduleSection({
 }) {
   const colors = useColors();
   const schedStyles = useMemo(() => makeSchedStyles(colors), [colors]);
+  const outcomeColors = useMemo(() => buildOutcomeColors(colors), [colors]);
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
 
   // Group by section
