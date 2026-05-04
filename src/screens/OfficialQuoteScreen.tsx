@@ -86,16 +86,21 @@ export default function OfficialQuoteScreen({
   const stripe = useStripe?.();
   const [collecting, setCollecting] = useState(false);
 
-  // Seed from estimate or start fresh
+  // SPT-176 — when re-entering an invoice that's already been built
+  // (officialQuote populated), seed from officialQuote so the user
+  // sees their previously entered values, not the original AI
+  // estimate. The estimate-only seeding is the right default ONLY for
+  // first-time invoice creation.
   const estimate = job?.quote;
-  const [customerName, setCustomerName] = useState(estimate?.customer_name ?? '');
-  const [jobSummary, setJobSummary] = useState(estimate?.job_summary ?? '');
-  const [notes, setNotes] = useState(estimate?.notes ?? '');
+  const seed = job?.officialQuote ?? job?.quote;
+  const [customerName, setCustomerName] = useState(seed?.customer_name ?? '');
+  const [jobSummary, setJobSummary] = useState(seed?.job_summary ?? '');
+  const [notes, setNotes] = useState(seed?.notes ?? '');
   const [lineItems, setLineItems] = useState<EditableLineItem[]>(
-    (estimate?.line_items ?? []).map((li, i) => ({ ...li, id: `li-${i}` })),
+    (seed?.line_items ?? []).map((li, i) => ({ ...li, id: `li-${i}` })),
   );
   const [materials, setMaterials] = useState<EditableMaterial[]>(
-    (estimate?.materials ?? []).map((m, i) => ({
+    (seed?.materials ?? []).map((m, i) => ({
       ...m,
       id: `mat-${i}`,
       supplier_suggestions: m.supplier_suggestions?.length

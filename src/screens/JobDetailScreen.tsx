@@ -943,6 +943,9 @@ export default function JobDetailScreen({
               title="Actions"
               onPressAction={({ nativeEvent }) => {
                 switch (nativeEvent.event) {
+                  case 'edit_invoice':
+                    navigation.navigate('OfficialQuote', { job });
+                    break;
                   case 'edit_customer':
                     navigation.navigate('EditCustomer', {
                       job,
@@ -1009,6 +1012,13 @@ export default function JobDetailScreen({
                 }
               }}
               actions={[
+                ...(job.invoiceStatus !== 'paid'
+                  ? [{
+                      id: 'edit_invoice',
+                      title: job.officialQuote ? 'Edit invoice' : 'Build / edit invoice',
+                      image: Platform.select({ ios: 'doc.text', android: 'ic_menu_edit' }),
+                    }]
+                  : []),
                 {
                   id: 'edit_customer',
                   title: 'Edit customer details',

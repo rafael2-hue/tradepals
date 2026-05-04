@@ -64,6 +64,27 @@ Deno.serve(async (req) => {
 
     const businessName = electrician?.business_name || 'TradePals Electrician';
 
+    // SPT-176 — if the user is editing/resending an invoice, the
+    // previous Payment Link is still active and accepts payment for
+    // the OLD amount. Look it up + deactivate before minting the new
+    // one. Idempotent on Stripe side: deactivating an already-inactive
+    // link is a no-op.
+    const { data: existingJob } = await supabase
+      .from('jobs')
+      .select('stripe_checkout_session_id')
+      .eq('id', job_id)
+      .maybeSingle();
+    const oldLinkId = existingJob?.stripe_checkout_session_id;
+    if (oldLinkId && oldLinkId.startsWith('plink_')) {
+      try {
+        await stripe.paymentLinks.update(oldLinkId, { active: false });
+      } catch (err: any) {
+        console.warn(
+          `[send-invoice] could not deactivate old payment link ${oldLinkId}: ${err?.message || err}`,
+        );
+      }
+    }
+
     // SPT-170 — switch from Checkout Session to Payment Link so the
     // customer lands on Stripe's hosted "Payment received" confirmation
     // after paying, instead of being redirected to the marketing site
@@ -136,17 +157,18 @@ Deno.serve(async (req) => {
     // payment_link id since there's no longer a checkout session created
     // up-front (one is minted lazily when the customer opens the link).
     // SPT-170 — Payment Links don't materialise a Checkout Session or
-    // PaymentIntent until the customer opens the link, so we leave
-    // those columns null. stripe-webhook's checkout.session.completed
-    // handler backfills stripe_payment_intent_id when the customer
-    // actually pays. payment_link_id is stored alongside for resends.
+    // PaymentIntent until the customer opens the link, so PI columns
+    // stay null. stripe-webhook's checkout.session.completed handler
+    // backfills stripe_payment_intent_id when the customer actually
+    // pays. SPT-176 — stripe_checkout_session_id stores the
+    // PaymentLink id so a later resend can deactivate this one.
     const { error: dbError } = await supabase
       .from('jobs')
       .update({
         payment_intent_id: null,
         payment_url: paymentUrl,
         stripe_payment_intent_id: null,
-        stripe_checkout_session_id: null,
+        stripe_checkout_session_id: paymentLink.id,
         invoice_total_pence: amountPence,
       })
       .eq('id', job_id);
