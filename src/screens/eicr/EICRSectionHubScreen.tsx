@@ -103,6 +103,7 @@ function getSectionCount(key: string, cert: EICRCertificate): string | undefined
 function ProgressRing({ completed, total }: { completed: number; total: number }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const progressStyles = useMemo(() => makeProgressStyles(colors), [colors]);
   const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
   // We use a borderWidth trick to simulate a ring
   const ringSize = 120;
@@ -156,7 +157,12 @@ function ProgressRing({ completed, total }: { completed: number; total: number }
   );
 }
 
-const progressStyles = StyleSheet.create({
+// SPT-183 sweep — was a module-level StyleSheet.create using static
+// `import { colors }`. Frozen to LIGHT regardless of theme. Factory
+// pattern lets ProgressRing pull the live palette via useColors().
+const makeProgressStyles = (
+  colors: ReturnType<typeof useColors>,
+) => StyleSheet.create({
   wrapper: {
     alignItems: 'center',
     marginBottom: spacing.xl,
