@@ -215,7 +215,7 @@ export const freeagentAdapter: AccountingAdapter = {
     return { url, id };
   },
 
-  async markInvoiceSent({ apiBase: _apiBase, token, invoiceUrl }): Promise<MarkSentResult> {
+  async markInvoiceSent({ token, invoiceUrl }): Promise<MarkSentResult> {
     try {
       // FA uses PUT for invoice state transitions per their v2 docs.
       const res = await fetch(`${invoiceUrl}/transitions/mark_as_sent`, {

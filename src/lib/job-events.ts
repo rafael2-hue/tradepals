@@ -8,10 +8,10 @@
 import { supabase } from './supabase';
 import { JobEvent, JobEventRow, jobEventFromRow } from '../types/job-event';
 
-// SPT-189 — operator-only event types. The SPT-181 FA push diagnostic
-// breadcrumbs (freeagent_*) are persisted in job_events for debug but
+// SPT-189 / SPT-191 / SPT-192 — operator-only event types. Per-provider
+// push diagnostic breadcrumbs are persisted in job_events for debug but
 // shouldn't appear in the user-facing JobDetail Activity timeline. They
-// stay readable via push-to-freeagent's `recent_events` operator mode.
+// stay readable via the provider's `recent_events` operator diag mode.
 const OPERATOR_ONLY_EVENT_TYPES = new Set<string>([
   'freeagent_invoke_attempt',
   'freeagent_invoke_response',
@@ -20,6 +20,18 @@ const OPERATOR_ONLY_EVENT_TYPES = new Set<string>([
   'freeagent_push_skipped',
   'freeagent_push_succeeded',
   'freeagent_push_failed',
+  'xero_push_attempt',
+  'xero_push_skipped',
+  'xero_push_succeeded',
+  'xero_push_failed',
+  'sage_push_attempt',
+  'sage_push_skipped',
+  'sage_push_succeeded',
+  'sage_push_failed',
+  'quickbooks_push_attempt',
+  'quickbooks_push_skipped',
+  'quickbooks_push_succeeded',
+  'quickbooks_push_failed',
 ]);
 
 export async function loadJobEvents(jobId: string): Promise<JobEvent[]> {

@@ -89,6 +89,19 @@ export type CompanyInfo = {
 };
 
 /**
+ * Context passed to every adapter method. Contains the resolved
+ * api_base + access_token plus the entire integration row so
+ * adapters can read provider-specific metadata (Xero tenant_id,
+ * Sage business_id, etc) without the pipeline having to know
+ * about each provider's quirks.
+ */
+export type ProviderContext = {
+  integration: Integration;
+  apiBase: string;
+  token: string;
+};
+
+/**
  * Per-provider implementation. Keep this small: anything generic
  * (idempotency, event logging, auth gating, diag modes) lives in
  * pipeline.ts and is shared across providers.
@@ -116,54 +129,31 @@ export interface AccountingAdapter {
   }): Promise<Integration>;
 
   /** Search-or-create a contact for the customer. Returns the provider URL/id. */
-  ensureContact(args: {
-    apiBase: string;
-    token: string;
-    customer: CustomerInfo;
-  }): Promise<string>;
+  ensureContact(args: ProviderContext & { customer: CustomerInfo }): Promise<string>;
 
   /** Create the gross invoice for a paid job. Provider may also auto-mark it 'Sent'. */
-  pushInvoice(args: {
-    apiBase: string;
-    token: string;
+  pushInvoice(args: ProviderContext & {
     contactRef: string;
     job: any;
     totalPounds: number;
   }): Promise<InvoiceHandle>;
 
   /** Flip the invoice to 'Sent' / 'Open' / 'Authorised' on providers that need an explicit transition. */
-  markInvoiceSent(args: {
-    apiBase: string;
-    token: string;
-    invoiceUrl: string;
-  }): Promise<MarkSentResult>;
+  markInvoiceSent(args: ProviderContext & { invoiceUrl: string }): Promise<MarkSentResult>;
 
   /** Record the customer's payment so the invoice flips to Paid. */
-  markInvoicePaid(args: {
-    apiBase: string;
-    token: string;
+  markInvoicePaid(args: ProviderContext & {
     invoiceUrl: string;
     grossValue: number;
     paidOn: string;
   }): Promise<MarkPaidResult | null>;
 
   /** Create a Bill / supplier invoice for the platform fee or referrer fee. */
-  pushBill(args: {
-    apiBase: string;
-    token: string;
-    params: PushBillParams;
-  }): Promise<BillHandle>;
+  pushBill(args: ProviderContext & { params: PushBillParams }): Promise<BillHandle>;
 
-  /** Read FA's authoritative invoice total — used when our local job.invoice_amount is stale. */
-  fetchInvoiceTotal(args: {
-    apiBase: string;
-    token: string;
-    invoiceUrl: string;
-  }): Promise<number | null>;
+  /** Read provider's authoritative invoice total — used when local job.invoice_amount is stale. */
+  fetchInvoiceTotal(args: ProviderContext & { invoiceUrl: string }): Promise<number | null>;
 
   /** What's the connected company called? Used by operator diagnostics. */
-  fetchConnectedCompany(args: {
-    apiBase: string;
-    token: string;
-  }): Promise<CompanyInfo | null>;
+  fetchConnectedCompany(args: ProviderContext): Promise<CompanyInfo | null>;
 }

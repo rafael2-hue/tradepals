@@ -259,73 +259,96 @@ async function handlePaymentCompleted(
     }
   }
 
-  // SPT-154 — fan out to accounting integrations. SPT-181: full
-  // diagnostic chain — write a freeagent_invoke_attempt event before
-  // the fetch, freeagent_invoke_response after with status + body
-  // excerpt, freeagent_invoke_threw if the await throws. With the
-  // matching freeagent_push_attempt / _succeeded / _failed events
-  // emitted from inside push-to-freeagent, JobDetail's Activity
-  // timeline now shows exactly where the path dies for every fresh
-  // payment — no log access required.
-  await writeJobEvent({
-    jobId,
-    type: 'freeagent_invoke_attempt',
-    title: 'FreeAgent push: invoking',
-    body: `Calling push-to-freeagent for job ${jobId}.`,
-    metadata: { url: `${supabaseUrl}/functions/v1/push-to-freeagent` },
-  });
+  // SPT-154 / SPT-191 — fan out to accounting integrations. SPT-190
+  // refactor made each provider a parallel push-to-{provider} edge
+  // fn following the same shape, so we look up which integrations the
+  // electrician has connected and POST to each one in turn.
+  // Sequential rather than parallel: each edge fn already runs its
+  // full pipeline (~3-5s) and Stripe's webhook timeout is 10s; firing
+  // both in parallel risks one starving the other on a cold start.
+  // Per-provider failures are logged but don't fail the webhook —
+  // payment is already in our DB, missed pushes can be retried via
+  // operator diag (`mode: 'list_unpushed'`) or by replaying the event.
+  const { data: connected } = await supabase
+    .from('integrations')
+    .select('provider')
+    .eq('electrician_id', electricianId)
+    .eq('status', 'connected');
+  const providers = (connected ?? [])
+    .map((r: { provider: string }) => r.provider)
+    .filter((p): p is 'freeagent' | 'xero' | 'sage' | 'quickbooks' =>
+      ['freeagent', 'xero', 'sage', 'quickbooks'].includes(p),
+    );
 
-  try {
-    const pushRes = await fetch(`${supabaseUrl}/functions/v1/push-to-freeagent`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${supabaseServiceKey}`,
-      },
-      body: JSON.stringify({ job_id: jobId, kind: 'paid' }),
+  for (const provider of providers) {
+    const fnName = `push-to-${provider}`;
+    await writeJobEvent({
+      jobId,
+      type: provider === 'freeagent' ? 'freeagent_invoke_attempt' : `${provider}_push_attempt`,
+      title: `${provider} push: invoking`,
+      body: `Calling ${fnName} for job ${jobId}.`,
+      metadata: { url: `${supabaseUrl}/functions/v1/${fnName}`, provider },
     });
-    const rawBody = await pushRes.text().catch(() => '');
-    let parsedBody: any = null;
-    try { parsedBody = JSON.parse(rawBody); } catch { /* not JSON */ }
-    const ok = pushRes.ok && parsedBody?.ok !== false;
 
-    if (!ok) {
-      console.error(
-        `[stripe-webhook] push-to-freeagent failed status=${pushRes.status} body=${rawBody.slice(0, 400)}`,
-      );
-    } else {
-      console.log(
-        `[stripe-webhook] push-to-freeagent ok status=${pushRes.status} ` +
-          `invoice=${parsedBody?.invoice_id ?? 'n/a'} fee_bill=${parsedBody?.fee_bill_id ?? 'n/a'}`,
-      );
+    try {
+      const pushRes = await fetch(`${supabaseUrl}/functions/v1/${fnName}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${supabaseServiceKey}`,
+        },
+        body: JSON.stringify({ job_id: jobId, kind: 'paid' }),
+      });
+      const rawBody = await pushRes.text().catch(() => '');
+      let parsedBody: any = null;
+      try { parsedBody = JSON.parse(rawBody); } catch { /* not JSON */ }
+      const ok = pushRes.ok && parsedBody?.ok !== false;
+
+      if (!ok) {
+        console.error(
+          `[stripe-webhook] ${fnName} failed status=${pushRes.status} body=${rawBody.slice(0, 400)}`,
+        );
+      } else {
+        console.log(
+          `[stripe-webhook] ${fnName} ok status=${pushRes.status} ` +
+            `invoice=${parsedBody?.invoice_id ?? 'n/a'} fee_bill=${parsedBody?.fee_bill_id ?? 'n/a'}`,
+        );
+      }
+
+      // Only freeagent has the explicit `_invoke_response` event type
+      // in the CHECK constraint pre-migration-028. For new providers,
+      // their {provider}_push_attempt event covers the same trail.
+      if (provider === 'freeagent') {
+        await writeJobEvent({
+          jobId,
+          type: 'freeagent_invoke_response',
+          title: ok ? 'FreeAgent push: invoke OK' : 'FreeAgent push: invoke FAILED',
+          body: ok
+            ? `status=${pushRes.status} invoice=${parsedBody?.invoice_id ?? 'n/a'} fee_bill=${parsedBody?.fee_bill_id ?? 'n/a'}`
+            : `status=${pushRes.status} body=${rawBody.slice(0, 400)}`,
+          metadata: {
+            ok,
+            status: pushRes.status,
+            body_excerpt: rawBody.slice(0, 800),
+            invoice_id: parsedBody?.invoice_id ?? null,
+            fee_bill_id: parsedBody?.fee_bill_id ?? null,
+            skipped: parsedBody?.skipped ?? null,
+            push_error: parsedBody?.error ?? null,
+          },
+        });
+      }
+    } catch (pushErr: any) {
+      console.error(`[stripe-webhook] ${fnName} invoke threw:`, pushErr);
+      if (provider === 'freeagent') {
+        await writeJobEvent({
+          jobId,
+          type: 'freeagent_invoke_threw',
+          title: 'FreeAgent push: invoke threw before response',
+          body: (pushErr?.message || String(pushErr)).slice(0, 400),
+          metadata: { error: pushErr?.message ?? String(pushErr) },
+        });
+      }
     }
-
-    await writeJobEvent({
-      jobId,
-      type: 'freeagent_invoke_response',
-      title: ok ? 'FreeAgent push: invoke OK' : 'FreeAgent push: invoke FAILED',
-      body: ok
-        ? `status=${pushRes.status} invoice=${parsedBody?.invoice_id ?? 'n/a'} fee_bill=${parsedBody?.fee_bill_id ?? 'n/a'}`
-        : `status=${pushRes.status} body=${rawBody.slice(0, 400)}`,
-      metadata: {
-        ok,
-        status: pushRes.status,
-        body_excerpt: rawBody.slice(0, 800),
-        invoice_id: parsedBody?.invoice_id ?? null,
-        fee_bill_id: parsedBody?.fee_bill_id ?? null,
-        skipped: parsedBody?.skipped ?? null,
-        push_error: parsedBody?.error ?? null,
-      },
-    });
-  } catch (pushFA: any) {
-    console.error('[stripe-webhook] push-to-freeagent invoke threw:', pushFA);
-    await writeJobEvent({
-      jobId,
-      type: 'freeagent_invoke_threw',
-      title: 'FreeAgent push: invoke threw before response',
-      body: (pushFA?.message || String(pushFA)).slice(0, 400),
-      metadata: { error: pushFA?.message ?? String(pushFA) },
-    });
   }
 }
 

@@ -29,6 +29,8 @@ import { formatGBP } from '../lib/utils';
 import {
   connectFreeAgent,
   disconnectFreeAgent,
+  connectXero,
+  disconnectXero,
   describeIntegration,
   getIntegration,
   IntegrationRow,
@@ -46,11 +48,20 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
   // SPT-154 — FreeAgent integration row (or null if not connected).
   const [freeagent, setFreeagent] = useState<IntegrationRow | null>(null);
   const [freeagentBusy, setFreeagentBusy] = useState(false);
+  // SPT-191 — Xero integration row.
+  const [xero, setXero] = useState<IntegrationRow | null>(null);
+  const [xeroBusy, setXeroBusy] = useState(false);
 
   const refreshFreeagent = useCallback(async () => {
     if (!user?.id) return;
     const row = await getIntegration(user.id, 'freeagent');
     setFreeagent(row);
+  }, [user?.id]);
+
+  const refreshXero = useCallback(async () => {
+    if (!user?.id) return;
+    const row = await getIntegration(user.id, 'xero');
+    setXero(row);
   }, [user?.id]);
 
   const handleFreeagentTap = useCallback(async () => {
@@ -131,6 +142,70 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
     }
   }, [user?.id, freeagent, freeagentBusy, refreshFreeagent]);
 
+  // SPT-191 — Xero. Mirrors handleFreeagentTap with the Xero
+  // disconnect/connect helpers. Same SPT-193 stuck-state safeguards.
+  const handleXeroTap = useCallback(async () => {
+    if (!user?.id) return;
+    if (xeroBusy) {
+      Alert.alert(
+        'Connecting in progress',
+        'A Xero connection attempt is already running. Cancel it and try again?',
+        [
+          { text: 'Keep waiting', style: 'cancel' },
+          {
+            text: 'Cancel attempt',
+            style: 'destructive',
+            onPress: () => {
+              try { (WebBrowser as any).dismissAuthSession?.(); } catch { /* noop */ }
+              setXeroBusy(false);
+            },
+          },
+        ],
+      );
+      return;
+    }
+    const isConnected = !!xero && xero.status === 'connected';
+    if (isConnected) {
+      Alert.alert(
+        'Disconnect Xero?',
+        'TradePals will stop pushing your paid invoices and platform fees to Xero.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Disconnect',
+            style: 'destructive',
+            onPress: async () => {
+              setXeroBusy(true);
+              try {
+                await disconnectXero(user.id);
+                await refreshXero();
+              } finally {
+                setXeroBusy(false);
+              }
+            },
+          },
+        ],
+      );
+      return;
+    }
+    setXeroBusy(true);
+    let ok = false;
+    try {
+      ok = await connectXero(user.id);
+      await refreshXero();
+    } catch (err) {
+      console.error('[Settings] connectXero threw:', err);
+    } finally {
+      setXeroBusy(false);
+    }
+    if (!ok) {
+      Alert.alert(
+        'Could not connect Xero',
+        'Please try again. If the issue persists, your Xero developer app may not be configured for this bundle yet.',
+      );
+    }
+  }, [user?.id, xero, xeroBusy, refreshXero]);
+
   useFocusEffect(
     useCallback(() => {
       // SPT-193 — defensive zombie clear. If we left this screen with a
@@ -138,12 +213,14 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       // tabs, etc), kill it on return so the row state is sane.
       try { (WebBrowser as any).dismissAuthSession?.(); } catch { /* noop */ }
       setFreeagentBusy(false);
+      setXeroBusy(false);
       if (user?.id) {
         getSubscriptionStatus(user.id).then(setSubStatus);
         fetchEarnedTodayPence(user.id).then(setEarnedTodayPence);
         refreshFreeagent();
+        refreshXero();
       }
-    }, [user?.id, refreshFreeagent]),
+    }, [user?.id, refreshFreeagent, refreshXero]),
   );
 
   const tier = subStatus?.tier ?? 'free';
@@ -245,6 +322,15 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           icon={<ConnectionLogo provider="freeagent" size={26} />}
           value={freeagentBusy ? 'Connecting...' : describeIntegration(freeagent)}
           onPress={handleFreeagentTap}
+        />
+        {/* SPT-191 — Xero integration. Same auto-push pipeline (SPT-190
+            shared adapter pattern); requires XERO_CLIENT_ID/SECRET +
+            XERO_LIVE_PUSH=true Supabase secrets to be operational. */}
+        <SettingsRow
+          label="Xero"
+          icon={<ConnectionLogo provider="xero" size={26} />}
+          value={xeroBusy ? 'Connecting...' : describeIntegration(xero)}
+          onPress={handleXeroTap}
         />
         {/* SPT-70 — Referral Earnings is now its own primary tab; the
             Settings row was removed to avoid a duplicate entry point.

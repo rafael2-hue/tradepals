@@ -28,3 +28,14 @@ verify_jwt = false
 # external_ids idempotency check that prevents replay-side mutations.
 [functions.push-to-freeagent]
 verify_jwt = false
+
+# SPT-191 — push-to-xero / xero-oauth-callback need the same gateway
+# JWT bypass as the FreeAgent equivalents. push-to-xero is called
+# server-to-server from stripe-webhook (and operator diag curls), and
+# xero-oauth-callback is hit by Xero redirecting the customer's browser
+# back to us with no JWT in the request.
+[functions.push-to-xero]
+verify_jwt = false
+
+[functions.xero-oauth-callback]
+verify_jwt = false

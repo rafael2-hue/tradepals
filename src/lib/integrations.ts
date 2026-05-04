@@ -124,16 +124,68 @@ export async function connectFreeAgent(electricianId: string): Promise<boolean> 
  * friction); a future cleanup job can hard-delete after 30 days.
  */
 export async function disconnectFreeAgent(electricianId: string): Promise<boolean> {
+  return disconnectProvider(electricianId, 'freeagent');
+}
+
+async function disconnectProvider(
+  electricianId: string,
+  provider: IntegrationProvider,
+): Promise<boolean> {
   const { error } = await supabase
     .from('integrations')
     .update({ status: 'disconnected' })
     .eq('electrician_id', electricianId)
-    .eq('provider', 'freeagent');
+    .eq('provider', provider);
   if (error) {
-    console.error('[integrations] disconnect failed:', error.message);
+    console.error(`[integrations] disconnect ${provider} failed:`, error.message);
     return false;
   }
   return true;
+}
+
+/**
+ * SPT-191 — Xero OAuth handshake. Same shape as connectFreeAgent —
+ * the per-provider auth-url edge function is the only thing that
+ * differs. Returns true once an integrations row with provider='xero'
+ * and status='connected' is observable.
+ */
+export async function connectXero(electricianId: string): Promise<boolean> {
+  safeDismissAuthSession();
+  const { data, error } = await supabase.functions.invoke('xero-auth-url');
+  if (error || !data?.url) {
+    console.error('[integrations] xero-auth-url failed:', error);
+    return false;
+  }
+
+  let result: WebBrowser.WebBrowserAuthSessionResult;
+  try {
+    const timeoutP = new Promise<WebBrowser.WebBrowserAuthSessionResult>(
+      (resolve) =>
+        setTimeout(() => resolve({ type: 'dismiss' as any }), 90_000),
+    );
+    result = await Promise.race([
+      WebBrowser.openAuthSessionAsync(
+        data.url as string,
+        'quotepilot://settings/integrations',
+      ),
+      timeoutP,
+    ]);
+  } finally {
+    safeDismissAuthSession();
+  }
+
+  if (result.type !== 'success' || !result.url) return false;
+
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const row = await getIntegration(electricianId, 'xero');
+    if (row && row.status === 'connected') return true;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return false;
+}
+
+export async function disconnectXero(electricianId: string): Promise<boolean> {
+  return disconnectProvider(electricianId, 'xero');
 }
 
 /**

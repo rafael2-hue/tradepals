@@ -279,10 +279,8 @@ export async function runAccountingPush(
     const apiBase = adapter.apiBase(fresh);
 
     // Provider-specific company info for diag context.
-    const connectedCompany = await adapter.fetchConnectedCompany({
-      apiBase,
-      token: fresh.access_token,
-    });
+    const ctx = { integration: fresh, apiBase, token: fresh.access_token };
+    const connectedCompany = await adapter.fetchConnectedCompany(ctx);
     console.log(`[push-to-${adapter.provider}] connected_company=${JSON.stringify(connectedCompany)}`);
 
     const externalIds = (job.external_ids ?? {}) as Record<string, any>;
@@ -296,28 +294,19 @@ export async function runAccountingPush(
       let markPaidRes: any = null;
       const invoiceUrl = existingProviderIds.invoice_url as string | undefined;
       if (invoiceUrl) {
-        markSentRes = await adapter.markInvoiceSent({
-          apiBase,
-          token: fresh.access_token,
-          invoiceUrl,
-        });
+        markSentRes = await adapter.markInvoiceSent({ ...ctx, invoiceUrl });
 
         if (!existingProviderIds.payment_record_url && !existingProviderIds.payment_explanation_url) {
           let invoiceTotalPounds = Number(job.invoice_amount ?? 0);
           const invoicePaidOn = job.invoice_paid_at
             ? new Date(job.invoice_paid_at).toISOString().slice(0, 10)
             : new Date().toISOString().slice(0, 10);
-          const fetched = await adapter.fetchInvoiceTotal({
-            apiBase,
-            token: fresh.access_token,
-            invoiceUrl,
-          });
+          const fetched = await adapter.fetchInvoiceTotal({ ...ctx, invoiceUrl });
           if (fetched && fetched > 0) invoiceTotalPounds = fetched;
 
           if (invoiceTotalPounds > 0) {
             markPaidRes = await adapter.markInvoicePaid({
-              apiBase,
-              token: fresh.access_token,
+              ...ctx,
               invoiceUrl,
               grossValue: invoiceTotalPounds,
               paidOn: invoicePaidOn,
@@ -402,31 +391,24 @@ export async function runAccountingPush(
     const customerAddress: string | null = sourceQuote.customer_address ?? null;
 
     const contactRef = await adapter.ensureContact({
-      apiBase,
-      token: fresh.access_token,
+      ...ctx,
       customer: { name: customerName, email: customerEmail, address: customerAddress },
     });
 
     const invoice = await adapter.pushInvoice({
-      apiBase,
-      token: fresh.access_token,
+      ...ctx,
       contactRef,
       job,
       totalPounds,
     });
 
-    await adapter.markInvoiceSent({
-      apiBase,
-      token: fresh.access_token,
-      invoiceUrl: invoice.url,
-    });
+    await adapter.markInvoiceSent({ ...ctx, invoiceUrl: invoice.url });
 
     const paidOn = job.invoice_paid_at
       ? new Date(job.invoice_paid_at).toISOString().slice(0, 10)
       : new Date().toISOString().slice(0, 10);
     const paymentResult = await adapter.markInvoicePaid({
-      apiBase,
-      token: fresh.access_token,
+      ...ctx,
       invoiceUrl: invoice.url,
       grossValue: totalPounds,
       paidOn,
@@ -442,8 +424,7 @@ export async function runAccountingPush(
     const ensureTradePalsSupplier = async (): Promise<string> => {
       if (supplierRef) return supplierRef;
       supplierRef = await adapter.ensureContact({
-        apiBase,
-        token: fresh.access_token,
+        ...ctx,
         customer: { name: 'TradePals', email: 'fees@tradepals.co' },
       });
       return supplierRef;
@@ -454,8 +435,7 @@ export async function runAccountingPush(
       try {
         const ref = await ensureTradePalsSupplier();
         const bill = await adapter.pushBill({
-          apiBase,
-          token: fresh.access_token,
+          ...ctx,
           params: {
             contactRef: ref,
             totalPounds: platformFeePence / 100,
@@ -475,8 +455,7 @@ export async function runAccountingPush(
       try {
         const ref = await ensureTradePalsSupplier();
         const bill = await adapter.pushBill({
-          apiBase,
-          token: fresh.access_token,
+          ...ctx,
           params: {
             contactRef: ref,
             totalPounds: referrerFeePence / 100,
