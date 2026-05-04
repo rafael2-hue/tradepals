@@ -34,6 +34,32 @@ const CLIENT_ID = Deno.env.get('FREEAGENT_CLIENT_ID')!;
 const CLIENT_SECRET = Deno.env.get('FREEAGENT_CLIENT_SECRET')!;
 const LIVE_PUSH = Deno.env.get('FREEAGENT_LIVE_PUSH') === 'true';
 
+// Security — operator diag modes (list_unpushed, backfill_invoice_amount,
+// recent_events, latest_paid_events) take an electrician_id parameter
+// and use the service role internally to bypass RLS. With verify_jwt=false
+// at the gateway any anon caller could enumerate jobs / customer data
+// for any electrician. Require a server-side operator token via the
+// x-operator-token header. Token is set via supabase secrets and only
+// known to the developer running diag curls; production users have no
+// path to it. If the env var is unset, all diag modes are disabled.
+const OPERATOR_DIAG_TOKEN = Deno.env.get('OPERATOR_DIAG_TOKEN');
+const SERVICE_ROLE_BEARER = `Bearer ${serviceKey}`;
+function isOperatorAuthorised(req: Request): boolean {
+  // Allow if the caller presents the service-role key (inter-function
+  // calls from stripe-webhook etc).
+  if ((req.headers.get('Authorization') || '').trim() === SERVICE_ROLE_BEARER) {
+    return true;
+  }
+  // Allow if the caller presents the operator diag token.
+  if (
+    OPERATOR_DIAG_TOKEN &&
+    (req.headers.get('x-operator-token') || '') === OPERATOR_DIAG_TOKEN
+  ) {
+    return true;
+  }
+  return false;
+}
+
 // SPT-171 — FreeAgent /v2/bills requires a category URL. Default to
 // 285 (Bank/Finance Charges) which is part of FreeAgent's standard UK
 // chart of accounts and present on every UK account incl. sandbox.
@@ -450,6 +476,17 @@ Deno.serve(async (req) => {
     const { job_id, kind = 'paid', mode, electrician_id } = reqBody ?? {};
     console.log(`[push-to-freeagent] start mode=${mode ?? 'single'} job=${job_id} kind=${kind} live_push=${LIVE_PUSH}`);
 
+    // Security — operator-only modes. Reject any caller without the
+    // service-role token or the OPERATOR_DIAG_TOKEN header.
+    const isDiagMode =
+      mode === 'recent_events' ||
+      mode === 'latest_paid_events' ||
+      mode === 'list_unpushed' ||
+      mode === 'backfill_invoice_amount';
+    if (isDiagMode && !isOperatorAuthorised(req)) {
+      return jsonResponse(401, { error: 'unauthorised' });
+    }
+
     // SPT-181 diag — read job_events for a job. Lets us pull the
     // freeagent_push_attempt / _succeeded / _failed trail without
     // needing direct DB access.
@@ -463,6 +500,29 @@ Deno.serve(async (req) => {
         .order('occurred_at', { ascending: false })
         .limit(20);
       return jsonResponse(200, { job_id: target, events: events ?? [] });
+    }
+
+    // SPT-181 diag — events on the latest paid job for an electrician.
+    // Operator-only — confirms the auto-trigger fired end-to-end on
+    // the freshest test payment without having to grep metro logs.
+    if (mode === 'latest_paid_events') {
+      if (!electrician_id) return jsonResponse(400, { error: 'electrician_id required' });
+      const { data: latest } = await supabase
+        .from('jobs')
+        .select('id, customer_name, paid_at, invoice_amount, external_ids')
+        .eq('electrician_id', electrician_id)
+        .eq('payment_status', 'paid')
+        .order('paid_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!latest) return jsonResponse(200, { job: null, events: [] });
+      const { data: events } = await supabase
+        .from('job_events')
+        .select('type, title, body, metadata, occurred_at')
+        .eq('job_id', latest.id)
+        .order('occurred_at', { ascending: true })
+        .limit(20);
+      return jsonResponse(200, { job: latest, events: events ?? [] });
     }
 
     // SPT-169 diag — list paid jobs for an electrician that haven't been
