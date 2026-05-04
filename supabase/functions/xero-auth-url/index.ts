@@ -14,16 +14,32 @@ const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 const XERO_AUTHORIZE = 'https://login.xero.com/identity/connect/authorize';
 const CLIENT_ID = Deno.env.get('XERO_CLIENT_ID') ?? '';
 
-// SPT-191 — scopes Xero needs for read+write to accounting data.
-// `openid profile email` are required for OIDC; `offline_access` is
-// what makes the refresh_token come back.
+// SPT-191 — scopes for Xero OAuth 2.
+//
+// Xero rolled out granular scopes in March 2026: apps created after
+// that date can no longer use `accounting.transactions` (which
+// previously covered invoices + bills + payments). The transactions
+// scope is split into `accounting.invoices` (POST /Invoices for
+// ACCREC + ACCPAY) and `accounting.payments` (POST /Payments). Other
+// scopes (contacts, settings) didn't split. Write scopes imply read,
+// so we don't need separate `.read` variants for capabilities we
+// also write to.
 const SCOPES = [
+  // OIDC trio (always required)
   'openid',
   'profile',
   'email',
+  // Refresh tokens — without this, no refresh_token comes back
   'offline_access',
+  // Read+write contacts (ensureContact)
   'accounting.contacts',
-  'accounting.transactions',
+  // Read+write invoices for both ACCREC (sales) and ACCPAY (bills)
+  'accounting.invoices',
+  // Read+write payments (markInvoicePaid posts a Payment)
+  'accounting.payments',
+  // Read-only settings — covers GET /Organisation for fetchConnectedCompany.
+  // We don't need write access to org settings, so .read keeps the
+  // permission scope small.
   'accounting.settings.read',
 ].join(' ');
 
