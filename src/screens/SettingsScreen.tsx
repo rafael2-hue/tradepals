@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
+import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
@@ -54,6 +55,32 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
 
   const handleFreeagentTap = useCallback(async () => {
     if (!user?.id) return;
+
+    // SPT-193 — escape hatch for 'stuck on Connecting...' state. If the
+    // user re-taps the row while a previous flow is still in flight,
+    // give them an explicit Cancel button so they can break out and
+    // start over instead of staring at a dead label.
+    if (freeagentBusy) {
+      Alert.alert(
+        'Connecting in progress',
+        'A FreeAgent connection attempt is already running. Cancel it and try again?',
+        [
+          { text: 'Keep waiting', style: 'cancel' },
+          {
+            text: 'Cancel attempt',
+            style: 'destructive',
+            onPress: () => {
+              try {
+                (WebBrowser as any).dismissAuthSession?.();
+              } catch { /* noop */ }
+              setFreeagentBusy(false);
+            },
+          },
+        ],
+      );
+      return;
+    }
+
     // SPT-186 — match describeIntegration's logic so the tap behaviour
     // agrees with the row label. If the integration is broken OR the
     // token has expired (days <= 0), the label says 'Reconnect' — so
@@ -78,29 +105,46 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
             style: 'destructive',
             onPress: async () => {
               setFreeagentBusy(true);
-              await disconnectFreeAgent(user.id);
-              await refreshFreeagent();
-              setFreeagentBusy(false);
+              try {
+                await disconnectFreeAgent(user.id);
+                await refreshFreeagent();
+              } finally {
+                setFreeagentBusy(false);
+              }
             },
           },
         ],
       );
       return;
     }
+
+    // SPT-193 — try/finally guarantees freeagentBusy is reset no matter
+    // what throws, so the row label can never get stuck on 'Connecting...'.
     setFreeagentBusy(true);
-    const ok = await connectFreeAgent(user.id);
-    await refreshFreeagent();
-    setFreeagentBusy(false);
+    let ok = false;
+    try {
+      ok = await connectFreeAgent(user.id);
+      await refreshFreeagent();
+    } catch (err) {
+      console.error('[Settings] connectFreeAgent threw:', err);
+    } finally {
+      setFreeagentBusy(false);
+    }
     if (!ok) {
       Alert.alert(
         'Could not connect FreeAgent',
         'Please try again. If the issue persists, contact support.',
       );
     }
-  }, [user?.id, freeagent, refreshFreeagent]);
+  }, [user?.id, freeagent, freeagentBusy, refreshFreeagent]);
 
   useFocusEffect(
     useCallback(() => {
+      // SPT-193 — defensive zombie clear. If we left this screen with a
+      // pending OAuth session (user backgrounded the app, switched
+      // tabs, etc), kill it on return so the row state is sane.
+      try { (WebBrowser as any).dismissAuthSession?.(); } catch { /* noop */ }
+      setFreeagentBusy(false);
       if (user?.id) {
         getSubscriptionStatus(user.id).then(setSubStatus);
         fetchEarnedTodayPence(user.id).then(setEarnedTodayPence);

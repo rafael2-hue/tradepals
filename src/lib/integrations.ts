@@ -42,11 +42,35 @@ export async function getIntegration(
 }
 
 /**
+ * SPT-193 — defensive cleanup. expo-web-browser's
+ * ASWebAuthenticationSession on iOS occasionally leaves the previous
+ * session in a 'pending' state when the user dismisses via swipe-down
+ * rather than completing the redirect. Calling dismissAuthSession()
+ * before opening a new one clears any zombie. iOS-only; on Android it
+ * throws or no-ops, so swallow.
+ */
+function safeDismissAuthSession() {
+  try {
+    // dismissAuthSession is iOS-only; method may be undefined on Android.
+    (WebBrowser as any).dismissAuthSession?.();
+  } catch {
+    /* noop */
+  }
+}
+
+/**
  * Walks the electrician through the FreeAgent OAuth flow. Resolves
  * with `true` when the integration row has appeared (or updated) in
  * the database after the in-app browser bounces back via deep link.
+ *
+ * SPT-193 — bulletproofed against the 'stuck on Connecting...' bug:
+ *   * dismissAuthSession() before opening to clear any prior session
+ *   * 90s hard timeout so the promise can't hang indefinitely
+ *   * try/finally guarantees dismiss runs after every exit path
  */
 export async function connectFreeAgent(electricianId: string): Promise<boolean> {
+  safeDismissAuthSession();
+
   // 1. Ask the edge function to build the authorize URL — keeps client_id +
   //    sandbox/production base URL on the server.
   const { data, error } = await supabase.functions.invoke('freeagent-auth-url');
@@ -59,10 +83,27 @@ export async function connectFreeAgent(electricianId: string): Promise<boolean> 
   //    the round-trip — when our callback edge fn 302s to
   //    quotepilot://settings/integrations?provider=freeagent&status=ok,
   //    openAuthSessionAsync resolves with that URL.
-  const result = await WebBrowser.openAuthSessionAsync(
-    data.url as string,
-    'quotepilot://settings/integrations',
-  );
+  let result: WebBrowser.WebBrowserAuthSessionResult;
+  try {
+    // Race the auth session against a 90s ceiling. On iOS the system
+    // already imposes a timeout, but Android / WebView fallback can
+    // leave the promise pending forever if the user closes the tab
+    // via app switcher rather than the X button.
+    const timeoutP = new Promise<WebBrowser.WebBrowserAuthSessionResult>(
+      (resolve) =>
+        setTimeout(() => resolve({ type: 'dismiss' as any }), 90_000),
+    );
+    result = await Promise.race([
+      WebBrowser.openAuthSessionAsync(
+        data.url as string,
+        'quotepilot://settings/integrations',
+      ),
+      timeoutP,
+    ]);
+  } finally {
+    safeDismissAuthSession();
+  }
+
   if (result.type !== 'success' || !result.url) {
     return false;
   }
