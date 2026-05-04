@@ -165,10 +165,14 @@ export const colorsDark: typeof colors = {
   // visible seam between the header strip and the body. Cards / lists
   // are one step lighter so they read as "raised" surfaces over the
   // body. Inputs and segmented controls a touch lighter still.
+  // SPT-183 follow-up — bg.input was originally identical to bg.card
+  // (#2C2C2E both) which made progress-bar tracks, segmented-control
+  // shells, and search input wells invisible against cards. Bump
+  // input one step lighter (matches iOS secondarySystemFill).
   bg: {
     screen: '#1C1C1E',
     card: '#2C2C2E',
-    input: '#2C2C2E',
+    input: '#3A3A3C',
     elevated: '#1C1C1E',
   },
 

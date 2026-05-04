@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View, useColorScheme } from 'react-native';
 import { radii } from '../../constants/radii';
 
 // SPT-104 v2 — eBay-style top-down reveal for list items.
@@ -35,6 +35,13 @@ type Props = {
 };
 
 export default function RevealCard({ index, children, washColor }: Props) {
+  // SPT-183 follow-up — default wash inverts with theme. White-ish on
+  // light reads as a 'shimmer'; on dark, white-on-dark reads as a
+  // bright glare. Flip to a dark translucent in dark mode so the
+  // settle still reads as 'brighter… settling to darker'.
+  const scheme = useColorScheme();
+  const defaultWash =
+    scheme === 'dark' ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.55)';
   // Two-channel animation:
   //   `wash`  — opacity of the bright overlay (1 = full veil, 0 = settled)
   //   `lift`  — small Y-translate so each row drops the last few pixels into
@@ -71,7 +78,7 @@ export default function RevealCard({ index, children, washColor }: Props) {
         pointerEvents="none"
         style={[
           styles.wash,
-          { backgroundColor: washColor ?? 'rgba(255,255,255,0.55)', opacity: wash },
+          { backgroundColor: washColor ?? defaultWash, opacity: wash },
         ]}
       />
     </Animated.View>
