@@ -67,6 +67,7 @@ import HomeScreen from './src/screens/HomeScreen';
 import LiveSessionScreen from './src/screens/LiveSessionScreen';
 import ManualQuoteScreen from './src/screens/ManualQuoteScreen';
 import ManualAuthoringScreen from './src/screens/ManualAuthoringScreen';
+import EditCustomerScreen from './src/screens/EditCustomerScreen';
 import QuoteReviewScreen from './src/screens/QuoteReviewScreen';
 import SupportScreen from './src/screens/SupportScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
@@ -186,6 +187,7 @@ function JobsStackNavigator() {
       <JobsStack.Screen name="JobDetail" component={JobDetailScreen} />
       <JobsStack.Screen name="OfficialQuote" component={OfficialQuoteScreen} />
       <JobsStack.Screen name="ReferJob" component={ReferJobScreen} />
+      <JobsStack.Screen name="EditCustomer" component={EditCustomerScreen} />
       {/* SPT-117 — pre-send signature pad */}
       <JobsStack.Screen name="SignatureCapture" component={SignatureCaptureScreen} />
     </JobsStack.Navigator>

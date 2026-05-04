@@ -25,6 +25,7 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { useVoiceCapture } from '../hooks/useVoiceCapture';
 import { parseVoiceToQuote } from '../lib/voice-quote-parser';
+import { emailValidationError } from '../lib/validators';
 import { useAuth } from '../contexts/AuthContext';
 import { useKeyboard } from '../hooks/useKeyboardVisible';
 import { supabase } from '../lib/supabase';
@@ -350,6 +351,14 @@ export default function ManualAuthoringScreen({
             autoCapitalize="none"
             autoCorrect={false}
           />
+          {/* SPT-187 — inline email validation. Empty is fine here
+              (email is optional on the customer record) — only flag
+              if the user typed something that isn't email-shaped. */}
+          {(() => {
+            const err = emailValidationError(customerEmail);
+            if (!err) return null;
+            return <Text style={styles.fieldError}>{err}</Text>;
+          })()}
         </View>
 
         {/* Job summary */}
@@ -516,6 +525,12 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.md,
       minHeight: 48,
+    },
+    fieldError: {
+      ...typography.caption,
+      color: colors.status.error,
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.sm,
     },
     multiline: {
       minHeight: 64,

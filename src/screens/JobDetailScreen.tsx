@@ -943,6 +943,30 @@ export default function JobDetailScreen({
               title="Actions"
               onPressAction={({ nativeEvent }) => {
                 switch (nativeEvent.event) {
+                  case 'edit_customer':
+                    navigation.navigate('EditCustomer', {
+                      job,
+                      onSaved: (next: { name: string; email: string; phone: string }) => {
+                        // Optimistic local update so the hero card and
+                        // contact rows reflect the change immediately.
+                        setJob((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                customerEmail: next.email || undefined,
+                                customerPhone: next.phone || undefined,
+                                quote: {
+                                  ...prev.quote,
+                                  customer_name: next.name,
+                                  customer_email: next.email || undefined,
+                                  customer_phone: next.phone || undefined,
+                                } as any,
+                              }
+                            : prev,
+                        );
+                      },
+                    });
+                    break;
                   case 'refer':
                     navigation.navigate('ReferJob', {
                       jobId: job.id,
@@ -985,6 +1009,11 @@ export default function JobDetailScreen({
                 }
               }}
               actions={[
+                {
+                  id: 'edit_customer',
+                  title: 'Edit customer details',
+                  image: Platform.select({ ios: 'person', android: 'ic_menu_edit' }),
+                },
                 ...(job.invoiceStatus !== 'paid' && !job.referredBy
                   ? [{
                       id: 'refer',
