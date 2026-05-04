@@ -41,7 +41,7 @@ import { usePostHog } from 'posthog-react-native';
 import { trackOfficialQuoteCreated, trackInvoiceSent, trackStripeCheckoutFailed } from '../lib/analytics';
 import { useAuth } from '../contexts/AuthContext';
 import { incrementQuoteCount, getSubscriptionStatus, SubscriptionStatus } from '../lib/subscription';
-import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
+import { ScreenContainer, ScreenHeader, Button, AddressAutocomplete } from '../components/ui';
 import { formatGBP, formatGBPRange } from '../lib/utils';
 import NumericTextInput from '../components/ui/NumericTextInput';
 import VoiceDictationOverlay from '../components/ui/VoiceDictationOverlay';
@@ -94,6 +94,21 @@ export default function OfficialQuoteScreen({
   const estimate = job?.quote;
   const seed = job?.officialQuote ?? job?.quote;
   const [customerName, setCustomerName] = useState(seed?.customer_name ?? '');
+  // SPT-175/176 follow-up — address is now editable from the invoice
+  // sheet so the lead detail page (hero card + Apple Maps thumbnail)
+  // updates as the electrician fills in the invoice.
+  const [customerAddress, setCustomerAddress] = useState(
+    seed?.customer_address ?? job?.quote?.customer_address ?? '',
+  );
+  const [customerLat, setCustomerLat] = useState<number | undefined>(
+    job?.customerLat ?? undefined,
+  );
+  const [customerLng, setCustomerLng] = useState<number | undefined>(
+    job?.customerLng ?? undefined,
+  );
+  const [customerAddressVerified, setCustomerAddressVerified] = useState<boolean>(
+    job?.customerAddressVerified ?? false,
+  );
   const [jobSummary, setJobSummary] = useState(seed?.job_summary ?? '');
   const [notes, setNotes] = useState(seed?.notes ?? '');
   const [lineItems, setLineItems] = useState<EditableLineItem[]>(
@@ -179,6 +194,66 @@ export default function OfficialQuoteScreen({
     materials,
     partsAllocation,
     signatureDataUrl,
+  ]);
+
+  // SPT-175/176 follow-up — debounced server-side persist of the
+  // customer info that the lead detail page reads (name, address,
+  // job summary, lat/lng). Writes to BOTH official_quote and quote
+  // so any read path picks up the change. 1500ms quiet period —
+  // longer than the AsyncStorage debounce so we don't hit the DB
+  // every keystroke.
+  useEffect(() => {
+    if (!job?.id || !draftRestored) return;
+    if (job.invoiceStatus === 'paid') return;
+    const t = setTimeout(async () => {
+      try {
+        // Fetch the current row so we merge into the existing
+        // quote/officialQuote JSONB rather than clobbering line
+        // items / materials / etc that this debounce doesn't track.
+        const { data: existing } = await supabase
+          .from('jobs')
+          .select('quote, official_quote')
+          .eq('id', job.id)
+          .maybeSingle();
+        const baseQuote = (existing?.quote ?? {}) as Record<string, any>;
+        const baseOfficial = (existing?.official_quote ?? null) as Record<string, any> | null;
+        const updates: Record<string, any> = {
+          quote: {
+            ...baseQuote,
+            customer_name: customerName || baseQuote.customer_name || '',
+            customer_address: customerAddress || baseQuote.customer_address || null,
+            job_summary: jobSummary || baseQuote.job_summary || '',
+          },
+          customer_lat: customerLat ?? null,
+          customer_lng: customerLng ?? null,
+          customer_address_verified: customerAddressVerified,
+        };
+        if (baseOfficial) {
+          updates.official_quote = {
+            ...baseOfficial,
+            customer_name: customerName,
+            customer_address: customerAddress || undefined,
+            job_summary: jobSummary,
+            notes,
+          };
+        }
+        await supabase.from('jobs').update(updates).eq('id', job.id);
+      } catch (err) {
+        console.warn('[OfficialQuote] auto-persist customer info failed:', err);
+      }
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [
+    job?.id,
+    job?.invoiceStatus,
+    draftRestored,
+    customerName,
+    customerAddress,
+    customerLat,
+    customerLng,
+    customerAddressVerified,
+    jobSummary,
+    notes,
   ]);
 
   const handleVoiceProcess = useCallback(async (transcript: string) => {
@@ -368,6 +443,7 @@ export default function OfficialQuoteScreen({
 
     const officialQuote: Quote = {
       customer_name: customerName,
+      customer_address: customerAddress || undefined,
       job_summary: jobSummary,
       service_category: estimate?.service_category,
       line_items: lineItems.map(({ id, ...rest }) => rest),
@@ -781,7 +857,11 @@ export default function OfficialQuoteScreen({
             Original estimate: {formatGBPRange(estimate?.total_estimate_low ?? 0, estimate?.total_estimate_high ?? 0)}
           </Text>
 
-          {/* Customer + Job Description — grouped form card */}
+          {/* SPT-175/176 follow-up — Customer name + address + job
+              description are now all editable from the invoice sheet.
+              Whatever the electrician types here lands on the lead
+              detail page automatically (hero card, Apple Maps
+              thumbnail, contact rows). */}
           <View style={styles.formCard}>
             <TextInput
               style={styles.formInput}
@@ -790,6 +870,18 @@ export default function OfficialQuoteScreen({
               placeholder="Customer name"
               placeholderTextColor={colors.text.tertiary}
               autoCapitalize="words"
+            />
+            <View style={styles.formDivider} />
+            <AddressAutocomplete
+              value={customerAddress}
+              onChange={({ address: a, lat, lng, verified }) => {
+                setCustomerAddress(a);
+                setCustomerLat(lat);
+                setCustomerLng(lng);
+                setCustomerAddressVerified(verified);
+              }}
+              placeholder="Address"
+              textInputStyle={styles.formInput}
             />
             <View style={styles.formDivider} />
             <TextInput

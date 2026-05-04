@@ -25,7 +25,8 @@ import { ScreenContainer, ScreenHeader, Button, Divider, EstimateRangeBar } from
 import { Job, QuoteStage } from '../types/job';
 import { Quote } from '../types/quote';
 import { useAuth } from '../contexts/AuthContext';
-import { updateJobPaymentStatus, deleteJob, updateJobNotes, sendJobInvoice } from '../lib/storage';
+import { useFocusEffect } from '@react-navigation/native';
+import { updateJobPaymentStatus, deleteJob, updateJobNotes, sendJobInvoice, loadJobs } from '../lib/storage';
 import { sendInvoice } from '../lib/stripe';
 import * as WebBrowser from 'expo-web-browser';
 import * as Clipboard from 'expo-clipboard';
@@ -283,6 +284,31 @@ export default function JobDetailScreen({
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
   const passedJob: Job | undefined = route.params?.job;
   const [job, setJob] = useState<Job | null>(passedJob ?? null);
+
+  // SPT-175/176 follow-up — re-fetch the job from DB whenever the
+  // screen comes back into focus, so changes made on OfficialQuote
+  // (customer name / address / job description / line items) land
+  // here automatically without the user needing to navigate via a
+  // specific callback path. Lighter than a full subscription —
+  // user-perceived "I edited the invoice, the lead page reflects it
+  // when I tap back" is what matters.
+  useFocusEffect(
+    useCallback(() => {
+      const id = passedJob?.id;
+      const electricianId = user?.id;
+      if (!id || !electricianId) return;
+      let cancelled = false;
+      loadJobs(electricianId).then((all) => {
+        if (cancelled) return;
+        const fresh = all.find((j) => j.id === id);
+        if (fresh) setJob(fresh);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [passedJob?.id, user?.id]),
+  );
+
   const [openSection, setOpenSection] = useState<string | null>(null);
   const toggleSection = (key: string) => setOpenSection(openSection === key ? null : key);
   const [menuVisible, setMenuVisible] = useState(false);

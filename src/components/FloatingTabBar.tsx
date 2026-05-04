@@ -350,5 +350,10 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     fontWeight: '600',
     fontSize: 12,
     marginTop: 6,
+    // SPT-183 follow-up — without an explicit colour the 'Create'
+    // label rendered as the default RN black even in dark mode
+    // (typography.tiny doesn't set one). Track the active palette so
+    // it sits next to the other tab labels with the same contrast.
+    color: colors.nav.activeLabel,
   },
 });
