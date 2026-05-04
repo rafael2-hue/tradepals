@@ -189,20 +189,46 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       return;
     }
     setXeroBusy(true);
-    let ok = false;
+    let result: Awaited<ReturnType<typeof connectXero>> = { ok: false, reason: 'unknown' };
     try {
-      ok = await connectXero(user.id);
+      result = await connectXero(user.id);
       await refreshXero();
     } catch (err) {
       console.error('[Settings] connectXero threw:', err);
+      result = { ok: false, reason: 'unknown', detail: (err as Error)?.message };
     } finally {
       setXeroBusy(false);
     }
-    if (!ok) {
-      Alert.alert(
-        'Could not connect Xero',
-        'Please try again. If the issue persists, your Xero developer app may not be configured for this bundle yet.',
-      );
+    if (!result.ok) {
+      // Different reasons get different copy. The 'not_configured'
+      // case is what Rafael will hit until he's registered the Xero
+      // app at developer.xero.com and set the Supabase secrets, so
+      // the message tells him exactly that — not a generic 'try again'.
+      const messages: Record<string, { title: string; body: string }> = {
+        not_configured: {
+          title: 'Xero isn’t set up yet',
+          body:
+            'Register a Xero developer app at developer.xero.com, then run\n\nsupabase secrets set XERO_CLIENT_ID=… XERO_CLIENT_SECRET=…\n\non this project. The integration will work once those are set.',
+        },
+        invalid_session: {
+          title: 'Sign-in expired',
+          body: 'Sign out and back in, then try connecting Xero again.',
+        },
+        network: {
+          title: 'Couldn’t reach Xero',
+          body: 'Check your internet connection and try again.',
+        },
+        cancelled: {
+          title: 'Connection cancelled',
+          body: 'You closed the Xero login before approving access. Tap the row again to retry.',
+        },
+        unknown: {
+          title: 'Could not connect Xero',
+          body: result.detail || 'Please try again. If the issue persists, contact support.',
+        },
+      };
+      const m = messages[result.reason] ?? messages.unknown;
+      Alert.alert(m.title, m.body);
     }
   }, [user?.id, xero, xeroBusy, refreshXero]);
 

@@ -143,18 +143,33 @@ async function disconnectProvider(
   return true;
 }
 
+export type ConnectXeroResult =
+  | { ok: true }
+  | { ok: false; reason: 'not_configured' | 'invalid_session' | 'network' | 'cancelled' | 'unknown'; detail?: string };
+
 /**
- * SPT-191 — Xero OAuth handshake. Same shape as connectFreeAgent —
- * the per-provider auth-url edge function is the only thing that
- * differs. Returns true once an integrations row with provider='xero'
- * and status='connected' is observable.
+ * SPT-191 — Xero OAuth handshake. Returns a structured result so
+ * Settings can surface the real reason (e.g. 'XERO_CLIENT_ID isn't
+ * set on this Supabase project') instead of a generic wrapper error.
  */
-export async function connectXero(electricianId: string): Promise<boolean> {
+export async function connectXero(electricianId: string): Promise<ConnectXeroResult> {
   safeDismissAuthSession();
   const { data, error } = await supabase.functions.invoke('xero-auth-url');
-  if (error || !data?.url) {
+  if (error) {
     console.error('[integrations] xero-auth-url failed:', error);
-    return false;
+    return { ok: false, reason: 'network', detail: error.message };
+  }
+  if (data && data.ok === false) {
+    if (data.error === 'xero_not_configured') {
+      return { ok: false, reason: 'not_configured', detail: data.detail };
+    }
+    if (data.error === 'invalid_session') {
+      return { ok: false, reason: 'invalid_session' };
+    }
+    return { ok: false, reason: 'unknown', detail: data.detail || data.error };
+  }
+  if (!data?.url) {
+    return { ok: false, reason: 'unknown', detail: 'No URL returned from xero-auth-url.' };
   }
 
   let result: WebBrowser.WebBrowserAuthSessionResult;
@@ -174,14 +189,16 @@ export async function connectXero(electricianId: string): Promise<boolean> {
     safeDismissAuthSession();
   }
 
-  if (result.type !== 'success' || !result.url) return false;
+  if (result.type !== 'success' || !result.url) {
+    return { ok: false, reason: 'cancelled' };
+  }
 
   for (let attempt = 0; attempt < 6; attempt++) {
     const row = await getIntegration(electricianId, 'xero');
-    if (row && row.status === 'connected') return true;
+    if (row && row.status === 'connected') return { ok: true };
     await new Promise((r) => setTimeout(r, 500));
   }
-  return false;
+  return { ok: false, reason: 'unknown', detail: 'Connection completed but row not observable.' };
 }
 
 export async function disconnectXero(electricianId: string): Promise<boolean> {

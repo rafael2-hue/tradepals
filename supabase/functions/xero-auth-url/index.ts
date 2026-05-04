@@ -59,9 +59,13 @@ Deno.serve(async (req) => {
   const electricianId = userData.user.id;
 
   if (!CLIENT_ID) {
-    return jsonResponse(500, {
+    // 200-with-error so the supabase-js client can read the body
+    // (a non-2xx wraps as FunctionsHttpError and swallows the JSON,
+    // making the user-facing alert useless).
+    return jsonResponse(200, {
+      ok: false,
       error: 'xero_not_configured',
-      detail: 'XERO_CLIENT_ID env var is unset on the edge function. Register a Xero app at developer.xero.com and run `supabase secrets set XERO_CLIENT_ID=... XERO_CLIENT_SECRET=...`.',
+      detail: 'XERO_CLIENT_ID env var is unset on this Supabase project. Register a Xero app at developer.xero.com and run `supabase secrets set XERO_CLIENT_ID=... XERO_CLIENT_SECRET=...`.',
     });
   }
 
