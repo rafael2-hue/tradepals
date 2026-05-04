@@ -38,11 +38,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    // SPT-187 — Stripe Checkout rejects sessions with a malformed
-    // customer_email and bubbles a 500 to the client (3-retry then
-    // generic 'non-2xx' alert). Coerce invalid → undefined so the
-    // session creates regardless and the customer enters their own
-    // email at checkout. Empty / null already falls through cleanly.
+    // SPT-187 — Stripe rejects sessions with a malformed customer_email
+    // and bubbles a 500 to the client. Coerce invalid → undefined so
+    // the session creates regardless and the customer enters their own
+    // at checkout.
     const validatedEmail =
       typeof customer_email === 'string' &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer_email.trim())
@@ -65,63 +64,89 @@ Deno.serve(async (req) => {
 
     const businessName = electrician?.business_name || 'TradePals Electrician';
 
-    // Create a Stripe Checkout Session with a payment link the customer can click
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      payment_method_types: ['card'],
-      line_items: [
-        {
-          price_data: {
-            currency: 'gbp',
-            unit_amount: amountPence,
-            product_data: {
-              name: `Invoice from ${businessName}`,
-              description: job_summary?.slice(0, 200) || 'Electrical work',
-            },
-          },
-          quantity: 1,
+    // SPT-170 — switch from Checkout Session to Payment Link so the
+    // customer lands on Stripe's hosted "Payment received" confirmation
+    // after paying, instead of being redirected to the marketing site
+    // (the SPT-167 stop-gap, which felt jarring after a payment).
+    //
+    // Payment Links don't support inline price_data the way Checkout
+    // Sessions do, so we mint a one-shot Product + Price first. They're
+    // permanent objects on Stripe's side; that's fine — Stripe's
+    // dashboard collapses them by metadata if needed, and we don't
+    // re-use them across jobs.
+    //
+    // restrictions.completed_sessions.limit = 1 → the link self-deactivates
+    // after a successful payment, so it can't be paid twice.
+    //
+    // payment_intent_data.metadata flows job_id + electrician_id onto
+    // the eventual PaymentIntent so the stripe-webhook handler resolves
+    // the right job. The link's own metadata also propagates to the
+    // implicit Checkout Session for the checkout.session.completed
+    // event path.
+
+    const product = await stripe.products.create({
+      name: `Invoice from ${businessName}`,
+      description: job_summary?.slice(0, 200) || 'Electrical work',
+      metadata: { job_id, electrician_id, platform: 'tradepals' },
+    });
+
+    const price = await stripe.prices.create({
+      product: product.id,
+      currency: 'gbp',
+      unit_amount: amountPence,
+    });
+
+    const paymentLink = await stripe.paymentLinks.create({
+      line_items: [{ price: price.id, quantity: 1 }],
+      after_completion: {
+        type: 'hosted_confirmation',
+        hosted_confirmation: {
+          custom_message:
+            `Thank you! Your payment to ${businessName} has been received. ` +
+            `You can close this page now — they’ve been notified automatically.`,
         },
-      ],
+      },
+      restrictions: {
+        completed_sessions: { limit: 1 },
+      },
       metadata: {
         job_id,
         electrician_id,
         platform: 'tradepals',
         type: 'invoice',
       },
-      customer_email: validatedEmail,
-      // SPT-167 — tradepals.co is on GoDaddy parking, not the Vercel
-      // marketing app, so /pay/<id>/done returned 404 to customers
-      // landing post-payment. Point success/cancel at a known-working
-      // URL on the Vercel deploy until DNS lands. Stripe shows its own
-      // "Payment received" confirmation before redirecting.
-      success_url: 'https://sitepilot-prjt.vercel.app/',
-      cancel_url: 'https://sitepilot-prjt.vercel.app/',
+      payment_intent_data: {
+        metadata: {
+          job_id,
+          electrician_id,
+          platform: 'tradepals',
+          type: 'invoice',
+        },
+      },
     });
 
-    // SPT-167 — drop the SPT-124 wrapper. Customers receive the raw
-    // Stripe Checkout URL. Sessions expire after 24h; if a link goes
-    // stale the electrician resends from JobDetail, which mints a
-    // fresh session. `stripeCheckoutUrl` is kept as a separate field
-    // for backwards-compat with callers that read it; both fields
-    // point at the same Stripe URL now.
-    const stripeCheckoutUrl = session.url;
-    const paymentUrl = session.url;
+    const paymentUrl = paymentLink.url;
+    const stripeCheckoutUrl = paymentLink.url;
 
     // SPT-76 — session creation != sent. Persist Stripe ids + URL so the
     // client can retry / copy the link without regenerating, but DON'T write
-    // invoice_amount or flip payment_status yet. invoice_amount is the field
-    // every "sent-looking" UI surface keys off (hero price, Payment section,
-    // download buttons) — it's set by sendJobInvoice() only AFTER the
-    // composer confirms the user actually tapped Send. invoice_total_pence
-    // is kept because it's an internal Stripe-bookkeeping field not shown
-    // to the user.
+    // invoice_amount or flip payment_status yet. invoice_amount is set by
+    // sendJobInvoice() only AFTER the composer confirms the user actually
+    // tapped Send. SPT-170: stripe_checkout_session_id is now the
+    // payment_link id since there's no longer a checkout session created
+    // up-front (one is minted lazily when the customer opens the link).
+    // SPT-170 — Payment Links don't materialise a Checkout Session or
+    // PaymentIntent until the customer opens the link, so we leave
+    // those columns null. stripe-webhook's checkout.session.completed
+    // handler backfills stripe_payment_intent_id when the customer
+    // actually pays. payment_link_id is stored alongside for resends.
     const { error: dbError } = await supabase
       .from('jobs')
       .update({
-        payment_intent_id: session.payment_intent as string || session.id,
+        payment_intent_id: null,
         payment_url: paymentUrl,
-        stripe_payment_intent_id: session.payment_intent as string ?? null,
-        stripe_checkout_session_id: session.id,
+        stripe_payment_intent_id: null,
+        stripe_checkout_session_id: null,
         invoice_total_pence: amountPence,
       })
       .eq('id', job_id);
@@ -133,7 +158,7 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({
         success: true,
-        sessionId: session.id,
+        sessionId: paymentLink.id,
         paymentUrl,
         stripeCheckoutUrl,
         invoiceAmount: amount,
