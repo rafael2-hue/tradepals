@@ -21,6 +21,7 @@ import { shadows } from '../constants/shadows';
 import { Job } from '../types/job';
 import { Quote, LineItem, Material, PartsAllocation } from '../types/quote';
 import { saveOfficialQuote, sendJobInvoice, markInvoicePaid } from '../lib/storage';
+import { saveDraft, loadDraft, clearDraft } from '../lib/quote-drafts';
 import { sendPushNotification } from '../lib/notifications';
 import { supabase } from '../lib/supabase';
 
@@ -110,6 +111,70 @@ export default function OfficialQuoteScreen({
   // back from the SignatureCaptureScreen modal. Embedded into the PDF
   // every time we generate or preview, optional everywhere.
   const [signatureDataUrl, setSignatureDataUrl] = useState<string | undefined>(undefined);
+
+  // SPT-175 — auto-save in-flight form state to AsyncStorage so the
+  // user doesn't lose work if they cancel mid-flow, background the
+  // app, or get a phone call. Drafts expire after 7 days. We only
+  // restore drafts for jobs that haven't been sent or paid yet —
+  // editing a sent invoice is a different flow (SPT-176).
+  const [draftRestored, setDraftRestored] = useState(false);
+  useEffect(() => {
+    if (!job?.id) return;
+    if (job.invoiceStatus === 'sent' || job.invoiceStatus === 'paid') {
+      setDraftRestored(true);
+      return;
+    }
+    let cancelled = false;
+    loadDraft(job.id).then((draft) => {
+      if (cancelled) return;
+      if (draft) {
+        setCustomerName(draft.customerName);
+        setJobSummary(draft.jobSummary);
+        setNotes(draft.notes);
+        setLineItems(draft.lineItems as EditableLineItem[]);
+        setMaterials(draft.materials as EditableMaterial[]);
+        setPartsAllocation(draft.partsAllocation ?? {});
+        if (draft.signatureDataUrl) setSignatureDataUrl(draft.signatureDataUrl);
+      }
+      setDraftRestored(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Only restore once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.id]);
+
+  useEffect(() => {
+    // Don't write a draft until the restore step has settled —
+    // otherwise the initial empty state can clobber a real draft on
+    // the same tick the load resolves.
+    if (!job?.id || !draftRestored) return;
+    if (job.invoiceStatus === 'sent' || job.invoiceStatus === 'paid') return;
+    const t = setTimeout(() => {
+      saveDraft(job.id, {
+        customerName,
+        jobSummary,
+        notes,
+        lineItems,
+        materials,
+        partsAllocation,
+        signatureDataUrl,
+      });
+    }, 500);
+    return () => clearTimeout(t);
+  }, [
+    job?.id,
+    job?.invoiceStatus,
+    draftRestored,
+    customerName,
+    jobSummary,
+    notes,
+    lineItems,
+    materials,
+    partsAllocation,
+    signatureDataUrl,
+  ]);
 
   const handleVoiceProcess = useCallback(async (transcript: string) => {
     const parsed = await parseVoiceToQuote(transcript);
@@ -389,6 +454,9 @@ export default function OfficialQuoteScreen({
 
               await markInvoicePaid(job.id);
               await sendJobInvoice(job.id, grandTotal);
+              // SPT-175 — invoice is now persisted server-side; the
+              // local draft is no longer the source of truth.
+              clearDraft(job.id).catch(() => {});
               trackInvoiceSent(posthog, {
                 amount: grandTotal,
                 with_payment_link: false,
@@ -494,6 +562,9 @@ export default function OfficialQuoteScreen({
 
       const markSentAndGoBack = async () => {
         await sendJobInvoice(job.id, grandTotal);
+        // SPT-175 — invoice is now persisted server-side; the
+        // local draft is no longer the source of truth.
+        clearDraft(job.id).catch(() => {});
         trackInvoiceSent(posthog, {
           amount: grandTotal,
           with_payment_link: !!paymentUrl,
@@ -583,6 +654,10 @@ export default function OfficialQuoteScreen({
                       text: 'Yes, sent',
                       onPress: async () => {
                         await sendJobInvoice(job.id, grandTotal);
+                        // SPT-175 — invoice is now persisted
+                        // server-side; the local draft is no longer
+                        // the source of truth.
+                        clearDraft(job.id).catch(() => {});
                         trackInvoiceSent(posthog, {
                           amount: grandTotal,
                           with_payment_link: true,
