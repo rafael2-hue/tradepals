@@ -81,20 +81,13 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       return;
     }
 
-    // SPT-186 — match describeIntegration's logic so the tap behaviour
-    // agrees with the row label. If the integration is broken OR the
-    // token has expired (days <= 0), the label says 'Reconnect' — so
-    // route directly to the OAuth flow instead of showing 'Disconnect'.
-    const isFreshlyConnected =
-      !!freeagent &&
-      freeagent.status === 'connected' &&
-      (() => {
-        if (!freeagent.expires_at) return true;
-        const ms = new Date(freeagent.expires_at).getTime() - Date.now();
-        return ms > 0;
-      })();
+    // SPT-186/194 — match describeIntegration: a 'connected' row is
+    // genuinely connected (server-side refreshIfNeeded handles access
+    // token rotation transparently). Only 'broken' or missing rows
+    // should route to reconnect.
+    const isConnected = !!freeagent && freeagent.status === 'connected';
 
-    if (isFreshlyConnected) {
+    if (isConnected) {
       Alert.alert(
         'Disconnect FreeAgent?',
         'TradePals will stop pushing your paid invoices and platform fees to FreeAgent.',

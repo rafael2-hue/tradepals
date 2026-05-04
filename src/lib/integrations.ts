@@ -137,15 +137,24 @@ export async function disconnectFreeAgent(electricianId: string): Promise<boolea
 }
 
 /**
- * Format a status for the Settings row: "Connected · 28 days left",
- * "Reconnect", "Not connected", etc.
+ * Format a status for the Settings row.
+ *
+ * SPT-194 — earlier versions showed "Reconnect" / "Connected · Xd left"
+ * based on `expires_at`, but that field is the FA **access token** TTL
+ * (~30 min for FA), NOT the integration's lifetime. Push-to-freeagent's
+ * `refreshIfNeeded` rotates the access token transparently before every
+ * API call, so the integration stays usable for the full refresh-token
+ * window (~30 days for FA, longer if refresh keeps rotating). Within
+ * 30 minutes of every successful connect the label was wrongly reading
+ * "Reconnect" even though everything was working — confusing the user
+ * into disconnecting a healthy integration.
+ *
+ * Now keys purely on `status`. 'broken' is the only true "Reconnect"
+ * trigger — set by the refresh handler when a refresh fails (refresh
+ * token genuinely expired or revoked).
  */
 export function describeIntegration(row: IntegrationRow | null): string {
   if (!row || row.status === 'disconnected') return 'Not connected';
   if (row.status === 'broken') return 'Reconnect';
-  if (!row.expires_at) return 'Connected';
-  const ms = new Date(row.expires_at).getTime() - Date.now();
-  const days = Math.max(0, Math.floor(ms / (1000 * 60 * 60 * 24)));
-  if (days <= 0) return 'Reconnect';
-  return `Connected · ${days}d left`;
+  return 'Connected';
 }
