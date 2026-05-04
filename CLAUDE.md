@@ -12,6 +12,18 @@
 4. **Ask if unsure** — If the task is ambiguous or you're about to make a big decision, ask first. Don't guess.
 5. **Work top-down by priority** — Tackle the highest-priority item first. Don't skip ahead to easier tasks.
 
+## Metro console auto-tail (already wired)
+
+A `UserPromptSubmit` hook in `.claude/settings.local.json` runs before every reply and feeds you the latest 25 lines containing `error|warning|fail|exception|undefined|unhandled|ReferenceError|TypeError|SyntaxError` from `/tmp/expo-start.log` (where `npx expo start` writes its output). It appears wrapped in `<metro-tail>…</metro-tail>` in the prompt context.
+
+**Use it.** When the user reports something that "doesn't work", check the metro tail first — there's usually a stack trace pointing at the exact file/line. Don't ask the user for a screenshot of the console if the hook has already given you the trace.
+
+If you ever notice the hook isn't firing (no `<metro-tail>` block in user-prompt context), check that:
+1. `npx expo start --ios > /tmp/expo-start.log 2>&1 &` is running (the log file is the source).
+2. `.claude/settings.local.json` still has the `hooks.UserPromptSubmit[].hooks[].command` block. Verify with `cat .claude/settings.local.json`.
+
+If both are fine and you still don't see output: the user may not have the simulator open or the app may not be active. Errors only land in the log when something runs in JS.
+
 ## How to Handle Any Request
 
 Before starting ANY task I'm asked to do — whether it's a bug fix, new feature, tweak, removal, or idea — follow these steps in order:
