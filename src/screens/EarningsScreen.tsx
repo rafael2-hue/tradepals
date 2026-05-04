@@ -158,12 +158,16 @@ export default function EarningsScreen({ navigation }: { navigation: any }) {
 
 type Tone = 'green' | 'amber' | 'blue' | 'neutral';
 
-const toneBarColor: Record<Tone, string> = {
+// SPT-183 sweep — was a module-level static record using static
+// `import { colors }`. Frozen to LIGHT regardless of theme.
+const buildToneBarColor = (
+  colors: ReturnType<typeof useColors>,
+): Record<Tone, string> => ({
   green: colors.status.success,
   amber: colors.status.warning,
   blue: colors.payment,
   neutral: 'transparent',
-};
+});
 
 function Tile({
   label,
@@ -178,6 +182,7 @@ function Tile({
 }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const toneBarColor = useMemo(() => buildToneBarColor(colors), [colors]);
   return (
     <View style={styles.tile}>
       {tone !== 'neutral' && <View style={[styles.toneBar, { backgroundColor: toneBarColor[tone] }]} />}
