@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Animated, StyleSheet, ViewStyle } from 'react-native';
 import { useColors } from '../../hooks/useColors';
-import { colors } from '../../constants/colors';
 import { spacing } from '../../constants/spacing';
 
 type Props = {
@@ -20,11 +19,14 @@ export default function CarouselDots({
   pageWidth,
   dotHeight = 8,
   activeDotWidth = 24,
-  color = colors.accent,
+  // SPT-183 sweep — default colour resolved inside the component so
+  // the active dot follows the live palette (was frozen to light).
+  color,
   style,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const dotColor = color ?? colors.accent;
   return (
     <View style={[styles.dots, style]}>
       {Array.from({ length: count }).map((_, i) => {
@@ -53,7 +55,7 @@ export default function CarouselDots({
               width: dotWidth,
               height: dotHeight,
               borderRadius: dotHeight / 2,
-              backgroundColor: color,
+              backgroundColor: dotColor,
               opacity: dotOpacity,
             }}
           />

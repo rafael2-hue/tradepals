@@ -7,7 +7,6 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { JobEvent, JobEventType } from '../types/job-event';
 import { useColors } from '../hooks/useColors';
-import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing } from '../constants/spacing';
 
@@ -17,32 +16,38 @@ type IconSpec = {
   bg: string;
 };
 
-// Neutral default for unknown event kinds — keeps the timeline rendering
-// even if the server adds a new event type before the client knows about it.
-const DEFAULT_ICON: IconSpec = {
-  name: 'ellipse',
-  color: colors.text.secondary,
-  bg: colors.bg.input,
-};
-
-const ICONS: Record<JobEventType, IconSpec> = {
-  lead_created: { name: 'sparkles', color: colors.text.primary, bg: colors.bg.input },
-  quote_sent: { name: 'paper-plane', color: colors.text.primary, bg: colors.bg.input },
-  quote_accepted: { name: 'checkmark-circle', color: colors.status.success, bg: colors.statusBg.success },
-  invoice_sent: { name: 'receipt', color: colors.payment, bg: colors.bg.input },
-  payment_started: { name: 'time', color: colors.status.warning, bg: colors.statusBg.warning },
-  payment_succeeded: { name: 'checkmark-circle', color: colors.status.success, bg: colors.statusBg.success },
-  payment_failed: { name: 'alert-circle', color: colors.status.error, bg: colors.statusBg.error },
-  payout_held: { name: 'hourglass', color: colors.status.warning, bg: colors.statusBg.warning },
-  payout_sent: { name: 'cash', color: colors.status.success, bg: colors.statusBg.success },
-  referrer_payout_sent: { name: 'people', color: colors.status.success, bg: colors.statusBg.success },
-  refund_initiated: { name: 'arrow-undo', color: colors.status.error, bg: colors.statusBg.error },
-  refund_reversed: { name: 'swap-horizontal', color: colors.status.error, bg: colors.statusBg.error },
-  certificate_linked: { name: 'document-text', color: colors.text.primary, bg: colors.bg.input },
-  job_completed: { name: 'checkmark-done', color: colors.status.success, bg: colors.statusBg.success },
-  referral_claimed: { name: 'gift', color: colors.payment, bg: colors.bg.input },
-  referral_sent: { name: 'arrow-forward-circle', color: colors.text.primary, bg: colors.bg.input },
-};
+// SPT-183 sweep — was a module-level static record using the static
+// `import { colors }`. That froze the icon palette to LIGHT regardless
+// of theme, so every event row in dark mode used light-mode bg/text
+// colours. Rebuilt as a factory so dark mode pulls the dark statusBg
+// + status tokens.
+const buildIconMap = (
+  colors: ReturnType<typeof useColors>,
+): { default: IconSpec; byType: Record<JobEventType, IconSpec> } => ({
+  default: {
+    name: 'ellipse',
+    color: colors.text.secondary,
+    bg: colors.bg.input,
+  },
+  byType: {
+    lead_created: { name: 'sparkles', color: colors.text.primary, bg: colors.bg.input },
+    quote_sent: { name: 'paper-plane', color: colors.text.primary, bg: colors.bg.input },
+    quote_accepted: { name: 'checkmark-circle', color: colors.status.success, bg: colors.statusBg.success },
+    invoice_sent: { name: 'receipt', color: colors.payment, bg: colors.bg.input },
+    payment_started: { name: 'time', color: colors.status.warning, bg: colors.statusBg.warning },
+    payment_succeeded: { name: 'checkmark-circle', color: colors.status.success, bg: colors.statusBg.success },
+    payment_failed: { name: 'alert-circle', color: colors.status.error, bg: colors.statusBg.error },
+    payout_held: { name: 'hourglass', color: colors.status.warning, bg: colors.statusBg.warning },
+    payout_sent: { name: 'cash', color: colors.status.success, bg: colors.statusBg.success },
+    referrer_payout_sent: { name: 'people', color: colors.status.success, bg: colors.statusBg.success },
+    refund_initiated: { name: 'arrow-undo', color: colors.status.error, bg: colors.statusBg.error },
+    refund_reversed: { name: 'swap-horizontal', color: colors.status.error, bg: colors.statusBg.error },
+    certificate_linked: { name: 'document-text', color: colors.text.primary, bg: colors.bg.input },
+    job_completed: { name: 'checkmark-done', color: colors.status.success, bg: colors.statusBg.success },
+    referral_claimed: { name: 'gift', color: colors.payment, bg: colors.bg.input },
+    referral_sent: { name: 'arrow-forward-circle', color: colors.text.primary, bg: colors.bg.input },
+  },
+});
 
 function formatTimestamp(iso: string): string {
   const d = new Date(iso);
@@ -63,7 +68,8 @@ type RowProps = {
 function TimelineRow({ event, isLast }: RowProps) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const icon = ICONS[event.type] ?? DEFAULT_ICON;
+  const iconMap = useMemo(() => buildIconMap(colors), [colors]);
+  const icon = iconMap.byType[event.type] ?? iconMap.default;
   return (
     <View style={styles.row}>
       <View style={styles.gutter}>

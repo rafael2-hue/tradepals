@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { useColors } from '../../hooks/useColors';
-import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { radii } from '../../constants/radii';
 
@@ -13,17 +12,23 @@ interface BadgeProps {
   style?: ViewStyle;
 }
 
-const variantColors: Record<BadgeVariant, { bg: string; text: string }> = {
+// SPT-183 sweep — was a module-level static record using static
+// `import { colors }`. Frozen to LIGHT, so badges in dark mode
+// rendered with light-mode bg / text colours.
+const buildVariantColors = (
+  colors: ReturnType<typeof useColors>,
+): Record<BadgeVariant, { bg: string; text: string }> => ({
   success: { bg: colors.statusBg.success, text: colors.status.success },
   warning: { bg: colors.statusBg.warning, text: colors.statusText.warning },
   error: { bg: colors.statusBg.error, text: colors.status.error },
   info: { bg: colors.statusBg.info, text: colors.status.info },
   neutral: { bg: colors.bg.input, text: colors.text.secondary },
-};
+});
 
 export default function Badge({ label, variant = 'neutral', style }: BadgeProps) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const variantColors = useMemo(() => buildVariantColors(colors), [colors]);
   const colorConfig = variantColors[variant];
 
   return (
