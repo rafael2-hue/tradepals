@@ -20,7 +20,7 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
-import { ScreenContainer, ScreenHeader, SectionHeader, SettingsGroup, SettingsRow } from '../components/ui';
+import { ScreenContainer, ScreenHeader, SectionHeader, SettingsGroup, SettingsRow, ConnectionLogo } from '../components/ui';
 import { getSubscriptionStatus, TIER_CONFIG, SubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature } from '../lib/subscription';
 import { fetchEarnedTodayPence } from '../lib/payouts';
 import { useTheme, ThemePreference } from '../contexts/ThemeContext';
@@ -242,7 +242,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
             platform fees so HMRC bookkeeping requires no manual entry. */}
         <SettingsRow
           label="FreeAgent"
-          icon={<Ionicons name="cube" size={18} color={colors.text.secondary} />}
+          icon={<ConnectionLogo provider="freeagent" size={26} />}
           value={freeagentBusy ? 'Connecting...' : describeIntegration(freeagent)}
           onPress={handleFreeagentTap}
         />
