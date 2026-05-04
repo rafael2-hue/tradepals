@@ -39,7 +39,13 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
   // SPT-101 — scroll-aware hide/reveal. translateY drives the slide-out
   // animation; subscribed to the global tabBarVisibility store updated by
   // useScrollToHideTabBar() on any tab-root scroll surface.
+  // SPT-188 — same channel is now used by creation screens (OfficialQuote,
+  // EICRSectionHub) so the pill animates out when the user enters a form
+  // that needs the bottom space, instead of snap-disappearing via
+  // tabBarStyle: display:'none'. opacity fades alongside translateY for a
+  // softer disappearance.
   const translateY = useRef(new Animated.Value(0)).current;
+  const opacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     if (!ready) return;
@@ -63,14 +69,21 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
   useEffect(() => {
     const HIDDEN_OFFSET = 120; // pill height + safe-area buffer
     const unsub = tabBarVisibility.subscribe((hidden) => {
-      Animated.timing(translateY, {
-        toValue: hidden ? HIDDEN_OFFSET : 0,
-        duration: 220,
-        useNativeDriver: true,
-      }).start();
+      Animated.parallel([
+        Animated.timing(translateY, {
+          toValue: hidden ? HIDDEN_OFFSET : 0,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: hidden ? 0 : 1,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
     });
     return unsub;
-  }, [translateY]);
+  }, [translateY, opacity]);
 
   const focusedRoute = state.routes[state.index];
   const focusedDescriptor = descriptors[focusedRoute.key];
@@ -183,7 +196,7 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
         // and the pill collided with the indicator. Files keeps ~70% of
         // the safe-area inset as breathing room.
         { paddingBottom: insets.bottom > 0 ? insets.bottom * 0.7 : 8 },
-        { transform: [{ translateY }] },
+        { transform: [{ translateY }], opacity },
       ]}
     >
       <View style={styles.pill}>

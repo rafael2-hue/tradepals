@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
-import { TAB_BAR_DEFAULT_STYLE } from '../constants/navigation';
+import { tabBarVisibility } from '../lib/tabBarVisibility';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { Job } from '../types/job';
@@ -67,15 +67,14 @@ export default function OfficialQuoteScreen({
   // SPT-188 — hide the floating tab pill while this screen is focused.
   // The pill stayed visible when reached via FAB → New Invoice and
   // overlapped the sticky bottom CTA / totals row, blocking taps.
+  // Uses the global slide-out + fade animation (220ms translateY +
+  // 200ms opacity) instead of a snap via tabBarStyle:display:'none'.
   useEffect(() => {
-    const parent = navigation.getParent?.();
-    if (parent) {
-      parent.setOptions({ tabBarStyle: { display: 'none' } });
-      return () => {
-        parent.setOptions({ tabBarStyle: TAB_BAR_DEFAULT_STYLE });
-      };
-    }
-  }, [navigation]);
+    tabBarVisibility.set(true);
+    return () => {
+      tabBarVisibility.set(false);
+    };
+  }, []);
 
   const { user, aiTraining, electrician } = useAuth();
   const posthog = usePostHog();
