@@ -31,7 +31,7 @@ const BRANDS: Record<SupportedProvider, Brand> = {
 // initials-on-coloured-circle badge fallback is used.
 const SUPPLIER_BRAND_ASSETS: Partial<Record<SupportedProvider, ImageSourcePropType>> = {
   freeagent: require('../../../assets/connections/freeagent.png'),
-  // xero: require('../../../assets/connections/xero.png'),
+  xero: require('../../../assets/connections/xero.png'),
 };
 
 type Props = {
