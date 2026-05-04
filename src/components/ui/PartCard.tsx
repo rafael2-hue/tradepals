@@ -17,6 +17,7 @@ import { shadows } from '../../constants/shadows';
 import { Material } from '../../types/quote';
 import { formatGBP } from '../../lib/utils';
 import NumericTextInput from './NumericTextInput';
+import { SUPPLIER_PHONE_NUMBERS, SUPPLIER_BRANCH_FINDERS } from '../../lib/suppliers';
 
 type Props = {
   material: Material & { id?: string };
@@ -33,6 +34,10 @@ const supplierDescriptions: Record<string, string> = {
   Toolstation: 'Search on Toolstation',
   Google: 'Search across retailers',
 };
+
+function digitsOnly(phone: string): string {
+  return phone.replace(/[^0-9+]/g, '');
+}
 
 export default function PartCard({
   material,
@@ -132,14 +137,17 @@ export default function PartCard({
           <>
             <View style={styles.divider} />
 
-            {/* Row 4: Find this part (opens supplier modal) */}
+            {/* SPT-174 — Row 4: 'Pickup' opens a supplier-call sheet
+                so the electrician can ring a supplier to confirm
+                stock and arrange collection, instead of just opening
+                a search results page. */}
             <TouchableOpacity
               style={styles.findRow}
               onPress={() => setModalVisible(true)}
               activeOpacity={0.6}
             >
-              <Ionicons name="search-outline" size={14} color={colors.accent} />
-              <Text style={styles.findText}>Find this part</Text>
+              <Ionicons name="call-outline" size={14} color={colors.accent} />
+              <Text style={styles.findText}>Call a supplier to pick up</Text>
               <Ionicons name="chevron-forward" size={14} color={colors.text.tertiary} />
             </TouchableOpacity>
           </>
@@ -161,28 +169,31 @@ export default function PartCard({
           <TouchableOpacity activeOpacity={1} style={styles.modalContent}>
             <View style={styles.modalHandle} />
 
-            <Text style={styles.modalOverline}>Find this part</Text>
+            <Text style={styles.modalOverline}>Call a supplier</Text>
             <Text style={styles.modalTitle} numberOfLines={2}>
               {material.name || 'Part'}
             </Text>
+            <Text style={styles.modalSubtitle}>
+              Ring to confirm stock, then arrange collection or
+              delivery. Tap a number to dial — or use Search /
+              Find branch if you'd rather.
+            </Text>
 
-            {/* Grouped supplier list — one white card, rows with dividers */}
+            {/* SPT-174 — Grouped supplier list. For each known
+                supplier we now show a call action (primary), a
+                'Find branch' link (for local stock/numbers), and the
+                old 'Search on X' link (fallback). */}
             <View style={styles.supplierGroup}>
               {sortedSuppliers.map((s, i) => {
+                const phone = SUPPLIER_PHONE_NUMBERS[s.supplier];
+                const branchFinder = SUPPLIER_BRANCH_FINDERS[s.supplier];
                 const description = supplierDescriptions[s.supplier] || `Search on ${s.supplier}`;
                 const isPreferred = s.supplier === preferredSupplier;
                 const isLast = i === sortedSuppliers.length - 1;
 
                 return (
                   <React.Fragment key={i}>
-                    <TouchableOpacity
-                      style={styles.supplierRow}
-                      onPress={() => {
-                        Linking.openURL(s.search_url);
-                        setModalVisible(false);
-                      }}
-                      activeOpacity={0.6}
-                    >
+                    <View style={styles.supplierRow}>
                       <View style={styles.supplierInfo}>
                         <View style={styles.supplierNameRow}>
                           <Text style={styles.supplierName}>{s.supplier}</Text>
@@ -192,10 +203,63 @@ export default function PartCard({
                             </View>
                           )}
                         </View>
-                        <Text style={styles.supplierDescription}>{description}</Text>
+                        {phone ? (
+                          <TouchableOpacity
+                            onPress={() => {
+                              Linking.openURL(`tel:${digitsOnly(phone)}`);
+                              setModalVisible(false);
+                            }}
+                            activeOpacity={0.6}
+                          >
+                            <Text style={styles.supplierPhone}>{phone}</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                        <View style={styles.supplierLinkRow}>
+                          {branchFinder ? (
+                            <TouchableOpacity
+                              onPress={() => {
+                                Linking.openURL(branchFinder);
+                                setModalVisible(false);
+                              }}
+                              activeOpacity={0.6}
+                            >
+                              <Text style={styles.supplierLink}>Find branch</Text>
+                            </TouchableOpacity>
+                          ) : null}
+                          <TouchableOpacity
+                            onPress={() => {
+                              Linking.openURL(s.search_url);
+                              setModalVisible(false);
+                            }}
+                            activeOpacity={0.6}
+                          >
+                            <Text style={styles.supplierLink}>{description}</Text>
+                          </TouchableOpacity>
+                        </View>
                       </View>
-                      <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
-                    </TouchableOpacity>
+                      {phone ? (
+                        <TouchableOpacity
+                          style={styles.callBtn}
+                          onPress={() => {
+                            Linking.openURL(`tel:${digitsOnly(phone)}`);
+                            setModalVisible(false);
+                          }}
+                          activeOpacity={0.6}
+                        >
+                          <Ionicons name="call" size={18} color={colors.text.inverse} />
+                        </TouchableOpacity>
+                      ) : (
+                        <TouchableOpacity
+                          onPress={() => {
+                            Linking.openURL(s.search_url);
+                            setModalVisible(false);
+                          }}
+                          activeOpacity={0.6}
+                        >
+                          <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+                        </TouchableOpacity>
+                      )}
+                    </View>
                     {!isLast && <View style={styles.supplierDivider} />}
                   </React.Fragment>
                 );
@@ -354,7 +418,13 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   modalTitle: {
     ...typography.h3,
     color: colors.text.primary,
-    marginBottom: spacing.xl,
+    marginBottom: spacing.sm,
+  },
+  modalSubtitle: {
+    ...typography.bodySm,
+    color: colors.text.secondary,
+    lineHeight: 20,
+    marginBottom: spacing.lg,
   },
 
   // Grouped supplier list — one white card shell with inner row dividers,
@@ -390,6 +460,29 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     ...typography.caption,
     color: colors.text.tertiary,
     marginTop: 2,
+  },
+  supplierPhone: {
+    ...typography.body,
+    color: colors.payment,
+    marginTop: 2,
+  },
+  supplierLinkRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginTop: 4,
+  },
+  supplierLink: {
+    ...typography.caption,
+    color: colors.payment,
+  },
+  callBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.status.success,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.sm,
   },
   supplierDivider: {
     height: StyleSheet.hairlineWidth,
