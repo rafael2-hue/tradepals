@@ -259,18 +259,49 @@ export const xeroAdapter: AccountingAdapter = {
       const tenant = tenantId(integration);
       const headers = xeroHeaders(token, tenant);
 
-      // Find a BANK-type account to record the payment against.
-      const acctRes = await fetch(`${apiBase}/Accounts?where=Type%3D%3D%22BANK%22`, { headers });
+      // Find an account that accepts invoice payments. Order of
+      // preference:
+      //   1. BANK-type with EnablePaymentsToAccount=true (the Xero
+      //      norm — sandbox/Demo Company always has at least one)
+      //   2. Any account with EnablePaymentsToAccount=true (covers
+      //      orgs with no bank account that have manually flagged
+      //      a current asset / clearing account for payments)
+      //   3. Any BANK account regardless of EnablePaymentsToAccount
+      //      (last resort — Xero will accept a payment to any BANK
+      //      account even if the flag is off)
+      // If still nothing, log + return null so the upstream pipeline
+      // logs `xero_push_skipped` rather than throwing.
+      const acctRes = await fetch(`${apiBase}/Accounts`, { headers });
       if (!acctRes.ok) {
         console.error(`[xero] /Accounts list failed: ${acctRes.status}`);
         return null;
       }
       const acctJson = await acctRes.json();
-      const accountId = (acctJson?.Accounts ?? [])[0]?.AccountID;
+      const accounts: any[] = acctJson?.Accounts ?? [];
+      const pickAccount = () => {
+        const bankWithPayments = accounts.find(
+          (a) => a.Type === 'BANK' && a.EnablePaymentsToAccount === true,
+        );
+        if (bankWithPayments) return bankWithPayments;
+        const anyWithPayments = accounts.find((a) => a.EnablePaymentsToAccount === true);
+        if (anyWithPayments) return anyWithPayments;
+        const anyBank = accounts.find((a) => a.Type === 'BANK');
+        return anyBank ?? null;
+      };
+      const account = pickAccount();
+      const accountId = account?.AccountID;
       if (!accountId) {
-        console.error('[xero] no BANK account on connected Xero org');
+        console.error(
+          '[xero] no payment-capable account found. Org has ' +
+            accounts.length +
+            ' total accounts; user needs to add a bank account or enable payments on a current asset account.',
+        );
         return null;
       }
+      console.log(
+        `[xero] markInvoicePaid using account ${account.Code} ` +
+          `(${account.Name}, type=${account.Type}, payments=${account.EnablePaymentsToAccount})`,
+      );
 
       // Extract InvoiceID from the URL (we constructed it ourselves so
       // the format is known).

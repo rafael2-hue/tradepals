@@ -93,6 +93,28 @@ async function handlePaymentCompleted(
   electricianId: string,
   amountPence: number,
 ) {
+  // Stripe fires BOTH `checkout.session.completed` and
+  // `payment_intent.succeeded` for the same payment in close
+  // succession (sometimes < 100ms apart). Pre-this guard, each
+  // invocation re-wrote payment_succeeded to job_events, re-fanned
+  // out to push-to-freeagent + push-to-xero, and re-created
+  // duplicate invoices in both providers. Idempotency at the
+  // start: read current state, short-circuit if already paid.
+  // The DB row update itself was idempotent (same values) but the
+  // event-write + provider fan-out aren't.
+  const { data: existing } = await supabase
+    .from('jobs')
+    .select('payment_status, paid_at')
+    .eq('id', jobId)
+    .maybeSingle();
+  if (existing?.payment_status === 'paid') {
+    console.log(
+      `[stripe-webhook] handlePaymentCompleted skipping duplicate for job ${jobId} ` +
+        `(already paid at ${existing.paid_at})`,
+    );
+    return;
+  }
+
   const { rate, amount: commissionPence } = calculateCommission(amountPence);
   const amountPounds = amountPence / 100;
   const commissionPounds = commissionPence / 100;
@@ -119,8 +141,12 @@ async function handlePaymentCompleted(
   const electricianPayoutPence = amountPence - commissionPence - referrerPayoutPence;
   const payoutEligibleAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
 
-  // Update the job record
-  const { error: dbError } = await supabase
+  // Update the job record. Conditional on payment_status != 'paid'
+  // so two near-simultaneous webhooks can't both succeed past our
+  // read-check above. The .select() returns rows actually updated;
+  // if the array is empty, we lost the race and should bail without
+  // emitting events / fanning out to providers.
+  const { data: updatedRows, error: dbError } = await supabase
     .from('jobs')
     .update({
       payment_status: 'paid',
@@ -143,11 +169,22 @@ async function handlePaymentCompleted(
       // rejected → cascade-failed both bills).
       invoice_amount: amountPounds,
     })
-    .eq('id', jobId);
+    .eq('id', jobId)
+    .neq('payment_status', 'paid')
+    .select('id');
 
   if (dbError) {
     console.error('DB update error:', dbError);
     throw new Error(`Failed to update job: ${dbError.message}`);
+  }
+  if (!updatedRows || updatedRows.length === 0) {
+    // Lost the race against a concurrent webhook — they already
+    // flipped the row to 'paid'. Don't double-emit events / fan-out.
+    console.log(
+      `[stripe-webhook] handlePaymentCompleted lost race on job ${jobId} ` +
+        `— another webhook already flipped to paid. Skipping side effects.`,
+    );
+    return;
   }
 
   // SPT-86 — timeline event
