@@ -50,13 +50,16 @@ type Props = {
   onUpgraded: () => void;
 };
 
-// SPT-123 — feature distribution. Money path (quote, invoice, push) stays
-// on Free so commission flows from every tier; Starter unlocks the active-
-// electrician toolkit; Pro is for serious operators (compliance certs +
-// analytics).
+// SPT-123 / SPT-201 — feature distribution. Money path (quote,
+// invoice, push) stays on Core so commission still flows from every
+// tier; Connect unlocks the active-electrician toolkit; Grow is for
+// serious operators (compliance certs + analytics).
+//
+// DB enum keys (free/starter/pro) preserved — display names are
+// Core / Connect / Grow per TIER_CONFIG.name.
 const TIER_FEATURES: Record<SubscriptionTier, string[]> = {
   free: [
-    '5 AI quotes per month',
+    '50 AI quotes per month',
     'Manual quote builder',
     'Voice quoting',
     'Official quote PDFs',
@@ -64,8 +67,8 @@ const TIER_FEATURES: Record<SubscriptionTier, string[]> = {
     'Push notifications',
   ],
   starter: [
-    '25 AI quotes per month',
-    'Everything in Free',
+    '200 AI quotes per month',
+    'Everything in Core',
     'AI Training (your pricing rules, services, area)',
     'Customer Messaging',
     'Customer portal link (your-name.tradepals.co)',
@@ -75,7 +78,7 @@ const TIER_FEATURES: Record<SubscriptionTier, string[]> = {
   ],
   pro: [
     'Unlimited AI quotes',
-    'Everything in Starter',
+    'Everything in Connect',
     'EICR, EIC & MEIWC certificates (BS 7671)',
     'Voice fill + camera scan on certificates',
     'Analytics dashboard',
@@ -237,13 +240,13 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
           [
             { text: 'Cancel', style: 'cancel' },
             {
-              text: 'Simulate Restore (Starter)',
+              text: 'Simulate Restore (Connect)',
               onPress: async () => {
                 setRestoring(true);
                 const ok = await updateSubscriptionTier(user.id, 'starter');
                 setRestoring(false);
                 if (ok) {
-                  Alert.alert('Restored!', 'Your Starter subscription has been restored.');
+                  Alert.alert('Restored!', 'Your Connect subscription has been restored.');
                   onUpgraded();
                 }
               },

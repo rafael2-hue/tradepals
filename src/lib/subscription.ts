@@ -11,6 +11,18 @@ import { supabase } from './supabase';
  */
 export const DEV_UNLOCK_ALL = true;
 
+// SPT-201 (pricing pivot 2026-05-06) — display names renamed to
+// Core / Connect / Grow with new £15.99 / £39.99 / £69.99 price
+// points (replaces Free / Starter @ £14.99 / Pro @ £29.99). The
+// underlying DB literals stay 'free' | 'starter' | 'pro' so we
+// don't need to migrate every existing electricians.subscription_tier
+// row — the rename is purely a display-layer concern.
+//   free    → 'Core'    (£15.99/mo)
+//   starter → 'Connect' (£39.99/mo)
+//   pro     → 'Grow'    (£69.99/mo)
+// The free-trial / no-subscription state is now represented by
+// `tier='free'` AND `quotesUsed === 0` until the user picks a paid
+// plan; the floor is no longer 'truly free'.
 export type SubscriptionTier = 'free' | 'starter' | 'pro';
 
 export type BillingPeriod = 'monthly' | 'yearly';
@@ -64,18 +76,19 @@ const FEATURE_MIN_TIER: Record<Feature, SubscriptionTier> = {
 
 const TIER_RANK: Record<SubscriptionTier, number> = { free: 0, starter: 1, pro: 2 };
 
+// SPT-201 — tier display names: free → Core, starter → Connect, pro → Grow.
 const FEATURE_LABELS: Record<Feature, { name: string; tier: string }> = {
-  official_quotes: { name: 'Official Quotes', tier: 'Free' },
-  invoicing: { name: 'Invoicing & Payments', tier: 'Free' },
-  push_notifications: { name: 'Push Notifications', tier: 'Free' },
-  messaging: { name: 'Customer Messaging', tier: 'Starter' },
-  ai_training: { name: 'AI Training', tier: 'Starter' },
-  customer_link: { name: 'Customer Portal Link', tier: 'Starter' },
-  live_quote_session: { name: 'Live AI Quote Session (camera + voice)', tier: 'Starter' },
-  activity_timeline: { name: 'Job Activity Timeline', tier: 'Starter' },
-  instant_cashout: { name: 'Instant Cashout', tier: 'Starter' },
-  certificates: { name: 'Compliance Certificates (BS 7671)', tier: 'Pro' },
-  analytics_dashboard: { name: 'Analytics Dashboard', tier: 'Pro' },
+  official_quotes: { name: 'Official Quotes', tier: 'Core' },
+  invoicing: { name: 'Invoicing & Payments', tier: 'Core' },
+  push_notifications: { name: 'Push Notifications', tier: 'Core' },
+  messaging: { name: 'Customer Messaging', tier: 'Connect' },
+  ai_training: { name: 'AI Training', tier: 'Connect' },
+  customer_link: { name: 'Customer Portal Link', tier: 'Connect' },
+  live_quote_session: { name: 'Live AI Quote Session (camera + voice)', tier: 'Connect' },
+  activity_timeline: { name: 'Job Activity Timeline', tier: 'Connect' },
+  instant_cashout: { name: 'Instant Cashout', tier: 'Connect' },
+  certificates: { name: 'Compliance Certificates (BS 7671)', tier: 'Grow' },
+  analytics_dashboard: { name: 'Analytics Dashboard', tier: 'Grow' },
 };
 
 /** Check if a tier has access to a feature */
@@ -90,6 +103,14 @@ export function getFeatureUpgradeInfo(feature: Feature): { name: string; require
   return { name: info.name, requiredTier: info.tier };
 }
 
+// SPT-201 (pricing pivot) \u2014 Core / Connect / Grow at \u00A315.99 / \u00A339.99 /
+// \u00A369.99 monthly. Internal enum keys (free/starter/pro) preserved to
+// avoid a DB migration; new IAP product IDs are still TBD \u2014
+// `productId` references stay on the legacy SKUs so existing IAPs
+// keep working until App Store Connect has the new SKUs registered
+// under the new prices, after which we'll swap them in a follow-up
+// commit. Yearly prices follow the convention "10\u00D7 monthly" for a
+// 2-month-free saving.
 export const TIER_CONFIG: Record<SubscriptionTier, {
   name: string;
   quoteLimit: number;
@@ -97,22 +118,22 @@ export const TIER_CONFIG: Record<SubscriptionTier, {
   yearly: { priceLabel: string; perMonthLabel: string; productId: string; saveLabel: string };
 }> = {
   free: {
-    name: 'Free',
-    quoteLimit: 5,
-    monthly: { priceLabel: 'Free', productId: '' },
-    yearly: { priceLabel: 'Free', perMonthLabel: 'Free', productId: '', saveLabel: '' },
+    name: 'Core',
+    quoteLimit: 50,
+    monthly: { priceLabel: '\u00A315.99/month', productId: 'com.quotepilot.core.monthly' },
+    yearly: { priceLabel: '\u00A3159.99/year', perMonthLabel: '\u00A313.33/month', productId: 'com.quotepilot.core.yearly', saveLabel: 'Save \u00A332' },
   },
   starter: {
-    name: 'Starter',
-    quoteLimit: 25,
-    monthly: { priceLabel: '\u00A314.99/month', productId: 'com.quotepilot.starter.monthly' },
-    yearly: { priceLabel: '\u00A3149.99/year', perMonthLabel: '\u00A312.50/month', productId: 'com.quotepilot.starter.yearly', saveLabel: 'Save \u00A330' },
+    name: 'Connect',
+    quoteLimit: 200,
+    monthly: { priceLabel: '\u00A339.99/month', productId: 'com.quotepilot.connect.monthly' },
+    yearly: { priceLabel: '\u00A3399.99/year', perMonthLabel: '\u00A333.33/month', productId: 'com.quotepilot.connect.yearly', saveLabel: 'Save \u00A380' },
   },
   pro: {
-    name: 'Pro',
+    name: 'Grow',
     quoteLimit: Infinity,
-    monthly: { priceLabel: '\u00A329.99/month', productId: 'com.quotepilot.pro.monthly' },
-    yearly: { priceLabel: '\u00A3299.99/year', perMonthLabel: '\u00A325.00/month', productId: 'com.quotepilot.pro.yearly', saveLabel: 'Save \u00A360' },
+    monthly: { priceLabel: '\u00A369.99/month', productId: 'com.quotepilot.grow.monthly' },
+    yearly: { priceLabel: '\u00A3699.99/year', perMonthLabel: '\u00A358.33/month', productId: 'com.quotepilot.grow.yearly', saveLabel: 'Save \u00A3140' },
   },
 };
 

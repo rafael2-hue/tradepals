@@ -111,7 +111,7 @@ Customer taps electrician's link
             → Electrician visits site → creates official quote
               → Electrician sends invoice + payment link (email/SMS)
                 → Customer pays invoice via app
-                  → TradePals deducts commission (5-15% tiered)
+                  → TradePals deducts 2.9% commission
                     → Remaining funds sent to electrician
 ```
 
@@ -130,7 +130,7 @@ Customer taps electrician's link
 - **Official Quote Builder** — Electrician creates/edits the final invoice with voice or manual input
 - **Invoice PDF generation** — Professional PDF with line items, sent via email/SMS
 - **Stripe payment** — Customer pays via Apple Pay, Google Pay, or card
-- **Commission system** — 5-15% tiered commission deducted automatically
+- **Commission system** — flat 2.9% per Stripe-paid invoice deducted automatically (SPT-201 pricing pivot, 2026-05-06; replaces the old 5-15% tiered model)
 
 ### Certificates (EICR, EIC, MEIWC)
 - **Certificate list** — All certs with search, type filter (iOS segmented control), status badges
@@ -158,7 +158,7 @@ Customer taps electrician's link
 - **Forgot password** — Dedicated `ForgotPasswordScreen` + `AuthContext.resetPassword(email)` using Supabase `resetPasswordForEmail`; link surfaces under the Sign In button (SPT-61)
 - **Privacy & Terms** — Tappable links to `TradePals.co/privacy` and `/terms` under the forgot-password link and on the reset screen itself (SPT-62)
 - **Referral Earnings** — SettingsStack screen showing paid + pending referral payouts and a unified list of outgoing referrals / pending invites (SPT-41)
-- **Subscription** — Free/Starter/Pro tiers with Apple IAP
+- **Subscription** — Core / Connect / Grow tiers (£15.99 / £39.99 / £69.99 monthly) with Apple IAP. Internal DB enum is still `free` / `starter` / `pro` for back-compat — display names live in `TIER_CONFIG.name`.
 - **Account deletion** — Full GDPR-compliant deletion via edge function
 
 ### Everyone Earns (referral mechanism — SPT-41)
@@ -204,7 +204,7 @@ Customer taps electrician's link
 
 ### Infrastructure
 - **Supabase** — PostgreSQL + Auth + Realtime + Storage (avatars bucket) + 9 Edge Functions
-- **Stripe** — Checkout sessions, payment capture, tiered commission
+- **Stripe** — Payment Links (SPT-170), payment capture, flat 2.9% commission
 - **PostHog** — Analytics with screen tracking and custom events
 - **Push notifications** — Expo Push API, token registration, deep link routing
 - **Deep linking** — `TradePals.co/<slug>` and `quotepilot://` URL handling
@@ -217,12 +217,12 @@ Customer taps electrician's link
 
 Two revenue streams:
 
-1. **Subscription (Apple IAP)** — Electricians pay monthly for quote volume:
-   - Free tier: 5 quotes/month
-   - £14.99/month: 25 quotes
-   - £29.99/month: Unlimited quotes
+1. **Subscription (Apple IAP)** — three tiers, primary revenue lever post-2026-05-06:
+   - **Core** — £15.99/month — 50 quotes/month
+   - **Connect** — £39.99/month — 200 quotes/month + Customer Messaging, AI Training, Customer Portal Link, Live AI Quote Session, Activity Timeline, Instant Cashout
+   - **Grow** — £69.99/month — Unlimited quotes + Compliance Certificates (BS 7671) and Analytics Dashboard
 
-2. **Commission on invoice payments** — When a customer pays an electrician's invoice through the app, TradePals takes a percentage (5-15% tiered by job size). Commission is deducted before the electrician receives funds.
+2. **Commission on invoice payments** — flat **2.9%** per Stripe-paid invoice (replaces the prior 5-15% tiered model in SPT-201). Commission is deducted before the electrician receives funds. Now positioned as a payment-processing margin (~Stripe's own cut + a hair) rather than the primary revenue lever; subscription tiers do that job.
 
 > **Important:** We do NOT hold deposits. The only payments we collect are:
 > - From electricians: subscription fees (Apple IAP)
@@ -268,7 +268,7 @@ sitepilot-mobile/
 ├── supabase/
 │   ├── migrations/                  # DB schema + RLS policies
 │   └── functions/
-│       ├── capture-payment/         # Stripe payment capture + tiered commission
+│       ├── capture-payment/         # Stripe payment capture + flat 2.9% commission
 │       ├── create-payment-intent/   # Stripe payment intent
 │       ├── delete-account/          # GDPR account deletion
 │       ├── gemini-rest-proxy/       # Gemini API proxy (key stays server-side)

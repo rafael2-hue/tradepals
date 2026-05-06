@@ -53,29 +53,25 @@ function formatGBP(pence: number): string {
 }
 
 /**
- * Commission tiers — 5% to 15% based on invoice amount in pence.
- * Larger jobs get lower commission rates.
+ * Flat 2.9% per Stripe-paid invoice (SPT-201). Replaces the prior
+ * tiered 5-15% commission. Strategic shift: commission is now a
+ * payment-processing margin (~Stripe's own cut + a hair) rather
+ * than the primary revenue lever — subscription tiers (Core /
+ * Connect / Grow) are doing that job now.
+ *
+ * Existing paid jobs keep their original commission_rate /
+ * platform_fee_pence values; this only affects payments processed
+ * after this change ships.
  */
+const PLATFORM_COMMISSION_RATE = 0.029;
+
 function calculateCommission(amountPence: number): {
   rate: number;
   amount: number;
 } {
-  let rate: number;
-  if (amountPence >= 200000) {
-    rate = 0.05; // Over £2,000
-  } else if (amountPence >= 100000) {
-    rate = 0.07; // £1,000 – £2,000
-  } else if (amountPence >= 50000) {
-    rate = 0.10; // £500 – £1,000
-  } else if (amountPence >= 20000) {
-    rate = 0.12; // £200 – £500
-  } else {
-    rate = 0.15; // Under £200
-  }
-
   return {
-    rate,
-    amount: Math.round(amountPence * rate),
+    rate: PLATFORM_COMMISSION_RATE,
+    amount: Math.round(amountPence * PLATFORM_COMMISSION_RATE),
   };
 }
 

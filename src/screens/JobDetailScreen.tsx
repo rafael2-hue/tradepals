@@ -1256,7 +1256,16 @@ export default function JobDetailScreen({
               {job.invoiceStatus === 'paid' && job.commissionAmount != null && (
                 <>
                   <View style={styles.heroDetailRow}>
-                    <Text style={styles.heroDetailLabel}>TradePals fees ({Math.round((job.commissionRate ?? 0) * 100)}%)</Text>
+                    <Text style={styles.heroDetailLabel}>
+                      {/* SPT-201 pricing pivot — rate is now 2.9% flat;
+                          rounding to integer would show '0%'. Use 1dp
+                          for sub-5% rates, integer for legacy higher
+                          rates so old paid jobs keep their displayed
+                          percentage (10%, 12% etc). */}
+                      TradePals fees ({(job.commissionRate ?? 0) < 0.05
+                        ? `${((job.commissionRate ?? 0) * 100).toFixed(1)}%`
+                        : `${Math.round((job.commissionRate ?? 0) * 100)}%`})
+                    </Text>
                     <Text style={styles.heroDetailValue}>-{formatGBP(job.commissionAmount)}</Text>
                   </View>
                   <View style={styles.heroDetailRow}>
