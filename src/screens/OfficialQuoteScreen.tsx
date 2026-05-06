@@ -852,9 +852,23 @@ export default function OfficialQuoteScreen({
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         >
-          {/* Estimate reference — subtle inline, Min/Max framing (SPT-60) */}
+          {/*
+            Estimate reference — subtle inline pre-amble.
+            SPT-60 originally framed this as Min/Max from the AI
+            estimate. SPT-197 (2026-05-06): if the user has typed
+            real line items / materials so grandTotal > 0, show
+            that single number ("Invoice total: £200") instead of
+            the AI's Min/Max range — which on a manual invoice
+            would otherwise read 'Min £0.00 — Max £0.00' forever.
+            Falls back to the original Min/Max when there's an AI
+            estimate AND the user hasn't typed anything yet.
+          */}
           <Text style={styles.estimateRefText}>
-            Original estimate: {formatGBPRange(estimate?.total_estimate_low ?? 0, estimate?.total_estimate_high ?? 0)}
+            {grandTotal > 0
+              ? `Invoice total: ${formatGBP(grandTotal)}`
+              : (estimate?.total_estimate_high ?? 0) > 0
+                ? `Original estimate: ${formatGBPRange(estimate?.total_estimate_low ?? 0, estimate?.total_estimate_high ?? 0)}`
+                : 'Add tasks or parts to set the price.'}
           </Text>
 
           {/* SPT-175/176 follow-up — Customer name + address + job
