@@ -290,11 +290,16 @@ export async function sendJobInvoice(
   // (Apple Pay confirm, payment-link confirm, resend), and a user can
   // double-tap the 'Yes, sent' alert. Dedup: if the row is already
   // 'sent' within the last 5 minutes, treat as a no-op so we don't
-  // emit a duplicate invoice_sent timeline event. Mutation is
-  // idempotent at the DB level either way (same values).
+  // emit a duplicate invoice_sent timeline event.
+  // SPT-201 — also read payment_status. If the customer paid via
+  // the Stripe link BEFORE the electrician tapped 'Yes, sent', the
+  // webhook will have already flipped payment_status to 'paid'.
+  // We must NOT downgrade that to 'invoiced' just because the user
+  // pressed the confirm button afterwards — that's how the 'app
+  // doesn't recognise the payment' bug shipped.
   const { data: existing } = await supabase
     .from('jobs')
-    .select('invoice_status, invoice_sent_at')
+    .select('invoice_status, invoice_sent_at, payment_status')
     .eq('id', jobId)
     .maybeSingle();
   if (existing?.invoice_status === 'sent' && existing?.invoice_sent_at) {
@@ -304,13 +309,20 @@ export async function sendJobInvoice(
     }
   }
 
+  const alreadyPaid = existing?.payment_status === 'paid';
   const sentAt = new Date().toISOString();
   const updates: Record<string, any> = {
-    payment_status: 'invoiced',
     invoice_amount: amount,
     invoice_sent_at: sentAt,
-    invoice_status: 'sent',
+    // If already paid, keep invoice_status as 'paid' too — flipping
+    // it to 'sent' would unwind the SPT-177 mark-as-paid state.
+    invoice_status: alreadyPaid ? 'paid' : 'sent',
   };
+  // Preserve payment_status when already paid; otherwise mark
+  // 'invoiced' as before.
+  if (!alreadyPaid) {
+    updates.payment_status = 'invoiced';
+  }
   if (paymentIntentId) updates.payment_intent_id = paymentIntentId;
 
   const { error } = await supabase
