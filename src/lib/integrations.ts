@@ -205,6 +205,67 @@ export async function disconnectXero(electricianId: string): Promise<boolean> {
   return disconnectProvider(electricianId, 'xero');
 }
 
+export type ConnectQuickBooksResult =
+  | { ok: true }
+  | { ok: false; reason: 'not_configured' | 'invalid_session' | 'network' | 'cancelled' | 'unknown'; detail?: string };
+
+/**
+ * SPT-155 — QuickBooks OAuth handshake. Same shape as connectXero;
+ * only the provider name differs.
+ */
+export async function connectQuickBooks(electricianId: string): Promise<ConnectQuickBooksResult> {
+  safeDismissAuthSession();
+  const { data, error } = await supabase.functions.invoke('quickbooks-auth-url');
+  if (error) {
+    console.error('[integrations] quickbooks-auth-url failed:', error);
+    return { ok: false, reason: 'network', detail: error.message };
+  }
+  if (data && data.ok === false) {
+    if (data.error === 'quickbooks_not_configured') {
+      return { ok: false, reason: 'not_configured', detail: data.detail };
+    }
+    if (data.error === 'invalid_session') {
+      return { ok: false, reason: 'invalid_session' };
+    }
+    return { ok: false, reason: 'unknown', detail: data.detail || data.error };
+  }
+  if (!data?.url) {
+    return { ok: false, reason: 'unknown', detail: 'No URL returned from quickbooks-auth-url.' };
+  }
+
+  let result: WebBrowser.WebBrowserAuthSessionResult;
+  try {
+    const timeoutP = new Promise<WebBrowser.WebBrowserAuthSessionResult>(
+      (resolve) =>
+        setTimeout(() => resolve({ type: 'dismiss' as any }), 90_000),
+    );
+    result = await Promise.race([
+      WebBrowser.openAuthSessionAsync(
+        data.url as string,
+        'quotepilot://settings/integrations',
+      ),
+      timeoutP,
+    ]);
+  } finally {
+    safeDismissAuthSession();
+  }
+
+  if (result.type !== 'success' || !result.url) {
+    return { ok: false, reason: 'cancelled' };
+  }
+
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const row = await getIntegration(electricianId, 'quickbooks');
+    if (row && row.status === 'connected') return { ok: true };
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return { ok: false, reason: 'unknown', detail: 'Connection completed but row not observable.' };
+}
+
+export async function disconnectQuickBooks(electricianId: string): Promise<boolean> {
+  return disconnectProvider(electricianId, 'quickbooks');
+}
+
 /**
  * Format a status for the Settings row.
  *

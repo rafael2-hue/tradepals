@@ -39,3 +39,13 @@ verify_jwt = false
 
 [functions.xero-oauth-callback]
 verify_jwt = false
+
+# SPT-155 — QuickBooks Online: same gateway-JWT bypass as the FA + Xero
+# equivalents. push-to-quickbooks is invoked server-to-server from
+# stripe-webhook with Bearer service-role; quickbooks-oauth-callback
+# is hit by Intuit's redirect with no JWT in the request.
+[functions.push-to-quickbooks]
+verify_jwt = false
+
+[functions.quickbooks-oauth-callback]
+verify_jwt = false

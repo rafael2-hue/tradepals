@@ -31,6 +31,8 @@ import {
   disconnectFreeAgent,
   connectXero,
   disconnectXero,
+  connectQuickBooks,
+  disconnectQuickBooks,
   describeIntegration,
   getIntegration,
   IntegrationRow,
@@ -51,6 +53,9 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
   // SPT-191 — Xero integration row.
   const [xero, setXero] = useState<IntegrationRow | null>(null);
   const [xeroBusy, setXeroBusy] = useState(false);
+  // SPT-155 — QuickBooks integration row.
+  const [qbo, setQbo] = useState<IntegrationRow | null>(null);
+  const [qboBusy, setQboBusy] = useState(false);
 
   const refreshFreeagent = useCallback(async () => {
     if (!user?.id) return;
@@ -62,6 +67,12 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
     if (!user?.id) return;
     const row = await getIntegration(user.id, 'xero');
     setXero(row);
+  }, [user?.id]);
+
+  const refreshQbo = useCallback(async () => {
+    if (!user?.id) return;
+    const row = await getIntegration(user.id, 'quickbooks');
+    setQbo(row);
   }, [user?.id]);
 
   const handleFreeagentTap = useCallback(async () => {
@@ -232,6 +243,91 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
     }
   }, [user?.id, xero, xeroBusy, refreshXero]);
 
+  // SPT-155 — QuickBooks. Mirrors handleXeroTap.
+  const handleQboTap = useCallback(async () => {
+    if (!user?.id) return;
+    if (qboBusy) {
+      Alert.alert(
+        'Connecting in progress',
+        'A QuickBooks connection attempt is already running. Cancel it and try again?',
+        [
+          { text: 'Keep waiting', style: 'cancel' },
+          {
+            text: 'Cancel attempt',
+            style: 'destructive',
+            onPress: () => {
+              try { (WebBrowser as any).dismissAuthSession?.(); } catch { /* noop */ }
+              setQboBusy(false);
+            },
+          },
+        ],
+      );
+      return;
+    }
+    const isConnected = !!qbo && qbo.status === 'connected';
+    if (isConnected) {
+      Alert.alert(
+        'Disconnect QuickBooks?',
+        'TradePals will stop pushing your paid invoices and platform fees to QuickBooks.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Disconnect',
+            style: 'destructive',
+            onPress: async () => {
+              setQboBusy(true);
+              try {
+                await disconnectQuickBooks(user.id);
+                await refreshQbo();
+              } finally {
+                setQboBusy(false);
+              }
+            },
+          },
+        ],
+      );
+      return;
+    }
+    setQboBusy(true);
+    let result: Awaited<ReturnType<typeof connectQuickBooks>> = { ok: false, reason: 'unknown' };
+    try {
+      result = await connectQuickBooks(user.id);
+      await refreshQbo();
+    } catch (err) {
+      console.error('[Settings] connectQuickBooks threw:', err);
+      result = { ok: false, reason: 'unknown', detail: (err as Error)?.message };
+    } finally {
+      setQboBusy(false);
+    }
+    if (!result.ok) {
+      const messages: Record<string, { title: string; body: string }> = {
+        not_configured: {
+          title: 'QuickBooks isn’t set up yet',
+          body:
+            'Register an Intuit app at developer.intuit.com, then run\n\nsupabase secrets set QUICKBOOKS_CLIENT_ID=… QUICKBOOKS_CLIENT_SECRET=… QUICKBOOKS_LIVE_PUSH=true\n\non this project. The integration will work once those are set.',
+        },
+        invalid_session: {
+          title: 'Sign-in expired',
+          body: 'Sign out and back in, then try connecting QuickBooks again.',
+        },
+        network: {
+          title: 'Couldn’t reach QuickBooks',
+          body: 'Check your internet connection and try again.',
+        },
+        cancelled: {
+          title: 'Connection cancelled',
+          body: 'You closed the QuickBooks login before approving access. Tap the row again to retry.',
+        },
+        unknown: {
+          title: 'Could not connect QuickBooks',
+          body: result.detail || 'Please try again. If the issue persists, contact support.',
+        },
+      };
+      const m = messages[result.reason] ?? messages.unknown;
+      Alert.alert(m.title, m.body);
+    }
+  }, [user?.id, qbo, qboBusy, refreshQbo]);
+
   useFocusEffect(
     useCallback(() => {
       // SPT-193 — defensive zombie clear. If we left this screen with a
@@ -240,13 +336,15 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       try { (WebBrowser as any).dismissAuthSession?.(); } catch { /* noop */ }
       setFreeagentBusy(false);
       setXeroBusy(false);
+      setQboBusy(false);
       if (user?.id) {
         getSubscriptionStatus(user.id).then(setSubStatus);
         fetchEarnedTodayPence(user.id).then(setEarnedTodayPence);
         refreshFreeagent();
         refreshXero();
+        refreshQbo();
       }
-    }, [user?.id, refreshFreeagent, refreshXero]),
+    }, [user?.id, refreshFreeagent, refreshXero, refreshQbo]),
   );
 
   const tier = subStatus?.tier ?? 'free';
@@ -357,6 +455,15 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           icon={<ConnectionLogo provider="xero" size={26} />}
           value={xeroBusy ? 'Connecting...' : describeIntegration(xero)}
           onPress={handleXeroTap}
+        />
+        {/* SPT-155 — QuickBooks Online integration. Third sibling under
+            the SPT-190 dispatcher; requires QUICKBOOKS_CLIENT_ID/SECRET
+            + QUICKBOOKS_LIVE_PUSH=true Supabase secrets to activate. */}
+        <SettingsRow
+          label="QuickBooks"
+          icon={<ConnectionLogo provider="quickbooks" size={26} />}
+          value={qboBusy ? 'Connecting...' : describeIntegration(qbo)}
+          onPress={handleQboTap}
         />
         {/* SPT-70 — Referral Earnings is now its own primary tab; the
             Settings row was removed to avoid a duplicate entry point.
