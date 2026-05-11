@@ -15,6 +15,7 @@ import { saveJob } from '../lib/storage';
 import type { Job } from '../types/job';
 import type { Quote } from '../types/quote';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 
 // SPT-90 — iOS-style pill: white outer capsule, light-grey inner capsule
 // for the active tab, blue icon + label on active, black on inactive,
@@ -269,32 +270,41 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
       ]}
     >
       <View style={styles.pillWrapper}>
-        {/* SPT-207 — soft halo behind the pill so busy content (camera
-            feed, full-bleed photos, maps) softens out *around* the pill
-            without altering the pill's own opacity. v2: dialled way
-            back from the original (intensity 40, systemMaterial tint,
-            16px outset) — that read as a visible grey ring on light
-            content. Now: very low intensity, plain `light` tint, and
-            a tight 6px outset so the halo barely registers — only
-            does work when there's busy content directly behind. iOS
-            only — Android's fallback is a flat tint that wouldn't
-            read as a halo. */}
-        {/* SPT-207 v7 — soft grey halo with a vertical gradient:
-            transparent at the top (so it dissolves into the page
-            behind the pill) and a soft grey at the bottom (so it
-            reads as a subtle backplate covering the home-indicator
-            gap). NAB-style rounded rectangle, ~28px corner radius. */}
-        {/* SPT-214 — halo is grey-on-light only. In dark mode the soft
-            grey gradient reads as a visible light blob against the
-            dark screen and looks heavy / out of place, so we drop it
-            entirely and rely on the pill's own bg.card vs bg.screen
-            contrast for separation. */}
-        {!isDark && (
-          <LinearGradient
-            colors={['rgba(180,180,190,0)', 'rgba(180,180,190,0.4)']}
-            style={styles.haloBlur}
+        {/* Halo backplate — covers the gap between the pill and the
+            home indicator, blending the area with whatever scrolled
+            content sits behind. Two builds: blur (light) and dark
+            gradient (dark), mirroring the ScreenHeader pattern so the
+            top + bottom of the screen feel like the same surface.
+            v8 (SPT-235 follow-up):
+            - Light: BlurView (intensity 80 tint=light) frosted-glass
+              backplate, with the prior soft-grey LinearGradient
+              layered on top for the smooth bottom fade. Keeps the
+              previous look while adding the same blur the header uses.
+            - Dark: rounded rectangle filled with a black-to-transparent
+              gradient. Slightly transparent so the home-indicator area
+              reads as a soft darken rather than a hard black blob.
+              No BlurView — the dark header doesn't blur either, and a
+              dark BlurView produces a smeary grey wash on solid dark
+              backgrounds. */}
+        {isDark ? (
+          <View style={styles.haloDarkWrap} pointerEvents="none">
+            <LinearGradient
+              colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']}
+              style={StyleSheet.absoluteFillObject}
+            />
+          </View>
+        ) : (
+          <BlurView
+            intensity={80}
+            tint="light"
+            style={styles.haloBlurWrap}
             pointerEvents="none"
-          />
+          >
+            <LinearGradient
+              colors={['rgba(180,180,190,0)', 'rgba(180,180,190,0.4)']}
+              style={StyleSheet.absoluteFillObject}
+            />
+          </BlurView>
         )}
 
         <View style={styles.pill}>
@@ -431,13 +441,28 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   // (photos, camera feed). 0.85 opacity, 28px corner radius for the
   // squarer NAB look. Extends 16px outside the pill on the top + sides
   // and 36px below to cover the home-indicator gap.
-  haloBlur: {
+  // Halo backplate shape (shared between light + dark builds). Extends
+  // 16px out the sides and 36px below the pill to cover the home-
+  // indicator gap. overflow:hidden is what clips the BlurView and the
+  // LinearGradient to the rounded shape — without it the blur leaks
+  // outside the corners as a hard rectangle.
+  haloBlurWrap: {
     position: 'absolute',
     top: 0,
     left: -16,
     right: -16,
     bottom: -36,
     borderRadius: 28,
+    overflow: 'hidden',
+  },
+  haloDarkWrap: {
+    position: 'absolute',
+    top: 0,
+    left: -16,
+    right: -16,
+    bottom: -36,
+    borderRadius: 28,
+    overflow: 'hidden',
   },
   indicator: {
     position: 'absolute',
