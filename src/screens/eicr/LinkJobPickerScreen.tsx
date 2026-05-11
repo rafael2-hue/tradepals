@@ -125,13 +125,28 @@ export default function LinkJobPickerScreen({
     <View style={styles.root}>
       <View style={styles.header}>
         <Text style={styles.title}>Link to Job</Text>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          hitSlop={10}
-          style={styles.closeBtn}
-        >
-          <Ionicons name="close" size={18} color={colors.text.secondary} />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          {/* SPT-218 — Unlink lives in the header next to Close, not
+              buried at the bottom of the scroll. Only renders when
+              there's actually a linked job to unlink. */}
+          {currentJobId && (
+            <TouchableOpacity
+              onPress={handleUnlink}
+              hitSlop={10}
+              style={styles.headerUnlinkBtn}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.headerUnlinkText}>Unlink</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={10}
+            style={styles.closeBtn}
+          >
+            <Ionicons name="close" size={18} color={colors.text.secondary} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.searchBar}>
@@ -164,16 +179,7 @@ export default function LinkJobPickerScreen({
           keyboardShouldPersistTaps="handled"
           renderItem={renderRow}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListFooterComponent={
-            currentJobId ? (
-              <TouchableOpacity
-                style={styles.unlinkRow}
-                onPress={handleUnlink}
-              >
-                <Text style={styles.unlinkText}>Unlink current job</Text>
-              </TouchableOpacity>
-            ) : null
-          }
+          // SPT-218 — Unlink moved to the header. Footer dropped.
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         />
@@ -207,6 +213,22 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       backgroundColor: colors.bg.input,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    // SPT-218 — header action row + Unlink pill.
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    headerUnlinkBtn: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: 6,
+      borderRadius: radii.pill,
+      backgroundColor: colors.bg.input,
+    },
+    headerUnlinkText: {
+      ...typography.labelSm,
+      color: colors.status.error,
     },
     searchBar: {
       flexDirection: 'row',
