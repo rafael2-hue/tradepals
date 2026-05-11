@@ -71,16 +71,20 @@ export default function CustomerInvoiceScreen({
       return;
     }
 
-    // Fetch electrician name
+    // Fetch electrician name + branding (SPT-217 — invoice_brand_color
+    // / invoice_brand_icon let the electrician theme their customer-
+    // facing invoices, picked from Settings → Branding).
     const { data: elec } = await supabase
       .from('electricians')
-      .select('business_name')
+      .select('business_name, invoice_brand_color, invoice_brand_icon')
       .eq('id', data.electrician_id)
       .single();
 
     setInvoice({
       ...data,
       electrician_business_name: elec?.business_name || 'Your Electrician',
+      brand_color: (elec as any)?.invoice_brand_color || '#007AFF',
+      brand_icon: (elec as any)?.invoice_brand_icon || 'flash',
     });
     setPaid(data.invoice_status === 'paid');
     setLoading(false);
@@ -204,8 +208,22 @@ export default function CustomerInvoiceScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Invoice Header */}
+        {/* Invoice Header — SPT-217: brand circle (color + icon) above
+            the business name. Falls back to iOS-blue + flash icon if
+            the electrician hasn't set their branding yet. */}
         <View style={styles.invoiceHeader}>
+          <View
+            style={[
+              styles.brandCircle,
+              { backgroundColor: (invoice as any).brand_color || '#007AFF' },
+            ]}
+          >
+            <Ionicons
+              name={(invoice as any).brand_icon || 'flash'}
+              size={26}
+              color="#FFFFFF"
+            />
+          </View>
           <Text style={styles.businessName}>{invoice.electrician_business_name}</Text>
           <Text style={styles.invoiceDate}>
             Issued {formatDate(invoice.invoice_sent_at)}
@@ -325,7 +343,19 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.xl,
   },
-  invoiceHeader: { marginBottom: spacing.xl },
+  invoiceHeader: {
+    marginBottom: spacing.xl,
+    alignItems: 'center',
+  },
+  // SPT-217 — brand circle (colour + icon) above the business name.
+  brandCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
   businessName: {
     ...typography.h2,
     color: colors.text.primary,

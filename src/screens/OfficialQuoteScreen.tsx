@@ -196,66 +196,6 @@ export default function OfficialQuoteScreen({
     signatureDataUrl,
   ]);
 
-  // SPT-175/176 follow-up — debounced server-side persist of the
-  // customer info that the lead detail page reads (name, address,
-  // job summary, lat/lng). Writes to BOTH official_quote and quote
-  // so any read path picks up the change. 1500ms quiet period —
-  // longer than the AsyncStorage debounce so we don't hit the DB
-  // every keystroke.
-  useEffect(() => {
-    if (!job?.id || !draftRestored) return;
-    if (job.invoiceStatus === 'paid') return;
-    const t = setTimeout(async () => {
-      try {
-        // Fetch the current row so we merge into the existing
-        // quote/officialQuote JSONB rather than clobbering line
-        // items / materials / etc that this debounce doesn't track.
-        const { data: existing } = await supabase
-          .from('jobs')
-          .select('quote, official_quote')
-          .eq('id', job.id)
-          .maybeSingle();
-        const baseQuote = (existing?.quote ?? {}) as Record<string, any>;
-        const baseOfficial = (existing?.official_quote ?? null) as Record<string, any> | null;
-        const updates: Record<string, any> = {
-          quote: {
-            ...baseQuote,
-            customer_name: customerName || baseQuote.customer_name || '',
-            customer_address: customerAddress || baseQuote.customer_address || null,
-            job_summary: jobSummary || baseQuote.job_summary || '',
-          },
-          customer_lat: customerLat ?? null,
-          customer_lng: customerLng ?? null,
-          customer_address_verified: customerAddressVerified,
-        };
-        if (baseOfficial) {
-          updates.official_quote = {
-            ...baseOfficial,
-            customer_name: customerName,
-            customer_address: customerAddress || undefined,
-            job_summary: jobSummary,
-            notes,
-          };
-        }
-        await supabase.from('jobs').update(updates).eq('id', job.id);
-      } catch (err) {
-        console.warn('[OfficialQuote] auto-persist customer info failed:', err);
-      }
-    }, 1500);
-    return () => clearTimeout(t);
-  }, [
-    job?.id,
-    job?.invoiceStatus,
-    draftRestored,
-    customerName,
-    customerAddress,
-    customerLat,
-    customerLng,
-    customerAddressVerified,
-    jobSummary,
-    notes,
-  ]);
-
   const handleVoiceProcess = useCallback(async (transcript: string) => {
     const parsed = await parseVoiceToQuote(transcript);
     if (parsed.jobSummary) setJobSummary(parsed.jobSummary);
@@ -287,7 +227,7 @@ export default function OfficialQuoteScreen({
 
   const handlePreview = async () => {
     if (lineItems.length === 0) {
-      Alert.alert('No Line Items', 'Add at least one task to preview the invoice.');
+      Alert.alert('No Line Items', 'Add at least one task to preview.');
       return;
     }
     setPreviewing(true);
@@ -295,6 +235,7 @@ export default function OfficialQuoteScreen({
       electricianName: electrician?.business_name ?? 'Electrician',
       electricianPhone: electrician?.phone ?? undefined,
       electricianEmail: user?.email ?? undefined,
+      companyLogoUrl: electrician?.logo_url ?? undefined,
       customerName: customerName || 'Customer',
       customerAddress: job?.quote?.customer_address ?? undefined,
       jobSummary: jobSummary || 'Electrical work',
@@ -331,6 +272,101 @@ export default function OfficialQuoteScreen({
   );
 
   const grandTotal = total + materialsCostToCustomer;
+
+  // SPT-175/176 follow-up — debounced server-side persist of the
+  // in-flight invoice state so the JobsList and JobDetail screens
+  // can reflect work-in-progress totals before the user taps Send.
+  //
+  // SPT-197 — originally this only saved customer name/address/
+  // summary; line_items, materials and totals were skipped, so a
+  // user typing £210 then back-arrowing would see £0 on the lead
+  // card. Now we also persist line items, materials, and the
+  // grandTotal-derived total_estimate_low/high so the list view
+  // converges to the live invoice total without waiting for Send.
+  //
+  // 1500ms quiet period — longer than the AsyncStorage debounce so
+  // we don't hit the DB every keystroke.
+  useEffect(() => {
+    if (!job?.id || !draftRestored) return;
+    if (job.invoiceStatus === 'paid') return;
+    const t = setTimeout(async () => {
+      try {
+        const { data: existing } = await supabase
+          .from('jobs')
+          .select('quote, official_quote')
+          .eq('id', job.id)
+          .maybeSingle();
+        const baseQuote = (existing?.quote ?? {}) as Record<string, any>;
+        const baseOfficial = (existing?.official_quote ?? null) as Record<string, any> | null;
+
+        const cleanLineItems = lineItems.map(({ id, ...rest }) => rest);
+        const cleanMaterials = materials.map(({ id, ...rest }) => rest);
+
+        // Only overwrite the AI estimate range with grandTotal once
+        // the user has actually entered numbers — guards against a
+        // mount-time write clobbering a useful AI estimate with 0.
+        const hasUserInput =
+          grandTotal > 0 &&
+          (lineItems.some((li) => li.estimated_cost > 0 || li.estimated_hours > 0) ||
+            materials.some((m) => m.estimated_cost > 0));
+
+        const updates: Record<string, any> = {
+          quote: {
+            ...baseQuote,
+            customer_name: customerName || baseQuote.customer_name || '',
+            customer_address: customerAddress || baseQuote.customer_address || null,
+            job_summary: jobSummary || baseQuote.job_summary || '',
+            line_items: cleanLineItems,
+            materials: cleanMaterials,
+            ...(hasUserInput
+              ? {
+                  total_estimate_low: grandTotal,
+                  total_estimate_high: grandTotal,
+                }
+              : {}),
+          },
+          customer_lat: customerLat ?? null,
+          customer_lng: customerLng ?? null,
+          customer_address_verified: customerAddressVerified,
+        };
+        if (baseOfficial) {
+          updates.official_quote = {
+            ...baseOfficial,
+            customer_name: customerName,
+            customer_address: customerAddress || undefined,
+            job_summary: jobSummary,
+            notes,
+            line_items: cleanLineItems,
+            materials: cleanMaterials,
+            ...(hasUserInput
+              ? {
+                  total_estimate_low: grandTotal,
+                  total_estimate_high: grandTotal,
+                }
+              : {}),
+          };
+        }
+        await supabase.from('jobs').update(updates).eq('id', job.id);
+      } catch (err) {
+        console.warn('[OfficialQuote] auto-persist failed:', err);
+      }
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [
+    job?.id,
+    job?.invoiceStatus,
+    draftRestored,
+    customerName,
+    customerAddress,
+    customerLat,
+    customerLng,
+    customerAddressVerified,
+    jobSummary,
+    notes,
+    lineItems,
+    materials,
+    grandTotal,
+  ]);
 
   // Line item CRUD
   const updateLineItem = (id: string, field: keyof LineItem, value: string) => {
@@ -412,7 +448,7 @@ export default function OfficialQuoteScreen({
     if (!electrician?.stripe_charges_enabled || !electrician?.stripe_payouts_enabled) {
       Alert.alert(
         'Finish payment setup',
-        'Add your bank details so customers can pay you through TradePals. This only takes a minute.',
+        'Add your bank details so customers can pay you. Takes a minute.',
         [
           { text: 'Not now', style: 'cancel' },
           { text: 'Set up', onPress: () => (navigation as any).navigate('BankDetails') },
@@ -422,7 +458,7 @@ export default function OfficialQuoteScreen({
     }
 
     if (lineItems.length === 0) {
-      Alert.alert('No Line Items', 'Add at least one task/line item to the invoice.');
+      Alert.alert('No Line Items', 'Add at least one task to the invoice.');
       return false;
     }
 
@@ -465,7 +501,7 @@ export default function OfficialQuoteScreen({
 
     const ok = await saveOfficialQuote(job.id, officialQuote, allocationByName);
     if (!ok) {
-      Alert.alert('Error', 'Failed to save the invoice. Please try again.');
+      Alert.alert('Error', 'Failed to save the invoice. Try again.');
       return false;
     }
 
@@ -480,7 +516,7 @@ export default function OfficialQuoteScreen({
   const handleCollectNow = async () => {
     if (!job || !user?.id) return;
     if (!stripe) {
-      Alert.alert('Apple Pay unavailable', 'Restart the app and try again. If this persists, use Send Payment Link instead.');
+      Alert.alert('Apple Pay unavailable', 'Restart the app, or use Send Payment Link instead.');
       return;
     }
 
@@ -507,7 +543,7 @@ export default function OfficialQuoteScreen({
               });
               if (error || !data?.clientSecret) {
                 console.error('[OfficialQuote] create-payment-intent failed:', error);
-                Alert.alert('Couldn’t start payment', 'Please try again or use Send Payment Link.');
+                Alert.alert('Couldn’t start payment', 'Try again or use Send Payment Link.');
                 setCollecting(false);
                 return;
               }
@@ -556,7 +592,7 @@ export default function OfficialQuoteScreen({
               ]);
             } catch (err: any) {
               console.error('[OfficialQuote] Collect Now failed:', err);
-              Alert.alert('Payment failed', err?.message ?? 'Please try again.');
+              Alert.alert('Payment failed', err?.message ?? 'Try again.');
               setCollecting(false);
             }
           },
@@ -619,6 +655,7 @@ export default function OfficialQuoteScreen({
           electricianName: electrician?.business_name ?? 'Electrician',
           electricianPhone: electrician?.phone ?? undefined,
           electricianEmail: user?.email ?? undefined,
+          companyLogoUrl: electrician?.logo_url ?? undefined,
           customerName,
           customerAddress: job.quote?.customer_address ?? undefined,
           jobSummary,
@@ -663,7 +700,7 @@ export default function OfficialQuoteScreen({
       if (dispatchResult === 'failed') {
         Alert.alert(
           'Couldn’t open your ' + (method === 'email' ? 'mail' : 'messages') + ' app',
-          'The invoice has been saved as a draft. You can resend it from the job detail page when you’re ready.',
+          'Invoice saved as draft. Resend from the job detail page anytime.',
         );
         navigation.goBack();
         return;
@@ -674,7 +711,7 @@ export default function OfficialQuoteScreen({
       // directly rather than silently marking the customer as chased.
       Alert.alert(
         'Did you send the invoice?',
-        `If you tapped Send in ${method === 'email' ? 'Mail' : 'Messages'}, confirm here so we can mark this job as invoiced.`,
+        `If you tapped Send in ${method === 'email' ? 'Mail' : 'Messages'}, confirm to mark this job as invoiced.`,
         [
           {
             text: 'Not yet',
@@ -709,7 +746,7 @@ export default function OfficialQuoteScreen({
         await Clipboard.setStringAsync(result.paymentUrl);
         Alert.alert(
           'Payment link copied',
-          `The payment page is opening now. The link has also been copied to your clipboard — paste it to ${customerName} in a text, WhatsApp, or email so they can pay.`,
+          `Payment page opening now. Link copied — paste it to ${customerName} via text, WhatsApp, or email.`,
           [
             {
               text: 'Open',
@@ -724,7 +761,7 @@ export default function OfficialQuoteScreen({
                 await WebBrowser.openBrowserAsync(result.stripeCheckoutUrl);
                 Alert.alert(
                   'Did you send the invoice?',
-                  `If you shared the payment link with ${customerName}, confirm here so we can mark this job as invoiced.`,
+                  `If you shared the link with ${customerName}, confirm to mark this job as invoiced.`,
                   [
                     {
                       text: 'Not yet',
@@ -756,7 +793,7 @@ export default function OfficialQuoteScreen({
         );
       } catch (err: any) {
         console.error('[InvoiceBuilder] openPaymentPage failed:', err?.message || err);
-        Alert.alert('Couldn\u2019t open payment page', err?.message ?? 'Please try again.');
+        Alert.alert('Couldn\u2019t open payment page', err?.message ?? 'Try again.');
       }
     };
 
@@ -772,7 +809,7 @@ export default function OfficialQuoteScreen({
 
     Alert.alert(
       'Invoice Saved',
-      `${formatGBP(grandTotal)} invoice ready. How would you like to send it to ${customerName}?\n\nPick "Later" to save as a draft and send it from the job detail screen when you're ready.`,
+      `${formatGBP(grandTotal)} invoice ready. How would you like to send it to ${customerName}?\n\nPick "Later" to save as a draft and send from the job detail screen.`,
       buttons,
     );
   };
@@ -797,46 +834,65 @@ export default function OfficialQuoteScreen({
 
   if (!job) {
     return (
-      <ScreenContainer scroll={false} edges={['top']}>
-        <ScreenHeader title="Invoice" onBack={() => navigation.goBack()} />
+      <View style={styles.sheetRoot}>
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle}>Invoice</Text>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={10}
+            style={styles.sheetClose}
+          >
+            <Ionicons name="close" size={18} color={colors.text.secondary} />
+          </TouchableOpacity>
+        </View>
         <View style={styles.centered}>
           <Text style={styles.errorText}>Job not found.</Text>
           <Button title="Go Back" onPress={() => navigation.goBack()} />
         </View>
-      </ScreenContainer>
+      </View>
     );
   }
 
   return (
-    <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      <ScreenHeader
-        title="Invoice"
-        onBack={() => {
-          if (voiceMode) { voice.cancel(); setVoiceMode(false); }
-          else navigation.goBack();
-        }}
-        rightAction={
+    <View style={styles.sheetRoot}>
+      {/* SPT-206 — sheet-style header. Left: title. Right: voice
+          toggle + close X. Mirrors LinkJobPicker / EditCustomer /
+          ReferJob. */}
+      <View style={styles.sheetHeader}>
+        <Text style={styles.sheetTitle}>Invoice</Text>
+        <View style={styles.sheetHeaderRight}>
           <TouchableOpacity
             onPress={() => {
               if (voiceMode) { voice.cancel(); setVoiceMode(false); }
               else setVoiceMode(true);
             }}
-            style={{ padding: spacing.xs }}
+            hitSlop={10}
+            style={styles.sheetClose}
           >
             <Ionicons
               name={voiceMode ? 'create-outline' : 'mic-outline'}
-              size={22}
+              size={18}
               color={voiceMode ? colors.accent : colors.text.secondary}
             />
           </TouchableOpacity>
-        }
-      />
+          <TouchableOpacity
+            onPress={() => {
+              if (voiceMode) { voice.cancel(); setVoiceMode(false); }
+              else navigation.goBack();
+            }}
+            hitSlop={10}
+            style={styles.sheetClose}
+          >
+            <Ionicons name="close" size={18} color={colors.text.secondary} />
+          </TouchableOpacity>
+        </View>
+      </View>
 
       {voiceMode && (
         <VoiceDictationOverlay
           voice={voice}
           topOffset={52}
-          hint={voice.isProcessing ? 'AI is parsing your invoice' : undefined}
+          hint={voice.isProcessing ? 'Parsing your invoice' : undefined}
         />
       )}
 
@@ -1019,7 +1075,7 @@ export default function OfficialQuoteScreen({
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.signatureTitle}>Signature added</Text>
-                  <Text style={styles.signatureSubtitle}>Tap to update or clear</Text>
+                  <Text style={styles.signatureSubtitle}>Tap to update</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
               </View>
@@ -1030,7 +1086,7 @@ export default function OfficialQuoteScreen({
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.signatureTitle}>Sign before sending</Text>
-                  <Text style={styles.signatureSubtitle}>Adds your signature to the invoice PDF</Text>
+                  <Text style={styles.signatureSubtitle}>Adds your signature to the PDF</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
               </View>
@@ -1067,49 +1123,80 @@ export default function OfficialQuoteScreen({
             keyboardUp && { paddingBottom: keyboardHeight + spacing.sm },
           ]}
         >
+        {/* SPT-206 — Pareto buttons. Two outcomes only:
+              • Send Invoice — customer not present (~80% of jobs)
+              • Tap to Pay   — customer present, Apple Pay on iPhone
+            Preview was dead weight (user just built the invoice; they
+            already know what's in it) — moved to the overflow menu
+            on the job-detail page if anyone ever needs it. */}
         <TouchableOpacity
-          style={styles.bottomBtnPreview}
-          onPress={handlePreview}
-          disabled={previewing}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="eye-outline" size={18} color={colors.text.secondary} />
-          <Text style={styles.bottomBtnOutlineText}>{previewing ? 'Loading...' : 'Preview'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.bottomBtnOutline}
+          style={styles.bottomBtnPrimary}
           onPress={handleSave}
           disabled={saving || collecting}
           activeOpacity={0.7}
         >
           {saving ? (
-            <ActivityIndicator size="small" color={colors.text.primary} />
+            <ActivityIndicator size="small" color={colors.white} />
           ) : (
-            <Text style={styles.bottomBtnOutlineText}>Send Link</Text>
+            <>
+              <Ionicons name="paper-plane" size={16} color={colors.white} />
+              <Text style={styles.bottomBtnPrimaryText}>Send Invoice</Text>
+            </>
           )}
         </TouchableOpacity>
         <TouchableOpacity
-          style={styles.bottomBtnPrimary}
+          style={styles.bottomBtnOutline}
           onPress={handleCollectNow}
           disabled={collecting || saving}
           activeOpacity={0.7}
         >
           {collecting ? (
-            <ActivityIndicator size="small" color={colors.white} />
+            <ActivityIndicator size="small" color={colors.text.primary} />
           ) : (
             <>
-              <Ionicons name="logo-apple" size={16} color={colors.white} />
-              <Text style={styles.bottomBtnPrimaryText}>Pay Now</Text>
+              <Ionicons name="logo-apple" size={16} color={colors.text.primary} />
+              <Text style={styles.bottomBtnOutlineText}>Tap to Pay</Text>
             </>
           )}
         </TouchableOpacity>
       </View>
       </View>
-    </ScreenContainer>
+    </View>
   );
 }
 
 const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
+  // SPT-206 — sheet container + header. Mirrors LinkJobPicker /
+  // EditCustomer / ReferJob exactly.
+  sheetRoot: {
+    flex: 1,
+    backgroundColor: colors.bg.card,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  sheetHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  sheetTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+  },
+  sheetClose: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.bg.input,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   scrollContent: {
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.lg,

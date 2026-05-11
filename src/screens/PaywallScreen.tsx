@@ -141,7 +141,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
         const periodLabel = billingPeriod === 'monthly' ? 'monthly' : 'yearly';
         Alert.alert(
           'Development Mode',
-          `In production, this would start an Apple IAP purchase for ${TIER_CONFIG[tier].name} (${billing.priceLabel}, billed ${periodLabel}).`,
+          `Would start Apple IAP for ${TIER_CONFIG[tier].name} (${billing.priceLabel}, billed ${periodLabel}).`,
           [
             { text: 'Cancel', style: 'cancel' },
             {
@@ -159,7 +159,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
           ],
         );
       } else {
-        Alert.alert('Unavailable', 'In-app purchases are not available on this device. Please try again later.');
+        Alert.alert('Unavailable', 'In-app purchases unavailable on this device.');
       }
       return;
     }
@@ -170,7 +170,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
 
       const { results } = await iap.getProductsAsync([productId]);
       if (!results || results.length === 0) {
-        Alert.alert('Error', 'Product not found. Please try again later.');
+        Alert.alert('Error', 'Product not found. Try again later.');
         setPurchasing(null);
         return;
       }
@@ -198,7 +198,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
                 console.error('Receipt validation failed:', detail);
                 // Still finish the transaction to avoid re-delivery
                 await iap.finishTransactionAsync(purchase, false);
-                Alert.alert('Error', 'Purchase verification failed. Please contact support.');
+                Alert.alert('Error', 'Purchase verification failed. Contact support.');
                 setPurchasing(null);
                 return;
               }
@@ -215,7 +215,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
         } else if (responseCode === iap.IAPResponseCode.USER_CANCELED) {
           // User cancelled
         } else {
-          Alert.alert('Error', 'Purchase failed. Please try again.');
+          Alert.alert('Error', 'Purchase failed. Try again.');
         }
         setPurchasing(null);
       });
@@ -236,7 +236,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
       if (__DEV__) {
         Alert.alert(
           'Development Mode',
-          'In production, this would restore previous App Store purchases.',
+          'Would restore previous App Store purchases.',
           [
             { text: 'Cancel', style: 'cancel' },
             {
@@ -246,7 +246,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
                 const ok = await updateSubscriptionTier(user.id, 'starter');
                 setRestoring(false);
                 if (ok) {
-                  Alert.alert('Restored!', 'Your Connect subscription has been restored.');
+                  Alert.alert('Restored!', 'Connect subscription restored.');
                   onUpgraded();
                 }
               },
@@ -254,7 +254,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
           ],
         );
       } else {
-        Alert.alert('Unavailable', 'In-app purchases are not available on this device.');
+        Alert.alert('Unavailable', 'In-app purchases unavailable on this device.');
       }
       return;
     }
@@ -296,11 +296,11 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
               }
               Alert.alert(
                 'Restored!',
-                `Your ${TIER_CONFIG[validation.tier as SubscriptionTier]?.name || validation.tier} subscription has been restored.`,
+                `${TIER_CONFIG[validation.tier as SubscriptionTier]?.name || validation.tier} subscription restored.`,
               );
               onUpgraded();
             } else {
-              Alert.alert('No Subscription Found', 'We could not find an active subscription to restore.');
+              Alert.alert('No Subscription Found', 'No active subscription to restore.');
             }
           } catch (valErr) {
             console.error('Restore validation error:', valErr);
@@ -317,14 +317,14 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
             }
             if (restoredTier !== 'free') {
               await updateSubscriptionTier(user.id, restoredTier);
-              Alert.alert('Restored!', `Your ${TIER_CONFIG[restoredTier].name} subscription has been restored.`);
+              Alert.alert('Restored!', `${TIER_CONFIG[restoredTier].name} subscription restored.`);
               onUpgraded();
             } else {
-              Alert.alert('No Subscription Found', 'We could not find an active subscription to restore.');
+              Alert.alert('No Subscription Found', 'No active subscription to restore.');
             }
           }
         } else {
-          Alert.alert('No Subscription Found', 'We could not find an active subscription to restore.');
+          Alert.alert('No Subscription Found', 'No active subscription to restore.');
         }
         setRestoring(false);
       });
@@ -344,8 +344,8 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
       {/* Subtitle */}
       <View style={styles.header}>
         <Text style={styles.subtitle}>
-          You've used {status.quotesUsed} of {status.quoteLimit === Infinity ? 'unlimited' : status.quoteLimit} quotes
-          this month on the {TIER_CONFIG[status.tier].name} plan.
+          {status.quotesUsed} of {status.quoteLimit === Infinity ? 'unlimited' : status.quoteLimit} quotes used
+          this month on {TIER_CONFIG[status.tier].name}.
         </Text>
       </View>
 

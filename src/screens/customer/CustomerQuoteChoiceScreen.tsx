@@ -30,17 +30,17 @@ const HELP_SLIDES: HelpSlide[] = [
   {
     icon: 'options',
     title: 'Choose an Option',
-    subtitle: 'Speak, type, or show us the work — pick whichever way is easiest to describe what you need done.',
+    subtitle: 'Speak, type, or show us the work — whichever is easiest.',
   },
   {
     icon: 'flash',
     title: 'AI Generates Your Quote',
-    subtitle: 'Our AI analyses your description and creates a detailed quote with pricing in seconds.',
+    subtitle: 'AI generates a detailed quote with pricing in seconds.',
   },
   {
     icon: 'card',
     title: 'Book Your Electrician',
-    subtitle: 'Happy with the quote? Book your electrician and pay when the job is done.',
+    subtitle: 'Book your electrician and pay when the job is done.',
   },
 ];
 
@@ -79,7 +79,7 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
   const requestCameraAndMic = async (): Promise<boolean> => {
     const cam = await Camera.requestCameraPermissionsAsync();
     if (!cam.granted) {
-      Alert.alert('Camera Required', 'We need camera access so the AI can see your electrical work.', [
+      Alert.alert('Camera Required', 'Camera access needed so the AI can see the work.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open Settings', onPress: () => Linking.openSettings() },
       ]);
@@ -87,7 +87,7 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
     }
     const mic = await Audio.requestPermissionsAsync();
     if (!mic.granted) {
-      Alert.alert('Microphone Required', 'We need microphone access so you can speak with the AI.', [
+      Alert.alert('Microphone Required', 'Microphone access needed to speak with the AI.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open Settings', onPress: () => Linking.openSettings() },
       ]);
@@ -99,7 +99,7 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
   const requestMic = async (): Promise<boolean> => {
     const mic = await Audio.requestPermissionsAsync();
     if (!mic.granted) {
-      Alert.alert('Microphone Required', 'We need microphone access so you can describe your situation.', [
+      Alert.alert('Microphone Required', 'Microphone access needed to describe the work.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open Settings', onPress: () => Linking.openSettings() },
       ]);

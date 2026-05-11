@@ -205,11 +205,16 @@ export const colorsDark: typeof colors = {
     success: '#4ADE80',
   },
 
+  // SPT-214 — dark-mode inactive tab icons/labels were #8E8E93 (iOS
+  // standard) but read as washed-out grey on the #2C2C2E pill in
+  // dark mode. Bumped to #AEAEB2 (matches text.secondary) so the
+  // inactive items are clearly visible without competing with the
+  // active blue.
   nav: {
     activeIcon: '#FFFFFF',
     activeLabel: '#FFFFFF',
-    inactiveIcon: '#8E8E93',
-    inactiveLabel: '#8E8E93',
+    inactiveIcon: '#AEAEB2',
+    inactiveLabel: '#AEAEB2',
   },
 
   // Session screens are already always-dark — no change.

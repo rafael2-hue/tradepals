@@ -26,3 +26,4 @@ export { default as EstimateRangeBar } from './EstimateRangeBar';
 export { default as RevealCard } from './RevealCard';
 export { default as AddressAutocomplete } from './AddressAutocomplete';
 export { default as ConnectionLogo } from './ConnectionLogo';
+export { default as GlobalSearchBar } from './GlobalSearchBar';

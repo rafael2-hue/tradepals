@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Animated, TextStyle } from 'react-native';
-import { colors } from '../../constants/colors';
+import { useColors } from '../../hooks/useColors';
 
 interface ShimmerTextProps {
   text: string;
@@ -12,9 +12,11 @@ interface ShimmerTextProps {
 export default function ShimmerText({
   text,
   style,
-  dimColor = colors.session.textSecondary,
+  dimColor,
   brightColor = '#FFFFFF',
 }: ShimmerTextProps) {
+  const colors = useColors();
+  const resolvedDim = dimColor ?? colors.session.textSecondary;
   const chars = text.split('');
   const anims = useRef(chars.map(() => new Animated.Value(0))).current;
 
@@ -56,7 +58,7 @@ export default function ShimmerText({
             {
               color: anims[i].interpolate({
                 inputRange: [0, 1],
-                outputRange: [dimColor, brightColor],
+                outputRange: [resolvedDim, brightColor],
               }),
             },
           ]}

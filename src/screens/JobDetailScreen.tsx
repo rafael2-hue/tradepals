@@ -12,6 +12,7 @@ import {
   Platform,
   Image,
   ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
@@ -21,6 +22,7 @@ import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { ScreenContainer, ScreenHeader, Button, Divider, EstimateRangeBar } from '../components/ui';
+import { tabBarVisibility } from '../lib/tabBarVisibility';
 // PartCard removed — no supplier APIs connected yet
 import { Job, QuoteStage } from '../types/job';
 import { Quote } from '../types/quote';
@@ -309,6 +311,23 @@ export default function JobDetailScreen({
     }, [passedJob?.id, user?.id]),
   );
 
+  // SPT-211 — explicitly hide the floating tab pill while on JobDetail.
+  // hideTabOnSubScreens in App.tsx already does this via the nav state,
+  // but cross-tab navigation (Home → Jobs/JobDetail) sometimes leaves
+  // the pill visible due to a render-order race where the Jobs tab's
+  // nested state hasn't propagated when FloatingTabBar reads it. The
+  // explicit visibility flag is belt-and-braces — it always wins
+  // regardless of nav state timing. Reset on blur so the pill returns
+  // when the user navigates back.
+  useFocusEffect(
+    useCallback(() => {
+      tabBarVisibility.set(true);
+      return () => {
+        tabBarVisibility.set(false);
+      };
+    }, []),
+  );
+
   const [openSection, setOpenSection] = useState<string | null>(null);
   const toggleSection = (key: string) => setOpenSection(openSection === key ? null : key);
   const [menuVisible, setMenuVisible] = useState(false);
@@ -500,7 +519,7 @@ export default function JobDetailScreen({
     if (connectReady) return true;
     Alert.alert(
       'Finish payment setup',
-      'Add your bank details so customers can pay you through TradePals. This only takes a minute.',
+      'Add your bank details so customers can pay you. Takes a minute.',
       [
         { text: 'Not now', style: 'cancel' },
         // SPT-94 — BankDetails lives in SettingsStack, not JobsStack.
@@ -647,6 +666,7 @@ export default function JobDetailScreen({
           electricianName: electrician?.business_name ?? 'Electrician',
           electricianPhone: electrician?.phone ?? undefined,
           electricianEmail: user?.email ?? undefined,
+          companyLogoUrl: electrician?.logo_url ?? undefined,
           customerName: q.customer_name,
           customerAddress: q.customer_address ?? undefined,
           jobSummary: q.job_summary,
@@ -691,7 +711,7 @@ export default function JobDetailScreen({
       if (dispatchResult === 'failed') {
         Alert.alert(
           'Couldn’t open your ' + (method === 'email' ? 'mail' : 'messages') + ' app',
-          'The invoice is saved as a draft. You can resend it from this screen when you’re ready.',
+          'Saved as a draft. Resend it from this screen when you’re ready.',
         );
         return;
       }
@@ -968,7 +988,15 @@ export default function JobDetailScreen({
             {/* SPT-95 — iOS-native UIMenu via @react-native-menu/menu.
                 SPT-41 — "Pass to another electrician" is hidden once the
                 job has been referred or invoice is paid (edge fn is the
-                authoritative guard; this is just the UX hint). */}
+                authoritative guard; this is just the UX hint).
+                SPT-216 — wrapper view dismisses any active keyboard
+                (e.g. Notes input) before the native menu opens. */}
+            <View
+              onStartShouldSetResponder={() => {
+                Keyboard.dismiss();
+                return false;
+              }}
+            >
             <MenuView
               title="Actions"
               onPressAction={({ nativeEvent }) => {
@@ -1013,6 +1041,7 @@ export default function JobDetailScreen({
                       electricianName: electrician?.business_name ?? 'Electrician',
                       electricianPhone: electrician?.phone ?? undefined,
                       electricianEmail: user?.email ?? undefined,
+                      companyLogoUrl: electrician?.logo_url ?? undefined,
                       customerName: q.customer_name,
                       customerAddress: q.customer_address ?? undefined,
                       jobSummary: q.job_summary,
@@ -1081,6 +1110,7 @@ export default function JobDetailScreen({
                 <Ionicons name="ellipsis-horizontal" size={20} color={colors.text.primary} />
               </TouchableOpacity>
             </MenuView>
+            </View>
           </View>
         }
       />
@@ -1391,6 +1421,7 @@ export default function JobDetailScreen({
                         const activeQ = job.officialQuote ?? job.quote;
                         generateInvoicePdf({
                           electricianName: electrician?.business_name ?? 'Electrician',
+                          companyLogoUrl: electrician?.logo_url ?? undefined,
                           customerName: activeQ.customer_name,
                           jobSummary: activeQ.job_summary,
                           lineItems: activeQ.line_items,

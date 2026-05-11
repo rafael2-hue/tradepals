@@ -31,17 +31,17 @@ const FAQ_ITEMS = [
   {
     question: 'How do I share my quote link?',
     answer:
-      "Go to Settings and tap 'Share Your Quote Link'. You'll get a unique URL to share with customers.",
+      "In Settings, tap 'Share Your Quote Link' to get a unique URL for customers.",
   },
   {
     question: 'Can I change my pricing?',
     answer:
-      'Yes! Go to Settings > Train Your AI to update your hourly rate, services, and other pricing.',
+      'Yes — Settings > Train Your AI to update rates, services, and pricing.',
   },
   {
     question: 'How does payment work?',
     answer:
-      'You send an invoice to the customer after the job. They pay through the app using Apple Pay, Google Pay, or card. TradePals takes a small fee from the payment.',
+      'Send an invoice after the job. Customers pay via Apple Pay, Google Pay, or card. TradePals takes a small fee.',
   },
 ];
 
@@ -150,7 +150,7 @@ export default function SupportScreen() {
           )}
         </View>
         <Text style={styles.pageTitle}>Support</Text>
-        <Text style={styles.subtitle}>We're here to help. Reach out anytime.</Text>
+        <Text style={styles.subtitle}>Reach out anytime.</Text>
       </View>
 
       <ScrollView
@@ -208,7 +208,7 @@ export default function SupportScreen() {
           />
         </SettingsGroup>
         <Text style={styles.footnote}>
-          We read every message. You'll usually hear back within 24 hours.
+          We read every message. Replies usually within 24 hours.
         </Text>
 
         {/* About */}

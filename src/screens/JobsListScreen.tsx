@@ -9,12 +9,18 @@ import {
   Alert,
   Linking,
   TextInput,
+  Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { BlurView } from 'expo-blur';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ScreenContainer, EmptyState, ListRow, Badge, ProfileAvatarButton, RevealCard } from '../components/ui';
+import { ScreenContainer, EmptyState, ListRow, Badge, RevealCard, GlobalSearchBar } from '../components/ui';
+import { paymentStatusToAvatarStatus } from '../components/ui/ListRow';
+import { useGlobalSearchSources } from '../hooks/useGlobalSearchSources';
+import { activateSearchResult } from '../lib/global-search-actions';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -25,6 +31,7 @@ import { supabase } from '../lib/supabase';
 import { updateLearningFromJob } from '../lib/learning';
 import { useAuth } from '../contexts/AuthContext';
 import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
+import { tabBarVisibility } from '../lib/tabBarVisibility';
 import { getSubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo } from '../lib/subscription';
 import { formatGBP } from '../lib/utils';
 
@@ -93,9 +100,17 @@ const ACTIVE_STATUSES = ['unpaid', 'held', 'captured', 'requested', 'accepted', 
 const COMPLETED_STATUSES = ['released', 'refunded', 'paid'];
 const PAID_STATUSES = ['paid', 'captured', 'released'];
 
+// SPT-206 v3 — height of the inline header content (avatar + search
+// bar row + small vertical padding). Used to calculate scroll-content
+// paddingTop so the first item isn't hidden behind the floating
+// header. Doesn't include the safe-area top inset, which is added at
+// render time from useSafeAreaInsets().
+const HEADER_HEIGHT = 52;
+
 export default function JobsListScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   // SPT-183 — rebuild the status bar palette whenever the theme flips
   // so paid / unpaid / refunded bars use the dark palette tokens.
   const statusBarColors = useMemo(() => buildStatusBarColors(colors), [colors]);
@@ -105,7 +120,7 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
   const [refreshing, setRefreshing] = useState(false);
   const [sortBy, setSortBy] = useState<SortId>('date-new');
   const [filterBy, setFilterBy] = useState<FilterId>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const searchSources = useGlobalSearchSources();
 
   // Restore sort / filter preferences once on mount.
   useEffect(() => {
@@ -145,6 +160,12 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
   useFocusEffect(
     useCallback(() => {
       fetchJobs();
+      // SPT-212 — when arriving at Jobs (especially via cross-tab nav
+      // like Home "See all"), the pill could remain hidden because the
+      // tabBarVisibility state still carried "hidden=true" from Home's
+      // last scroll position. Force-reset on focus so the pill always
+      // re-appears when the user lands on this tab root.
+      tabBarVisibility.reset();
     }, [fetchJobs]),
   );
 
@@ -274,10 +295,13 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
   };
 
   const filteredJobs = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-
+    // SPT-206 v3 — in-list search-string filter removed. The
+    // GlobalSearchBar at the top now surfaces matching jobs in a
+    // dropdown that navigates straight to JobDetail, so filtering
+    // the list by query would be redundant. The filterBy menu
+    // (Active / Completed / Unpaid / Paid / Referred) is the only
+    // reduction the list applies to itself.
     const filtered = jobs.filter((job) => {
-      // Primary filter (SPT-96 — replaces the old All/Active/Completed tab filter).
       switch (filterBy) {
         case 'active':
           if (!ACTIVE_STATUSES.includes(job.paymentStatus)) return false;
@@ -298,26 +322,6 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
         default:
           break;
       }
-
-      // Search filter — matches across customer name, address, job summary,
-      // phone, email, and status label. Case-insensitive substring match.
-      if (query.length > 0) {
-        const fields = [
-          job.quote.customer_name,
-          job.quote.customer_address,
-          job.quote.job_summary,
-          job.customerPhone,
-          job.customerEmail,
-          statusLabels[job.paymentStatus],
-          job.officialQuote?.job_summary,
-        ];
-        const haystack = fields
-          .filter((f): f is string => typeof f === 'string' && f.length > 0)
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(query)) return false;
-      }
-
       return true;
     });
 
@@ -345,10 +349,9 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
         break;
     }
     return sorted;
-  }, [jobs, filterBy, sortBy, searchQuery]);
+  }, [jobs, filterBy, sortBy]);
 
   const renderJob = ({ item, index }: { item: Job; index: number }) => {
-    const barColor = statusBarColors[item.paymentStatus] || colors.accent;
     const urgencyLabel = (item.quote.urgency ?? 'routine').charAt(0).toUpperCase() + (item.quote.urgency ?? 'routine').slice(1);
     const address = item.quote.customer_address || 'No address provided';
 
@@ -366,30 +369,36 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     // passed this lead — show a small marker alongside the status.
     const isReferred = !!item.referredBy;
 
+    const name = item.quote.customer_name || 'No name';
+    const initials = name
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? '')
+      .join('') || '?';
+
     return (
       <RevealCard index={index}>
         <ListRow
-          title={item.quote.customer_name}
+          title={name}
           subtitle={address.length > 50 ? address.slice(0, 50) + '...' : address}
           rightLabel={formatGBP(displayPrice)}
-        rightSublabel={`${formatDate(item.createdAt)} \u00B7 ${urgencyLabel}`}
-        statusColor={barColor}
-        badge={
-          <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-            {isReferred && (
+          rightSublabel={`${formatDate(item.createdAt)} \u00B7 ${urgencyLabel}`}
+          avatarInitials={initials}
+          avatarStatus={paymentStatusToAvatarStatus(item.paymentStatus)}
+          // SPT-206 v2 \u2014 avatar status shape replaces the old left
+          // colour bar AND the text status badge. Referred is the
+          // only badge that survives \u2014 it isn't reducible to a
+          // payment status so the text marker stays.
+          badge={
+            isReferred ? (
               <View style={[styles.microBadge, { backgroundColor: colors.statusBg.info }]}>
                 <Text style={[styles.microBadgeText, { color: colors.payment }]}>Referred</Text>
               </View>
-            )}
-            <View style={[styles.microBadge, { backgroundColor: barColor + '20' }]}>
-              <Text style={[styles.microBadgeText, { color: barColor }]}>
-                {statusLabels[item.paymentStatus] || 'Unpaid'}
-              </Text>
-            </View>
-          </View>
-        }
-        onPress={() => navigation.navigate('JobDetail', { job: item })}
-      />
+            ) : undefined
+          }
+          onPress={() => navigation.navigate('JobDetail', { job: item })}
+        />
       </RevealCard>
     );
   };
@@ -425,87 +434,31 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
     [sortBy, filterBy],
   );
 
-  // Header lives OUTSIDE the FlatList so the search TextInput never gets
-  // unmounted mid-typing. Previously it was passed via ListHeaderComponent
-  // and re-created on every keystroke, which stole focus from the input.
-  const headerSection = (
-    <View style={styles.headerSection}>
-      <View style={styles.headerTopRow}>
-        <ProfileAvatarButton />
-        {!noJobsAtAll && (
-          <MenuView
-            title="Jobs list"
-            onPressAction={({ nativeEvent }) => {
-              const [kind, id] = nativeEvent.event.split(':');
-              if (kind === 'sort') persistSort(id as SortId);
-              if (kind === 'filter') persistFilter(id as FilterId);
-            }}
-            actions={menuActions}
-            shouldOpenOnLongPress={false}
-          >
-            <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
-              <Ionicons name="ellipsis-horizontal" size={20} color={colors.text.primary} />
-            </TouchableOpacity>
-          </MenuView>
-        )}
-      </View>
-      <Text style={styles.screenTitle}>Jobs</Text>
-      {!noJobsAtAll && (
-        <View style={styles.searchBar}>
-          <Ionicons name="search" size={16} color={colors.text.tertiary} style={styles.searchIcon} />
-          <TextInput
-            style={styles.searchInput}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="Search by name, address, job, status..."
-            placeholderTextColor={colors.text.tertiary}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-            clearButtonMode="never"
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity
-              onPress={() => setSearchQuery('')}
-              hitSlop={8}
-              style={styles.searchClearBtn}
-            >
-              <Ionicons name="close-circle" size={18} color={colors.text.tertiary} />
-            </TouchableOpacity>
-          )}
-        </View>
-      )}
-    </View>
-  );
+  // SPT-206 v3 — header is now a floating BlurView overlay above the
+  // FlatList (iOS nav-bar style) so content scrolls behind it with a
+  // frosted-glass softening. FlatList gets a paddingTop that accounts
+  // for the header height + safe area.
+  // Filter dot — when sort/filter is non-default, a small red badge
+  // sits on the overflow menu to indicate active options.
+  const filterIsActive = sortBy !== 'date-new' || filterBy !== 'all';
 
   return (
-    <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      {headerSection}
+    <ScreenContainer scroll={false} padded={false} edges={[]}>
       {noJobsAtAll ? (
-        <View style={styles.emptyContentWrapper}>
+        <View style={[styles.emptyContentWrapper, { paddingTop: insets.top + HEADER_HEIGHT }]}>
           <EmptyState
             icon="briefcase-outline"
             title="No Jobs Yet"
-            message="Completed sessions and quotes will appear here"
+            message="Completed sessions and quotes appear here"
           />
         </View>
       ) : noMatchingJobs ? (
-        <View style={styles.noResultsWrap}>
+        <View style={[styles.noResultsWrap, { paddingTop: insets.top + HEADER_HEIGHT + spacing.xxxl }]}>
           <Ionicons name="search-outline" size={32} color={colors.text.tertiary} />
           <Text style={styles.noResultsTitle}>No matches</Text>
           <Text style={styles.noResultsMessage}>
-            {searchQuery.trim().length > 0
-              ? `No jobs match "${searchQuery.trim()}".`
-              : `No jobs match the "${FILTER_LABELS[filterBy]}" filter.`}
+            No jobs match the "{FILTER_LABELS[filterBy]}" filter.
           </Text>
-          {searchQuery.trim().length > 0 && (
-            <TouchableOpacity
-              onPress={() => setSearchQuery('')}
-              style={styles.noResultsClear}
-            >
-              <Text style={styles.noResultsClearText}>Clear search</Text>
-            </TouchableOpacity>
-          )}
         </View>
       ) : (
         <FlatList
@@ -514,6 +467,7 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           renderItem={renderJob}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          contentContainerStyle={{ paddingTop: insets.top + HEADER_HEIGHT }}
           {...hideOnScroll}
           refreshControl={
             <RefreshControl
@@ -524,47 +478,113 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           }
         />
       )}
+
+      {/* Floating BlurView header overlay (iOS nav-bar style). */}
+      <View style={[styles.headerOverlay, { paddingTop: insets.top }]}>
+        <BlurView
+          intensity={50}
+          tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
+          style={StyleSheet.absoluteFill}
+        />
+        <GlobalSearchBar
+          sources={searchSources}
+          onActivateResult={(r) =>
+            activateSearchResult(r, { navigation, userId: user?.id })
+          }
+          rightSlot={
+            !noJobsAtAll ? (
+              // SPT-216 — see FloatingTabBar. MenuView opens a native
+              // UIMenu that bypasses RN's responder chain, so the
+              // GlobalSearchBar's keyboard would carry over.
+              <View
+                onStartShouldSetResponder={() => {
+                  Keyboard.dismiss();
+                  return false;
+                }}
+              >
+                <MenuView
+                  title="Jobs list"
+                  onPressAction={({ nativeEvent }) => {
+                    const [kind, id] = nativeEvent.event.split(':');
+                    if (kind === 'sort') persistSort(id as SortId);
+                    if (kind === 'filter') persistFilter(id as FilterId);
+                  }}
+                  actions={menuActions}
+                  shouldOpenOnLongPress={false}
+                >
+                  <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
+                    <Ionicons name="ellipsis-horizontal" size={18} color={colors.text.primary} />
+                    {filterIsActive && <View style={styles.menuBtnBadge} />}
+                  </TouchableOpacity>
+                </MenuView>
+              </View>
+            ) : undefined
+          }
+        />
+      </View>
     </ScreenContainer>
   );
 }
 
 const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
-  headerTopRow: {
+  // SPT-206 v3 — floating BlurView overlay sitting above the scroll
+  // content. Position absolute so content scrolls behind it. The
+  // BlurView fills the entire overlay (StyleSheet.absoluteFill).
+  headerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: spacing.sm,
+    zIndex: 10,
+  },
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.lg,
+    gap: spacing.md,
   },
   headerMenuBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: colors.bg.card,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border.light,
   },
-  screenTitle: {
-    ...typography.h1,
-    color: colors.text.primary,
-    marginBottom: spacing.lg,
+  // SPT-206 v2 — small red dot at the top-right of the menu button
+  // when sort/filter is non-default. Indicates active options without
+  // taking up another row of header space.
+  menuBtnBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    backgroundColor: colors.status.error,
+    borderWidth: 1.5,
+    borderColor: colors.bg.screen,
   },
-  headerSection: {
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.lg,
+  screenTitle: {
+    ...typography.h2,
+    color: colors.text.primary,
+    flex: 1,
   },
 
-  // Search bar — full-width pill above the tab filter
+  // SPT-206 v2 — search bar is now inline with the avatar and overflow
+  // menu (was a second row below the title). Pill-shaped to match the
+  // reference, takes flex:1 of the remaining row width.
   searchBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
+    borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
-    height: 40,
-    marginBottom: spacing.md,
+    height: 36,
   },
   searchIcon: {
     marginRight: spacing.sm,

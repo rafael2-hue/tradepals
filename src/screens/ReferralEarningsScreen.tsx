@@ -10,13 +10,17 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { ScreenContainer, EmptyState, ProfileAvatarButton, RevealCard } from '../components/ui';
+import { ScreenContainer, EmptyState, RevealCard, GlobalSearchBar } from '../components/ui';
+import { useGlobalSearchSources } from '../hooks/useGlobalSearchSources';
+import { activateSearchResult } from '../lib/global-search-actions';
 import { useAuth } from '../contexts/AuthContext';
 import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
 import { supabase } from '../lib/supabase';
@@ -41,10 +45,19 @@ type Row =
   | { kind: 'referral'; referral: Referral; refereeName: string; customerName: string }
   | { kind: 'invite'; invite: PendingInvite; customerName: string };
 
+// SPT-206 v3 — height of the inline header content (avatar + title
+// row + small vertical padding). Used to calculate scroll-content
+// paddingTop so the first item isn't hidden behind the floating
+// header. Doesn't include the safe-area top inset, which is added at
+// render time from useSafeAreaInsets().
+const HEADER_HEIGHT = 52;
+
 export default function ReferralEarningsScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const searchSources = useGlobalSearchSources();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
@@ -174,19 +187,9 @@ export default function ReferralEarningsScreen({ navigation }: { navigation: any
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      {/* SPT-70 — Referrals is now a primary tab. Tab-root header style:
-          ProfileAvatarButton top-left + page title, matching JobsList /
-          NewQuote / EICRList. */}
-      <View style={styles.fixedHeader}>
-        <View style={styles.headerTopRow}>
-          <ProfileAvatarButton />
-        </View>
-        <Text style={styles.screenTitle}>Referrals</Text>
-      </View>
-
+    <ScreenContainer scroll={false} padded={false} edges={[]}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + HEADER_HEIGHT + spacing.md }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
         {...useScrollToHideTabBar()}
@@ -208,15 +211,15 @@ export default function ReferralEarningsScreen({ navigation }: { navigation: any
           </View>
         </View>
 
-        <Text style={styles.sectionLabel}>Your referrals</Text>
+        <Text style={styles.sectionLabel}>Leads you've shared</Text>
 
         {loading ? (
           <ActivityIndicator style={{ marginTop: spacing.xxxl }} color={colors.payment} />
         ) : rows.length === 0 ? (
           <EmptyState
-            icon="people-outline"
-            title="No referrals yet"
-            subtitle="Pass a lead to another electrician from any job page — they take the job, you earn 10% when the customer pays."
+            icon="share-social-outline"
+            title="Pass your first lead"
+            subtitle="Hand off a job from any job page — earn 10% when the customer pays."
           />
         ) : (
           rows.map((row, index) => (
@@ -226,6 +229,26 @@ export default function ReferralEarningsScreen({ navigation }: { navigation: any
           ))
         )}
       </ScrollView>
+
+      {/* SPT-70 — Referrals is now a primary tab. Tab-root header style:
+          ProfileAvatarButton top-left + page title.
+          SPT-202 — rebranded to "Network".
+          SPT-206 v3 — floating BlurView overlay above the scroll
+          content (iOS nav-bar style) so the earnings card scrolls
+          behind it with a frosted-glass softening. */}
+      <View style={[styles.headerOverlay, { paddingTop: insets.top }]}>
+        <BlurView
+          intensity={50}
+          tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
+          style={StyleSheet.absoluteFill}
+        />
+        <GlobalSearchBar
+          sources={searchSources}
+          onActivateResult={(r) =>
+            activateSearchResult(r, { navigation, userId: user?.id })
+          }
+        />
+      </View>
     </ScreenContainer>
   );
 }
@@ -282,21 +305,27 @@ function RowCard({ row, onPress }: { row: Row; onPress: () => void }) {
 }
 
 const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
-  // SPT-70 — tab-root header (matches JobsListScreen / EICRListScreen).
-  fixedHeader: {
+  // SPT-206 v3 — floating BlurView overlay sitting above the scroll
+  // content. Position absolute so content scrolls behind it. The
+  // BlurView fills the entire overlay (StyleSheet.absoluteFill).
+  headerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+    zIndex: 10,
   },
-  headerTopRow: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.lg,
+    gap: spacing.md,
   },
   screenTitle: {
-    ...typography.h1,
+    ...typography.h2,
     color: colors.text.primary,
-    marginBottom: spacing.lg,
+    flex: 1,
   },
   content: {
     paddingHorizontal: layout.screenPadding,

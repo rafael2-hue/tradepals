@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated, Alert, LayoutChangeEvent } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Animated, Alert, LayoutChangeEvent, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
@@ -14,6 +14,7 @@ import { generateUUID } from '../lib/utils';
 import { saveJob } from '../lib/storage';
 import type { Job } from '../types/job';
 import type { Quote } from '../types/quote';
+import { LinearGradient } from 'expo-linear-gradient';
 
 // SPT-90 — iOS-style pill: white outer capsule, light-grey inner capsule
 // for the active tab, blue icon + label on active, black on inactive,
@@ -26,11 +27,15 @@ const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
   Certs: 'document-text',
   Jobs: 'briefcase',
   // SPT-70 — Referrals replaces Support in the primary nav.
-  Referrals: 'paper-plane',
+  // SPT-202 — surfaced as "Network" with a share/hand-off icon so
+  // the tab reads as "pass leads to other traders" not "claim your
+  // affiliate cut".
+  Network: 'share-social',
 };
 
 export default function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const colors = useColors();
+  const isDark = colors.bg.screen === '#1C1C1E';
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const slideX = useRef(new Animated.Value(0)).current;
@@ -154,7 +159,20 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
     }
   };
 
+  // SPT-216 — MenuView opens a native iOS UIMenu, which doesn't go
+  // through React Native's responder chain. If the GlobalSearchBar
+  // up top has the TextInput focused, tapping "+" used to open the
+  // menu while the keyboard stayed up underneath. We hook the touch
+  // *before* MenuView's native gesture recogniser via
+  // onStartShouldSetResponder (returns false so the gesture
+  // continues into MenuView) and dismiss the keyboard there.
+  const dismissKeyboardOnTouch = () => {
+    Keyboard.dismiss();
+    return false;
+  };
+
   const plusButton = (
+    <View onStartShouldSetResponder={dismissKeyboardOnTouch}>
     <MenuView
       key="__plus"
       title="Create"
@@ -173,22 +191,24 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
         },
       ]}
     >
-      <View style={styles.plusSlot}>
-        <TouchableOpacity
-          style={styles.plusBtn}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Create"
-        >
-          {/* SPT-183 follow-up — colors.white was hardcoded, so in
-              dark mode the white-on-white FAB rendered the "+" invisible.
-              text.inverse flips automatically: white "+" on dark FAB in
-              light mode, dark "+" on light FAB in dark mode. */}
-          <Ionicons name="add" size={28} color={colors.text.inverse} />
-        </TouchableOpacity>
-        <Text style={styles.plusLabel}>Create</Text>
-      </View>
+      {/* SPT-208 — "+" used to protrude above the pill (FAB-style).
+          Now an inline tab item the same height as the others — same
+          paddingVertical, same icon size, same label baseline — so
+          the pill reads as a uniform pill row instead of having a
+          circle stick out the top. The action is unchanged: tap
+          opens the "Create" menu (New Invoice / New Certificate). */}
+      <TouchableOpacity
+        key="__plus"
+        style={styles.tab}
+        activeOpacity={0.6}
+        accessibilityRole="button"
+        accessibilityLabel="Create"
+      >
+        <Ionicons name="add" size={30} color={colors.nav.inactiveIcon} />
+        <Text style={[styles.label, { color: colors.nav.inactiveLabel }]}>Create</Text>
+      </TouchableOpacity>
     </MenuView>
+    </View>
   );
 
   return (
@@ -203,7 +223,36 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
         { transform: [{ translateY }], opacity },
       ]}
     >
-      <View style={styles.pill}>
+      <View style={styles.pillWrapper}>
+        {/* SPT-207 — soft halo behind the pill so busy content (camera
+            feed, full-bleed photos, maps) softens out *around* the pill
+            without altering the pill's own opacity. v2: dialled way
+            back from the original (intensity 40, systemMaterial tint,
+            16px outset) — that read as a visible grey ring on light
+            content. Now: very low intensity, plain `light` tint, and
+            a tight 6px outset so the halo barely registers — only
+            does work when there's busy content directly behind. iOS
+            only — Android's fallback is a flat tint that wouldn't
+            read as a halo. */}
+        {/* SPT-207 v7 — soft grey halo with a vertical gradient:
+            transparent at the top (so it dissolves into the page
+            behind the pill) and a soft grey at the bottom (so it
+            reads as a subtle backplate covering the home-indicator
+            gap). NAB-style rounded rectangle, ~28px corner radius. */}
+        {/* SPT-214 — halo is grey-on-light only. In dark mode the soft
+            grey gradient reads as a visible light blob against the
+            dark screen and looks heavy / out of place, so we drop it
+            entirely and rely on the pill's own bg.card vs bg.screen
+            contrast for separation. */}
+        {!isDark && (
+          <LinearGradient
+            colors={['rgba(180,180,190,0)', 'rgba(180,180,190,0.4)']}
+            style={styles.haloBlur}
+            pointerEvents="none"
+          />
+        )}
+
+        <View style={styles.pill}>
         {ready && (
           <Animated.View
             style={[
@@ -222,6 +271,10 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
           const label = route.name;
 
           const onPress = () => {
+            // SPT-216 — dismiss any active keyboard before changing
+            // tabs so the keyboard doesn't carry over to the
+            // destination screen.
+            Keyboard.dismiss();
             const event = navigation.emit({
               type: 'tabPress',
               target: route.key,
@@ -251,12 +304,12 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
               <Ionicons
                 name={iconName}
                 size={26}
-                color={focused ? colors.payment : colors.text.primary}
+                color={focused ? colors.payment : colors.nav.inactiveIcon}
               />
               <Text
                 style={[
                   styles.label,
-                  { color: focused ? colors.payment : colors.text.primary },
+                  { color: focused ? colors.payment : colors.nav.inactiveLabel },
                 ]}
               >
                 {label}
@@ -275,6 +328,7 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
           }
           return tabEl;
         })}
+        </View>
       </View>
     </Animated.View>
   );
@@ -303,7 +357,42 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     gap: 3,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border.light,
-    ...shadows.button,
+    // SPT-214 — shadow dropped to zero in dark mode. A black shadow
+    // at 0.08 against the dark screen bg is invisible AND tints the
+    // pill edges grey when partially rendered. In dark mode the
+    // bg.card / bg.screen contrast + hairline border provide the
+    // separation. Light mode keeps the soft 0.08 lift from SPT-207.
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: colors.bg.screen === '#1C1C1E' ? 0 : 0.08,
+    shadowRadius: 14,
+    elevation: colors.bg.screen === '#1C1C1E' ? 0 : 4,
+  },
+  // SPT-207 — wraps the pill so the halo can size itself off the
+  // pill's intrinsic dimensions instead of a hardcoded width.
+  pillWrapper: {
+    position: 'relative',
+  },
+  // SPT-207 v3 — halo offset DOWN so its top edge sits roughly at
+  // the pill's vertical midpoint. The upper half is hidden behind
+  // the (opaque) pill — what the user actually sees is a soft blur
+  // extending below the pill, covering the gap between the pill
+  // and the home indicator. No visible halo edge above the pill so
+  // the top reads cleanly. Bottom extension is generous (-32) so
+  // the blur fades into the home-indicator area smoothly.
+  // SPT-207 v6 — soft grey rounded-rectangle halo (NAB style). Same
+  // colour as bg.screen so it disappears against the page on light
+  // surfaces and reads as a subtle grey frame against busy content
+  // (photos, camera feed). 0.85 opacity, 28px corner radius for the
+  // squarer NAB look. Extends 16px outside the pill on the top + sides
+  // and 36px below to cover the home-indicator gap.
+  haloBlur: {
+    position: 'absolute',
+    top: 0,
+    left: -16,
+    right: -16,
+    bottom: -36,
+    borderRadius: 28,
   },
   indicator: {
     position: 'absolute',
@@ -325,35 +414,5 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     ...typography.tiny,
     fontWeight: '600',
     fontSize: 12,
-  },
-  // SPT-162 — Shell-app style: the "+" protrudes above the pill in its
-  // own slot, with a "Create" label sitting on the same baseline as the
-  // adjacent tab labels.
-  plusSlot: {
-    paddingVertical: 8,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    overflow: 'visible',
-  },
-  plusBtn: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.text.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: -28,
-    ...shadows.button,
-  },
-  plusLabel: {
-    ...typography.tiny,
-    fontWeight: '600',
-    fontSize: 12,
-    marginTop: 6,
-    // SPT-183 follow-up — without an explicit colour the 'Create'
-    // label rendered as the default RN black even in dark mode
-    // (typography.tiny doesn't set one). Track the active palette so
-    // it sits next to the other tab labels with the same contrast.
-    color: colors.nav.activeLabel,
   },
 });

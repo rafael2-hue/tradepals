@@ -341,36 +341,48 @@ export async function sendJobInvoice(
   // (timeline writes are service-role-only by design); the RPC is a
   // SECURITY DEFINER bridge that verifies the caller owns the job
   // before writing.
-  try {
-    const { error: eventError } = await supabase.rpc('append_job_event', {
-      p_job_id: jobId,
-      p_type: 'invoice_sent',
-      p_title: 'Invoice sent',
-      p_body: `£${amount.toLocaleString()} invoice dispatched`,
-      p_metadata: { amount_pence: Math.round(amount * 100) },
-      p_occurred_at: sentAt,
-    });
-    if (eventError) {
-      console.warn('[job_events] invoice_sent rpc failed:', eventError.message);
+  //
+  // SPT-203 — when the customer paid BEFORE the electrician tapped
+  // "Yes, sent" (the SPT-201 race), we used to still emit an
+  // `invoice_sent` event timestamped *after* `payment_succeeded`,
+  // which made the activity feed read out of order ("invoice sent…
+  // but already paid?"). Skip the event + push when alreadyPaid;
+  // payment_succeeded already tells the user everything they need.
+  if (!alreadyPaid) {
+    try {
+      const { error: eventError } = await supabase.rpc('append_job_event', {
+        p_job_id: jobId,
+        p_type: 'invoice_sent',
+        p_title: 'Invoice sent',
+        p_body: `£${amount.toLocaleString()} invoice dispatched`,
+        p_metadata: { amount_pence: Math.round(amount * 100) },
+        p_occurred_at: sentAt,
+      });
+      if (eventError) {
+        console.warn('[job_events] invoice_sent rpc failed:', eventError.message);
+      }
+    } catch (e) {
+      console.warn('[job_events] invoice_sent rpc threw:', (e as Error).message);
     }
-  } catch (e) {
-    console.warn('[job_events] invoice_sent rpc threw:', (e as Error).message);
   }
 
   // SPT-76 — "Invoice Sent" pushes were moved out of the send-invoice
   // edge fn because they used to fire on session creation (before the
   // user actually sent anything). Fire them here instead.
+  // SPT-203 — same-reason skip when already paid (no point pushing
+  // "Invoice Sent" after the customer has already paid).
+  let electricianIdForFanOut: string | null = null;
   try {
     const { data: jobRow } = await supabase
       .from('jobs')
       .select('electrician_id')
       .eq('id', jobId)
       .maybeSingle();
-    const electricianId = jobRow?.electrician_id;
-    if (electricianId) {
+    electricianIdForFanOut = jobRow?.electrician_id ?? null;
+    if (electricianIdForFanOut && !alreadyPaid) {
       const { sendPushNotification } = await import('./notifications');
       await sendPushNotification(
-        electricianId,
+        electricianIdForFanOut,
         'Invoice Sent',
         `Invoice for £${amount.toLocaleString()} marked as sent.`,
         { jobId, type: 'invoice_sent' },
@@ -378,6 +390,60 @@ export async function sendJobInvoice(
     }
   } catch (e) {
     console.warn('[notifications] invoice_sent push failed:', (e as Error).message);
+  }
+
+  // SPT-178 — fan out to connected accounting providers so the invoice
+  // lands in FreeAgent / Xero / QuickBooks the moment the electrician
+  // confirms "Yes, sent", not only when payment lands. The pipeline is
+  // fully idempotent on the provider's invoice_id, so when the eventual
+  // Stripe webhook fires its own kind='paid' fan-out, it picks up the
+  // same invoice ID and only adds the payment record + fee bills.
+  //
+  // Fire-and-forget: don't block the user's "Yes, sent" UX. If the
+  // push fails the invoice is still marked sent locally; ops can
+  // replay via push-to-{provider} mode='list_unpushed'. If payment_status
+  // is already 'paid' (rare race — payment landed before the user
+  // tapped Send), skip: the webhook's paid-fan-out is about to do the
+  // same work.
+  if (!alreadyPaid && electricianIdForFanOut) {
+    const electricianId = electricianIdForFanOut;
+    void (async () => {
+      try {
+        const { data: connected } = await supabase
+          .from('integrations')
+          .select('provider')
+          .eq('electrician_id', electricianId)
+          .eq('status', 'connected');
+        const providers = (connected ?? [])
+          .map((r) => r.provider as string)
+          .filter((p): p is 'freeagent' | 'xero' | 'quickbooks' =>
+            ['freeagent', 'xero', 'quickbooks'].includes(p),
+          );
+        await Promise.all(
+          providers.map(async (provider) => {
+            try {
+              const { error: invokeError } = await supabase.functions.invoke(
+                `push-to-${provider}`,
+                { body: { job_id: jobId, kind: 'sent' } },
+              );
+              if (invokeError) {
+                console.warn(
+                  `[sendJobInvoice] push-to-${provider} (kind=sent) failed:`,
+                  invokeError.message,
+                );
+              }
+            } catch (e) {
+              console.warn(
+                `[sendJobInvoice] push-to-${provider} (kind=sent) threw:`,
+                (e as Error).message,
+              );
+            }
+          }),
+        );
+      } catch (e) {
+        console.warn('[sendJobInvoice] kind=sent fan-out threw:', (e as Error).message);
+      }
+    })();
   }
 
   return true;

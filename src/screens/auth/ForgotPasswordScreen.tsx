@@ -35,7 +35,7 @@ export default function ForgotPasswordScreen({ navigation }: { navigation: any }
   const handleSubmit = async () => {
     const trimmed = email.trim().toLowerCase();
     if (!trimmed) {
-      Alert.alert('Missing email', 'Please enter the email address for your account.');
+      Alert.alert('Missing email', 'Enter the email for your account.');
       return;
     }
     setLoading(true);

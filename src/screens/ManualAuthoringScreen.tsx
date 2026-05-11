@@ -198,14 +198,14 @@ export default function ManualAuthoringScreen({
     if (usable.length === 0) {
       Alert.alert(
         'Add at least one line',
-        'Add a description and a price to at least one line before saving the quote.',
+        'Each line needs a description and a price.',
       );
       return;
     }
     if (!customerName.trim()) {
       Alert.alert(
         'Customer name needed',
-        'Add the customer name so the quote can be sent.',
+        'Add a name so the quote can be sent.',
       );
       return;
     }
@@ -291,7 +291,7 @@ export default function ManualAuthoringScreen({
           topOffset={52}
           hint={
             voice.isProcessing
-              ? 'Structuring your dictation into line items'
+              ? 'Structuring dictation into line items'
               : undefined
           }
         />
@@ -366,7 +366,7 @@ export default function ManualAuthoringScreen({
         <View style={styles.card}>
           <TextInput
             style={[styles.input, styles.multiline]}
-            placeholder="One-line description of the work"
+            placeholder="One-line job description"
             placeholderTextColor={colors.text.tertiary}
             value={jobSummary}
             onChangeText={setJobSummary}
@@ -400,7 +400,7 @@ export default function ManualAuthoringScreen({
             </View>
             <TextInput
               style={styles.lineDescription}
-              placeholder="What you're doing (e.g. Replace consumer unit)"
+              placeholder="e.g. Replace consumer unit"
               placeholderTextColor={colors.text.tertiary}
               value={li.description}
               onChangeText={(t) => updateLineItem(li.id, { description: t })}
@@ -440,7 +440,7 @@ export default function ManualAuthoringScreen({
         <View style={styles.card}>
           <TextInput
             style={[styles.input, styles.multilineLarge]}
-            placeholder="Anything the customer should know"
+            placeholder="Anything for the customer"
             placeholderTextColor={colors.text.tertiary}
             value={notes}
             onChangeText={setNotes}
@@ -468,7 +468,7 @@ export default function ManualAuthoringScreen({
         </View>
 
         <Text style={styles.footnote}>
-          Every figure on this quote is yours, no AI pricing was applied.
+          Every figure is yours — no AI pricing applied.
         </Text>
       </ScrollView>
 

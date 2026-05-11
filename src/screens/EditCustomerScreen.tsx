@@ -16,16 +16,18 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
+  TouchableOpacity,
   Animated,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
+import { Button } from '../components/ui';
 import { supabase } from '../lib/supabase';
 import { emailValidationError, phoneValidationError } from '../lib/validators';
 import { useKeyboard } from '../hooks/useKeyboardVisible';
@@ -103,11 +105,20 @@ export default function EditCustomerScreen({
   }, [canSave, job, name, email, phone, onSaved, navigation]);
 
   return (
-    <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      <ScreenHeader
-        title="Edit customer"
-        onBack={() => navigation.goBack()}
-      />
+    <View style={styles.root}>
+      {/* SPT-206 — sheet-style header (matches LinkJobPicker): small
+          title on the left, round X close on the right. No back-arrow
+          since this is presented as a pageSheet. */}
+      <View style={styles.sheetHeader}>
+        <Text style={styles.sheetTitle}>Edit customer</Text>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          hitSlop={10}
+          style={styles.closeBtn}
+        >
+          <Ionicons name="close" size={18} color={colors.text.secondary} />
+        </TouchableOpacity>
+      </View>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.flex}
@@ -169,16 +180,41 @@ export default function EditCustomerScreen({
           </Button>
         </Animated.View>
       </KeyboardAvoidingView>
-    </ScreenContainer>
+    </View>
   );
 }
 
 const makeStyles = (colors: any) =>
   StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.bg.card,
+    },
     flex: { flex: 1 },
-    scrollContent: {
+    // SPT-206 — sheet-style header. Mirrors LinkJobPickerScreen.
+    sheetHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
       paddingHorizontal: layout.screenPadding,
       paddingTop: spacing.lg,
+      paddingBottom: spacing.md,
+    },
+    sheetTitle: {
+      ...typography.h3,
+      color: colors.text.primary,
+    },
+    closeBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: colors.bg.input,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    scrollContent: {
+      paddingHorizontal: layout.screenPadding,
+      paddingTop: spacing.sm,
       paddingBottom: spacing.xxl,
     },
     label: {

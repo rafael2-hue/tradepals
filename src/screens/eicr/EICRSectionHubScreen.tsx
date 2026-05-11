@@ -157,9 +157,9 @@ function ProgressRing({ completed, total }: { completed: number; total: number }
   );
 }
 
-// SPT-183 sweep — was a module-level StyleSheet.create using static
-// `import { colors }`. Frozen to LIGHT regardless of theme. Factory
-// pattern lets ProgressRing pull the live palette via useColors().
+// SPT-183 sweep — was a module-level StyleSheet.create using the static
+// colors import. Frozen to LIGHT regardless of theme. Factory pattern
+// lets ProgressRing pull the live palette via useColors().
 const makeProgressStyles = (
   colors: ReturnType<typeof useColors>,
 ) => StyleSheet.create({
@@ -199,17 +199,17 @@ const EICR_HELP_SLIDES: HelpSlide[] = [
   {
     icon: 'mic',
     title: 'Voice Fill',
-    subtitle: 'Hold to talk and describe the installation naturally. The AI fills the right fields automatically — speak about any section in any order.',
+    subtitle: 'Hold to talk and describe the installation. AI fills the fields — any section, any order.',
   },
   {
     icon: 'camera',
     title: 'Camera Scan',
-    subtitle: 'Take a photo of existing paperwork or labels. The AI extracts field values and populates the form for you to review.',
+    subtitle: 'Photograph paperwork or labels. AI extracts the values for you to review.',
   },
   {
     icon: 'list',
     title: 'Section Checklist',
-    subtitle: 'Tap any section to view or edit its fields. Completed sections show a green tick. Use the camera icon on eligible rows for quick scans.',
+    subtitle: 'Tap a section to edit. Green ticks mark completed. Camera icons offer quick scans.',
   },
 ];
 
@@ -327,7 +327,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Camera Required', 'Camera permission is needed to scan certificate sections.');
+        Alert.alert('Camera Required', 'Camera permission needed to scan sections.');
         return;
       }
 
@@ -344,7 +344,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
       setAnalyzing(false);
 
       if (Object.keys(extracted).length === 0) {
-        Alert.alert('No Fields Found', 'Could not extract any values from the photo. Try again with a clearer photo.');
+        Alert.alert('No Fields Found', 'Couldn’t extract values. Try a clearer photo.');
         return;
       }
 
@@ -371,12 +371,11 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   const completedCount = filteredSections.filter((s) => s.hasData(cert)).length;
   const totalSections = filteredSections.length;
 
-  // Link to Job — lets the electrician associate this cert with a customer job
+  // Link to Job — lets the electrician associate this cert with a customer job.
+  // SPT-206 — picker is now a real iOS sheet (UISheetPresentationController)
+  // presented via the LinkJobPicker stack screen. Local state shrinks to
+  // just the linked-job display name.
   const [linkedJobName, setLinkedJobName] = useState<string | null>(null);
-  const [jobPickerVisible, setJobPickerVisible] = useState(false);
-  const [jobPickerList, setJobPickerList] = useState<Job[]>([]);
-  const [jobPickerSearch, setJobPickerSearch] = useState('');
-  const [jobPickerLoading, setJobPickerLoading] = useState(false);
 
   useEffect(() => {
     if (!cert.jobId || !user?.id) return;
@@ -397,39 +396,23 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
     };
   }, []);
 
-  const handleLinkToJob = async () => {
-    if (!user?.id) return;
-    setJobPickerLoading(true);
-    setJobPickerVisible(true);
-    const jobs = await loadJobs(user.id);
-    setJobPickerList(jobs);
-    setJobPickerLoading(false);
-  };
-
   const handleSelectJob = (job: Job) => {
     setCert((prev) => ({ ...prev, jobId: job.id }));
     setLinkedJobName(job.quote.customer_name);
-    setJobPickerVisible(false);
-    setJobPickerSearch('');
   };
 
   const handleUnlinkJob = () => {
     setCert((prev) => ({ ...prev, jobId: undefined }));
     setLinkedJobName(null);
-    setJobPickerVisible(false);
-    setJobPickerSearch('');
   };
 
-  const filteredPickerJobs = jobPickerSearch.trim().length > 0
-    ? jobPickerList.filter((j) => {
-        const q = jobPickerSearch.trim().toLowerCase();
-        return (
-          j.quote.customer_name?.toLowerCase().includes(q) ||
-          j.quote.customer_address?.toLowerCase().includes(q) ||
-          j.quote.job_summary?.toLowerCase().includes(q)
-        );
-      })
-    : jobPickerList;
+  const handleLinkToJob = () => {
+    navigation.navigate('LinkJobPicker', {
+      currentJobId: cert.jobId,
+      onSelect: handleSelectJob,
+      onUnlink: handleUnlinkJob,
+    });
+  };
 
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
@@ -471,7 +454,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
               {linkedJobName ? `Linked to ${linkedJobName}` : 'Link to Job'}
             </Text>
             {!linkedJobName && (
-              <Text style={styles.linkJobHint}>Associate this certificate with a customer</Text>
+              <Text style={styles.linkJobHint}>Link this cert to a customer</Text>
             )}
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
@@ -580,7 +563,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
             <Ionicons name="camera" size={40} color={colors.accent} />
             <Text style={styles.modalTitle}>Take a Photo</Text>
             <Text style={styles.modalBody}>
-              {CAMERA_INSTRUCTIONS[instructionModal.sectionKey] || 'Take a clear photo of the relevant section.'}
+              {CAMERA_INSTRUCTIONS[instructionModal.sectionKey] || 'Take a clear photo of the section.'}
             </Text>
             <View style={styles.modalButtons}>
               <TouchableOpacity
@@ -607,79 +590,6 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
           </View>
         </View>
       )}
-
-      {/* Job picker modal — SPT-55: the sheet needs to lift above the keyboard
-          when the search input is focused so the results stay visible. */}
-      <Modal visible={jobPickerVisible} transparent animationType="slide">
-        <KeyboardAvoidingView
-          style={styles.pickerOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View style={styles.pickerSheet}>
-            <View style={styles.pickerHeader}>
-              <Text style={styles.pickerTitle}>Link to Job</Text>
-              <TouchableOpacity onPress={() => { setJobPickerVisible(false); setJobPickerSearch(''); }}>
-                <Text style={styles.pickerCancel}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.pickerSearchBar}>
-              <Ionicons name="search" size={16} color={colors.text.tertiary} />
-              <TextInput
-                style={styles.pickerSearchInput}
-                value={jobPickerSearch}
-                onChangeText={setJobPickerSearch}
-                placeholder="Search jobs..."
-                placeholderTextColor={colors.text.tertiary}
-                autoCorrect={false}
-                autoCapitalize="none"
-              />
-            </View>
-
-            {cert.jobId && (
-              <TouchableOpacity style={styles.pickerUnlinkRow} onPress={handleUnlinkJob}>
-                <Text style={styles.pickerUnlinkText}>Unlink Current Job</Text>
-              </TouchableOpacity>
-            )}
-
-            {jobPickerLoading ? (
-              <ActivityIndicator size="large" color={colors.payment} style={{ marginTop: spacing.xxl }} />
-            ) : filteredPickerJobs.length === 0 ? (
-              <Text style={styles.pickerEmpty}>
-                {jobPickerSearch.trim().length > 0 ? 'No matching jobs' : 'No jobs yet'}
-              </Text>
-            ) : (
-              <FlatList
-                data={filteredPickerJobs}
-                keyExtractor={(item) => item.id}
-                keyboardShouldPersistTaps="handled"
-                renderItem={({ item }) => (
-                  <TouchableOpacity
-                    style={[
-                      styles.pickerJobRow,
-                      item.id === cert.jobId && styles.pickerJobRowActive,
-                    ]}
-                    onPress={() => handleSelectJob(item)}
-                    activeOpacity={0.6}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.pickerJobName}>{item.quote.customer_name}</Text>
-                      {item.quote.customer_address ? (
-                        <Text style={styles.pickerJobAddress} numberOfLines={1}>
-                          {item.quote.customer_address}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {item.id === cert.jobId && (
-                      <Ionicons name="checkmark" size={18} color={colors.payment} />
-                    )}
-                  </TouchableOpacity>
-                )}
-              />
-            )}
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
 
       <HelpWalkthrough
         visible={showHelp}

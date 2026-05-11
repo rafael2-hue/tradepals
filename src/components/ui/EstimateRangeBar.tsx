@@ -9,6 +9,10 @@ import { formatGBP } from '../../lib/utils';
 // and "MAX") linked by a neutral double-headed arrow, with a caption below
 // making it explicit that the final price lands somewhere within the range.
 // No gradient, no good/bad framing.
+//
+// SPT-197 — when the user has dialled in a definitive price (low === high),
+// the MIN/MAX dual-column reads as misleading filler. Collapse to a single
+// "Total" amount and drop the "lands somewhere between" caption.
 export type EstimateRangeBarProps = {
   low: number;
   high: number;
@@ -18,6 +22,18 @@ export type EstimateRangeBarProps = {
 export default function EstimateRangeBar({ low, high, style }: EstimateRangeBarProps) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  const isSinglePrice = low === high;
+
+  if (isSinglePrice) {
+    return (
+      <View style={[styles.wrap, style]}>
+        <Text style={styles.overline}>Total</Text>
+        <Text style={styles.amount}>{formatGBP(high)}</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.wrap, style]}>
       <View style={styles.row}>

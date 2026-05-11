@@ -8,6 +8,8 @@ import {
   Linking,
   TouchableOpacity,
   ScrollView,
+  ActionSheetIOS,
+  Platform,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
@@ -37,6 +39,34 @@ import {
   getIntegration,
   IntegrationRow,
 } from '../lib/integrations';
+
+// SPT-206 — disconnect prompts now use Apple's native action sheet
+// (UIAlertController in actionSheet style) on iOS instead of the
+// centred Alert dialog. ActionSheetIOS slides up from the bottom
+// with a destructive button, which is the iOS-native pattern for
+// "confirm a destructive action". Falls back to Alert.alert on
+// Android since ActionSheetIOS is iOS-only.
+function confirmDisconnect(providerName: string, body: string, onConfirm: () => void) {
+  if (Platform.OS === 'ios') {
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: `Disconnect ${providerName}?`,
+        message: body,
+        options: ['Cancel', `Disconnect ${providerName}`],
+        cancelButtonIndex: 0,
+        destructiveButtonIndex: 1,
+      },
+      (buttonIndex) => {
+        if (buttonIndex === 1) onConfirm();
+      },
+    );
+    return;
+  }
+  Alert.alert(`Disconnect ${providerName}?`, body, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Disconnect', style: 'destructive', onPress: onConfirm },
+  ]);
+}
 
 export default function SettingsScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
@@ -85,7 +115,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
     if (freeagentBusy) {
       Alert.alert(
         'Connecting in progress',
-        'A FreeAgent connection attempt is already running. Cancel it and try again?',
+        'A FreeAgent connection is in progress. Cancel it?',
         [
           { text: 'Keep waiting', style: 'cancel' },
           {
@@ -110,25 +140,18 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
     const isConnected = !!freeagent && freeagent.status === 'connected';
 
     if (isConnected) {
-      Alert.alert(
-        'Disconnect FreeAgent?',
-        'TradePals will stop pushing your paid invoices and platform fees to FreeAgent.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Disconnect',
-            style: 'destructive',
-            onPress: async () => {
-              setFreeagentBusy(true);
-              try {
-                await disconnectFreeAgent(user.id);
-                await refreshFreeagent();
-              } finally {
-                setFreeagentBusy(false);
-              }
-            },
-          },
-        ],
+      confirmDisconnect(
+        'FreeAgent',
+        'Stops pushing paid invoices and fees to FreeAgent.',
+        async () => {
+          setFreeagentBusy(true);
+          try {
+            await disconnectFreeAgent(user.id);
+            await refreshFreeagent();
+          } finally {
+            setFreeagentBusy(false);
+          }
+        },
       );
       return;
     }
@@ -148,7 +171,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
     if (!ok) {
       Alert.alert(
         'Could not connect FreeAgent',
-        'Please try again. If the issue persists, contact support.',
+        'Please try again, or contact support if it persists.',
       );
     }
   }, [user?.id, freeagent, freeagentBusy, refreshFreeagent]);
@@ -160,7 +183,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
     if (xeroBusy) {
       Alert.alert(
         'Connecting in progress',
-        'A Xero connection attempt is already running. Cancel it and try again?',
+        'A Xero connection is in progress. Cancel it?',
         [
           { text: 'Keep waiting', style: 'cancel' },
           {
@@ -177,25 +200,18 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
     }
     const isConnected = !!xero && xero.status === 'connected';
     if (isConnected) {
-      Alert.alert(
-        'Disconnect Xero?',
-        'TradePals will stop pushing your paid invoices and platform fees to Xero.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Disconnect',
-            style: 'destructive',
-            onPress: async () => {
-              setXeroBusy(true);
-              try {
-                await disconnectXero(user.id);
-                await refreshXero();
-              } finally {
-                setXeroBusy(false);
-              }
-            },
-          },
-        ],
+      confirmDisconnect(
+        'Xero',
+        'Stops pushing paid invoices and fees to Xero.',
+        async () => {
+          setXeroBusy(true);
+          try {
+            await disconnectXero(user.id);
+            await refreshXero();
+          } finally {
+            setXeroBusy(false);
+          }
+        },
       );
       return;
     }
@@ -223,7 +239,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         },
         invalid_session: {
           title: 'Sign-in expired',
-          body: 'Sign out and back in, then try connecting Xero again.',
+          body: 'Sign out, sign back in, then reconnect Xero.',
         },
         network: {
           title: 'Couldn’t reach Xero',
@@ -231,11 +247,11 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         },
         cancelled: {
           title: 'Connection cancelled',
-          body: 'You closed the Xero login before approving access. Tap the row again to retry.',
+          body: 'Login closed before approval. Tap to retry.',
         },
         unknown: {
           title: 'Could not connect Xero',
-          body: result.detail || 'Please try again. If the issue persists, contact support.',
+          body: result.detail || 'Please try again, or contact support if it persists.',
         },
       };
       const m = messages[result.reason] ?? messages.unknown;
@@ -249,7 +265,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
     if (qboBusy) {
       Alert.alert(
         'Connecting in progress',
-        'A QuickBooks connection attempt is already running. Cancel it and try again?',
+        'A QuickBooks connection is in progress. Cancel it?',
         [
           { text: 'Keep waiting', style: 'cancel' },
           {
@@ -266,25 +282,18 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
     }
     const isConnected = !!qbo && qbo.status === 'connected';
     if (isConnected) {
-      Alert.alert(
-        'Disconnect QuickBooks?',
-        'TradePals will stop pushing your paid invoices and platform fees to QuickBooks.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Disconnect',
-            style: 'destructive',
-            onPress: async () => {
-              setQboBusy(true);
-              try {
-                await disconnectQuickBooks(user.id);
-                await refreshQbo();
-              } finally {
-                setQboBusy(false);
-              }
-            },
-          },
-        ],
+      confirmDisconnect(
+        'QuickBooks',
+        'Stops pushing paid invoices and fees to QuickBooks.',
+        async () => {
+          setQboBusy(true);
+          try {
+            await disconnectQuickBooks(user.id);
+            await refreshQbo();
+          } finally {
+            setQboBusy(false);
+          }
+        },
       );
       return;
     }
@@ -308,7 +317,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         },
         invalid_session: {
           title: 'Sign-in expired',
-          body: 'Sign out and back in, then try connecting QuickBooks again.',
+          body: 'Sign out, sign back in, then reconnect QuickBooks.',
         },
         network: {
           title: 'Couldn’t reach QuickBooks',
@@ -316,11 +325,11 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         },
         cancelled: {
           title: 'Connection cancelled',
-          body: 'You closed the QuickBooks login before approving access. Tap the row again to retry.',
+          body: 'Login closed before approval. Tap to retry.',
         },
         unknown: {
           title: 'Could not connect QuickBooks',
-          body: result.detail || 'Please try again. If the issue persists, contact support.',
+          body: result.detail || 'Please try again, or contact support if it persists.',
         },
       };
       const m = messages[result.reason] ?? messages.unknown;
@@ -530,7 +539,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         />
       </SettingsGroup>
       <Text style={styles.footnote}>
-        Share this link with customers so they can get an instant AI quote.
+        Customers tap this link for an instant AI quote.
       </Text>
 
       {/* Subscription Section — SPT-134: demoted from a hero card to a single
@@ -572,7 +581,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         />
       </SettingsGroup>
       <Text style={styles.footnote}>
-        Set pricing, services, and custom instructions for your AI.
+        Pricing, services, and custom AI instructions.
       </Text>
 
       {/* Notifications Section */}
@@ -623,7 +632,24 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         })}
       </SettingsGroup>
       <Text style={styles.footnote}>
-        Choose how the app looks. System follows your iPhone's Display setting.
+        System follows your iPhone’s Display setting.
+      </Text>
+
+      {/* SPT-217 — Invoice branding (colour + icon picker). */}
+      <SectionHeader
+        title="BRANDING"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        <SettingsRow
+          label="Invoice branding"
+          icon={<Ionicons name="color-palette" size={18} color={colors.text.secondary} />}
+          separator={false}
+          onPress={() => navigation.navigate('InvoiceBranding')}
+        />
+      </SettingsGroup>
+      <Text style={styles.footnote}>
+        Brand colour + icon shown on customer-facing invoices.
       </Text>
 
       {/* About Section */}
@@ -647,7 +673,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           onPress={() => {
             Alert.alert(
               'Delete Account?',
-              'This will permanently delete your account, all your jobs, quotes, AI training data, certificates, and cannot be undone.',
+              'Permanently deletes your account, jobs, quotes, AI data, and certificates. Cannot be undone.',
               [
                 { text: 'Cancel', style: 'cancel' },
                 {

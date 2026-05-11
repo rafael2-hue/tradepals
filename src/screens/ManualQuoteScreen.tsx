@@ -89,7 +89,7 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
 
   const handleSubmit = async () => {
     if (!description.trim()) {
-      Alert.alert('Description Required', 'Please describe the electrical work you need.');
+      Alert.alert('Description Required', 'Describe the work you need.');
       return;
     }
 
@@ -142,13 +142,13 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
       if (isQuota) {
         Alert.alert(
           'AI quota reached',
-          'The AI has hit its usage limit for the day. Please contact support if this keeps happening.',
+          'Daily limit hit. Contact support if this persists.',
           [{ text: 'OK' }],
         );
       } else if (isTransient) {
         Alert.alert(
           'AI is busy',
-          "The AI didn't respond in time. Your details are saved — tap Try Again in a moment.",
+          "Didn't respond in time. Details are saved — tap Try Again.",
           [
             { text: 'Cancel', style: 'cancel' },
             { text: 'Try Again', onPress: () => handleSubmit() },
@@ -157,7 +157,7 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
       } else {
         Alert.alert(
           "Couldn't generate quote",
-          msg || 'Something went wrong. Your details are saved — try again, or adjust the description and retry.',
+          msg || 'Something went wrong. Details are saved — try again or tweak the description.',
           [
             { text: 'Cancel', style: 'cancel' },
             { text: 'Try Again', onPress: () => handleSubmit() },
@@ -212,8 +212,8 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
           topOffset={52}
           hint={
             voice.isProcessing
-              ? 'Pulling out the customer name and job summary'
-              : 'Describe the job — customer name, address, and what needs doing'
+              ? 'Pulling out customer name and job summary'
+              : 'Describe the job — customer, address, what needs doing'
           }
         />
       )}
@@ -308,8 +308,8 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
             style={styles.descriptionInput}
             placeholder={
               isGuestMode
-                ? "E.g. I need 3 new sockets installed in my kitchen, the wiring looks old and I'm not sure if the consumer unit needs replacing..."
-                : "E.g. Customer wants 3 new sockets installed in their kitchen, wiring looks old, may need a new consumer unit..."
+                ? "E.g. 3 new kitchen sockets, wiring looks old, maybe a new consumer unit..."
+                : "E.g. Customer wants 3 new kitchen sockets, old wiring, possible new consumer unit..."
             }
             placeholderTextColor={colors.text.tertiary}
             value={description}

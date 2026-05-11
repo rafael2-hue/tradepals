@@ -69,7 +69,7 @@ export default function EICRCameraScanScreen({
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Camera Required', 'Camera permission is needed to scan certificate sections.');
+        Alert.alert('Camera Required', 'Camera permission needed to scan sections.');
         if (targetSection) navigation.goBack();
         return;
       }
@@ -93,7 +93,7 @@ export default function EICRCameraScanScreen({
       if (Object.keys(extracted).length === 0) {
         Alert.alert(
           'No Fields Found',
-          'Could not extract any values from the photo. Try again with a clearer photo.',
+          'Couldn’t extract values. Try a clearer photo.',
         );
         return;
       }
@@ -118,7 +118,7 @@ export default function EICRCameraScanScreen({
           <ActivityIndicator size="large" color={colors.accent} />
           <Text style={styles.extractingText}>Extracting details...</Text>
           <Text style={styles.extractingSubtext}>
-            Analysing photo for field values
+            Reading field values
           </Text>
         </View>
       </ScreenContainer>
@@ -133,7 +133,7 @@ export default function EICRCameraScanScreen({
       <View style={styles.content}>
         <Text style={styles.heading}>What are you photographing?</Text>
         <Text style={styles.subheading}>
-          Take a photo of the label plate or panel and we'll extract the details automatically.
+          Photograph the label plate or panel — we’ll extract the details.
         </Text>
 
         <View style={styles.cards}>

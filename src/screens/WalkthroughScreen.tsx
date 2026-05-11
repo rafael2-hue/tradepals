@@ -25,25 +25,25 @@ const SLIDES = [
     icon: 'flash' as const,
     headline: 'Meet your AI quoting assistant',
     description:
-      'Your customers get instant, accurate quotes powered by your pricing rules.',
+      'Customers get instant, accurate quotes from your pricing rules.',
   },
   {
     icon: 'camera' as const,
     headline: 'Camera + voice = instant quotes',
     description:
-      'Customers point their camera at the job, talk to the AI, and get a detailed quote.',
+      'Point the camera, talk to the AI, get a detailed quote.',
   },
   {
     icon: 'mic' as const,
     headline: 'EICR reports, voice-filled',
     description:
-      'Speak your observations as you inspect. The AI fills the form.',
+      'Speak as you inspect. AI fills the form.',
   },
   {
     icon: 'link' as const,
     headline: 'Share your link, get customers quoting',
     description:
-      'Send your unique link to leads. They quote, you get paid.',
+      'Share your link. They quote, you get paid.',
   },
 ];
 

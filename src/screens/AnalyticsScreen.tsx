@@ -264,7 +264,7 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
           <EmptyState
             icon="bar-chart-outline"
             title="No data yet"
-            message="Once you start quoting and getting paid, your weekly + monthly numbers will appear here."
+            message="Your weekly and monthly numbers appear here once you start getting paid."
           />
         ) : (
           <>
@@ -300,9 +300,9 @@ export default function AnalyticsScreen({ navigation }: { navigation: any }) {
                 : period === 'month' ? 'THIS MONTH'
                 : 'THIS YEAR';
               const heroSub =
-                period === 'week' ? 'Net of TradePals fees, last 7 days'
-                : period === 'month' ? 'Net of TradePals fees, this calendar month'
-                : 'Net of TradePals fees, this calendar year';
+                period === 'week' ? 'Net of fees, last 7 days'
+                : period === 'month' ? 'Net of fees, this month'
+                : 'Net of fees, this year';
               const heroCompare =
                 period === 'week' ? 'vs last week'
                 : period === 'month' ? 'vs last month'

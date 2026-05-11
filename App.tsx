@@ -77,6 +77,7 @@ import JobDetailScreen from './src/screens/JobDetailScreen';
 import ReferJobScreen from './src/screens/ReferJobScreen';
 import TrainAIScreen from './src/screens/TrainAIScreen';
 import EditDetailsScreen from './src/screens/EditDetailsScreen';
+import InvoiceBrandingScreen from './src/screens/InvoiceBrandingScreen';
 import BankDetailsScreen from './src/screens/BankDetailsScreen';
 import EarningsScreen from './src/screens/EarningsScreen';
 import PayoutsScreen from './src/screens/PayoutsScreen';
@@ -88,6 +89,7 @@ import OnboardingScreen from './src/screens/auth/OnboardingScreen';
 import WalkthroughScreen from './src/screens/WalkthroughScreen';
 import EICRListScreen from './src/screens/eicr/EICRListScreen';
 import EICRSectionHubScreen from './src/screens/eicr/EICRSectionHubScreen';
+import LinkJobPickerScreen from './src/screens/eicr/LinkJobPickerScreen';
 import EICRSessionScreen from './src/screens/eicr/EICRSessionScreen';
 import EICRReviewScreen from './src/screens/eicr/EICRReviewScreen';
 import EICRCameraScanScreen from './src/screens/eicr/EICRCameraScanScreen';
@@ -102,7 +104,6 @@ import SubscriptionScreen from './src/screens/SubscriptionScreen';
 import { colors } from './src/constants/colors';
 import { extractSlugFromUrl, extractInviteTokenFromUrl } from './src/lib/deep-link';
 import ErrorBoundary from './src/components/ErrorBoundary';
-import EnvBanner from './src/components/EnvBanner';
 import FloatingTabBar from './src/components/FloatingTabBar';
 
 import { PostHogProvider as PHProvider, usePostHog } from 'posthog-react-native';
@@ -185,9 +186,42 @@ function JobsStackNavigator() {
     <JobsStack.Navigator screenOptions={{ headerShown: false }}>
       <JobsStack.Screen name="JobsList" component={JobsListScreen} />
       <JobsStack.Screen name="JobDetail" component={JobDetailScreen} />
-      <JobsStack.Screen name="OfficialQuote" component={OfficialQuoteScreen} />
-      <JobsStack.Screen name="ReferJob" component={ReferJobScreen} />
-      <JobsStack.Screen name="EditCustomer" component={EditCustomerScreen} />
+      <JobsStack.Screen
+        name="OfficialQuote"
+        component={OfficialQuoteScreen}
+        options={{
+          // SPT-206 — invoice builder / Edit Invoice now opens as a
+          // pageSheet (slides up, drag-to-dismiss). Same recipe as
+          // EditCustomer / ReferJob / LinkJobPicker.
+          presentation: 'pageSheet',
+          gestureEnabled: true,
+          sheetExpandsWhenScrolledToEdge: false,
+          sheetCornerRadius: 24,
+        }}
+      />
+      <JobsStack.Screen
+        name="ReferJob"
+        component={ReferJobScreen}
+        options={{
+          // SPT-206 — pageSheet. Same recipe as EditCustomer / LinkJobPicker.
+          presentation: 'pageSheet',
+          gestureEnabled: true,
+          sheetExpandsWhenScrolledToEdge: false,
+          sheetCornerRadius: 24,
+        }}
+      />
+      <JobsStack.Screen
+        name="EditCustomer"
+        component={EditCustomerScreen}
+        options={{
+          // SPT-206 — present as a real iOS pageSheet (edge-to-edge,
+          // drag-to-dismiss). Matches LinkJobPicker.
+          presentation: 'pageSheet',
+          gestureEnabled: true,
+          sheetExpandsWhenScrolledToEdge: false,
+          sheetCornerRadius: 24,
+        }}
+      />
       {/* SPT-117 — pre-send signature pad */}
       <JobsStack.Screen name="SignatureCapture" component={SignatureCaptureScreen} />
     </JobsStack.Navigator>
@@ -199,6 +233,23 @@ function EICRStackNavigator() {
     <EICRStack.Navigator screenOptions={{ headerShown: false }}>
       <EICRStack.Screen name="EICRList" component={EICRListScreen} />
       <EICRStack.Screen name="EICRSectionHub" component={EICRSectionHubScreen} />
+      {/* SPT-206 — Link-to-Job picker presented as a real iOS sheet
+          (UISheetPresentationController under the hood). */}
+      <EICRStack.Screen
+        name="LinkJobPicker"
+        component={LinkJobPickerScreen}
+        options={{
+          // SPT-206 — `pageSheet` is the only presentation that's
+          // edge-to-edge on iPhone iOS 18. `formSheet` on iOS 18
+          // forces card margins regardless of detents, which is the
+          // "sides showing" the user kept seeing. pageSheet height
+          // is system-controlled (~90%); accept that as the trade.
+          presentation: 'pageSheet',
+          gestureEnabled: true,
+          sheetExpandsWhenScrolledToEdge: false,
+          sheetCornerRadius: 24,
+        }}
+      />
       <EICRStack.Screen
         name="EICRSession"
         component={EICRSessionScreen}
@@ -249,6 +300,16 @@ function SettingsStackNavigator() {
       <SettingsStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
       <SettingsStack.Screen name="Subscription" component={SubscriptionScreen} />
       <SettingsStack.Screen name="EditDetails" component={EditDetailsScreen} />
+      <SettingsStack.Screen
+        name="InvoiceBranding"
+        component={InvoiceBrandingScreen}
+        options={{
+          presentation: 'pageSheet',
+          gestureEnabled: true,
+          sheetExpandsWhenScrolledToEdge: false,
+          sheetCornerRadius: 24,
+        }}
+      />
       <SettingsStack.Screen name="BankDetails" component={BankDetailsScreen} />
       <SettingsStack.Screen name="Payouts" component={PayoutsScreen} />
       <SettingsStack.Screen name="Earnings" component={EarningsScreen} />
@@ -301,8 +362,12 @@ function ElectricianTabs() {
       <Tab.Screen name="Certs" component={EICRStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
       <Tab.Screen name="Jobs" component={JobsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
       {/* SPT-70 — Referrals replaces Support in the primary nav.
-          Support now lives in Settings. */}
-      <Tab.Screen name="Referrals" component={ReferralsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
+          Support now lives in Settings.
+          SPT-202 — surfaced as "Network" so the label encourages
+          electricians to pass leads to other traders, not just to
+          read about commissions. The route name stays a private
+          implementation detail; only the visible label changed. */}
+      <Tab.Screen name="Network" component={ReferralsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
     </Tab.Navigator>
   );
 }
@@ -632,14 +697,12 @@ function App() {
               <ThemedStatusBar />
               <PostHogScreenTracker navigationRef={navigationRef} />
               <AppContent navigationRef={navigationRef} />
-              <EnvBanner />
             </NavigationContainer>
           </PHProvider>
         ) : (
           <NavigationContainer ref={navigationRef}>
             <ThemedStatusBar />
             <AppContent navigationRef={navigationRef} />
-            <EnvBanner />
           </NavigationContainer>
         )}
       </GuestProvider>

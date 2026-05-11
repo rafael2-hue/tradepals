@@ -168,8 +168,8 @@ export default function CustomerInboxScreen({ navigation }: { navigation: any })
           <Text style={styles.emptyTitle}>No quotes yet</Text>
           <Text style={styles.emptyMessage}>
             {!pushToken
-              ? 'Enable notifications so we can link your quotes to this device.'
-              : 'When you request a quote from an electrician, it will appear here.'}
+              ? 'Enable notifications to link quotes to this device.'
+              : 'Your quote requests will appear here.'}
           </Text>
         </View>
       ) : (

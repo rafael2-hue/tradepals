@@ -25,17 +25,17 @@ const HELP_SLIDES: HelpSlide[] = [
   {
     icon: 'options',
     title: 'Choose an Option',
-    subtitle: 'Send a rough Estimate, write up each line yourself, or run a live camera session — pick whichever is fastest for the job at hand.',
+    subtitle: 'Send an Estimate, write each line yourself, or run a live camera session — pick whichever is fastest.',
   },
   {
     icon: 'flash',
     title: 'AI Generates the Quote',
-    subtitle: 'Your AI analyses the description using your trained pricing rules and generates a detailed quote with line items in seconds.',
+    subtitle: 'AI uses your pricing rules to generate a detailed quote in seconds.',
   },
   {
     icon: 'send',
     title: 'Send to Your Customer',
-    subtitle: 'Review the quote, tweak anything if needed, and share it with your customer to collect payment.',
+    subtitle: 'Review, tweak if needed, then share to collect payment.',
   },
 ];
 
@@ -54,7 +54,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
   const requestCameraAndMic = async (): Promise<boolean> => {
     const cam = await Camera.requestCameraPermissionsAsync();
     if (!cam.granted) {
-      Alert.alert('Camera Required', 'TradePals needs camera access so the AI can see the electrical work.', [
+      Alert.alert('Camera Required', 'Camera access lets the AI see the work.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open Settings', onPress: () => Linking.openSettings() },
       ]);
@@ -62,7 +62,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
     }
     const mic = await Audio.requestPermissionsAsync();
     if (!mic.granted) {
-      Alert.alert('Microphone Required', 'TradePals needs microphone access so you can speak with the AI.', [
+      Alert.alert('Microphone Required', 'Mic access lets you speak with the AI.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open Settings', onPress: () => Linking.openSettings() },
       ]);
@@ -89,7 +89,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
         </View>
         <Text style={styles.pageTitle}>New Quote</Text>
         <Text style={styles.pageSubtitle}>
-          Choose how you'd like to describe the work and get an instant quote
+          Pick how to describe the work for an instant quote
         </Text>
       </View>
 
@@ -109,7 +109,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           <Ionicons name="cash-outline" size={22} color={colors.text.primary} style={styles.cardIcon} />
           <Text style={styles.cardLightTitle}>Estimate</Text>
           <Text style={styles.cardLightDesc}>
-            Send a rough price range — low end if it's straightforward, higher if surprises come up
+            Rough price range — low if simple, higher for surprises
           </Text>
         </TouchableOpacity>
 

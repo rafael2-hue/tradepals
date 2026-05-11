@@ -36,8 +36,8 @@ import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
 import { useAuth } from '../../contexts/AuthContext';
 import { useKeyboardVisible } from '../../hooks/useKeyboardVisible';
 
-// SPT-183 sweep \u2014 was a module-level static record using static
-// `import { colors }`. Frozen to LIGHT regardless of theme.
+// SPT-183 sweep \u2014 was a module-level static record using the static
+// colors import. Frozen to LIGHT regardless of theme.
 const buildCodeColors = (
   colors: ReturnType<typeof useColors>,
 ): Record<EICRObservationCode, { bg: string; text: string }> => ({
@@ -68,17 +68,17 @@ const REVIEW_HELP_SLIDES: HelpSlide[] = [
   {
     icon: 'create',
     title: 'Edit Any Field',
-    subtitle: 'Tap any section to expand it, then edit fields directly. Changes are kept in memory until you save.',
+    subtitle: 'Tap a section to expand and edit. Changes stay in memory until saved.',
   },
   {
     icon: 'save',
     title: 'Save Draft',
-    subtitle: 'Tap the save icon on the right to save your progress. You can come back and continue editing later.',
+    subtitle: 'Tap the save icon to keep your progress. Come back anytime.',
   },
   {
     icon: 'checkmark-circle',
     title: 'Complete & Export',
-    subtitle: 'When all sections are filled, tap the tick icon to mark as complete. Use the share icon to export as a PDF.',
+    subtitle: 'Tap the tick to complete. Share icon exports as PDF.',
   },
 ];
 
@@ -500,6 +500,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const fieldStyles = useMemo(() => makeFieldStyles(colors), [colors]);
+  const codeColors = useMemo(() => buildCodeColors(colors), [colors]);
   const { user } = useAuth();
   const initialCert = route.params?.certificate as EICRCertificate;
   const scrollToSection = route.params?.scrollToSection as string | undefined;
@@ -626,7 +627,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         electricianId: user.id,
       };
       await saveEICRCertificate(toSave, user.id);
-      Alert.alert('Saved', `${certLabel} draft saved successfully.`);
+      Alert.alert('Saved', `${certLabel} draft saved.`);
       // Pass the updated cert back to SectionHub so it picks up
       // the new field values (e.g. address) without re-fetching.
       navigation.dispatch(
@@ -641,7 +642,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
   const handleComplete = async () => {
     if (!user?.id) return;
     if (!cert.installationAddress) {
-      Alert.alert('Missing Data', 'Please enter the installation address.');
+      Alert.alert('Missing Data', 'Enter the installation address.');
       return;
     }
     setSaving(true);
@@ -659,7 +660,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
         await shareCertificatePdf(toSave);
       } catch (pdfErr) {
         console.error('[EICR] PDF export error:', pdfErr);
-        Alert.alert('Saved', `${certLabel} completed and saved. PDF export may have failed.`);
+        Alert.alert('Saved', `${certLabel} completed. PDF export may have failed.`);
       }
       setExporting(false);
 

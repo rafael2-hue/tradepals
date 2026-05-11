@@ -8,16 +8,22 @@ import {
   RefreshControl,
   Alert,
   TextInput,
+  Keyboard,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
-import { ScreenContainer, ScreenHeader, EmptyState, TabFilter, ListRow, ProfileAvatarButton, RevealCard } from '../../components/ui';
+import { ScreenContainer, ScreenHeader, EmptyState, ListRow, RevealCard, GlobalSearchBar } from '../../components/ui';
+import { MenuView } from '@react-native-menu/menu';
+import { useGlobalSearchSources } from '../../hooks/useGlobalSearchSources';
+import { activateSearchResult } from '../../lib/global-search-actions';
 import { EICRCertificate } from '../../types/eicr';
 import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
 import { loadEICRCertificates, deleteEICRCertificate } from '../../lib/eicr-storage';
@@ -47,15 +53,23 @@ const TAB_EIC = 'EIC';
 const TAB_MEIWC = 'MEIWC';
 const TABS = [TAB_ALL, TAB_EICR, TAB_EIC, TAB_MEIWC];
 
+// SPT-206 v3 — single-row header height (avatar + search + overflow
+// menu). Filter selection moved into the overflow menu, so the
+// dedicated TabFilter row is gone — height matches the other tab
+// roots (52). Empty-state collapses to just the avatar+title row.
+const HEADER_HEIGHT = 52;
+const HEADER_HEIGHT_EMPTY = 52;
+
 export default function EICRListScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const hideOnScroll = useScrollToHideTabBar();
   const [certificates, setCertificates] = useState<EICRCertificate[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState(TAB_ALL);
-  const [searchQuery, setSearchQuery] = useState('');
+  const searchSources = useGlobalSearchSources();
 
   // Persist deleted IDs for the session — prevents reappearance on tab switch
   const deletedIdsRef = useRef<Set<string>>(new Set());
@@ -133,35 +147,16 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
   };
 
   const filteredCertificates = useMemo(() => {
+    // SPT-206 v3 — in-list search-string filter removed. The
+    // GlobalSearchBar at the top now navigates straight to the
+    // matching cert. Only the type-tab (All/EICR/EIC/MEIWC) reduces
+    // the list itself.
     let result = certificates;
-
-    // Tab filter
     if (activeTab === TAB_EICR) result = result.filter((c) => (c.certificateType ?? 'eicr') === 'eicr');
     else if (activeTab === TAB_EIC) result = result.filter((c) => c.certificateType === 'eic');
     else if (activeTab === TAB_MEIWC) result = result.filter((c) => c.certificateType === 'meiwc');
-
-    // Search filter — matches across client name, address, status
-    const query = searchQuery.trim().toLowerCase();
-    if (query.length > 0) {
-      result = result.filter((c) => {
-        const fields = [
-          c.clientName,
-          c.installationAddress,
-          c.clientAddress,
-          c.certificateNumber,
-          c.status,
-          CERTIFICATE_TYPE_INFO[c.certificateType ?? 'eicr']?.shortLabel,
-        ];
-        const haystack = fields
-          .filter((f): f is string => typeof f === 'string' && f.length > 0)
-          .join(' ')
-          .toLowerCase();
-        return haystack.includes(query);
-      });
-    }
-
     return result;
-  }, [certificates, activeTab, searchQuery]);
+  }, [certificates, activeTab]);
 
   const getStatusColor = (status: string): string => {
     if (status === 'in_progress') return colors.status.warning;
@@ -207,55 +202,16 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     );
   };
 
-  return (
-    <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      {/* Fixed header — pinned above the scroll/list */}
-      <View style={styles.fixedHeader}>
-        <View style={styles.headerTopRow}>
-          <ProfileAvatarButton />
-        </View>
-        <Text style={styles.listTitle}>Certificates</Text>
-        {certificates.length > 0 && (
-          <>
-            <View style={styles.searchBar}>
-              <Ionicons name="search" size={16} color={colors.text.tertiary} style={styles.searchIcon} />
-              <TextInput
-                style={styles.searchInput}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                placeholder="Search by name, address, type..."
-                placeholderTextColor={colors.text.tertiary}
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="search"
-                clearButtonMode="never"
-              />
-              {searchQuery.length > 0 && (
-                <TouchableOpacity
-                  onPress={() => setSearchQuery('')}
-                  hitSlop={8}
-                  style={styles.searchClearBtn}
-                >
-                  <Ionicons name="close-circle" size={18} color={colors.text.tertiary} />
-                </TouchableOpacity>
-              )}
-            </View>
-            <TabFilter
-              tabs={TABS}
-              activeTab={activeTab}
-              onTabChange={setActiveTab}
-            />
-            <View style={{ height: spacing.lg }} />
-          </>
-        )}
-      </View>
+  const headerHeightForState = certificates.length === 0 ? HEADER_HEIGHT_EMPTY : HEADER_HEIGHT;
 
+  return (
+    <ScreenContainer scroll={false} padded={false} edges={[]}>
       {certificates.length === 0 ? (
-        <View style={styles.emptyWrapper}>
+        <View style={[styles.emptyWrapper, { paddingTop: insets.top + headerHeightForState }]}>
           <EmptyState
             icon="document-text-outline"
             title="No Certificates Yet"
-            message="Start a new certificate — EICR, EIC, or MEIWC. Fill in by voice, export as PDF matching BS 7671 IET forms."
+            message="Voice-fill an EICR, EIC, or MEIWC. Export to BS 7671 PDF."
           />
         </View>
       ) : (
@@ -263,7 +219,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           data={filteredCertificates}
           keyExtractor={(item) => item.id}
           renderItem={renderCertificate}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingTop: insets.top + headerHeightForState }]}
           {...hideOnScroll}
           refreshControl={
             <RefreshControl
@@ -274,33 +230,113 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           }
         />
       )}
+
+      {/* SPT-206 v3 — Floating BlurView header overlay (iOS nav-bar style).
+          Avatar + search bar + overflow menu inline (matches Jobs).
+          Filter (All / EICR / EIC / MEIWC) moved into the overflow
+          menu; selecting anything other than "All" lights a small red
+          dot on the menu button. Empty state collapses to just the
+          avatar+title row. */}
+      <View style={[styles.headerOverlay, { paddingTop: insets.top }]}>
+        <BlurView
+          intensity={50}
+          tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
+          style={StyleSheet.absoluteFill}
+        />
+        <GlobalSearchBar
+          sources={searchSources}
+          onActivateResult={(r) =>
+            activateSearchResult(r, { navigation, userId: user?.id })
+          }
+          rightSlot={
+            certificates.length > 0 ? (
+              // SPT-216 — see FloatingTabBar. Dismiss keyboard before
+              // the native UIMenu opens (it bypasses RN's responder
+              // chain so RN can't auto-dismiss).
+              <View
+                onStartShouldSetResponder={() => {
+                  Keyboard.dismiss();
+                  return false;
+                }}
+              >
+                <MenuView
+                  title="Certificate type"
+                  onPressAction={({ nativeEvent }) => setActiveTab(nativeEvent.event)}
+                  shouldOpenOnLongPress={false}
+                  actions={TABS.map((t) => ({
+                    id: t,
+                    title: t,
+                    state: activeTab === t ? ('on' as const) : ('off' as const),
+                  }))}
+                >
+                  <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
+                    <Ionicons name="ellipsis-horizontal" size={18} color={colors.text.primary} />
+                    {activeTab !== TAB_ALL && <View style={styles.menuBtnBadge} />}
+                  </TouchableOpacity>
+                </MenuView>
+              </View>
+            ) : undefined
+          }
+        />
+      </View>
     </ScreenContainer>
   );
 }
 
 const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
-  fixedHeader: {
+  // SPT-206 v3 — floating BlurView overlay sitting above the scroll
+  // content. Position absolute so content scrolls behind it. The
+  // BlurView fills the entire overlay (StyleSheet.absoluteFill).
+  headerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+    zIndex: 10,
+  },
+  // SPT-206 v3 follow — overflow menu button on the right (matches
+  // JobsList exactly so the two tabs share the same visual language).
+  headerMenuBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.bg.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border.light,
+  },
+  menuBtnBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    backgroundColor: colors.status.error,
+    borderWidth: 1.5,
+    borderColor: colors.bg.screen,
   },
   emptyWrapper: {
     flex: 1,
     paddingHorizontal: layout.screenPadding,
   },
   listTitle: {
-    ...typography.h1,
+    ...typography.h2,
     color: colors.text.primary,
-    marginBottom: spacing.lg,
+    flex: 1,
   },
-  // Search bar — matches JobsListScreen exactly
+  // SPT-206 v2 — search bar inline with avatar (matches JobsListScreen).
   searchBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
+    borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
-    height: 40,
-    marginBottom: spacing.md,
+    height: 36,
   },
   searchIcon: {
     marginRight: spacing.sm,
@@ -346,10 +382,10 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     fontSize: 10,
     marginTop: spacing.xs,
   },
-  headerTopRow: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.lg,
+    gap: spacing.md,
   },
   comingSoonBanner: {
     flexDirection: 'row',

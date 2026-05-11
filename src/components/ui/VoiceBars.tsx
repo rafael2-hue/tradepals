@@ -1,15 +1,15 @@
 import React, { useEffect, useRef, useMemo } from 'react';
 import { View, Animated, StyleSheet } from 'react-native';
 import { useColors } from '../../hooks/useColors';
-import { colors } from '../../constants/colors';
 const NUM_BARS = 24;
 
 interface VoiceBarsProps {
   color?: string;
 }
 
-export default function VoiceBars({ color = colors.session.accent }: VoiceBarsProps) {
+export default function VoiceBars({ color }: VoiceBarsProps) {
   const colors = useColors();
+  const resolvedColor = color ?? colors.session.accent;
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const anims = useRef(
     Array.from({ length: NUM_BARS }, () => new Animated.Value(0.2))
@@ -45,7 +45,7 @@ export default function VoiceBars({ color = colors.session.accent }: VoiceBarsPr
           style={[
             styles.bar,
             {
-              backgroundColor: color,
+              backgroundColor: resolvedColor,
               height: anim.interpolate({
                 inputRange: [0, 1],
                 outputRange: [3, 22],

@@ -12,7 +12,7 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, ColorSchemeName } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
@@ -33,8 +33,24 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const systemScheme = useColorScheme();
+  // SPT-198 — react-native's `useColorScheme()` is throttled (16ms
+  // window) and on some iOS builds drops the change event entirely
+  // when the user toggles Settings → Display & Brightness with the
+  // app foregrounded. The bare `Appearance` API is the source of
+  // truth and exposes a real listener that fires every time the
+  // OS scheme changes. Using it directly here means a Settings →
+  // Theme = System pick now visibly tracks every system flip.
+  const [systemScheme, setSystemScheme] = useState<ColorSchemeName>(
+    Appearance.getColorScheme(),
+  );
   const [preference, setPreferenceState] = useState<ThemePreference>('system');
+
+  useEffect(() => {
+    const sub = Appearance.addChangeListener(({ colorScheme }) => {
+      setSystemScheme(colorScheme);
+    });
+    return () => sub.remove();
+  }, []);
 
   // Load stored preference on mount.
   useEffect(() => {

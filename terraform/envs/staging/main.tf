@@ -9,7 +9,7 @@ terraform {
   required_providers {
     supabase = {
       source  = "supabase/supabase"
-      version = "~> 1.4"
+      version = "~> 1.9"
     }
     stripe = {
       source  = "lukasaron/stripe"
@@ -17,11 +17,12 @@ terraform {
     }
   }
 
-  # Backend is the prod Supabase Postgres — see terraform/README.md
-  # for the trade-offs. Override conn_str via TF_VAR_* / -backend-config.
-  backend "pg" {
-    schema_name = "tf_state_staging"
-  }
+  # First-pass bootstrap uses local state. Once staging is validated
+  # we move to the pg backend (prod Supabase, tf_state_staging schema).
+  # See terraform/README.md for the migration steps.
+  # backend "pg" {
+  #   schema_name = "tf_state_staging"
+  # }
 }
 
 variable "supabase_org_id" {
@@ -30,8 +31,8 @@ variable "supabase_org_id" {
 }
 
 variable "db_password" {
-  type        = string
-  sensitive   = true
+  type      = string
+  sensitive = true
 }
 
 variable "stripe_secret_key" {
@@ -41,26 +42,34 @@ variable "stripe_secret_key" {
 }
 
 variable "resend_api_key" {
-  type        = string
-  sensitive   = true
+  type      = string
+  sensitive = true
 }
 
 variable "gemini_api_key" {
-  type        = string
-  sensitive   = true
+  type      = string
+  sensitive = true
 }
 
 variable "payouts_cron_secret" {
-  type        = string
-  sensitive   = true
+  type      = string
+  sensitive = true
+}
+
+variable "create_stripe_webhook" {
+  type        = bool
+  default     = false
+  description = "Set true on the SECOND apply, after the Supabase project exists, to register the Stripe webhook against its URL."
 }
 
 provider "stripe" {
   api_key = var.stripe_secret_key
 }
 
-# 1. Create the Supabase staging project (without the webhook secret —
-#    Stripe issues that AFTER we know the project URL).
+# 1. Create the Supabase staging project + seed its edge fn secrets.
+#    STRIPE_WEBHOOK_SECRET starts as a placeholder; the second apply
+#    (with create_stripe_webhook=true) will overwrite it with the real
+#    Stripe-issued signing secret.
 module "supabase" {
   source = "../../modules/supabase-project"
 
@@ -69,36 +78,27 @@ module "supabase" {
   region           = "eu-west-2"
   db_password      = var.db_password
 
-  edge_function_secrets = {
-    stripe_secret_key     = var.stripe_secret_key
-    # Bootstrapped to empty — overwritten by the second apply once the
-    # Stripe webhook resource has been created.
-    stripe_webhook_secret = ""
-    resend_api_key        = var.resend_api_key
-    gemini_api_key        = var.gemini_api_key
-    payouts_cron_secret   = var.payouts_cron_secret
-  }
+  edge_function_secrets = merge(
+    {
+      STRIPE_SECRET_KEY   = var.stripe_secret_key
+      RESEND_API_KEY      = var.resend_api_key
+      GEMINI_API_KEY      = var.gemini_api_key
+      PAYOUTS_CRON_SECRET = var.payouts_cron_secret
+    },
+    var.create_stripe_webhook ? {
+      STRIPE_WEBHOOK_SECRET = module.stripe_webhook[0].webhook_secret
+    } : {}
+  )
 }
 
-# 2. Register the Stripe webhook — depends on the Supabase project URL.
+# 2. Register the Stripe webhook only after the Supabase project ref
+#    is known. Toggle on second apply: `-var create_stripe_webhook=true`.
 module "stripe_webhook" {
   source = "../../modules/stripe-webhook"
+  count  = var.create_stripe_webhook ? 1 : 0
 
   supabase_project_url = module.supabase.project_url
   description          = "tradepals-staging — Supabase stripe-webhook fn"
-}
-
-# 3. Re-write the secret with the actual webhook signing secret. This is
-#    the chicken-and-egg dance: the project must exist to give Stripe a
-#    URL, and then the webhook secret must flow back into the project.
-#    `apply` twice cleanly — provider 1.5+ exposes a separate
-#    `supabase_secret` resource that makes this single-pass.
-resource "supabase_settings" "webhook_secret" {
-  project_ref = module.supabase.project_ref
-  api = jsonencode({
-    STRIPE_WEBHOOK_SECRET = module.stripe_webhook.webhook_secret
-  })
-  depends_on = [module.stripe_webhook]
 }
 
 output "supabase_url" {
@@ -115,5 +115,5 @@ output "supabase_anon_key" {
 }
 
 output "stripe_webhook_id" {
-  value = module.stripe_webhook.webhook_id
+  value = var.create_stripe_webhook ? module.stripe_webhook[0].webhook_id : null
 }

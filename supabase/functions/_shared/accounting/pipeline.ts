@@ -286,77 +286,7 @@ export async function runAccountingPush(
     const externalIds = (job.external_ids ?? {}) as Record<string, any>;
     const existingProviderIds = externalIds[adapter.provider] ?? {};
 
-    if (kind === 'paid' && existingProviderIds.invoice_id) {
-      // Idempotency-skip path. Backfill mark-as-sent + mark-as-paid
-      // on the existing invoice. Idempotent on the provider side
-      // because we tracking payment_record_url in external_ids.
-      let markSentRes: any = null;
-      let markPaidRes: any = null;
-      const invoiceUrl = existingProviderIds.invoice_url as string | undefined;
-      if (invoiceUrl) {
-        markSentRes = await adapter.markInvoiceSent({ ...ctx, invoiceUrl });
-
-        if (!existingProviderIds.payment_record_url && !existingProviderIds.payment_explanation_url) {
-          let invoiceTotalPounds = Number(job.invoice_amount ?? 0);
-          const invoicePaidOn = job.invoice_paid_at
-            ? new Date(job.invoice_paid_at).toISOString().slice(0, 10)
-            : new Date().toISOString().slice(0, 10);
-          const fetched = await adapter.fetchInvoiceTotal({ ...ctx, invoiceUrl });
-          if (fetched && fetched > 0) invoiceTotalPounds = fetched;
-
-          if (invoiceTotalPounds > 0) {
-            markPaidRes = await adapter.markInvoicePaid({
-              ...ctx,
-              invoiceUrl,
-              grossValue: invoiceTotalPounds,
-              paidOn: invoicePaidOn,
-            });
-            if (markPaidRes?.payment_record_url) {
-              await supabase
-                .from('jobs')
-                .update({
-                  external_ids: {
-                    ...externalIds,
-                    [adapter.provider]: {
-                      ...existingProviderIds,
-                      payment_record_url: markPaidRes.payment_record_url,
-                      // Preserve legacy FA-specific key for back-compat
-                      // with any UI surfaces still reading it.
-                      ...(adapter.provider === 'freeagent'
-                        ? { payment_explanation_url: markPaidRes.payment_record_url }
-                        : {}),
-                    },
-                  },
-                })
-                .eq('id', job_id);
-            }
-          }
-        }
-      }
-
-      await writeJobEvent({
-        jobId: job_id,
-        type: evt('skipped'),
-        title: `${adapter.displayName} push: already recorded`,
-        body: `Invoice ${existingProviderIds.invoice_id} already on file; backfill ran (mark_sent, mark_paid).`,
-        metadata: {
-          reason: 'already_pushed',
-          invoice_id: existingProviderIds.invoice_id,
-          mark_sent_status: markSentRes?.status ?? null,
-          mark_paid_record_url: markPaidRes?.payment_record_url ?? null,
-          provider: adapter.provider,
-        },
-      });
-      return jsonResponse(200, {
-        skipped: 'already_pushed',
-        invoice_id: existingProviderIds.invoice_id,
-        invoice_url: invoiceUrl ?? null,
-        connected_company: connectedCompany,
-        mark_sent_result: markSentRes,
-        mark_paid_result: markPaidRes,
-      });
-    }
-
+    // Refund branches stay as-is — credit notes are a separate flow.
     if (kind === 'refund' && existingProviderIds.credit_note_id) {
       return jsonResponse(200, {
         skipped: 'already_credited',
@@ -367,6 +297,31 @@ export async function runAccountingPush(
     if (kind === 'refund') {
       console.log(`[push-to-${adapter.provider}] refund credit-note skipped (TODO) for job ${job_id}`);
       return jsonResponse(200, { ok: true, skipped: 'refund_todo', job_id });
+    }
+
+    // SPT-178 — kind='sent' is fully idempotent. If the invoice is
+    // already on file we don't need to do anything: the eventual
+    // kind='paid' webhook will handle markPaid + bills.
+    if (kind === 'sent' && existingProviderIds.invoice_id) {
+      await writeJobEvent({
+        jobId: job_id,
+        type: evt('skipped'),
+        title: `${adapter.displayName} push: already sent`,
+        body: `Invoice ${existingProviderIds.invoice_id} already pushed on a prior send; nothing to do.`,
+        metadata: {
+          reason: 'already_pushed',
+          kind: 'sent',
+          invoice_id: existingProviderIds.invoice_id,
+          provider: adapter.provider,
+        },
+      });
+      return jsonResponse(200, {
+        skipped: 'already_pushed',
+        kind: 'sent',
+        invoice_id: existingProviderIds.invoice_id,
+        invoice_url: existingProviderIds.invoice_url ?? null,
+        connected_company: connectedCompany,
+      });
     }
 
     if (!livePush) {
@@ -383,39 +338,132 @@ export async function runAccountingPush(
       return jsonResponse(200, { ok: true, dry_run: true, api_base: apiBase, job_id });
     }
 
-    // ── Live push ─────────────────────────────────────────────────
+    // ── Live push (granular idempotency) ──────────────────────────
+    // SPT-178 — refactored from the previous "early-return on
+    // existing invoice" model to a step-wise idempotent pipeline.
+    // Each step short-circuits if the corresponding ref is already
+    // in external_ids. This means a kind='sent' push can later be
+    // followed by a kind='paid' push that picks up exactly where
+    // 'sent' left off (creates payment + fee bills against the same
+    // invoice ID), without duplicating any provider-side rows.
     const totalPounds = Number(job.invoice_amount ?? job.amount_paid ?? 0);
     const sourceQuote = job.official_quote || job.quote || {};
     const customerName: string | null = sourceQuote.customer_name ?? job.customer_name ?? null;
     const customerEmail: string | null = job.customer_email ?? null;
     const customerAddress: string | null = sourceQuote.customer_address ?? null;
 
-    const contactRef = await adapter.ensureContact({
-      ...ctx,
-      customer: { name: customerName, email: customerEmail, address: customerAddress },
-    });
+    const updatedProviderIds: Record<string, any> = { ...existingProviderIds };
 
-    const invoice = await adapter.pushInvoice({
-      ...ctx,
-      contactRef,
-      job,
-      totalPounds,
-    });
+    // Step 1: contact — create on first push, reuse on subsequent.
+    const contactRef: string =
+      existingProviderIds.contact_url ??
+      (await adapter.ensureContact({
+        ...ctx,
+        customer: { name: customerName, email: customerEmail, address: customerAddress },
+      }));
+    updatedProviderIds.contact_url = contactRef;
 
-    await adapter.markInvoiceSent({ ...ctx, invoiceUrl: invoice.url });
+    // Step 2: invoice — create on first push, reuse on subsequent.
+    let invoiceId: string;
+    let invoiceUrl: string;
+    const invoiceWasFreshlyCreated =
+      !existingProviderIds.invoice_id || !existingProviderIds.invoice_url;
+    if (existingProviderIds.invoice_id && existingProviderIds.invoice_url) {
+      invoiceId = existingProviderIds.invoice_id;
+      invoiceUrl = existingProviderIds.invoice_url;
+    } else {
+      const created = await adapter.pushInvoice({
+        ...ctx,
+        contactRef,
+        job,
+        totalPounds,
+      });
+      invoiceId = created.id;
+      invoiceUrl = created.url;
+      updatedProviderIds.invoice_id = invoiceId;
+      updatedProviderIds.invoice_url = invoiceUrl;
+    }
 
-    const paidOn = job.invoice_paid_at
-      ? new Date(job.invoice_paid_at).toISOString().slice(0, 10)
-      : new Date().toISOString().slice(0, 10);
-    const paymentResult = await adapter.markInvoicePaid({
-      ...ctx,
-      invoiceUrl: invoice.url,
-      grossValue: totalPounds,
-      paidOn,
-    });
+    // Step 3: markSent — provider-side idempotent (no-op if already
+    // transitioned). Run on every call so a 'sent' push always lands
+    // the invoice in the Sent state, even if a prior 'sent' push
+    // crashed between pushInvoice and markSent.
+    await adapter.markInvoiceSent({ ...ctx, invoiceUrl });
 
-    // Fee Bills (platform fee + referrer fee). Failures swallowed —
-    // invoice push is the primary record; bills can be retried.
+    // SPT-178 — kind='sent' exits here. Persist what we have and
+    // emit a success event scoped to "sent".
+    if (kind === 'sent') {
+      await supabase
+        .from('jobs')
+        .update({
+          external_ids: {
+            ...externalIds,
+            [adapter.provider]: updatedProviderIds,
+          },
+        })
+        .eq('id', job_id);
+
+      await writeJobEvent({
+        jobId: job_id,
+        type: evt('succeeded'),
+        title: `${adapter.displayName} push completed (sent)`,
+        body: `Invoice ${invoiceId} ${invoiceWasFreshlyCreated ? 'created' : 'reused'} and marked as sent. Payment + fee bills will follow on payment.`,
+        metadata: {
+          kind: 'sent',
+          invoice_id: invoiceId,
+          api_base: apiBase,
+          connected_company: connectedCompany,
+          provider: adapter.provider,
+        },
+      });
+
+      return jsonResponse(200, {
+        ok: true,
+        kind: 'sent',
+        provider: adapter.provider,
+        invoice_id: invoiceId,
+        api_base: apiBase,
+        job_id,
+        connected_company: connectedCompany,
+      });
+    }
+
+    // Step 4: markPaid — only when no payment record exists yet.
+    // payment_record_url is the canonical key; payment_explanation_url
+    // is the legacy FA-specific name kept for back-compat.
+    const alreadyPaidOnProvider =
+      existingProviderIds.payment_record_url ||
+      existingProviderIds.payment_explanation_url;
+    let paymentResult: { payment_record_url?: string } | null = null;
+    if (!alreadyPaidOnProvider) {
+      let invoiceTotalPounds = totalPounds;
+      if (invoiceTotalPounds <= 0) {
+        const fetched = await adapter.fetchInvoiceTotal({ ...ctx, invoiceUrl });
+        if (fetched && fetched > 0) invoiceTotalPounds = fetched;
+      }
+      if (invoiceTotalPounds > 0) {
+        const paidOn = job.invoice_paid_at
+          ? new Date(job.invoice_paid_at).toISOString().slice(0, 10)
+          : new Date().toISOString().slice(0, 10);
+        paymentResult = await adapter.markInvoicePaid({
+          ...ctx,
+          invoiceUrl,
+          grossValue: invoiceTotalPounds,
+          paidOn,
+        });
+        if (paymentResult?.payment_record_url) {
+          updatedProviderIds.payment_record_url = paymentResult.payment_record_url;
+          if (adapter.provider === 'freeagent') {
+            updatedProviderIds.payment_explanation_url = paymentResult.payment_record_url;
+          }
+        }
+      }
+    }
+
+    // Step 5: fee bills — platform fee + referrer fee. Idempotent
+    // per-bill on existence in external_ids. Failures are swallowed:
+    // invoice + payment are the primary records and bills can be
+    // retried out-of-band.
     const today = new Date().toISOString().slice(0, 10);
     const platformFeePence = Number(job.platform_fee_pence ?? 0);
     const referrerFeePence = Number(job.referrer_fee_pence ?? 0);
@@ -470,30 +518,16 @@ export async function runAccountingPush(
       }
     }
 
+    if (supplierRef) updatedProviderIds.tradepals_supplier_url = supplierRef;
+    if (feeBillId) updatedProviderIds.fee_bill_id = feeBillId;
+    if (referrerBillId) updatedProviderIds.referrer_bill_id = referrerBillId;
+
     await supabase
       .from('jobs')
       .update({
         external_ids: {
           ...externalIds,
-          [adapter.provider]: {
-            ...existingProviderIds,
-            contact_url: contactRef,
-            invoice_url: invoice.url,
-            invoice_id: invoice.id,
-            ...(supplierRef ? { tradepals_supplier_url: supplierRef } : {}),
-            ...(feeBillId ? { fee_bill_id: feeBillId } : {}),
-            ...(referrerBillId ? { referrer_bill_id: referrerBillId } : {}),
-            ...(paymentResult?.payment_record_url
-              ? {
-                  payment_record_url: paymentResult.payment_record_url,
-                  // Back-compat with the FA-specific key used in
-                  // pre-SPT-190 external_ids.freeagent rows.
-                  ...(adapter.provider === 'freeagent'
-                    ? { payment_explanation_url: paymentResult.payment_record_url }
-                    : {}),
-                }
-              : {}),
-          },
+          [adapter.provider]: updatedProviderIds,
         },
       })
       .eq('id', job_id);
@@ -502,9 +536,12 @@ export async function runAccountingPush(
       jobId: job_id,
       type: evt('succeeded'),
       title: `${adapter.displayName} push completed`,
-      body: `Invoice ${invoice.id} created${feeBillId ? `, platform-fee bill ${feeBillId}` : ''}${referrerBillId ? `, referrer-fee bill ${referrerBillId}` : ''}.`,
+      body: `Invoice ${invoiceId} ${invoiceWasFreshlyCreated ? 'created' : 'reused'}${paymentResult ? ', payment recorded' : alreadyPaidOnProvider ? ', payment already on file' : ''}${feeBillId ? `, platform-fee bill ${feeBillId}` : ''}${referrerBillId ? `, referrer-fee bill ${referrerBillId}` : ''}.`,
       metadata: {
-        invoice_id: invoice.id,
+        kind: 'paid',
+        invoice_id: invoiceId,
+        invoice_was_freshly_created: invoiceWasFreshlyCreated,
+        payment_record_url: paymentResult?.payment_record_url ?? null,
         fee_bill_id: feeBillId ?? null,
         referrer_bill_id: referrerBillId ?? null,
         api_base: apiBase,
@@ -516,7 +553,8 @@ export async function runAccountingPush(
     return jsonResponse(200, {
       ok: true,
       provider: adapter.provider,
-      invoice_id: invoice.id,
+      invoice_id: invoiceId,
+      invoice_was_freshly_created: invoiceWasFreshlyCreated,
       fee_bill_id: feeBillId ?? null,
       referrer_bill_id: referrerBillId ?? null,
       api_base: apiBase,

@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   TextInput,
+  TouchableOpacity,
   Alert,
   ScrollView,
   ActivityIndicator,
@@ -15,7 +16,7 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
+import { Button } from '../components/ui';
 import { sendReferral } from '../lib/referrals';
 import { useKeyboard } from '../hooks/useKeyboardVisible';
 import { DEFAULT_REFERRER_COMMISSION_RATE } from '../types/referral';
@@ -80,8 +81,18 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      <ScreenHeader title="Pass to an electrician" onBack={() => navigation.goBack()} />
+    <View style={styles.root}>
+      {/* SPT-206 — sheet-style header. Matches LinkJobPicker / EditCustomer. */}
+      <View style={styles.sheetHeader}>
+        <Text style={styles.sheetTitle}>Pass to an electrician</Text>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          hitSlop={10}
+          style={styles.closeBtn}
+        >
+          <Ionicons name="close" size={18} color={colors.text.secondary} />
+        </TouchableOpacity>
+      </View>
 
       <View style={{ flex: 1 }}>
         <ScrollView
@@ -150,14 +161,39 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
           />
         </View>
       </View>
-    </ScreenContainer>
+    </View>
   );
 }
 
 const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
-  content: {
+  root: {
+    flex: 1,
+    backgroundColor: colors.bg.card,
+  },
+  // SPT-206 — sheet-style header. Mirrors LinkJobPicker / EditCustomer.
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  sheetTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+  },
+  closeBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.bg.input,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  content: {
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
   summaryCard: {
