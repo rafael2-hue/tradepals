@@ -472,32 +472,6 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
             navigation.navigate('Analytics');
           }}
         />
-        {/* SPT-154 — FreeAgent integration. Auto-pushes paid invoices +
-            platform fees so HMRC bookkeeping requires no manual entry. */}
-        <SettingsRow
-          label="FreeAgent"
-          icon={<ConnectionLogo provider="freeagent" size={26} />}
-          value={freeagentBusy ? 'Connecting...' : describeIntegration(freeagent)}
-          onPress={handleFreeagentTap}
-        />
-        {/* SPT-191 — Xero integration. Same auto-push pipeline (SPT-190
-            shared adapter pattern); requires XERO_CLIENT_ID/SECRET +
-            XERO_LIVE_PUSH=true Supabase secrets to be operational. */}
-        <SettingsRow
-          label="Xero"
-          icon={<ConnectionLogo provider="xero" size={26} />}
-          value={xeroBusy ? 'Connecting...' : describeIntegration(xero)}
-          onPress={handleXeroTap}
-        />
-        {/* SPT-155 — QuickBooks Online integration. Third sibling under
-            the SPT-190 dispatcher; requires QUICKBOOKS_CLIENT_ID/SECRET
-            + QUICKBOOKS_LIVE_PUSH=true Supabase secrets to activate. */}
-        <SettingsRow
-          label="QuickBooks"
-          icon={<ConnectionLogo provider="quickbooks" size={26} />}
-          value={qboBusy ? 'Connecting...' : describeIntegration(qbo)}
-          onPress={handleQboTap}
-        />
         {/* SPT-70 — Referral Earnings is now its own primary tab; the
             Settings row was removed to avoid a duplicate entry point.
             Support moved into Settings as a sub-row in its place. */}
@@ -524,6 +498,39 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           separator={false}
         />
       </SettingsGroup>
+
+      {/* SPT-231 — Integrations live in their own dedicated section
+          rather than mixed in with Bank / Payouts / Earnings in the
+          ACCOUNT group. They're a different mental model: connecting
+          accounting providers, not managing the trader's own profile. */}
+      <SectionHeader
+        title="INTEGRATIONS"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        <SettingsRow
+          label="FreeAgent"
+          icon={<ConnectionLogo provider="freeagent" size={26} />}
+          value={freeagentBusy ? 'Connecting...' : describeIntegration(freeagent)}
+          onPress={handleFreeagentTap}
+        />
+        <SettingsRow
+          label="Xero"
+          icon={<ConnectionLogo provider="xero" size={26} />}
+          value={xeroBusy ? 'Connecting...' : describeIntegration(xero)}
+          onPress={handleXeroTap}
+        />
+        <SettingsRow
+          label="QuickBooks"
+          icon={<ConnectionLogo provider="quickbooks" size={26} />}
+          value={qboBusy ? 'Connecting...' : describeIntegration(qbo)}
+          onPress={handleQboTap}
+          separator={false}
+        />
+      </SettingsGroup>
+      <Text style={styles.footnote}>
+        Paid invoices + platform fees auto-push to your accounting tool.
+      </Text>
 
       {/* Your Link Section */}
       <SectionHeader
