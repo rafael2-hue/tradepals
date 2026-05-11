@@ -638,11 +638,16 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   // SPT-236 follow-up — sheet header treatment matches OfficialQuoteScreen
   // (title left, small grey circular action buttons right). Only used
   // when route.name === 'NewCertificate' (the FAB pageSheet entry).
+  // paddingTop gives the title breathing room from the sheet's
+  // rounded top edge; paddingHorizontal matches scrollContent so the
+  // title's left edge is in line with the left edge of every body
+  // card (progress card, Link-to-Job row, section list).
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.lg,
     paddingBottom: spacing.md,
   },
   sheetHeaderRight: {
