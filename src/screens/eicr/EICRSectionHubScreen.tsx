@@ -408,55 +408,66 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
     });
   };
 
+  // Sheet header — only rendered on the pageSheet path. Its
+  // paddingTop comes from insets.top (the safe-area inset, which is
+  // 0 inside a real pageSheet's content area on iOS) + the styled
+  // spacing.lg, so the title sits at the same vertical position as
+  // the OfficialQuoteScreen invoice sheet's title.
+  const sheetHeader = (
+    <View style={[styles.sheetHeader, { paddingTop: spacing.lg }]}>
+      <Text style={styles.sheetTitle}>
+        {isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
+      </Text>
+      <View style={styles.sheetHeaderRight}>
+        <TouchableOpacity
+          onPress={handleFillAllVoice}
+          hitSlop={10}
+          style={styles.sheetPillBtn}
+          activeOpacity={0.7}
+          accessibilityLabel="Voice Fill"
+        >
+          <Ionicons name="mic" size={14} color={colors.text.primary} />
+          <Text style={styles.sheetPillText}>Voice</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={handleBack}
+          hitSlop={10}
+          style={styles.sheetClose}
+          activeOpacity={0.7}
+          accessibilityLabel="Close"
+        >
+          <Ionicons name="close" size={18} color={colors.text.secondary} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  // Push-path header (when reached from EICRList for editing).
+  const pushHeader = (
+    <ScreenHeader
+      title={isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
+      onBack={handleBack}
+      rightAction={
+        <TouchableOpacity onPress={saveDraft}>
+          <Text style={{ ...typography.labelSm, color: colors.text.primary }}>Save</Text>
+        </TouchableOpacity>
+      }
+    />
+  );
+
+  // Sheet path uses a plain View root (no SafeAreaView wrapper,
+  // since iOS's pageSheet gives us a clean content area at y=0 —
+  // ScreenContainer's SafeAreaView added phantom top padding that
+  // didn't exist on OfficialQuoteScreen). Push path uses
+  // ScreenContainer + ScreenHeader as before.
+  const Wrapper: any = isSheet ? View : ScreenContainer;
+  const wrapperProps: any = isSheet
+    ? { style: { flex: 1, backgroundColor: colors.bg.card } }
+    : { scroll: false, padded: false, edges: ['top'] };
+
   return (
-    <ScreenContainer scroll={false} padded={false} edges={isSheet ? [] : ['top']}>
-      {isSheet ? (
-        // SPT-236 follow-up — header layout mirrors OfficialQuoteScreen:
-        // title on the left, small grey circular action buttons on the
-        // right. Voice + Camera live up here (not as in-body buttons)
-        // so the sheet has the same chrome as the New Invoice sheet.
-        // X auto-saves via handleBack, so no separate tick action.
-        <View style={[styles.sheetHeader, { paddingTop: insets.top + spacing.lg }]}>
-          <Text style={styles.sheetTitle}>
-            {isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
-          </Text>
-          <View style={styles.sheetHeaderRight}>
-            {/* Voice pill (mic icon + label). Camera lives on the
-                per-section camera glyphs — no need to duplicate it
-                here. Pill matches the Unlink chip from LinkJobPicker:
-                bg.input fill, pill radius, neutral primary text. */}
-            <TouchableOpacity
-              onPress={handleFillAllVoice}
-              hitSlop={10}
-              style={styles.sheetPillBtn}
-              activeOpacity={0.7}
-              accessibilityLabel="Voice Fill"
-            >
-              <Ionicons name="mic" size={14} color={colors.text.primary} />
-              <Text style={styles.sheetPillText}>Voice</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={handleBack}
-              hitSlop={10}
-              style={styles.sheetClose}
-              activeOpacity={0.7}
-              accessibilityLabel="Close"
-            >
-              <Ionicons name="close" size={18} color={colors.text.secondary} />
-            </TouchableOpacity>
-          </View>
-        </View>
-      ) : (
-        <ScreenHeader
-          title={isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
-          onBack={handleBack}
-          rightAction={
-            <TouchableOpacity onPress={saveDraft}>
-              <Text style={{ ...typography.labelSm, color: colors.text.primary }}>Save</Text>
-            </TouchableOpacity>
-          }
-        />
-      )}
+    <Wrapper {...wrapperProps}>
+      {isSheet ? sheetHeader : pushHeader}
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Progress summary card */}
@@ -622,7 +633,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
         </View>
       )}
 
-    </ScreenContainer>
+    </Wrapper>
   );
 }
 
