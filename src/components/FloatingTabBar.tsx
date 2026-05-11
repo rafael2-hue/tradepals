@@ -109,13 +109,10 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
   const expectedRoot = TAB_ROOT_SCREENS[focusedRoute.name];
   const navAtRoot = focusedLeaf === expectedRoot;
 
-  // Combined hidden state: scroll-down (subscribers via tabBarVisibility,
-  // SPT-101) OR away-from-tab-root nav state. Animated translateY +
-  // opacity are driven from this single boolean so the pill always
-  // ends up in the right place regardless of which signal flipped.
-  const [scrollHidden, setScrollHidden] = useState(tabBarVisibility.get());
-  useEffect(() => tabBarVisibility.subscribe(setScrollHidden), []);
-  const hidden = !navAtRoot || scrollHidden;
+  // Scroll-aware hide (SPT-101) retired — see useScrollToHideTabBar.
+  // Pill visibility is now driven purely by nav state. If we're on
+  // any tab root the pill shows; deeper than root, it hides.
+  const hidden = !navAtRoot;
 
   useEffect(() => {
     const HIDDEN_OFFSET = 120; // pill height + safe-area buffer

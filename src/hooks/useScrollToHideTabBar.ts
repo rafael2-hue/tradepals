@@ -1,42 +1,13 @@
-import { useCallback, useRef } from 'react';
-import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
-import { tabBarVisibility } from '../lib/tabBarVisibility';
-
 /**
- * SPT-101 — Revolut-style scroll-aware tab bar.
+ * Hook neutered — scroll-aware tab bar (SPT-101) caused too many
+ * "pill disappears for no reason" complaints. Rafael's preference is
+ * to keep the pill visible at all times on tab roots, regardless of
+ * scroll position.
  *
- * Returns an `onScroll` handler to attach to any FlatList / ScrollView on
- * a tab-root screen. Tracks the last scroll offset and flips the global
- * tabBarVisibility hidden / visible based on direction past a threshold:
- *
- *   - Sustained scroll DOWN (Δy > +THRESHOLD) → hide.
- *   - Any scroll UP (Δy < -THRESHOLD) → show.
- *   - Near top (offset < TOP_BAND) → always show.
- *
- * Tiny rubber-band wobbles below the threshold are ignored.
+ * Left as a no-op so existing call sites + spread props still work
+ * without an app-wide sweep. Returns an empty handler set; calling
+ * code can keep `{...hideOnScroll}` on FlatLists with no effect.
  */
-
-const THRESHOLD = 6;
-const TOP_BAND = 60;
-
 export function useScrollToHideTabBar() {
-  const lastY = useRef(0);
-
-  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = e.nativeEvent.contentOffset.y;
-    const dy = y - lastY.current;
-    lastY.current = y;
-
-    if (y < TOP_BAND) {
-      tabBarVisibility.set(false);
-      return;
-    }
-    if (dy > THRESHOLD) {
-      tabBarVisibility.set(true);
-    } else if (dy < -THRESHOLD) {
-      tabBarVisibility.set(false);
-    }
-  }, []);
-
-  return { onScroll, scrollEventThrottle: 16 };
+  return {} as { onScroll?: undefined; scrollEventThrottle?: undefined };
 }
