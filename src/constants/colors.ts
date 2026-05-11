@@ -98,8 +98,8 @@ export const colors = {
   nav: {
     activeIcon: '#0D0D0D',
     activeLabel: '#0D0D0D',
-    inactiveIcon: '#8E8E93',
-    inactiveLabel: '#8E8E93',
+    inactiveIcon: '#0D0D0D',
+    inactiveLabel: '#0D0D0D',
   },
 
   // Dark session screens (LiveSession, EICR camera)
