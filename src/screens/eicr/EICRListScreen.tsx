@@ -20,7 +20,7 @@ import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
-import { ScreenContainer, ScreenHeader, EmptyState, ListRow, RevealCard, GlobalSearchBar } from '../../components/ui';
+import { ScreenContainer, ScreenHeader, EmptyState, ListRow, GlobalSearchBar } from '../../components/ui';
 import { MenuView } from '@react-native-menu/menu';
 import { useGlobalSearchSources } from '../../hooks/useGlobalSearchSources';
 import { activateSearchResult } from '../../lib/global-search-actions';
@@ -172,8 +172,9 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     const status = statusColors[item.status] || statusColors.in_progress;
     const certType = CERTIFICATE_TYPE_INFO[item.certificateType ?? 'eicr'];
 
+    // SPT-228 — RevealCard removed from the cert list for the same
+    // reason as JobsList: static render reads as a tool, not a demo.
     return (
-      <RevealCard index={index}>
       <Swipeable
         ref={(ref: Swipeable | null) => {
           if (ref) swipeableRefs.current.set(item.id, ref);
@@ -198,7 +199,6 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           separator={true}
         />
       </Swipeable>
-      </RevealCard>
     );
   };
 

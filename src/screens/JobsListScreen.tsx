@@ -17,7 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ScreenContainer, EmptyState, ListRow, Badge, RevealCard, GlobalSearchBar } from '../components/ui';
+import { ScreenContainer, EmptyState, ListRow, Badge, GlobalSearchBar } from '../components/ui';
 import { paymentStatusToAvatarStatus } from '../components/ui/ListRow';
 import { useGlobalSearchSources } from '../hooks/useGlobalSearchSources';
 import { activateSearchResult } from '../lib/global-search-actions';
@@ -377,29 +377,27 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
       .map((p) => p[0]?.toUpperCase() ?? '')
       .join('') || '?';
 
+    // SPT-228 \u2014 RevealCard wrapper removed. The staggered fade/slide
+    // on every JobsList mount felt templated; switching to a static
+    // render matches Rafael's "feels more like a tool, less like a
+    // demo" direction.
     return (
-      <RevealCard index={index}>
-        <ListRow
-          title={name}
-          subtitle={address.length > 50 ? address.slice(0, 50) + '...' : address}
-          rightLabel={formatGBP(displayPrice)}
-          rightSublabel={`${formatDate(item.createdAt)} \u00B7 ${urgencyLabel}`}
-          avatarInitials={initials}
-          avatarStatus={paymentStatusToAvatarStatus(item.paymentStatus)}
-          // SPT-206 v2 \u2014 avatar status shape replaces the old left
-          // colour bar AND the text status badge. Referred is the
-          // only badge that survives \u2014 it isn't reducible to a
-          // payment status so the text marker stays.
-          badge={
-            isReferred ? (
-              <View style={[styles.microBadge, { backgroundColor: colors.statusBg.info }]}>
-                <Text style={[styles.microBadgeText, { color: colors.payment }]}>Referred</Text>
-              </View>
-            ) : undefined
-          }
-          onPress={() => navigation.navigate('JobDetail', { job: item })}
-        />
-      </RevealCard>
+      <ListRow
+        title={name}
+        subtitle={address.length > 50 ? address.slice(0, 50) + '...' : address}
+        rightLabel={formatGBP(displayPrice)}
+        rightSublabel={`${formatDate(item.createdAt)} \u00B7 ${urgencyLabel}`}
+        avatarInitials={initials}
+        avatarStatus={paymentStatusToAvatarStatus(item.paymentStatus)}
+        badge={
+          isReferred ? (
+            <View style={[styles.microBadge, { backgroundColor: colors.statusBg.info }]}>
+              <Text style={[styles.microBadgeText, { color: colors.payment }]}>Referred</Text>
+            </View>
+          ) : undefined
+        }
+        onPress={() => navigation.navigate('JobDetail', { job: item })}
+      />
     );
   };
 
