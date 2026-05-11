@@ -353,8 +353,10 @@ function ElectricianTabs() {
       }}
     >
       <Tab.Screen name="Home" component={QuoteStackNavigator} />
-      <Tab.Screen name="Certs" component={EICRStackNavigator} />
+      {/* SPT-222 — Jobs swapped left of Certs so the more frequently-
+          used tab sits closer to the thumb-friendly inner position. */}
       <Tab.Screen name="Jobs" component={JobsStackNavigator} />
+      <Tab.Screen name="Certs" component={EICRStackNavigator} />
       {/* SPT-70 — Referrals replaces Support in the primary nav.
           Support now lives in Settings.
           SPT-202 — surfaced as "Network" so the label encourages

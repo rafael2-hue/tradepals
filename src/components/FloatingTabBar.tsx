@@ -355,7 +355,8 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
             </TouchableOpacity>
           );
 
-          // Inject the create-action "+" between Certs (idx 1) and Jobs (idx 2)
+          // SPT-222 — order is Home, Jobs, +, Certs, Network. Inject
+          // the "+" after idx 1 (Jobs) so it sits in the middle slot.
           if (index === 1) {
             return (
               <React.Fragment key={route.key}>
