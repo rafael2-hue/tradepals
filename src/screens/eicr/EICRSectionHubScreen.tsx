@@ -411,28 +411,40 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   return (
     <ScreenContainer scroll={false} padded={false} edges={isSheet ? [] : ['top']}>
       {isSheet ? (
-        // SPT-236 follow-up — sheet header mirrors OfficialQuoteScreen:
-        // title left, small grey circular Save + Close on the right.
-        // Same 28×28 sheetClose treatment as the New Invoice sheet so
-        // the two FAB flows feel like one cohesive system.
+        // SPT-236 follow-up — header layout mirrors OfficialQuoteScreen:
+        // title on the left, small grey circular action buttons on the
+        // right. Voice + Camera live up here (not as in-body buttons)
+        // so the sheet has the same chrome as the New Invoice sheet.
+        // X auto-saves via handleBack, so no separate tick action.
         <View style={[styles.sheetHeader, { paddingTop: insets.top + spacing.lg }]}>
           <Text style={styles.sheetTitle}>
             {isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
           </Text>
           <View style={styles.sheetHeaderRight}>
             <TouchableOpacity
-              onPress={saveDraft}
+              onPress={handleFillAllVoice}
               hitSlop={10}
               style={styles.sheetClose}
               activeOpacity={0.7}
+              accessibilityLabel="Voice Fill"
             >
-              <Ionicons name="checkmark" size={18} color={colors.text.secondary} />
+              <Ionicons name="mic-outline" size={18} color={colors.text.secondary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleScanCamera}
+              hitSlop={10}
+              style={styles.sheetClose}
+              activeOpacity={0.7}
+              accessibilityLabel="Camera Scan"
+            >
+              <Ionicons name="camera-outline" size={18} color={colors.text.secondary} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleBack}
               hitSlop={10}
               style={styles.sheetClose}
               activeOpacity={0.7}
+              accessibilityLabel="Close"
             >
               <Ionicons name="close" size={18} color={colors.text.secondary} />
             </TouchableOpacity>
@@ -479,19 +491,23 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
           <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
         </TouchableOpacity>
 
-        {/* Action buttons — light style. Voice Fill + Camera Scan are a
-            visual pair: filled icon in accent colour + default bold label
-            so they read as one coherent action group (SPT-143). */}
-        <View style={styles.actionRow}>
-          <TouchableOpacity style={styles.actionBtn} onPress={handleFillAllVoice} activeOpacity={0.7}>
-            <Ionicons name="mic" size={20} color={colors.accent} />
-            <Text style={styles.actionBtnLabel}>Voice Fill</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.actionBtn} onPress={handleScanCamera} activeOpacity={0.7}>
-            <Ionicons name="camera" size={20} color={colors.accent} />
-            <Text style={styles.actionBtnLabel}>Camera Scan</Text>
-          </TouchableOpacity>
-        </View>
+        {/* Voice Fill + Camera Scan: in the sheet header (top right) for
+            the pageSheet path; rendered as in-body buttons for the
+            regular push path so the editing flow keeps a familiar
+            action surface. (SPT-143 originally; sheet-header variant
+            added in SPT-236 follow-up.) */}
+        {!isSheet && (
+          <View style={styles.actionRow}>
+            <TouchableOpacity style={styles.actionBtn} onPress={handleFillAllVoice} activeOpacity={0.7}>
+              <Ionicons name="mic" size={20} color={colors.accent} />
+              <Text style={styles.actionBtnLabel}>Voice Fill</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.actionBtn} onPress={handleScanCamera} activeOpacity={0.7}>
+              <Ionicons name="camera" size={20} color={colors.accent} />
+              <Text style={styles.actionBtnLabel}>Camera Scan</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Section Checklist */}
         <View style={styles.sectionList}>
