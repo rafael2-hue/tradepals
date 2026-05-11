@@ -14,6 +14,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { useColors } from '../../hooks/useColors';
@@ -219,6 +220,14 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
+  const insets = useSafeAreaInsets();
+  // SPT-236 follow-up — when this screen is reached via the FAB
+  // "+ New Certificate" route (registered as 'NewCertificate' with
+  // pageSheet presentation), render the sheet-style header that
+  // matches OfficialQuoteScreen: title on the left + small grey
+  // circular close X on the right. The regular slide-from-right
+  // entry from EICRList stays with the standard ScreenHeader.
+  const isSheet = route.name === 'NewCertificate';
   const existingCert = route.params?.certificate as EICRCertificate | undefined;
   const routeCertType = route.params?.certificateType as CertificateType | undefined;
   const [cert, setCert] = useState<EICRCertificate>(() => {
@@ -400,16 +409,46 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      <ScreenHeader
-        title={isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
-        onBack={handleBack}
-        rightAction={
-          <TouchableOpacity onPress={saveDraft}>
-            <Text style={{ ...typography.labelSm, color: colors.text.primary }}>Save</Text>
-          </TouchableOpacity>
-        }
-      />
+    <ScreenContainer scroll={false} padded={false} edges={isSheet ? [] : ['top']}>
+      {isSheet ? (
+        // SPT-236 follow-up — sheet header mirrors OfficialQuoteScreen:
+        // title left, small grey circular Save + Close on the right.
+        // Same 28×28 sheetClose treatment as the New Invoice sheet so
+        // the two FAB flows feel like one cohesive system.
+        <View style={[styles.sheetHeader, { paddingTop: insets.top + spacing.lg }]}>
+          <Text style={styles.sheetTitle}>
+            {isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
+          </Text>
+          <View style={styles.sheetHeaderRight}>
+            <TouchableOpacity
+              onPress={saveDraft}
+              hitSlop={10}
+              style={styles.sheetClose}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="checkmark" size={18} color={colors.text.secondary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleBack}
+              hitSlop={10}
+              style={styles.sheetClose}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="close" size={18} color={colors.text.secondary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        <ScreenHeader
+          title={isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
+          onBack={handleBack}
+          rightAction={
+            <TouchableOpacity onPress={saveDraft}>
+              <Text style={{ ...typography.labelSm, color: colors.text.primary }}>Save</Text>
+            </TouchableOpacity>
+          }
+        />
+      )}
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Progress summary card */}
@@ -584,14 +623,41 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     paddingBottom: 0,
   },
 
-  // Progress card
+  // SPT-236 follow-up — sheet header treatment matches OfficialQuoteScreen
+  // (title left, small grey circular action buttons right). Only used
+  // when route.name === 'NewCertificate' (the FAB pageSheet entry).
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: spacing.md,
+  },
+  sheetHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  sheetTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+  },
+  sheetClose: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.bg.input,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Progress card — SPT-229 dropped the hairline frame to match the
+  // borderless-card rule codified in Design.md.
   progressCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
     padding: spacing.lg,
     marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     ...shadows.sm,
   },
   progressHeader: {
@@ -621,13 +687,12 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
 
   // Action buttons
+  // SPT-229 — borderless cards.
   linkJobRow: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     padding: spacing.lg,
     marginBottom: spacing.md,
     ...shadows.sm,
@@ -646,6 +711,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     gap: spacing.md,
     marginBottom: spacing.xl,
   },
+  // SPT-229 — borderless cards.
   actionBtn: {
     flex: 1,
     flexDirection: 'row',
@@ -655,8 +721,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
     paddingVertical: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     ...shadows.sm,
   },
   actionBtnLabel: {
@@ -664,12 +728,10 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     color: colors.text.primary,
   },
 
-  // Section checklist
+  // Section checklist — SPT-229 borderless.
   sectionList: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     overflow: 'hidden',
     ...shadows.sm,
   },
