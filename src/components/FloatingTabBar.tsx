@@ -272,40 +272,28 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
       <View style={styles.pillWrapper}>
         {/* Halo backplate — covers the gap between the pill and the
             home indicator, blending the area with whatever scrolled
-            content sits behind. Two builds: blur (light) and dark
-            gradient (dark), mirroring the ScreenHeader pattern so the
-            top + bottom of the screen feel like the same surface.
-            v8 (SPT-235 follow-up):
-            - Light: BlurView (intensity 80 tint=light) frosted-glass
-              backplate, with the prior soft-grey LinearGradient
-              layered on top for the smooth bottom fade. Keeps the
-              previous look while adding the same blur the header uses.
-            - Dark: rounded rectangle filled with a black-to-transparent
-              gradient. Slightly transparent so the home-indicator area
-              reads as a soft darken rather than a hard black blob.
-              No BlurView — the dark header doesn't blur either, and a
-              dark BlurView produces a smeary grey wash on solid dark
-              backgrounds. */}
-        {isDark ? (
-          <View style={styles.haloDarkWrap} pointerEvents="none">
-            <LinearGradient
-              colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']}
-              style={StyleSheet.absoluteFillObject}
-            />
-          </View>
-        ) : (
-          <BlurView
-            intensity={80}
-            tint="light"
-            style={styles.haloBlurWrap}
-            pointerEvents="none"
-          >
-            <LinearGradient
-              colors={['rgba(180,180,190,0)', 'rgba(180,180,190,0.4)']}
-              style={StyleSheet.absoluteFillObject}
-            />
-          </BlurView>
-        )}
+            content sits behind. v9: SUBTLE blur in both modes (was
+            intensity 80, now 20) plus a vertical gradient that fades
+            from transparent at the top to a faint tint at the bottom,
+            so the bottom edge softly disappears into the home-indicator
+            area rather than reading as a sharp blurred rectangle.
+            Light: light tint + soft grey gradient.
+            Dark: dark tint + faint black gradient. */}
+        <BlurView
+          intensity={20}
+          tint={isDark ? 'dark' : 'light'}
+          style={styles.haloBlurWrap}
+          pointerEvents="none"
+        >
+          <LinearGradient
+            colors={
+              isDark
+                ? ['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']
+                : ['rgba(180,180,190,0)', 'rgba(180,180,190,0.25)']
+            }
+            style={StyleSheet.absoluteFillObject}
+          />
+        </BlurView>
 
         <View style={styles.pill}>
         {ready && (
@@ -447,15 +435,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   // LinearGradient to the rounded shape — without it the blur leaks
   // outside the corners as a hard rectangle.
   haloBlurWrap: {
-    position: 'absolute',
-    top: 0,
-    left: -16,
-    right: -16,
-    bottom: -36,
-    borderRadius: 28,
-    overflow: 'hidden',
-  },
-  haloDarkWrap: {
     position: 'absolute',
     top: 0,
     left: -16,
