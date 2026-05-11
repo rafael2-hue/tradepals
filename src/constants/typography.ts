@@ -29,15 +29,19 @@ export const typography = {
   } as TextStyle,
 
   // Section headings
+  // SPT-215 — toned down from Bold(700) to SemiBold(600). Bold was
+  // reading too heavy across screens (every header / page title /
+  // dividers were screaming for attention). SemiBold reads as
+  // confident without the emphasis-on-everything fatigue.
   h1: {
     fontSize: 26,
-    fontFamily: inter.bold,
+    fontFamily: inter.semibold,
     letterSpacing: -0.4,
   } as TextStyle,
 
   h2: {
     fontSize: 22,
-    fontFamily: inter.bold,
+    fontFamily: inter.semibold,
     letterSpacing: -0.2,
   } as TextStyle,
 
@@ -84,9 +88,10 @@ export const typography = {
   } as TextStyle,
 
   // Overlines — uppercase labels
+  // SPT-215 — toned down from Bold(700) to SemiBold(600).
   overline: {
     fontSize: 11,
-    fontFamily: inter.bold,
+    fontFamily: inter.semibold,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
   } as TextStyle,
