@@ -33,24 +33,39 @@ const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
   Network: 'share-social',
 };
 
-// SPT-218 — map of tab name → the route name that lives at the root
-// of that tab's inner stack. Used as the canonical "is this leaf a
-// tab-root surface?" check. Index-based detection alone isn't enough
-// because cross-tab navigation via `navigate('Tab', { screen: 'Inner' })`
-// initialises the inner stack with the inner screen at index 0 (not
-// at index 1 with the root underneath), so an index check incorrectly
-// concludes "at root" for screens reached via the FAB. Matching by
-// route name is robust to that.
+// v3 — pill visibility rule:
 //
-// If a new tab is added (or a tab's root screen is renamed), this
-// map needs an entry — but the failure mode is loud (pill always
-// shows on that tab) rather than silent.
-const TAB_ROOT_SCREENS: Record<string, string> = {
-  Home: 'Home',           // QuoteStackNavigator → HomeScreen
-  Certs: 'EICRList',      // EICRStackNavigator → EICRListScreen
-  Jobs: 'JobsList',       // JobsStackNavigator → JobsListScreen
-  Network: 'ReferralsHome', // ReferralsStackNavigator → ReferralEarningsScreen
-};
+//   Pill HIDES only on full-screen takeovers + modal sheets. On
+//   regular pushed screens (JobDetail, Settings → Earnings, etc.)
+//   the pill STAYS visible so the user can switch tabs without
+//   first backing out — matches iOS-native tab-bar behaviour.
+//
+// Previously we did the inverse (hide on anything past the tab root)
+// which made the pill disappear too aggressively — from JobDetail or
+// from any Quick-Action destination you couldn't reach the other
+// tabs without swipe-back.
+//
+// HIDE_PILL_SCREENS is the explicit allow-list of screens that should
+// hide the pill: every pageSheet (presentation:'pageSheet' in App.tsx)
+// plus every full-screen takeover (camera / voice session). Adding a
+// new pageSheet or session screen requires adding its route name here.
+// Failure mode if forgotten: pill stays visible — visible, not silent.
+const HIDE_PILL_SCREENS = new Set<string>([
+  // PageSheets (drag-to-dismiss modals)
+  'OfficialQuote',     // Jobs
+  'ReferJob',          // Jobs
+  'EditCustomer',      // Jobs
+  'LinkJobPicker',     // Certs
+  'NewCertificate',    // Certs (pageSheet variant of EICRSectionHub)
+  'InvoiceBranding',   // Settings
+  // Full-screen sessions (camera + voice immersive)
+  'LiveSession',       // Quote
+  'EICRSession',       // Certs
+  'EICRCameraScan',    // Certs
+  'EICRVoiceCapture',  // Certs
+  'EICRFieldFill',     // Certs
+  'SignatureCapture',  // Jobs
+]);
 
 // Walk the focused tab's nested state to find the leaf route name —
 // the screen the user is actually looking at right now. Returns the
@@ -99,21 +114,14 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
     tabBarVisibility.reset();
   }, [state.index]);
 
-  // SPT-218 — single source of truth for visibility. Compare the
-  // focused leaf screen against the tab's known root name (TAB_ROOT_SCREENS).
-  // If they match we're on a tab-root surface and the pill shows;
-  // anything else (push, pageSheet, modal, cross-tab nav into a deep
-  // screen) hides the pill automatically. No per-screen opt-out needed.
-  //
-  // Why not just check `state.index !== 0`? Because cross-tab
-  // navigation like `navigate('Certs', { screen: 'EICRSectionHub' })`
-  // initialises the Certs stack with EICRSectionHub at index 0 (the
-  // initial route is replaced, not pushed onto). Index-only detection
-  // would let the pill leak in that case.
+  // v3 — pill stays visible on regular pushes (JobDetail, Settings →
+  // Earnings, etc.), only hides on the explicit HIDE_PILL_SCREENS
+  // allow-list (pageSheets + full-screen sessions). Matches iOS-
+  // native tab-bar behaviour so the user can switch tabs from a
+  // detail page without first backing out.
   const focusedRoute = state.routes[state.index];
   const focusedLeaf = getFocusedLeafName(focusedRoute);
-  const expectedRoot = TAB_ROOT_SCREENS[focusedRoute.name];
-  const navAtRoot = focusedLeaf === expectedRoot;
+  const navAtRoot = !HIDE_PILL_SCREENS.has(focusedLeaf);
 
   // Combined hidden state: scroll-down (subscribers via tabBarVisibility,
   // SPT-101) OR away-from-tab-root nav state. Animated translateY +
