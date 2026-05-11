@@ -43,15 +43,15 @@ export default function Card({ children, onPress, padding = 'md', dark, style }:
 }
 
 const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
+  // SPT-229 — no hairline frame; shadow.sm + bg contrast carries the
+  // surface separation. Rafael trialled this on the Home tiles and
+  // the borderless cards read as cleaner. Codified app-wide.
   card: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     ...shadows.sm,
   },
   darkCard: {
     backgroundColor: colors.session.bg,
-    borderColor: colors.session.border,
   },
 });

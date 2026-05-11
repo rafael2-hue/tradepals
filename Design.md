@@ -148,7 +148,18 @@ Layout constants:
 
 ---
 
-## 7. Shadows
+## 7. Cards (SPT-229)
+
+Card-style surfaces (Quick Actions tiles, hero cards, leads cards, stat tiles, the shared `<Card>` component) use:
+
+- `colors.bg.card` background
+- `radii.lg` (14) corner radius
+- `shadows.sm` (or `md` for hero / lifted cards)
+- **No hairline border.** The shadow + background contrast alone gives enough surface separation. Adding a 1px `border.light` frame on top reads as a "template" double-edged style on iOS — keep cards borderless.
+
+If you find a borderWidth + border.light on a card-shaped View, delete it. The only places hairline borders survive are: separators between list rows (`ListRow.separator`), input fields, and the floating tab pill itself.
+
+## 8. Shadows
 
 `src/constants/shadows.ts`. Each helper returns a `ViewStyle` with iOS shadow + Android elevation, so we can spread `...shadows.button` and have it work on both platforms.
 

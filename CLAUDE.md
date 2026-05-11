@@ -180,7 +180,7 @@ Customer taps electrician's link
 ### Design System
 - **Palette** — White / Onyx (#0D0D0D) / Blue (#007AFF). **Blue is reserved for money-moving actions only** (Book This Job, Pay, Sign In, Send Invoice). AI / voice / recording do NOT use blue.
 - **Typography** — Inter font family (300-900 weights), design tokens in `typography.ts`. Price displays use `Inter_500Medium` 34pt with `-1` letter-spacing across QuoteReview and JobDetail for a consistent weight once a job is booked
-- **Cards** — `colors.bg.card` + 1px `border.light` + `radii.lg` (14) + `shadows.sm`
+- **Cards** — `colors.bg.card` + `radii.lg` (14) + `shadows.sm`. **No hairline border** (SPT-229) — shadow alone gives enough surface separation.
 - **Icons** — Ionicons filled style, black for primary, grey for secondary
 - **Round icon buttons** — use the shared `IconButton` component (40×40 white circle, hairline border, soft `shadows.button`; `variant="onDark"` for photo-hero overlays). Don't hand-roll this — every back / help / header action button across the app goes through it (SPT-52)
 - **Voice / recording buttons** — red (`colors.status.error`) + `mic` Ionicon + standard `shadows.button`. No coloured glow halos anywhere (SPT-48)
@@ -524,7 +524,7 @@ Other recent ships (no priority assigned, but real):
 - Styles defined with `StyleSheet.create` at bottom of file
 - Colors from `src/constants/colors.ts` — never hardcode hex values
 - Shadows: `shadows.sm` on cards, `shadows.button` on buttons, `shadows.lg` on modals only
-- Cards: `colors.bg.card` + `borderWidth: 1` + `colors.border.light` + `radii.lg` + `shadows.sm`
+- Cards: `colors.bg.card` + `radii.lg` + `shadows.sm`. **No hairline border** (SPT-229).
 - **New screens must look like the rest of the app.** Match the existing visual language on every screen we build: card surfaces (`colors.bg.card` + 1px `colors.border.light` + `radii.lg` + `shadows.sm`), section labels in caps via `typography.caption`, headers via the shared `ScreenHeader`, hairline `colors.border.light` dividers between rows. Don't invent new spacing scales, corner radii, or button shapes — pull from `src/constants/`. If a new screen feels visually out of place next to its neighbours, that's a bug, not a stylistic choice.
 - **Primary CTA buttons are blue.** Every primary action button — Save, Continue, Send, Pay, Confirm — uses `<Button variant="payment" />`. `colors.accent` (near-black) is for icon tints and active text states, not button fills. The only exception: destructive actions use `variant="danger"`.
 - **Primary CTAs sit in a sticky bottom bar that slides with the keyboard.** Don't drop the Save / Continue button inside the ScrollView — the user can lose it behind the keyboard. Pattern: an `Animated.View` at the screen's base wrapping a `<Button variant="payment" fullWidth />`. Drive its `paddingBottom` from an `Animated.Value` (initial 34pt for the home indicator) and on every `useKeyboard()` change run `Animated.timing(padBottom, { toValue: keyboardUp ? keyboardHeight + spacing.sm : 34, duration: meta.duration, useNativeDriver: false }).start()` — `meta.duration` comes from the iOS `keyboardWillShow` event so the bar tracks the keyboard frame-perfectly. **Never** snap with a conditional ternary on `paddingBottom` (e.g. `keyboardUp && { paddingBottom: ... }`) — that produces a hard jump that lags one frame behind the keyboard. Reference: `ManualAuthoringScreen.tsx`. Don't use `KeyboardAvoidingView` with `keyboardVerticalOffset` for this — it floats bars unpredictably on iOS 26.
