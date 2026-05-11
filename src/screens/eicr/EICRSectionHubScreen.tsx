@@ -421,10 +421,10 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
             {isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
           </Text>
           <View style={styles.sheetHeaderRight}>
-            {/* Voice + Camera as labelled pills (matching the Unlink
-                pill in LinkJobPickerScreen, but without the red text /
-                without the "Unlink" copy). Same bg.input fill, same
-                pill radius — neutral primary text colour. */}
+            {/* Voice pill (mic icon + label). Camera lives on the
+                per-section camera glyphs — no need to duplicate it
+                here. Pill matches the Unlink chip from LinkJobPicker:
+                bg.input fill, pill radius, neutral primary text. */}
             <TouchableOpacity
               onPress={handleFillAllVoice}
               hitSlop={10}
@@ -432,16 +432,8 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
               activeOpacity={0.7}
               accessibilityLabel="Voice Fill"
             >
+              <Ionicons name="mic" size={14} color={colors.text.primary} />
               <Text style={styles.sheetPillText}>Voice</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={handleScanCamera}
-              hitSlop={10}
-              style={styles.sheetPillBtn}
-              activeOpacity={0.7}
-              accessibilityLabel="Camera Scan"
-            >
-              <Text style={styles.sheetPillText}>Camera</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleBack}
@@ -674,6 +666,9 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   // Matches the Unlink pill in LinkJobPickerScreen (same bg, same
   // radius), minus the red text / "Unlink" word.
   sheetPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderRadius: radii.pill,
