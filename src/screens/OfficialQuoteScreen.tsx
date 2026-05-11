@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -20,7 +20,7 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { Job } from '../types/job';
 import { Quote, LineItem, Material, PartsAllocation } from '../types/quote';
-import { saveOfficialQuote, sendJobInvoice, markInvoicePaid } from '../lib/storage';
+import { saveOfficialQuote, sendJobInvoice, markInvoicePaid, deleteJob } from '../lib/storage';
 import { saveDraft, loadDraft, clearDraft } from '../lib/quote-drafts';
 import { sendPushNotification } from '../lib/notifications';
 import { supabase } from '../lib/supabase';
@@ -131,6 +131,47 @@ export default function OfficialQuoteScreen({
   // restore drafts for jobs that haven't been sent or paid yet —
   // editing a sent invoice is a different flow (SPT-176).
   const [draftRestored, setDraftRestored] = useState(false);
+
+  // SPT-226 — when the user opens "+ New Invoice" from the FAB, a
+  // blank draft job is persisted up-front (FloatingTabBar.handleCreate)
+  // so saveOfficialQuote / sendInvoice UPDATEs land on a real row.
+  // Downside: open + dismiss without typing leaves a £0 "Manual"
+  // ghost in JobsList. Fix: on unmount, if nothing was typed AND the
+  // job has never been invoiced/paid, delete the row. We read the
+  // latest state through a ref so the cleanup sees current values,
+  // not the closure values from the first render.
+  const latestStateRef = useRef({
+    customerName, customerAddress, jobSummary, notes, lineItems,
+    materials, signatureDataUrl,
+  });
+  latestStateRef.current = {
+    customerName, customerAddress, jobSummary, notes, lineItems,
+    materials, signatureDataUrl,
+  };
+  useEffect(() => {
+    return () => {
+      if (!job?.id) return;
+      // Never delete a job that's already been invoiced or paid —
+      // even if the user clears every field, the row's revenue + audit
+      // trail must survive.
+      if (job.invoiceStatus === 'sent' || job.invoiceStatus === 'paid') return;
+      const s = latestStateRef.current;
+      const hasContent =
+        s.customerName.trim() !== '' ||
+        s.customerAddress.trim() !== '' ||
+        s.jobSummary.trim() !== '' ||
+        s.notes.trim() !== '' ||
+        s.lineItems.length > 0 ||
+        s.materials.length > 0 ||
+        !!s.signatureDataUrl;
+      if (!hasContent) {
+        deleteJob(job.id, user?.id).catch(() => {});
+      }
+    };
+    // Run cleanup only on unmount, not on every state change. The ref
+    // above keeps the latest state visible to the cleanup function.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (!job?.id) return;
     if (job.invoiceStatus === 'sent' || job.invoiceStatus === 'paid') {
