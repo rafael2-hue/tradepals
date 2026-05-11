@@ -15,7 +15,6 @@ import { saveJob } from '../lib/storage';
 import type { Job } from '../types/job';
 import type { Quote } from '../types/quote';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
 
 // SPT-90 — iOS-style pill: white outer capsule, light-grey inner capsule
 // for the active tab, blue icon + label on active, black on inactive,
@@ -271,29 +270,25 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
     >
       <View style={styles.pillWrapper}>
         {/* Halo backplate — covers the gap between the pill and the
-            home indicator, blending the area with whatever scrolled
-            content sits behind. v9: SUBTLE blur in both modes (was
-            intensity 80, now 20) plus a vertical gradient that fades
-            from transparent at the top to a faint tint at the bottom,
-            so the bottom edge softly disappears into the home-indicator
-            area rather than reading as a sharp blurred rectangle.
-            Light: light tint + soft grey gradient.
-            Dark: dark tint + faint black gradient. */}
-        <BlurView
-          intensity={20}
-          tint={isDark ? 'dark' : 'light'}
+            home indicator. v10: gradient-only (no BlurView). BlurView
+            produced visible hard rectangular edges that read as a
+            "boxed look" at every intensity — the only way to soften
+            those edges is a MaskedView gradient mask, which requires
+            @react-native-masked-view/masked-view (native rebuild).
+            Pure LinearGradient gives a smooth fade in both modes
+            with no hard edges; the trade is no actual content blur,
+            just a soft tint. Worth it for the aesthetic.
+            Light: soft grey, transparent → 0.35.
+            Dark:  soft black, transparent → 0.45. */}
+        <LinearGradient
+          colors={
+            isDark
+              ? ['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)']
+              : ['rgba(180,180,190,0)', 'rgba(180,180,190,0.35)']
+          }
           style={styles.haloBlurWrap}
           pointerEvents="none"
-        >
-          <LinearGradient
-            colors={
-              isDark
-                ? ['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']
-                : ['rgba(180,180,190,0)', 'rgba(180,180,190,0.25)']
-            }
-            style={StyleSheet.absoluteFillObject}
-          />
-        </BlurView>
+        />
 
         <View style={styles.pill}>
         {ready && (
