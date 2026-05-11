@@ -322,8 +322,22 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
               target: route.key,
               canPreventDefault: true,
             });
-            if (!focused && !event.defaultPrevented) {
+            if (event.defaultPrevented) return;
+            if (!focused) {
               navigation.navigate(route.name);
+              return;
+            }
+            // Already on this tab — pop the inner stack back to its
+            // root. Matches iOS's default tab-bar behaviour: tapping
+            // the active tab returns you to the top of its stack.
+            // Without this, tapping Jobs while on JobDetail (or Certs
+            // while on EICRSectionHub) was a silent no-op and the user
+            // had to swipe-back manually to escape.
+            const inner = route.state as any;
+            if (inner && typeof inner.index === 'number' && inner.index > 0) {
+              navigation.navigate(route.name, {
+                screen: inner.routes[0]?.name,
+              } as never);
             }
           };
 
