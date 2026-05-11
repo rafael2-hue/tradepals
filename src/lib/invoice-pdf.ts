@@ -71,6 +71,16 @@ function buildInvoiceHtml(params: {
   // (electricians.logo_url). When present, renders above the business
   // name in the invoice header. Falls back to text-only when missing.
   companyLogoUrl?: string;
+  // SPT-217 / SPT-232 — branding overrides. All optional; sensible
+  // defaults applied below so old callers that don't pass them still
+  // get the iOS-blue / onyx baseline.
+  //   brandColor       — Pay button background (default #007AFF).
+  //   secondaryColor   — header divider + Total Due rule + job-summary
+  //                       left bar (default #0D0D0D).
+  //   buttonText       — overrides "Pay {amount}" button label.
+  brandColor?: string;
+  secondaryColor?: string;
+  buttonText?: string;
 }): string {
   const {
     electricianName,
@@ -89,6 +99,11 @@ function buildInvoiceHtml(params: {
     signatureDataUrl,
     companyLogoUrl,
   } = params;
+  // Defaults applied here so the rest of the template can interpolate
+  // the values directly without `||` fallbacks scattered through.
+  const brandColor = params.brandColor || '#007AFF';
+  const secondaryColor = params.secondaryColor || '#0D0D0D';
+  const buttonText = (params.buttonText || '').trim();
 
   const invoiceNumber = `INV-${jobId.slice(0, 8).toUpperCase()}`;
   const formattedDate = formatDate(invoiceDate);
@@ -151,6 +166,7 @@ function buildInvoiceHtml(params: {
     electricianEmail ? `<p style="font-size: 13px; color: #666;">${esc(electricianEmail)}</p>` : '',
   ].join('');
 
+  const payButtonLabel = buttonText || `Pay ${formatCurrency(totalAmount)}`;
   const paymentSectionHtml = paymentUrl
     ? `
     <!-- Payment Section -->
@@ -159,7 +175,7 @@ function buildInvoiceHtml(params: {
         <td style="padding: 28px 24px; text-align: center;">
           <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px; color: #0D0D0D; margin-bottom: 8px;">Pay Online</p>
           <p style="font-size: 14px; color: #444; margin-bottom: 18px;">Pay securely by card, Apple Pay or Google Pay.</p>
-          <a href="${esc(paymentUrl)}" style="display: inline-block; background: #007AFF; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 36px; border-radius: 8px; letter-spacing: 0.3px;">Pay ${formatCurrency(totalAmount)}</a>
+          <a href="${esc(paymentUrl)}" style="display: inline-block; background: ${esc(brandColor)}; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 36px; border-radius: 8px; letter-spacing: 0.3px;">${esc(payButtonLabel)}</a>
           <p style="margin-top: 16px; font-size: 11px; color: #888;">If the button doesn't work, copy and paste:</p>
           <p style="font-size: 11px; word-break: break-all; margin-top: 4px;"><a href="${esc(paymentUrl)}" style="color: #888; text-decoration: underline;">${esc(paymentUrl)}</a></p>
         </td>
@@ -209,7 +225,7 @@ function buildInvoiceHtml(params: {
 <body>
   <div class="container">
     <!-- Header (table layout for reliable print rendering) -->
-    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 40px; padding-bottom: 24px; border-bottom: 2px solid #0D0D0D;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 40px; padding-bottom: 24px; border-bottom: 2px solid ${esc(secondaryColor)};">
       <tr>
         <td style="vertical-align: top;">
           ${companyLogoUrl
@@ -244,7 +260,7 @@ function buildInvoiceHtml(params: {
     <!-- Job Summary -->
     <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 32px;">
       <tr>
-        <td style="background: #F5F5F5; border-left: 3px solid #0D0D0D; padding: 16px 20px;">
+        <td style="background: #F5F5F5; border-left: 3px solid ${esc(secondaryColor)}; padding: 16px 20px;">
           <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #0D0D0D; margin-bottom: 6px;">Job Description</p>
           <p style="font-size: 14px; color: #444;">${esc(jobSummary)}</p>
         </td>
@@ -287,8 +303,8 @@ function buildInvoiceHtml(params: {
               <td style="padding: 8px 0; font-size: 14px; color: #444; text-align: right;">${formatCurrency(totalAmount)}</td>
             </tr>`}
             <tr>
-              <td style="border-top: 2px solid #0D0D0D; padding-top: 12px; font-size: 18px; font-weight: 700; color: #0D0D0D;">Total Due</td>
-              <td style="border-top: 2px solid #0D0D0D; padding-top: 12px; font-size: 18px; font-weight: 700; color: #0D0D0D; text-align: right;">${formatCurrency(totalAmount)}</td>
+              <td style="border-top: 2px solid ${esc(secondaryColor)}; padding-top: 12px; font-size: 18px; font-weight: 700; color: #0D0D0D;">Total Due</td>
+              <td style="border-top: 2px solid ${esc(secondaryColor)}; padding-top: 12px; font-size: 18px; font-weight: 700; color: #0D0D0D; text-align: right;">${formatCurrency(totalAmount)}</td>
             </tr>
           </table>
         </td>
@@ -340,8 +356,14 @@ function buildInvoiceEmailHtml(params: {
   jobSummary: string;
   totalAmount: number;
   paymentUrl?: string;
+  // SPT-217 / SPT-232 — branding overrides for the email Pay button.
+  brandColor?: string;
+  buttonText?: string;
 }): string {
   const { electricianName, electricianPhone, customerName, jobSummary, totalAmount, paymentUrl } = params;
+  const brandColor = params.brandColor || '#007AFF';
+  const buttonText = (params.buttonText || '').trim();
+  const payButtonLabel = buttonText || `Pay ${formatCurrency(totalAmount)}`;
 
   const paymentBlockHtml = paymentUrl
     ? `
@@ -349,8 +371,8 @@ function buildInvoiceEmailHtml(params: {
             <td align="center" style="padding: 24px 0;">
               <table cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td align="center" style="border-radius: 8px; background: #007AFF;">
-                    <a href="${esc(paymentUrl)}" target="_blank" style="display: inline-block; padding: 14px 36px; font-size: 16px; font-weight: 600; color: #FFFFFF; text-decoration: none; border-radius: 8px; letter-spacing: 0.3px;">Pay ${formatCurrency(totalAmount)}</a>
+                  <td align="center" style="border-radius: 8px; background: ${esc(brandColor)};">
+                    <a href="${esc(paymentUrl)}" target="_blank" style="display: inline-block; padding: 14px 36px; font-size: 16px; font-weight: 600; color: #FFFFFF; text-decoration: none; border-radius: 8px; letter-spacing: 0.3px;">${esc(payButtonLabel)}</a>
                   </td>
                 </tr>
               </table>
@@ -482,6 +504,10 @@ export async function generateInvoicePdf(params: {
   signatureDataUrl?: string;
   // SPT-217 — optional electrician logo (public URL from Supabase Storage).
   companyLogoUrl?: string;
+  // SPT-217 / SPT-232 — branding overrides forwarded to buildInvoiceHtml.
+  brandColor?: string;
+  secondaryColor?: string;
+  buttonText?: string;
 }): Promise<void> {
   if (!Print) {
     Alert.alert('Unavailable', 'PDF generation is not available on this device.');
@@ -532,6 +558,10 @@ export async function previewInvoicePdf(params: {
   paymentUrl?: string;
   signatureDataUrl?: string; // SPT-117
   companyLogoUrl?: string; // SPT-217
+  // SPT-217 / SPT-232 — branding overrides forwarded to buildInvoiceHtml.
+  brandColor?: string;
+  secondaryColor?: string;
+  buttonText?: string;
 }): Promise<void> {
   if (!Print) {
     Alert.alert('Unavailable', 'PDF preview is not available on this device.');
@@ -591,6 +621,10 @@ export async function sendInvoiceViaEmail(params: {
   paymentUrl?: string;
   signatureDataUrl?: string; // SPT-117
   companyLogoUrl?: string; // SPT-217
+  // SPT-217 / SPT-232 — branding overrides forwarded to buildInvoiceHtml + Email.
+  brandColor?: string;
+  secondaryColor?: string;
+  buttonText?: string;
 }): Promise<InvoiceDispatchResult> {
   // Generate invoice PDF — includes payment section with the blue "Pay" button
   const pdfUri = await (async () => {
@@ -612,6 +646,9 @@ export async function sendInvoiceViaEmail(params: {
         paymentUrl: params.paymentUrl,
         signatureDataUrl: params.signatureDataUrl,
         companyLogoUrl: params.companyLogoUrl,
+        brandColor: params.brandColor,
+        secondaryColor: params.secondaryColor,
+        buttonText: params.buttonText,
       });
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       return uri;
@@ -620,7 +657,9 @@ export async function sendInvoiceViaEmail(params: {
 
   const subject = `Invoice from ${params.electricianName} — ${formatCurrency(params.totalAmount)}`;
 
-  // HTML email body — clean white/onyx layout with a prominent blue pay button
+  // HTML email body — clean white/onyx layout with a prominent pay
+  // button (now in the electrician's brandColor + with their custom
+  // label when set, per SPT-217 / SPT-232).
   const htmlBody = buildInvoiceEmailHtml({
     electricianName: params.electricianName,
     electricianPhone: params.electricianPhone,
@@ -628,6 +667,8 @@ export async function sendInvoiceViaEmail(params: {
     jobSummary: params.jobSummary,
     totalAmount: params.totalAmount,
     paymentUrl: params.paymentUrl,
+    brandColor: params.brandColor,
+    buttonText: params.buttonText,
   });
 
   // Plain text fallback — used only by the mailto fallback path below

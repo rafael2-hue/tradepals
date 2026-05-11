@@ -236,6 +236,11 @@ export default function OfficialQuoteScreen({
       electricianPhone: electrician?.phone ?? undefined,
       electricianEmail: user?.email ?? undefined,
       companyLogoUrl: electrician?.logo_url ?? undefined,
+      // SPT-217 / SPT-232 — pass the electrician's custom branding so
+      // the preview matches what the customer will receive.
+      brandColor: (electrician as any)?.invoice_brand_color ?? undefined,
+      secondaryColor: (electrician as any)?.invoice_secondary_color ?? undefined,
+      buttonText: (electrician as any)?.invoice_button_text ?? undefined,
       customerName: customerName || 'Customer',
       customerAddress: job?.quote?.customer_address ?? undefined,
       jobSummary: jobSummary || 'Electrical work',
@@ -656,6 +661,10 @@ export default function OfficialQuoteScreen({
           electricianPhone: electrician?.phone ?? undefined,
           electricianEmail: user?.email ?? undefined,
           companyLogoUrl: electrician?.logo_url ?? undefined,
+          // SPT-217 / SPT-232 — branding goes out with the email + PDF.
+          brandColor: (electrician as any)?.invoice_brand_color ?? undefined,
+          secondaryColor: (electrician as any)?.invoice_secondary_color ?? undefined,
+          buttonText: (electrician as any)?.invoice_button_text ?? undefined,
           customerName,
           customerAddress: job.quote?.customer_address ?? undefined,
           jobSummary,

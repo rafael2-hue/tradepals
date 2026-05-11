@@ -6,6 +6,7 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../../hooks/useColors';
@@ -71,20 +72,29 @@ export default function CustomerInvoiceScreen({
       return;
     }
 
-    // Fetch electrician name + branding (SPT-217 — invoice_brand_color
-    // / invoice_brand_icon let the electrician theme their customer-
-    // facing invoices, picked from Settings → Branding).
+    // Fetch electrician name + full branding bundle (SPT-217 / SPT-232).
+    // - logo_url: optional company logo (PNG/JPG) shown above name
+    // - invoice_brand_color: primary — Pay button + letter-avatar bg
+    // - invoice_secondary_color: divider lines + line work
+    // - invoice_button_text: optional custom Pay button label
+    // The select is public-read via RLS so the guest customer (no
+    // auth) can pull these via the invoice URL.
     const { data: elec } = await supabase
       .from('electricians')
-      .select('business_name, invoice_brand_color, invoice_brand_icon')
+      .select(
+        'business_name, logo_url, invoice_brand_color, invoice_secondary_color, invoice_button_text',
+      )
       .eq('id', data.electrician_id)
       .single();
 
+    const e = elec as any;
     setInvoice({
       ...data,
       electrician_business_name: elec?.business_name || 'Your Electrician',
-      brand_color: (elec as any)?.invoice_brand_color || '#007AFF',
-      brand_icon: (elec as any)?.invoice_brand_icon || 'flash',
+      logo_url: elec?.logo_url ?? null,
+      brand_color: e?.invoice_brand_color || '#007AFF',
+      secondary_color: e?.invoice_secondary_color || '#0D0D0D',
+      button_text: (e?.invoice_button_text || '').trim() || null,
     });
     setPaid(data.invoice_status === 'paid');
     setLoading(false);
@@ -208,26 +218,41 @@ export default function CustomerInvoiceScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Invoice Header — SPT-217: brand circle (color + icon) above
-            the business name. Falls back to iOS-blue + flash icon if
-            the electrician hasn't set their branding yet. */}
+        {/* Invoice Header — SPT-217 / SPT-232: company logo above the
+            business name when set, else a letter-avatar in the
+            electrician's primary brand colour. A 2px divider in the
+            secondary brand colour sits below the header, matching the
+            invoice-pdf.ts layout so the on-screen view feels like the
+            same document the customer receives. */}
         <View style={styles.invoiceHeader}>
-          <View
-            style={[
-              styles.brandCircle,
-              { backgroundColor: (invoice as any).brand_color || '#007AFF' },
-            ]}
-          >
-            <Ionicons
-              name={(invoice as any).brand_icon || 'flash'}
-              size={26}
-              color="#FFFFFF"
+          {invoice.logo_url ? (
+            <Image
+              source={{ uri: invoice.logo_url }}
+              style={styles.brandLogo}
+              resizeMode="contain"
             />
-          </View>
+          ) : (
+            <View
+              style={[
+                styles.brandCircle,
+                { backgroundColor: invoice.brand_color || '#007AFF' },
+              ]}
+            >
+              <Text style={styles.brandLetter}>
+                {(invoice.electrician_business_name || 'B').trim().charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          )}
           <Text style={styles.businessName}>{invoice.electrician_business_name}</Text>
           <Text style={styles.invoiceDate}>
             Issued {formatDate(invoice.invoice_sent_at)}
           </Text>
+          <View
+            style={[
+              styles.brandDivider,
+              { backgroundColor: invoice.secondary_color || '#0D0D0D' },
+            ]}
+          />
         </View>
 
         {/* Amount Card */}
@@ -304,16 +329,23 @@ export default function CustomerInvoiceScreen({
         <View style={{ height: paid ? 60 : 200 }} />
       </ScrollView>
 
-      {/* Pay Button */}
+      {/* Pay Button — SPT-217 / SPT-232: backgroundColor overridden to
+          the electrician's primary brand colour, label overridden by
+          their custom invoice_button_text when set. */}
       {!paid && (
         <View style={styles.payBar}>
           <Button
-            title={paying ? 'Processing...' : `Pay ${formatGBP(invoice.invoice_amount)}`}
+            title={
+              paying
+                ? 'Processing...'
+                : invoice.button_text || `Pay ${formatGBP(invoice.invoice_amount)}`
+            }
             variant="payment"
             onPress={handlePay}
             disabled={paying}
             loading={paying}
             fullWidth
+            style={{ backgroundColor: invoice.brand_color || '#007AFF' }}
             iconLeft={
               !paying ? (
                 <Ionicons name="card-outline" size={18} color={colors.text.inverse} />
@@ -347,7 +379,15 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     marginBottom: spacing.xl,
     alignItems: 'center',
   },
-  // SPT-217 — brand circle (colour + icon) above the business name.
+  // SPT-217 / SPT-232 — header treatment.
+  // - brandLogo: customer-uploaded company logo (max 56pt high)
+  // - brandCircle: letter-avatar fallback when no logo
+  // - brandDivider: 2pt line in the secondary brand colour, below
+  brandLogo: {
+    height: 56,
+    width: 200,
+    marginBottom: spacing.md,
+  },
   brandCircle: {
     width: 56,
     height: 56,
@@ -355,6 +395,16 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.md,
+  },
+  brandLetter: {
+    ...typography.h2,
+    color: '#FFFFFF',
+    fontSize: 26,
+  },
+  brandDivider: {
+    height: 2,
+    width: '100%',
+    marginTop: spacing.lg,
   },
   businessName: {
     ...typography.h2,
