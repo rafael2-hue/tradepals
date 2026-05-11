@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -62,6 +63,7 @@ export default function OfficialQuoteScreen({
 }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   const job: Job = route.params?.job;
 
   // SPT-218 — pill auto-hides on any non-root screen now (FloatingTabBar
@@ -834,7 +836,7 @@ export default function OfficialQuoteScreen({
 
   if (!job) {
     return (
-      <View style={styles.sheetRoot}>
+      <View style={[styles.sheetRoot, { paddingTop: insets.top }]}>
         <View style={styles.sheetHeader}>
           <Text style={styles.sheetTitle}>Invoice</Text>
           <TouchableOpacity
