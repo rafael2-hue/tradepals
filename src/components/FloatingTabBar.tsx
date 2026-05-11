@@ -185,14 +185,28 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
         Alert.alert('Could not start invoice', 'Please try again.');
         return;
       }
-      navigation.navigate('Jobs', { screen: 'OfficialQuote', params: { job } } as never);
+      // initial: false — same reason as the cert path below: forces the
+      // Jobs stack to include JobsList as the underlying route so the
+      // OfficialQuote pageSheet slides up over it, instead of being
+      // the lone initial route (which kills the slide-up animation).
+      navigation.navigate('Jobs', {
+        screen: 'OfficialQuote',
+        initial: false,
+        params: { job },
+      } as never);
     } else if (event === 'eicr' || event === 'eic' || event === 'meiwc') {
       // SPT-236 — route to the pageSheet registration so cert
-      // creation slides up like the New Invoice flow. Editing an
-      // existing cert (via EICRList row tap) still uses the standard
-      // slide-from-right EICRSectionHub registration.
+      // creation slides up like the New Invoice flow. `initial: false`
+      // is critical: without it, when Certs hasn't been visited yet
+      // the inner stack initialises with NewCertificate as its sole
+      // route at index 0, and iOS won't play the sheet slide-up
+      // animation (pageSheet only animates when PUSHED on top of
+      // another screen). With `initial: false`, the stack is set up
+      // as [EICRList, NewCertificate] and the sheet slides up over
+      // EICRList, just like New Invoice slides up over JobsList.
       navigation.navigate('Certs', {
         screen: 'NewCertificate',
+        initial: false,
         params: { certificateType: event },
       } as never);
     }
