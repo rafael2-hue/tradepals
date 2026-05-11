@@ -996,30 +996,8 @@ export default function JobDetailScreen({
                   case 'edit_invoice':
                     navigation.navigate('OfficialQuote', { job });
                     break;
-                  case 'edit_customer':
-                    navigation.navigate('EditCustomer', {
-                      job,
-                      onSaved: (next: { name: string; email: string; phone: string }) => {
-                        // Optimistic local update so the hero card and
-                        // contact rows reflect the change immediately.
-                        setJob((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                customerEmail: next.email || undefined,
-                                customerPhone: next.phone || undefined,
-                                quote: {
-                                  ...prev.quote,
-                                  customer_name: next.name,
-                                  customer_email: next.email || undefined,
-                                  customer_phone: next.phone || undefined,
-                                } as any,
-                              }
-                            : prev,
-                        );
-                      },
-                    });
-                    break;
+                  // SPT-227 — edit_customer removed; the invoice sheet
+                  // is the single place to update customer details.
                   case 'refer':
                     navigation.navigate('ReferJob', {
                       jobId: job.id,
@@ -1071,11 +1049,9 @@ export default function JobDetailScreen({
                       image: Platform.select({ ios: 'doc.text', android: 'ic_menu_edit' }),
                     }]
                   : []),
-                {
-                  id: 'edit_customer',
-                  title: 'Edit customer details',
-                  image: Platform.select({ ios: 'person', android: 'ic_menu_edit' }),
-                },
+                // SPT-227 — 'Edit customer details' removed. Customer
+                // name / email / phone / address are edited inside the
+                // invoice sheet alongside the rest of the invoice form.
                 ...(job.invoiceStatus !== 'paid' && !job.referredBy
                   ? [{
                       id: 'refer',

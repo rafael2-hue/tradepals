@@ -102,6 +102,16 @@ export default function OfficialQuoteScreen({
   const [customerAddressVerified, setCustomerAddressVerified] = useState<boolean>(
     job?.customerAddressVerified ?? false,
   );
+  // SPT-227 — customer email + phone now live inside the invoice
+  // sheet, eliminating the standalone EditCustomer screen. Seed from
+  // jobs.customer_email / customer_phone (top-level columns) or fall
+  // back to the embedded values on the quote object.
+  const [customerEmail, setCustomerEmail] = useState<string>(
+    (job as any)?.customerEmail ?? (seed as any)?.customer_email ?? '',
+  );
+  const [customerPhone, setCustomerPhone] = useState<string>(
+    (job as any)?.customerPhone ?? (seed as any)?.customer_phone ?? '',
+  );
   const [jobSummary, setJobSummary] = useState(seed?.job_summary ?? '');
   const [notes, setNotes] = useState(seed?.notes ?? '');
   const [lineItems, setLineItems] = useState<EditableLineItem[]>(
@@ -355,6 +365,10 @@ export default function OfficialQuoteScreen({
             ...baseQuote,
             customer_name: customerName || baseQuote.customer_name || '',
             customer_address: customerAddress || baseQuote.customer_address || null,
+            // SPT-227 — embed email + phone on the quote too so
+            // historical / archival reads see the same value.
+            customer_email: customerEmail.trim() || null,
+            customer_phone: customerPhone.trim() || null,
             job_summary: jobSummary || baseQuote.job_summary || '',
             line_items: cleanLineItems,
             materials: cleanMaterials,
@@ -368,6 +382,9 @@ export default function OfficialQuoteScreen({
           customer_lat: customerLat ?? null,
           customer_lng: customerLng ?? null,
           customer_address_verified: customerAddressVerified,
+          // SPT-227 — top-level columns drive contact rows on JobDetail.
+          customer_email: customerEmail.trim() || null,
+          customer_phone: customerPhone.trim() || null,
         };
         if (baseOfficial) {
           updates.official_quote = {
@@ -398,6 +415,8 @@ export default function OfficialQuoteScreen({
     draftRestored,
     customerName,
     customerAddress,
+    customerEmail,
+    customerPhone,
     customerLat,
     customerLng,
     customerAddressVerified,
@@ -997,6 +1016,29 @@ export default function OfficialQuoteScreen({
               }}
               placeholder="Address"
               textInputStyle={styles.formInput}
+            />
+            <View style={styles.formDivider} />
+            {/* SPT-227 — customer email + phone moved into the invoice
+                sheet so there's no separate "Edit customer details"
+                action. Both auto-persist alongside the rest of the form. */}
+            <TextInput
+              style={styles.formInput}
+              value={customerEmail}
+              onChangeText={setCustomerEmail}
+              placeholder="Customer email"
+              placeholderTextColor={colors.text.tertiary}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              autoCorrect={false}
+            />
+            <View style={styles.formDivider} />
+            <TextInput
+              style={styles.formInput}
+              value={customerPhone}
+              onChangeText={setCustomerPhone}
+              placeholder="Customer phone"
+              placeholderTextColor={colors.text.tertiary}
+              keyboardType="phone-pad"
             />
             <View style={styles.formDivider} />
             <TextInput
