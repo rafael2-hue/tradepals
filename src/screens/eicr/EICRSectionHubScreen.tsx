@@ -241,13 +241,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   const applicableSectionKeys = CERTIFICATE_SECTIONS[certType] ?? CERTIFICATE_SECTIONS.eicr;
   const filteredSections = SECTIONS.filter((s) => applicableSectionKeys.includes(s.key));
   const [hasSaved, setHasSaved] = useState(!!existingCert);
-  const [showHelp, setShowHelp] = useState(false);
-
-  // SPT-92 — walkthrough no longer auto-pops on fresh signup. Manual
-  // help button still triggers it via setShowHelp(true).
-  const handleDismissHelp = () => {
-    setShowHelp(false);
-  };
+  // SPT-219 — per-screen help button removed; walkthrough lives in Settings.
 
   // When returning from EICRReview, pick up the updated certificate
   useFocusEffect(
@@ -411,14 +405,9 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
         title={isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
         onBack={handleBack}
         rightAction={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <IconButton onPress={() => setShowHelp(true)} accessibilityLabel="Help">
-              <Ionicons name="help-circle" size={20} color={colors.text.primary} />
-            </IconButton>
-            <TouchableOpacity onPress={saveDraft}>
-              <Text style={{ ...typography.labelSm, color: colors.text.primary }}>Save</Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity onPress={saveDraft}>
+            <Text style={{ ...typography.labelSm, color: colors.text.primary }}>Save</Text>
+          </TouchableOpacity>
         }
       />
 
@@ -582,11 +571,6 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
         </View>
       )}
 
-      <HelpWalkthrough
-        visible={showHelp}
-        onDismiss={handleDismissHelp}
-        slides={EICR_HELP_SLIDES}
-      />
     </ScreenContainer>
   );
 }

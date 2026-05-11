@@ -515,14 +515,11 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
   const certLabel = CERTIFICATE_TYPE_INFO[certType]?.shortLabel ?? 'EICR';
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   // SPT-56 — shared hook handles the Keyboard.addListener boilerplate;
   // every screen with a bottom action bar uses the same `useKeyboardVisible`
   // so the behaviour stays identical app-wide.
   const keyboardUp = useKeyboardVisible();
-
-  // SPT-92 — walkthrough no longer auto-pops on fresh signup. Manual
-  // help button still triggers it via setShowHelp(true).
+  // SPT-219 — per-screen help button removed; walkthrough in Settings.
 
   const scrollViewRef = useRef<ScrollView>(null);
   const sectionOffsets = useRef<Record<string, number>>({});
@@ -720,11 +717,6 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             StackActions.popTo('EICRSectionHub', { updatedCertificate: cert }),
           );
         }}
-        rightAction={
-          <IconButton onPress={() => setShowHelp(true)} accessibilityLabel="Help">
-            <Ionicons name="help-circle" size={20} color={colors.text.primary} />
-          </IconButton>
-        }
       />
 
       {/* SPT-56 — keyboardVerticalOffset 90 left the save bar / inputs floating
@@ -1078,11 +1070,6 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
       </View>
       </KeyboardAvoidingView>
 
-      <HelpWalkthrough
-        visible={showHelp}
-        onDismiss={() => setShowHelp(false)}
-        slides={REVIEW_HELP_SLIDES}
-      />
     </SafeAreaView>
   );
 }

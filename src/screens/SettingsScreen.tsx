@@ -22,7 +22,8 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
-import { ScreenContainer, ScreenHeader, SectionHeader, SettingsGroup, SettingsRow, ConnectionLogo } from '../components/ui';
+import { ScreenContainer, ScreenHeader, SectionHeader, SettingsGroup, SettingsRow, ConnectionLogo, HelpWalkthrough } from '../components/ui';
+import type { HelpSlide } from '../components/ui';
 import { getSubscriptionStatus, TIER_CONFIG, SubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature } from '../lib/subscription';
 import { fetchEarnedTodayPence } from '../lib/payouts';
 import { useTheme, ThemePreference } from '../contexts/ThemeContext';
@@ -68,12 +69,35 @@ function confirmDisconnect(providerName: string, body: string, onConfirm: () => 
   ]);
 }
 
+// SPT-219 — single canonical walkthrough deck. Migrated from
+// NewQuoteScreen so the per-screen help buttons could be retired.
+const WALKTHROUGH_SLIDES: HelpSlide[] = [
+  {
+    icon: 'options',
+    title: 'Choose an Option',
+    subtitle: 'Send an Estimate, write each line yourself, or run a live camera session — pick whichever is fastest.',
+  },
+  {
+    icon: 'flash',
+    title: 'AI Generates the Quote',
+    subtitle: 'AI uses your pricing rules to generate a detailed quote in seconds.',
+  },
+  {
+    icon: 'send',
+    title: 'Send to Your Customer',
+    subtitle: 'Review, tweak if needed, then share to collect payment.',
+  },
+];
+
 export default function SettingsScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { electrician, signOut, user } = useAuth();
   const { preference: themePreference, setPreference: setThemePreference } = useTheme();
   const [notifications, setNotifications] = useState(true);
+  // SPT-219 — single canonical entry point for the walkthrough now
+  // that the per-screen help buttons are gone.
+  const [showWalkthrough, setShowWalkthrough] = useState(false);
   const [subStatus, setSubStatus] = useState<SubscriptionStatus | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [earnedTodayPence, setEarnedTodayPence] = useState(0);
@@ -658,10 +682,23 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
       />
       <SettingsGroup>
+        {/* SPT-219 — Walkthrough lives here (canonical), no longer
+            in per-screen header help buttons. */}
+        <SettingsRow
+          label="App walkthrough"
+          icon={<Ionicons name="play-circle-outline" size={18} color={colors.text.secondary} />}
+          onPress={() => setShowWalkthrough(true)}
+        />
         <SettingsRow label="Terms of Service" onPress={() => Linking.openURL('https://TradePals.co/terms')} />
         <SettingsRow label="Privacy Policy" onPress={() => Linking.openURL('https://TradePals.co/privacy')} />
         <SettingsRow label="Version" value="1.0.0" separator={false} />
       </SettingsGroup>
+
+      <HelpWalkthrough
+        visible={showWalkthrough}
+        onDismiss={() => setShowWalkthrough(false)}
+        slides={WALKTHROUGH_SLIDES}
+      />
 
       {/* SPT-142 — Delete Account is the nuclear option; pushed to the very
           bottom of the page so it's never adjacent to Sign Out and a stray

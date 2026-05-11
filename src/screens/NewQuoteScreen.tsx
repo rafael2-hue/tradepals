@@ -17,39 +17,18 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { HelpWalkthrough, ProfileAvatarButton, IconButton } from '../components/ui';
-import type { HelpSlide } from '../components/ui';
+import { ProfileAvatarButton } from '../components/ui';
 import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
 
-const HELP_SLIDES: HelpSlide[] = [
-  {
-    icon: 'options',
-    title: 'Choose an Option',
-    subtitle: 'Send an Estimate, write each line yourself, or run a live camera session — pick whichever is fastest.',
-  },
-  {
-    icon: 'flash',
-    title: 'AI Generates the Quote',
-    subtitle: 'AI uses your pricing rules to generate a detailed quote in seconds.',
-  },
-  {
-    icon: 'send',
-    title: 'Send to Your Customer',
-    subtitle: 'Review, tweak if needed, then share to collect payment.',
-  },
-];
+// SPT-219 — HELP_SLIDES moved to SettingsScreen as the canonical
+// walkthrough deck; the per-screen help button + modal are gone.
 
 export default function NewQuoteScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  // SPT-92 — walkthrough no longer auto-pops on fresh signup. Manual
-  // help button still triggers it via setShowHelp(true).
-  const [showHelp, setShowHelp] = useState(false);
+  // SPT-219 — per-screen help button + walkthrough removed.
+  // Walkthrough now lives in Settings → App walkthrough.
   const hideOnScroll = useScrollToHideTabBar();
-
-  const handleDismissHelp = () => {
-    setShowHelp(false);
-  };
 
   const requestCameraAndMic = async (): Promise<boolean> => {
     const cam = await Camera.requestCameraPermissionsAsync();
@@ -83,9 +62,6 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
         <View style={styles.headerRow}>
           <ProfileAvatarButton />
           <View style={{ flex: 1 }} />
-          <IconButton onPress={() => setShowHelp(true)} accessibilityLabel="Help">
-            <Ionicons name="help-circle" size={20} color={colors.text.primary} />
-          </IconButton>
         </View>
         <Text style={styles.pageTitle}>New Quote</Text>
         <Text style={styles.pageSubtitle}>
@@ -141,11 +117,6 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
         </TouchableOpacity>
       </ScrollView>
 
-      <HelpWalkthrough
-        visible={showHelp}
-        onDismiss={handleDismissHelp}
-        slides={HELP_SLIDES}
-      />
     </SafeAreaView>
   );
 }
