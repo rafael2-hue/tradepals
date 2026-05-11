@@ -172,8 +172,22 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     const status = statusColors[item.status] || statusColors.in_progress;
     const certType = CERTIFICATE_TYPE_INFO[item.certificateType ?? 'eicr'];
 
-    // SPT-228 — RevealCard removed from the cert list for the same
-    // reason as JobsList: static render reads as a tool, not a demo.
+    // SPT-221 — match JobsList row treatment: avatarInitials drawn
+    // from the client name (same as JobsList builds from quote
+    // customer_name). The old left-edge statusColor bar is dropped
+    // — the cert-status badge on the right already carries the
+    // state signal, the bar duplicated it. avatarStatus isn't used
+    // here because its types are payment-statuses (paid/sent/etc)
+    // which don't map to cert statuses (in_progress/completed).
+    const name = item.clientName || 'No name';
+    const initials =
+      name
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((p) => p[0]?.toUpperCase() ?? '')
+        .join('') || '?';
+
     return (
       <Swipeable
         ref={(ref: Swipeable | null) => {
@@ -183,11 +197,11 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
         overshootRight={false}
       >
         <ListRow
-          title={item.clientName || 'No name'}
+          title={name}
           subtitle={item.installationAddress || item.clientAddress || 'No address'}
           rightLabel={certType.shortLabel}
           rightSublabel={formatDate(item.createdAt)}
-          statusColor={getStatusColor(item.status)}
+          avatarInitials={initials}
           badge={
             <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
               <Text style={[styles.statusBadgeText, { color: status.text }]}>
