@@ -323,16 +323,10 @@ function SettingsStackNavigator() {
   );
 }
 
-/** Hide the floating tab bar whenever the user is deeper than the root screen of any stack */
-function hideTabOnSubScreens(route: any) {
-  const state = route.state;
-  // No state = initial render = root screen, show tab bar
-  if (!state) return {};
-  // index 0 = root screen of the stack, show tab bar
-  if (state.index === 0) return {};
-  // Anything deeper = hide tab bar
-  return { tabBarStyle: { display: 'none' as const } };
-}
+// SPT-218 — `hideTabOnSubScreens` removed. FloatingTabBar now reads
+// the navigation state directly and animates itself out whenever the
+// focused descendant stack is past index 0. Single source of truth,
+// no per-tab option needed.
 
 function ElectricianTabs() {
   const { user } = useAuth();
@@ -358,16 +352,16 @@ function ElectricianTabs() {
         tabBarStyle: { backgroundColor: 'transparent', borderTopWidth: 0, elevation: 0 },
       }}
     >
-      <Tab.Screen name="Home" component={QuoteStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
-      <Tab.Screen name="Certs" component={EICRStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
-      <Tab.Screen name="Jobs" component={JobsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
+      <Tab.Screen name="Home" component={QuoteStackNavigator} />
+      <Tab.Screen name="Certs" component={EICRStackNavigator} />
+      <Tab.Screen name="Jobs" component={JobsStackNavigator} />
       {/* SPT-70 — Referrals replaces Support in the primary nav.
           Support now lives in Settings.
           SPT-202 — surfaced as "Network" so the label encourages
           electricians to pass leads to other traders, not just to
           read about commissions. The route name stays a private
           implementation detail; only the visible label changed. */}
-      <Tab.Screen name="Network" component={ReferralsStackNavigator} options={({ route }) => hideTabOnSubScreens(route)} />
+      <Tab.Screen name="Network" component={ReferralsStackNavigator} />
     </Tab.Navigator>
   );
 }

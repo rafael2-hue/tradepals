@@ -22,7 +22,6 @@ import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { ScreenContainer, ScreenHeader, Button, Divider, EstimateRangeBar } from '../components/ui';
-import { tabBarVisibility } from '../lib/tabBarVisibility';
 // PartCard removed — no supplier APIs connected yet
 import { Job, QuoteStage } from '../types/job';
 import { Quote } from '../types/quote';
@@ -317,16 +316,8 @@ export default function JobDetailScreen({
   // the pill visible due to a render-order race where the Jobs tab's
   // nested state hasn't propagated when FloatingTabBar reads it. The
   // explicit visibility flag is belt-and-braces — it always wins
-  // regardless of nav state timing. Reset on blur so the pill returns
-  // when the user navigates back.
-  useFocusEffect(
-    useCallback(() => {
-      tabBarVisibility.set(true);
-      return () => {
-        tabBarVisibility.set(false);
-      };
-    }, []),
-  );
+  // SPT-218 — pill auto-hides on non-root screens now (FloatingTabBar
+  // reads nav state). Per-screen useFocusEffect override removed.
 
   const [openSection, setOpenSection] = useState<string | null>(null);
   const toggleSection = (key: string) => setOpenSection(openSection === key ? null : key);

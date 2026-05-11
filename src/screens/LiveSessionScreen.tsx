@@ -24,7 +24,6 @@ import { useCameraFrames } from '../hooks/useCameraFrames';
 import { useAudioSession } from '../hooks/useAudioSession';
 import { useElectricianContext } from '../hooks/useElectricianContext';
 import { AVAILABLE_VOICES, DEFAULT_VOICE } from '../lib/gemini-config';
-import { TAB_BAR_DEFAULT_STYLE } from '../constants/navigation';
 import { EquipmentHighlight } from '../types/detection';
 import PCMPlayer from '../../modules/pcm-player';
 
@@ -209,15 +208,8 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
   const [voiceName, setVoiceName] = useState(DEFAULT_VOICE);
   const [aiThinking, setAiThinking] = useState(false);
 
-  useEffect(() => {
-    const parent = navigation.getParent?.();
-    if (parent) {
-      parent.setOptions({ tabBarStyle: { display: 'none' } });
-      return () => {
-        parent.setOptions({ tabBarStyle: TAB_BAR_DEFAULT_STYLE });
-      };
-    }
-  }, [navigation]);
+  // SPT-218 — pill auto-hides on non-root screens (FloatingTabBar
+  // reads nav state). Per-screen parent.setOptions override removed.
 
   useEffect(() => {
     (async () => {

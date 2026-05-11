@@ -15,7 +15,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
-import { tabBarVisibility } from '../lib/tabBarVisibility';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { Job } from '../types/job';
@@ -65,17 +64,9 @@ export default function OfficialQuoteScreen({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const job: Job = route.params?.job;
 
-  // SPT-188 — hide the floating tab pill while this screen is focused.
-  // The pill stayed visible when reached via FAB → New Invoice and
-  // overlapped the sticky bottom CTA / totals row, blocking taps.
-  // Uses the global slide-out + fade animation (220ms translateY +
-  // 200ms opacity) instead of a snap via tabBarStyle:display:'none'.
-  useEffect(() => {
-    tabBarVisibility.set(true);
-    return () => {
-      tabBarVisibility.set(false);
-    };
-  }, []);
+  // SPT-218 — pill auto-hides on any non-root screen now (FloatingTabBar
+  // derives visibility from nav state). The old per-screen
+  // tabBarVisibility.set(true) override is gone.
 
   const { user, aiTraining, electrician } = useAuth();
   const posthog = usePostHog();

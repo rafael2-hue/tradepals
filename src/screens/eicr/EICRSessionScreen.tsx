@@ -20,7 +20,6 @@ import { useEICRSession } from '../../hooks/useEICRSession';
 import { useAudioSession } from '../../hooks/useAudioSession';
 import { useAuth } from '../../contexts/AuthContext';
 import { DEFAULT_VOICE } from '../../lib/gemini-config';
-import { TAB_BAR_DEFAULT_STYLE } from '../../constants/navigation';
 import PCMPlayer from '../../../modules/pcm-player';
 import { SECTION_LABELS, SECTION_FIELDS, DYNAMIC_SECTIONS } from '../../constants/eicr-fields';
 
@@ -163,16 +162,8 @@ export default function EICRSessionScreen({ route, navigation }: { route: any; n
   const [aiThinking, setAiThinking] = useState(false);
   const hasNavigatedRef = useRef(false);
 
-  // Hide bottom tab bar
-  useEffect(() => {
-    const parent = navigation.getParent?.();
-    if (parent) {
-      parent.setOptions({ tabBarStyle: { display: 'none' } });
-      return () => {
-        parent.setOptions({ tabBarStyle: TAB_BAR_DEFAULT_STYLE });
-      };
-    }
-  }, [navigation]);
+  // SPT-218 — pill auto-hides on non-root screens (FloatingTabBar
+  // reads nav state). Per-screen parent.setOptions override removed.
 
   // Request mic permission
   useEffect(() => {

@@ -15,7 +15,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../../hooks/useColors';
-import { TAB_BAR_DEFAULT_STYLE } from '../../constants/navigation';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
@@ -74,18 +73,8 @@ export default function EICRVoiceCaptureScreen({ navigation, route }: { navigati
     });
   }, [forceOnboarding]);
 
-  // Hide the tab bar when this screen is mounted
-  useEffect(() => {
-    const parent = navigation.getParent?.();
-    if (parent) {
-      parent.setOptions({ tabBarStyle: { display: 'none' } });
-    }
-    return () => {
-      if (parent) {
-        parent.setOptions({ tabBarStyle: TAB_BAR_DEFAULT_STYLE });
-      }
-    };
-  }, [navigation]);
+  // SPT-218 — pill auto-hides on non-root screens (FloatingTabBar
+  // reads nav state). Per-screen parent.setOptions override removed.
 
   const {
     isRecording,

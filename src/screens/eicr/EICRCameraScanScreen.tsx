@@ -14,7 +14,6 @@ import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
-import { TAB_BAR_DEFAULT_STYLE } from '../../constants/navigation';
 import {
   SECTION_LABELS,
   CAMERA_ELIGIBLE_SECTIONS,
@@ -47,16 +46,8 @@ export default function EICRCameraScanScreen({
 
   const [extracting, setExtracting] = useState(false);
 
-  // Hide the bottom tab bar while on this screen
-  useEffect(() => {
-    const parent = navigation.getParent?.();
-    if (parent) {
-      parent.setOptions({ tabBarStyle: { display: 'none' } });
-      return () => {
-        parent.setOptions({ tabBarStyle: TAB_BAR_DEFAULT_STYLE });
-      };
-    }
-  }, [navigation]);
+  // SPT-218 — pill auto-hides on non-root screens (FloatingTabBar
+  // reads nav state). Per-screen parent.setOptions override removed.
 
   // If called with a specific targetSection, go straight to camera
   useEffect(() => {

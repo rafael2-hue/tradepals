@@ -33,6 +33,16 @@ const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
   Network: 'share-social',
 };
 
+// SPT-218 — recursive walk through nested navigation state. Returns
+// true only if every level (the focused tab + every focused descendant
+// stack) is at index 0. Anything past the root collapses the pill.
+function isAtTabRoot(state: any): boolean {
+  if (!state) return true;
+  if (typeof state.index !== 'number') return true;
+  if (state.index !== 0) return false;
+  return isAtTabRoot(state.routes?.[state.index]?.state);
+}
+
 export default function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const colors = useColors();
   const isDark = colors.bg.screen === '#1C1C1E';
@@ -71,32 +81,43 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
     tabBarVisibility.reset();
   }, [state.index]);
 
+  // SPT-218 — single source of truth for visibility. Recursively walk
+  // the focused tab's nested nav state: if EVERY level sits at index
+  // 0, we're on a tab-root surface and the pill should be visible.
+  // Anything pushed (native stack, modal, pageSheet) puts the inner
+  // state past index 0, which collapses the pill. This replaces the
+  // four prior overlapping mechanisms (declarative `hideTabOnSubScreens`
+  // at the navigator level, per-screen `tabBarVisibility.set(true)` in
+  // useFocusEffect, explicit `parent.setOptions({ tabBarStyle:
+  // display:'none' })` in detail screens, and the early-return null in
+  // this component). Now there's nothing for new screens to remember:
+  // pushing into a stack hides the pill automatically.
+  const focusedRoute = state.routes[state.index];
+  const navAtRoot = isAtTabRoot(focusedRoute.state);
+
+  // Combined hidden state: scroll-down (subscribers via tabBarVisibility,
+  // SPT-101) OR away-from-tab-root nav state. Animated translateY +
+  // opacity are driven from this single boolean so the pill always
+  // ends up in the right place regardless of which signal flipped.
+  const [scrollHidden, setScrollHidden] = useState(tabBarVisibility.get());
+  useEffect(() => tabBarVisibility.subscribe(setScrollHidden), []);
+  const hidden = !navAtRoot || scrollHidden;
+
   useEffect(() => {
     const HIDDEN_OFFSET = 120; // pill height + safe-area buffer
-    const unsub = tabBarVisibility.subscribe((hidden) => {
-      Animated.parallel([
-        Animated.timing(translateY, {
-          toValue: hidden ? HIDDEN_OFFSET : 0,
-          duration: 220,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacity, {
-          toValue: hidden ? 0 : 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    });
-    return unsub;
-  }, [translateY, opacity]);
-
-  const focusedRoute = state.routes[state.index];
-  const focusedDescriptor = descriptors[focusedRoute.key];
-  const tabBarStyle = focusedDescriptor.options.tabBarStyle as { display?: string } | undefined;
-  if (tabBarStyle?.display === 'none') return null;
-
-  const nestedState = focusedRoute.state;
-  if (nestedState && typeof nestedState.index === 'number' && nestedState.index > 0) return null;
+    Animated.parallel([
+      Animated.timing(translateY, {
+        toValue: hidden ? HIDDEN_OFFSET : 0,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+      Animated.timing(opacity, {
+        toValue: hidden ? 0 : 1,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [hidden, translateY, opacity]);
 
   const handleTabLayout = (index: number, e: LayoutChangeEvent) => {
     const { x, width } = e.nativeEvent.layout;
@@ -213,6 +234,10 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
 
   return (
     <Animated.View
+      // SPT-218 — when the pill is animated out (off-tab-root or
+      // scrolled away), `pointerEvents="none"` so the invisible bar
+      // doesn't swallow taps that should land on the screen below.
+      pointerEvents={hidden ? 'none' : 'auto'}
       style={[
         styles.outer,
         // SPT-69 v3 — pill should hover *just above* the home indicator

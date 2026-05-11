@@ -19,7 +19,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
-import { tabBarVisibility } from '../../lib/tabBarVisibility';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
 import { EICRCertificate, CertificateType } from '../../types/eicr';
@@ -385,16 +384,8 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
     });
   }, [cert.jobId, user?.id]);
 
-  // SPT-188 — same fix as OfficialQuote: hide the floating tab pill
-  // while this screen is focused so it doesn't overlap the section
-  // list / Save action when reached via FAB → New Certificate.
-  // Uses the global slide-out + fade animation instead of a snap.
-  useEffect(() => {
-    tabBarVisibility.set(true);
-    return () => {
-      tabBarVisibility.set(false);
-    };
-  }, []);
+  // SPT-218 — pill auto-hides on non-root screens now (FloatingTabBar
+  // reads nav state). Per-screen useEffect override removed.
 
   const handleSelectJob = (job: Job) => {
     setCert((prev) => ({ ...prev, jobId: job.id }));
