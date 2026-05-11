@@ -193,8 +193,12 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
       }
       navigation.navigate('Jobs', { screen: 'OfficialQuote', params: { job } } as never);
     } else if (event === 'eicr' || event === 'eic' || event === 'meiwc') {
+      // SPT-236 — route to the pageSheet registration so cert
+      // creation slides up like the New Invoice flow. Editing an
+      // existing cert (via EICRList row tap) still uses the standard
+      // slide-from-right EICRSectionHub registration.
       navigation.navigate('Certs', {
-        screen: 'EICRSectionHub',
+        screen: 'NewCertificate',
         params: { certificateType: event },
       } as never);
     }

@@ -233,6 +233,22 @@ function EICRStackNavigator() {
     <EICRStack.Navigator screenOptions={{ headerShown: false }}>
       <EICRStack.Screen name="EICRList" component={EICRListScreen} />
       <EICRStack.Screen name="EICRSectionHub" component={EICRSectionHubScreen} />
+      {/* SPT-236 — when the FAB routes "+ New Certificate" via this
+          name, the cert creation screen slides up as a pageSheet
+          (matching the New Invoice flow). Editing an existing cert
+          still goes through `EICRSectionHub` above with the default
+          slide-from-right presentation, so the two flows feel
+          appropriately different. Same component, two registrations. */}
+      <EICRStack.Screen
+        name="NewCertificate"
+        component={EICRSectionHubScreen}
+        options={{
+          presentation: 'pageSheet',
+          gestureEnabled: true,
+          sheetExpandsWhenScrolledToEdge: false,
+          sheetCornerRadius: 24,
+        }}
+      />
       {/* SPT-206 — Link-to-Job picker presented as a real iOS sheet
           (UISheetPresentationController under the hood). */}
       <EICRStack.Screen
