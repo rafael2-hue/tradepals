@@ -421,23 +421,27 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
             {isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
           </Text>
           <View style={styles.sheetHeaderRight}>
+            {/* Voice + Camera as labelled pills (matching the Unlink
+                pill in LinkJobPickerScreen, but without the red text /
+                without the "Unlink" copy). Same bg.input fill, same
+                pill radius — neutral primary text colour. */}
             <TouchableOpacity
               onPress={handleFillAllVoice}
               hitSlop={10}
-              style={styles.sheetClose}
+              style={styles.sheetPillBtn}
               activeOpacity={0.7}
               accessibilityLabel="Voice Fill"
             >
-              <Ionicons name="mic-outline" size={18} color={colors.text.secondary} />
+              <Text style={styles.sheetPillText}>Voice</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleScanCamera}
               hitSlop={10}
-              style={styles.sheetClose}
+              style={styles.sheetPillBtn}
               activeOpacity={0.7}
               accessibilityLabel="Camera Scan"
             >
-              <Ionicons name="camera-outline" size={18} color={colors.text.secondary} />
+              <Text style={styles.sheetPillText}>Camera</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleBack}
@@ -665,6 +669,19 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     backgroundColor: colors.bg.input,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // Labelled-pill buttons used for Voice / Camera in the sheet header.
+  // Matches the Unlink pill in LinkJobPickerScreen (same bg, same
+  // radius), minus the red text / "Unlink" word.
+  sheetPillBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bg.input,
+  },
+  sheetPillText: {
+    ...typography.labelSm,
+    color: colors.text.primary,
   },
 
   // Progress card — SPT-229 dropped the hairline frame to match the
