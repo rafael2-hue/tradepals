@@ -33,14 +33,32 @@ const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
   Network: 'share-social',
 };
 
-// SPT-218 — recursive walk through nested navigation state. Returns
-// true only if every level (the focused tab + every focused descendant
-// stack) is at index 0. Anything past the root collapses the pill.
-function isAtTabRoot(state: any): boolean {
-  if (!state) return true;
-  if (typeof state.index !== 'number') return true;
-  if (state.index !== 0) return false;
-  return isAtTabRoot(state.routes?.[state.index]?.state);
+// SPT-218 — map of tab name → the route name that lives at the root
+// of that tab's inner stack. Used as the canonical "is this leaf a
+// tab-root surface?" check. Index-based detection alone isn't enough
+// because cross-tab navigation via `navigate('Tab', { screen: 'Inner' })`
+// initialises the inner stack with the inner screen at index 0 (not
+// at index 1 with the root underneath), so an index check incorrectly
+// concludes "at root" for screens reached via the FAB. Matching by
+// route name is robust to that.
+//
+// If a new tab is added (or a tab's root screen is renamed), this
+// map needs an entry — but the failure mode is loud (pill always
+// shows on that tab) rather than silent.
+const TAB_ROOT_SCREENS: Record<string, string> = {
+  Home: 'Home',           // QuoteStackNavigator → HomeScreen
+  Certs: 'EICRList',      // EICRStackNavigator → EICRListScreen
+  Jobs: 'JobsList',       // JobsStackNavigator → JobsListScreen
+  Network: 'ReferralsHome', // ReferralsStackNavigator → ReferralEarningsScreen
+};
+
+// Walk the focused tab's nested state to find the leaf route name —
+// the screen the user is actually looking at right now. Returns the
+// tab's own route name if no nested state exists yet (lazy init).
+function getFocusedLeafName(route: any): string {
+  const inner = route?.state;
+  if (!inner || typeof inner.index !== 'number') return route?.name;
+  return getFocusedLeafName(inner.routes?.[inner.index]);
 }
 
 export default function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
@@ -81,19 +99,21 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
     tabBarVisibility.reset();
   }, [state.index]);
 
-  // SPT-218 — single source of truth for visibility. Recursively walk
-  // the focused tab's nested nav state: if EVERY level sits at index
-  // 0, we're on a tab-root surface and the pill should be visible.
-  // Anything pushed (native stack, modal, pageSheet) puts the inner
-  // state past index 0, which collapses the pill. This replaces the
-  // four prior overlapping mechanisms (declarative `hideTabOnSubScreens`
-  // at the navigator level, per-screen `tabBarVisibility.set(true)` in
-  // useFocusEffect, explicit `parent.setOptions({ tabBarStyle:
-  // display:'none' })` in detail screens, and the early-return null in
-  // this component). Now there's nothing for new screens to remember:
-  // pushing into a stack hides the pill automatically.
+  // SPT-218 — single source of truth for visibility. Compare the
+  // focused leaf screen against the tab's known root name (TAB_ROOT_SCREENS).
+  // If they match we're on a tab-root surface and the pill shows;
+  // anything else (push, pageSheet, modal, cross-tab nav into a deep
+  // screen) hides the pill automatically. No per-screen opt-out needed.
+  //
+  // Why not just check `state.index !== 0`? Because cross-tab
+  // navigation like `navigate('Certs', { screen: 'EICRSectionHub' })`
+  // initialises the Certs stack with EICRSectionHub at index 0 (the
+  // initial route is replaced, not pushed onto). Index-only detection
+  // would let the pill leak in that case.
   const focusedRoute = state.routes[state.index];
-  const navAtRoot = isAtTabRoot(focusedRoute.state);
+  const focusedLeaf = getFocusedLeafName(focusedRoute);
+  const expectedRoot = TAB_ROOT_SCREENS[focusedRoute.name];
+  const navAtRoot = focusedLeaf === expectedRoot;
 
   // Combined hidden state: scroll-down (subscribers via tabBarVisibility,
   // SPT-101) OR away-from-tab-root nav state. Animated translateY +
