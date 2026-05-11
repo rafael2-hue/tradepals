@@ -228,7 +228,8 @@ export default function OfficialQuoteScreen({
       electricianName: electrician?.business_name ?? 'Electrician',
       electricianPhone: electrician?.phone ?? undefined,
       electricianEmail: user?.email ?? undefined,
-      companyLogoUrl: electrician?.logo_url ?? undefined,
+      // SPT-235 — invoice_logo_url is separate from the profile avatar (logo_url).
+      companyLogoUrl: (electrician as any)?.invoice_logo_url ?? undefined,
       // SPT-217 / SPT-232 — pass the electrician's custom branding so
       // the preview matches what the customer will receive.
       brandColor: (electrician as any)?.invoice_brand_color ?? undefined,
@@ -653,7 +654,8 @@ export default function OfficialQuoteScreen({
           electricianName: electrician?.business_name ?? 'Electrician',
           electricianPhone: electrician?.phone ?? undefined,
           electricianEmail: user?.email ?? undefined,
-          companyLogoUrl: electrician?.logo_url ?? undefined,
+          // SPT-235 — invoice_logo_url is separate from the profile avatar (logo_url).
+      companyLogoUrl: (electrician as any)?.invoice_logo_url ?? undefined,
           // SPT-217 / SPT-232 — branding goes out with the email + PDF.
           brandColor: (electrician as any)?.invoice_brand_color ?? undefined,
           secondaryColor: (electrician as any)?.invoice_secondary_color ?? undefined,

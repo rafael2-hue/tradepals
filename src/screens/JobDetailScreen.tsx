@@ -657,7 +657,8 @@ export default function JobDetailScreen({
           electricianName: electrician?.business_name ?? 'Electrician',
           electricianPhone: electrician?.phone ?? undefined,
           electricianEmail: user?.email ?? undefined,
-          companyLogoUrl: electrician?.logo_url ?? undefined,
+          // SPT-235 — invoice_logo_url, separate from profile avatar (logo_url).
+          companyLogoUrl: (electrician as any)?.invoice_logo_url ?? undefined,
           customerName: q.customer_name,
           customerAddress: q.customer_address ?? undefined,
           jobSummary: q.job_summary,
@@ -1032,7 +1033,8 @@ export default function JobDetailScreen({
                       electricianName: electrician?.business_name ?? 'Electrician',
                       electricianPhone: electrician?.phone ?? undefined,
                       electricianEmail: user?.email ?? undefined,
-                      companyLogoUrl: electrician?.logo_url ?? undefined,
+                      // SPT-235 — invoice_logo_url, separate from profile avatar (logo_url).
+                      companyLogoUrl: (electrician as any)?.invoice_logo_url ?? undefined,
                       customerName: q.customer_name,
                       customerAddress: q.customer_address ?? undefined,
                       jobSummary: q.job_summary,
@@ -1412,7 +1414,8 @@ export default function JobDetailScreen({
                         const activeQ = job.officialQuote ?? job.quote;
                         generateInvoicePdf({
                           electricianName: electrician?.business_name ?? 'Electrician',
-                          companyLogoUrl: electrician?.logo_url ?? undefined,
+                          // SPT-235 — invoice_logo_url, separate from profile avatar (logo_url).
+                          companyLogoUrl: (electrician as any)?.invoice_logo_url ?? undefined,
                           customerName: activeQ.customer_name,
                           jobSummary: activeQ.job_summary,
                           lineItems: activeQ.line_items,

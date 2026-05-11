@@ -79,10 +79,13 @@ export default function CustomerInvoiceScreen({
     // - invoice_button_text: optional custom Pay button label
     // The select is public-read via RLS so the guest customer (no
     // auth) can pull these via the invoice URL.
+    // SPT-235 — read invoice_logo_url (the customer-facing logo),
+    // NOT logo_url (which is the electrician's in-app profile avatar).
+    // Backfilled from logo_url for existing electricians by migration 031.
     const { data: elec } = await supabase
       .from('electricians')
       .select(
-        'business_name, logo_url, invoice_brand_color, invoice_secondary_color, invoice_button_text',
+        'business_name, invoice_logo_url, invoice_brand_color, invoice_secondary_color, invoice_button_text',
       )
       .eq('id', data.electrician_id)
       .single();
@@ -91,7 +94,7 @@ export default function CustomerInvoiceScreen({
     setInvoice({
       ...data,
       electrician_business_name: elec?.business_name || 'Your Electrician',
-      logo_url: elec?.logo_url ?? null,
+      logo_url: e?.invoice_logo_url ?? null,
       brand_color: e?.invoice_brand_color || '#007AFF',
       secondary_color: e?.invoice_secondary_color || '#0D0D0D',
       button_text: (e?.invoice_button_text || '').trim() || null,

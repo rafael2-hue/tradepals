@@ -1,10 +1,13 @@
 // SPT-217 / SPT-232 — electrician picks invoice branding. Four things:
 //
 //   1. LOGO — optional PNG/JPG uploaded to Supabase Storage
-//      (avatars bucket, logos/<userId>.<ext>), persisted on
-//      electricians.logo_url. Renders at the top of every invoice
-//      (in-app preview + PDF + customer-facing view).
+//      (avatars bucket, invoice-logos/<userId>.<ext>), persisted on
+//      electricians.invoice_logo_url. Renders at the top of every
+//      invoice (in-app preview + PDF + customer-facing view).
 //      (SPT-232 — the part missing from the original MVP.)
+//      (SPT-235 — moved off the shared logo_url column so changing
+//      the invoice logo here no longer also changes the in-app
+//      profile avatar in EditDetailsScreen / tab-root header.)
 //   2. PRIMARY COLOUR — drives the Pay button + the letter-avatar
 //      fallback when no logo. Persisted to
 //      electricians.invoice_brand_color (migration 029). Picked via
@@ -78,7 +81,9 @@ export default function InvoiceBrandingScreen({ navigation }: { navigation: any 
   const [secondaryColor, setSecondaryColor] = useState<string>(saved.secondaryColor);
   const [buttonText, setButtonText] = useState<string>(saved.buttonText);
   // Logo lives outside the draft model — it commits immediately.
-  const [logoUrl, setLogoUrl] = useState<string | null>(electrician?.logo_url ?? null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(
+    (electrician as any)?.invoice_logo_url ?? null,
+  );
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -87,7 +92,7 @@ export default function InvoiceBrandingScreen({ navigation }: { navigation: any 
     setPrimaryColor(saved.primaryColor);
     setSecondaryColor(saved.secondaryColor);
     setButtonText(saved.buttonText);
-    setLogoUrl(electrician?.logo_url ?? null);
+    setLogoUrl((electrician as any)?.invoice_logo_url ?? null);
   }, [electrician, saved.primaryColor, saved.secondaryColor, saved.buttonText]);
 
   const isDirty =
@@ -168,7 +173,10 @@ export default function InvoiceBrandingScreen({ navigation }: { navigation: any 
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
 
       const ext = asset.uri.split('.').pop()?.toLowerCase() || 'jpg';
-      const filePath = `logos/${user.id}.${ext}`;
+      // SPT-235 — separate storage path from the profile avatar so
+      // uploading an invoice logo doesn't overwrite the avatar file.
+      // Profile avatar continues to live at avatars/logos/<id>.<ext>.
+      const filePath = `invoice-logos/${user.id}.${ext}`;
       const contentType = ext === 'png' ? 'image/png' : 'image/jpeg';
 
       const { error: upErr } = await supabase.storage
@@ -185,7 +193,7 @@ export default function InvoiceBrandingScreen({ navigation }: { navigation: any 
 
       await supabase
         .from('electricians')
-        .update({ logo_url: publicUrl })
+        .update({ invoice_logo_url: publicUrl })
         .eq('id', user.id);
 
       setLogoUrl(publicUrl);
@@ -207,9 +215,11 @@ export default function InvoiceBrandingScreen({ navigation }: { navigation: any 
           text: 'Remove',
           style: 'destructive',
           onPress: async () => {
+            // SPT-235 — only clears the invoice logo. Profile avatar
+            // (logo_url) is untouched by removing the invoice logo.
             await supabase
               .from('electricians')
-              .update({ logo_url: null })
+              .update({ invoice_logo_url: null })
               .eq('id', user.id);
             setLogoUrl(null);
             await refreshProfile();
