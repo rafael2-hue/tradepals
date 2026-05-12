@@ -60,7 +60,7 @@ export default function ScreenHeader({
         <View style={styles.left}>
           {onBack && (
             <TouchableOpacity onPress={onBack} style={styles.backButton} activeOpacity={0.7}>
-              <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
+              <Ionicons name="chevron-back" size={20} color={colors.text.primary} />
             </TouchableOpacity>
           )}
         </View>
@@ -126,10 +126,13 @@ const makeStyles = (
     ...typography.h3,
     color: colors.text.primary,
   },
+  // SPT-223 follow-up — shrunk from 40 to 34 to match the new IconButton
+  // baseline. The icon glyph above is also smaller (24 -> 20) so the
+  // chevron still fills the circle proportionally.
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: scheme === 'dark' ? colors.bg.input : 'rgba(255,255,255,0.85)',
     alignItems: 'center',
     justifyContent: 'center',

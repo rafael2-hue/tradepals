@@ -143,7 +143,7 @@ export default function SupportScreen() {
               onPress={() => navigation.goBack()}
               accessibilityLabel="Back"
             >
-              <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
+              <Ionicons name="chevron-back" size={20} color={colors.text.primary} />
             </IconButton>
           ) : (
             <ProfileAvatarButton />

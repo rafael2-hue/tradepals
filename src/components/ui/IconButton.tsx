@@ -4,10 +4,14 @@ import { useColors } from '../../hooks/useColors';
 import { shadows } from '../../constants/shadows';
 
 // SPT-52 — canonical round icon-button used across headers and surface
-// actions so every tappable icon in the app reads the same: 40×40, white
+// actions so every tappable icon in the app reads the same: 34×34, white
 // circle, hairline border, soft shadow. The `onDark` variant keeps a
 // transparent dark pill for buttons that overlay a photo hero where white
 // would wash out.
+//
+// SPT-223 follow-up — shrunk from 40 to 34 to make centred headers read
+// more balanced. Inner Ionicons should be ~18-20pt (scaled down from
+// the old 22-24pt) so the glyph still fills the circle proportionally.
 export type IconButtonProps = {
   onPress?: () => void;
   children: React.ReactNode;
@@ -22,7 +26,7 @@ export type IconButtonProps = {
 export default function IconButton({
   onPress,
   children,
-  size = 40,
+  size = 34,
   variant = 'light',
   disabled,
   style,

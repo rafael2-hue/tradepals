@@ -958,7 +958,7 @@ export default function JobDetailScreen({
                 Linking.openURL(`sms:${phone}`);
               }}
             >
-              <Ionicons name="chatbubble-ellipses" size={20} color={colors.text.primary} />
+              <Ionicons name="chatbubble-ellipses" size={18} color={colors.text.primary} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.headerActionBtn}
@@ -975,7 +975,7 @@ export default function JobDetailScreen({
                 }
               }}
             >
-              <Ionicons name="call" size={20} color={colors.text.primary} />
+              <Ionicons name="call" size={18} color={colors.text.primary} />
             </TouchableOpacity>
             {/* SPT-95 — iOS-native UIMenu via @react-native-menu/menu.
                 SPT-41 — "Pass to another electrician" is hidden once the
@@ -1076,7 +1076,7 @@ export default function JobDetailScreen({
               shouldOpenOnLongPress={false}
             >
               <TouchableOpacity style={styles.headerActionBtn} activeOpacity={0.6}>
-                <Ionicons name="ellipsis-horizontal" size={20} color={colors.text.primary} />
+                <Ionicons name="ellipsis-horizontal" size={18} color={colors.text.primary} />
               </TouchableOpacity>
             </MenuView>
             </View>
@@ -1755,12 +1755,17 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
 
   headerActions: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    // SPT-223 follow-up - tightened gap (sm -> xs) so the trio of
+    // header buttons takes less horizontal space and the centred title
+    // sits closer to dead-centre.
+    gap: spacing.xs,
   },
+  // SPT-223 follow-up - shrunk from 40 to 34 to match the new IconButton
+  // baseline (the chat / phone / ellipsis trio was crowding the title).
   headerActionBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: colors.bg.card,
     alignItems: 'center',
     justifyContent: 'center',

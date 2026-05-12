@@ -172,7 +172,7 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
       {onBack && (
         <View style={[styles.backButtonWrap, { top: insets.top + spacing.sm }]}>
           <IconButton variant="onDark" onPress={onBack} accessibilityLabel="Go back">
-            <Ionicons name="chevron-back" size={22} color={colors.white} />
+            <Ionicons name="chevron-back" size={20} color={colors.white} />
           </IconButton>
         </View>
       )}

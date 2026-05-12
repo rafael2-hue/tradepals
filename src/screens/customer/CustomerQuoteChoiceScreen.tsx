@@ -128,10 +128,10 @@ export default function CustomerQuoteChoiceScreen({ navigation }: { navigation: 
             (white circle + hairline border + soft shadow, SPT-52). */}
         <View style={styles.headerRow}>
           <IconButton onPress={() => navigation.goBack()} accessibilityLabel="Go back">
-            <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
+            <Ionicons name="chevron-back" size={20} color={colors.text.primary} />
           </IconButton>
           <IconButton onPress={() => setShowHelp(true)} accessibilityLabel="Help">
-            <Ionicons name="help-circle" size={20} color={colors.text.primary} />
+            <Ionicons name="help-circle" size={18} color={colors.text.primary} />
           </IconButton>
         </View>
 

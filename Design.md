@@ -195,6 +195,16 @@ Used by ~22 non-tab-root screens (Settings, EditDetails, EICR list/review/sectio
 - If you build a new stack header outside `ScreenHeader`, mirror the symmetric-slots rule. An asymmetric layout (e.g. a 40pt back button + a 0pt empty right slot + a `flex:1` title) leans the title 20pt off-centre — visible to the eye.
 - Sheet headers (Invoice / Cert / Refer-a-Lead / Edit Customer) are a different pattern: `justifyContent: 'space-between'` with a left-aligned `h3` title and a right-aligned close X. They are **not** centered titles, so SPT-223 doesn't apply to them.
 
+### 8.1.2 Round icon-button family (`src/components/ui/IconButton.tsx`, SPT-52)
+
+Canonical 34×34 white circle with hairline border + soft `shadows.button` — used for every back / help / header action / surface tap across the app. Shrunk from 40 to 34 in the SPT-223 follow-up so multi-button headers (JobDetail's chat + phone + ellipsis trio) don't crowd the centered title.
+
+- **Container size:** 34pt default. `size` prop is supported for one-offs but should be rare.
+- **Inner Ionicon size:** 18–20pt — scales with the container. `chevron-back: 20pt`, `help-circle: 18pt`, JobDetail header actions (`chatbubble-ellipses` / `call` / `ellipsis-horizontal`): 18pt.
+- **Variants:** `light` (default — white card bg) and `onDark` (transparent dark pill for photo-hero overlays).
+- **Hand-rolled circles still exist in two places**: `ScreenHeader.backButton` (canonical back inside the shared header) and `JobDetailScreen.headerActionBtn` (the action trio). Both match the 34pt baseline manually — keep them in sync if the IconButton size ever changes again.
+- **Don't touch** the unrelated round things: `ProfileAvatarButton` (32pt — different pattern), `ListRow` lead avatars (40pt grey, no border/shadow), `FloatingTabBar` icons (26pt, part of the tab pill), sheet close buttons (28pt — intentionally smaller for the sheet pattern).
+
 ### 8.2 GlobalSearchBar (`src/components/ui/GlobalSearchBar.tsx`)
 
 The **only** search bar in the app. Lives in every tab-root header.

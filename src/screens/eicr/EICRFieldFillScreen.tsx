@@ -654,7 +654,7 @@ export default function EICRFieldFillScreen({
                 <Text style={styles.doneBtnFullText}>Save & Return</Text>
               </TouchableOpacity>
               <IconButton onPress={() => setShowOnboarding(true)} accessibilityLabel="Help">
-                <Ionicons name="help-circle" size={20} color={colors.text.primary} />
+                <Ionicons name="help-circle" size={18} color={colors.text.primary} />
               </IconButton>
             </View>
           ) : (
@@ -717,7 +717,7 @@ export default function EICRFieldFillScreen({
               </Text>
             </TouchableOpacity>
             <IconButton onPress={() => setShowOnboarding(true)} accessibilityLabel="Help">
-              <Ionicons name="help-circle" size={20} color={colors.text.primary} />
+              <Ionicons name="help-circle" size={18} color={colors.text.primary} />
             </IconButton>
           </View>
         )}

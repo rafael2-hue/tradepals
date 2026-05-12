@@ -70,7 +70,7 @@ export default function CustomerEmailLoginScreen({ route, navigation }: { route:
     <SafeAreaView style={styles.root} edges={['top']}>
       <View style={styles.backButtonWrap}>
         <IconButton onPress={() => navigation.goBack()} accessibilityLabel="Go back">
-          <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
+          <Ionicons name="chevron-back" size={20} color={colors.text.primary} />
         </IconButton>
       </View>
 
