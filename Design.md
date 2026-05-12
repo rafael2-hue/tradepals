@@ -187,6 +187,14 @@ A floating header overlay. Renders **above** the scroll content, not inside the 
 - Inside the header: a single `<GlobalSearchBar>` row → `[Avatar 32] [Search pill flex:1] [optional 32px overflow menu]`.
 - Empty state collapses search → falls back to an `h2` title.
 
+### 8.1.1 Stack header (`src/components/ui/ScreenHeader.tsx`)
+
+Used by ~22 non-tab-root screens (Settings, EditDetails, EICR list/review/section, JobDetail, Analytics, etc.). Layout: `[ left 40pt ] [ title flex:1 textAlign:center ] [ right 40pt+ ]`.
+
+- Both side slots are **always** 40pt wide minimum so the centered title sits on the true screen midline (SPT-223). The left slot has a hard `width: 40`; the right slot has `minWidth: 40` and grows to fit a wider `rightAction` if needed (in which case the title shifts left slightly — iOS Navigation Bar behaviour).
+- If you build a new stack header outside `ScreenHeader`, mirror the symmetric-slots rule. An asymmetric layout (e.g. a 40pt back button + a 0pt empty right slot + a `flex:1` title) leans the title 20pt off-centre — visible to the eye.
+- Sheet headers (Invoice / Cert / Refer-a-Lead / Edit Customer) are a different pattern: `justifyContent: 'space-between'` with a left-aligned `h3` title and a right-aligned close X. They are **not** centered titles, so SPT-223 doesn't apply to them.
+
 ### 8.2 GlobalSearchBar (`src/components/ui/GlobalSearchBar.tsx`)
 
 The **only** search bar in the app. Lives in every tab-root header.

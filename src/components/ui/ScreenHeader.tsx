@@ -108,7 +108,15 @@ const makeStyles = (
     width: 40,
     alignItems: 'flex-start',
   },
+  // SPT-223 - matched the left slot's 40pt baseline so the flex:1 title
+  // zone is balanced even when `rightAction` is absent. Without a
+  // minWidth here, the right slot collapsed to 0pt and the title ended
+  // up 20pt right of the true screen centre (the Settings-page lean
+  // shown in the SPT-223 image). When `rightAction` is wider than
+  // 40pt, the slot grows past minWidth and the title shifts left to
+  // avoid overlap - iOS-style behaviour.
   right: {
+    minWidth: 40,
     alignItems: 'flex-end',
     flexShrink: 0,
   },
