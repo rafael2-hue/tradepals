@@ -261,6 +261,31 @@ Row layout:
 - Focus state: `border.focus` (`#0D0D0D`).
 - `AddressAutocomplete` for any address field.
 
+### 8.10 Keyboard handling + sticky bottom bars
+
+Single source of truth for keyboard avoidance. **Pick one mechanism per screen** — don't stack `KeyboardAvoidingView` + `automaticallyAdjustKeyboardInsets` + manual `keyboardHeight` padding. CLAUDE.md spells this out; this is the visual consequence.
+
+- Bottom bar lifts via the manual hook pattern: `useKeyboardVisible()` (boolean) or `useKeyboard()` (`{ visible, height }`) → `keyboardUp && { paddingBottom: keyboardHeight + spacing.sm }`.
+- **NEVER** set `keyboardVerticalOffset` on a top-level KAV — it floats bars unpredictably on iOS 26.
+- A bottom-bar spacer at the end of the ScrollView (the "reserve room so the last field clears the floating bar" pattern) MUST collapse when the keyboard is up. The bar has already lifted itself above the keyboard, so the reservation would otherwise create a giant empty scrollable void below the form (SPT-230).
+  - Right: `<View style={{ height: keyboardUp ? spacing.lg : 120 }} />`
+  - Wrong: `<View style={{ height: 120 }} />`
+- The SPT-230 fix landed on `OfficialQuoteScreen`, `ManualQuoteScreen`, `JobDetailScreen` (100pt base), and `EICRReviewScreen` (90pt base). Same rule applies to any new screen with a sticky bottom CTA.
+
+### 8.11 Sheet aesthetic — Invoice and Cert sheets are siblings
+
+Both the Invoice builder (`OfficialQuoteScreen`) and the Certificate sheet hub (`EICRSectionHubScreen`) share the same sheet skeleton — borderless `colors.bg.card` background, sheet header with title + voice mic + close X, no `ScreenContainer` wrapper, no hairline border on inner cards. When changing one, change the other in the same pass so they stay aligned.
+
+### 8.12 Edit | Review toggle in invoice builder (SPT-234)
+
+`OfficialQuoteScreen` has an `Edit | Review` `TabFilter` segmented control directly under the sheet header.
+
+- **Edit** — form-based input (default).
+- **Review** — renders the live invoice HTML in a pinch-zoom `WebView` via `buildInvoicePreviewHtml(...)` in `src/lib/invoice-pdf.ts`. Same HTML the PDF + email use.
+- Form state is preserved across toggles because it lives in `useState` at component scope.
+- WebView is **lazy-required** (same try/catch pattern as `SignatureCaptureScreen` / SPT-117). Builds without `react-native-webview` linked fall back to a "Rebuild required" panel — they don't crash.
+- The voice mic icon in the header is hidden in Review mode (doesn't apply there). The bottom bar (Send Invoice + Tap to Pay) stays visible in both modes.
+
 ---
 
 ## 9. Iconography

@@ -1182,7 +1182,12 @@ export default function OfficialQuoteScreen({
             </View>
           </View>
 
-          <View style={{ height: 120 }} />
+          {/* SPT-230 - bottom spacer collapses when the keyboard is up.
+              When down, 120pt reserves room so the last field clears the
+              floating bottom bar. When up, the bottom bar lifts itself
+              above the keyboard, so the reservation would just create
+              a huge scrollable empty void below the form. */}
+          <View style={{ height: keyboardUp ? spacing.lg : 120 }} />
         </ScrollView>
         )}
 

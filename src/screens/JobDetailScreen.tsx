@@ -1609,7 +1609,10 @@ export default function JobDetailScreen({
 
         </View>
 
-        <View style={{ height: 100 }} />
+        {/* SPT-230 - Spacer collapses when keyboard is up: the floating
+            CTA lifts above the keyboard, so a fixed reservation would
+            just create empty scroll-past-end space below the content. */}
+        <View style={{ height: keyboardUp ? spacing.lg : 100 }} />
       </ScrollView>
 
       {/* Floating action button */}

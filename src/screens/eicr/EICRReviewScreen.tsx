@@ -1031,8 +1031,11 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <FieldRow label="Overall Comments" value={cert.overallComments || ''} onChangeText={(v) => updateField('overallComments', v)} multiline />
         </CollapsibleSection>
 
-        {/* Extra bottom spacing for floating tab bar */}
-        <View style={{ height: 90 }} />
+        {/* SPT-230 - Collapse when keyboard is up: the bottom bar lifts
+            above the keyboard and the outer KAV padding plus auto-adjust
+            inset already give the focused field enough room. A fixed 90pt
+            here would just create empty scroll-past-end space. */}
+        <View style={{ height: keyboardUp ? spacing.lg : 90 }} />
       </ScrollView>
 
       {/* Bottom action bar — SPT-56: home-indicator padding is collapsed when

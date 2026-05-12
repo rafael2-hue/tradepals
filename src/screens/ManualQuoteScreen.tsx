@@ -320,8 +320,11 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
           <Text style={styles.charCount}>{description.length} characters</Text>
         </View>
 
-        {/* Spacer so the last field clears the floating submit bar */}
-        <View style={{ height: 120 }} />
+        {/* SPT-230 - Spacer reserves room for the floating submit bar
+            when keyboard is down. When the keyboard is up the bar lifts
+            above it, so the reservation would create a giant empty
+            scroll void below the form (the bug in the SPT-230 image). */}
+        <View style={{ height: keyboardUp ? spacing.lg : 120 }} />
       </ScrollView>
 
       {/* Floating submit — SPT-56: sits above the keyboard when one is up,
