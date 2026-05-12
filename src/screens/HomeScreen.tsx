@@ -404,18 +404,22 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
 
           const renderCardBody = (id: QuickActionId, variant: 'hero' | 'tile') => {
             const config = ACTION_CONFIG[id];
-            const iconSize = variant === 'hero' ? 30 : 24;
+            // SPT-225 - icons used to read as heavy, stamped, templated.
+            // Lighter weight: smaller glyph (24 -> 20 on tiles, 30 -> 22
+            // on the hero) and secondary text colour (grey instead of
+            // primary onyx). The card surface stays the affordance.
+            const iconSize = variant === 'hero' ? 22 : 20;
             if (variant === 'tile') {
               // Tiles are icon + title only — descs were wrapping
               // unevenly between cards (1 line vs 2) and breaking row
               // height parity. Hero keeps its desc since it has room.
               // Icon sits in a fixed-height/width box so glyphs that
-              // don't fill their nominal 24pt bounding box (e.g. cash)
-              // don't shift the title up or down.
+              // don't fill their nominal bounding box (e.g. cash) don't
+              // shift the title up or down.
               return (
                 <>
                   <View style={styles.actionTileIcon}>
-                    <Ionicons name={config.icon} size={iconSize} color={colors.text.primary} />
+                    <Ionicons name={config.icon} size={iconSize} color={colors.text.secondary} />
                   </View>
                   <Text
                     style={[styles.actionTileTitle, styles.actionTileText]}
@@ -428,7 +432,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             }
             return (
               <>
-                <Ionicons name={config.icon} size={iconSize} color={colors.text.primary} />
+                <Ionicons name={config.icon} size={iconSize} color={colors.text.secondary} />
                 <View style={styles.actionHeroText}>
                   <Text style={styles.actionTitle} numberOfLines={1}>
                     {config.title}
@@ -682,9 +686,10 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     },
     // Fixed-height icon box so every Ionicon, regardless of its glyph
     // visual height, occupies the same vertical slot. Anchors the
-    // title at a consistent baseline across all tiles.
+    // title at a consistent baseline across all tiles. SPT-225 reduced
+    // the box height from 26 to 22 alongside the smaller icon glyph.
     actionTileIcon: {
-      height: 26,
+      height: 22,
       justifyContent: 'center',
     },
     actionTileText: {

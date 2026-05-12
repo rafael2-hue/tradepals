@@ -228,10 +228,22 @@ Every place a lead is shown — Home recent leads, Jobs list, search results —
 
 Card list of actions, ranked by usage (`AsyncStorage` tally; SPT-204). Five candidates: New Invoice / New Certificate / Live AI Session / Pass a Lead / View Earnings.
 
-Row layout:
-```
-[ 40px circle (bg.screen background, primary icon) ] [ h3 title  •  caption desc ] [ chevron ]
-```
+Layout (SPT-225 — toned down from the older 40pt-circle stamped pattern; circle backgrounds were reading as a template):
+
+- **Hero card** — single full-width row for `topActions[0]`. Naked Ionicon at 22pt in `colors.text.secondary` + `h3` title + `caption` desc. No chevron — the card surface is the affordance.
+- **Tile cards** — two-up grid below the hero. Naked Ionicon at 20pt in `colors.text.secondary` + single-line `label` title (descs were wrapping unevenly between tiles and breaking row-height parity). Anchor the icon in a fixed-height (22pt) box so glyphs that don't fill their nominal bounding box (e.g. `cash`) don't shift the title baseline.
+
+No grey circle backgrounds around the icons in either variant — naked inline glyph only.
+
+### 8.5.1 GlobalSearchBar action-launcher rows (SPT-225)
+
+The empty-query dropdown on `GlobalSearchBar` previously rendered each row with a 32pt grey circle wrapping the icon (Mail / Settings stamped-row look). That read as template-y next to the Home Quick Actions sitting underneath. Updated treatment:
+
+- Naked Ionicon at 16pt in `colors.text.secondary` (no circle, no `bg.input` fill).
+- 22pt centring box for vertical alignment with the row text.
+- Chevron-right at 16pt `colors.text.tertiary` kept — it's the consistency cue with other tappable list rows.
+
+Same rule applies to any future list-style action-launcher menus: naked icon, secondary colour, smaller glyph — circles are for status overlays only.
 
 ### 8.6 Buttons
 

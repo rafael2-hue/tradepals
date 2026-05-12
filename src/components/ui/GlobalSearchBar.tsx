@@ -118,8 +118,13 @@ export default function GlobalSearchBar({
                 activeOpacity={0.6}
                 onPress={() => handleActivate(r)}
               >
+                {/* SPT-225 - dropped the 32pt grey circle wrapper around
+                    each action icon. The circles read as a template
+                    pattern (Mail/Settings rows) and added visual weight
+                    on what is essentially a quick-launch menu. Naked
+                    icon at a slightly smaller size, secondary colour. */}
                 <View style={styles.resultIcon}>
-                  <Ionicons name={r.icon} size={18} color={colors.text.primary} />
+                  <Ionicons name={r.icon} size={16} color={colors.text.secondary} />
                 </View>
                 <View style={styles.resultText}>
                   <Text style={styles.resultTitle} numberOfLines={1}>
@@ -208,11 +213,10 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border.light,
     },
+    // SPT-225 - was a 32pt grey circle. Now just a centring box so the
+    // icon sits inline with the row text without a stamped background.
     resultIcon: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: colors.bg.input,
+      width: 22,
       alignItems: 'center',
       justifyContent: 'center',
     },
