@@ -58,7 +58,6 @@ export default function CompleteProfileScreen() {
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
           >
             {/* Navy hero */}
             <View style={styles.hero}>

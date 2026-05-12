@@ -383,7 +383,6 @@ export default function OnboardingScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         >
           <Animated.View style={{ opacity: fadeAnim }}>
             {renderStep()}

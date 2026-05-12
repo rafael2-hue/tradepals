@@ -77,7 +77,6 @@ export default function LoginScreen({ onSwitchToSignUp, onBack }: { onSwitchToSi
             contentContainerStyle={[styles.formScrollContent, { paddingTop: insets.top + spacing.md }]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
           >
             <TouchableOpacity
               onPress={() => setShowEmailForm(false)}

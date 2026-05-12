@@ -180,7 +180,6 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         >
           <Text style={styles.intro}>
             Set your pricing and custom instructions. The AI will use these to generate accurate quotes for your customers.

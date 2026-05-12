@@ -955,7 +955,6 @@ export default function OfficialQuoteScreen({
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         >
           {/*
             Estimate reference — subtle inline pre-amble.

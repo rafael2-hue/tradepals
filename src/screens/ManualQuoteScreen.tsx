@@ -223,7 +223,6 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        automaticallyAdjustKeyboardInsets
       >
         {/* Contact details */}
         <View style={styles.formCard}>
@@ -320,11 +319,13 @@ export default function ManualQuoteScreen({ navigation }: { navigation: any }) {
           <Text style={styles.charCount}>{description.length} characters</Text>
         </View>
 
-        {/* SPT-230 - Spacer reserves room for the floating submit bar
-            when keyboard is down. When the keyboard is up the bar lifts
-            above it, so the reservation would create a giant empty
-            scroll void below the form (the bug in the SPT-230 image). */}
-        <View style={{ height: keyboardUp ? spacing.lg : 120 }} />
+        {/* SPT-230 - Spacer reserves room for the absolute-positioned
+            submit bar. When the keyboard is up the bar lifts by
+            keyboardHeight (it's still position:absolute) so the spacer
+            must GROW by keyboardHeight to let the last input scroll
+            above the lifted bar. Auto-adjust was removed in this commit
+            because it was double-counting against this manual padding. */}
+        <View style={{ height: keyboardUp ? keyboardHeight + 120 : 120 }} />
       </ScrollView>
 
       {/* Floating submit — SPT-56: sits above the keyboard when one is up,

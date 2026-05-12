@@ -53,7 +53,6 @@ export default function CustomerLoginScreen({ navigation }: { navigation: any })
         contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       >
       <View style={styles.content}>
         <Text style={styles.title}>Got a quote code?</Text>

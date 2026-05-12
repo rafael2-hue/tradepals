@@ -43,7 +43,6 @@ export default function CustomerWelcomeScreen({ navigation }: { navigation: any 
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       >
         {/* Navy hero - top 40% */}
         <View style={styles.hero}>

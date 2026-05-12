@@ -1090,7 +1090,6 @@ export default function JobDetailScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       >
         {/* SPT-41 — referral context card. Shown at the top so both sides of
             the relationship see the referral state the moment they open the
@@ -1609,10 +1608,13 @@ export default function JobDetailScreen({
 
         </View>
 
-        {/* SPT-230 - Spacer collapses when keyboard is up: the floating
-            CTA lifts above the keyboard, so a fixed reservation would
-            just create empty scroll-past-end space below the content. */}
-        <View style={{ height: keyboardUp ? spacing.lg : 100 }} />
+        {/* SPT-230 - Spacer reserves room for the absolute-positioned
+            floating CTA. When the keyboard is up the CTA lifts by
+            keyboardHeight (it's still position:absolute) so the spacer
+            must GROW by keyboardHeight to let the last input scroll
+            above the lifted bar. Auto-adjust was removed in this commit
+            because it was double-counting against this manual padding. */}
+        <View style={{ height: keyboardUp ? keyboardHeight + 100 : 100 }} />
       </ScrollView>
 
       {/* Floating action button */}

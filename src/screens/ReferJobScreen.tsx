@@ -99,7 +99,6 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         >
           <View style={styles.summaryCard}>
             <Text style={styles.summaryOverline}>Lead</Text>
@@ -141,6 +140,13 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
               You earn <Text style={styles.feeBold}>{commissionPercent}%</Text> of the final invoice when they get paid.
             </Text>
           </View>
+
+          {/* SPT-230 - The footer is position:absolute and overlays the
+              bottom of the ScrollView, so the green feeCard above used to
+              be partially hidden behind the Send button. This spacer
+              reserves footer-clearance and grows by keyboardHeight when
+              the keyboard is up (because the footer also lifts that far). */}
+          <View style={{ height: keyboardUp ? keyboardHeight + 120 : 120 }} />
         </ScrollView>
 
         <View

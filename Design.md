@@ -265,12 +265,19 @@ Row layout:
 
 Single source of truth for keyboard avoidance. **Pick one mechanism per screen** — don't stack `KeyboardAvoidingView` + `automaticallyAdjustKeyboardInsets` + manual `keyboardHeight` padding. CLAUDE.md spells this out; this is the visual consequence.
 
-- Bottom bar lifts via the manual hook pattern: `useKeyboardVisible()` (boolean) or `useKeyboard()` (`{ visible, height }`) → `keyboardUp && { paddingBottom: keyboardHeight + spacing.sm }`.
+**The rule:** Do **NOT** set `automaticallyAdjustKeyboardInsets` on a ScrollView. It double-counts against any of our manual keyboard mechanisms (flex-child bar that grows with the keyboard, KAV with `padding` behavior, or a bar with `keyboardUp && { paddingBottom: keyboardHeight + ... }`) and produces a `keyboardHeight`-sized empty void below the form when scrolled to the end. The lone exception is `ScreenContainer`, where it's gated behind the `keyboardAvoiding` prop for non-scroll mode — that's a configurable knob, not a global default.
+
+- **Hooks:** `useKeyboardVisible()` (boolean) or `useKeyboard()` (`{ visible, height }`) from `src/hooks/useKeyboardVisible.ts`.
 - **NEVER** set `keyboardVerticalOffset` on a top-level KAV — it floats bars unpredictably on iOS 26.
-- A bottom-bar spacer at the end of the ScrollView (the "reserve room so the last field clears the floating bar" pattern) MUST collapse when the keyboard is up. The bar has already lifted itself above the keyboard, so the reservation would otherwise create a giant empty scrollable void below the form (SPT-230).
-  - Right: `<View style={{ height: keyboardUp ? spacing.lg : 120 }} />`
-  - Wrong: `<View style={{ height: 120 }} />`
-- The SPT-230 fix landed on `OfficialQuoteScreen`, `ManualQuoteScreen`, `JobDetailScreen` (100pt base), and `EICRReviewScreen` (90pt base). Same rule applies to any new screen with a sticky bottom CTA.
+
+**Bottom-bar spacer rule (SPT-230 / SPT-230 follow-up):** A "reserve room so the last field clears the floating bar" spacer at the end of the ScrollView's children must respond to the keyboard. Two cases depending on bar positioning:
+
+1. **Flex-child bar** (sibling of the ScrollView inside a `flex:1` wrapper; e.g. `OfficialQuoteScreen`, `EditDetailsScreen`, `TrainAIScreen`, `EICRReviewScreen` via its KAV): the bar grows with the keyboard and the ScrollView shrinks naturally. The spacer should **collapse** when keyboard up — it's only there for visual breathing room when down.
+   - `<View style={{ height: keyboardUp ? spacing.lg : 120 }} />`
+2. **Absolute-positioned bar** (`position: absolute; bottom: 0` with `keyboardUp && { bottom: keyboardHeight }`; e.g. `ManualQuoteScreen`, `JobDetailScreen`, `ReferJobScreen`): the bar lifts by `keyboardHeight` but stays absolute, so the ScrollView doesn't shrink. The spacer must **grow** by `keyboardHeight` so the last input can be scrolled above the lifted bar.
+   - `<View style={{ height: keyboardUp ? keyboardHeight + 120 : 120 }} />`
+
+If you're not sure which class a screen is, check whether the bar's style includes `position: 'absolute'`. Flex-child = collapse; absolute = grow.
 
 ### 8.11 Sheet aesthetic — Invoice and Cert sheets are siblings
 

@@ -147,7 +147,6 @@ export default function EditDetailsScreen({ navigation }: { navigation: any }) {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         >
           {/* Company image picker */}
           <TouchableOpacity
