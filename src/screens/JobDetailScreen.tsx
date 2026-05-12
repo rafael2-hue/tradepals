@@ -958,7 +958,7 @@ export default function JobDetailScreen({
                 Linking.openURL(`sms:${phone}`);
               }}
             >
-              <Ionicons name="chatbubble-ellipses" size={18} color={colors.text.primary} />
+              <Ionicons name="chatbubble-ellipses" size={16} color={colors.text.primary} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.headerActionBtn}
@@ -975,7 +975,7 @@ export default function JobDetailScreen({
                 }
               }}
             >
-              <Ionicons name="call" size={18} color={colors.text.primary} />
+              <Ionicons name="call" size={16} color={colors.text.primary} />
             </TouchableOpacity>
             {/* SPT-95 — iOS-native UIMenu via @react-native-menu/menu.
                 SPT-41 — "Pass to another electrician" is hidden once the
@@ -1076,7 +1076,7 @@ export default function JobDetailScreen({
               shouldOpenOnLongPress={false}
             >
               <TouchableOpacity style={styles.headerActionBtn} activeOpacity={0.6}>
-                <Ionicons name="ellipsis-horizontal" size={18} color={colors.text.primary} />
+                <Ionicons name="ellipsis-horizontal" size={16} color={colors.text.primary} />
               </TouchableOpacity>
             </MenuView>
             </View>

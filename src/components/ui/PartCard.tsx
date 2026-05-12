@@ -246,7 +246,7 @@ export default function PartCard({
                           }}
                           activeOpacity={0.6}
                         >
-                          <Ionicons name="call" size={18} color={colors.text.inverse} />
+                          <Ionicons name="call" size={16} color={colors.text.inverse} />
                         </TouchableOpacity>
                       ) : (
                         <TouchableOpacity

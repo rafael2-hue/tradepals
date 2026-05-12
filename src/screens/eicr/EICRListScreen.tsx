@@ -284,7 +284,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
                   }))}
                 >
                   <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
-                    <Ionicons name="ellipsis-horizontal" size={18} color={colors.text.primary} />
+                    <Ionicons name="ellipsis-horizontal" size={16} color={colors.text.primary} />
                     {activeTab !== TAB_ALL && <View style={styles.menuBtnBadge} />}
                   </TouchableOpacity>
                 </MenuView>
