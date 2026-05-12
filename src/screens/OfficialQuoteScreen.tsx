@@ -35,8 +35,6 @@ try {
 import { generateSupplierLinks } from '../lib/suppliers';
 import { sendInvoiceViaEmail, sendInvoiceViaSMS, previewInvoicePdf } from '../lib/invoice-pdf';
 import { sendInvoice } from '../lib/stripe';
-import * as WebBrowser from 'expo-web-browser';
-import * as Clipboard from 'expo-clipboard';
 import { usePostHog } from 'posthog-react-native';
 import { trackOfficialQuoteCreated, trackInvoiceSent, trackStripeCheckoutFailed } from '../lib/analytics';
 import { useAuth } from '../contexts/AuthContext';
@@ -796,85 +794,35 @@ export default function OfficialQuoteScreen({
       );
     };
 
-    const openPaymentPage = async () => {
-      try {
-        const result = await sendInvoice(
-          job.id,
-          user.id,
-          grandTotal,
-          customerName,
-          job.customerEmail,
-          job.customerPhone,
-          jobSummary,
-        );
-        await Clipboard.setStringAsync(result.paymentUrl);
-        Alert.alert(
-          'Payment link copied',
-          `Payment page opening now. Link copied — paste it to ${customerName} via text, WhatsApp, or email.`,
-          [
-            {
-              text: 'Open',
-              onPress: async () => {
-                // SPT-102 — await the browser closing, then ask whether the
-                // invoice was actually shared with the customer. Don't flip
-                // to invoiced until the electrician confirms. payment_url
-                // is already persisted regardless.
-                // SPT-158 — open the live Stripe Checkout URL directly
-                // rather than the wrapper so the in-session preview lands
-                // on Stripe, not the tradepals.co/pay/<id> redirect page.
-                await WebBrowser.openBrowserAsync(result.stripeCheckoutUrl);
-                Alert.alert(
-                  'Did you send the invoice?',
-                  `If you shared the link with ${customerName}, confirm to mark this job as invoiced.`,
-                  [
-                    {
-                      text: 'Not yet',
-                      style: 'cancel',
-                      onPress: () => navigation.goBack(),
-                    },
-                    {
-                      text: 'Yes, sent',
-                      onPress: async () => {
-                        await sendJobInvoice(job.id, grandTotal);
-                        // SPT-175 — invoice is now persisted
-                        // server-side; the local draft is no longer
-                        // the source of truth.
-                        clearDraft(job.id).catch(() => {});
-                        trackInvoiceSent(posthog, {
-                          amount: grandTotal,
-                          with_payment_link: true,
-                          method: 'link',
-                          stripe_attempts: result.attempts,
-                        });
-                        navigation.goBack();
-                      },
-                    },
-                  ],
-                );
-              },
-            },
-          ],
-        );
-      } catch (err: any) {
-        console.error('[InvoiceBuilder] openPaymentPage failed:', err?.message || err);
-        Alert.alert('Couldn\u2019t open payment page', err?.message ?? 'Try again.');
-      }
-    };
-
-    const buttons: any[] = [];
+    // SPT-237 - Send Invoice is now a single primary CTA. Tapping it goes
+    // straight to the native email composer with the PDF attached and a
+    // Pay button in the email body. No intermediate "how would you
+    // like to send it?" sheet - that split the user across three
+    // diverging paths (email / SMS / open payment page) and muddied the
+    // mental model. Falls back to SMS only when no email is on file.
+    // Tap to Pay (the outline button next to this one) remains the
+    // in-person path.
     if (job.customerEmail) {
-      buttons.push({ text: 'Send via Email', onPress: () => dispatchInvoice('email') });
+      await dispatchInvoice('email');
+      return;
     }
+
     if (job.customerPhone) {
-      buttons.push({ text: 'Send via SMS', onPress: () => dispatchInvoice('sms') });
+      Alert.alert(
+        'No email on file',
+        `${customerName} does not have an email address on file. Send by SMS instead, or go back and add an email.`,
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => navigation.goBack() },
+          { text: 'Send by SMS', onPress: () => dispatchInvoice('sms') },
+        ],
+      );
+      return;
     }
-    buttons.push({ text: 'Open payment page', onPress: () => openPaymentPage() });
-    buttons.push({ text: 'Later', style: 'cancel' as const, onPress: () => navigation.goBack() });
 
     Alert.alert(
-      'Invoice Saved',
-      `${formatGBP(grandTotal)} invoice ready. How would you like to send it to ${customerName}?\n\nPick "Later" to save as a draft and send from the job detail screen.`,
-      buttons,
+      'Add customer contact',
+      `Add an email or phone number for ${customerName} before sending the invoice. The draft has been saved.`,
+      [{ text: 'OK', onPress: () => navigation.goBack() }],
     );
   };
 
