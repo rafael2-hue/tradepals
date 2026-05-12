@@ -33,13 +33,26 @@ try {
   console.log('[OfficialQuote] Stripe not available');
 }
 import { generateSupplierLinks } from '../lib/suppliers';
-import { sendInvoiceViaEmail, sendInvoiceViaSMS, previewInvoicePdf } from '../lib/invoice-pdf';
+import { sendInvoiceViaEmail, sendInvoiceViaSMS, buildInvoicePreviewHtml } from '../lib/invoice-pdf';
 import { sendInvoice } from '../lib/stripe';
 import { usePostHog } from 'posthog-react-native';
 import { trackOfficialQuoteCreated, trackInvoiceSent, trackStripeCheckoutFailed } from '../lib/analytics';
 import { useAuth } from '../contexts/AuthContext';
 import { incrementQuoteCount, getSubscriptionStatus, SubscriptionStatus } from '../lib/subscription';
-import { ScreenContainer, ScreenHeader, Button, AddressAutocomplete } from '../components/ui';
+import { ScreenContainer, ScreenHeader, Button, AddressAutocomplete, TabFilter } from '../components/ui';
+
+// SPT-234 - Lazy-require WebView so the rest of the app still boots if
+// the running build doesn't have react-native-webview linked (same
+// pattern as SignatureCaptureScreen / SPT-117). Falls back to a
+// "Rebuild required" message in Review mode when missing.
+let WebView: any = null;
+let webViewLoadError: string | null = null;
+try {
+  WebView = require('react-native-webview').WebView;
+} catch (e: any) {
+  webViewLoadError = e?.message || 'react-native-webview not in this build';
+  console.log('[OfficialQuote] WebView not available -', webViewLoadError);
+}
 import { formatGBP, formatGBPRange } from '../lib/utils';
 import NumericTextInput from '../components/ui/NumericTextInput';
 import VoiceDictationOverlay from '../components/ui/VoiceDictationOverlay';
@@ -126,8 +139,11 @@ export default function OfficialQuoteScreen({
   );
   const [partsAllocation, setPartsAllocation] = useState<PartsAllocation>({});
   const [saving, setSaving] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
   const [voiceMode, setVoiceMode] = useState(false);
+  // SPT-234 - 'edit' shows the form; 'review' renders the live invoice
+  // HTML in a pinch-zoom WebView. State is preserved when toggling
+  // because all form values live in their own useState above.
+  const [mode, setMode] = useState<'edit' | 'review'>('edit');
   // SPT-117 — captured signature data URL (PNG). Set when the user comes
   // back from the SignatureCaptureScreen modal. Embedded into the PDF
   // every time we generate or preview, optional everywhere.
@@ -267,41 +283,6 @@ export default function OfficialQuoteScreen({
   const voice = useVoiceCapture({ onProcess: handleVoiceProcess });
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
 
-  const handlePreview = async () => {
-    if (lineItems.length === 0) {
-      Alert.alert('No Line Items', 'Add at least one task to preview.');
-      return;
-    }
-    setPreviewing(true);
-    await previewInvoicePdf({
-      electricianName: electrician?.business_name ?? 'Electrician',
-      electricianPhone: electrician?.phone ?? undefined,
-      electricianEmail: user?.email ?? undefined,
-      // SPT-235 — invoice_logo_url is separate from the profile avatar (logo_url).
-      companyLogoUrl: (electrician as any)?.invoice_logo_url ?? undefined,
-      // SPT-217 / SPT-232 — pass the electrician's custom branding so
-      // the preview matches what the customer will receive.
-      brandColor: (electrician as any)?.invoice_brand_color ?? undefined,
-      secondaryColor: (electrician as any)?.invoice_secondary_color ?? undefined,
-      buttonText: (electrician as any)?.invoice_button_text ?? undefined,
-      customerName: customerName || 'Customer',
-      customerAddress: job?.quote?.customer_address ?? undefined,
-      jobSummary: jobSummary || 'Electrical work',
-      lineItems: lineItems.map(({ id, ...rest }) => rest),
-      materials: materials
-        .filter((m) => partsAllocation[m.id] !== 'electrician')
-        .map(({ id, ...rest }) => rest),
-      totalAmount: total + materials
-        .filter((m) => partsAllocation[m.id] !== 'electrician')
-        .reduce((sum, m) => sum + m.estimated_cost * m.quantity, 0),
-      invoiceDate: new Date().toISOString(),
-      jobId: job?.id ?? 'preview',
-      signatureDataUrl, // SPT-117
-      notes: notes || undefined,
-    });
-    setPreviewing(false);
-  };
-
   const total = useMemo(
     () => lineItems.reduce((sum, li) => sum + (li.estimated_cost || 0), 0),
     [lineItems],
@@ -320,6 +301,37 @@ export default function OfficialQuoteScreen({
   );
 
   const grandTotal = total + materialsCostToCustomer;
+
+  // SPT-234 - HTML for the in-app Review mode WebView. Same HTML the
+  // PDF + email use, so the electrician's preview is byte-for-byte
+  // what the customer receives. Memoised so we only rebuild when the
+  // visible fields change, not on every keystroke.
+  const previewHtml = useMemo(() => {
+    return buildInvoicePreviewHtml({
+      electricianName: electrician?.business_name ?? 'Electrician',
+      electricianPhone: electrician?.phone ?? undefined,
+      electricianEmail: user?.email ?? undefined,
+      companyLogoUrl: (electrician as any)?.invoice_logo_url ?? undefined,
+      brandColor: (electrician as any)?.invoice_brand_color ?? undefined,
+      secondaryColor: (electrician as any)?.invoice_secondary_color ?? undefined,
+      buttonText: (electrician as any)?.invoice_button_text ?? undefined,
+      customerName: customerName || 'Customer',
+      customerAddress: customerAddress || undefined,
+      jobSummary: jobSummary || 'Electrical work',
+      lineItems: lineItems.map(({ id, ...rest }) => rest),
+      materials: materials
+        .filter((m) => partsAllocation[m.id] !== 'electrician')
+        .map(({ id, ...rest }) => rest),
+      totalAmount: grandTotal,
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      jobId: job?.id ?? 'preview',
+      notes: notes || undefined,
+      signatureDataUrl,
+    });
+  }, [
+    electrician, user, customerName, customerAddress, jobSummary, lineItems,
+    materials, partsAllocation, grandTotal, notes, signatureDataUrl, job?.id,
+  ]);
 
   // SPT-175/176 follow-up — debounced server-side persist of the
   // in-flight invoice state so the JobsList and JobDetail screens
@@ -873,20 +885,23 @@ export default function OfficialQuoteScreen({
       <View style={styles.sheetHeader}>
         <Text style={styles.sheetTitle}>Invoice</Text>
         <View style={styles.sheetHeaderRight}>
-          <TouchableOpacity
-            onPress={() => {
-              if (voiceMode) { voice.cancel(); setVoiceMode(false); }
-              else setVoiceMode(true);
-            }}
-            hitSlop={10}
-            style={styles.sheetClose}
-          >
-            <Ionicons
-              name={voiceMode ? 'create-outline' : 'mic-outline'}
-              size={18}
-              color={voiceMode ? colors.accent : colors.text.secondary}
-            />
-          </TouchableOpacity>
+          {/* SPT-234 - voice dictation only applies in Edit mode. */}
+          {mode === 'edit' && (
+            <TouchableOpacity
+              onPress={() => {
+                if (voiceMode) { voice.cancel(); setVoiceMode(false); }
+                else setVoiceMode(true);
+              }}
+              hitSlop={10}
+              style={styles.sheetClose}
+            >
+              <Ionicons
+                name={voiceMode ? 'create-outline' : 'mic-outline'}
+                size={18}
+                color={voiceMode ? colors.accent : colors.text.secondary}
+              />
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             onPress={() => {
               if (voiceMode) { voice.cancel(); setVoiceMode(false); }
@@ -900,7 +915,24 @@ export default function OfficialQuoteScreen({
         </View>
       </View>
 
-      {voiceMode && (
+      {/* SPT-234 - Edit | Review segmented control. Review renders the
+          live invoice HTML in a pinch-zoom WebView; form state is
+          preserved across toggles. */}
+      <View style={styles.modeToggleRow}>
+        <TabFilter
+          tabs={['Edit', 'Review']}
+          activeTab={mode === 'edit' ? 'Edit' : 'Review'}
+          onTabChange={(tab) => {
+            if (voiceMode && tab === 'Review') {
+              voice.cancel();
+              setVoiceMode(false);
+            }
+            setMode(tab === 'Review' ? 'review' : 'edit');
+          }}
+        />
+      </View>
+
+      {voiceMode && mode === 'edit' && (
         <VoiceDictationOverlay
           voice={voice}
           topOffset={52}
@@ -913,6 +945,11 @@ export default function OfficialQuoteScreen({
           iPhone / iOS 26; the ScrollView's automaticallyAdjustKeyboardInsets
           still handles field-focus scrolling. */}
       <View style={{ flex: 1 }}>
+        {/* SPT-234 - mode === 'edit' renders the form. mode === 'review'
+            renders the live invoice in a pinch-zoom WebView below.
+            Field state lives in useState at component scope so it
+            survives the swap. */}
+        {mode === 'edit' && (
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={styles.scrollContent}
@@ -1147,6 +1184,47 @@ export default function OfficialQuoteScreen({
 
           <View style={{ height: 120 }} />
         </ScrollView>
+        )}
+
+        {mode === 'review' && (
+          <View style={styles.reviewContainer}>
+            {WebView ? (
+              <WebView
+                originWhitelist={['*']}
+                source={{ html: previewHtml }}
+                style={styles.reviewWebView}
+                showsHorizontalScrollIndicator={false}
+                showsVerticalScrollIndicator={false}
+                scalesPageToFit
+                bounces
+                automaticallyAdjustContentInsets={false}
+                contentInsetAdjustmentBehavior="never"
+                // Inject a viewport meta tag so pinch-zoom + a sensible
+                // default scale work even though buildInvoiceHtml is
+                // print-oriented (700px container).
+                injectedJavaScriptBeforeContentLoaded={`
+                  (function() {
+                    var meta = document.createElement('meta');
+                    meta.name = 'viewport';
+                    meta.content = 'width=720, initial-scale=0.51, minimum-scale=0.4, maximum-scale=4, user-scalable=yes';
+                    document.head.appendChild(meta);
+                  })();
+                  true;
+                `}
+              />
+            ) : (
+              <View style={styles.reviewFallback}>
+                <Ionicons name="construct-outline" size={32} color={colors.text.tertiary} />
+                <Text style={styles.reviewFallbackTitle}>Rebuild required</Text>
+                <Text style={styles.reviewFallbackBody}>
+                  In-app preview needs the latest native build. Run{' '}
+                  <Text style={{ fontWeight: '600' }}>expo prebuild</Text> + an Xcode
+                  rebuild, or switch back to Edit to continue.
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
 
         {/* Bottom bar — SPT-56: KAV padding behaviour was unreliable on
             iPhone / iOS 26 (buttons ended up behind the keyboard). Using
@@ -1231,6 +1309,39 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     backgroundColor: colors.bg.input,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // SPT-234 - Edit | Review segmented control row, sat directly under
+  // the sheet header. Pulled in slightly with horizontal padding so it
+  // doesn't run edge-to-edge.
+  modeToggleRow: {
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: spacing.sm,
+  },
+  // SPT-234 - Review mode WebView container. Plain white background so
+  // there's no flash before the invoice HTML paints.
+  reviewContainer: {
+    flex: 1,
+    backgroundColor: colors.bg.card,
+  },
+  reviewWebView: {
+    flex: 1,
+    backgroundColor: colors.bg.card,
+  },
+  reviewFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xxxl,
+    gap: spacing.md,
+  },
+  reviewFallbackTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+  },
+  reviewFallbackBody: {
+    ...typography.body,
+    color: colors.text.secondary,
+    textAlign: 'center',
   },
   scrollContent: {
     paddingHorizontal: layout.screenPadding,

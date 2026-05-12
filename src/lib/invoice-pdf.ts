@@ -538,6 +538,35 @@ export async function generateInvoicePdf(params: {
 }
 
 /**
+ * SPT-234 — return the invoice HTML directly so callers can render it in
+ * an in-app WebView (Review mode in OfficialQuoteScreen) instead of going
+ * through the native print sheet. Same HTML the email + PDF use, so what
+ * the electrician previews is byte-for-byte what the customer receives.
+ */
+export function buildInvoicePreviewHtml(params: {
+  electricianName: string;
+  electricianPhone?: string;
+  electricianEmail?: string;
+  customerName: string;
+  customerAddress?: string;
+  jobSummary: string;
+  lineItems: { description: string; estimated_cost: number }[];
+  materials?: { name: string; quantity: number; estimated_cost: number }[];
+  totalAmount: number;
+  invoiceDate: string;
+  jobId: string;
+  notes?: string;
+  paymentUrl?: string;
+  signatureDataUrl?: string;
+  companyLogoUrl?: string;
+  brandColor?: string;
+  secondaryColor?: string;
+  buttonText?: string;
+}): string {
+  return buildInvoiceHtml(params);
+}
+
+/**
  * Show a native print preview of the invoice PDF (iOS renders this as a full
  * PDF preview). Used by OfficialQuoteScreen / InvoiceBuilder to let the
  * electrician see what the customer will receive before sending.
