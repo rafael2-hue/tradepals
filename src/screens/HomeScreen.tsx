@@ -101,10 +101,10 @@ type QuickActionConfig = {
 const ACTION_CONFIG: Record<QuickActionId, QuickActionConfig> = {
   new_invoice: { title: 'New Invoice', metricLabel: 'DRAFTS', metricValue: '0' },
   new_certificate: { title: 'New Certificate', metricLabel: 'TYPES', metricValue: 'EICR, EIC, MEIWC' },
-  live_session: { title: 'Live AI Session', metricLabel: 'INPUT', metricValue: 'Camera + voice' },
+  live_session: { title: 'Live AI Session', metricLabel: '', metricValue: 'Camera + voice' },
   pass_lead: { title: 'Pass a Lead', metricLabel: 'EARNED', metricValue: '£0.00' },
   view_earnings: { title: 'View Earnings', metricLabel: 'TODAY', metricValue: '£0.00' },
-  train_ai: { title: 'Train AI', metricLabel: 'RATE', metricValue: 'Set up' },
+  train_ai: { title: 'Train AI', metricLabel: '', metricValue: 'Set up' },
 };
 
 async function readActionUsage(): Promise<Partial<Record<QuickActionId, number>>> {
@@ -495,9 +495,11 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                   />
                 </View>
                 <View style={styles.actionMetricBlock}>
-                  <Text style={styles.actionMetricLabel} numberOfLines={1}>
-                    {config.metricLabel}
-                  </Text>
+                  {config.metricLabel !== '' && (
+                    <Text style={styles.actionMetricLabel} numberOfLines={1}>
+                      {config.metricLabel}
+                    </Text>
+                  )}
                   <Text style={styles.actionMetricValue} numberOfLines={1}>
                     {config.metricValue}
                   </Text>
