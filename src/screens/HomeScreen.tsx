@@ -99,7 +99,7 @@ type QuickActionConfig = {
 
 const ACTION_CONFIG: Record<QuickActionId, QuickActionConfig> = {
   new_invoice: { title: 'New Invoice', metricLabel: 'DRAFTS', metricValue: '0' },
-  new_certificate: { title: 'New Certificate', metricLabel: 'TYPES', metricValue: 'EICR · EIC · MEIWC' },
+  new_certificate: { title: 'New Certificate', metricLabel: 'TYPES', metricValue: 'EICR, EIC, MEIWC' },
   live_session: { title: 'Live AI Session', metricLabel: 'INPUT', metricValue: 'Camera + voice' },
   pass_lead: { title: 'Pass a Lead', metricLabel: 'EARNED', metricValue: '£0.00' },
   view_earnings: { title: 'View Earnings', metricLabel: 'TODAY', metricValue: '£0.00' },
@@ -729,9 +729,10 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     // SPT-220 - the value line below the caps label. Grey (not blue) so
     // the eye is drawn to the title + chevron pair as the primary
     // affordance; the value is supporting context, not a highlighted
-    // stat.
+    // stat. 14pt (bodySm) instead of 16pt body gives the cert "EICR,
+    // EIC, MEIWC" descriptor enough room without truncating.
     actionMetricValue: {
-      ...typography.body,
+      ...typography.bodySm,
       fontFamily: 'System',
       fontWeight: '500',
       color: colors.text.secondary,
