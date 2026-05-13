@@ -103,15 +103,19 @@ type QuickActionConfig = {
   // blue in the bottom-right corner of the card (Apple Health "Rest"
   // card cloud illustration pattern).
   icon: keyof typeof Ionicons.glyphMap;
+  // SPT-220 follow-up - true = render the value in statusText.success
+  // green (Apple-Health-style live stat). false = grey (descriptive
+  // text like New Cert's "EICR, EIC, MEIWC" type list).
+  metricIsStat: boolean;
 };
 
 const ACTION_CONFIG: Record<QuickActionId, QuickActionConfig> = {
-  new_invoice: { title: 'New Invoice', metricLabel: 'DRAFTS', metricValue: '0', icon: 'receipt' },
-  new_certificate: { title: 'New Certificate', metricLabel: 'TYPES', metricValue: 'EICR, EIC, MEIWC', icon: 'document-text' },
-  live_session: { title: 'Live AI Session', metricLabel: '', metricValue: '', icon: 'videocam' },
-  pass_lead: { title: 'Pass a Lead', metricLabel: 'EARNED', metricValue: '£0.00', icon: 'share-social' },
-  view_earnings: { title: 'View Earnings', metricLabel: 'TODAY', metricValue: '£0.00', icon: 'cash' },
-  train_ai: { title: 'Train AI', metricLabel: '', metricValue: '', icon: 'sparkles' },
+  new_invoice: { title: 'New Invoice', metricLabel: 'DRAFTS', metricValue: '0', icon: 'receipt', metricIsStat: true },
+  new_certificate: { title: 'New Certificate', metricLabel: 'TYPES', metricValue: 'EICR, EIC, MEIWC', icon: 'document-text', metricIsStat: false },
+  live_session: { title: 'Live AI Session', metricLabel: '', metricValue: '', icon: 'videocam', metricIsStat: false },
+  pass_lead: { title: 'Pass a Lead', metricLabel: 'EARNED', metricValue: '£0.00', icon: 'share-social', metricIsStat: true },
+  view_earnings: { title: 'View Earnings', metricLabel: 'TODAY', metricValue: '£0.00', icon: 'cash', metricIsStat: true },
+  train_ai: { title: 'Train AI', metricLabel: '', metricValue: '', icon: 'sparkles', metricIsStat: false },
 };
 
 // SPT-220 follow-up - ranking is now recency-based instead of count-based.
@@ -513,7 +517,13 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                       </Text>
                     )}
                     {config.metricValue !== '' && (
-                      <Text style={styles.actionMetricValue} numberOfLines={1}>
+                      <Text
+                        style={[
+                          styles.actionMetricValue,
+                          config.metricIsStat && styles.actionMetricValueStat,
+                        ]}
+                        numberOfLines={1}
+                      >
                         {config.metricValue}
                       </Text>
                     )}
@@ -787,16 +797,20 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       fontWeight: '600',
       fontSize: 11,
     },
-    // SPT-220 - the value line below the caps label. Grey (not blue) so
-    // the eye is drawn to the title + chevron pair as the primary
-    // affordance; the value is supporting context, not a highlighted
-    // stat. 14pt (bodySm) instead of 16pt body gives the cert "EICR,
-    // EIC, MEIWC" descriptor enough room without truncating.
+    // SPT-220 - the value line below the caps label. Default grey for
+    // descriptive copy (cert types list). Cards flagged metricIsStat
+    // (data-driven values - drafts count, money, earnings) override
+    // to the deeper success green via `actionMetricValueStat` for the
+    // Apple-Health "ACTIVE TIME / 0 min" feel.
     actionMetricValue: {
       ...typography.bodySm,
       fontFamily: 'System',
       fontWeight: '500',
       color: colors.text.secondary,
+    },
+    actionMetricValueStat: {
+      color: colors.statusText.success,
+      fontWeight: '600',
     },
     // SPT-220 - Quick Action titles deliberately deviate from the
     // app-wide Inter rule (Design.md §13). SF Pro Regular at the same
