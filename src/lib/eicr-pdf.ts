@@ -78,7 +78,12 @@ function outcomeClass(outcome: EICRInspectionOutcome): string {
 
 function val(v: string | number | boolean | undefined | null, suffix: string = ''): string {
   if (v === undefined || v === null || v === '') return '';
-  return esc(String(v)) + suffix;
+  // SPT-246 follow-up - wrap rendered values in `<span class="filled">`
+  // so the in-app preview can highlight filled fields with a subtle
+  // blue background. The PDF export stays unstyled (no .filled CSS
+  // in the PDF, so the spans are invisible) - same HTML reused in
+  // both contexts; only the preview adds the highlight stylesheet.
+  return `<span class="filled">${esc(String(v))}${suffix}</span>`;
 }
 
 // ── System type checkboxes ───────────────────────────────────────────
@@ -821,7 +826,10 @@ export async function generateEICPdf(certificate: EICRCertificate): Promise<stri
 
 function buildMEIWCHtml(cert: EICRCertificate): string {
   const chk = (v: boolean | undefined) => v ? '<span style="font-family:serif;">&#9746;</span>' : '<span style="font-family:serif;">&#9744;</span>';
-  const fld = (v: string) => v ? `<strong>${esc(v)}</strong>` : '<span class="dots">&nbsp;</span>';
+  // SPT-246 follow-up - tag filled values with .filled so the preview
+  // stylesheet can highlight them (same as val()). Empty falls through
+  // to the dotted-line placeholder; no highlight.
+  const fld = (v: string) => v ? `<strong class="filled">${esc(v)}</strong>` : '<span class="dots">&nbsp;</span>';
 
   // Extract MEIWC-specific fields with fallbacks
   const a = cert as any;
@@ -987,12 +995,39 @@ export async function generateCertificatePdf(certificate: EICRCertificate): Prom
  * uses, so what the electrician previews is byte-for-byte what the
  * customer / regulator receives. Mirrors buildInvoicePreviewHtml from
  * invoice-pdf.ts (SPT-234 pattern).
+ *
+ * SPT-246 follow-up - injects a stylesheet that highlights every
+ * `.filled` span (every value that came back from val() / fld() with
+ * content) with a subtle blue background. Gives the electrician an
+ * at-a-glance visual of how much of the cert is complete. Highlight
+ * is preview-only - the PDF export uses the unstyled base HTML so
+ * the customer / regulator sees a clean document.
  */
 export function buildCertificatePreviewHtml(certificate: EICRCertificate): string {
   const type = certificate.certificateType ?? 'eicr';
-  if (type === 'eic') return buildEICHtml(certificate);
-  if (type === 'meiwc') return buildMEIWCHtml(certificate);
-  return buildEICRHtml(certificate);
+  const baseHtml = type === 'eic'
+    ? buildEICHtml(certificate)
+    : type === 'meiwc'
+    ? buildMEIWCHtml(certificate)
+    : buildEICRHtml(certificate);
+  const highlightStyle = `
+    <style>
+      /* SPT-246 follow-up - highlight filled values in the in-app
+         preview so completion progress is visible at a glance.
+         iOS blue at 10% alpha, soft rounded corners, small inline
+         padding so the highlight reads as a discrete "filled" chip. */
+      .filled {
+        background: rgba(0, 122, 255, 0.10);
+        border-radius: 3px;
+        padding: 0 4px;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
+      }
+    </style>
+  `;
+  // Inject the style tag just before </head> so it inherits everything
+  // already in the document's stylesheet but takes precedence over it.
+  return baseHtml.replace('</head>', `${highlightStyle}</head>`);
 }
 
 export async function shareCertificatePdf(certificate: EICRCertificate): Promise<void> {
