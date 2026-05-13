@@ -419,7 +419,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
               return (
                 <>
                   <View style={styles.actionTileIcon}>
-                    <Ionicons name={config.icon} size={iconSize} color={colors.text.secondary} />
+                    <Ionicons name={config.icon} size={iconSize} color={colors.payment} />
                   </View>
                   <Text
                     style={[styles.actionTileTitle, styles.actionTileText]}
@@ -432,7 +432,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             }
             return (
               <>
-                <Ionicons name={config.icon} size={iconSize} color={colors.text.secondary} />
+                <Ionicons name={config.icon} size={iconSize} color={colors.payment} />
                 <View style={styles.actionHeroText}>
                   <Text style={styles.actionTitle} numberOfLines={1}>
                     {config.title}
@@ -706,7 +706,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     actionTitle: {
       ...typography.h3,
       fontFamily: 'System',
-      fontWeight: '400',
+      fontWeight: '700',
       color: colors.text.primary,
     },
     // Tile titles use a slightly tighter size than hero so "New
@@ -715,7 +715,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     actionTileTitle: {
       ...typography.label,
       fontFamily: 'System',
-      fontWeight: '400',
+      fontWeight: '700',
       color: colors.text.primary,
       letterSpacing: -0.2,
     },

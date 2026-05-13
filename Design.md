@@ -253,7 +253,12 @@ Layout (SPT-225 — toned down from the older 40pt-circle stamped pattern; circl
 
 No grey circle backgrounds around the icons in either variant — naked inline glyph only.
 
-**Typography exception (SPT-220):** the Quick Action titles (`actionTitle`, `actionTileTitle` in `HomeScreen.tsx`) deliberately deviate from the app-wide Inter rule in §13. They use the **iOS system font (SF Pro)** at **regular weight (400)** instead of `Inter_600SemiBold`. Reason: with the toned-down grey icons, the original semibold Inter titles read as heavy branded headlines; SF Pro Regular at the same point size feels like a native iOS Settings-style action row. The exception is scoped to **just these two styles** — nothing else on Home, and no other Inter usage in the app, should be swapped. If you build a new Quick-Action-adjacent surface that needs the same treatment, copy the same pair of style overrides (`fontFamily: 'System'` + `fontWeight: '400'`) — don't try to make this a global rule.
+**Quick Action exception zone (SPT-220):** the Home Quick Actions deliberately break two of the app-wide rules in §13. Both deviations are scoped to **just this component** in `HomeScreen.tsx`:
+
+1. **Typography** — titles use the **iOS system font (SF Pro)** at **bold weight (700)** instead of `Inter_600SemiBold`. SF Pro reads as native iOS chrome and fits the "Settings-style action row" feel better than Inter, which on this surface was reading as branded headlines.
+2. **Colour** — icons are `colors.payment` (iOS blue) instead of the usual `text.secondary` grey. Strictly, §13 reserves blue for money-moving actions only. The Quick Actions are dominated by money-moving actions (New Invoice, View Earnings, Pass a Lead → commission) so applying blue uniformly across the whole quick-actions surface is a deliberate stylistic call to keep the row visually coherent, not a relaxation of the broader rule.
+
+Both exceptions are confined to the `actionTitle`, `actionTileTitle`, and the `Ionicons color={colors.payment}` overrides in `HomeScreen.renderCardBody`. Do NOT propagate either rule elsewhere — the GlobalSearchBar action launcher, ListRow icons, Settings rows, etc. all stay on Inter + grey. If a future component genuinely needs the same treatment, copy the same overrides locally rather than promoting them to constants.
 
 ### 8.5.1 GlobalSearchBar action-launcher rows (SPT-225)
 
