@@ -342,10 +342,23 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   };
 
   const handleNewCertificate = (type: 'eicr' | 'eic' | 'meiwc') => {
+    // SPT-245 - route via the `NewCertificate` pageSheet registration
+    // (see App.tsx EICRStackNavigator) instead of `EICRSectionHub`.
+    // Two reasons:
+    //   1. Animation: NewCertificate is a pageSheet, so it slides up;
+    //      EICRSectionHub is a regular push (slide from right) and
+    //      gives the wrong "new" feel.
+    //   2. Stack hygiene: `initial: false` forces the Certs inner
+    //      stack to look like [EICRList, NewCertificate]. Without it,
+    //      if the user previously edited a cert (leaving EICRSectionHub
+    //      on the stack), the new sheet would push on top of that
+    //      stale cert and dismissing would reveal it - the SPT-245
+    //      bug. Matches the FloatingTabBar +Create pattern exactly.
     navigation.navigate('Certs', {
-      screen: 'EICRSectionHub',
+      screen: 'NewCertificate',
+      initial: false,
       params: { certificateType: type },
-    });
+    } as never);
   };
 
   const handlePassLead = () => {
