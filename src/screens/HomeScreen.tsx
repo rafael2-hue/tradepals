@@ -55,7 +55,9 @@ const QUICK_ACTION_TILE_GAP = 12; // = spacing.md
 const QUICK_ACTION_TILE_WIDTH = Math.floor(
   (Dimensions.get('window').width - 24 * 2 - QUICK_ACTION_TILE_GAP) / 2,
 );
-const QUICK_ACTION_TILE_HEIGHT = 110;
+// SPT-220 - bumped from 110 to 124 to accommodate the new Apple-Health
+// layout: title row + caps metric label + larger metric value.
+const QUICK_ACTION_TILE_HEIGHT = 124;
 
 // SPT-204 — Quick actions ordered by what the electrician actually
 // uses, not a fixed list of three. We track tap counts in
@@ -82,15 +84,23 @@ const QUICK_ACTION_DEFAULT_ORDER: QuickActionId[] = [
   'view_earnings',
 ];
 
-const ACTION_CONFIG: Record<
-  QuickActionId,
-  { icon: keyof typeof Ionicons.glyphMap; title: string; desc: string }
-> = {
-  new_invoice: { icon: 'receipt', title: 'New Invoice', desc: 'Bill a customer' },
-  new_certificate: { icon: 'document-text', title: 'New Certificate', desc: 'EICR, EIC, or MEIWC' },
-  live_session: { icon: 'videocam', title: 'Live AI Session', desc: 'Camera + AI breakdown' },
-  pass_lead: { icon: 'share-social', title: 'Pass a Lead', desc: 'Earn 10% when they get paid' },
-  view_earnings: { icon: 'cash', title: 'View Earnings', desc: 'Paid jobs, fees, payouts' },
+// SPT-220 - Apple-Health-style card pattern. Each action has a title
+// (renders top-left of the card) and a metric pair (caps label + a
+// shorter value, like "ACTIVE TIME / 0 min" in Apple Health). The
+// `metricValue` is overridden at render time for actions that surface
+// live data (drafts count, today's earnings).
+type QuickActionConfig = {
+  title: string;
+  metricLabel: string;
+  metricValue: string;
+};
+
+const ACTION_CONFIG: Record<QuickActionId, QuickActionConfig> = {
+  new_invoice: { title: 'New Invoice', metricLabel: 'DRAFTS', metricValue: '0' },
+  new_certificate: { title: 'New Certificate', metricLabel: 'TYPES', metricValue: 'EICR · EIC · MEIWC' },
+  live_session: { title: 'Live AI Session', metricLabel: 'INPUT', metricValue: 'Camera + voice' },
+  pass_lead: { title: 'Pass a Lead', metricLabel: 'REWARD', metricValue: '10% per lead' },
+  view_earnings: { title: 'View Earnings', metricLabel: 'TODAY', metricValue: '£0.00' },
 };
 
 async function readActionUsage(): Promise<Partial<Record<QuickActionId, number>>> {
@@ -168,7 +178,13 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     const pendingInvoices = jobs.filter(
       (j) => j.invoiceStatus === 'sent' && j.paymentStatus !== 'paid',
     ).length;
-    return { moneyInToday, pendingInvoices };
+    // SPT-220 - "draft" = a lead in progress: not yet invoiced, not paid.
+    // Surfaced on the New Invoice quick-action card so the electrician
+    // can see how many open leads they have at a glance.
+    const draftCount = jobs.filter(
+      (j) => j.invoiceStatus !== 'sent' && j.paymentStatus !== 'paid',
+    ).length;
+    return { moneyInToday, pendingInvoices, draftCount };
   }, [jobs]);
 
   const recentLeads = useMemo(
@@ -402,69 +418,69 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             }
           };
 
-          const renderCardBody = (id: QuickActionId, variant: 'hero' | 'tile') => {
-            const config = ACTION_CONFIG[id];
-            // SPT-225 - icons used to read as heavy, stamped, templated.
-            // Lighter weight: smaller glyph (24 -> 20 on tiles, 30 -> 22
-            // on the hero) and secondary text colour (grey instead of
-            // primary onyx). The card surface stays the affordance.
-            const iconSize = variant === 'hero' ? 22 : 20;
-            if (variant === 'tile') {
-              // Tiles are icon + title only — descs were wrapping
-              // unevenly between cards (1 line vs 2) and breaking row
-              // height parity. Hero keeps its desc since it has room.
-              // Icon sits in a fixed-height/width box so glyphs that
-              // don't fill their nominal bounding box (e.g. cash) don't
-              // shift the title up or down.
-              return (
-                <>
-                  <View style={styles.actionTileIcon}>
-                    <Ionicons name={config.icon} size={iconSize} color={colors.payment} />
-                  </View>
-                  <Text
-                    style={[styles.actionTileTitle, styles.actionTileText]}
-                    numberOfLines={1}
-                  >
-                    {config.title}
-                  </Text>
-                </>
-              );
+          // SPT-220 - Apple-Health-style card. Icon removed. Layout:
+          //   [ Title             chevron ]
+          //   [                            ]
+          //   [ METRIC LABEL               ]
+          //   [ Metric value               ]
+          // All five actions render as uniform tiles in a 2-per-row
+          // grid; the most-tapped action just lands in the top-left
+          // slot (no separate hero variant).
+          const resolveConfig = (id: QuickActionId): QuickActionConfig => {
+            const base = ACTION_CONFIG[id];
+            if (id === 'new_invoice') {
+              return { ...base, metricValue: String(stats.draftCount) };
             }
+            if (id === 'view_earnings') {
+              return { ...base, metricValue: formatGBP(stats.moneyInToday) };
+            }
+            return base;
+          };
+
+          const renderCardBody = (id: QuickActionId) => {
+            const config = resolveConfig(id);
             return (
               <>
-                <Ionicons name={config.icon} size={iconSize} color={colors.payment} />
-                <View style={styles.actionHeroText}>
+                <View style={styles.actionTileHeader}>
                   <Text style={styles.actionTitle} numberOfLines={1}>
                     {config.title}
                   </Text>
-                  <Text style={styles.actionDesc} numberOfLines={2}>
-                    {config.desc}
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={colors.text.tertiary}
+                  />
+                </View>
+                <View style={styles.actionMetricBlock}>
+                  <Text style={styles.actionMetricLabel} numberOfLines={1}>
+                    {config.metricLabel}
+                  </Text>
+                  <Text style={styles.actionMetricValue} numberOfLines={1}>
+                    {config.metricValue}
                   </Text>
                 </View>
               </>
             );
           };
 
-          const renderCard = (id: QuickActionId, variant: 'hero' | 'tile') => {
-            const cardStyle = variant === 'hero' ? styles.actionHero : styles.actionTile;
+          const renderCard = (id: QuickActionId) => {
             if (id === 'new_certificate') {
               // SPT-216 — see FloatingTabBar comment. MenuView's native
               // UIMenu opens outside RN's responder chain, so the
               // GlobalSearchBar's keyboard would carry over.
               // onStartShouldSetResponder returns false so the gesture
               // continues into MenuView.
-              const stretchTile = variant === 'tile' ? styles.actionTileWrap : undefined;
               return (
                 <View
                   key={id}
-                  style={stretchTile}
+                  style={styles.actionTileWrap}
                   onStartShouldSetResponder={() => {
                     Keyboard.dismiss();
                     return false;
                   }}
                 >
                   <MenuView
-                    style={stretchTile}
+                    style={styles.actionTileWrap}
                     title="New Certificate"
                     onPressAction={({ nativeEvent }) =>
                       trackAndRun('new_certificate', () =>
@@ -478,8 +494,8 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                       { id: 'meiwc', title: 'MEIWC' },
                     ]}
                   >
-                    <TouchableOpacity style={[stretchTile, cardStyle]} activeOpacity={0.85}>
-                      {renderCardBody(id, variant)}
+                    <TouchableOpacity style={[styles.actionTileWrap, styles.actionTile]} activeOpacity={0.85}>
+                      {renderCardBody(id)}
                     </TouchableOpacity>
                   </MenuView>
                 </View>
@@ -488,27 +504,27 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             return (
               <TouchableOpacity
                 key={id}
-                style={[variant === 'tile' && styles.actionTileWrap, cardStyle]}
+                style={[styles.actionTileWrap, styles.actionTile]}
                 activeOpacity={0.85}
                 onPress={handlerFor(id)}
               >
-                {renderCardBody(id, variant)}
+                {renderCardBody(id)}
               </TouchableOpacity>
             );
           };
 
           if (topActions.length === 0) return null;
-          const [heroId, ...tileIds] = topActions;
+          // 2-per-row grid. Last odd tile sits alone on its row,
+          // left-aligned, with a spacer to balance the row width.
           const pairs: QuickActionId[][] = [];
-          for (let i = 0; i < tileIds.length; i += 2) {
-            pairs.push(tileIds.slice(i, i + 2));
+          for (let i = 0; i < topActions.length; i += 2) {
+            pairs.push(topActions.slice(i, i + 2));
           }
           return (
             <>
-              {renderCard(heroId, 'hero')}
               {pairs.map((pair, idx) => (
                 <View key={`row-${idx}`} style={styles.actionRow}>
-                  {pair.map((id) => renderCard(id, 'tile'))}
+                  {pair.map((id) => renderCard(id))}
                   {pair.length === 1 && <View style={styles.actionTileWrap} />}
                 </View>
               ))}
@@ -638,22 +654,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       ...typography.h3,
       color: colors.text.secondary,
     },
-    // Hero card — full-width, horizontal layout (icon + text). Used for
-    // the most-tapped action (topActions[0]). Naked icon + no chevron;
-    // the card surface itself is the affordance.
-    actionHero: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.md,
-      backgroundColor: colors.bg.card,
-      borderRadius: radii.lg,
-      padding: spacing.lg,
-      ...shadows.sm,
-      marginBottom: spacing.md,
-    },
-    actionHeroText: {
-      flex: 1,
-    },
     // 2-column grid row. justifyContent:space-between distributes any
     // leftover space between the two tiles so the gap is always at the
     // exact row centre, even if our computed tile width is fractionally
@@ -671,57 +671,57 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     actionTileWrap: {
       width: QUICK_ACTION_TILE_WIDTH,
     },
-    // Fixed height so all four tiles are pixel-equal regardless of
-    // glyph metrics. Without this the row stretches to the tallest
-    // child, but the icon vertical baseline drifts between glyphs
-    // (cash sits lower than receipt etc.), making the cards LOOK
-    // unequal even when they're not.
+    // Fixed height so all tiles are pixel-equal regardless of glyph
+    // metrics. justifyContent:space-between pins the header row to the
+    // top and the metric block to the bottom.
     actionTile: {
       width: QUICK_ACTION_TILE_WIDTH,
       height: QUICK_ACTION_TILE_HEIGHT,
       backgroundColor: colors.bg.card,
       borderRadius: radii.lg,
       padding: spacing.lg,
+      justifyContent: 'space-between',
       ...shadows.sm,
     },
-    // Fixed-height icon box so every Ionicon, regardless of its glyph
-    // visual height, occupies the same vertical slot. Anchors the
-    // title at a consistent baseline across all tiles. SPT-225 reduced
-    // the box height from 26 to 22 alongside the smaller icon glyph.
-    actionTileIcon: {
-      height: 22,
-      justifyContent: 'center',
+    // SPT-220 - top row: title left, chevron right. Apple Health style.
+    actionTileHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
     },
-    actionTileText: {
-      marginTop: spacing.md,
+    actionMetricBlock: {
+      gap: 2,
     },
-    // SPT-220 - Quick Action titles deliberately deviate from the
-    // app-wide Inter rule (Design.md §13). Two changes vs the rest of
-    // the app:
-    //   1. Weight dropped from semibold to regular so they read as
-    //      normal interface text, not branded headlines.
-    //   2. Family switched from Inter to the iOS system font (SF Pro)
-    //      so the cards feel native and untemplated.
-    // Scoped exception only - other surfaces stay on Inter.
-    actionTitle: {
-      ...typography.h3,
-      fontFamily: 'System',
-      fontWeight: '400',
-      color: colors.text.primary,
-    },
-    // Tile titles use a slightly tighter size than hero so "New
-    // Certificate" / "Live AI Session" fit on a single line at half
-    // screen width. numberOfLines={1} on the <Text> guards the rest.
-    actionTileTitle: {
-      ...typography.label,
-      fontFamily: 'System',
-      fontWeight: '400',
-      color: colors.text.primary,
-      letterSpacing: -0.2,
-    },
-    actionDesc: {
+    // SPT-220 - small caps overline, like "ACTIVE TIME" in Apple Health.
+    actionMetricLabel: {
       ...typography.caption,
       color: colors.text.tertiary,
-      marginTop: 2,
+      letterSpacing: 0.6,
+      fontFamily: 'System',
+      fontWeight: '600',
+      fontSize: 11,
+    },
+    // SPT-220 - the value line below the caps label. Grey (not blue) so
+    // the eye is drawn to the title + chevron pair as the primary
+    // affordance; the value is supporting context, not a highlighted
+    // stat.
+    actionMetricValue: {
+      ...typography.body,
+      fontFamily: 'System',
+      fontWeight: '500',
+      color: colors.text.secondary,
+    },
+    // SPT-220 - Quick Action titles deliberately deviate from the
+    // app-wide Inter rule (Design.md §13). SF Pro Regular at the same
+    // point size feels like native iOS chrome instead of branded
+    // headline text. Scoped exception only.
+    actionTitle: {
+      ...typography.label,
+      fontFamily: 'System',
+      fontWeight: '600',
+      color: colors.text.primary,
+      letterSpacing: -0.2,
+      flex: 1,
     },
   });

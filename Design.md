@@ -246,19 +246,19 @@ Every place a lead is shown — Home recent leads, Jobs list, search results —
 
 Card list of actions, ranked by usage (`AsyncStorage` tally; SPT-204). Five candidates: New Invoice / New Certificate / Live AI Session / Pass a Lead / View Earnings.
 
-Layout (SPT-225 — toned down from the older 40pt-circle stamped pattern; circle backgrounds were reading as a template):
+Layout (SPT-220, final form — modelled on Apple Health "Today" cards):
 
-- **Hero card** — single full-width row for `topActions[0]`. Naked Ionicon at 22pt in `colors.text.secondary` + `h3`-sized title + `caption` desc. No chevron — the card surface is the affordance.
-- **Tile cards** — two-up grid below the hero. Naked Ionicon at 20pt in `colors.text.secondary` + single-line `label`-sized title (descs were wrapping unevenly between tiles and breaking row-height parity). Anchor the icon in a fixed-height (22pt) box so glyphs that don't fill their nominal bounding box (e.g. `cash`) don't shift the title baseline.
+- **Uniform 2-column tile grid.** No hero/tile split; every action is the same size. The most-tapped action lands top-left (still ranked by `AsyncStorage` usage tally per SPT-204).
+- **No icons.** Earlier iterations had filled Ionicons in grey circles (SPT-225 toned down), then naked blue glyphs. Both still read as templated next to the rest of the app. The Apple Health pattern drops the icon entirely.
+- **Card content:**
+  - **Header row** — title left, `chevron-forward` (16pt, `text.tertiary`) right. `flexDirection:row + justifyContent:space-between`.
+  - **Metric block** at the bottom of the card — caps label (`actionMetricLabel`, 11pt, +0.6 letter-spacing, `text.tertiary`) above a slightly larger value (`actionMetricValue`, body size, weight 500, `text.secondary`). Example: `REWARD / 10% per lead`, `TODAY / £42.50`.
+- **Tile dimensions:** `QUICK_ACTION_TILE_WIDTH` computed from window width, `QUICK_ACTION_TILE_HEIGHT: 124`. `justifyContent: 'space-between'` on the tile pins the header to the top and the metric block to the bottom regardless of content length.
+- **Last-tile-alone row:** if there's an odd number of actions (5), the last sits left-aligned on its own row with a blank `actionTileWrap` spacer balancing the grid width.
 
-No grey circle backgrounds around the icons in either variant — naked inline glyph only.
+**Two metric values are live, three are static.** Live: `new_invoice → DRAFTS / ${stats.draftCount}`, `view_earnings → TODAY / ${formatGBP(stats.moneyInToday)}`. Static: `pass_lead → REWARD / 10% per lead`, `new_certificate → TYPES / EICR · EIC · MEIWC`, `live_session → INPUT / Camera + voice`. Computed in `resolveConfig` in HomeScreen.
 
-**Quick Action exception zone (SPT-220):** the Home Quick Actions deliberately break two of the app-wide rules in §13. Both deviations are scoped to **just this component** in `HomeScreen.tsx`:
-
-1. **Typography** — titles use the **iOS system font (SF Pro)** at **regular weight (400)** instead of `Inter_600SemiBold`. SF Pro reads as native iOS chrome and fits the "Settings-style action row" feel better than Inter, which on this surface was reading as branded headlines.
-2. **Colour** — icons are `colors.payment` (iOS blue) instead of the usual `text.secondary` grey. Strictly, §13 reserves blue for money-moving actions only. The Quick Actions are dominated by money-moving actions (New Invoice, View Earnings, Pass a Lead → commission) so applying blue uniformly across the whole quick-actions surface is a deliberate stylistic call to keep the row visually coherent, not a relaxation of the broader rule.
-
-Both exceptions are confined to the `actionTitle`, `actionTileTitle`, and the `Ionicons color={colors.payment}` overrides in `HomeScreen.renderCardBody`. Do NOT propagate either rule elsewhere — the GlobalSearchBar action launcher, ListRow icons, Settings rows, etc. all stay on Inter + grey. If a future component genuinely needs the same treatment, copy the same overrides locally rather than promoting them to constants.
+**Typography exception (SPT-220):** the titles + metric label + metric value all use the **iOS system font (SF Pro)** instead of Inter (Design.md §13). SF Pro reads as native iOS Settings/Health chrome and fits the Apple-Health-card pattern better than Inter, which on this surface was reading as branded headline text. Scoped exception only — `actionTitle`, `actionMetricLabel`, `actionMetricValue` in `HomeScreen.tsx`. No other surface uses SF Pro. If a future component genuinely needs the same treatment, copy the overrides locally rather than promoting them to constants.
 
 ### 8.5.1 GlobalSearchBar action-launcher rows (SPT-225)
 
