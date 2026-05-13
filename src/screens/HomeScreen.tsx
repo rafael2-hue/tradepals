@@ -110,8 +110,8 @@ type QuickActionConfig = {
 };
 
 const ACTION_CONFIG: Record<QuickActionId, QuickActionConfig> = {
-  new_invoice: { title: 'New Invoice', metricLabel: 'DRAFTS', metricValue: '0', icon: 'receipt', metricIsStat: true },
-  new_certificate: { title: 'New Certificate', metricLabel: 'TYPES', metricValue: 'EICR, EIC, MEIWC', icon: 'document-text', metricIsStat: false },
+  new_invoice: { title: 'New Invoice', metricLabel: 'DRAFTS', metricValue: '0', icon: 'receipt', metricIsStat: false },
+  new_certificate: { title: 'New Certificate', metricLabel: '', metricValue: '', icon: 'document-text', metricIsStat: false },
   live_session: { title: 'Live AI Session', metricLabel: '', metricValue: '', icon: 'videocam', metricIsStat: false },
   pass_lead: { title: 'Pass a Lead', metricLabel: 'EARNED', metricValue: '£0.00', icon: 'share-social', metricIsStat: true },
   view_earnings: { title: 'View Earnings', metricLabel: 'TODAY', metricValue: '£0.00', icon: 'cash', metricIsStat: true },
@@ -797,20 +797,19 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       fontWeight: '600',
       fontSize: 11,
     },
-    // SPT-220 - the value line below the caps label. Default grey for
-    // descriptive copy (cert types list). Cards flagged metricIsStat
-    // (data-driven values - drafts count, money, earnings) override
-    // to the deeper success green via `actionMetricValueStat` for the
-    // Apple-Health "ACTIVE TIME / 0 min" feel.
+    // SPT-220 follow-up - Apple-Health "ACTIVE TIME / 0 min" visual
+    // rhythm. Big bold value text below the small caps label.
+    // Money/earnings cards (metricIsStat: true) get the deeper success
+    // green; non-money figures (DRAFTS) stay primary text colour.
     actionMetricValue: {
-      ...typography.bodySm,
       fontFamily: 'System',
-      fontWeight: '500',
-      color: colors.text.secondary,
+      fontSize: 26,
+      lineHeight: 30,
+      fontWeight: '700',
+      color: colors.text.primary,
     },
     actionMetricValueStat: {
       color: colors.statusText.success,
-      fontWeight: '600',
     },
     // SPT-220 - Quick Action titles deliberately deviate from the
     // app-wide Inter rule (Design.md §13). SF Pro Regular at the same
