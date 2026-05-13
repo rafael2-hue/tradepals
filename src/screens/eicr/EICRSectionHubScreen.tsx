@@ -28,7 +28,21 @@ import { saveEICRCertificate } from '../../lib/eicr-storage';
 import { loadJobs } from '../../lib/storage';
 import { Job } from '../../types/job';
 import { useAuth } from '../../contexts/AuthContext';
-import { ScreenContainer, ScreenHeader, Button, HelpWalkthrough, IconButton } from '../../components/ui';
+import { ScreenContainer, ScreenHeader, Button, HelpWalkthrough, IconButton, TabFilter } from '../../components/ui';
+import { buildCertificatePreviewHtml } from '../../lib/eicr-pdf';
+
+// SPT-246 - Lazy-require WebView so the rest of the app still boots if
+// the running build doesn't have react-native-webview linked (same
+// pattern as OfficialQuoteScreen / SPT-234). Falls back to a
+// "Rebuild required" message in Review mode when missing.
+let WebView: any = null;
+let webViewLoadError: string | null = null;
+try {
+  WebView = require('react-native-webview').WebView;
+} catch (e: any) {
+  webViewLoadError = e?.message || 'react-native-webview not in this build';
+  console.log('[EICRSectionHub] WebView not available -', webViewLoadError);
+}
 import { useKeyboard } from '../../hooks/useKeyboardVisible';
 import type { HelpSlide } from '../../components/ui';
 import { DYNAMIC_SECTIONS, CAMERA_INSTRUCTIONS, CAMERA_ELIGIBLE_SECTIONS } from '../../constants/eicr-fields';
@@ -252,6 +266,16 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   const [hasSaved, setHasSaved] = useState(!!existingCert);
   // SPT-219 — per-screen help button removed; walkthrough lives in Settings.
 
+  // SPT-246 - 'edit' shows the section checklist (the existing UI).
+  // 'review' renders the live cert HTML in a pinch-zoom WebView so the
+  // electrician can see what the final certificate will look like.
+  // Same Edit | Review pattern as OfficialQuoteScreen (SPT-234).
+  const [mode, setMode] = useState<'edit' | 'review'>('edit');
+
+  // SPT-246 - HTML for the Review mode WebView. Memoised so we only
+  // rebuild when cert fields change, not on every render.
+  const previewHtml = useMemo(() => buildCertificatePreviewHtml(cert), [cert]);
+
   // When returning from EICRReview, pick up the updated certificate
   useFocusEffect(
     useCallback(() => {
@@ -362,9 +386,12 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
     }
   };
 
-  const handleReviewFullForm = () => {
-    navigation.navigate('EICRReview', { certificate: cert });
-  };
+  // SPT-246 - handleReviewFullForm removed: the "Review Full Form"
+  // floating CTA was replaced by the Edit | Review TabFilter in the
+  // sheet header, which renders the PDF preview inline. Per-section
+  // taps still navigate to EICRReview to drop the user into the full
+  // form scrolled to that section (a separate UX, not the same
+  // double-sheet bug).
 
   const handleSectionTap = (sectionKey: string) => {
     navigation.navigate('EICRReview', { certificate: cert, scrollToSection: sectionKey });
@@ -458,6 +485,55 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
         />
       )}
 
+      {/* SPT-246 - Edit | Review segmented control directly under the
+          header. Edit shows the section checklist (existing UI). Review
+          renders the live cert HTML in a pinch-zoom WebView so the
+          electrician sees exactly what the final PDF will look like.
+          Same pattern as the Invoice sheet (SPT-234). */}
+      <View style={styles.modeToggleRow}>
+        <TabFilter
+          tabs={['Edit', 'Review']}
+          activeTab={mode === 'edit' ? 'Edit' : 'Review'}
+          onTabChange={(tab) => setMode(tab === 'Review' ? 'review' : 'edit')}
+        />
+      </View>
+
+      {mode === 'review' ? (
+        <View style={styles.reviewContainer}>
+          {WebView ? (
+            <WebView
+              originWhitelist={['*']}
+              source={{ html: previewHtml }}
+              style={styles.reviewWebView}
+              showsHorizontalScrollIndicator={false}
+              showsVerticalScrollIndicator={false}
+              scalesPageToFit
+              bounces
+              automaticallyAdjustContentInsets={false}
+              contentInsetAdjustmentBehavior="never"
+              injectedJavaScriptBeforeContentLoaded={`
+                (function() {
+                  var meta = document.createElement('meta');
+                  meta.name = 'viewport';
+                  meta.content = 'width=720, initial-scale=0.51, minimum-scale=0.4, maximum-scale=4, user-scalable=yes';
+                  document.head.appendChild(meta);
+                })();
+                true;
+              `}
+            />
+          ) : (
+            <View style={styles.reviewFallback}>
+              <Ionicons name="construct-outline" size={32} color={colors.text.tertiary} />
+              <Text style={styles.reviewFallbackTitle}>Rebuild required</Text>
+              <Text style={styles.reviewFallbackBody}>
+                In-app preview needs the latest native build. Run{' '}
+                <Text style={{ fontWeight: '600' }}>expo prebuild</Text> + an Xcode
+                rebuild, or switch back to Edit to continue.
+              </Text>
+            </View>
+          )}
+        </View>
+      ) : (
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Progress summary card */}
         <View style={styles.progressCard}>
@@ -570,22 +646,11 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
 
         <View style={{ height: 200 }} />
       </ScrollView>
+      )}
 
-      {/* Floating action card (above tab pill) */}
-      <View
-        style={[
-          styles.floatingCard,
-          keyboardUp && { bottom: keyboardHeight, paddingBottom: spacing.sm },
-        ]}
-      >
-        <Button
-          title="Review Full Form"
-          variant="payment"
-          size="lg"
-          fullWidth
-          onPress={handleReviewFullForm}
-        />
-      </View>
+      {/* SPT-246 - "Review Full Form" floating CTA removed. The Review
+          tab in the segmented control above replaces it; tapping Review
+          shows the live PDF preview without stacking a second sheet. */}
 
       {/* Camera instruction modal */}
       <Modal visible={instructionModal.visible} transparent animationType="fade">
@@ -666,6 +731,35 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     backgroundColor: colors.bg.input,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // SPT-246 - Edit | Review segmented control row + WebView styles.
+  modeToggleRow: {
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: spacing.sm,
+  },
+  reviewContainer: {
+    flex: 1,
+    backgroundColor: colors.bg.card,
+  },
+  reviewWebView: {
+    flex: 1,
+    backgroundColor: colors.bg.card,
+  },
+  reviewFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xxxl,
+    gap: spacing.md,
+  },
+  reviewFallbackTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+  },
+  reviewFallbackBody: {
+    ...typography.body,
+    color: colors.text.secondary,
+    textAlign: 'center',
   },
   // Labelled-pill buttons used for Voice / Camera in the sheet header.
   // Matches the Unlink pill in LinkJobPickerScreen (same bg, same

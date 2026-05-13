@@ -980,6 +980,21 @@ export async function generateCertificatePdf(certificate: EICRCertificate): Prom
   return generateEICRPdf(certificate);
 }
 
+/**
+ * SPT-246 - return the cert HTML directly so callers can render it in
+ * an in-app WebView (the Review tab on the cert section hub) instead
+ * of going through the native print sheet. Same HTML the PDF export
+ * uses, so what the electrician previews is byte-for-byte what the
+ * customer / regulator receives. Mirrors buildInvoicePreviewHtml from
+ * invoice-pdf.ts (SPT-234 pattern).
+ */
+export function buildCertificatePreviewHtml(certificate: EICRCertificate): string {
+  const type = certificate.certificateType ?? 'eicr';
+  if (type === 'eic') return buildEICHtml(certificate);
+  if (type === 'meiwc') return buildMEIWCHtml(certificate);
+  return buildEICRHtml(certificate);
+}
+
 export async function shareCertificatePdf(certificate: EICRCertificate): Promise<void> {
   const uri = await generateCertificatePdf(certificate);
   if (Sharing && await Sharing.isAvailableAsync()) {
