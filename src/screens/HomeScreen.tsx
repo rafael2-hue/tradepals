@@ -527,7 +527,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                 <View style={styles.actionTileDecor} pointerEvents="none">
                   <Ionicons
                     name={config.icon}
-                    size={56}
+                    size={44}
                     color="rgba(0, 122, 255, 0.22)"
                   />
                 </View>
@@ -761,11 +761,12 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     // ~25% of the glyph extends past the card's bottom edge (slightly
     // clipped by overflow:hidden on the tile) for the Apple-Health
     // illustration feel. pointerEvents:none on the wrapping View so
-    // taps still hit the tile.
+    // taps still hit the tile. 44pt size (was 56) leaves enough room
+    // for longer metric values like "EICR, EIC, MEIWC" without colliding.
     actionTileDecor: {
       position: 'absolute',
-      right: -10,
-      bottom: -10,
+      right: -8,
+      bottom: -8,
     },
     // SPT-220 - top row: title left, chevron right. Apple Health style.
     actionTileHeader: {
