@@ -30,6 +30,8 @@ import { useGlobalSearchSources } from '../hooks/useGlobalSearchSources';
 import { activateSearchResult } from '../lib/global-search-actions';
 import { useAuth } from '../contexts/AuthContext';
 import { loadJobs, saveJob } from '../lib/storage';
+import { listOutgoingReferrals } from '../lib/referrals';
+import type { Referral } from '../types/referral';
 import { Job } from '../types/job';
 import type { Quote } from '../types/quote';
 import { formatGBP, generateUUID } from '../lib/utils';
@@ -99,7 +101,7 @@ const ACTION_CONFIG: Record<QuickActionId, QuickActionConfig> = {
   new_invoice: { title: 'New Invoice', metricLabel: 'DRAFTS', metricValue: '0' },
   new_certificate: { title: 'New Certificate', metricLabel: 'TYPES', metricValue: 'EICR · EIC · MEIWC' },
   live_session: { title: 'Live AI Session', metricLabel: 'INPUT', metricValue: 'Camera + voice' },
-  pass_lead: { title: 'Pass a Lead', metricLabel: 'REWARD', metricValue: '10% per lead' },
+  pass_lead: { title: 'Pass a Lead', metricLabel: 'EARNED', metricValue: '£0.00' },
   view_earnings: { title: 'View Earnings', metricLabel: 'TODAY', metricValue: '£0.00' },
 };
 
@@ -148,6 +150,10 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   const searchSources = useGlobalSearchSources();
   const hideOnScroll = useScrollToHideTabBar();
   const [jobs, setJobs] = useState<Job[]>([]);
+  // SPT-220 - outgoing referrals power the "EARNED" metric on the
+  // Pass-a-Lead quick-action card. Sum of `payout_amount` where
+  // status === 'paid' = lifetime earnings from passing leads on.
+  const [referrals, setReferrals] = useState<Referral[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchJobs = useCallback(async () => {
@@ -156,17 +162,32 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     setJobs(loaded);
   }, [user?.id]);
 
+  const fetchReferrals = useCallback(async () => {
+    if (!user?.id) return;
+    const loaded = await listOutgoingReferrals(user.id);
+    setReferrals(loaded);
+  }, [user?.id]);
+
   useFocusEffect(
     useCallback(() => {
       fetchJobs();
-    }, [fetchJobs]),
+      fetchReferrals();
+    }, [fetchJobs, fetchReferrals]),
   );
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await fetchJobs();
+    await Promise.all([fetchJobs(), fetchReferrals()]);
     setRefreshing(false);
   };
+
+  const referralEarnings = useMemo(
+    () =>
+      referrals
+        .filter((r) => r.status === 'paid')
+        .reduce((sum, r) => sum + (r.payout_amount ?? 0), 0),
+    [referrals],
+  );
 
   const stats = useMemo(() => {
     const todayStart = new Date();
@@ -433,6 +454,9 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             }
             if (id === 'view_earnings') {
               return { ...base, metricValue: formatGBP(stats.moneyInToday) };
+            }
+            if (id === 'pass_lead') {
+              return { ...base, metricValue: formatGBP(referralEarnings) };
             }
             return base;
           };
