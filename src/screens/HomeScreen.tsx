@@ -63,27 +63,28 @@ const QUICK_ACTION_TILE_HEIGHT = 124;
 
 // SPT-204 — Quick actions ordered by what the electrician actually
 // uses, not a fixed list of three. We track tap counts in
-// AsyncStorage; the top 3 actions surface on Home. Pool is small
-// (5 candidates) so a one-tap difference is enough to re-order;
-// over time a user's most-used three rise to the top, while
-// under-used actions drop into "More" (deferred — not needed yet).
+// AsyncStorage; the top action surfaces top-left. Pool is small (6
+// candidates) so a one-tap difference is enough to re-order; over
+// time a user's most-used actions float up the grid.
 type QuickActionId =
   | 'new_invoice'
   | 'new_certificate'
   | 'live_session'
   | 'pass_lead'
-  | 'view_earnings';
+  | 'view_earnings'
+  | 'train_ai';
 
 const QUICK_ACTION_USAGE_KEY = 'quick_action_usage_v1';
 
-// Default order shown to new users — matches the pre-SPT-204
-// hard-coded list so first-launch behaviour is unchanged.
+// Default order shown to new users. With 6 candidates rendering in a
+// 2-per-row grid we get a clean 3x2 block (no orphan tile).
 const QUICK_ACTION_DEFAULT_ORDER: QuickActionId[] = [
   'new_invoice',
   'new_certificate',
   'live_session',
   'pass_lead',
   'view_earnings',
+  'train_ai',
 ];
 
 // SPT-220 - Apple-Health-style card pattern. Each action has a title
@@ -103,6 +104,7 @@ const ACTION_CONFIG: Record<QuickActionId, QuickActionConfig> = {
   live_session: { title: 'Live AI Session', metricLabel: 'INPUT', metricValue: 'Camera + voice' },
   pass_lead: { title: 'Pass a Lead', metricLabel: 'EARNED', metricValue: '£0.00' },
   view_earnings: { title: 'View Earnings', metricLabel: 'TODAY', metricValue: '£0.00' },
+  train_ai: { title: 'Train AI', metricLabel: 'RATE', metricValue: 'Set up' },
 };
 
 async function readActionUsage(): Promise<Partial<Record<QuickActionId, number>>> {
@@ -146,7 +148,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { user, electrician } = useAuth();
+  const { user, electrician, aiTraining } = useAuth();
   const searchSources = useGlobalSearchSources();
   const hideOnScroll = useScrollToHideTabBar();
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -331,6 +333,10 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     navigation.navigate('Settings', { screen: 'Earnings' });
   };
 
+  const handleTrainAI = () => {
+    navigation.navigate('Settings', { screen: 'TrainAI' });
+  };
+
   const formatDate = (ts: number) =>
     new Date(ts).toLocaleDateString('en-GB', {
       day: 'numeric',
@@ -434,6 +440,8 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                 return () => trackAndRun('pass_lead', handlePassLead);
               case 'view_earnings':
                 return () => trackAndRun('view_earnings', handleViewEarnings);
+              case 'train_ai':
+                return () => trackAndRun('train_ai', handleTrainAI);
               case 'new_certificate':
                 return () => {}; // handled via MenuView wrapper
             }
@@ -457,6 +465,17 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             }
             if (id === 'pass_lead') {
               return { ...base, metricValue: formatGBP(referralEarnings) };
+            }
+            if (id === 'train_ai') {
+              // Live hourly rate from ai_training. Falls back to "Set up"
+              // when the electrician hasn't completed onboarding yet
+              // (hourly_rate === null). aiTraining is already loaded by
+              // AuthContext, so this is a zero-cost lookup.
+              const rate = aiTraining?.hourly_rate;
+              return {
+                ...base,
+                metricValue: rate == null ? 'Set up' : `${formatGBP(rate)}/hr`,
+              };
             }
             return base;
           };
