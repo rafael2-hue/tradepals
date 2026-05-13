@@ -74,7 +74,10 @@ type QuickActionId =
   | 'view_earnings'
   | 'train_ai';
 
-const QUICK_ACTION_USAGE_KEY = 'quick_action_usage_v1';
+// SPT-220 follow-up - bumped to v2 when we switched the ranking model
+// from a tap-count tally to a last-tap timestamp ("recency wins").
+// Old v1 counts are abandoned and ignored.
+const QUICK_ACTION_USAGE_KEY = 'quick_action_usage_v2';
 
 // Default order shown to new users. With 6 candidates rendering in a
 // 2-per-row grid we get a clean 3x2 block (no orphan tile).
@@ -96,18 +99,32 @@ type QuickActionConfig = {
   title: string;
   metricLabel: string;
   metricValue: string;
+  // SPT-220 follow-up - decorative Ionicon rendered enlarged + subtle
+  // blue in the bottom-right corner of the card (Apple Health "Rest"
+  // card cloud illustration pattern).
+  icon: keyof typeof Ionicons.glyphMap;
 };
 
 const ACTION_CONFIG: Record<QuickActionId, QuickActionConfig> = {
-  new_invoice: { title: 'New Invoice', metricLabel: 'DRAFTS', metricValue: '0' },
-  new_certificate: { title: 'New Certificate', metricLabel: 'TYPES', metricValue: 'EICR, EIC, MEIWC' },
-  live_session: { title: 'Live AI Session', metricLabel: '', metricValue: '' },
-  pass_lead: { title: 'Pass a Lead', metricLabel: 'EARNED', metricValue: '£0.00' },
-  view_earnings: { title: 'View Earnings', metricLabel: 'TODAY', metricValue: '£0.00' },
-  train_ai: { title: 'Train AI', metricLabel: '', metricValue: '' },
+  new_invoice: { title: 'New Invoice', metricLabel: 'DRAFTS', metricValue: '0', icon: 'receipt' },
+  new_certificate: { title: 'New Certificate', metricLabel: 'TYPES', metricValue: 'EICR, EIC, MEIWC', icon: 'document-text' },
+  live_session: { title: 'Live AI Session', metricLabel: '', metricValue: '', icon: 'videocam' },
+  pass_lead: { title: 'Pass a Lead', metricLabel: 'EARNED', metricValue: '£0.00', icon: 'share-social' },
+  view_earnings: { title: 'View Earnings', metricLabel: 'TODAY', metricValue: '£0.00', icon: 'cash' },
+  train_ai: { title: 'Train AI', metricLabel: '', metricValue: '', icon: 'sparkles' },
 };
 
-async function readActionUsage(): Promise<Partial<Record<QuickActionId, number>>> {
+// SPT-220 follow-up - ranking is now recency-based instead of count-based.
+// The map stores the last-tap timestamp (ms since epoch) per action.
+// Reasons for the switch:
+//   - The user's mental model is "tap = bump to top", not "most-used over
+//     time floats up". Count-based ranking surprised them because a
+//     daily-driver action accumulated counts that buried freshly-tapped
+//     ones.
+//   - Recency self-cleans the storage: a new timestamp always wins.
+type QuickActionRecency = Partial<Record<QuickActionId, number>>;
+
+async function readActionUsage(): Promise<QuickActionRecency> {
   try {
     const raw = await AsyncStorage.getItem(QUICK_ACTION_USAGE_KEY);
     return raw ? JSON.parse(raw) : {};
@@ -119,28 +136,25 @@ async function readActionUsage(): Promise<Partial<Record<QuickActionId, number>>
 async function bumpActionUsage(id: QuickActionId): Promise<void> {
   try {
     const current = await readActionUsage();
-    current[id] = (current[id] ?? 0) + 1;
+    current[id] = Date.now();
     await AsyncStorage.setItem(QUICK_ACTION_USAGE_KEY, JSON.stringify(current));
   } catch {
     /* best-effort */
   }
 }
 
-function rankedQuickActions(
-  usage: Partial<Record<QuickActionId, number>>,
-): QuickActionId[] {
-  // Stable ordering: usage desc, then ties resolved by the default-order
-  // index so the UI never reshuffles ties between renders. We render
-  // all candidates rather than top-N — hiding rarely-used actions
-  // would create a chicken-and-egg where the user can never reach
-  // them to bump their usage in the first place. Letting the list
-  // re-order by tap count is the actual SPT-204 ask.
+function rankedQuickActions(usage: QuickActionRecency): QuickActionId[] {
+  // Sort by last-tap timestamp descending so the most recently tapped
+  // action lands top-left. Actions that have never been tapped fall to
+  // the end of the list in QUICK_ACTION_DEFAULT_ORDER order.
   const indexOf = (id: QuickActionId) => QUICK_ACTION_DEFAULT_ORDER.indexOf(id);
   return [...QUICK_ACTION_DEFAULT_ORDER].sort((a, b) => {
-    const ua = usage[a] ?? 0;
-    const ub = usage[b] ?? 0;
-    if (ua !== ub) return ub - ua;
-    return indexOf(a) - indexOf(b);
+    const ta = usage[a];
+    const tb = usage[b];
+    if (ta != null && tb != null) return tb - ta; // both tapped: newest first
+    if (ta != null) return -1;                    // only a tapped: a first
+    if (tb != null) return 1;                     // only b tapped: b first
+    return indexOf(a) - indexOf(b);               // neither tapped: default order
   });
 }
 
@@ -253,7 +267,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   // SPT-204 — top-3 ranked-by-usage. Re-read on focus so a tap on
   // another tab (e.g. Network → bump pass_lead) reflows the order
   // when the user comes back to Home.
-  const [actionUsage, setActionUsage] = useState<Partial<Record<QuickActionId, number>>>({});
+  const [actionUsage, setActionUsage] = useState<QuickActionRecency>({});
   useFocusEffect(
     useCallback(() => {
       readActionUsage().then(setActionUsage);
@@ -271,9 +285,14 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
       // and no input to type into.
       Keyboard.dismiss();
       // Bump first so a crash inside `run` still counts the user's
-      // intent; then re-read usage so the next render reorders.
+      // intent. Re-read + state-update happens synchronously before
+      // navigation so the re-order is committed before Home loses
+      // focus (the fire-and-forget version raced the navigation and
+      // sometimes the new state arrived too late to be visible on
+      // return).
       await bumpActionUsage(id);
-      readActionUsage().then(setActionUsage);
+      const next = await readActionUsage();
+      setActionUsage(next);
       await run();
     },
     [],
@@ -500,6 +519,18 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                     )}
                   </View>
                 )}
+                {/* SPT-220 follow-up - decorative bottom-right icon. Large
+                    + subtle blue so the eye reads it as illustration, not
+                    as an interactive affordance. The card surface itself
+                    is what's tappable (matches the Apple Health "Rest"
+                    card cloud pattern). */}
+                <View style={styles.actionTileDecor} pointerEvents="none">
+                  <Ionicons
+                    name={config.icon}
+                    size={56}
+                    color="rgba(0, 122, 255, 0.22)"
+                  />
+                </View>
               </>
             );
           };
@@ -714,7 +745,8 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     },
     // Fixed height so all tiles are pixel-equal regardless of glyph
     // metrics. justifyContent:space-between pins the header row to the
-    // top and the metric block to the bottom.
+    // top and the metric block to the bottom. overflow:hidden clips
+    // the decorative bottom-right icon to the rounded corner.
     actionTile: {
       width: QUICK_ACTION_TILE_WIDTH,
       height: QUICK_ACTION_TILE_HEIGHT,
@@ -722,7 +754,18 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       borderRadius: radii.lg,
       padding: spacing.lg,
       justifyContent: 'space-between',
+      overflow: 'hidden',
       ...shadows.sm,
+    },
+    // SPT-220 follow-up - decorative bottom-right icon. Positioned so
+    // ~25% of the glyph extends past the card's bottom edge (slightly
+    // clipped by overflow:hidden on the tile) for the Apple-Health
+    // illustration feel. pointerEvents:none on the wrapping View so
+    // taps still hit the tile.
+    actionTileDecor: {
+      position: 'absolute',
+      right: -10,
+      bottom: -10,
     },
     // SPT-220 - top row: title left, chevron right. Apple Health style.
     actionTileHeader: {
