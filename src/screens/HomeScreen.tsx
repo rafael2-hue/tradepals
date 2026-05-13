@@ -706,7 +706,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     actionTitle: {
       ...typography.h3,
       fontFamily: 'System',
-      fontWeight: '700',
+      fontWeight: '400',
       color: colors.text.primary,
     },
     // Tile titles use a slightly tighter size than hero so "New
@@ -715,7 +715,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     actionTileTitle: {
       ...typography.label,
       fontFamily: 'System',
-      fontWeight: '700',
+      fontWeight: '400',
       color: colors.text.primary,
       letterSpacing: -0.2,
     },
