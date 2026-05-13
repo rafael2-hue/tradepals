@@ -695,8 +695,18 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     actionTileText: {
       marginTop: spacing.md,
     },
+    // SPT-220 - Quick Action titles deliberately deviate from the
+    // app-wide Inter rule (Design.md §13). Two changes vs the rest of
+    // the app:
+    //   1. Weight dropped from semibold to regular so they read as
+    //      normal interface text, not branded headlines.
+    //   2. Family switched from Inter to the iOS system font (SF Pro)
+    //      so the cards feel native and untemplated.
+    // Scoped exception only - other surfaces stay on Inter.
     actionTitle: {
       ...typography.h3,
+      fontFamily: 'System',
+      fontWeight: '400',
       color: colors.text.primary,
     },
     // Tile titles use a slightly tighter size than hero so "New
@@ -704,6 +714,8 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     // screen width. numberOfLines={1} on the <Text> guards the rest.
     actionTileTitle: {
       ...typography.label,
+      fontFamily: 'System',
+      fontWeight: '400',
       color: colors.text.primary,
       letterSpacing: -0.2,
     },

@@ -248,10 +248,12 @@ Card list of actions, ranked by usage (`AsyncStorage` tally; SPT-204). Five cand
 
 Layout (SPT-225 — toned down from the older 40pt-circle stamped pattern; circle backgrounds were reading as a template):
 
-- **Hero card** — single full-width row for `topActions[0]`. Naked Ionicon at 22pt in `colors.text.secondary` + `h3` title + `caption` desc. No chevron — the card surface is the affordance.
-- **Tile cards** — two-up grid below the hero. Naked Ionicon at 20pt in `colors.text.secondary` + single-line `label` title (descs were wrapping unevenly between tiles and breaking row-height parity). Anchor the icon in a fixed-height (22pt) box so glyphs that don't fill their nominal bounding box (e.g. `cash`) don't shift the title baseline.
+- **Hero card** — single full-width row for `topActions[0]`. Naked Ionicon at 22pt in `colors.text.secondary` + `h3`-sized title + `caption` desc. No chevron — the card surface is the affordance.
+- **Tile cards** — two-up grid below the hero. Naked Ionicon at 20pt in `colors.text.secondary` + single-line `label`-sized title (descs were wrapping unevenly between tiles and breaking row-height parity). Anchor the icon in a fixed-height (22pt) box so glyphs that don't fill their nominal bounding box (e.g. `cash`) don't shift the title baseline.
 
 No grey circle backgrounds around the icons in either variant — naked inline glyph only.
+
+**Typography exception (SPT-220):** the Quick Action titles (`actionTitle`, `actionTileTitle` in `HomeScreen.tsx`) deliberately deviate from the app-wide Inter rule in §13. They use the **iOS system font (SF Pro)** at **regular weight (400)** instead of `Inter_600SemiBold`. Reason: with the toned-down grey icons, the original semibold Inter titles read as heavy branded headlines; SF Pro Regular at the same point size feels like a native iOS Settings-style action row. The exception is scoped to **just these two styles** — nothing else on Home, and no other Inter usage in the app, should be swapped. If you build a new Quick-Action-adjacent surface that needs the same treatment, copy the same pair of style overrides (`fontFamily: 'System'` + `fontWeight: '400'`) — don't try to make this a global rule.
 
 ### 8.5.1 GlobalSearchBar action-launcher rows (SPT-225)
 
