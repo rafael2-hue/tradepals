@@ -501,6 +501,27 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const fieldStyles = useMemo(() => makeFieldStyles(colors), [colors]);
   const codeColors = useMemo(() => buildCodeColors(colors), [colors]);
+
+  // SPT-246 follow-up - the cert hub is registered under TWO route
+  // names: `EICRSectionHub` (slide-from-right edit path from the Certs
+  // list) and `NewCertificate` (pageSheet from the Home/FAB +Create
+  // path). `popTo('EICRSectionHub')` PUSHES a fresh screen when no
+  // such route exists on the stack (React Navigation behaviour), which
+  // double-stacks the cert hub on top of the NewCertificate sheet.
+  // Pick whichever hub route is actually on the stack and popTo that.
+  const popToCertHub = (cert: EICRCertificate) => {
+    const state = navigation.getState?.();
+    const hub = state?.routes?.find?.(
+      (r: any) => r.name === 'EICRSectionHub' || r.name === 'NewCertificate',
+    );
+    if (hub) {
+      navigation.dispatch(
+        StackActions.popTo(hub.name, { updatedCertificate: cert }),
+      );
+    } else if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  };
   const { user } = useAuth();
   const initialCert = route.params?.certificate as EICRCertificate;
   const scrollToSection = route.params?.scrollToSection as string | undefined;
@@ -625,11 +646,10 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
       };
       await saveEICRCertificate(toSave, user.id);
       Alert.alert('Saved', `${certLabel} draft saved.`);
-      // Pass the updated cert back to SectionHub so it picks up
-      // the new field values (e.g. address) without re-fetching.
-      navigation.dispatch(
-        StackActions.popTo('EICRSectionHub', { updatedCertificate: cert }),
-      );
+      // Pass the updated cert back to whichever cert-hub route is on
+      // the stack (EICRSectionHub or NewCertificate) so it picks up
+      // the new field values without re-fetching. See popToCertHub.
+      popToCertHub(cert);
     } catch (e) {
       Alert.alert('Error', 'Failed to save draft.');
     }
@@ -661,10 +681,8 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
       }
       setExporting(false);
 
-      // Pass the completed cert back so SectionHub reflects the new status
-      navigation.dispatch(
-        StackActions.popTo('EICRSectionHub', { updatedCertificate: cert }),
-      );
+      // Pass the completed cert back so the hub reflects the new status
+      popToCertHub(cert);
     } catch (e) {
       Alert.alert('Error', 'Failed to complete certificate.');
     }
@@ -712,11 +730,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScreenHeader
         title={`${certLabel} Review`}
-        onBack={() => {
-          navigation.dispatch(
-            StackActions.popTo('EICRSectionHub', { updatedCertificate: cert }),
-          );
-        }}
+        onBack={() => popToCertHub(cert)}
       />
 
       {/* SPT-56 — keyboardVerticalOffset 90 left the save bar / inputs floating

@@ -176,10 +176,13 @@ function buildEICRHtml(cert: EICRCertificate): string {
   const inspDate = formatDate(cert.dateOfInspection);
   const nextDate = formatDate(cert.dateOfNextInspection);
   const chk = (v: boolean | undefined) => v ? '<span style="font-family:serif;">&#9746;</span>' : '<span style="font-family:serif;">&#9744;</span>';
+  // SPT-246 follow-up - tag filled values with .filled so the preview
+  // stylesheet can highlight them (same as the module-level val()).
+  // Empty falls through to the dotted-line placeholder; no highlight.
   const fv = (v: string | number | boolean | undefined | null, fb: string = ''): string => {
     const s = (v === undefined || v === null || v === '') ? fb : String(v);
     if (!s) return '<span style="border-bottom:1px dotted #000;display:inline-block;min-width:60px;">&nbsp;</span>';
-    return `<strong>${esc(s)}</strong>`;
+    return `<strong class="filled">${esc(s)}</strong>`;
   };
 
   // Premises type
@@ -541,10 +544,13 @@ function buildEICHtml(cert: EICRCertificate): string {
   }).join('');
 
   // Value helper
+  // SPT-246 follow-up - tag filled values with .filled so the preview
+  // stylesheet can highlight them (same as the module-level val()).
+  // Empty falls through to the dotted-line placeholder; no highlight.
   const fv = (v: string | number | boolean | undefined | null, fb: string = ''): string => {
     const s = (v === undefined || v === null || v === '') ? fb : String(v);
     if (!s) return '<span style="border-bottom:1px dotted #000;display:inline-block;min-width:60px;">&nbsp;</span>';
-    return `<strong>${esc(s)}</strong>`;
+    return `<strong class="filled">${esc(s)}</strong>`;
   };
 
   const css = `@page { margin: 0; size: A4; }
