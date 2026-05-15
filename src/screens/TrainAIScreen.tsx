@@ -525,13 +525,13 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     fontSize: 11,
   },
 
-  /* Custom rules textarea with navy border */
+  /* SPT-251 follow-up — borderless to match SPT-229 (Cards: bg.card +
+     radii.lg + shadows.sm, no hairline border). */
   customRulesCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
     marginHorizontal: layout.screenPadding,
-    borderWidth: 1,
-    borderColor: colors.border.default,
+    ...shadows.sm,
   },
   multilineInput: {
     ...typography.bodySm,
@@ -557,12 +557,14 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     paddingHorizontal: layout.screenPadding,
     gap: spacing.md,
   },
+  // SPT-251 follow-up — borderless card matching SPT-229. Active state
+  // is now signalled by a soft accent-tinted background + the existing
+  // filled check circle, so the selection reads from across the screen
+  // instead of forcing the user to look at the corner glyph.
   serviceCard: {
     width: '47.5%',
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     padding: spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
@@ -570,9 +572,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     ...shadows.sm,
   },
   serviceCardActive: {
-    borderColor: colors.border.light,
-    borderWidth: 1,
-    backgroundColor: colors.bg.card,
+    backgroundColor: colors.statusBg.info,
   },
   serviceCheckCircle: {
     width: 24,
