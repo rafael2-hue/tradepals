@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,13 +8,10 @@ import {
   Modal,
   ActivityIndicator,
   Alert,
-  FlatList,
-  TextInput,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { useColors } from '../../hooks/useColors';
@@ -23,20 +20,25 @@ import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
 import { EICRCertificate, CertificateType } from '../../types/eicr';
-import { CERTIFICATE_TYPE_INFO, CERTIFICATE_SECTIONS } from '../../types/certificate';
+import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
 import { saveEICRCertificate } from '../../lib/eicr-storage';
+import { shareCertificatePdf } from '../../lib/eicr-pdf';
 import { loadJobs } from '../../lib/storage';
 import { Job } from '../../types/job';
 import { useAuth } from '../../contexts/AuthContext';
-import { ScreenContainer, ScreenHeader, Button, HelpWalkthrough, IconButton, TabFilter, ListRow } from '../../components/ui';
+import { ScreenContainer, ScreenHeader, TabFilter, ListRow } from '../../components/ui';
 import { paymentStatusToAvatarStatus } from '../../components/ui/ListRow';
 import { formatGBP } from '../../lib/utils';
 import { buildCertificatePreviewHtml } from '../../lib/eicr-pdf';
+import VoiceDictationOverlay from '../../components/ui/VoiceDictationOverlay';
+import { useVoiceCapture } from '../../hooks/useVoiceCapture';
+import { useKeyboardVisible } from '../../hooks/useKeyboardVisible';
+import EICRFormBody from './EICRFormBody';
+import { BOOLEAN_FIELDS, NUMERIC_FIELDS, CAMERA_INSTRUCTIONS, CAMERA_ELIGIBLE_SECTIONS } from '../../constants/eicr-fields';
+import { extractFieldsFromPhoto } from '../../lib/eicr-camera-extract';
 
 // SPT-246 - Lazy-require WebView so the rest of the app still boots if
-// the running build doesn't have react-native-webview linked (same
-// pattern as OfficialQuoteScreen / SPT-234). Falls back to a
-// "Rebuild required" message in Review mode when missing.
+// the running build doesn't have react-native-webview linked.
 let WebView: any = null;
 let webViewLoadError: string | null = null;
 try {
@@ -45,42 +47,6 @@ try {
   webViewLoadError = e?.message || 'react-native-webview not in this build';
   console.log('[EICRSectionHub] WebView not available -', webViewLoadError);
 }
-import { useKeyboard } from '../../hooks/useKeyboardVisible';
-import type { HelpSlide } from '../../components/ui';
-import { DYNAMIC_SECTIONS, CAMERA_INSTRUCTIONS, CAMERA_ELIGIBLE_SECTIONS } from '../../constants/eicr-fields';
-import { extractFieldsFromPhoto } from '../../lib/eicr-camera-extract';
-
-type SectionDef = {
-  key: string;
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  hasData: (cert: EICRCertificate) => boolean;
-};
-
-const SECTIONS: SectionDef[] = [
-  { key: 'certificate', label: 'Certificate', icon: 'document-text', hasData: (c) => !!c.certificateNumber },
-  { key: 'installation', label: 'Installation', icon: 'home', hasData: (c) => !!c.installationAddress },
-  { key: 'extent', label: 'Extent & Limits', icon: 'resize', hasData: (c) => !!c.extentOfInstallation },
-  { key: 'history', label: 'History', icon: 'time', hasData: (c) => !!c.estimatedAgeOfWiring },
-  { key: 'client', label: 'Client', icon: 'person', hasData: (c) => !!c.clientName },
-  { key: 'contractor', label: 'Contractor', icon: 'construct', hasData: (c) => !!c.contractorName },
-  { key: 'supply', label: 'Supply', icon: 'flash', hasData: (c) => !!c.supplyType },
-  { key: 'confirmations', label: 'Confirmations', icon: 'checkmark-circle', hasData: (c) => c.supplyPolarityConfirmed === true },
-  { key: 'earthing', label: 'Earthing', icon: 'globe', hasData: (c) => !!c.earthingType },
-  { key: 'consumer_unit', label: 'Consumer Unit', icon: 'grid', hasData: (c) => !!c.consumerUnitLocation },
-  { key: 'main_switch', label: 'Main Switch & RCD', icon: 'toggle', hasData: (c) => !!c.mainSwitchLocation },
-  { key: 'circuits', label: 'Circuits', icon: 'git-branch', hasData: (c) => c.circuits.length > 0 },
-  { key: 'observations', label: 'Observations', icon: 'alert-circle', hasData: (c) => c.observations.length > 0 },
-  { key: 'inspection', label: 'Inspection Schedule', icon: 'clipboard', hasData: (c) => Object.keys(c.inspectionOutcomes || {}).length > 0 },
-  { key: 'declaration', label: 'Declaration', icon: 'create', hasData: (c) => !!c.inspectorName },
-  { key: 'overall', label: 'Overall Assessment', icon: 'shield-checkmark', hasData: (c) => !!c.overallCondition },
-  // EIC-specific
-  { key: 'design', label: 'Design & Construction', icon: 'build', hasData: (c) => !!(c as any).designerName || !!(c as any).installerName },
-  // MEIWC-specific
-  { key: 'work_description', label: 'Minor Works Description', icon: 'clipboard', hasData: (c) => !!(c as any).descriptionOfWork },
-  { key: 'circuit_details', label: 'Circuit & Test Results', icon: 'git-branch', hasData: (c) => !!(c as any).meiwcCircuitDesignation },
-  { key: 'test_results', label: 'Test Results', icon: 'speedometer', hasData: (c) => !!(c as any).meiwcContinuity },
-];
 
 function generateId(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -108,126 +74,27 @@ function createBlankCertificate(certificateType: CertificateType = 'eicr'): EICR
   };
 }
 
-function getSectionCount(key: string, cert: EICRCertificate): string | undefined {
-  if (key === 'circuits') return `${cert.circuits.length}`;
-  if (key === 'observations') return `${cert.observations.length}`;
-  return undefined;
+// SPT-250 — merge a flat field map (from voice routing or camera
+// extraction) into a certificate. Same coercion logic that used to live
+// in EICRFieldFillScreen.handleDone.
+function applyFieldMapToCert(
+  prev: EICRCertificate,
+  fieldMap: Record<string, string>,
+): EICRCertificate {
+  const next: any = { ...prev };
+  for (const [key, value] of Object.entries(fieldMap)) {
+    if (value == null || value === '') continue;
+    if (BOOLEAN_FIELDS.has(key)) {
+      next[key] = String(value).toLowerCase() === 'true';
+    } else if (NUMERIC_FIELDS.has(key)) {
+      const num = parseFloat(String(value));
+      next[key] = isNaN(num) ? value : num;
+    } else {
+      next[key] = value;
+    }
+  }
+  return next as EICRCertificate;
 }
-
-// ── Circular Progress Ring ──────────────────────────────────────────
-
-function ProgressRing({ completed, total }: { completed: number; total: number }) {
-  const colors = useColors();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  const progressStyles = useMemo(() => makeProgressStyles(colors), [colors]);
-  const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
-  // We use a borderWidth trick to simulate a ring
-  const ringSize = 120;
-  const borderW = 8;
-
-  return (
-    <View style={progressStyles.wrapper}>
-      {/* Background ring */}
-      <View
-        style={[
-          progressStyles.ring,
-          {
-            width: ringSize,
-            height: ringSize,
-            borderRadius: ringSize / 2,
-            borderWidth: borderW,
-            borderColor: colors.border.light,
-          },
-        ]}
-      >
-        {/* Inner content */}
-        <View style={progressStyles.innerContent}>
-          <Text style={progressStyles.percentText}>{percentage}%</Text>
-          <Text style={progressStyles.countText}>
-            {completed}/{total}
-          </Text>
-        </View>
-      </View>
-      {/* Progress arc overlay — top-left quadrant coloring trick */}
-      {percentage > 0 && (
-        <View
-          style={[
-            progressStyles.progressOverlay,
-            {
-              width: ringSize,
-              height: ringSize,
-              borderRadius: ringSize / 2,
-              borderWidth: borderW,
-              borderColor: 'transparent',
-              borderTopColor: colors.status.success,
-              borderRightColor: percentage > 25 ? colors.status.success : 'transparent',
-              borderBottomColor: percentage > 50 ? colors.status.success : 'transparent',
-              borderLeftColor: percentage > 75 ? colors.status.success : 'transparent',
-              transform: [{ rotate: '-45deg' }],
-            },
-          ]}
-        />
-      )}
-      <Text style={progressStyles.label}>sections complete</Text>
-    </View>
-  );
-}
-
-// SPT-183 sweep — was a module-level StyleSheet.create using the static
-// colors import. Frozen to LIGHT regardless of theme. Factory pattern
-// lets ProgressRing pull the live palette via useColors().
-const makeProgressStyles = (
-  colors: ReturnType<typeof useColors>,
-) => StyleSheet.create({
-  wrapper: {
-    alignItems: 'center',
-    marginBottom: spacing.xl,
-  },
-  ring: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  innerContent: {
-    alignItems: 'center',
-  },
-  percentText: {
-    ...typography.h1,
-    color: colors.text.primary,
-  },
-  countText: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-    marginTop: 2,
-  },
-  progressOverlay: {
-    position: 'absolute',
-    top: 0,
-  },
-  label: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-    marginTop: spacing.sm,
-  },
-});
-
-
-const EICR_HELP_SLIDES: HelpSlide[] = [
-  {
-    icon: 'mic',
-    title: 'Voice Fill',
-    subtitle: 'Hold to talk and describe the installation. AI fills the fields — any section, any order.',
-  },
-  {
-    icon: 'camera',
-    title: 'Camera Scan',
-    subtitle: 'Photograph paperwork or labels. AI extracts the values for you to review.',
-  },
-  {
-    icon: 'list',
-    title: 'Section Checklist',
-    subtitle: 'Tap a section to edit. Green ticks mark completed. Camera icons offer quick scans.',
-  },
-];
 
 // ── Main Screen ────────────────────────────────────────────────────────
 
@@ -235,14 +102,11 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
-  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
-  const insets = useSafeAreaInsets();
+  const keyboardUp = useKeyboardVisible();
   // SPT-236 follow-up — when this screen is reached via the FAB
   // "+ New Certificate" route (registered as 'NewCertificate' with
   // pageSheet presentation), render the sheet-style header that
-  // matches OfficialQuoteScreen: title on the left + small grey
-  // circular close X on the right. The regular slide-from-right
-  // entry from EICRList stays with the standard ScreenHeader.
+  // matches OfficialQuoteScreen.
   const isSheet = route.name === 'NewCertificate';
   const existingCert = route.params?.certificate as EICRCertificate | undefined;
   const routeCertType = route.params?.certificateType as CertificateType | undefined;
@@ -262,23 +126,61 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   const certType = cert.certificateType ?? 'eicr';
   const certTypeInfo = CERTIFICATE_TYPE_INFO[certType];
 
-  // Filter sections based on certificate type
-  const applicableSectionKeys = CERTIFICATE_SECTIONS[certType] ?? CERTIFICATE_SECTIONS.eicr;
-  const filteredSections = SECTIONS.filter((s) => applicableSectionKeys.includes(s.key));
-  const [hasSaved, setHasSaved] = useState(!!existingCert);
-  // SPT-219 — per-screen help button removed; walkthrough lives in Settings.
+  const isEditing = !!existingCert;
 
-  // SPT-246 - 'edit' shows the section checklist (the existing UI).
-  // 'review' renders the live cert HTML in a pinch-zoom WebView so the
-  // electrician can see what the final certificate will look like.
-  // Same Edit | Review pattern as OfficialQuoteScreen (SPT-234).
+  // SPT-246 - 'edit' shows the form. 'review' renders the live cert HTML
+  // in a pinch-zoom WebView so the electrician can see what the final
+  // certificate will look like. Same pattern as the invoice sheet.
   const [mode, setMode] = useState<'edit' | 'review'>('edit');
 
-  // SPT-246 - HTML for the Review mode WebView. Memoised so we only
-  // rebuild when cert fields change, not on every render.
+  // SPT-246 - HTML for the Review mode WebView. Memoised.
   const previewHtml = useMemo(() => buildCertificatePreviewHtml(cert), [cert]);
 
-  // When returning from EICRReview, pick up the updated certificate
+  // SPT-250 — save/complete/share handlers lifted up from
+  // EICRReviewScreen so editing + saving live in this one sheet. End of
+  // story (per the SPT-250 acceptance).
+  const certLabel = CERTIFICATE_TYPE_INFO[certType]?.shortLabel ?? 'EICR';
+  const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  // SPT-250 — Voice dictation lives inside the sheet now via the shared
+  // VoiceDictationOverlay (matching OfficialQuoteScreen). Speaking
+  // updates cert fields directly — no push to EICRVoiceCapture.
+  //
+  // We pass `certificate` (not `onProcess`) so useVoiceCapture runs the
+  // existing routeTranscript() pipeline and returns the field map from
+  // finish(). finishVoice() below merges that map into cert.
+  const [voiceMode, setVoiceMode] = useState(false);
+  const voice = useVoiceCapture({ certificate: cert });
+  // Wrap voice.finish so we can merge the routed field map into cert.
+  const finishVoice = useCallback(async () => {
+    const result = await voice.finish();
+    if (result && typeof result === 'object' && !Array.isArray(result)) {
+      const mapped = result as Record<string, string>;
+      if (Object.keys(mapped).length > 0) {
+        setCert((prev) => applyFieldMapToCert(prev, mapped));
+      }
+    }
+    setVoiceMode(false);
+  }, [voice]);
+
+  const voiceForOverlay = useMemo(
+    () => ({
+      isRecording: voice.isRecording,
+      isProcessing: voice.isProcessing,
+      amplitude: voice.amplitude,
+      transcript: voice.transcript,
+      partialTranscript: voice.partialTranscript,
+      duration: voice.duration,
+      error: voice.error,
+      startRecording: voice.startRecording,
+      finish: finishVoice,
+    }),
+    [voice, finishVoice],
+  );
+
+  // When returning from EICRReview (legacy push path still exists for
+  // backward-compat / global search), pick up the updated certificate
   useFocusEffect(
     useCallback(() => {
       const updated = route.params?.updatedCertificate as EICRCertificate | undefined;
@@ -289,34 +191,81 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
           observations: updated.observations || [],
           inspectionOutcomes: updated.inspectionOutcomes || {},
         });
-        // Clear the param so it doesn't re-apply on next focus
         navigation.setParams({ updatedCertificate: undefined });
       }
     }, [route.params?.updatedCertificate]),
   );
 
-  const isEditing = !!existingCert;
-
-  const saveDraft = async () => {
+  const handleSaveDraft = async () => {
     if (!user?.id) return;
+    setSaving(true);
     try {
-      const toSave: EICRCertificate = { ...cert, electricianId: user.id };
+      const toSave: EICRCertificate = {
+        ...cert,
+        status: 'in_progress',
+        electricianId: user.id,
+      };
       await saveEICRCertificate(toSave, user.id);
-      setHasSaved(true);
-    } catch {
-      // silent — best-effort save
+      Alert.alert('Saved', `${certLabel} draft saved.`);
+    } catch (e) {
+      Alert.alert('Error', 'Failed to save draft.');
     }
+    setSaving(false);
+  };
+
+  const handleComplete = async () => {
+    if (!user?.id) return;
+    if (!cert.installationAddress) {
+      Alert.alert('Missing Data', 'Enter the installation address.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const toSave: EICRCertificate = {
+        ...cert,
+        status: 'completed',
+        completedAt: Date.now(),
+        electricianId: user.id,
+      };
+      await saveEICRCertificate(toSave, user.id);
+
+      setExporting(true);
+      try {
+        await shareCertificatePdf(toSave);
+      } catch (pdfErr) {
+        console.error('[EICR] PDF export error:', pdfErr);
+        Alert.alert('Saved', `${certLabel} completed. PDF export may have failed.`);
+      }
+      setExporting(false);
+      setCert(toSave);
+    } catch (e) {
+      Alert.alert('Error', 'Failed to complete certificate.');
+    }
+    setSaving(false);
+  };
+
+  const handleSharePdf = async () => {
+    setExporting(true);
+    try {
+      await shareCertificatePdf(cert);
+    } catch (e: any) {
+      console.error('[PDF Export]', e?.message || e, e?.stack);
+      Alert.alert('Error', `Failed to generate PDF: ${e?.message || 'Unknown error'}`);
+    }
+    setExporting(false);
   };
 
   const handleBack = async () => {
-    // Save draft before leaving if there's any data
+    // Best-effort silent save before leaving.
     if (user?.id) {
-      await saveDraft();
+      try {
+        const toSave: EICRCertificate = { ...cert, electricianId: user.id };
+        await saveEICRCertificate(toSave, user.id);
+      } catch {
+        // silent — best-effort save
+      }
     }
-    // When this screen was opened fresh (e.g. from the Certs tab's "new cert"
-    // action) there's no screen behind us on the stack — goBack() throws
-    // "GO_BACK was not handled". Fall back to navigating to the cert list,
-    // or to the top of the tab if the list isn't on this stack either.
+    if (voiceMode) { voice.cancel(); setVoiceMode(false); }
     if (navigation.canGoBack()) {
       navigation.goBack();
     } else if (typeof navigation.navigate === 'function') {
@@ -328,18 +277,11 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   const [instructionModal, setInstructionModal] = useState<{ visible: boolean; sectionKey: string }>({ visible: false, sectionKey: '' });
   const [analyzing, setAnalyzing] = useState(false);
 
-  const handleFillAllVoice = () => {
-    navigation.navigate('EICRVoiceCapture', { certificate: cert, certificateType: certType });
-  };
-
-  const handleScanCamera = () => {
-    navigation.navigate('EICRCameraScan', { certificate: cert, certificateType: certType });
-  };
-
+  // SPT-250 — camera-eligible sections can still trigger a per-section
+  // scan, but the extracted values are merged into cert directly
+  // instead of being pushed to EICRFieldFill (which would double-stack).
   const handleSectionScan = (sectionKey: string) => {
-    // Only camera-eligible sections can be scanned
     if (!CAMERA_ELIGIBLE_SECTIONS.has(sectionKey)) return;
-    // Static sections show instruction modal first
     setInstructionModal({ visible: true, sectionKey });
   };
 
@@ -347,9 +289,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
     const sectionKey = instructionModal.sectionKey;
     setInstructionModal({ visible: false, sectionKey: '' });
 
-    // Wait for the modal to fully dismiss before presenting the camera.
-    // On iOS, presenting a view controller while another is dismissing
-    // causes the camera to be immediately closed.
+    // Wait for the modal to dismiss before presenting the camera.
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     try {
@@ -376,38 +316,15 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
         return;
       }
 
-      navigation.navigate('EICRFieldFill', {
-        certificate: cert,
-        mode: 'camera',
-        targetSection: sectionKey,
-        cameraResults: extracted,
-      });
+      // Merge inline rather than pushing to EICRFieldFill.
+      setCert((prev) => applyFieldMapToCert(prev, extracted));
     } catch (e: any) {
       setAnalyzing(false);
       Alert.alert('Error', e?.message || 'Failed to process photo');
     }
   };
 
-  // SPT-246 - handleReviewFullForm removed: the "Review Full Form"
-  // floating CTA was replaced by the Edit | Review TabFilter in the
-  // sheet header, which renders the PDF preview inline. Per-section
-  // taps still navigate to EICRReview to drop the user into the full
-  // form scrolled to that section (a separate UX, not the same
-  // double-sheet bug).
-
-  const handleSectionTap = (sectionKey: string) => {
-    navigation.navigate('EICRReview', { certificate: cert, scrollToSection: sectionKey });
-  };
-
-  const completedCount = filteredSections.filter((s) => s.hasData(cert)).length;
-  const totalSections = filteredSections.length;
-
   // Link to Job — lets the electrician associate this cert with a customer job.
-  // SPT-206 — picker is now a real iOS sheet (UISheetPresentationController)
-  // presented via the LinkJobPicker stack screen.
-  // SPT-248 — hold the full linked Job so the linked-state card can mirror
-  // the HomeScreen Recent Leads row (avatar + address + total + date),
-  // not just a name.
   const [linkedJob, setLinkedJob] = useState<Job | null>(null);
 
   useEffect(() => {
@@ -417,9 +334,6 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
       if (linked) setLinkedJob(linked);
     });
   }, [cert.jobId, user?.id]);
-
-  // SPT-218 — pill auto-hides on non-root screens now (FloatingTabBar
-  // reads nav state). Per-screen useEffect override removed.
 
   const handleSelectJob = (job: Job) => {
     setCert((prev) => ({ ...prev, jobId: job.id }));
@@ -439,35 +353,44 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
     });
   };
 
+  // ScrollView ref for the EICRFormBody auto-scroll-to-section.
+  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollToSection = route.params?.scrollToSection as string | undefined;
+
   return (
     <ScreenContainer scroll={false} padded={false} edges={isSheet ? [] : ['top']}>
       {isSheet ? (
-        // SPT-236 follow-up — header layout mirrors OfficialQuoteScreen:
-        // title on the left, small grey circular action buttons on the
-        // right. Voice + Camera live up here (not as in-body buttons)
-        // so the sheet has the same chrome as the New Invoice sheet.
-        // X auto-saves via handleBack, so no separate tick action.
+        // SPT-236 follow-up — header layout mirrors OfficialQuoteScreen.
+        // SPT-250 — voice pill no longer pushes; toggles inline overlay.
         <View style={styles.sheetHeader}>
           <Text style={styles.sheetTitle}>
             {isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
           </Text>
           <View style={styles.sheetHeaderRight}>
-            {/* Voice pill (mic icon + label). Camera lives on the
-                per-section camera glyphs — no need to duplicate it
-                here. Pill matches the Unlink chip from LinkJobPicker:
-                bg.input fill, pill radius, neutral primary text. */}
+            {mode === 'edit' && (
+              <TouchableOpacity
+                onPress={() => {
+                  if (voiceMode) { voice.cancel(); setVoiceMode(false); }
+                  else setVoiceMode(true);
+                }}
+                hitSlop={10}
+                style={styles.sheetPillBtn}
+                activeOpacity={0.7}
+                accessibilityLabel="Voice Fill"
+              >
+                <Ionicons
+                  name={voiceMode ? 'create-outline' : 'mic'}
+                  size={14}
+                  color={colors.text.primary}
+                />
+                <Text style={styles.sheetPillText}>{voiceMode ? 'Edit' : 'Voice'}</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
-              onPress={handleFillAllVoice}
-              hitSlop={10}
-              style={styles.sheetPillBtn}
-              activeOpacity={0.7}
-              accessibilityLabel="Voice Fill"
-            >
-              <Ionicons name="mic" size={14} color={colors.text.primary} />
-              <Text style={styles.sheetPillText}>Voice</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={handleBack}
+              onPress={() => {
+                if (voiceMode) { voice.cancel(); setVoiceMode(false); }
+                else handleBack();
+              }}
               hitSlop={10}
               style={styles.sheetClose}
               activeOpacity={0.7}
@@ -482,212 +405,221 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
           title={isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
           onBack={handleBack}
           rightAction={
-            <TouchableOpacity onPress={saveDraft}>
-              <Text style={{ ...typography.labelSm, color: colors.text.primary }}>Save</Text>
-            </TouchableOpacity>
+            mode === 'edit' ? (
+              <TouchableOpacity
+                onPress={() => {
+                  if (voiceMode) { voice.cancel(); setVoiceMode(false); }
+                  else setVoiceMode(true);
+                }}
+                hitSlop={10}
+                style={styles.sheetPillBtn}
+                activeOpacity={0.7}
+                accessibilityLabel="Voice Fill"
+              >
+                <Ionicons
+                  name={voiceMode ? 'create-outline' : 'mic'}
+                  size={14}
+                  color={colors.text.primary}
+                />
+                <Text style={styles.sheetPillText}>{voiceMode ? 'Edit' : 'Voice'}</Text>
+              </TouchableOpacity>
+            ) : undefined
           }
         />
       )}
 
-      {/* SPT-246 - Edit | Review segmented control directly under the
-          header. Edit shows the section checklist (existing UI). Review
-          renders the live cert HTML in a pinch-zoom WebView so the
-          electrician sees exactly what the final PDF will look like.
-          Same pattern as the Invoice sheet (SPT-234). */}
+      {/* SPT-246 - Edit | Review segmented control */}
       <View style={styles.modeToggleRow}>
         <TabFilter
           tabs={['Edit', 'Review']}
           activeTab={mode === 'edit' ? 'Edit' : 'Review'}
-          onTabChange={(tab) => setMode(tab === 'Review' ? 'review' : 'edit')}
+          onTabChange={(tab) => {
+            if (voiceMode && tab === 'Review') {
+              voice.cancel();
+              setVoiceMode(false);
+            }
+            setMode(tab === 'Review' ? 'review' : 'edit');
+          }}
         />
       </View>
 
-      {mode === 'review' ? (
-        <View style={styles.reviewContainer}>
-          {WebView ? (
-            <WebView
-              originWhitelist={['*']}
-              source={{ html: previewHtml }}
-              style={styles.reviewWebView}
-              showsHorizontalScrollIndicator={false}
-              showsVerticalScrollIndicator={false}
-              scalesPageToFit
-              bounces
-              automaticallyAdjustContentInsets={false}
-              contentInsetAdjustmentBehavior="never"
-              injectedJavaScriptBeforeContentLoaded={`
-                (function() {
-                  var meta = document.createElement('meta');
-                  meta.name = 'viewport';
-                  meta.content = 'width=720, initial-scale=0.51, minimum-scale=0.4, maximum-scale=4, user-scalable=yes';
-                  document.head.appendChild(meta);
-                })();
-                true;
-              `}
-            />
-          ) : (
-            <View style={styles.reviewFallback}>
-              <Ionicons name="construct-outline" size={32} color={colors.text.tertiary} />
-              <Text style={styles.reviewFallbackTitle}>Rebuild required</Text>
-              <Text style={styles.reviewFallbackBody}>
-                In-app preview needs the latest native build. Run{' '}
-                <Text style={{ fontWeight: '600' }}>expo prebuild</Text> + an Xcode
-                rebuild, or switch back to Edit to continue.
-              </Text>
-            </View>
-          )}
-        </View>
-      ) : (
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Progress summary card */}
-        <View style={styles.progressCard}>
-          <View style={styles.progressHeader}>
-            <Text style={styles.progressTitle}>{completedCount} of {totalSections} sections</Text>
-            <Text style={styles.progressPercent}>{totalSections > 0 ? Math.round((completedCount / totalSections) * 100) : 0}%</Text>
-          </View>
-          <View style={styles.progressBarBg}>
-            <View style={[styles.progressBarFill, { width: `${totalSections > 0 ? (completedCount / totalSections) * 100 : 0}%` }]} />
-          </View>
-        </View>
-
-        {/* Link to Job — associates this cert with a customer.
-            SPT-248 — when linked, render a Recent-Lead-style row
-            (avatar + name + address + total + date) so the linked-lead
-            UI matches what the user sees on Home. Unlinked state stays
-            as the original CTA so the call to action reads clearly. */}
-        {linkedJob ? (() => {
-          const name = linkedJob.quote.customer_name || 'No name';
-          const initials =
-            name
-              .split(' ')
-              .filter(Boolean)
-              .slice(0, 2)
-              .map((p) => p[0]?.toUpperCase() ?? '')
-              .join('') || '?';
-          const total =
-            linkedJob.officialQuote?.total_estimate_high ??
-            linkedJob.quote.total_estimate_high ??
-            0;
-          const dateLabel = new Date(linkedJob.createdAt).toLocaleDateString('en-GB', {
-            day: 'numeric',
-            month: 'short',
-          });
-          return (
-            <View style={styles.linkedJobCard}>
-              <ListRow
-                title={name}
-                subtitle={linkedJob.quote.customer_address || 'No address'}
-                avatarInitials={initials}
-                avatarStatus={paymentStatusToAvatarStatus(linkedJob.paymentStatus)}
-                rightLabel={formatGBP(total)}
-                rightSublabel={dateLabel}
-                onPress={handleLinkToJob}
-                separator={false}
-              />
-            </View>
-          );
-        })() : (
-          <TouchableOpacity
-            style={styles.linkJobRow}
-            onPress={handleLinkToJob}
-            activeOpacity={0.7}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={styles.linkJobLabel}>Link to Job</Text>
-              <Text style={styles.linkJobHint}>Link this cert to a customer</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
-          </TouchableOpacity>
-        )}
-
-        {/* Voice Fill + Camera Scan: in the sheet header (top right) for
-            the pageSheet path; rendered as in-body buttons for the
-            regular push path so the editing flow keeps a familiar
-            action surface. (SPT-143 originally; sheet-header variant
-            added in SPT-236 follow-up.) */}
-        {!isSheet && (
-          <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.actionBtn} onPress={handleFillAllVoice} activeOpacity={0.7}>
-              <Ionicons name="mic" size={20} color={colors.accent} />
-              <Text style={styles.actionBtnLabel}>Voice Fill</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtn} onPress={handleScanCamera} activeOpacity={0.7}>
-              <Ionicons name="camera" size={20} color={colors.accent} />
-              <Text style={styles.actionBtnLabel}>Camera Scan</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Section Checklist */}
-        <View style={styles.sectionList}>
-          {filteredSections.map((section, index) => {
-            const filled = section.hasData(cert);
-            const count = getSectionCount(section.key, cert);
-
-            return (
-              <TouchableOpacity
-                key={section.key}
-                style={styles.sectionRow}
-                onPress={() => handleSectionTap(section.key)}
-                activeOpacity={0.6}
-              >
-                {/* Checkbox indicator */}
-                <View style={styles.checkboxCol}>
-                  {filled ? (
-                    <View style={styles.checkboxFilled}>
-                      <Ionicons name="checkmark" size={14} color={colors.white} />
-                    </View>
-                  ) : (
-                    <View style={styles.checkboxEmpty} />
-                  )}
-                </View>
-
-                {/* Icon + label */}
-                <View style={styles.sectionInfo}>
-                  <Ionicons
-                    name={section.icon}
-                    size={18}
-                    color={filled ? colors.primary : colors.text.tertiary}
-                    style={{ marginRight: spacing.md }}
-                  />
-                  <View style={styles.sectionTextCol}>
-                    <Text style={[styles.sectionLabel, filled && styles.sectionLabelFilled]} numberOfLines={1}>
-                      {section.label}
-                    </Text>
-                    {count && count !== '0' ? (
-                      <Text style={styles.sectionCount}>{count} item{count !== '1' ? 's' : ''}</Text>
-                    ) : null}
-                  </View>
-                </View>
-
-                {/* Camera shortcut — only for eligible sections */}
-                {CAMERA_ELIGIBLE_SECTIONS.has(section.key) && (
-                  <TouchableOpacity
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      handleSectionScan(section.key);
-                    }}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={styles.sectionCameraBtn}
-                  >
-                    <Ionicons name="camera-outline" size={16} color={colors.text.tertiary} />
-                  </TouchableOpacity>
-                )}
-
-                {/* Chevron */}
-                <Ionicons name="chevron-forward" size={16} color={colors.border.default} />
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <View style={{ height: 200 }} />
-      </ScrollView>
+      {/* SPT-250 — voice dictation overlay sits above the form when
+          active. Matches the OfficialQuoteScreen pattern (SPT-161). */}
+      {voiceMode && mode === 'edit' && (
+        <VoiceDictationOverlay
+          voice={voiceForOverlay}
+          topOffset={isSheet ? 52 + 44 : 100}
+          hint={voice.isProcessing ? 'Routing your dictation to the right fields' : undefined}
+        />
       )}
 
-      {/* SPT-246 - "Review Full Form" floating CTA removed. The Review
-          tab in the segmented control above replaces it; tapping Review
-          shows the live PDF preview without stacking a second sheet. */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {mode === 'review' ? (
+          <View style={styles.reviewContainer}>
+            {WebView ? (
+              <WebView
+                originWhitelist={['*']}
+                source={{ html: previewHtml }}
+                style={styles.reviewWebView}
+                showsHorizontalScrollIndicator={false}
+                showsVerticalScrollIndicator={false}
+                scalesPageToFit
+                bounces
+                automaticallyAdjustContentInsets={false}
+                contentInsetAdjustmentBehavior="never"
+                injectedJavaScriptBeforeContentLoaded={`
+                  (function() {
+                    var meta = document.createElement('meta');
+                    meta.name = 'viewport';
+                    meta.content = 'width=720, initial-scale=0.51, minimum-scale=0.4, maximum-scale=4, user-scalable=yes';
+                    document.head.appendChild(meta);
+                  })();
+                  true;
+                `}
+              />
+            ) : (
+              <View style={styles.reviewFallback}>
+                <Ionicons name="construct-outline" size={32} color={colors.text.tertiary} />
+                <Text style={styles.reviewFallbackTitle}>Rebuild required</Text>
+                <Text style={styles.reviewFallbackBody}>
+                  In-app preview needs the latest native build. Run{' '}
+                  <Text style={{ fontWeight: '600' }}>expo prebuild</Text> + an Xcode
+                  rebuild, or switch back to Edit to continue.
+                </Text>
+              </View>
+            )}
+          </View>
+        ) : (
+          <ScrollView
+            ref={scrollViewRef}
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {/* Link to Job — associates this cert with a customer */}
+            {linkedJob ? (() => {
+              const name = linkedJob.quote.customer_name || 'No name';
+              const initials =
+                name
+                  .split(' ')
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((p) => p[0]?.toUpperCase() ?? '')
+                  .join('') || '?';
+              const total =
+                linkedJob.officialQuote?.total_estimate_high ??
+                linkedJob.quote.total_estimate_high ??
+                0;
+              const dateLabel = new Date(linkedJob.createdAt).toLocaleDateString('en-GB', {
+                day: 'numeric',
+                month: 'short',
+              });
+              return (
+                <View style={styles.linkedJobCard}>
+                  <ListRow
+                    title={name}
+                    subtitle={linkedJob.quote.customer_address || 'No address'}
+                    avatarInitials={initials}
+                    avatarStatus={paymentStatusToAvatarStatus(linkedJob.paymentStatus)}
+                    rightLabel={formatGBP(total)}
+                    rightSublabel={dateLabel}
+                    onPress={handleLinkToJob}
+                    separator={false}
+                  />
+                </View>
+              );
+            })() : (
+              <TouchableOpacity
+                style={styles.linkJobRow}
+                onPress={handleLinkToJob}
+                activeOpacity={0.7}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.linkJobLabel}>Link to Job</Text>
+                  <Text style={styles.linkJobHint}>Link this cert to a customer</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+              </TouchableOpacity>
+            )}
+
+            {/* SPT-250 — Cert form body. All editing happens inline now;
+                tapping a section just expands the CollapsibleSection in
+                place, no nested push. */}
+            <EICRFormBody
+              cert={cert}
+              setCert={setCert}
+              scrollToSection={scrollToSection}
+              scrollViewRef={scrollViewRef}
+            />
+
+            {/* SPT-250 — quick camera scans for eligible sections live
+                here so the per-section affordance survives the form-body
+                merge. Tapping a button opens the camera and merges the
+                extracted fields into cert directly. */}
+            {Array.from(CAMERA_ELIGIBLE_SECTIONS).length > 0 && (
+              <View style={styles.cameraShortcuts}>
+                <Text style={styles.cameraShortcutsLabel}>QUICK SCAN</Text>
+                <View style={styles.cameraShortcutsRow}>
+                  {Array.from(CAMERA_ELIGIBLE_SECTIONS).map((sectionKey) => (
+                    <TouchableOpacity
+                      key={sectionKey}
+                      style={styles.cameraShortcutChip}
+                      onPress={() => handleSectionScan(sectionKey)}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="camera-outline" size={14} color={colors.text.primary} />
+                      <Text style={styles.cameraShortcutText}>
+                        {sectionKey.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            <View style={{ height: keyboardUp ? spacing.lg : 120 }} />
+          </ScrollView>
+        )}
+
+        {/* SPT-250 — bottom action bar lifted from EICRReviewScreen so
+            all save / complete / export happens inside the same sheet.
+            Keyboard-aware via useKeyboardVisible, matching the same
+            pattern used across the app. */}
+        {mode === 'edit' && !voiceMode && (
+          <View style={[styles.bottomBar, keyboardUp && { paddingBottom: spacing.sm }]}>
+            <TouchableOpacity
+              style={styles.bottomBtn}
+              onPress={handleSaveDraft}
+              disabled={saving}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="save-outline" size={18} color={colors.text.secondary} />
+              <Text style={styles.bottomBtnText}>Save</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.bottomBtnPrimary}
+              onPress={handleComplete}
+              disabled={saving || exporting}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="checkmark-circle" size={18} color={colors.white} />
+              <Text style={styles.bottomBtnPrimaryText}>Complete</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.bottomBtn}
+              onPress={handleSharePdf}
+              disabled={exporting}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="share-outline" size={18} color={colors.text.secondary} />
+              <Text style={styles.bottomBtnText}>Export</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </KeyboardAvoidingView>
 
       {/* Camera instruction modal */}
       <Modal visible={instructionModal.visible} transparent animationType="fade">
@@ -702,10 +634,15 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
               <TouchableOpacity
                 style={styles.modalCancelBtn}
                 onPress={() => setInstructionModal({ visible: false, sectionKey: '' })}
+                activeOpacity={0.7}
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.modalOpenBtn} onPress={handleOpenCamera}>
+              <TouchableOpacity
+                style={styles.modalOpenBtn}
+                onPress={handleOpenCamera}
+                activeOpacity={0.7}
+              >
                 <Ionicons name="camera" size={18} color={colors.white} />
                 <Text style={styles.modalOpenText}>Open Camera</Text>
               </TouchableOpacity>
@@ -723,7 +660,6 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
           </View>
         </View>
       )}
-
     </ScreenContainer>
   );
 }
@@ -737,13 +673,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     paddingBottom: 0,
   },
 
-  // SPT-236 follow-up — sheet header treatment matches OfficialQuoteScreen
-  // (title left, small grey circular action buttons right). Only used
-  // when route.name === 'NewCertificate' (the FAB pageSheet entry).
-  // paddingTop gives the title breathing room from the sheet's
-  // rounded top edge; paddingHorizontal matches scrollContent so the
-  // title's left edge is in line with the left edge of every body
-  // card (progress card, Link-to-Job row, section list).
+  // SPT-236 follow-up — sheet header treatment matches OfficialQuoteScreen.
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -799,8 +729,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     textAlign: 'center',
   },
   // Labelled-pill buttons used for Voice / Camera in the sheet header.
-  // Matches the Unlink pill in LinkJobPickerScreen (same bg, same
-  // radius), minus the red text / "Unlink" word.
   sheetPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -815,42 +743,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     color: colors.text.primary,
   },
 
-  // Progress card — SPT-229 dropped the hairline frame to match the
-  // borderless-card rule codified in Design.md.
-  progressCard: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-    ...shadows.sm,
-  },
-  progressHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
-  progressTitle: {
-    ...typography.bodySm,
-    color: colors.text.secondary,
-  },
-  progressPercent: {
-    ...typography.label,
-    color: colors.text.primary,
-  },
-  progressBarBg: {
-    height: 6,
-    backgroundColor: colors.bg.input,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: 6,
-    backgroundColor: colors.status.success,
-    borderRadius: 3,
-  },
-
-  // Action buttons
   // SPT-229 — borderless cards.
   linkJobRow: {
     flexDirection: 'row',
@@ -861,8 +753,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     marginBottom: spacing.md,
     ...shadows.sm,
   },
-  // SPT-248 — linked-state card wrapper mirrors HomeScreen.leadsCard so
-  // the ListRow inside reads identically to a Recent Lead row.
+  // SPT-248 — linked-state card wrapper.
   linkedJobCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
@@ -879,102 +770,80 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     color: colors.text.tertiary,
     marginTop: 2,
   },
-  actionRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  // SPT-229 — borderless cards.
-  actionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    paddingVertical: spacing.md,
-    ...shadows.sm,
-  },
-  actionBtnLabel: {
-    ...typography.label,
-    color: colors.text.primary,
-  },
 
-  // Section checklist — SPT-229 borderless.
-  sectionList: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    overflow: 'hidden',
-    ...shadows.sm,
+  // SPT-250 — quick-scan camera shortcut row that sits below the form.
+  cameraShortcuts: {
+    marginTop: spacing.lg,
+    marginBottom: spacing.md,
   },
-  sectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
-  },
-  checkboxCol: {
-    marginRight: spacing.md,
-  },
-  checkboxFilled: {
-    width: 22,
-    height: 22,
-    borderRadius: radii.xs,
-    backgroundColor: colors.status.success,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  checkboxEmpty: {
-    width: 22,
-    height: 22,
-    borderRadius: radii.xs,
-    borderWidth: 1.5,
-    borderColor: colors.border.default,
-  },
-  sectionInfo: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  sectionTextCol: {
-    flex: 1,
-  },
-  sectionLabel: {
-    ...typography.bodySm,
-    color: colors.text.primary,
-  },
-  sectionLabelFilled: {
-    color: colors.text.primary,
-    fontFamily: typography.label.fontFamily,
-  },
-  sectionCount: {
-    ...typography.caption,
+  cameraShortcutsLabel: {
+    ...typography.overline,
     color: colors.text.tertiary,
-    marginTop: 1,
+    marginBottom: spacing.sm,
   },
-  sectionCameraBtn: {
-    padding: spacing.sm,
-    marginRight: spacing.sm,
+  cameraShortcutsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  cameraShortcutChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bg.card,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+  },
+  cameraShortcutText: {
+    ...typography.captionBold,
+    color: colors.text.primary,
   },
 
-  // Floating card
-  floatingCard: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 20,
-    paddingTop: 12,
+  // SPT-250 — bottom action bar mirrors EICRReviewScreen's old bar.
+  bottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md,
     paddingBottom: 34,
-    backgroundColor: colors.bg.screen,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border.light,
+    backgroundColor: colors.bg.screen,
   },
-  floatingCardKeyboard: {
-    paddingBottom: spacing.sm,
+  bottomBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.md,
+    borderRadius: radii.lg,
+    backgroundColor: colors.bg.card,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+  },
+  bottomBtnText: {
+    ...typography.labelSm,
+    color: colors.text.secondary,
+  },
+  bottomBtnPrimary: {
+    flex: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.md,
+    borderRadius: radii.lg,
+    backgroundColor: colors.payment,
+    ...shadows.sm,
+  },
+  bottomBtnPrimaryText: {
+    ...typography.labelSm,
+    color: colors.white,
   },
 
   // Camera instruction modal
@@ -1057,90 +926,5 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   analyzingText: {
     ...typography.label,
     color: colors.text.primary,
-  },
-
-  // Job picker modal
-  pickerOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-end',
-  },
-  pickerSheet: {
-    backgroundColor: colors.bg.screen,
-    borderTopLeftRadius: radii.xl,
-    borderTopRightRadius: radii.xl,
-    maxHeight: '75%',
-    paddingBottom: 34,
-  },
-  pickerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: layout.screenPadding,
-    paddingVertical: spacing.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
-  },
-  pickerTitle: {
-    ...typography.h3,
-    color: colors.text.primary,
-  },
-  pickerCancel: {
-    ...typography.label,
-    color: colors.payment,
-  },
-  pickerSearchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
-    marginHorizontal: layout.screenPadding,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-    paddingHorizontal: spacing.md,
-    height: 40,
-    gap: spacing.sm,
-  },
-  pickerSearchInput: {
-    ...typography.body,
-    color: colors.text.primary,
-    flex: 1,
-    paddingVertical: 0,
-  },
-  pickerUnlinkRow: {
-    paddingHorizontal: layout.screenPadding,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
-  },
-  pickerUnlinkText: {
-    ...typography.label,
-    color: colors.status.error,
-  },
-  pickerEmpty: {
-    ...typography.body,
-    color: colors.text.tertiary,
-    textAlign: 'center',
-    marginTop: spacing.xxl,
-  },
-  pickerJobRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: layout.screenPadding,
-    paddingVertical: spacing.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.light,
-  },
-  pickerJobRowActive: {
-    backgroundColor: colors.statusBg.info,
-  },
-  pickerJobName: {
-    ...typography.label,
-    color: colors.text.primary,
-  },
-  pickerJobAddress: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-    marginTop: 2,
   },
 });

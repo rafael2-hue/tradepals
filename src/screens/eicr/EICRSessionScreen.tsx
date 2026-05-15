@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
+import { StackActions } from '@react-navigation/native';
 import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -224,41 +225,60 @@ export default function EICRSessionScreen({ route, navigation }: { route: any; n
     };
   }, []);
 
-  // Navigate to review on complete
+  // SPT-250 — session completion used to push EICRReview, which would
+  // stack a second sheet over the cert hub sheet. Now we land on the
+  // cert hub itself (NewCertificate if on the stack, else
+  // EICRSectionHub) with the populated cert as updatedCertificate. The
+  // sheet then renders the form body inline. If neither hub route is
+  // on the stack (live session reached as a top-level entry), fall
+  // back to the old EICRReview replace so the user still ends up
+  // somewhere sensible.
+  const landOnCertHub = useCallback((updatedCert: any) => {
+    const state = navigation.getState?.();
+    const hub = state?.routes?.find?.(
+      (r: any) => r.name === 'EICRSectionHub' || r.name === 'NewCertificate',
+    );
+    if (hub) {
+      navigation.dispatch(
+        StackActions.popTo(hub.name, { updatedCertificate: updatedCert }),
+      );
+      return;
+    }
+    navigation.replace('EICRReview', { certificate: updatedCert });
+  }, [navigation]);
+
+  // Navigate to cert hub on complete
   useEffect(() => {
     if (isComplete && !hasNavigatedRef.current && !aiSpeaking && !audioPlaying) {
       hasNavigatedRef.current = true;
       disconnect();
-      navigation.replace('EICRReview', {
-        certificate: {
-          ...certificate,
-          transcript: getTranscript(),
-          createdAt: certificate.createdAt || Date.now(),
-          id: certificate.id || `eicr-${Date.now()}`,
-          electricianId: electrician?.id || '',
-        },
+      landOnCertHub({
+        ...certificate,
+        transcript: getTranscript(),
+        createdAt: certificate.createdAt || Date.now(),
+        id: certificate.id || `eicr-${Date.now()}`,
+        electricianId: electrician?.id || '',
       });
     }
   }, [isComplete, aiSpeaking, audioPlaying]);
 
   const handleEnd = useCallback(() => {
     disconnect();
-    // If we have some data, go to review. Otherwise go back.
+    // If we have some data, route back to the cert hub with it.
+    // Otherwise just go back to wherever we came from.
     if (certificate.installationAddress) {
-      navigation.replace('EICRReview', {
-        certificate: {
-          ...certificate,
-          status: 'in_progress',
-          transcript: getTranscript(),
-          createdAt: certificate.createdAt || Date.now(),
-          id: certificate.id || `eicr-${Date.now()}`,
-          electricianId: electrician?.id || '',
-        },
+      landOnCertHub({
+        ...certificate,
+        status: 'in_progress',
+        transcript: getTranscript(),
+        createdAt: certificate.createdAt || Date.now(),
+        id: certificate.id || `eicr-${Date.now()}`,
+        electricianId: electrician?.id || '',
       });
     } else {
       navigation.goBack();
     }
-  }, [disconnect, navigation, certificate, getTranscript, electrician]);
+  }, [disconnect, navigation, certificate, getTranscript, electrician, landOnCertHub]);
 
   // ── Status ──
   let statusDotColor = colors.session.textSecondary;
