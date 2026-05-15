@@ -338,7 +338,13 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
       Alert.alert('Could not start invoice', 'Please try again.');
       return;
     }
-    navigation.navigate('Jobs', { screen: 'OfficialQuote', params: { job } });
+    // SPT-239 — `initial: false` mirrors handleNewCertificate below and
+    // FloatingTabBar's New Invoice action: forces the Jobs inner stack
+    // to be [JobsList, OfficialQuote] instead of [OfficialQuote] alone.
+    // Without it the pageSheet slide-up is killed AND the floating tab
+    // pill stays stuck-hidden when the user later returns to the Jobs
+    // tab, because focusedLeaf never gets back to JobsList.
+    navigation.navigate('Jobs', { screen: 'OfficialQuote', initial: false, params: { job } });
   };
 
   const handleNewCertificate = (type: 'eicr' | 'eic' | 'meiwc') => {
@@ -454,7 +460,17 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                   )}
                   rightSublabel={formatDate(job.createdAt)}
                   onPress={() =>
-                    navigation.navigate('Jobs', { screen: 'JobDetail', params: { job } })
+                    // SPT-239 — `initial: false` so the Jobs inner stack
+                    // becomes [JobsList, JobDetail]. Without it, swipe-back
+                    // from JobDetail has nowhere to go inside the Jobs tab,
+                    // and the floating tab pill stays stuck-hidden when
+                    // the user later returns to Jobs because focusedLeaf
+                    // never resolves back to JobsList.
+                    navigation.navigate('Jobs', {
+                      screen: 'JobDetail',
+                      initial: false,
+                      params: { job },
+                    })
                   }
                   separator={index < recentLeads.length - 1}
                 />
