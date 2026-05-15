@@ -192,7 +192,7 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
             title="HOW YOU CHARGE"
             style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
           />
-          <SettingsGroup>
+          <SettingsGroup style={{ marginHorizontal: layout.screenPadding }}>
             <View style={styles.settingsInputRow}>
               <Text style={styles.settingsInputLabel}>Hourly rate</Text>
               <View style={styles.currencyInputWrap}>
@@ -222,7 +222,7 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
             title="TWEAK THE QUOTES"
             style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
           />
-          <SettingsGroup>
+          <SettingsGroup style={{ marginHorizontal: layout.screenPadding }}>
             <View style={styles.sliderRow}>
               <View style={styles.sliderLabelRow}>
                 <Text style={styles.sliderLabel}>Bump quotes up or down</Text>
@@ -276,7 +276,7 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
             title="WHERE YOU WORK"
             style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
           />
-          <SettingsGroup>
+          <SettingsGroup style={{ marginHorizontal: layout.screenPadding }}>
             <View style={styles.settingsInputRow}>
               {/* SPT-120 — same autocomplete picker as the customer
                   Manual Quote flow. Service area is a region rather
@@ -332,7 +332,7 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
             title="YOUR QUALIFICATIONS"
             style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
           />
-          <SettingsGroup>
+          <SettingsGroup style={{ marginHorizontal: layout.screenPadding }}>
             <View style={styles.settingsInputRow}>
               <TextInput
                 style={styles.fullWidthInput}
