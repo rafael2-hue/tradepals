@@ -28,7 +28,9 @@ import { saveEICRCertificate } from '../../lib/eicr-storage';
 import { loadJobs } from '../../lib/storage';
 import { Job } from '../../types/job';
 import { useAuth } from '../../contexts/AuthContext';
-import { ScreenContainer, ScreenHeader, Button, HelpWalkthrough, IconButton, TabFilter } from '../../components/ui';
+import { ScreenContainer, ScreenHeader, Button, HelpWalkthrough, IconButton, TabFilter, ListRow } from '../../components/ui';
+import { paymentStatusToAvatarStatus } from '../../components/ui/ListRow';
+import { formatGBP } from '../../lib/utils';
 import { buildCertificatePreviewHtml } from '../../lib/eicr-pdf';
 
 // SPT-246 - Lazy-require WebView so the rest of the app still boots if
@@ -402,15 +404,17 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
 
   // Link to Job — lets the electrician associate this cert with a customer job.
   // SPT-206 — picker is now a real iOS sheet (UISheetPresentationController)
-  // presented via the LinkJobPicker stack screen. Local state shrinks to
-  // just the linked-job display name.
-  const [linkedJobName, setLinkedJobName] = useState<string | null>(null);
+  // presented via the LinkJobPicker stack screen.
+  // SPT-248 — hold the full linked Job so the linked-state card can mirror
+  // the HomeScreen Recent Leads row (avatar + address + total + date),
+  // not just a name.
+  const [linkedJob, setLinkedJob] = useState<Job | null>(null);
 
   useEffect(() => {
     if (!cert.jobId || !user?.id) return;
     loadJobs(user.id).then((jobs) => {
       const linked = jobs.find((j) => j.id === cert.jobId);
-      if (linked) setLinkedJobName(linked.quote.customer_name);
+      if (linked) setLinkedJob(linked);
     });
   }, [cert.jobId, user?.id]);
 
@@ -419,12 +423,12 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
 
   const handleSelectJob = (job: Job) => {
     setCert((prev) => ({ ...prev, jobId: job.id }));
-    setLinkedJobName(job.quote.customer_name);
+    setLinkedJob(job);
   };
 
   const handleUnlinkJob = () => {
     setCert((prev) => ({ ...prev, jobId: undefined }));
-    setLinkedJobName(null);
+    setLinkedJob(null);
   };
 
   const handleLinkToJob = () => {
@@ -546,22 +550,55 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
           </View>
         </View>
 
-        {/* Link to Job — associates this cert with a customer */}
-        <TouchableOpacity
-          style={styles.linkJobRow}
-          onPress={handleLinkToJob}
-          activeOpacity={0.7}
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={styles.linkJobLabel}>
-              {linkedJobName ? `Linked to ${linkedJobName}` : 'Link to Job'}
-            </Text>
-            {!linkedJobName && (
+        {/* Link to Job — associates this cert with a customer.
+            SPT-248 — when linked, render a Recent-Lead-style row
+            (avatar + name + address + total + date) so the linked-lead
+            UI matches what the user sees on Home. Unlinked state stays
+            as the original CTA so the call to action reads clearly. */}
+        {linkedJob ? (() => {
+          const name = linkedJob.quote.customer_name || 'No name';
+          const initials =
+            name
+              .split(' ')
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((p) => p[0]?.toUpperCase() ?? '')
+              .join('') || '?';
+          const total =
+            linkedJob.officialQuote?.total_estimate_high ??
+            linkedJob.quote.total_estimate_high ??
+            0;
+          const dateLabel = new Date(linkedJob.createdAt).toLocaleDateString('en-GB', {
+            day: 'numeric',
+            month: 'short',
+          });
+          return (
+            <View style={styles.linkedJobCard}>
+              <ListRow
+                title={name}
+                subtitle={linkedJob.quote.customer_address || 'No address'}
+                avatarInitials={initials}
+                avatarStatus={paymentStatusToAvatarStatus(linkedJob.paymentStatus)}
+                rightLabel={formatGBP(total)}
+                rightSublabel={dateLabel}
+                onPress={handleLinkToJob}
+                separator={false}
+              />
+            </View>
+          );
+        })() : (
+          <TouchableOpacity
+            style={styles.linkJobRow}
+            onPress={handleLinkToJob}
+            activeOpacity={0.7}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.linkJobLabel}>Link to Job</Text>
               <Text style={styles.linkJobHint}>Link this cert to a customer</Text>
-            )}
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
-        </TouchableOpacity>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+          </TouchableOpacity>
+        )}
 
         {/* Voice Fill + Camera Scan: in the sheet header (top right) for
             the pageSheet path; rendered as in-body buttons for the
@@ -823,6 +860,15 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     padding: spacing.lg,
     marginBottom: spacing.md,
     ...shadows.sm,
+  },
+  // SPT-248 — linked-state card wrapper mirrors HomeScreen.leadsCard so
+  // the ListRow inside reads identically to a Recent Lead row.
+  linkedJobCard: {
+    backgroundColor: colors.bg.card,
+    borderRadius: radii.lg,
+    ...shadows.sm,
+    marginBottom: spacing.md,
+    overflow: 'hidden',
   },
   linkJobLabel: {
     ...typography.label,
