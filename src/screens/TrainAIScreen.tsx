@@ -182,17 +182,17 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
           keyboardShouldPersistTaps="handled"
         >
           <Text style={styles.intro}>
-            Set your pricing and custom instructions. The AI will use these to generate accurate quotes for your customers.
+            Tell the AI how you charge and how you work. The more you set up here, the more it'll quote like you would.
           </Text>
 
           {/* Pricing — iOS-style SettingsGroup rows */}
           <SectionHeader
-            title="PRICING"
+            title="HOW YOU CHARGE"
             style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
           />
           <SettingsGroup>
             <View style={styles.settingsInputRow}>
-              <Text style={styles.settingsInputLabel}>Hourly Rate</Text>
+              <Text style={styles.settingsInputLabel}>Hourly rate</Text>
               <View style={styles.currencyInputWrap}>
                 <Text style={styles.currencySymbol}>{'\u00A3'}</Text>
                 <TextInput
@@ -207,7 +207,7 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
             </View>
             <Divider inset />
             <SettingsRow
-              label="VAT Registered"
+              label="I charge VAT"
               switchValue={training.vat_registered}
               onSwitchChange={(v) => setTraining({ ...training, vat_registered: v })}
               showChevron={false}
@@ -217,13 +217,13 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
 
           {/* Pricing Adjustment Slider */}
           <SectionHeader
-            title="PRICING ADJUSTMENT"
+            title="TWEAK THE QUOTES"
             style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
           />
           <SettingsGroup>
             <View style={styles.sliderRow}>
               <View style={styles.sliderLabelRow}>
-                <Text style={styles.sliderLabel}>Adjust AI Prices</Text>
+                <Text style={styles.sliderLabel}>Bump quotes up or down</Text>
                 <View style={styles.currencyInputWrap}>
                   <TextInput
                     style={styles.currencyTextInput}
@@ -266,12 +266,12 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
             </View>
           </SettingsGroup>
           <Text style={styles.footnote}>
-            Shift all AI-generated prices up or down. Use this if quotes feel too high or too low for your area.
+            Quietly nudges every quote up or down. Use it if the AI's prices feel a bit off for your patch.
           </Text>
 
           {/* Service Area */}
           <SectionHeader
-            title="SERVICE AREA"
+            title="WHERE YOU WORK"
             style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
           />
           <SettingsGroup>
@@ -293,7 +293,7 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
 
           {/* Services Offered — 2-column card grid */}
           <SectionHeader
-            title="SERVICES OFFERED"
+            title="WHAT YOU DO"
             style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
           />
           <View style={styles.serviceGrid}>
@@ -322,12 +322,12 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
             })}
           </View>
           <Text style={styles.footnote}>
-            The AI will only quote for services you've enabled.
+            The AI only quotes for the work you tick. If a customer asks about something you don't do, it'll say so.
           </Text>
 
           {/* Certifications */}
           <SectionHeader
-            title="CERTIFICATIONS"
+            title="YOUR QUALIFICATIONS"
             style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
           />
           <SettingsGroup>
@@ -341,11 +341,11 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
               />
             </View>
           </SettingsGroup>
-          <Text style={styles.footnote}>Separate with commas.</Text>
+          <Text style={styles.footnote}>Separate each one with a comma.</Text>
 
           {/* Preferred Supplier */}
           <SectionHeader
-            title="PREFERRED SUPPLIER"
+            title="WHERE YOU BUY PARTS"
             style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
           />
           <View style={styles.serviceGrid}>
@@ -369,12 +369,12 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
             })}
           </View>
           <Text style={styles.footnote}>
-            Your preferred supplier will be shown first when sourcing parts for a quote.
+            The AI will price up parts from here first when it's working out a quote.
           </Text>
 
           {/* Custom Instructions — navy border textarea */}
           <SectionHeader
-            title="CUSTOM RULES"
+            title="YOUR OWN RULES"
             style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
           />
           <View style={styles.customRulesCard}>
@@ -383,15 +383,15 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
               value={training.custom_instructions}
               onChangeText={(v) => setTraining({ ...training, custom_instructions: v })}
               placeholder={
-                'Write any custom rules for the AI:\n\n' +
+                'Write anything the AI should know about how you quote.\n\n' +
                 'Pricing examples:\n' +
-                '- IF the job is a full rewire, minimum quote is \u00A33,000\n' +
-                '- Consumer unit replacements should always be \u00A3800+\n' +
-                '- Add 20% for London postcodes\n\n' +
-                'General examples:\n' +
-                '- IF the fuse board is pre-2008, recommend a replacement\n' +
-                '- Never quote for gas work\n' +
-                '- Always mention free site visit for jobs over \u00A3500'
+                '- Minimum \u00A33,000 for a full rewire\n' +
+                '- Consumer unit swaps start at \u00A3800\n' +
+                '- Add 20% in London postcodes\n\n' +
+                'Other examples:\n' +
+                '- If the fuse board is pre-2008, recommend a replacement\n' +
+                "- I don't do gas work, ever\n" +
+                '- Free site visit on anything over \u00A3500'
               }
               placeholderTextColor={colors.text.tertiary}
               multiline
@@ -399,7 +399,7 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
             />
           </View>
           <Text style={styles.footnote}>
-            These instructions override the AI's default behaviour for your quotes. Be as specific as you like.
+            Anything you write here takes priority over the AI's defaults. The more you put, the sharper the quotes.
           </Text>
 
           {/* Bottom spacer so content isn't hidden behind sticky bar */}
