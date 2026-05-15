@@ -30,44 +30,29 @@ import { useTheme, ThemePreference } from '../contexts/ThemeContext';
 import { fontFamilies } from '../constants/typography';
 import { formatGBP } from '../lib/utils';
 import {
-  connectFreeAgent,
-  disconnectFreeAgent,
-  connectXero,
-  disconnectXero,
-  connectQuickBooks,
-  disconnectQuickBooks,
-  describeIntegration,
   getIntegration,
   IntegrationRow,
 } from '../lib/integrations';
 
-// SPT-206 — disconnect prompts now use Apple's native action sheet
-// (UIAlertController in actionSheet style) on iOS instead of the
-// centred Alert dialog. ActionSheetIOS slides up from the bottom
-// with a destructive button, which is the iOS-native pattern for
-// "confirm a destructive action". Falls back to Alert.alert on
-// Android since ActionSheetIOS is iOS-only.
-function confirmDisconnect(providerName: string, body: string, onConfirm: () => void) {
-  if (Platform.OS === 'ios') {
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: `Disconnect ${providerName}?`,
-        message: body,
-        options: ['Cancel', `Disconnect ${providerName}`],
-        cancelButtonIndex: 0,
-        destructiveButtonIndex: 1,
-      },
-      (buttonIndex) => {
-        if (buttonIndex === 1) onConfirm();
-      },
-    );
-    return;
-  }
-  Alert.alert(`Disconnect ${providerName}?`, body, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Disconnect', style: 'destructive', onPress: onConfirm },
-  ]);
+// SPT-242 - Integrations live in their own slide-up sheet
+// (IntegrationsScreen). Settings only owns the summary label on the
+// row that opens the sheet. Counts the providers that are currently
+// in a healthy 'connected' state.
+function describeIntegrationsSummary(
+  freeagent: IntegrationRow | null,
+  xero: IntegrationRow | null,
+  qbo: IntegrationRow | null,
+): string {
+  const rows = [freeagent, xero, qbo];
+  const connected = rows.filter((r) => r?.status === 'connected').length;
+  if (connected === 0) return 'Not connected';
+  if (connected === rows.length) return 'All connected';
+  return `${connected} connected`;
 }
+
+// SPT-242 - confirmDisconnect moved into IntegrationsScreen alongside
+// the connect/disconnect handlers. Settings no longer owns the
+// integration lifecycle.
 
 // SPT-219 — single canonical walkthrough deck. Migrated from
 // NewQuoteScreen so the per-screen help buttons could be retired.
@@ -101,283 +86,33 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
   const [subStatus, setSubStatus] = useState<SubscriptionStatus | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [earnedTodayPence, setEarnedTodayPence] = useState(0);
-  // SPT-154 — FreeAgent integration row (or null if not connected).
+  // SPT-242 - Integration rows kept here only to drive the summary
+  // label on the Integrations Settings row. Connect/disconnect handlers
+  // + busy-state + per-row OAuth-error copy live in IntegrationsScreen.
   const [freeagent, setFreeagent] = useState<IntegrationRow | null>(null);
-  const [freeagentBusy, setFreeagentBusy] = useState(false);
-  // SPT-191 — Xero integration row.
   const [xero, setXero] = useState<IntegrationRow | null>(null);
-  const [xeroBusy, setXeroBusy] = useState(false);
-  // SPT-155 — QuickBooks integration row.
   const [qbo, setQbo] = useState<IntegrationRow | null>(null);
-  const [qboBusy, setQboBusy] = useState(false);
 
-  const refreshFreeagent = useCallback(async () => {
+  const refreshIntegrations = useCallback(async () => {
     if (!user?.id) return;
-    const row = await getIntegration(user.id, 'freeagent');
-    setFreeagent(row);
+    const [fa, xr, qb] = await Promise.all([
+      getIntegration(user.id, 'freeagent'),
+      getIntegration(user.id, 'xero'),
+      getIntegration(user.id, 'quickbooks'),
+    ]);
+    setFreeagent(fa);
+    setXero(xr);
+    setQbo(qb);
   }, [user?.id]);
-
-  const refreshXero = useCallback(async () => {
-    if (!user?.id) return;
-    const row = await getIntegration(user.id, 'xero');
-    setXero(row);
-  }, [user?.id]);
-
-  const refreshQbo = useCallback(async () => {
-    if (!user?.id) return;
-    const row = await getIntegration(user.id, 'quickbooks');
-    setQbo(row);
-  }, [user?.id]);
-
-  const handleFreeagentTap = useCallback(async () => {
-    if (!user?.id) return;
-
-    // SPT-193 — escape hatch for 'stuck on Connecting...' state. If the
-    // user re-taps the row while a previous flow is still in flight,
-    // give them an explicit Cancel button so they can break out and
-    // start over instead of staring at a dead label.
-    if (freeagentBusy) {
-      Alert.alert(
-        'Connecting in progress',
-        'A FreeAgent connection is in progress. Cancel it?',
-        [
-          { text: 'Keep waiting', style: 'cancel' },
-          {
-            text: 'Cancel attempt',
-            style: 'destructive',
-            onPress: () => {
-              try {
-                (WebBrowser as any).dismissAuthSession?.();
-              } catch { /* noop */ }
-              setFreeagentBusy(false);
-            },
-          },
-        ],
-      );
-      return;
-    }
-
-    // SPT-186/194 — match describeIntegration: a 'connected' row is
-    // genuinely connected (server-side refreshIfNeeded handles access
-    // token rotation transparently). Only 'broken' or missing rows
-    // should route to reconnect.
-    const isConnected = !!freeagent && freeagent.status === 'connected';
-
-    if (isConnected) {
-      confirmDisconnect(
-        'FreeAgent',
-        'Stops pushing paid invoices and fees to FreeAgent.',
-        async () => {
-          setFreeagentBusy(true);
-          try {
-            await disconnectFreeAgent(user.id);
-            await refreshFreeagent();
-          } finally {
-            setFreeagentBusy(false);
-          }
-        },
-      );
-      return;
-    }
-
-    // SPT-193 — try/finally guarantees freeagentBusy is reset no matter
-    // what throws, so the row label can never get stuck on 'Connecting...'.
-    setFreeagentBusy(true);
-    let ok = false;
-    try {
-      ok = await connectFreeAgent(user.id);
-      await refreshFreeagent();
-    } catch (err) {
-      console.error('[Settings] connectFreeAgent threw:', err);
-    } finally {
-      setFreeagentBusy(false);
-    }
-    if (!ok) {
-      Alert.alert(
-        'Could not connect FreeAgent',
-        'Please try again, or contact support if it persists.',
-      );
-    }
-  }, [user?.id, freeagent, freeagentBusy, refreshFreeagent]);
-
-  // SPT-191 — Xero. Mirrors handleFreeagentTap with the Xero
-  // disconnect/connect helpers. Same SPT-193 stuck-state safeguards.
-  const handleXeroTap = useCallback(async () => {
-    if (!user?.id) return;
-    if (xeroBusy) {
-      Alert.alert(
-        'Connecting in progress',
-        'A Xero connection is in progress. Cancel it?',
-        [
-          { text: 'Keep waiting', style: 'cancel' },
-          {
-            text: 'Cancel attempt',
-            style: 'destructive',
-            onPress: () => {
-              try { (WebBrowser as any).dismissAuthSession?.(); } catch { /* noop */ }
-              setXeroBusy(false);
-            },
-          },
-        ],
-      );
-      return;
-    }
-    const isConnected = !!xero && xero.status === 'connected';
-    if (isConnected) {
-      confirmDisconnect(
-        'Xero',
-        'Stops pushing paid invoices and fees to Xero.',
-        async () => {
-          setXeroBusy(true);
-          try {
-            await disconnectXero(user.id);
-            await refreshXero();
-          } finally {
-            setXeroBusy(false);
-          }
-        },
-      );
-      return;
-    }
-    setXeroBusy(true);
-    let result: Awaited<ReturnType<typeof connectXero>> = { ok: false, reason: 'unknown' };
-    try {
-      result = await connectXero(user.id);
-      await refreshXero();
-    } catch (err) {
-      console.error('[Settings] connectXero threw:', err);
-      result = { ok: false, reason: 'unknown', detail: (err as Error)?.message };
-    } finally {
-      setXeroBusy(false);
-    }
-    if (!result.ok) {
-      // Different reasons get different copy. The 'not_configured'
-      // case is what Rafael will hit until he's registered the Xero
-      // app at developer.xero.com and set the Supabase secrets, so
-      // the message tells him exactly that — not a generic 'try again'.
-      const messages: Record<string, { title: string; body: string }> = {
-        not_configured: {
-          title: 'Xero isn’t set up yet',
-          body:
-            'Register a Xero developer app at developer.xero.com, then run\n\nsupabase secrets set XERO_CLIENT_ID=… XERO_CLIENT_SECRET=…\n\non this project. The integration will work once those are set.',
-        },
-        invalid_session: {
-          title: 'Sign-in expired',
-          body: 'Sign out, sign back in, then reconnect Xero.',
-        },
-        network: {
-          title: 'Couldn’t reach Xero',
-          body: 'Check your internet connection and try again.',
-        },
-        cancelled: {
-          title: 'Connection cancelled',
-          body: 'Login closed before approval. Tap to retry.',
-        },
-        unknown: {
-          title: 'Could not connect Xero',
-          body: result.detail || 'Please try again, or contact support if it persists.',
-        },
-      };
-      const m = messages[result.reason] ?? messages.unknown;
-      Alert.alert(m.title, m.body);
-    }
-  }, [user?.id, xero, xeroBusy, refreshXero]);
-
-  // SPT-155 — QuickBooks. Mirrors handleXeroTap.
-  const handleQboTap = useCallback(async () => {
-    if (!user?.id) return;
-    if (qboBusy) {
-      Alert.alert(
-        'Connecting in progress',
-        'A QuickBooks connection is in progress. Cancel it?',
-        [
-          { text: 'Keep waiting', style: 'cancel' },
-          {
-            text: 'Cancel attempt',
-            style: 'destructive',
-            onPress: () => {
-              try { (WebBrowser as any).dismissAuthSession?.(); } catch { /* noop */ }
-              setQboBusy(false);
-            },
-          },
-        ],
-      );
-      return;
-    }
-    const isConnected = !!qbo && qbo.status === 'connected';
-    if (isConnected) {
-      confirmDisconnect(
-        'QuickBooks',
-        'Stops pushing paid invoices and fees to QuickBooks.',
-        async () => {
-          setQboBusy(true);
-          try {
-            await disconnectQuickBooks(user.id);
-            await refreshQbo();
-          } finally {
-            setQboBusy(false);
-          }
-        },
-      );
-      return;
-    }
-    setQboBusy(true);
-    let result: Awaited<ReturnType<typeof connectQuickBooks>> = { ok: false, reason: 'unknown' };
-    try {
-      result = await connectQuickBooks(user.id);
-      await refreshQbo();
-    } catch (err) {
-      console.error('[Settings] connectQuickBooks threw:', err);
-      result = { ok: false, reason: 'unknown', detail: (err as Error)?.message };
-    } finally {
-      setQboBusy(false);
-    }
-    if (!result.ok) {
-      const messages: Record<string, { title: string; body: string }> = {
-        not_configured: {
-          title: 'QuickBooks isn’t set up yet',
-          body:
-            'Register an Intuit app at developer.intuit.com, then run\n\nsupabase secrets set QUICKBOOKS_CLIENT_ID=… QUICKBOOKS_CLIENT_SECRET=… QUICKBOOKS_LIVE_PUSH=true\n\non this project. The integration will work once those are set.',
-        },
-        invalid_session: {
-          title: 'Sign-in expired',
-          body: 'Sign out, sign back in, then reconnect QuickBooks.',
-        },
-        network: {
-          title: 'Couldn’t reach QuickBooks',
-          body: 'Check your internet connection and try again.',
-        },
-        cancelled: {
-          title: 'Connection cancelled',
-          body: 'Login closed before approval. Tap to retry.',
-        },
-        unknown: {
-          title: 'Could not connect QuickBooks',
-          body: result.detail || 'Please try again, or contact support if it persists.',
-        },
-      };
-      const m = messages[result.reason] ?? messages.unknown;
-      Alert.alert(m.title, m.body);
-    }
-  }, [user?.id, qbo, qboBusy, refreshQbo]);
 
   useFocusEffect(
     useCallback(() => {
-      // SPT-193 — defensive zombie clear. If we left this screen with a
-      // pending OAuth session (user backgrounded the app, switched
-      // tabs, etc), kill it on return so the row state is sane.
-      try { (WebBrowser as any).dismissAuthSession?.(); } catch { /* noop */ }
-      setFreeagentBusy(false);
-      setXeroBusy(false);
-      setQboBusy(false);
       if (user?.id) {
         getSubscriptionStatus(user.id).then(setSubStatus);
         fetchEarnedTodayPence(user.id).then(setEarnedTodayPence);
-        refreshFreeagent();
-        refreshXero();
-        refreshQbo();
+        refreshIntegrations();
       }
-    }, [user?.id, refreshFreeagent, refreshXero, refreshQbo]),
+    }, [user?.id, refreshIntegrations]),
   );
 
   const tier = subStatus?.tier ?? 'free';
@@ -507,30 +242,20 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         title="INTEGRATIONS"
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
       />
+      {/* SPT-242 - the three provider rows + their connect/disconnect
+          handlers moved into a dedicated slide-up sheet
+          (IntegrationsScreen.tsx). Each provider now gets a full
+          detail card (logo + benefits + charges + Connect CTA). The
+          row here is a single entry point to the sheet. */}
       <SettingsGroup>
         <SettingsRow
-          label="FreeAgent"
-          icon={<ConnectionLogo provider="freeagent" size={26} />}
-          value={freeagentBusy ? 'Connecting...' : describeIntegration(freeagent)}
-          onPress={handleFreeagentTap}
-        />
-        <SettingsRow
-          label="Xero"
-          icon={<ConnectionLogo provider="xero" size={26} />}
-          value={xeroBusy ? 'Connecting...' : describeIntegration(xero)}
-          onPress={handleXeroTap}
-        />
-        <SettingsRow
-          label="QuickBooks"
-          icon={<ConnectionLogo provider="quickbooks" size={26} />}
-          value={qboBusy ? 'Connecting...' : describeIntegration(qbo)}
-          onPress={handleQboTap}
+          label="Integrations"
+          icon={<Ionicons name="git-network-outline" size={22} color={colors.text.primary} />}
+          value={describeIntegrationsSummary(freeagent, xero, qbo)}
+          onPress={() => navigation.navigate('Integrations')}
           separator={false}
         />
       </SettingsGroup>
-      <Text style={styles.footnote}>
-        Paid invoices + platform fees auto-push to your accounting tool.
-      </Text>
 
       {/* Your Link Section */}
       <SectionHeader

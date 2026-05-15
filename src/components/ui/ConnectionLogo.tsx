@@ -32,6 +32,8 @@ const BRANDS: Record<SupportedProvider, Brand> = {
 const SUPPLIER_BRAND_ASSETS: Partial<Record<SupportedProvider, ImageSourcePropType>> = {
   freeagent: require('../../../assets/connections/freeagent.png'),
   xero: require('../../../assets/connections/xero.png'),
+  // SPT-242 - official Intuit QuickBooks brand asset.
+  quickbooks: require('../../../assets/connections/quickbooks.png'),
 };
 
 type Props = {

@@ -80,6 +80,7 @@ import EditDetailsScreen from './src/screens/EditDetailsScreen';
 import InvoiceBrandingScreen from './src/screens/InvoiceBrandingScreen';
 import BankDetailsScreen from './src/screens/BankDetailsScreen';
 import EarningsScreen from './src/screens/EarningsScreen';
+import IntegrationsScreen from './src/screens/IntegrationsScreen';
 import PayoutsScreen from './src/screens/PayoutsScreen';
 import AnalyticsScreen from './src/screens/AnalyticsScreen';
 import OnboardingFlow from './src/screens/onboarding/OnboardingFlow';
@@ -329,6 +330,18 @@ function SettingsStackNavigator() {
       <SettingsStack.Screen name="BankDetails" component={BankDetailsScreen} />
       <SettingsStack.Screen name="Payouts" component={PayoutsScreen} />
       <SettingsStack.Screen name="Earnings" component={EarningsScreen} />
+      {/* SPT-242 - Integrations as a slide-up sheet (matches Invoice /
+          Cert sheet pattern). Three stacked detail cards inside. */}
+      <SettingsStack.Screen
+        name="Integrations"
+        component={IntegrationsScreen}
+        options={{
+          presentation: 'pageSheet',
+          gestureEnabled: true,
+          sheetExpandsWhenScrolledToEdge: false,
+          sheetCornerRadius: 24,
+        }}
+      />
       <SettingsStack.Screen name="Analytics" component={AnalyticsScreen} />
       {/* SPT-70 — Support moved into Settings now that Referrals owns its
           tab slot. Keep ReferralEarnings registered here so legacy
