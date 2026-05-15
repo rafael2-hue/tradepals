@@ -7,6 +7,11 @@ import { spacing } from '../../constants/spacing';
 
 interface SettingsRowProps {
   label: string;
+  // SPT-242 follow-up - optional short description that renders under
+  // the label. Use sparingly - reserve for rows where the label alone
+  // isn't self-explanatory (e.g. "Accounting" with "Send paid
+  // invoices to FreeAgent, Xero, or QuickBooks" underneath).
+  subtitle?: string;
   value?: string;
   onPress?: () => void;
   showChevron?: boolean;
@@ -20,6 +25,7 @@ interface SettingsRowProps {
 
 export default function SettingsRow({
   label,
+  subtitle,
   value,
   onPress,
   showChevron = true,
@@ -37,6 +43,7 @@ export default function SettingsRow({
       {icon && <View style={styles.icon}>{icon}</View>}
       <View style={styles.labelContainer}>
         <Text style={[styles.label, destructive && styles.destructive]}>{label}</Text>
+        {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
       </View>
       {onSwitchChange !== undefined ? (
         <Switch
@@ -91,6 +98,11 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   label: {
     ...typography.body,
     color: colors.text.primary,
+  },
+  subtitle: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: 2,
   },
   destructive: {
     color: colors.status.error,

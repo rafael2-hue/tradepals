@@ -318,7 +318,7 @@ export default function IntegrationsScreen({ navigation }: { navigation: any }) 
   return (
     <View style={styles.sheetRoot}>
       <View style={styles.sheetHeader}>
-        <Text style={styles.sheetTitle}>Integrations</Text>
+        <Text style={styles.sheetTitle}>Accounting</Text>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           hitSlop={10}

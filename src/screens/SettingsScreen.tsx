@@ -238,19 +238,21 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           rather than mixed in with Bank / Payouts / Earnings in the
           ACCOUNT group. They're a different mental model: connecting
           accounting providers, not managing the trader's own profile. */}
+      {/* SPT-242 follow-up - "Integrations" renamed to "Accounting"
+          per SPT-251 (trade-friendly language, not SaaS/coder speak).
+          Electricians know what "accounting" means; FreeAgent, Xero,
+          and QuickBooks are accounting software. `git-network-outline`
+          was the most hacker-feeling glyph in the app; swapped for
+          `book-outline` (a ledger book). */}
       <SectionHeader
-        title="INTEGRATIONS"
+        title="ACCOUNTING"
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
       />
-      {/* SPT-242 - the three provider rows + their connect/disconnect
-          handlers moved into a dedicated slide-up sheet
-          (IntegrationsScreen.tsx). Each provider now gets a full
-          detail card (logo + benefits + charges + Connect CTA). The
-          row here is a single entry point to the sheet. */}
       <SettingsGroup>
         <SettingsRow
-          label="Integrations"
-          icon={<Ionicons name="git-network-outline" size={22} color={colors.text.primary} />}
+          label="Accounting"
+          subtitle="Send paid invoices straight to your accounting software"
+          icon={<Ionicons name="book-outline" size={22} color={colors.text.primary} />}
           value={describeIntegrationsSummary(freeagent, xero, qbo)}
           onPress={() => navigation.navigate('Integrations')}
           separator={false}
