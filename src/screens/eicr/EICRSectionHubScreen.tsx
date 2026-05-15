@@ -634,8 +634,11 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
 
             {/* SPT-250 follow-up — QUICK SCAN moved up to sit right under
                 the linked-job card so the per-section camera affordances
-                are reachable without scrolling past the entire form. */}
-            {Array.from(CAMERA_ELIGIBLE_SECTIONS).length > 0 && (
+                are reachable without scrolling past the entire form.
+                SPT-250 polish — hidden when the cert is locked (post-
+                complete and not in Edit override) — there's nothing to
+                scan into once the cert is finalised. */}
+            {!isLocked && Array.from(CAMERA_ELIGIBLE_SECTIONS).length > 0 && (
               <View style={styles.cameraShortcuts}>
                 <Text style={styles.sectionHeaderLabel}>QUICK SCAN</Text>
                 {/* SPT-250 polish — chips swipe horizontally instead of
