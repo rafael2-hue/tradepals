@@ -211,13 +211,6 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           rightSublabel={formatDate(item.createdAt)}
           avatarInitials={initials}
           avatarStatus={certAvatarStatus}
-          badge={
-            <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
-              <Text style={[styles.statusBadgeText, { color: status.text }]}>
-                {status.label}
-              </Text>
-            </View>
-          }
           onPress={() => navigation.navigate('EICRSectionHub', { certificate: item, certificateType: item.certificateType ?? 'eicr' })}
           separator={true}
         />
