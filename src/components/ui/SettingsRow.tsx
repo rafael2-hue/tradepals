@@ -43,7 +43,11 @@ export default function SettingsRow({
       {icon && <View style={styles.icon}>{icon}</View>}
       <View style={styles.labelContainer}>
         <Text style={[styles.label, destructive && styles.destructive]}>{label}</Text>
-        {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+        {subtitle && (
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {subtitle}
+          </Text>
+        )}
       </View>
       {onSwitchChange !== undefined ? (
         <Switch
