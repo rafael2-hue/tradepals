@@ -107,7 +107,15 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
   const focusedRoute = state.routes[state.index];
   const focusedLeaf = getFocusedLeafName(focusedRoute);
   const expectedRoot = TAB_ROOT_SCREENS[focusedRoute.name];
-  const navAtRoot = focusedLeaf === expectedRoot;
+  // SPT-239 — when a tab is first visited, its inner stack state is
+  // briefly undefined before the nested navigator mounts. In that
+  // window getFocusedLeafName falls back to the tab route name itself
+  // (e.g. 'Jobs') which fails the strict === 'JobsList' check, and
+  // navAtRoot would read false → pill hides on a fresh tab switch.
+  // Treat leaf === tab route name as "at the tab's initial route" since
+  // that's the only place the user can be before any nested navigation
+  // has occurred.
+  const navAtRoot = focusedLeaf === expectedRoot || focusedLeaf === focusedRoute.name;
 
   // Combined hidden state: scroll-down (subscribers via tabBarVisibility,
   // SPT-101) OR away-from-tab-root nav state. Animated translateY +
@@ -115,7 +123,19 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
   // ends up in the right place regardless of which signal flipped.
   const [scrollHidden, setScrollHidden] = useState(tabBarVisibility.get());
   useEffect(() => tabBarVisibility.subscribe(setScrollHidden), []);
-  const hidden = !navAtRoot || scrollHidden;
+  // SPT-239 — track index across renders. The state.index-change
+  // useEffect below resets tabBarVisibility, but useEffect runs AFTER
+  // this render — meaning the post-switch render still reads stale
+  // scrollHidden=true from the previous tab's scroll position, hides
+  // the pill, and only re-shows it on the next render after the reset
+  // listener fires. That flicker is the SPT-239 bug from the user's
+  // angle ("I tapped Jobs, pill disappeared"). Detect the tab change
+  // during render and override scrollHidden to false for this frame.
+  const prevIndexRef = useRef(state.index);
+  const tabJustChanged = prevIndexRef.current !== state.index;
+  if (tabJustChanged) prevIndexRef.current = state.index;
+  const effectiveScrollHidden = tabJustChanged ? false : scrollHidden;
+  const hidden = !navAtRoot || effectiveScrollHidden;
 
   useEffect(() => {
     const HIDDEN_OFFSET = 120; // pill height + safe-area buffer
