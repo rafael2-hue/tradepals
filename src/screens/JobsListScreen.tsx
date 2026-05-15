@@ -511,7 +511,7 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
                   shouldOpenOnLongPress={false}
                 >
                   <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
-                    <Ionicons name="ellipsis-horizontal" size={16} color={colors.text.primary} />
+                    <Ionicons name="options-outline" size={18} color={colors.text.primary} />
                     {filterIsActive && <View style={styles.menuBtnBadge} />}
                   </TouchableOpacity>
                 </MenuView>
