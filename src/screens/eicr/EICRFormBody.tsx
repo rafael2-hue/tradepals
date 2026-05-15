@@ -614,7 +614,7 @@ export default function EICRFormBody({
         <FieldRow label="Certificate Number" value={cert.certificateNumber || ''} onChangeText={(v) => updateField('certificateNumber', v)} placeholder="Auto-generated if left blank" />
       </CollapsibleSection>
 
-      <CollapsibleSection title="Installation Details" defaultExpanded={true} sectionKey="installation" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'installation'} hasData={sectionHasData('installation')}>
+      <CollapsibleSection title="Installation Details" sectionKey="installation" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'installation'} hasData={sectionHasData('installation')}>
         <AddressFieldRow label="Address" value={cert.installationAddress || ''} onChangeText={(v) => updateField('installationAddress', v)} />
         <FieldRow label="Description" value={cert.installationDescription || ''} onChangeText={(v) => updateField('installationDescription', v)} placeholder="e.g. 3-bed semi-detached house" />
         <FieldRow label="Occupier" value={cert.installationOccupier || ''} onChangeText={(v) => updateField('installationOccupier', v)} />
@@ -860,7 +860,7 @@ export default function EICRFormBody({
         <FieldRow label="Authoriser Signature Date" value={cert.authoriserSignatureDate || ''} onChangeText={(v) => updateField('authoriserSignatureDate', v)} placeholder="YYYY-MM-DD" />
       </CollapsibleSection>
 
-      <CollapsibleSection title="Overall Assessment" defaultExpanded={true} sectionKey="overall" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'overall'} hasData={sectionHasData('overall')}>
+      <CollapsibleSection title="Overall Assessment" sectionKey="overall" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'overall'} hasData={sectionHasData('overall')}>
         <Text style={fieldStyles.label}>OVERALL CONDITION</Text>
         <View style={styles.conditionToggle}>
           <TouchableOpacity
