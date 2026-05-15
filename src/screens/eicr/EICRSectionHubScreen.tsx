@@ -21,7 +21,8 @@ import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
 import { EICRCertificate, CertificateType } from '../../types/eicr';
 import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
-import { saveEICRCertificate } from '../../lib/eicr-storage';
+import { saveEICRCertificate, deleteEICRCertificate } from '../../lib/eicr-storage';
+import { MenuView } from '@react-native-menu/menu';
 import { shareCertificatePdf } from '../../lib/eicr-pdf';
 import { loadJobs } from '../../lib/storage';
 import { Job } from '../../types/job';
@@ -238,6 +239,10 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
       }
       setExporting(false);
       setCert(toSave);
+      // SPT-250 follow-up — re-completing after Edit-mode reverts to
+      // the locked state automatically, matching the user's mental
+      // model that Complete = finalised.
+      setEditingCompleted(false);
     } catch (e) {
       Alert.alert('Error', 'Failed to complete certificate.');
     }
@@ -357,6 +362,49 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   const scrollViewRef = useRef<ScrollView>(null);
   const scrollToSection = route.params?.scrollToSection as string | undefined;
 
+  // SPT-250 follow-up — once a cert is completed it's locked: the
+  // bottom Save/Complete/Export bar disappears and the header swaps the
+  // Voice pill for a "…" UIMenu (Edit / Send / Delete). Tapping Edit
+  // flips this back so the bar re-appears for revisions.
+  const [editingCompleted, setEditingCompleted] = useState(false);
+  const isLocked = cert.status === 'completed' && !editingCompleted;
+
+  const handleMenuAction = (event: string) => {
+    if (event === 'edit') {
+      setEditingCompleted(true);
+    } else if (event === 'send') {
+      handleSharePdf();
+    } else if (event === 'delete') {
+      Alert.alert(
+        `Delete ${certTypeInfo.shortLabel}`,
+        'This cannot be undone. The certificate will be removed permanently.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Delete',
+            style: 'destructive',
+            onPress: async () => {
+              if (cert.id && user?.id) {
+                await deleteEICRCertificate(cert.id, user.id);
+              }
+              if (navigation.canGoBack()) {
+                navigation.goBack();
+              } else if (typeof navigation.navigate === 'function') {
+                navigation.navigate('EICRList');
+              }
+            },
+          },
+        ],
+      );
+    }
+  };
+
+  const lockedMenuActions = [
+    { id: 'edit', title: 'Edit Certificate', image: Platform.select({ ios: 'pencil', android: undefined }) as any },
+    { id: 'send', title: 'Send Certificate', image: Platform.select({ ios: 'square.and.arrow.up', android: undefined }) as any },
+    { id: 'delete', title: 'Delete Certificate', attributes: { destructive: true }, image: Platform.select({ ios: 'trash', android: undefined }) as any },
+  ];
+
   return (
     <ScreenContainer scroll={false} padded={false} edges={isSheet ? [] : ['top']}>
       {isSheet ? (
@@ -367,7 +415,26 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
             {isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
           </Text>
           <View style={styles.sheetHeaderRight}>
-            {mode === 'edit' && (
+            {/* SPT-250 follow-up — when the cert is locked (completed and
+                not being edited), swap the Voice pill for a "…" UIMenu
+                exposing Edit / Send / Delete. Pre-complete or while
+                editing a completed cert, keep the Voice pill. */}
+            {isLocked ? (
+              <MenuView
+                title=""
+                onPressAction={({ nativeEvent }) => handleMenuAction(nativeEvent.event)}
+                actions={lockedMenuActions}
+              >
+                <TouchableOpacity
+                  hitSlop={10}
+                  style={styles.sheetPillBtn}
+                  activeOpacity={0.7}
+                  accessibilityLabel="Certificate actions"
+                >
+                  <Ionicons name="ellipsis-horizontal" size={14} color={colors.text.primary} />
+                </TouchableOpacity>
+              </MenuView>
+            ) : mode === 'edit' ? (
               <TouchableOpacity
                 onPress={() => {
                   if (voiceMode) { voice.cancel(); setVoiceMode(false); }
@@ -385,7 +452,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
                 />
                 <Text style={styles.sheetPillText}>{voiceMode ? 'Edit' : 'Voice'}</Text>
               </TouchableOpacity>
-            )}
+            ) : null}
             <TouchableOpacity
               onPress={() => {
                 if (voiceMode) { voice.cancel(); setVoiceMode(false); }
@@ -405,7 +472,22 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
           title={isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
           onBack={handleBack}
           rightAction={
-            mode === 'edit' ? (
+            isLocked ? (
+              <MenuView
+                title=""
+                onPressAction={({ nativeEvent }) => handleMenuAction(nativeEvent.event)}
+                actions={lockedMenuActions}
+              >
+                <TouchableOpacity
+                  hitSlop={10}
+                  style={styles.sheetPillBtn}
+                  activeOpacity={0.7}
+                  accessibilityLabel="Certificate actions"
+                >
+                  <Ionicons name="ellipsis-horizontal" size={14} color={colors.text.primary} />
+                </TouchableOpacity>
+              </MenuView>
+            ) : mode === 'edit' ? (
               <TouchableOpacity
                 onPress={() => {
                   if (voiceMode) { voice.cancel(); setVoiceMode(false); }
@@ -497,6 +579,10 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
+            {/* SPT-250 follow-up — subtle section header for the linked-job
+                card, matching the QUICK SCAN label style below. */}
+            <Text style={styles.sectionHeaderLabel}>JOB</Text>
+
             {/* Link to Job — associates this cert with a customer */}
             {linkedJob ? (() => {
               const name = linkedJob.quote.customer_name || 'No name';
@@ -543,23 +629,12 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
               </TouchableOpacity>
             )}
 
-            {/* SPT-250 — Cert form body. All editing happens inline now;
-                tapping a section just expands the CollapsibleSection in
-                place, no nested push. */}
-            <EICRFormBody
-              cert={cert}
-              setCert={setCert}
-              scrollToSection={scrollToSection}
-              scrollViewRef={scrollViewRef}
-            />
-
-            {/* SPT-250 — quick camera scans for eligible sections live
-                here so the per-section affordance survives the form-body
-                merge. Tapping a button opens the camera and merges the
-                extracted fields into cert directly. */}
+            {/* SPT-250 follow-up — QUICK SCAN moved up to sit right under
+                the linked-job card so the per-section camera affordances
+                are reachable without scrolling past the entire form. */}
             {Array.from(CAMERA_ELIGIBLE_SECTIONS).length > 0 && (
               <View style={styles.cameraShortcuts}>
-                <Text style={styles.cameraShortcutsLabel}>QUICK SCAN</Text>
+                <Text style={styles.sectionHeaderLabel}>QUICK SCAN</Text>
                 <View style={styles.cameraShortcutsRow}>
                   {Array.from(CAMERA_ELIGIBLE_SECTIONS).map((sectionKey) => (
                     <TouchableOpacity
@@ -578,26 +653,34 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
               </View>
             )}
 
+            {/* SPT-250 follow-up — section header above the form body. */}
+            <Text style={styles.sectionHeaderLabel}>DETAILS</Text>
+
+            {/* SPT-250 — Cert form body. All editing happens inline now;
+                tapping a section just expands the CollapsibleSection in
+                place, no nested push. */}
+            <EICRFormBody
+              cert={cert}
+              setCert={setCert}
+              scrollToSection={scrollToSection}
+              scrollViewRef={scrollViewRef}
+            />
+
             <View style={{ height: keyboardUp ? spacing.lg : 120 }} />
           </ScrollView>
         )}
 
         {/* SPT-250 — bottom action bar lifted from EICRReviewScreen so
-            all save / complete / export happens inside the same sheet.
-            Keyboard-aware via useKeyboardVisible, matching the same
-            pattern used across the app. */}
-        {mode === 'edit' && !voiceMode && (
+            all complete / export happens inside the same sheet.
+            Keyboard-aware via useKeyboardVisible.
+            SPT-250 follow-up — Save button removed: swipe-down /
+            close-X already silently saves the cert as a draft via
+            handleBack, so an explicit Save was redundant. Bar is
+            hidden entirely once the cert is locked (status='completed'
+            and not in edit override) — the "…" header menu takes
+            over from there. */}
+        {mode === 'edit' && !voiceMode && !isLocked && (
           <View style={[styles.bottomBar, keyboardUp && { paddingBottom: spacing.sm }]}>
-            <TouchableOpacity
-              style={styles.bottomBtn}
-              onPress={handleSaveDraft}
-              disabled={saving}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="save-outline" size={18} color={colors.text.secondary} />
-              <Text style={styles.bottomBtnText}>Save</Text>
-            </TouchableOpacity>
-
             <TouchableOpacity
               style={styles.bottomBtnPrimary}
               onPress={handleComplete}
@@ -771,15 +854,19 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     marginTop: 2,
   },
 
-  // SPT-250 — quick-scan camera shortcut row that sits below the form.
-  cameraShortcuts: {
-    marginTop: spacing.lg,
-    marginBottom: spacing.md,
-  },
-  cameraShortcutsLabel: {
+  // SPT-250 follow-up — shared subtle section header style. Same caps
+  // overline as the original QUICK SCAN label, applied above JOB,
+  // QUICK SCAN, and DETAILS to give the sheet body a clear rhythm.
+  sectionHeaderLabel: {
     ...typography.overline,
     color: colors.text.tertiary,
+    marginTop: spacing.lg,
     marginBottom: spacing.sm,
+  },
+  // SPT-250 — quick-scan camera shortcut row that now sits right under
+  // the linked-job card (SPT-250 follow-up reorder).
+  cameraShortcuts: {
+    marginBottom: spacing.md,
   },
   cameraShortcutsRow: {
     flexDirection: 'row',
