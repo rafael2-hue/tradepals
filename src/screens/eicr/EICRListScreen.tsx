@@ -21,6 +21,7 @@ import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
 import { ScreenContainer, ScreenHeader, EmptyState, ListRow, GlobalSearchBar } from '../../components/ui';
+import type { AvatarStatus } from '../../components/ui/ListRow';
 import { MenuView } from '@react-native-menu/menu';
 import { useGlobalSearchSources } from '../../hooks/useGlobalSearchSources';
 import { activateSearchResult } from '../../lib/global-search-actions';
@@ -176,9 +177,16 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     // from the client name (same as JobsList builds from quote
     // customer_name). The old left-edge statusColor bar is dropped
     // — the cert-status badge on the right already carries the
-    // state signal, the bar duplicated it. avatarStatus isn't used
-    // here because its types are payment-statuses (paid/sent/etc)
-    // which don't map to cert statuses (in_progress/completed).
+    // state signal, the bar duplicated it.
+    // SPT-250 polish — avatarStatus IS now used, mapping cert
+    // statuses onto the existing avatar shape vocabulary so the
+    // overlay reads as a real status signal instead of the generic
+    // forward-arrow fallback. Completed = green circle (matches
+    // "paid"/done), in_progress = orange ring (matches "pending").
+    const certAvatarStatus: AvatarStatus =
+      item.status === 'completed' ? 'paid'
+      : item.status === 'in_progress' ? 'pending'
+      : 'none';
     const name = item.clientName || 'No name';
     const initials =
       name
@@ -202,6 +210,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           rightLabel={certType.shortLabel}
           rightSublabel={formatDate(item.createdAt)}
           avatarInitials={initials}
+          avatarStatus={certAvatarStatus}
           badge={
             <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
               <Text style={[styles.statusBadgeText, { color: status.text }]}>
