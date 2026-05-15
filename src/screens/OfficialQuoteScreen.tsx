@@ -207,6 +207,15 @@ export default function OfficialQuoteScreen({
       if (cancelled) return;
       if (draft) {
         setCustomerName(draft.customerName);
+        // SPT-247 — restore contact details from the local draft so a
+        // remount within the server-persist debounce window doesn't
+        // resurface stale empty values.
+        if (draft.customerAddress !== undefined) setCustomerAddress(draft.customerAddress);
+        if (draft.customerEmail !== undefined) setCustomerEmail(draft.customerEmail);
+        if (draft.customerPhone !== undefined) setCustomerPhone(draft.customerPhone);
+        if (draft.customerAddressVerified !== undefined) setCustomerAddressVerified(draft.customerAddressVerified);
+        if (draft.customerLat !== undefined) setCustomerLat(draft.customerLat);
+        if (draft.customerLng !== undefined) setCustomerLng(draft.customerLng);
         setJobSummary(draft.jobSummary);
         setNotes(draft.notes);
         setLineItems(draft.lineItems as EditableLineItem[]);
@@ -232,6 +241,14 @@ export default function OfficialQuoteScreen({
     const t = setTimeout(() => {
       saveDraft(job.id, {
         customerName,
+        // SPT-247 — persist contact details in the local draft so they
+        // survive a remount that lands before the 1500ms server save.
+        customerAddress,
+        customerEmail,
+        customerPhone,
+        customerAddressVerified,
+        customerLat,
+        customerLng,
         jobSummary,
         notes,
         lineItems,
@@ -246,6 +263,12 @@ export default function OfficialQuoteScreen({
     job?.invoiceStatus,
     draftRestored,
     customerName,
+    customerAddress,
+    customerEmail,
+    customerPhone,
+    customerAddressVerified,
+    customerLat,
+    customerLng,
     jobSummary,
     notes,
     lineItems,

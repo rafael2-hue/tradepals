@@ -14,6 +14,17 @@ export type OfficialQuoteDraft = {
   // Shape mirrors the editable state in OfficialQuoteScreen — same
   // names so we can spread back in directly.
   customerName: string;
+  // SPT-247 — contact details were missing from the local draft, so a
+  // user typing an email/phone/address and backing out within the
+  // 1500ms server-persist debounce would see the values vanish on
+  // remount (server hadn't yet caught up; AsyncStorage didn't have
+  // them). Now mirrored locally alongside customerName.
+  customerAddress?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  customerAddressVerified?: boolean;
+  customerLat?: number;
+  customerLng?: number;
   jobSummary: string;
   notes: string;
   lineItems: Array<{
