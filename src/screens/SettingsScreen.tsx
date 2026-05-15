@@ -252,7 +252,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         <SettingsRow
           label="Accounting"
           subtitle="Push to your books"
-          icon={<Ionicons name="book-outline" size={22} color={colors.text.primary} />}
+          icon={<Ionicons name="book" size={18} color={colors.text.secondary} />}
           value={describeIntegrationsSummary(freeagent, xero, qbo)}
           onPress={() => navigation.navigate('Integrations')}
           separator={false}
