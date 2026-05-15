@@ -27,7 +27,7 @@ import { shareCertificatePdf } from '../../lib/eicr-pdf';
 import { loadJobs } from '../../lib/storage';
 import { Job } from '../../types/job';
 import { useAuth } from '../../contexts/AuthContext';
-import { ScreenContainer, ScreenHeader, TabFilter, ListRow } from '../../components/ui';
+import { ScreenContainer, ScreenHeader, TabFilter, ListRow, IconButton } from '../../components/ui';
 import { paymentStatusToAvatarStatus } from '../../components/ui/ListRow';
 import { formatGBP } from '../../lib/utils';
 import { buildCertificatePreviewHtml } from '../../lib/eicr-pdf';
@@ -412,7 +412,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
         // SPT-250 — voice pill no longer pushes; toggles inline overlay.
         <View style={styles.sheetHeader}>
           <Text style={styles.sheetTitle}>
-            {isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
+            {certTypeInfo.shortLabel}
           </Text>
           <View style={styles.sheetHeaderRight}>
             {/* SPT-250 follow-up — when the cert is locked (completed and
@@ -469,23 +469,24 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
         </View>
       ) : (
         <ScreenHeader
-          title={isEditing ? `Edit ${certTypeInfo.shortLabel}` : `New ${certTypeInfo.shortLabel}`}
+          title={certTypeInfo.shortLabel}
           onBack={handleBack}
           rightAction={
             isLocked ? (
+              // SPT-250 polish — on the push (non-sheet) path the action
+              // pill should match the canonical white-circle IconButton
+              // used elsewhere in the app's headers (back chevron, help
+              // glyph, etc.). The grey pill is reserved for the pageSheet
+              // header where it reads against the off-white sheet
+              // background.
               <MenuView
                 title=""
                 onPressAction={({ nativeEvent }) => handleMenuAction(nativeEvent.event)}
                 actions={lockedMenuActions}
               >
-                <TouchableOpacity
-                  hitSlop={10}
-                  style={styles.sheetPillBtn}
-                  activeOpacity={0.7}
-                  accessibilityLabel="Certificate actions"
-                >
-                  <Ionicons name="ellipsis-horizontal" size={14} color={colors.text.primary} />
-                </TouchableOpacity>
+                <IconButton accessibilityLabel="Certificate actions">
+                  <Ionicons name="ellipsis-horizontal" size={18} color={colors.text.primary} />
+                </IconButton>
               </MenuView>
             ) : mode === 'edit' ? (
               <TouchableOpacity
@@ -580,8 +581,10 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
             keyboardShouldPersistTaps="handled"
           >
             {/* SPT-250 follow-up — subtle section header for the linked-job
-                card, matching the QUICK SCAN label style below. */}
-            <Text style={styles.sectionHeaderLabel}>JOB</Text>
+                card, matching the QUICK SCAN label style below.
+                SPT-250 polish — first header zeros its marginTop so it
+                sits flush against the tab strip. */}
+            <Text style={[styles.sectionHeaderLabel, { marginTop: 0 }]}>JOB</Text>
 
             {/* Link to Job — associates this cert with a customer */}
             {linkedJob ? (() => {
@@ -635,7 +638,14 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
             {Array.from(CAMERA_ELIGIBLE_SECTIONS).length > 0 && (
               <View style={styles.cameraShortcuts}>
                 <Text style={styles.sectionHeaderLabel}>QUICK SCAN</Text>
-                <View style={styles.cameraShortcutsRow}>
+                {/* SPT-250 polish — chips swipe horizontally instead of
+                    wrapping. Keeps the row to a single line so the form
+                    body stays close to the linked-job card. */}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.cameraShortcutsRow}
+                >
                   {Array.from(CAMERA_ELIGIBLE_SECTIONS).map((sectionKey) => (
                     <TouchableOpacity
                       key={sectionKey}
@@ -649,7 +659,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
                       </Text>
                     </TouchableOpacity>
                   ))}
-                </View>
+                </ScrollView>
               </View>
             )}
 
@@ -753,6 +763,11 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   scrollContent: {
     padding: layout.screenPadding,
+    // SPT-250 polish — tighten the gap between the Edit/Review tabs and
+    // the first "JOB" header. Top padding is intentionally below the
+    // default screenPadding so the first overline sits closer to the
+    // tab control.
+    paddingTop: spacing.xs,
     paddingBottom: 0,
   },
 
@@ -870,8 +885,9 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   cameraShortcutsRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: spacing.sm,
+    // SPT-250 polish — no flexWrap; row scrolls horizontally instead.
+    paddingRight: spacing.lg,
   },
   cameraShortcutChip: {
     flexDirection: 'row',
