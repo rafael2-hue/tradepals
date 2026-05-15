@@ -38,7 +38,9 @@ const SERVICE_CATEGORIES = [
   'Emergency Call Out',
 ];
 
-const SUPPLIER_OPTIONS = ['Screwfix', 'Toolstation', 'Google Shopping'];
+// SPT-251 follow-up — SUPPLIER_OPTIONS removed; "Where you buy parts"
+// section no longer rendered. preferred_supplier field on the profile
+// still exists for OfficialQuoteScreen's supplier-link consumer.
 
 type TrainingState = {
   hourly_rate: string;
@@ -343,34 +345,11 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
           </SettingsGroup>
           <Text style={styles.footnote}>Separate each one with a comma.</Text>
 
-          {/* Preferred Supplier */}
-          <SectionHeader
-            title="WHERE YOU BUY PARTS"
-            style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
-          />
-          <View style={styles.serviceGrid}>
-            {SUPPLIER_OPTIONS.map((supplier) => {
-              const isActive = training.preferred_supplier === supplier;
-              return (
-                <TouchableOpacity
-                  key={supplier}
-                  style={[styles.serviceCard, { minHeight: 56 }, isActive && styles.serviceCardActive]}
-                  onPress={() => setTraining({ ...training, preferred_supplier: isActive ? '' : supplier })}
-                  activeOpacity={0.6}
-                >
-                  <View style={[styles.serviceCheckCircle, isActive && styles.serviceCheckCircleActive]}>
-                    {isActive && <Ionicons name="checkmark" size={14} color={colors.white} />}
-                  </View>
-                  <Text style={[styles.serviceCardLabel, isActive && styles.serviceCardLabelActive]}>
-                    {supplier}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          <Text style={styles.footnote}>
-            The AI will price up parts from here first when it's working out a quote.
-          </Text>
+          {/* SPT-251 follow-up — "Where you buy parts" section removed
+              from this screen. The `preferred_supplier` field is still
+              loaded + saved (OfficialQuoteScreen consumes it for the
+              parts-supplier link generation), so any existing user
+              preference is preserved. */}
 
           {/* Custom Instructions — navy border textarea */}
           <SectionHeader
