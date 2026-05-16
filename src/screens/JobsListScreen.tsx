@@ -118,10 +118,11 @@ const PAID_STATUSES = ['paid', 'captured', 'released'];
 // render time from useSafeAreaInsets().
 // SPT-257 — header now contains the search row PLUS a status-chip row
 // so HEADER_HEIGHT grows.
-// SPT-257 follow-up v3 — dropped to 86 + zeroed the headerOverlay
-// paddingBottom so the FlatList's first row snugs up under the chip
-// strip instead of floating 20pt below the BlurView edge.
-const HEADER_HEIGHT = 86;
+// SPT-259 — bumped 86 → 92 to restore a 6pt buffer below the chip strip
+// so the FlatList's first row passes behind a sliver of BlurView when
+// scrolling, instead of looking like the chips are clipping it. Resting
+// layout still flush; only the scrolling state changes.
+const HEADER_HEIGHT = 92;
 
 // SPT-257 — payment-state chips surfaced on Jobs. Five options covering
 // every AvatarStatus shape (none / pending / sent / paid / refunded) so
@@ -636,10 +637,12 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     left: 0,
     right: 0,
     paddingHorizontal: layout.screenPadding,
-    // SPT-257 follow-up v3 — paddingBottom dropped from spacing.sm (8)
-    // to 0 so the chip strip sits flush against the FlatList's first
-    // row.
-    paddingBottom: 0,
+    // SPT-259 — 6pt buffer below the chip strip so the BlurView extends
+    // past the chips. When scrolling, the FlatList's first row passes
+    // behind that frosted-glass sliver instead of appearing flush
+    // (which read as "chips clipping the row"). HEADER_HEIGHT bumped
+    // to match so the resting gap stays tight.
+    paddingBottom: spacing.xs,
     zIndex: 10,
   },
   headerRow: {
