@@ -118,8 +118,9 @@ const PAID_STATUSES = ['paid', 'captured', 'released'];
 // render time from useSafeAreaInsets().
 // SPT-257 — header now contains the search row PLUS a status-chip row
 // so HEADER_HEIGHT grows.
-// SPT-259 — 92pt: search row + chips + small buffer below the chips.
-const HEADER_HEIGHT = 92;
+// SPT-259 — search row + chips + small buffer below the chips. 96pt
+// after a tiny +4pt bump to ease the chips off the first row.
+const HEADER_HEIGHT = 96;
 
 // SPT-257 — payment-state chips surfaced on Jobs. Five options covering
 // every AvatarStatus shape (none / pending / sent / paid / refunded) so
@@ -634,7 +635,8 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     left: 0,
     right: 0,
     paddingHorizontal: layout.screenPadding,
-    paddingBottom: spacing.xs,
+    // Tiny breathing room between the chip strip and the first row.
+    paddingBottom: spacing.sm,
     zIndex: 10,
   },
   headerRow: {
