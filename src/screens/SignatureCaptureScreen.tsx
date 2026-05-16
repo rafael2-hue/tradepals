@@ -6,6 +6,7 @@ import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
+import { shadows } from '../constants/shadows';
 
 // SPT-117 — Lazy-load the WebView-backed signature canvas. Without
 // this, importing the package at module-eval time crashes app startup
@@ -201,9 +202,8 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     marginBottom: spacing.lg,
     borderRadius: 14,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border.light,
     backgroundColor: colors.bg.card,
+    ...shadows.sm,
   },
   // SPT-117 — vertical stack: Save on top, Clear directly underneath.
   // Row layout pushed Save off the screen edge on smaller iPhones, and

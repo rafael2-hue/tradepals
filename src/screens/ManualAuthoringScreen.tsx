@@ -510,8 +510,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     card: {
       backgroundColor: colors.bg.card,
       borderRadius: radii.lg,
-      borderWidth: 1,
-      borderColor: colors.border.light,
       ...shadows.sm,
     },
     divider: {
@@ -563,8 +561,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     lineCard: {
       backgroundColor: colors.bg.card,
       borderRadius: radii.lg,
-      borderWidth: 1,
-      borderColor: colors.border.light,
       padding: spacing.lg,
       marginBottom: spacing.sm,
       ...shadows.sm,
@@ -615,8 +611,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     totalsCard: {
       backgroundColor: colors.bg.card,
       borderRadius: radii.lg,
-      borderWidth: 1,
-      borderColor: colors.border.light,
       padding: spacing.lg,
       marginTop: spacing.lg,
       ...shadows.sm,

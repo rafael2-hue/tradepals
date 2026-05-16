@@ -1397,8 +1397,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   formCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     marginBottom: spacing.md,
     ...shadows.sm,
   },
@@ -1474,8 +1472,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     borderRadius: radii.lg,
     padding: spacing.lg,
     marginTop: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     ...shadows.sm,
   },
   signatureRow: {
@@ -1520,8 +1516,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     borderRadius: radii.lg,
     padding: layout.cardPadding,
     marginTop: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     ...shadows.sm,
   },
   totalsRow: {

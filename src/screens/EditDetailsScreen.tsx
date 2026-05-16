@@ -294,8 +294,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   formCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     padding: spacing.lg,
     ...shadows.sm,
   },

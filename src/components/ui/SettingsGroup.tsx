@@ -36,8 +36,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   group: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     overflow: 'hidden',
     ...shadows.sm,
   },

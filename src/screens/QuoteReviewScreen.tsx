@@ -309,8 +309,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   totalHero: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     padding: spacing.xl,
     marginBottom: spacing.md,
     alignItems: 'center',
@@ -364,8 +362,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   aiQuoteCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     padding: spacing.xl,
     marginBottom: spacing.md,
     ...shadows.sm,

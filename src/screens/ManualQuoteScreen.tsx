@@ -380,8 +380,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   formCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     marginBottom: spacing.lg,
     ...shadows.sm,
   },
@@ -456,8 +454,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   descriptionWrapper: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     marginBottom: layout.sectionGap,
     ...shadows.sm,
   },

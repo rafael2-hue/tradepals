@@ -205,8 +205,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   summaryCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     padding: spacing.lg,
     marginBottom: spacing.xl,
     ...shadows.sm,

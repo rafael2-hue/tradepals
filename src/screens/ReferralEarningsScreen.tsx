@@ -335,8 +335,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   summaryCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     padding: spacing.xl,
     marginBottom: spacing.xl,
     alignItems: 'center',
@@ -383,10 +381,9 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   rowCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     padding: spacing.md,
     marginBottom: spacing.sm,
+    ...shadows.sm,
   },
   rowHeader: {
     flexDirection: 'row',

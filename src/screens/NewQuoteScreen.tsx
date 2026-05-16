@@ -158,8 +158,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   // Full-width white card
   cardLightFull: {
     backgroundColor: colors.bg.card,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     borderRadius: radii.lg,
     padding: spacing.lg,
     marginBottom: spacing.md,

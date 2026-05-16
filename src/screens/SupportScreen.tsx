@@ -16,6 +16,7 @@ import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
+import { shadows } from '../constants/shadows';
 import { useAuth } from '../contexts/AuthContext';
 import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
 import {
@@ -257,9 +258,8 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   faqCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     overflow: 'hidden',
+    ...shadows.sm,
   },
   faqItem: {
     paddingHorizontal: spacing.xl,

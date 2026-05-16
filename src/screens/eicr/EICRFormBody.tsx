@@ -29,6 +29,7 @@ import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
+import { shadows } from '../../constants/shadows';
 import { AddressAutocomplete } from '../../components/ui';
 import {
   EICRCertificate,
@@ -137,9 +138,8 @@ const makeSectionStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.c
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
     marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border.default,
     overflow: 'hidden',
+    ...shadows.sm,
   },
   leftIndicator: {
     position: 'absolute',

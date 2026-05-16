@@ -226,8 +226,6 @@ const makeStyles = (colors: any) =>
     },
     card: {
       backgroundColor: colors.bg.card,
-      borderWidth: 1,
-      borderColor: colors.border.light,
       borderRadius: radii.lg,
       ...shadows.sm,
       marginBottom: spacing.md,

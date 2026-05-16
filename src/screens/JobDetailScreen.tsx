@@ -1720,8 +1720,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   pipelineCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     padding: spacing.lg,
     marginBottom: spacing.md,
     minHeight: 60,
@@ -1800,8 +1798,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     borderRadius: radii.lg,
     padding: spacing.lg,
     marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     ...shadows.sm,
   },
   // Hero row styles
@@ -1891,8 +1887,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   detailsCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     marginBottom: spacing.md,
     overflow: 'hidden',
     ...shadows.sm,
@@ -2235,8 +2229,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     borderRadius: radii.lg,
     padding: spacing.lg,
     marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     ...shadows.sm,
   },
   timelineSectionTitle: {

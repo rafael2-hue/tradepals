@@ -720,11 +720,10 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   summaryCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.default,
     padding: layout.cardPadding,
     marginBottom: spacing.xl,
     width: '100%',
+    ...shadows.sm,
   },
   summaryTitle: {
     ...typography.overline,

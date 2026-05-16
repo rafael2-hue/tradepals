@@ -518,8 +518,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   heroCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     padding: spacing.xl,
     marginBottom: spacing.md,
     overflow: 'hidden',
@@ -556,8 +554,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.light,
     padding: spacing.md,
     overflow: 'hidden',
     ...shadows.sm,

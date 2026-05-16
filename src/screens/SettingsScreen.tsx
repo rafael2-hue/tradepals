@@ -510,8 +510,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: colors.border.light,
     ...shadows.sm,
   },
   profileInfo: {
