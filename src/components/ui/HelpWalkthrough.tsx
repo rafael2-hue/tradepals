@@ -142,7 +142,7 @@ export default function HelpWalkthrough({
 const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: colors.bg.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: layout.screenPadding,

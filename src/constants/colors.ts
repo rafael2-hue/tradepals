@@ -60,6 +60,10 @@ export const colors = {
     card: '#FFFFFF',
     input: '#F2F2F7',
     elevated: '#FFFFFF',
+    // SPT-255 — shared modal backdrop token. Replaces hand-rolled
+    // `rgba(0,0,0,0.5)` literals scattered across the app; dark theme
+    // overrides for theme-aware contrast.
+    overlay: 'rgba(0,0,0,0.5)',
   },
 
   // Borders
@@ -174,6 +178,10 @@ export const colorsDark: typeof colors = {
     card: '#2C2C2E',
     input: '#3A3A3C',
     elevated: '#1C1C1E',
+    // SPT-255 — stronger overlay in dark mode so the modal card still
+    // pops against the near-black screen. A 0.5 black-on-black overlay
+    // loses contrast; 0.7 keeps the dialog clearly elevated.
+    overlay: 'rgba(0,0,0,0.7)',
   },
 
   border: {

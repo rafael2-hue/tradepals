@@ -1200,7 +1200,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   logoUploadOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: colors.bg.overlay,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1373,7 +1373,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   // Country picker modal
   pickerOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: colors.bg.overlay,
     justifyContent: 'flex-end',
   },
   pickerSheet: {

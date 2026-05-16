@@ -979,7 +979,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   // Camera instruction modal
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: colors.bg.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: layout.screenPadding,
@@ -1029,7 +1029,9 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     height: 48,
     justifyContent: 'center',
     borderRadius: radii.md,
-    backgroundColor: colors.accent,
+    // SPT-255 — primary CTAs are blue per CLAUDE.md; was colors.accent
+    // (near-black on light) which violated the rule.
+    backgroundColor: colors.payment,
     ...shadows.sm,
   },
   modalOpenText: {
@@ -1040,7 +1042,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   // Analyzing overlay
   analyzingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: colors.bg.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 100,
