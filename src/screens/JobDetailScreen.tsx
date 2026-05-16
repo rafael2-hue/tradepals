@@ -1285,8 +1285,13 @@ export default function JobDetailScreen({
         {/* SPT-84 — inline quote calibration. Only surface while the AI
             estimate is still in play (no official quote, no invoice). Once
             the electrician has priced the job, calibration is done by
-            construction — they've already told the AI what they charge. */}
-        {!hasOfficialQuote && job.invoiceAmount == null && user?.id && (
+            construction — they've already told the AI what they charge.
+            SPT-256 — also gate on the AI actually having proposed a
+            price. A fresh manual draft (electrician taps "+ New Invoice"
+            on the FAB / Home) has total_estimate_high=0 — there's
+            nothing for the electrician to calibrate against, so the
+            row would just be noise. */}
+        {!hasOfficialQuote && job.invoiceAmount == null && user?.id && (job.quote?.total_estimate_high ?? 0) > 0 && (
           <QuoteCalibrationRow job={job} electricianId={user.id} />
         )}
 
