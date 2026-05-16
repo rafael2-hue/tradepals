@@ -45,6 +45,7 @@ Defined in `src/constants/colors.ts`, accessed via `useColors()` (theme-aware) o
 | `bg.card` | `#FFFFFF` | `#2C2C2E` | Surfaces (lead rows, settings groups, modals) |
 | `bg.input` | `#F2F2F7` | `#3A3A3C` | Search pills, text inputs, toggle tracks |
 | `bg.elevated` | `#FFFFFF` | `#2C2C2E` | Floating sheets, dropdowns |
+| `bg.overlay` | `rgba(0,0,0,0.5)` | `rgba(0,0,0,0.7)` | Modal backdrops behind `<Modal>` and full-screen overlays. Stronger in dark mode so a 0.5 black-on-near-black overlay doesn't lose contrast against the card it's behind. Always use the token — never hand-roll `rgba(0,0,0,…)` literals (SPT-255). |
 
 ### 3.3 Text
 | Token | Light | Dark | Usage |
@@ -316,9 +317,26 @@ Single source of truth for keyboard avoidance. **Pick one mechanism per screen**
 
 If you're not sure which class a screen is, check whether the bar's style includes `position: 'absolute'`. Flex-child = collapse; absolute = grow.
 
-### 8.11 Sheet aesthetic — Invoice and Cert sheets are siblings
+### 8.11 Sheet aesthetic — every pageSheet shares the same skeleton
 
-Both the Invoice builder (`OfficialQuoteScreen`) and the Certificate sheet hub (`EICRSectionHubScreen`) share the same sheet skeleton — borderless `colors.bg.card` background, sheet header with title + voice mic + close X, no `ScreenContainer` wrapper, no hairline border on inner cards. When changing one, change the other in the same pass so they stay aligned.
+Every slide-up `pageSheet` in the app — Invoice builder (`OfficialQuoteScreen`), Cert sheet hub (`EICRSectionHubScreen`), Subscription (`PaywallScreen`), Integrations (`IntegrationsScreen`), Refer Job (`ReferJobScreen`), Link Job Picker (`LinkJobPickerScreen`), Edit Customer (`EditCustomerScreen`), Invoice Branding (`InvoiceBrandingScreen`) — uses the same skeleton. When changing one, change the others in the same pass so they stay aligned.
+
+**Header layout** (canonical, mirror exactly):
+
+- Title on the **left** in `typography.h3`, `colors.text.primary`.
+- Small **28×28 grey-circle close X** on the **right** — `width/height: 28`, `borderRadius: 14`, `backgroundColor: colors.bg.input`, child `Ionicons name="close" size={18} color={colors.text.secondary}`.
+- Container: `flexDirection: 'row'`, `justifyContent: 'space-between'`, `paddingHorizontal: layout.screenPadding`, `paddingTop: spacing.lg`, `paddingBottom: spacing.md`.
+- If extra header actions are needed (Voice pill, ellipsis menu), group them with the close X inside a `sheetHeaderRight` row on the right — never on the left.
+- **Never** use the standard `<ScreenHeader>` (chevron-back + centred title) on a sheet — that's reserved for pushed full-screen routes. The chevron reads as "back through a stack"; the sheet's close X reads as "dismiss the sheet."
+
+**Top safe-area inset** (where the gap above the title comes from):
+
+- The sheet's own iOS chrome already positions content below the system status bar / notch. Adding `edges={['top']}` on `ScreenContainer` double-counts the inset and creates a ~50pt empty band above the header.
+- Use `edges={[]}` when the screen is presented as a sheet. Reference: `EICRSectionHubScreen` does `edges={isSheet ? [] : ['top']}` for screens registered on both a push route AND a pageSheet route; `PaywallScreen` is sheet-only so `edges={[]}` is hardcoded.
+
+**Reference styles to copy verbatim:** `OfficialQuoteScreen.tsx` — `sheetHeader`, `sheetHeaderRight`, `sheetTitle`, `sheetClose`. Don't hand-roll a different sheet header.
+
+**Sheet body:** borderless `colors.bg.card` background, no hairline border on inner cards (SPT-229).
 
 ### 8.12 Edit | Review toggle in invoice builder (SPT-234)
 
