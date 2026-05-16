@@ -549,7 +549,15 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
         />
       )}
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* SPT-258 — KeyboardAvoidingView removed (it doubled the lift on
+          top of the bar's animated paddingBottom, leaving the bar
+          floating hundreds of px above the keyboard). Mirrors the
+          ManualAuthoringScreen / OfficialQuoteScreen pattern: a plain
+          flex:1 wrapper holds the ScrollView and the bar, ScrollView
+          handles its own focused-input scroll via the inset adjust
+          flags, and the bar's animated paddingBottom lifts the
+          buttons flush above the keyboard. */}
+      <View style={{ flex: 1 }}>
         {mode === 'review' ? (
           <View style={styles.reviewContainer}>
             {WebView ? (
@@ -728,7 +736,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
             </TouchableOpacity>
           </Animated.View>
         )}
-      </KeyboardAvoidingView>
+      </View>
 
       {/* Camera instruction modal */}
       <Modal visible={instructionModal.visible} transparent animationType="fade">

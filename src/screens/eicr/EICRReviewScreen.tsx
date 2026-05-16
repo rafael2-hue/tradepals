@@ -161,7 +161,10 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
 
       {/* SPT-56 — outer KAV handles lifting the bottom bar when the
           keyboard appears. */}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* SPT-258 — KeyboardAvoidingView removed; the bar's animated
+          paddingBottom + ScrollView inset adjust handles everything.
+          KAV doubled the lift on iOS 26. */}
+      <View style={{ flex: 1 }}>
         <ScrollView
           ref={scrollViewRef}
           style={styles.scroll}
@@ -217,7 +220,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             <Text style={styles.bottomBtnText}>Export</Text>
           </TouchableOpacity>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }
