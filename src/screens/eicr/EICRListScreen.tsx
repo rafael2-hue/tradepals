@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -23,6 +23,7 @@ import { shadows } from '../../constants/shadows';
 import { ScreenContainer, ScreenHeader, EmptyState, ListRow, GlobalSearchBar } from '../../components/ui';
 import type { AvatarStatus } from '../../components/ui/ListRow';
 import { MenuView } from '@react-native-menu/menu';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useGlobalSearchSources } from '../../hooks/useGlobalSearchSources';
 import { activateSearchResult } from '../../lib/global-search-actions';
 import { EICRCertificate } from '../../types/eicr';
@@ -54,11 +55,33 @@ const TAB_EIC = 'EIC';
 const TAB_MEIWC = 'MEIWC';
 const TABS = [TAB_ALL, TAB_EICR, TAB_EIC, TAB_MEIWC];
 
-// SPT-206 v3 — single-row header height (avatar + search + overflow
-// menu). Filter selection moved into the overflow menu, so the
-// dedicated TabFilter row is gone — height matches the other tab
-// roots (52). Empty-state collapses to just the avatar+title row.
-const HEADER_HEIGHT = 52;
+// SPT-257 — sort + status filter persisted alongside the cert-type
+// filter, mirroring the SPT-96 JobsList pattern.
+type SortId = 'date-new' | 'date-old' | 'name-az' | 'name-za' | 'by-type';
+type StatusFilterId = 'all' | 'in_progress' | 'completed';
+
+const SORT_STORAGE_KEY = 'eicr_list_sort';
+const STATUS_FILTER_STORAGE_KEY = 'eicr_list_status_filter';
+const TYPE_FILTER_STORAGE_KEY = 'eicr_list_type_filter';
+
+const SORT_LABELS: Record<SortId, string> = {
+  'date-new': 'Date (newest first)',
+  'date-old': 'Date (oldest first)',
+  'name-az': 'Name (A → Z)',
+  'name-za': 'Name (Z → A)',
+  'by-type': 'By type',
+};
+
+const STATUS_CHIPS: Array<{ id: StatusFilterId; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'in_progress', label: 'In Progress' },
+  { id: 'completed', label: 'Completed' },
+];
+
+// SPT-257 — header now contains the search row PLUS a status-chip row,
+// so HEADER_HEIGHT grows. Empty-state still collapses to just the
+// search row because there are no certs to filter.
+const HEADER_HEIGHT = 100;
 const HEADER_HEIGHT_EMPTY = 52;
 
 export default function EICRListScreen({ navigation }: { navigation: any }) {
@@ -70,7 +93,40 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
   const [certificates, setCertificates] = useState<EICRCertificate[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState(TAB_ALL);
+  // SPT-257 — sort + status filter state, persisted to AsyncStorage so
+  // the user's choice sticks across navigation and app restarts.
+  const [sortBy, setSortBy] = useState<SortId>('date-new');
+  const [statusFilter, setStatusFilter] = useState<StatusFilterId>('all');
   const searchSources = useGlobalSearchSources();
+
+  // SPT-257 — restore persisted sort / filter choices once on mount.
+  useEffect(() => {
+    (async () => {
+      const [savedSort, savedStatus, savedType] = await Promise.all([
+        AsyncStorage.getItem(SORT_STORAGE_KEY),
+        AsyncStorage.getItem(STATUS_FILTER_STORAGE_KEY),
+        AsyncStorage.getItem(TYPE_FILTER_STORAGE_KEY),
+      ]);
+      if (savedSort && savedSort in SORT_LABELS) setSortBy(savedSort as SortId);
+      if (savedStatus === 'all' || savedStatus === 'in_progress' || savedStatus === 'completed') {
+        setStatusFilter(savedStatus);
+      }
+      if (savedType && TABS.includes(savedType)) setActiveTab(savedType);
+    })();
+  }, []);
+
+  const persistSort = useCallback((next: SortId) => {
+    setSortBy(next);
+    AsyncStorage.setItem(SORT_STORAGE_KEY, next).catch(() => {});
+  }, []);
+  const persistStatusFilter = useCallback((next: StatusFilterId) => {
+    setStatusFilter(next);
+    AsyncStorage.setItem(STATUS_FILTER_STORAGE_KEY, next).catch(() => {});
+  }, []);
+  const persistTypeFilter = useCallback((next: string) => {
+    setActiveTab(next);
+    AsyncStorage.setItem(TYPE_FILTER_STORAGE_KEY, next).catch(() => {});
+  }, []);
 
   // Persist deleted IDs for the session — prevents reappearance on tab switch
   const deletedIdsRef = useRef<Set<string>>(new Set());
@@ -148,16 +204,85 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
   };
 
   const filteredCertificates = useMemo(() => {
-    // SPT-206 v3 — in-list search-string filter removed. The
-    // GlobalSearchBar at the top now navigates straight to the
-    // matching cert. Only the type-tab (All/EICR/EIC/MEIWC) reduces
-    // the list itself.
+    // SPT-206 v3 — in-list search-string filter removed; GlobalSearchBar
+    // navigates straight to the matching cert.
+    // SPT-257 — status chips (All / In Progress / Completed) + cert-type
+    // menu filter + sort all compose here. Cert-type stays a separate
+    // axis from status so the user can e.g. see only "In Progress EICRs".
     let result = certificates;
+
+    // Status filter (from chips row).
+    if (statusFilter === 'in_progress') result = result.filter((c) => c.status === 'in_progress');
+    else if (statusFilter === 'completed') result = result.filter((c) => c.status === 'completed');
+
+    // Cert-type filter (from sliders menu Filter group).
     if (activeTab === TAB_EICR) result = result.filter((c) => (c.certificateType ?? 'eicr') === 'eicr');
     else if (activeTab === TAB_EIC) result = result.filter((c) => c.certificateType === 'eic');
     else if (activeTab === TAB_MEIWC) result = result.filter((c) => c.certificateType === 'meiwc');
-    return result;
-  }, [certificates, activeTab]);
+
+    // Sort (from sliders menu Sort group). Always returns a NEW array so
+    // the FlatList sees a fresh reference.
+    const sorted = [...result];
+    switch (sortBy) {
+      case 'date-new':
+        sorted.sort((a, b) => b.createdAt - a.createdAt);
+        break;
+      case 'date-old':
+        sorted.sort((a, b) => a.createdAt - b.createdAt);
+        break;
+      case 'name-az':
+        sorted.sort((a, b) => (a.clientName || '').localeCompare(b.clientName || ''));
+        break;
+      case 'name-za':
+        sorted.sort((a, b) => (b.clientName || '').localeCompare(a.clientName || ''));
+        break;
+      case 'by-type': {
+        const order = { eicr: 0, eic: 1, meiwc: 2 } as Record<string, number>;
+        sorted.sort((a, b) => {
+          const ta = order[(a.certificateType ?? 'eicr')] ?? 99;
+          const tb = order[(b.certificateType ?? 'eicr')] ?? 99;
+          if (ta !== tb) return ta - tb;
+          return b.createdAt - a.createdAt;
+        });
+        break;
+      }
+    }
+    return sorted;
+  }, [certificates, activeTab, statusFilter, sortBy]);
+
+  // SPT-257 — sliders menu now exposes two grouped sections (Sort +
+  // Filter by type), mirroring the SPT-96 JobsList pattern. Status
+  // filter lives in the chips row instead of the menu.
+  const menuActions = useMemo(
+    () => [
+      {
+        id: 'sort',
+        title: 'Sort',
+        displayInline: true,
+        subactions: (Object.keys(SORT_LABELS) as SortId[]).map((id) => ({
+          id: `sort:${id}`,
+          title: SORT_LABELS[id],
+          state: (sortBy === id ? 'on' : 'off') as 'on' | 'off',
+        })),
+      },
+      {
+        id: 'type',
+        title: 'Filter by type',
+        displayInline: true,
+        subactions: TABS.map((t) => ({
+          id: `type:${t}`,
+          title: t,
+          state: (activeTab === t ? 'on' : 'off') as 'on' | 'off',
+        })),
+      },
+    ],
+    [sortBy, activeTab],
+  );
+
+  // SPT-257 — red dot appears whenever any of the three axes is set
+  // away from its default (Newest first / All types / All statuses).
+  const filterIsActive =
+    sortBy !== 'date-new' || activeTab !== TAB_ALL || statusFilter !== 'all';
 
   const getStatusColor = (status: string): string => {
     if (status === 'in_progress') return colors.status.warning;
@@ -248,11 +373,10 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
       )}
 
       {/* SPT-206 v3 — Floating BlurView header overlay (iOS nav-bar style).
-          Avatar + search bar + overflow menu inline (matches Jobs).
-          Filter (All / EICR / EIC / MEIWC) moved into the overflow
-          menu; selecting anything other than "All" lights a small red
-          dot on the menu button. Empty state collapses to just the
-          avatar+title row. */}
+          SPT-257 — sliders menu now exposes grouped Sort + Filter
+          (cert type) options, mirroring the JobsList SPT-96 pattern.
+          Status filter (All / In Progress / Completed) is surfaced as
+          a chip row directly below the search bar for one-tap access. */}
       <View style={[styles.headerOverlay, { paddingTop: insets.top }]}>
         <BlurView
           intensity={50}
@@ -276,24 +400,64 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
                 }}
               >
                 <MenuView
-                  title="Certificate type"
-                  onPressAction={({ nativeEvent }) => setActiveTab(nativeEvent.event)}
+                  title="Certs list"
+                  onPressAction={({ nativeEvent }) => {
+                    const [kind, id] = nativeEvent.event.split(':');
+                    if (kind === 'sort') persistSort(id as SortId);
+                    if (kind === 'type') persistTypeFilter(id);
+                  }}
                   shouldOpenOnLongPress={false}
-                  actions={TABS.map((t) => ({
-                    id: t,
-                    title: t,
-                    state: activeTab === t ? ('on' as const) : ('off' as const),
-                  }))}
+                  actions={menuActions}
                 >
                   <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
                     <Ionicons name="options-outline" size={18} color={colors.text.primary} />
-                    {activeTab !== TAB_ALL && <View style={styles.menuBtnBadge} />}
+                    {filterIsActive && <View style={styles.menuBtnBadge} />}
                   </TouchableOpacity>
                 </MenuView>
               </View>
             ) : undefined
           }
         />
+
+        {/* SPT-257 — status filter chips. Each chip carries its status
+            shape (filled green / orange ring / neutral) plus a label.
+            Active chip gets a tinted background + bold text. */}
+        {certificates.length > 0 && (
+          <View style={styles.chipsRow}>
+            {STATUS_CHIPS.map(({ id, label }) => {
+              const active = statusFilter === id;
+              return (
+                <TouchableOpacity
+                  key={id}
+                  onPress={() => persistStatusFilter(id)}
+                  activeOpacity={0.7}
+                  style={[
+                    styles.statusChip,
+                    active && id === 'all' && styles.statusChipAllActive,
+                    active && id === 'in_progress' && styles.statusChipInProgressActive,
+                    active && id === 'completed' && styles.statusChipCompletedActive,
+                  ]}
+                >
+                  {id === 'completed' && (
+                    <View style={styles.shapeCompleted} />
+                  )}
+                  {id === 'in_progress' && (
+                    <View style={styles.shapeInProgress} />
+                  )}
+                  <Text
+                    style={[
+                      styles.statusChipLabel,
+                      active && id === 'all' && styles.statusChipLabelOnDark,
+                      active && id !== 'all' && styles.statusChipLabelActive,
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
       </View>
     </ScreenContainer>
   );
@@ -334,6 +498,62 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     backgroundColor: colors.status.error,
     borderWidth: 1.5,
     borderColor: colors.bg.screen,
+  },
+  // SPT-257 — status chip row sits below the search bar.
+  chipsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+  },
+  statusChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bg.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border.light,
+  },
+  statusChipAllActive: {
+    backgroundColor: colors.text.primary,
+    borderColor: colors.text.primary,
+  },
+  statusChipInProgressActive: {
+    backgroundColor: colors.statusBg.warning,
+    borderColor: colors.status.warning,
+  },
+  statusChipCompletedActive: {
+    backgroundColor: colors.statusBg.success,
+    borderColor: colors.status.success,
+  },
+  statusChipLabel: {
+    ...typography.captionBold,
+    color: colors.text.secondary,
+  },
+  statusChipLabelActive: {
+    color: colors.text.primary,
+  },
+  statusChipLabelOnDark: {
+    color: colors.bg.card,
+  },
+  // SPT-257 — small status shape glyphs that sit on the left of each
+  // chip, mirroring the avatar overlay vocabulary used on the rows.
+  shapeCompleted: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    backgroundColor: colors.status.success,
+  },
+  shapeInProgress: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    borderWidth: 1.5,
+    borderColor: colors.status.warning,
+    backgroundColor: 'transparent',
   },
   emptyWrapper: {
     flex: 1,
