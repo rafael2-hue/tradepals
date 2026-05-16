@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { ScreenContainer, EmptyState, ListRow, Badge, GlobalSearchBar } from '../components/ui';
@@ -118,10 +119,7 @@ const PAID_STATUSES = ['paid', 'captured', 'released'];
 // render time from useSafeAreaInsets().
 // SPT-257 — header now contains the search row PLUS a status-chip row
 // so HEADER_HEIGHT grows.
-// SPT-259 — bumped 86 → 92 to restore a 6pt buffer below the chip strip
-// so the FlatList's first row passes behind a sliver of BlurView when
-// scrolling, instead of looking like the chips are clipping it. Resting
-// layout still flush; only the scrolling state changes.
+// SPT-259 — 92pt: search row + chips + small buffer below the chips.
 const HEADER_HEIGHT = 92;
 
 // SPT-257 — payment-state chips surfaced on Jobs. Five options covering
@@ -541,6 +539,24 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
           style={StyleSheet.absoluteFill}
         />
+        {/* SPT-260 — a second, taller BlurView extends BELOW the chip
+            strip (positioned below the main overlay) with reduced
+            intensity, then fades to transparent via a LinearGradient
+            mask. The scrolling row passes through this gradient-faded
+            blur band before reaching the clear FlatList content, so
+            the chip strip's bottom edge dissolves into a blur instead
+            of cutting off at a hard line. */}
+        <BlurView
+          intensity={28}
+          tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
+          style={styles.headerBlurFade}
+          pointerEvents="none"
+        />
+        <LinearGradient
+          colors={['transparent', colors.bg.screen]}
+          style={styles.headerBlurFade}
+          pointerEvents="none"
+        />
         <GlobalSearchBar
           sources={searchSources}
           onActivateResult={(r) =>
@@ -637,13 +653,22 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     left: 0,
     right: 0,
     paddingHorizontal: layout.screenPadding,
-    // SPT-259 — 6pt buffer below the chip strip so the BlurView extends
-    // past the chips. When scrolling, the FlatList's first row passes
-    // behind that frosted-glass sliver instead of appearing flush
-    // (which read as "chips clipping the row"). HEADER_HEIGHT bumped
-    // to match so the resting gap stays tight.
     paddingBottom: spacing.xs,
     zIndex: 10,
+  },
+  // SPT-260 — sits BELOW the headerOverlay (overflow:visible), giving
+  // the BlurView strip a tapered tail that fades to bg.screen. Both
+  // the inner BlurView (more blur, lower intensity than the main 50)
+  // and the LinearGradient (transparent → bg.screen) live on this
+  // strip so the scrolling row passes through blur, then through a
+  // soft fade, instead of hitting a hard cut. Positioned absolutely
+  // with `top: 100%` so it always sits directly under the chip strip.
+  headerBlurFade: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
+    height: 24,
   },
   headerRow: {
     flexDirection: 'row',
