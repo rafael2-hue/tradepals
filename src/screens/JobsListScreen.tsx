@@ -676,6 +676,8 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     paddingTop: spacing.md,
     paddingRight: spacing.xl,
   },
+  // SPT-257 follow-up — borderless chips with a soft shadow so they read
+  // as floating tappables (matches SPT-229 "no hairline border" rule).
   statusChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -684,28 +686,22 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     paddingVertical: 6,
     borderRadius: radii.pill,
     backgroundColor: colors.bg.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
+    ...shadows.sm,
   },
   statusChipAllActive: {
     backgroundColor: colors.text.primary,
-    borderColor: colors.text.primary,
   },
   statusChipPendingActive: {
     backgroundColor: colors.statusBg.warning,
-    borderColor: colors.status.warning,
   },
   statusChipSentActive: {
     backgroundColor: colors.statusBg.info,
-    borderColor: colors.status.info,
   },
   statusChipPaidActive: {
     backgroundColor: colors.statusBg.success,
-    borderColor: colors.status.success,
   },
   statusChipRefundedActive: {
     backgroundColor: colors.statusBg.error,
-    borderColor: colors.status.error,
   },
   statusChipLabel: {
     ...typography.captionBold,
