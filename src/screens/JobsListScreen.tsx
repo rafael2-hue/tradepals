@@ -25,6 +25,7 @@ import { activateSearchResult } from '../lib/global-search-actions';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
+import { shadows } from '../constants/shadows';
 import { radii } from '../constants/radii';
 import { Job } from '../types/job';
 import { loadJobs, deleteJob, markJobComplete } from '../lib/storage';
