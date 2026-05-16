@@ -315,7 +315,20 @@ function SettingsStackNavigator() {
       <SettingsStack.Screen name="SettingsHome" component={SettingsScreen} />
       <SettingsStack.Screen name="TrainAI" component={TrainAIScreen} />
       <SettingsStack.Screen name="QuoteReview" component={QuoteReviewScreen} />
-      <SettingsStack.Screen name="Subscription" component={SubscriptionScreen} />
+      {/* SPT-253 — Subscription presents as a pageSheet slide-up
+          (matches the Integrations / Invoice / Cert sheet pattern).
+          PaywallScreen's existing `ScreenHeader title="Choose Your Plan"
+          onBack={onDismiss}` doubles as the sheet header / close. */}
+      <SettingsStack.Screen
+        name="Subscription"
+        component={SubscriptionScreen}
+        options={{
+          presentation: 'pageSheet',
+          gestureEnabled: true,
+          sheetExpandsWhenScrolledToEdge: false,
+          sheetCornerRadius: 24,
+        }}
+      />
       <SettingsStack.Screen name="EditDetails" component={EditDetailsScreen} />
       <SettingsStack.Screen
         name="InvoiceBranding"
