@@ -83,10 +83,10 @@ const STATUS_CHIPS: Array<{ id: StatusFilterId; label: string }> = [
 ];
 
 // SPT-257 — header now contains the search row PLUS a status-chip row.
-// SPT-257 follow-up v2 — bumped back to 100 to absorb the tighter chip
-// padding fix (chips now have spacing.md top padding for breathing room
-// from the search bar).
-const HEADER_HEIGHT = 100;
+// SPT-257 follow-up v3 — dropped to 86 + zeroed the headerOverlay
+// paddingBottom so the FlatList's first row snugs up under the chip
+// strip instead of floating 20pt below the BlurView edge.
+const HEADER_HEIGHT = 86;
 const HEADER_HEIGHT_EMPTY = 52;
 
 export default function EICRListScreen({ navigation }: { navigation: any }) {
@@ -490,7 +490,10 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     left: 0,
     right: 0,
     paddingHorizontal: layout.screenPadding,
-    paddingBottom: spacing.sm,
+    // SPT-257 follow-up v3 — paddingBottom dropped from spacing.sm (8)
+    // to 0 so the chip strip sits flush against the FlatList's first
+    // row, removing the dead zone below the BlurView.
+    paddingBottom: 0,
     zIndex: 10,
   },
   // SPT-206 v3 follow — overflow menu button on the right (matches
