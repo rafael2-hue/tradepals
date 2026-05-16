@@ -17,7 +17,7 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { ScreenContainer, ScreenHeader, Button } from '../components/ui';
+import { ScreenContainer, Button } from '../components/ui';
 import {
   SubscriptionTier,
   BillingPeriod,
@@ -339,7 +339,22 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
 
   return (
     <ScreenContainer scroll={false} padded={false} edges={['top']}>
-      <ScreenHeader title="Choose Your Plan" onBack={onDismiss} />
+      {/* SPT-253 — sheet-style header: title on the left, small grey
+          circular X on the right. Matches OfficialQuoteScreen /
+          EICRSectionHubScreen / IntegrationsScreen sheets so every
+          slide-up sheet across the app reads the same. */}
+      <View style={styles.sheetHeader}>
+        <Text style={styles.sheetTitle}>Choose Your Plan</Text>
+        <TouchableOpacity
+          onPress={onDismiss}
+          hitSlop={10}
+          style={styles.sheetClose}
+          activeOpacity={0.7}
+          accessibilityLabel="Close"
+        >
+          <Ionicons name="close" size={18} color={colors.text.secondary} />
+        </TouchableOpacity>
+      </View>
 
       {/* Subtitle */}
       <View style={styles.header}>
@@ -472,6 +487,29 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
 }
 
 const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
+  // SPT-253 — canonical sheet header treatment: title left-aligned in
+  // typography.h3, small grey circular close X on the right. Matches
+  // OfficialQuoteScreen / EICRSectionHubScreen / IntegrationsScreen.
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  sheetTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+  },
+  sheetClose: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.bg.input,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   header: {
     alignItems: 'center',
     paddingHorizontal: layout.screenPadding,

@@ -187,6 +187,7 @@ Customer taps electrician's link
 - **Tab filter** — iOS-native segmented control (light grey container, white active pill, blue text)
 - **Shadows** — `shadows.sm` on content cards, `shadows.button` on action + icon buttons, `shadows.lg` on modals only
 - **Status colours** — Green (success/paid), Orange (warning/pending), Red (error/urgent, recording), Blue (info/invoiced)
+- **Sheet headers** — every slide-up `pageSheet` (Invoice, Cert, Integrations, Subscription, Refer Job, Link Job Picker, Edit Customer, etc.) uses the SAME header layout: title left-aligned in `typography.h3`, small 28×28 grey-circle close X on the right (`colors.bg.input` background, `Ionicons name="close"` size 18 `colors.text.secondary`). NOT the standard `ScreenHeader` with chevron-back + centred title — that's for pushed full-screen routes. Reference style: `OfficialQuoteScreen.tsx` `sheetHeader` / `sheetTitle` / `sheetClose` (SPT-236, SPT-253). Don't hand-roll a different sheet header; if a sheet needs extra header actions (Voice pill, ellipsis menu), wrap them with the close X inside a `sheetHeaderRight` group on the right.
 
 ### Customer Flow
 - **Welcome screen** — Enter electrician's code to connect
