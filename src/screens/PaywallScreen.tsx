@@ -537,11 +537,14 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.lg,
   },
+  // SPT-253 follow-up — soft shadow lifts the toggle off the screen
+  // bg, which was a near-identical grey and made the pill blend in.
   toggleTrack: {
     flexDirection: 'row',
     backgroundColor: colors.bg.input,
     borderRadius: radii.pill,
     padding: 3,
+    ...shadows.sm,
   },
   toggleOption: {
     flexDirection: 'row',
@@ -605,13 +608,18 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   tierCardCurrent: {
     backgroundColor: colors.bg.input,
   },
+  // SPT-253 follow-up — badge was `position: 'absolute', top: -10`,
+  // straddling the card edge so the top half sat on grey screen bg and
+  // the bottom half on white card. Reads as clipping. Now it's an
+  // in-flow element at the top of the card content, fully on the white
+  // card with proper breathing room.
   popularBadge: {
-    position: 'absolute',
-    top: -10,
     backgroundColor: colors.payment,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: radii.pill,
+    alignSelf: 'center',
+    marginBottom: spacing.xs,
   },
   popularText: {
     ...typography.captionBold,
@@ -627,10 +635,13 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     color: colors.text.primary,
     marginTop: spacing.sm,
   },
+  // SPT-253 follow-up — dropped from 32 → 26. Still hero-weight (this
+  // is the headline number of the card) but no longer overwhelming the
+  // tier name + feature list around it.
   tierPrice: {
-    fontSize: 32,
-    lineHeight: 38,
-    letterSpacing: -1,
+    fontSize: 26,
+    lineHeight: 32,
+    letterSpacing: -0.5,
     fontFamily: 'Inter_500Medium',
     color: colors.payment,
     marginTop: spacing.xs,
