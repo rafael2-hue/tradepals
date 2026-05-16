@@ -583,20 +583,24 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     paddingHorizontal: layout.screenPadding,
     paddingVertical: spacing.sm,
   },
+  // SPT-253 follow-up — borderless tier card (SPT-229 alignment). The
+  // "Most Popular" badge + the blue-checkmark feature list already
+  // signal the recommended tier; the hairline border was redundant
+  // visual noise in a one-card-per-page pager.
   tierCard: {
     flex: 1,
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    padding: layout.cardPadding,
-    borderWidth: 1,
-    borderColor: colors.border.light,
+    padding: layout.cardPadding + 4,
     alignItems: 'center',
     gap: spacing.xs,
     ...shadows.sm,
   },
   tierCardHighlight: {
-    borderColor: colors.payment,
-    borderWidth: 2,
+    // SPT-253 follow-up — recommended tier gets a deeper shadow lift
+    // instead of a coloured ring; reads as elevation, not a selection
+    // border, matching how the app uses depth elsewhere.
+    ...shadows.lg,
   },
   tierCardCurrent: {
     backgroundColor: colors.bg.input,
@@ -614,15 +618,22 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     color: colors.white,
     fontSize: 10,
   },
+  // SPT-253 follow-up — visual hierarchy: tier name now reads as a
+  // proper heading (h2), price as a hero number consistent with the
+  // money-display weight used in JobDetail / QuoteReview (Inter_500
+  // Medium @ 32pt, -1 letter spacing).
   tierName: {
-    ...typography.h3,
+    ...typography.h2,
     color: colors.text.primary,
     marginTop: spacing.sm,
   },
   tierPrice: {
-    fontSize: 16,
+    fontSize: 32,
+    lineHeight: 38,
+    letterSpacing: -1,
     fontFamily: 'Inter_500Medium',
     color: colors.payment,
+    marginTop: spacing.xs,
   },
   tierPerMonth: {
     fontSize: 13,
