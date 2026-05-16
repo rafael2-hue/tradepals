@@ -81,7 +81,9 @@ const STATUS_CHIPS: Array<{ id: StatusFilterId; label: string }> = [
 // SPT-257 — header now contains the search row PLUS a status-chip row,
 // so HEADER_HEIGHT grows. Empty-state still collapses to just the
 // search row because there are no certs to filter.
-const HEADER_HEIGHT = 100;
+// SPT-257 follow-up — shrunk from 100 → 88 so the first row sits flush
+// against the bottom of the chips strip with no ghost whitespace.
+const HEADER_HEIGHT = 88;
 const HEADER_HEIGHT_EMPTY = 52;
 
 export default function EICRListScreen({ navigation }: { navigation: any }) {
@@ -500,11 +502,13 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     borderColor: colors.bg.screen,
   },
   // SPT-257 — status chip row sits below the search bar.
+  // SPT-257 follow-up — tighter top padding so the chips snug up under
+  // the search bar instead of floating in space.
   chipsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
   },
   statusChip: {
     flexDirection: 'row',

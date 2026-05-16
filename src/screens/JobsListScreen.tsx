@@ -105,7 +105,20 @@ const PAID_STATUSES = ['paid', 'captured', 'released'];
 // paddingTop so the first item isn't hidden behind the floating
 // header. Doesn't include the safe-area top inset, which is added at
 // render time from useSafeAreaInsets().
-const HEADER_HEIGHT = 52;
+// SPT-257 — header now contains the search row PLUS a status-chip row
+// (All / Active / Completed) so HEADER_HEIGHT grows to 88.
+const HEADER_HEIGHT = 88;
+
+// SPT-257 — payment-state chips surfaced on Jobs. Three options
+// matching the cert pattern: All (everything), Active (anything needing
+// the electrician's attention — unpaid / requested / invoiced / etc),
+// Completed (released / refunded / paid). Maps onto the existing
+// FilterId vocabulary so the chips and menu share state.
+const STATUS_CHIPS: Array<{ id: FilterId; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active' },
+  { id: 'completed', label: 'Completed' },
+];
 
 export default function JobsListScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
@@ -519,6 +532,43 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
             ) : undefined
           }
         />
+
+        {/* SPT-257 — status filter chips. Carries the avatar shape
+            vocabulary so the chip + row overlays speak the same
+            language: orange ring for Active (jobs awaiting work),
+            green dot for Completed (paid / released). */}
+        {!noJobsAtAll && (
+          <View style={styles.chipsRow}>
+            {STATUS_CHIPS.map(({ id, label }) => {
+              const active = filterBy === id;
+              return (
+                <TouchableOpacity
+                  key={id}
+                  onPress={() => persistFilter(id)}
+                  activeOpacity={0.7}
+                  style={[
+                    styles.statusChip,
+                    active && id === 'all' && styles.statusChipAllActive,
+                    active && id === 'active' && styles.statusChipActiveActive,
+                    active && id === 'completed' && styles.statusChipCompletedActive,
+                  ]}
+                >
+                  {id === 'completed' && <View style={styles.shapeCompleted} />}
+                  {id === 'active' && <View style={styles.shapeActive} />}
+                  <Text
+                    style={[
+                      styles.statusChipLabel,
+                      active && id === 'all' && styles.statusChipLabelOnDark,
+                      active && id !== 'all' && styles.statusChipLabelActive,
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
       </View>
     </ScreenContainer>
   );
@@ -565,6 +615,60 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     backgroundColor: colors.status.error,
     borderWidth: 1.5,
     borderColor: colors.bg.screen,
+  },
+  // SPT-257 — status chips row below the search bar (mirrors Certs).
+  chipsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
+  },
+  statusChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bg.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border.light,
+  },
+  statusChipAllActive: {
+    backgroundColor: colors.text.primary,
+    borderColor: colors.text.primary,
+  },
+  statusChipActiveActive: {
+    backgroundColor: colors.statusBg.warning,
+    borderColor: colors.status.warning,
+  },
+  statusChipCompletedActive: {
+    backgroundColor: colors.statusBg.success,
+    borderColor: colors.status.success,
+  },
+  statusChipLabel: {
+    ...typography.captionBold,
+    color: colors.text.secondary,
+  },
+  statusChipLabelActive: {
+    color: colors.text.primary,
+  },
+  statusChipLabelOnDark: {
+    color: colors.bg.card,
+  },
+  shapeCompleted: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    backgroundColor: colors.status.success,
+  },
+  shapeActive: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    borderWidth: 1.5,
+    borderColor: colors.status.warning,
+    backgroundColor: 'transparent',
   },
   screenTitle: {
     ...typography.h2,
