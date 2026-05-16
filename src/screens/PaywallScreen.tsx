@@ -338,7 +338,12 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} edges={['top']}>
+    // SPT-253 — `edges={[]}` (not `['top']`) because PaywallScreen is
+    // now presented as a pageSheet. The sheet's own chrome already sits
+    // below the system status bar / notch, so adding the safe-area top
+    // inset on TOP of that creates a ~50pt empty band above the sheet
+    // header. Mirrors `EICRSectionHubScreen`'s `edges={isSheet ? [] : ['top']}`.
+    <ScreenContainer scroll={false} padded={false} edges={[]}>
       {/* SPT-253 — sheet-style header: title on the left, small grey
           circular X on the right. Matches OfficialQuoteScreen /
           EICRSectionHubScreen / IntegrationsScreen sheets so every
@@ -495,6 +500,10 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: layout.screenPadding,
+    // SPT-253 — matches OfficialQuoteScreen / EICRSectionHubScreen
+    // sheet headers exactly. spacing.lg (16pt) above the title is the
+    // right amount of breathing room from the sheet's top edge once
+    // the safe-area inset is removed (see edges={[]} on ScreenContainer).
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
   },
