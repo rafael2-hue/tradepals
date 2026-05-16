@@ -16,7 +16,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { ScreenContainer, EmptyState, ListRow, Badge, GlobalSearchBar } from '../components/ui';
@@ -539,24 +538,6 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
           style={StyleSheet.absoluteFill}
         />
-        {/* SPT-260 — a second, taller BlurView extends BELOW the chip
-            strip (positioned below the main overlay) with reduced
-            intensity, then fades to transparent via a LinearGradient
-            mask. The scrolling row passes through this gradient-faded
-            blur band before reaching the clear FlatList content, so
-            the chip strip's bottom edge dissolves into a blur instead
-            of cutting off at a hard line. */}
-        <BlurView
-          intensity={28}
-          tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
-          style={styles.headerBlurFade}
-          pointerEvents="none"
-        />
-        <LinearGradient
-          colors={['transparent', colors.bg.screen]}
-          style={styles.headerBlurFade}
-          pointerEvents="none"
-        />
         <GlobalSearchBar
           sources={searchSources}
           onActivateResult={(r) =>
@@ -655,20 +636,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     paddingHorizontal: layout.screenPadding,
     paddingBottom: spacing.xs,
     zIndex: 10,
-  },
-  // SPT-260 — sits BELOW the headerOverlay (overflow:visible), giving
-  // the BlurView strip a tapered tail that fades to bg.screen. Both
-  // the inner BlurView (more blur, lower intensity than the main 50)
-  // and the LinearGradient (transparent → bg.screen) live on this
-  // strip so the scrolling row passes through blur, then through a
-  // soft fade, instead of hitting a hard cut. Positioned absolutely
-  // with `top: 100%` so it always sits directly under the chip strip.
-  headerBlurFade: {
-    position: 'absolute',
-    top: '100%',
-    left: 0,
-    right: 0,
-    height: 24,
   },
   headerRow: {
     flexDirection: 'row',

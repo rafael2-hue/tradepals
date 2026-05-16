@@ -13,7 +13,6 @@ import {
 import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useColors } from '../../hooks/useColors';
@@ -401,20 +400,6 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
           style={StyleSheet.absoluteFill}
         />
-        {/* SPT-260 — soft blur fade strip below the header (mirrors
-            JobsList) so scrolling rows dissolve into the chip strip
-            instead of hitting a hard cut edge. */}
-        <BlurView
-          intensity={28}
-          tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
-          style={styles.headerBlurFade}
-          pointerEvents="none"
-        />
-        <LinearGradient
-          colors={['transparent', colors.bg.screen]}
-          style={styles.headerBlurFade}
-          pointerEvents="none"
-        />
         <GlobalSearchBar
           sources={searchSources}
           onActivateResult={(r) =>
@@ -507,18 +492,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     paddingHorizontal: layout.screenPadding,
     paddingBottom: spacing.xs,
     zIndex: 10,
-  },
-  // SPT-260 — sits BELOW the headerOverlay's bottom edge. A second
-  // (lower-intensity) BlurView + a transparent→bg.screen LinearGradient
-  // both occupy this 24pt strip, so the scrolling row passes through
-  // blur, then through a soft fade, instead of cutting off at the
-  // main BlurView's hard edge.
-  headerBlurFade: {
-    position: 'absolute',
-    top: '100%',
-    left: 0,
-    right: 0,
-    height: 24,
   },
   // SPT-206 v3 follow — overflow menu button on the right (matches
   // JobsList exactly so the two tabs share the same visual language).
