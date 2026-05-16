@@ -8,6 +8,7 @@ import {
   Modal,
   ActivityIndicator,
   Alert,
+  Animated,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -33,7 +34,7 @@ import { formatGBP } from '../../lib/utils';
 import { buildCertificatePreviewHtml } from '../../lib/eicr-pdf';
 import VoiceDictationOverlay from '../../components/ui/VoiceDictationOverlay';
 import { useVoiceCapture } from '../../hooks/useVoiceCapture';
-import { useKeyboardVisible } from '../../hooks/useKeyboardVisible';
+import { useKeyboard } from '../../hooks/useKeyboardVisible';
 import EICRFormBody from './EICRFormBody';
 import { BOOLEAN_FIELDS, NUMERIC_FIELDS, CAMERA_INSTRUCTIONS, CAMERA_ELIGIBLE_SECTIONS } from '../../constants/eicr-fields';
 import { extractFieldsFromPhoto } from '../../lib/eicr-camera-extract';
@@ -103,7 +104,19 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
-  const keyboardUp = useKeyboardVisible();
+  // SPT-258 — useKeyboard returns visibility + height + meta.duration so
+  // the bottom bar can ride the keyboard frame-perfectly via an
+  // Animated.Value (see ManualAuthoringScreen for the canonical pattern).
+  const { visible: keyboardUp, height: keyboardHeight, meta: kbMeta } = useKeyboard();
+  const HOME_INDICATOR_PAD = 34;
+  const padBottom = useRef(new Animated.Value(HOME_INDICATOR_PAD)).current;
+  useEffect(() => {
+    Animated.timing(padBottom, {
+      toValue: keyboardUp ? keyboardHeight + spacing.sm : HOME_INDICATOR_PAD,
+      duration: kbMeta.duration,
+      useNativeDriver: false,
+    }).start();
+  }, [keyboardUp, keyboardHeight, kbMeta.duration, padBottom]);
   // SPT-236 follow-up — when this screen is reached via the FAB
   // "+ New Certificate" route (registered as 'NewCertificate' with
   // pageSheet presentation), render the sheet-style header that
@@ -693,7 +706,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
             and not in edit override) — the "…" header menu takes
             over from there. */}
         {mode === 'edit' && !voiceMode && !isLocked && (
-          <View style={[styles.bottomBar, keyboardUp && { paddingBottom: spacing.sm }]}>
+          <Animated.View style={[styles.bottomBar, { paddingBottom: padBottom }]}>
             <TouchableOpacity
               style={styles.bottomBtnPrimary}
               onPress={handleComplete}
@@ -713,7 +726,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
               <Ionicons name="share-outline" size={18} color={colors.text.secondary} />
               <Text style={styles.bottomBtnText}>Export</Text>
             </TouchableOpacity>
-          </View>
+          </Animated.View>
         )}
       </KeyboardAvoidingView>
 
@@ -909,13 +922,16 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
 
   // SPT-250 — bottom action bar mirrors EICRReviewScreen's old bar.
+  // SPT-258 — paddingBottom is now an Animated.Value driven by
+  // useKeyboard().meta.duration so the bar tracks the keyboard
+  // frame-perfectly. The static 34pt home-indicator inset moved into
+  // the Animated.Value's initial state.
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.md,
-    paddingBottom: 34,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border.light,
     backgroundColor: colors.bg.screen,

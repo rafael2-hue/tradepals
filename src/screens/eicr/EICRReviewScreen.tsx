@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Animated,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -23,7 +24,7 @@ import { saveEICRCertificate } from '../../lib/eicr-storage';
 import { shareCertificatePdf } from '../../lib/eicr-pdf';
 import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
 import { useAuth } from '../../contexts/AuthContext';
-import { useKeyboardVisible } from '../../hooks/useKeyboardVisible';
+import { useKeyboard } from '../../hooks/useKeyboardVisible';
 import EICRFormBody from './EICRFormBody';
 
 // SPT-250 — the cert form body has been extracted into EICRFormBody so
@@ -76,7 +77,17 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   // SPT-56 — shared hook handles the Keyboard.addListener boilerplate.
-  const keyboardUp = useKeyboardVisible();
+  // SPT-258 — bar rides the keyboard via Animated.Value + meta.duration.
+  const { visible: keyboardUp, height: keyboardHeight, meta: kbMeta } = useKeyboard();
+  const HOME_INDICATOR_PAD = 34;
+  const padBottom = useRef(new Animated.Value(HOME_INDICATOR_PAD)).current;
+  useEffect(() => {
+    Animated.timing(padBottom, {
+      toValue: keyboardUp ? keyboardHeight + spacing.sm : HOME_INDICATOR_PAD,
+      duration: kbMeta.duration,
+      useNativeDriver: false,
+    }).start();
+  }, [keyboardUp, keyboardHeight, kbMeta.duration, padBottom]);
 
   const scrollViewRef = useRef<ScrollView>(null);
 
@@ -171,9 +182,11 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
           <View style={{ height: keyboardUp ? spacing.lg : 90 }} />
         </ScrollView>
 
-        {/* Bottom action bar — SPT-56: home-indicator padding collapses
-            when the keyboard is up so the row sits flush with the keyboard. */}
-        <View style={[styles.bottomBar, keyboardUp && { paddingBottom: spacing.sm }]}>
+        {/* Bottom action bar — SPT-258: rides the keyboard via an
+            Animated.Value piped from useKeyboard().meta.duration so the
+            bar tracks the keyboard frame-perfectly instead of snapping
+            when paddingBottom flips. */}
+        <Animated.View style={[styles.bottomBar, { paddingBottom: padBottom }]}>
           <TouchableOpacity
             style={styles.bottomBtn}
             onPress={handleSaveDraft}
@@ -203,7 +216,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             <Ionicons name="share-outline" size={18} color={colors.text.secondary} />
             <Text style={styles.bottomBtnText}>Export</Text>
           </TouchableOpacity>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -220,13 +233,15 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   scrollContent: {
     padding: layout.screenPadding,
   },
+  // SPT-258 — paddingBottom is now driven by an Animated.Value (see
+  // padBottom in the component). The static 34pt home-indicator inset
+  // moved into the Animated.Value's initial state.
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.md,
-    paddingBottom: 34,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border.light,
     backgroundColor: colors.bg.screen,
