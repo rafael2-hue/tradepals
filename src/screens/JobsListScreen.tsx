@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   FlatList,
+  ScrollView,
   TouchableOpacity,
   RefreshControl,
   Alert,
@@ -73,8 +74,11 @@ const statusLabels: Record<string, string> = {
 // SPT-96 — menu options for sort + filter. Values are persisted to
 // AsyncStorage so the user's choice sticks across tab changes / app
 // restarts.
-type SortId = 'date-new' | 'date-old' | 'price-high' | 'price-low' | 'customer';
-type FilterId = 'all' | 'active' | 'completed' | 'unpaid' | 'paid' | 'referred';
+type SortId = 'date-new' | 'date-old' | 'price-high' | 'price-low' | 'customer' | 'status';
+// SPT-257 follow-up — added 'invoiced' (sent blue square shape) and
+// 'refunded' (red diamond shape) so the chip row can carry all five
+// avatar shapes the rows use.
+type FilterId = 'all' | 'active' | 'completed' | 'unpaid' | 'invoiced' | 'paid' | 'refunded' | 'referred';
 
 const SORT_STORAGE_KEY = 'jobs_list_sort';
 const FILTER_STORAGE_KEY = 'jobs_list_filter';
@@ -84,7 +88,11 @@ const SORT_LABELS: Record<SortId, string> = {
   'date-old': 'Date (oldest first)',
   'price-high': 'Price (high to low)',
   'price-low': 'Price (low to high)',
-  customer: 'Customer name',
+  customer: 'Customer (A → Z)',
+  // SPT-257 follow-up — groups by payment state so the user can sweep
+  // through unpaid → invoiced → paid quickly without flicking the
+  // chip row.
+  status: 'By status',
 };
 
 const FILTER_LABELS: Record<FilterId, string> = {
@@ -92,7 +100,9 @@ const FILTER_LABELS: Record<FilterId, string> = {
   active: 'Active',
   completed: 'Completed',
   unpaid: 'Unpaid only',
+  invoiced: 'Invoice sent',
   paid: 'Paid only',
+  refunded: 'Refunded',
   referred: 'Referred to me',
 };
 
@@ -106,18 +116,21 @@ const PAID_STATUSES = ['paid', 'captured', 'released'];
 // header. Doesn't include the safe-area top inset, which is added at
 // render time from useSafeAreaInsets().
 // SPT-257 — header now contains the search row PLUS a status-chip row
-// (All / Active / Completed) so HEADER_HEIGHT grows to 88.
-const HEADER_HEIGHT = 88;
+// so HEADER_HEIGHT grows. Bumped to 100 to accommodate the extra
+// breathing room between the search bar and the chips strip.
+const HEADER_HEIGHT = 100;
 
-// SPT-257 — payment-state chips surfaced on Jobs. Three options
-// matching the cert pattern: All (everything), Active (anything needing
-// the electrician's attention — unpaid / requested / invoiced / etc),
-// Completed (released / refunded / paid). Maps onto the existing
-// FilterId vocabulary so the chips and menu share state.
-const STATUS_CHIPS: Array<{ id: FilterId; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'active', label: 'Active' },
-  { id: 'completed', label: 'Completed' },
+// SPT-257 — payment-state chips surfaced on Jobs. Five options covering
+// every AvatarStatus shape (none / pending / sent / paid / refunded) so
+// the chip vocabulary mirrors the row overlays one-for-one. Tailored
+// to the Jobs tab specifically — broader Active/Completed/Referred
+// filters live in the sliders menu.
+const STATUS_CHIPS: Array<{ id: FilterId; label: string; shape: 'none' | 'pending' | 'sent' | 'paid' | 'refunded' }> = [
+  { id: 'all', label: 'All', shape: 'none' },
+  { id: 'unpaid', label: 'Unpaid', shape: 'pending' },
+  { id: 'invoiced', label: 'Invoiced', shape: 'sent' },
+  { id: 'paid', label: 'Paid', shape: 'paid' },
+  { id: 'refunded', label: 'Refunded', shape: 'refunded' },
 ];
 
 export default function JobsListScreen({ navigation }: { navigation: any }) {
@@ -325,8 +338,17 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
         case 'unpaid':
           if (job.paymentStatus !== 'unpaid') return false;
           break;
+        case 'invoiced':
+          // SPT-257 follow-up — matches paymentStatusToAvatarStatus's
+          // 'sent' bucket (statuses where the invoice has gone out but
+          // payment hasn't completed).
+          if (!['invoiced', 'held'].includes(job.paymentStatus)) return false;
+          break;
         case 'paid':
           if (!PAID_STATUSES.includes(job.paymentStatus)) return false;
+          break;
+        case 'refunded':
+          if (job.paymentStatus !== 'refunded') return false;
           break;
         case 'referred':
           if (!job.referredBy) return false;
@@ -356,6 +378,24 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           (a.quote.customer_name ?? '').localeCompare(b.quote.customer_name ?? ''),
         );
         break;
+      case 'status': {
+        // SPT-257 follow-up — group jobs by payment state (unpaid →
+        // invoiced/held → paid → refunded), newest first within each
+        // bucket.
+        const order: Record<string, number> = {
+          unpaid: 0, requested: 0, accepted: 0,
+          invoiced: 1, held: 1,
+          paid: 2, captured: 2, released: 2,
+          refunded: 3,
+        };
+        sorted.sort((a, b) => {
+          const oa = order[a.paymentStatus] ?? 99;
+          const ob = order[b.paymentStatus] ?? 99;
+          if (oa !== ob) return oa - ob;
+          return b.createdAt - a.createdAt;
+        });
+        break;
+      }
       case 'date-new':
       default:
         sorted.sort((a, b) => b.createdAt - a.createdAt);
@@ -535,11 +575,16 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
 
         {/* SPT-257 — status filter chips. Carries the avatar shape
             vocabulary so the chip + row overlays speak the same
-            language: orange ring for Active (jobs awaiting work),
-            green dot for Completed (paid / released). */}
+            language. SPT-257 follow-up — expanded from 3 to 5 chips
+            to cover every AvatarStatus shape (none / pending / sent /
+            paid / refunded), tailored to the Jobs tab specifically. */}
         {!noJobsAtAll && (
-          <View style={styles.chipsRow}>
-            {STATUS_CHIPS.map(({ id, label }) => {
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipsRow}
+          >
+            {STATUS_CHIPS.map(({ id, label, shape }) => {
               const active = filterBy === id;
               return (
                 <TouchableOpacity
@@ -548,18 +593,22 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
                   activeOpacity={0.7}
                   style={[
                     styles.statusChip,
-                    active && id === 'all' && styles.statusChipAllActive,
-                    active && id === 'active' && styles.statusChipActiveActive,
-                    active && id === 'completed' && styles.statusChipCompletedActive,
+                    active && shape === 'none' && styles.statusChipAllActive,
+                    active && shape === 'pending' && styles.statusChipPendingActive,
+                    active && shape === 'sent' && styles.statusChipSentActive,
+                    active && shape === 'paid' && styles.statusChipPaidActive,
+                    active && shape === 'refunded' && styles.statusChipRefundedActive,
                   ]}
                 >
-                  {id === 'completed' && <View style={styles.shapeCompleted} />}
-                  {id === 'active' && <View style={styles.shapeActive} />}
+                  {shape === 'pending' && <View style={styles.shapePending} />}
+                  {shape === 'sent' && <View style={styles.shapeSent} />}
+                  {shape === 'paid' && <View style={styles.shapePaid} />}
+                  {shape === 'refunded' && <View style={styles.shapeRefunded} />}
                   <Text
                     style={[
                       styles.statusChipLabel,
-                      active && id === 'all' && styles.statusChipLabelOnDark,
-                      active && id !== 'all' && styles.statusChipLabelActive,
+                      active && shape === 'none' && styles.statusChipLabelOnDark,
+                      active && shape !== 'none' && styles.statusChipLabelActive,
                     ]}
                   >
                     {label}
@@ -567,7 +616,7 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
         )}
       </View>
     </ScreenContainer>
@@ -617,11 +666,15 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     borderColor: colors.bg.screen,
   },
   // SPT-257 — status chips row below the search bar (mirrors Certs).
+  // SPT-257 follow-up — paddingTop bumped to spacing.md so the chips
+  // breathe under the search bar; row scrolls horizontally because we
+  // now carry five chips (one per AvatarStatus shape).
   chipsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingTop: spacing.xs,
+    paddingTop: spacing.md,
+    paddingRight: spacing.xl,
   },
   statusChip: {
     flexDirection: 'row',
@@ -638,13 +691,21 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     backgroundColor: colors.text.primary,
     borderColor: colors.text.primary,
   },
-  statusChipActiveActive: {
+  statusChipPendingActive: {
     backgroundColor: colors.statusBg.warning,
     borderColor: colors.status.warning,
   },
-  statusChipCompletedActive: {
+  statusChipSentActive: {
+    backgroundColor: colors.statusBg.info,
+    borderColor: colors.status.info,
+  },
+  statusChipPaidActive: {
     backgroundColor: colors.statusBg.success,
     borderColor: colors.status.success,
+  },
+  statusChipRefundedActive: {
+    backgroundColor: colors.statusBg.error,
+    borderColor: colors.status.error,
   },
   statusChipLabel: {
     ...typography.captionBold,
@@ -656,19 +717,35 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   statusChipLabelOnDark: {
     color: colors.bg.card,
   },
-  shapeCompleted: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-    backgroundColor: colors.status.success,
-  },
-  shapeActive: {
+  // SPT-257 follow-up — five status shapes that mirror the avatar
+  // overlays on the rows (pending = orange ring, sent = blue square,
+  // paid = green circle, refunded = red rotated square / diamond).
+  shapePending: {
     width: 9,
     height: 9,
     borderRadius: 4.5,
     borderWidth: 1.5,
     borderColor: colors.status.warning,
     backgroundColor: 'transparent',
+  },
+  shapeSent: {
+    width: 9,
+    height: 9,
+    borderRadius: 2,
+    backgroundColor: colors.status.info,
+  },
+  shapePaid: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    backgroundColor: colors.status.success,
+  },
+  shapeRefunded: {
+    width: 9,
+    height: 9,
+    borderRadius: 2,
+    backgroundColor: colors.status.error,
+    transform: [{ rotate: '45deg' }],
   },
   screenTitle: {
     ...typography.h2,

@@ -57,7 +57,7 @@ const TABS = [TAB_ALL, TAB_EICR, TAB_EIC, TAB_MEIWC];
 
 // SPT-257 — sort + status filter persisted alongside the cert-type
 // filter, mirroring the SPT-96 JobsList pattern.
-type SortId = 'date-new' | 'date-old' | 'name-az' | 'name-za' | 'by-type';
+type SortId = 'date-new' | 'date-old' | 'name-az' | 'name-za' | 'by-type' | 'by-status';
 type StatusFilterId = 'all' | 'in_progress' | 'completed';
 
 const SORT_STORAGE_KEY = 'eicr_list_sort';
@@ -70,6 +70,10 @@ const SORT_LABELS: Record<SortId, string> = {
   'name-az': 'Name (A → Z)',
   'name-za': 'Name (Z → A)',
   'by-type': 'By type',
+  // SPT-257 follow-up — groups by cert status (in progress → completed)
+  // so the user can sweep through outstanding work without flicking
+  // the chip row.
+  'by-status': 'By status',
 };
 
 const STATUS_CHIPS: Array<{ id: StatusFilterId; label: string }> = [
@@ -78,12 +82,11 @@ const STATUS_CHIPS: Array<{ id: StatusFilterId; label: string }> = [
   { id: 'completed', label: 'Completed' },
 ];
 
-// SPT-257 — header now contains the search row PLUS a status-chip row,
-// so HEADER_HEIGHT grows. Empty-state still collapses to just the
-// search row because there are no certs to filter.
-// SPT-257 follow-up — shrunk from 100 → 88 so the first row sits flush
-// against the bottom of the chips strip with no ghost whitespace.
-const HEADER_HEIGHT = 88;
+// SPT-257 — header now contains the search row PLUS a status-chip row.
+// SPT-257 follow-up v2 — bumped back to 100 to absorb the tighter chip
+// padding fix (chips now have spacing.md top padding for breathing room
+// from the search bar).
+const HEADER_HEIGHT = 100;
 const HEADER_HEIGHT_EMPTY = 52;
 
 export default function EICRListScreen({ navigation }: { navigation: any }) {
@@ -244,6 +247,18 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           const ta = order[(a.certificateType ?? 'eicr')] ?? 99;
           const tb = order[(b.certificateType ?? 'eicr')] ?? 99;
           if (ta !== tb) return ta - tb;
+          return b.createdAt - a.createdAt;
+        });
+        break;
+      }
+      case 'by-status': {
+        // SPT-257 follow-up — in_progress first, then completed,
+        // newest-first within each bucket.
+        const order = { in_progress: 0, completed: 1 } as Record<string, number>;
+        sorted.sort((a, b) => {
+          const sa = order[a.status] ?? 99;
+          const sb = order[b.status] ?? 99;
+          if (sa !== sb) return sa - sb;
           return b.createdAt - a.createdAt;
         });
         break;
@@ -502,13 +517,14 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     borderColor: colors.bg.screen,
   },
   // SPT-257 — status chip row sits below the search bar.
-  // SPT-257 follow-up — tighter top padding so the chips snug up under
-  // the search bar instead of floating in space.
+  // SPT-257 follow-up v2 — give the chips proper breathing room under
+  // the search bar (was too tight at spacing.xs). spacing.md feels
+  // visually coherent against the GlobalSearchBar's own padding.
   chipsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingTop: spacing.xs,
+    paddingTop: spacing.md,
   },
   statusChip: {
     flexDirection: 'row',
