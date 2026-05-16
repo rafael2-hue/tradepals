@@ -1286,17 +1286,19 @@ export default function JobDetailScreen({
             estimate is still in play (no official quote, no invoice). Once
             the electrician has priced the job, calibration is done by
             construction — they've already told the AI what they charge.
-            SPT-256 — also gate on `quoteStage === 'estimate'`. The
-            customer-initiated AI flows (voice / live / customer manual)
-            go through QuoteReview which writes quoteStage='estimate';
-            the electrician-initiated invoice flows (FAB "+ New Invoice"
-            and Home "New Invoice") write quoteStage='final' on creation.
-            That cleanly distinguishes "AI proposed a price you can
-            calibrate" from "electrician is building their own invoice
-            from scratch" — even when the electrician has typed numbers
-            into the invoice editor and the auto-save bumped
-            total_estimate_high. */}
-        {job.quoteStage === 'estimate' && !hasOfficialQuote && job.invoiceAmount == null && user?.id && (
+            SPT-256 — final fix: gate on the AI actually having
+            participated, signalled by a non-empty conversation array.
+            All the AI flows (customer voice / customer manual / live
+            session) build a conversation during the exchange. The
+            electrician's "+ New Invoice" paths (FAB + Home) create the
+            job with `conversation: []` and OfficialQuoteScreen never
+            appends to it, so an empty conversation is a reliable
+            "electrician wrote this from scratch" signal.
+
+            (quoteStage was tried first but turns out `create_guest_job`
+            doesn't persist it — DB column is always NULL, then defaults
+            to 'estimate' on load, so the gate always read true.) */}
+        {(job.conversation?.length ?? 0) > 0 && !hasOfficialQuote && job.invoiceAmount == null && user?.id && (
           <QuoteCalibrationRow job={job} electricianId={user.id} />
         )}
 
