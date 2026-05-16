@@ -129,13 +129,19 @@ async function handlePaymentCompleted(
   const electricianPayoutPounds = amountPounds - commissionPounds - referrerPayoutPounds;
 
   // SPT-79: settlement breakdown stored in pence to avoid float drift.
-  // payout_eligible_at = paid_at + 3 days is our platform dispute window.
+  // SPT-252: the prior 3-day dispute-window hold was removed — electricians
+  // need access to their funds straight away regardless of whether the
+  // customer paid via Stripe Checkout (hosted page) or in-app Payment
+  // Sheet. payout_eligible_at = paid_at so the next `issue-payouts`
+  // cron sweep picks the transfer up immediately. Dispute risk shifts
+  // from app-side hold to Stripe Connect's own reserve / claw-back
+  // mechanism (which already operates downstream of our transfer).
   const nowIso = new Date().toISOString();
   const referrerPayoutPence = referral
     ? Math.round(amountPence * Number(referral.referrer_commission_rate))
     : 0;
   const electricianPayoutPence = amountPence - commissionPence - referrerPayoutPence;
-  const payoutEligibleAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+  const payoutEligibleAt = nowIso;
 
   // Update the job record. Conditional on payment_status != 'paid'
   // so two near-simultaneous webhooks can't both succeed past our
