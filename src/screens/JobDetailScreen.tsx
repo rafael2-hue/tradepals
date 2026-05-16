@@ -1286,12 +1286,17 @@ export default function JobDetailScreen({
             estimate is still in play (no official quote, no invoice). Once
             the electrician has priced the job, calibration is done by
             construction — they've already told the AI what they charge.
-            SPT-256 — also gate on the AI actually having proposed a
-            price. A fresh manual draft (electrician taps "+ New Invoice"
-            on the FAB / Home) has total_estimate_high=0 — there's
-            nothing for the electrician to calibrate against, so the
-            row would just be noise. */}
-        {!hasOfficialQuote && job.invoiceAmount == null && user?.id && (job.quote?.total_estimate_high ?? 0) > 0 && (
+            SPT-256 — also gate on `quoteStage === 'estimate'`. The
+            customer-initiated AI flows (voice / live / customer manual)
+            go through QuoteReview which writes quoteStage='estimate';
+            the electrician-initiated invoice flows (FAB "+ New Invoice"
+            and Home "New Invoice") write quoteStage='final' on creation.
+            That cleanly distinguishes "AI proposed a price you can
+            calibrate" from "electrician is building their own invoice
+            from scratch" — even when the electrician has typed numbers
+            into the invoice editor and the auto-save bumped
+            total_estimate_high. */}
+        {job.quoteStage === 'estimate' && !hasOfficialQuote && job.invoiceAmount == null && user?.id && (
           <QuoteCalibrationRow job={job} electricianId={user.id} />
         )}
 
