@@ -4,12 +4,14 @@ import { supabase } from './supabase';
  * DEV UNLOCK FLAG — when true, all paywall gates are bypassed and every user
  * is treated as Pro tier with unlimited quotes and full feature access.
  *
- * Used for internal testing builds (e.g. Build 28) so we can exercise every
- * paid feature without needing an actual App Store subscription.
+ * Used for internal testing builds so we can exercise every paid feature
+ * without needing an actual App Store subscription.
  *
- * IMPORTANT: Set back to false before shipping production builds.
+ * MUST BE `false` IN ANY ARCHIVED / PRODUCTION BUILD. Leaving this on in
+ * production gives every user Grow-tier access for free (SPT-267). Flip to
+ * `true` only locally for ad-hoc testing, and revert before committing.
  */
-export const DEV_UNLOCK_ALL = true;
+export const DEV_UNLOCK_ALL = false;
 
 // SPT-201 (pricing pivot 2026-05-06) — display names renamed to
 // Core / Connect / Grow with new £15.99 / £39.99 / £69.99 price
