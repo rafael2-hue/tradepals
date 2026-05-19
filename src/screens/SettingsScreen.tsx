@@ -216,13 +216,6 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           onPress={() => navigation.navigate('Support')}
         />
         <SettingsRow
-          label="Saved Addresses"
-          icon={<Ionicons name="bookmark" size={18} color={colors.text.secondary} />}
-          onPress={() => {
-            Alert.alert('Coming Soon', 'Saved addresses will be available in a future update.');
-          }}
-        />
-        <SettingsRow
           label="Sign Out"
           destructive
           onPress={() => Alert.alert('Sign Out', 'Are you sure?', [
