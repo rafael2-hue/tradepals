@@ -721,7 +721,13 @@ function App() {
         {POSTHOG_API_KEY ? (
           <PHProvider
             apiKey={POSTHOG_API_KEY}
-            options={{ host: POSTHOG_HOST }}
+            // SPT-287 — disable event sending in dev builds so the
+            // Metro console stops getting spammed with
+            // PostHogFetchNetworkError when the host is unreachable
+            // from the simulator. Production (TestFlight + App Store)
+            // builds run with __DEV__ === false so prod telemetry is
+            // unaffected.
+            options={{ host: POSTHOG_HOST, disabled: __DEV__ }}
             autocapture={{
               captureScreens: false,
               captureTouches: true,
