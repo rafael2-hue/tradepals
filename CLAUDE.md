@@ -255,7 +255,7 @@ App-owned steps are marked **[APP]**. Everything else happens in WhatsApp / phon
 1. **Subscription (Apple IAP)** — primary lever:
    - **Core** £15.99/mo — 50 quotes/mo
    - **Connect** £39.99/mo — 200 quotes/mo + Messaging, AI Training, Customer Portal, Live AI Session, Activity Timeline, Instant Cashout
-   - **Grow** £69.99/mo — Unlimited quotes + BS 7671 Certs + Analytics
+   - **Grow** £69.99/mo — Unlimited quotes + BS 7671 Certs
 
 2. **Commission on invoice payments** — flat **2.9%** per Stripe-paid invoice, deducted before electrician payout. Positioned as payment processing margin (~Stripe + a hair), not the primary revenue lever.
 

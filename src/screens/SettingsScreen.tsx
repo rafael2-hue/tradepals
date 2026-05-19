@@ -280,14 +280,6 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           icon={<Ionicons name="card" size={18} color={colors.text.secondary} />}
           value={subStatus ? TIER_CONFIG[subStatus.tier].name : undefined}
           onPress={() => navigation.navigate('Subscription')}
-        />
-        <SettingsRow
-          label="Analytics"
-          icon={<Ionicons name="bar-chart" size={18} color={colors.text.secondary} />}
-          onPress={() => {
-            if (!requireFeature('analytics_dashboard')) return;
-            navigation.navigate('Analytics');
-          }}
           separator={false}
         />
       </SettingsGroup>

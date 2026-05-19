@@ -81,7 +81,6 @@ import InvoiceBrandingScreen from './src/screens/InvoiceBrandingScreen';
 import BankDetailsScreen from './src/screens/BankDetailsScreen';
 import IntegrationsScreen from './src/screens/IntegrationsScreen';
 import PayoutsScreen from './src/screens/PayoutsScreen';
-import AnalyticsScreen from './src/screens/AnalyticsScreen';
 import OnboardingFlow from './src/screens/onboarding/OnboardingFlow';
 import FeedbackScreen from './src/screens/FeedbackScreen';
 import CompleteProfileScreen from './src/screens/auth/CompleteProfileScreen';
@@ -353,7 +352,6 @@ function SettingsStackNavigator() {
           sheetCornerRadius: 24,
         }}
       />
-      <SettingsStack.Screen name="Analytics" component={AnalyticsScreen} />
       {/* SPT-70 — Support moved into Settings now that Referrals owns its
           tab slot. Keep ReferralEarnings registered here so legacy
           navigation.navigate('ReferralEarnings') deep links still work. */}

@@ -39,8 +39,7 @@ export type Feature =
   | 'live_quote_session'
   | 'activity_timeline'
   | 'instant_cashout'
-  | 'certificates'
-  | 'analytics_dashboard';
+  | 'certificates';
 
 // SPT-123 — feature distribution across tiers.
 //
@@ -73,7 +72,6 @@ const FEATURE_MIN_TIER: Record<Feature, SubscriptionTier> = {
   instant_cashout: 'starter',
   // Pro
   certificates: 'pro',
-  analytics_dashboard: 'pro',
 };
 
 const TIER_RANK: Record<SubscriptionTier, number> = { free: 0, starter: 1, pro: 2 };
@@ -90,7 +88,6 @@ const FEATURE_LABELS: Record<Feature, { name: string; tier: string }> = {
   activity_timeline: { name: 'Job Activity Timeline', tier: 'Connect' },
   instant_cashout: { name: 'Instant Cashout', tier: 'Connect' },
   certificates: { name: 'Compliance Certificates (BS 7671)', tier: 'Grow' },
-  analytics_dashboard: { name: 'Analytics Dashboard', tier: 'Grow' },
 };
 
 /** Check if a tier has access to a feature */
