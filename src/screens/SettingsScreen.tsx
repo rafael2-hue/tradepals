@@ -183,17 +183,20 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         </View>
       </TouchableOpacity>
 
-      {/* Account Section — top of page per SPT-134 */}
+      {/* SPT-285 — Consolidated from 10 fragmented sections to 4 groups
+          ordered by mental model + usage frequency. MONEY first (highest
+          frequency), HELP & ACCOUNT last. Sign Out moved out of the old
+          ACCOUNT group to the end of HELP & ACCOUNT so it's findable on
+          autopilot. Delete Account stays in its own standalone group at
+          the very bottom (SPT-142 — never adjacent to Sign Out). */}
+
+      {/* MONEY — bank, payouts, accounting integrations, subscription,
+          analytics. Analytics row will be removed by SPT-279. */}
       <SectionHeader
-        title="ACCOUNT"
+        title="MONEY"
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
       />
       <SettingsGroup>
-        <SettingsRow
-          label="Your Details"
-          icon={<Ionicons name="person" size={18} color={colors.text.secondary} />}
-          onPress={() => navigation.navigate('EditDetails')}
-        />
         <SettingsRow
           label="Bank details"
           icon={<Ionicons name="business" size={18} color={colors.text.secondary} />}
@@ -212,69 +215,51 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           onPress={() => navigation.navigate('Payouts')}
         />
         <SettingsRow
+          label="Accounting"
+          subtitle="Push to your books"
+          icon={<Ionicons name="book" size={18} color={colors.text.secondary} />}
+          value={describeIntegrationsSummary(freeagent, xero, qbo)}
+          onPress={() => navigation.navigate('Integrations')}
+        />
+        <SettingsRow
+          label="Subscription"
+          icon={<Ionicons name="card" size={18} color={colors.text.secondary} />}
+          value={subStatus ? TIER_CONFIG[subStatus.tier].name : undefined}
+          onPress={() => navigation.navigate('Subscription')}
+        />
+        <SettingsRow
           label="Analytics"
           icon={<Ionicons name="bar-chart" size={18} color={colors.text.secondary} />}
           onPress={() => {
             if (!requireFeature('analytics_dashboard')) return;
             navigation.navigate('Analytics');
           }}
-        />
-        {/* SPT-70 — Referral Earnings is now its own primary tab; the
-            Settings row was removed to avoid a duplicate entry point.
-            Support moved into Settings as a sub-row in its place. */}
-        <SettingsRow
-          label="Support"
-          icon={<Ionicons name="help-buoy" size={18} color={colors.text.secondary} />}
-          onPress={() => navigation.navigate('Support')}
-        />
-        <SettingsRow
-          label="Sign Out"
-          destructive
-          onPress={() => Alert.alert('Sign Out', 'Are you sure?', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Sign Out', style: 'destructive', onPress: signOut },
-          ])}
-          showChevron={false}
           separator={false}
         />
       </SettingsGroup>
+      {subStatus && (
+        <Text style={styles.footnote}>
+          {subStatus.quoteLimit === Infinity
+            ? `${subStatus.quotesUsed} quotes used this month.`
+            : `${subStatus.quotesUsed} of ${subStatus.quoteLimit} quotes used this month.`}
+        </Text>
+      )}
 
-      {/* SPT-231 — Integrations live in their own dedicated section
-          rather than mixed in with Bank / Payouts / Earnings in the
-          ACCOUNT group. They're a different mental model: connecting
-          accounting providers, not managing the trader's own profile. */}
-      {/* SPT-242 follow-up - "Integrations" renamed to "Accounting"
-          per SPT-251 (trade-friendly language, not SaaS/coder speak).
-          Electricians know what "accounting" means; FreeAgent, Xero,
-          and QuickBooks are accounting software. `git-network-outline`
-          was the most hacker-feeling glyph in the app; swapped for
-          `book-outline` (a ledger book). */}
+      {/* BUSINESS — your trader profile + the things customers see. */}
       <SectionHeader
-        title="ACCOUNTING"
+        title="BUSINESS"
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
       />
       <SettingsGroup>
         <SettingsRow
-          label="Accounting"
-          subtitle="Push to your books"
-          icon={<Ionicons name="book" size={18} color={colors.text.secondary} />}
-          value={describeIntegrationsSummary(freeagent, xero, qbo)}
-          onPress={() => navigation.navigate('Integrations')}
-          separator={false}
+          label="Your Details"
+          icon={<Ionicons name="person" size={18} color={colors.text.secondary} />}
+          onPress={() => navigation.navigate('EditDetails')}
         />
-      </SettingsGroup>
-
-      {/* Your Link Section */}
-      <SectionHeader
-        title="YOUR LINK"
-        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
-      />
-      <SettingsGroup>
         <SettingsRow
           label="Your Quote Code"
           icon={<Ionicons name="link" size={18} color={colors.text.secondary} />}
           value={electrician?.slug ?? undefined}
-          separator={false}
           onPress={() => {
             if (electrician?.slug) {
               Alert.alert('Quote Code', electrician.slug, [
@@ -300,56 +285,22 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
             }
           }}
         />
-      </SettingsGroup>
-      <Text style={styles.footnote}>
-        Customers tap this link for an instant AI quote.
-      </Text>
-
-      {/* Subscription Section — SPT-134: demoted from a hero card to a single
-          row that mirrors the rest of Settings. The right-side value shows
-          the current tier; tapping pushes the same SubscriptionScreen as
-          before. */}
-      <SectionHeader
-        title="SUBSCRIPTION"
-        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
-      />
-      <SettingsGroup>
         <SettingsRow
-          label="Subscription"
-          icon={<Ionicons name="card" size={18} color={colors.text.secondary} />}
-          value={subStatus ? TIER_CONFIG[subStatus.tier].name : undefined}
-          separator={false}
-          onPress={() => navigation.navigate('Subscription')}
+          label="Invoice branding"
+          icon={<Ionicons name="color-palette" size={18} color={colors.text.secondary} />}
+          onPress={() => navigation.navigate('InvoiceBranding')}
         />
-      </SettingsGroup>
-      {subStatus && (
-        <Text style={styles.footnote}>
-          {subStatus.quoteLimit === Infinity
-            ? `${subStatus.quotesUsed} quotes used this month.`
-            : `${subStatus.quotesUsed} of ${subStatus.quoteLimit} quotes used this month.`}
-        </Text>
-      )}
-
-      {/* AI Section */}
-      <SectionHeader
-        title="AI"
-        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
-      />
-      <SettingsGroup>
         <SettingsRow
           label="Train Your AI"
           icon={<Ionicons name="sparkles" size={18} color={colors.text.secondary} />}
-          separator={false}
           onPress={() => { if (requireFeature('ai_training')) navigation.navigate('TrainAI'); }}
+          separator={false}
         />
       </SettingsGroup>
-      <Text style={styles.footnote}>
-        Pricing, services, and custom AI instructions.
-      </Text>
 
-      {/* Notifications Section */}
+      {/* APP — how the app behaves on this device. */}
       <SectionHeader
-        title="NOTIFICATIONS"
+        title="APP"
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
       />
       <SettingsGroup>
@@ -359,19 +310,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           switchValue={notifications}
           onSwitchChange={() => setNotifications(!notifications)}
           showChevron={false}
-          separator={false}
         />
-      </SettingsGroup>
-      <Text style={styles.footnote}>
-        Get notified when your quote is ready.
-      </Text>
-
-      {/* Appearance Section — SPT-150 */}
-      <SectionHeader
-        title="APPEARANCE"
-        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
-      />
-      <SettingsGroup>
         {(['light', 'dark', 'system'] as ThemePreference[]).map((opt, i, arr) => {
           const label = opt === 'light' ? 'Light' : opt === 'dark' ? 'Dark' : 'System';
           const iconName: 'sunny' | 'moon' | 'phone-portrait' =
@@ -394,35 +333,23 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           );
         })}
       </SettingsGroup>
-      <Text style={styles.footnote}>
-        System follows your iPhone’s Display setting.
-      </Text>
 
-      {/* SPT-217 — Invoice branding (colour + icon picker). */}
+      {/* HELP & ACCOUNT — reference rows + session controls.
+          Sign Out sits at the very bottom of this group (above the
+          standalone Delete Account group below) so it's findable
+          without scanning. */}
       <SectionHeader
-        title="BRANDING"
+        title="HELP & ACCOUNT"
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
       />
       <SettingsGroup>
         <SettingsRow
-          label="Invoice branding"
-          icon={<Ionicons name="color-palette" size={18} color={colors.text.secondary} />}
-          separator={false}
-          onPress={() => navigation.navigate('InvoiceBranding')}
+          label="Support"
+          icon={<Ionicons name="help-buoy" size={18} color={colors.text.secondary} />}
+          onPress={() => navigation.navigate('Support')}
         />
-      </SettingsGroup>
-      <Text style={styles.footnote}>
-        Brand colour + icon shown on customer-facing invoices.
-      </Text>
-
-      {/* About Section */}
-      <SectionHeader
-        title="ABOUT"
-        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
-      />
-      <SettingsGroup>
-        {/* SPT-219 — Walkthrough lives here (canonical), no longer
-            in per-screen header help buttons. */}
+        {/* SPT-219 — Walkthrough's canonical entry; per-screen header
+            help buttons were retired in favour of this one. */}
         <SettingsRow
           label="App walkthrough"
           icon={<Ionicons name="play-circle-outline" size={18} color={colors.text.secondary} />}
@@ -430,7 +357,17 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         />
         <SettingsRow label="Terms of Service" onPress={() => Linking.openURL('https://TradePals.co/terms')} />
         <SettingsRow label="Privacy Policy" onPress={() => Linking.openURL('https://TradePals.co/privacy')} />
-        <SettingsRow label="Version" value="1.0.0" separator={false} />
+        <SettingsRow label="Version" value="1.0.0" />
+        <SettingsRow
+          label="Sign Out"
+          destructive
+          onPress={() => Alert.alert('Sign Out', 'Are you sure?', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Sign Out', style: 'destructive', onPress: signOut },
+          ])}
+          showChevron={false}
+          separator={false}
+        />
       </SettingsGroup>
 
       <HelpWalkthrough
