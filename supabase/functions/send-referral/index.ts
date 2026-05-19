@@ -81,8 +81,19 @@ async function sendInviteEmail(params: {
           </div>
           ${params.note ? `<p style="font-size:14px;color:#525252;font-style:italic;margin:0 0 24px;">"${params.note}"</p>` : ''}
           <a href="${params.inviteUrl}" style="display:inline-block;background:#007AFF;color:#fff;text-decoration:none;padding:14px 28px;border-radius:12px;font-size:16px;font-weight:600;">Claim this lead</a>
+
+          <div style="margin:32px 0 0;">
+            <p style="margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#8E8E93;">How to claim</p>
+            <ol style="margin:0;padding:0 0 0 20px;font-size:14px;color:#525252;line-height:22px;">
+              <li style="margin:0 0 6px;">Tap the blue <strong>Claim this lead</strong> button above.</li>
+              <li style="margin:0 0 6px;">If you don't already have TradePals, install it when prompted.</li>
+              <li style="margin:0 0 6px;">Open the app — your invite is auto-claimed and the lead from ${params.referrerName} lands on your home screen.</li>
+              <li style="margin:0;">Quote, visit, and invoice as normal — TradePals deducts the 10% referral fee automatically when the customer pays.</li>
+            </ol>
+          </div>
+
           <p style="font-size:12px;color:#8E8E93;margin:24px 0 0;line-height:18px;">
-            TradePals is the voice-first business assistant for UK electricians. When the customer pays, ${params.referrerName} earns a 10% referral fee and you keep the rest after the standard platform commission.
+            TradePals is the workflow tool for tradesmen — quote, invoice, and certify by voice. When the customer pays, ${params.referrerName} earns a 10% referral fee and you keep the rest after the standard platform commission.
           </p>
         </div>
       `,
