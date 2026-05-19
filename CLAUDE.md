@@ -57,28 +57,41 @@ If the hook isn't firing (no `<metro-tail>` block), verify:
 
 ## What TradePals Is
 
-A **voice-first AI business assistant for UK electricians**. The electrician speaks naturally to their phone — "just done a consumer unit swap at 14 Elm Road for Mrs Patel" — and the AI generates a quote, sends an invoice, or auto-fills the BS 7671 certificate. The whole business cycle runs through conversation.
+**The workflow tool for tradesmen.** TradePals owns the document-producing steps of a job — customer self-quote (one path only), invoice, certificate — plus lead-passing between tradesmen. **Communication is intentionally out-of-app** (call / SMS / WhatsApp) because that's where tradesmen already operate. Don't propose in-app chat unless explicitly asked.
 
-**This is a 1 of 1.** Nobody else is building a conversational AI that covers the full electrician lifecycle end-to-end by voice.
+### The canonical workflow
 
-### Two modes
+App-owned steps are marked **[APP]**. Everything else happens in WhatsApp / phone / in person.
 
-1. **Electrician mode** — voice + manual to run the business (quote, invoice, certify, manage customers).
-2. **Customer mode** — guest flow via the electrician's unique link (`tradepals.co/<slug>`). Voice or manual quote, no signup, pays invoice via Apple Pay / Google Pay / card.
+**Path A — direct lead (electrician contacted directly):**
 
-### Core flow
+1. Electrician receives a call / message / WhatsApp from a customer
+2. Electrician quotes the customer by call / message / WhatsApp
+3. Electrician goes to see the customer
+   - **3a.** If too far → refer the lead via the **Network** tab, take a configurable % if it converts
+4. **[APP]** Send the final invoice via TradePals
+5. Complete the job
+6. **[APP]** Complete + send the final certificate via TradePals
 
-```
-Customer taps electrician's link
-  → Opens TradePals as guest
-    → Voice/Manual/Live quote with AI
-      → Books the job (electrician notified)
-        → Electrician visits site, writes official quote
-          → Sends invoice + Stripe payment link
-            → Customer pays in-app
-              → Platform deducts 2.9% commission
-                → Electrician payout
-```
+**Path B — customer self-quotes via `tradepals.co/<slug>`:**
+
+1. **[APP]** Customer self-quotes (Voice / Manual / Live AI)
+2. **[APP]** Electrician receives the quote as a push notification
+3. Electrician confirms details with the customer by call / message / WhatsApp
+4. Electrician goes to see the customer
+   - **4a.** Same referral option as 3a
+5. **[APP]** Send the final invoice via TradePals
+6. Complete the job
+7. **[APP]** Complete + send the final certificate via TradePals
+
+**Both paths converge at the same final three steps** (invoice → complete → certificate). Any UI surfacing job state should be path-agnostic.
+
+### Scope rules this workflow gives us
+
+- **No electrician-side "create AI quote" entry point.** Quoting happens via WhatsApp (Path A) or arrives from the customer (Path B). This is why SPT-278 was cancelled.
+- **The Network tab is workflow step 3a/4a**, not a referral-earnings ledger. SPT-282's "wow" polish should lean into the workflow-stage feel.
+- **Invoice + Certificate are the two electrician-side documents.** Every primary CTA should funnel toward one of these.
+- **Path A has zero in-app visibility before step 4** — accepted limitation. Analytics that depend on the customer→quote→invoice funnel only work for Path B. We'll bring that side of things in later; not a problem to solve right now.
 
 ---
 
