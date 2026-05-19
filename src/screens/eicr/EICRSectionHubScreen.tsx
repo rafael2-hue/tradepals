@@ -668,6 +668,7 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
+                  style={styles.cameraShortcutsScroll}
                   contentContainerStyle={styles.cameraShortcutsRow}
                 >
                   {Array.from(CAMERA_ELIGIBLE_SECTIONS).map((sectionKey) => (
@@ -907,11 +908,20 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   cameraShortcuts: {
     marginBottom: spacing.md,
   },
+  // SPT-290 follow-up — ScrollView must allow overflow so the iOS chip
+  // shadows can render outside the scroll clip rect (they were getting
+  // cut off cleanly along the bottom edge otherwise).
+  cameraShortcutsScroll: {
+    overflow: 'visible',
+  },
   cameraShortcutsRow: {
     flexDirection: 'row',
     gap: spacing.sm,
     // SPT-250 polish — no flexWrap; row scrolls horizontally instead.
     paddingRight: spacing.lg,
+    // SPT-290 follow-up — tiny vertical padding so the chip drop-shadow
+    // has room to render above and below without touching neighbours.
+    paddingVertical: 4,
   },
   // SPT-290 — borderless chips with a tight per-chip drop-shadow so they
   // read as individual buttons. Standard shadows.sm (blur 8) bled the
