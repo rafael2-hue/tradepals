@@ -10,6 +10,7 @@ import {
   ScrollView,
   ActionSheetIOS,
   Platform,
+  Image,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
@@ -144,11 +145,27 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           row in the Your Link section below — no functionality lost, just
           replaced the prominent surface with something that earns the
           electrician's eye every time they open Settings. */}
+      {/* SPT-284 — enlarged, heavily-blurred logo_url as a subtle hue
+          background. Wrapped in a clip view (separate from the outer
+          card shadow) so the rounded corners mask the blurred image
+          cleanly on both iOS + Android. An opaque colors.bg.card
+          overlay sits on top of the blur to keep text fully readable. */}
       <TouchableOpacity
         style={styles.profileCard}
         activeOpacity={0.85}
         onPress={() => navigation.navigate('Payouts')}
       >
+        {electrician?.logo_url ? (
+          <View style={styles.profileCardBgClip} pointerEvents="none">
+            <Image
+              source={{ uri: electrician.logo_url }}
+              style={styles.profileCardBg}
+              blurRadius={40}
+              resizeMode="cover"
+            />
+            <View style={styles.profileCardOverlay} />
+          </View>
+        ) : null}
         <View style={styles.profileInfo}>
           <Text style={styles.profileBusiness}>
             {electrician?.business_name ?? 'My Business'}
@@ -499,6 +516,29 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     ...shadows.sm,
+  },
+  // SPT-284 — clip view sits underneath the content layers but inside
+  // the card's rounded corners. Keeps the blurred image from bleeding
+  // past the radius. Separate from the outer card so the shadow on
+  // profileCard isn't clipped.
+  profileCardBgClip: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: radii.lg,
+    overflow: 'hidden',
+  },
+  profileCardBg: {
+    ...StyleSheet.absoluteFillObject,
+    // Enlarge the image so the blurred edge artefacts sit outside the
+    // visible clip area — gives the "enlarged version" feel the ticket
+    // describes without trying to set explicit dimensions.
+    transform: [{ scale: 1.25 }],
+  },
+  // ~82% opacity over the blur lets a hint of the logo's hue show
+  // through while keeping text contrast WCAG-AA against text.primary.
+  profileCardOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.bg.card,
+    opacity: 0.82,
   },
   profileInfo: {
     flex: 1,
