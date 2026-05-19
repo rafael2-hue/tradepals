@@ -14,7 +14,7 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useColors } from '../hooks/useColors';
-import { typography } from '../constants/typography';
+import { typography, fontFamilies } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
@@ -194,24 +194,26 @@ export default function ReferralEarningsScreen({ navigation }: { navigation: any
         showsVerticalScrollIndicator={false}
         {...useScrollToHideTabBar()}
       >
-        {/* Earnings summary */}
+        {/* SPT-282 — Summary card left-aligned + caps labels to match the
+            rest of the app's hero card pattern (Settings EarnedToday,
+            JobDetail hero). Hairline summaryDivider dropped per SPT-229
+            (no hairlines on card content). */}
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryBigLabel}>Paid to you</Text>
+          <Text style={styles.summaryBigLabel}>PAID TO YOU</Text>
           <Text style={styles.summaryBig}>{formatGBP(earnings.paid)}</Text>
           <View style={styles.summarySplit}>
             <View style={styles.summaryHalf}>
-              <Text style={styles.summarySmallLabel}>Pending</Text>
+              <Text style={styles.summarySmallLabel}>PENDING</Text>
               <Text style={styles.summarySmall}>{formatGBP(earnings.pending)}</Text>
             </View>
-            <View style={styles.summaryDivider} />
             <View style={styles.summaryHalf}>
-              <Text style={styles.summarySmallLabel}>Lifetime</Text>
+              <Text style={styles.summarySmallLabel}>LIFETIME</Text>
               <Text style={styles.summarySmall}>{formatGBP(earnings.total)}</Text>
             </View>
           </View>
         </View>
 
-        <Text style={styles.sectionLabel}>Leads you've shared</Text>
+        <Text style={styles.sectionLabel}>LEADS YOU'VE SHARED</Text>
 
         {loading ? (
           <ActivityIndicator style={{ marginTop: spacing.xxxl }} color={colors.payment} />
@@ -335,37 +337,34 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   summaryCard: {
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    padding: spacing.xl,
+    padding: layout.cardPadding,
     marginBottom: spacing.xl,
-    alignItems: 'center',
+    alignItems: 'flex-start',
     ...shadows.sm,
   },
   summaryBigLabel: {
-    ...typography.caption,
+    ...typography.overline,
     color: colors.text.tertiary,
+    letterSpacing: 1,
     marginBottom: spacing.xs,
   },
   summaryBig: {
     fontSize: 34,
-    fontFamily: 'Inter_500Medium',
+    fontFamily: fontFamilies.medium,
     letterSpacing: -1,
     color: colors.text.primary,
     marginBottom: spacing.lg,
   },
   summarySplit: {
     flexDirection: 'row',
-    alignItems: 'stretch',
     alignSelf: 'stretch',
+    gap: spacing.xl,
   },
-  summaryHalf: { flex: 1, alignItems: 'center' },
-  summaryDivider: {
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border.light,
-    marginHorizontal: spacing.md,
-  },
+  summaryHalf: { flex: 1, alignItems: 'flex-start' },
   summarySmallLabel: {
-    ...typography.caption,
+    ...typography.overline,
     color: colors.text.tertiary,
+    letterSpacing: 1,
     marginBottom: 2,
   },
   summarySmall: {
@@ -376,11 +375,12 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   sectionLabel: {
     ...typography.overline,
     color: colors.text.tertiary,
+    letterSpacing: 1,
     marginBottom: spacing.md,
   },
   rowCard: {
     backgroundColor: colors.bg.card,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     padding: spacing.md,
     marginBottom: spacing.sm,
     ...shadows.sm,
