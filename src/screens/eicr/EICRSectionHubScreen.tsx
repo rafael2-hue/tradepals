@@ -913,6 +913,9 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     // SPT-250 polish — no flexWrap; row scrolls horizontally instead.
     paddingRight: spacing.lg,
   },
+  // SPT-290 — borderless chips; soft shadow replaces the grey hairline
+  // so the pills still read as floating tappables (same principle as
+  // SPT-229 for card surfaces).
   cameraShortcutChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -921,8 +924,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     paddingVertical: 6,
     borderRadius: radii.pill,
     backgroundColor: colors.bg.card,
-    borderWidth: 1,
-    borderColor: colors.border.light,
+    ...shadows.sm,
   },
   cameraShortcutText: {
     ...typography.captionBold,
