@@ -184,16 +184,70 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       </TouchableOpacity>
 
       {/* SPT-285 — Consolidated from 10 fragmented sections to 4 groups
-          ordered by mental model + usage frequency. MONEY first (highest
-          frequency), HELP & ACCOUNT last. Sign Out moved out of the old
-          ACCOUNT group to the end of HELP & ACCOUNT so it's findable on
-          autopilot. Delete Account stays in its own standalone group at
-          the very bottom (SPT-142 — never adjacent to Sign Out). */}
+          ordered by mental model + usage frequency. MY BUSINESS first
+          (the trader's own identity / customer-facing stuff), MY FINANCES
+          second, then APP, then HELP & ACCOUNT. Sign Out lives at the
+          end of HELP & ACCOUNT so it's findable on autopilot. Delete
+          Account stays in its own standalone group at the very bottom
+          (SPT-142 — never adjacent to Sign Out). */}
 
-      {/* MONEY — bank, payouts, accounting integrations, subscription,
+      {/* MY BUSINESS — your trader profile + the things customers see. */}
+      <SectionHeader
+        title="MY BUSINESS"
+        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
+      />
+      <SettingsGroup>
+        <SettingsRow
+          label="Your Details"
+          icon={<Ionicons name="person" size={18} color={colors.text.secondary} />}
+          onPress={() => navigation.navigate('EditDetails')}
+        />
+        <SettingsRow
+          label="Your Quote Code"
+          icon={<Ionicons name="link" size={18} color={colors.text.secondary} />}
+          value={electrician?.slug ?? undefined}
+          onPress={() => {
+            if (electrician?.slug) {
+              Alert.alert('Quote Code', electrician.slug, [
+                {
+                  text: 'Copy Code',
+                  onPress: () => {
+                    Clipboard.setStringAsync(electrician.slug!);
+                    Alert.alert('Copied!', 'Quote code copied to clipboard.');
+                  },
+                },
+                {
+                  text: 'Share Link',
+                  onPress: () => {
+                    if (!requireFeature('customer_link')) return;
+                    Share.share({
+                      message: `Get a free instant quote for your electrical work: https://TradePals.co/${electrician.slug}`,
+                      url: `https://TradePals.co/${electrician.slug}`,
+                    });
+                  },
+                },
+                { text: 'Cancel', style: 'cancel' },
+              ]);
+            }
+          }}
+        />
+        <SettingsRow
+          label="Invoice branding"
+          icon={<Ionicons name="color-palette" size={18} color={colors.text.secondary} />}
+          onPress={() => navigation.navigate('InvoiceBranding')}
+        />
+        <SettingsRow
+          label="Train Your AI"
+          icon={<Ionicons name="sparkles" size={18} color={colors.text.secondary} />}
+          onPress={() => { if (requireFeature('ai_training')) navigation.navigate('TrainAI'); }}
+          separator={false}
+        />
+      </SettingsGroup>
+
+      {/* MY FINANCES — bank, payouts, accounting integrations, subscription,
           analytics. Analytics row will be removed by SPT-279. */}
       <SectionHeader
-        title="MONEY"
+        title="MY FINANCES"
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
       />
       <SettingsGroup>
@@ -245,59 +299,6 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         </Text>
       )}
 
-      {/* BUSINESS — your trader profile + the things customers see. */}
-      <SectionHeader
-        title="BUSINESS"
-        style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
-      />
-      <SettingsGroup>
-        <SettingsRow
-          label="Your Details"
-          icon={<Ionicons name="person" size={18} color={colors.text.secondary} />}
-          onPress={() => navigation.navigate('EditDetails')}
-        />
-        <SettingsRow
-          label="Your Quote Code"
-          icon={<Ionicons name="link" size={18} color={colors.text.secondary} />}
-          value={electrician?.slug ?? undefined}
-          onPress={() => {
-            if (electrician?.slug) {
-              Alert.alert('Quote Code', electrician.slug, [
-                {
-                  text: 'Copy Code',
-                  onPress: () => {
-                    Clipboard.setStringAsync(electrician.slug!);
-                    Alert.alert('Copied!', 'Quote code copied to clipboard.');
-                  },
-                },
-                {
-                  text: 'Share Link',
-                  onPress: () => {
-                    if (!requireFeature('customer_link')) return;
-                    Share.share({
-                      message: `Get a free instant quote for your electrical work: https://TradePals.co/${electrician.slug}`,
-                      url: `https://TradePals.co/${electrician.slug}`,
-                    });
-                  },
-                },
-                { text: 'Cancel', style: 'cancel' },
-              ]);
-            }
-          }}
-        />
-        <SettingsRow
-          label="Invoice branding"
-          icon={<Ionicons name="color-palette" size={18} color={colors.text.secondary} />}
-          onPress={() => navigation.navigate('InvoiceBranding')}
-        />
-        <SettingsRow
-          label="Train Your AI"
-          icon={<Ionicons name="sparkles" size={18} color={colors.text.secondary} />}
-          onPress={() => { if (requireFeature('ai_training')) navigation.navigate('TrainAI'); }}
-          separator={false}
-        />
-      </SettingsGroup>
-
       {/* APP — how the app behaves on this device. */}
       <SectionHeader
         title="APP"
@@ -337,7 +338,9 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       {/* HELP & ACCOUNT — reference rows + session controls.
           Sign Out sits at the very bottom of this group (above the
           standalone Delete Account group below) so it's findable
-          without scanning. */}
+          without scanning. Support + App walkthrough are intentionally
+          icon-less per design: text-only reads cleaner for low-frequency
+          reference rows. */}
       <SectionHeader
         title="HELP & ACCOUNT"
         style={{ paddingHorizontal: layout.screenPadding, paddingTop: layout.sectionGap }}
@@ -345,14 +348,10 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
       <SettingsGroup>
         <SettingsRow
           label="Support"
-          icon={<Ionicons name="help-buoy" size={18} color={colors.text.secondary} />}
           onPress={() => navigation.navigate('Support')}
         />
-        {/* SPT-219 — Walkthrough's canonical entry; per-screen header
-            help buttons were retired in favour of this one. */}
         <SettingsRow
           label="App walkthrough"
-          icon={<Ionicons name="play-circle-outline" size={18} color={colors.text.secondary} />}
           onPress={() => setShowWalkthrough(true)}
         />
         <SettingsRow label="Terms of Service" onPress={() => Linking.openURL('https://TradePals.co/terms')} />
