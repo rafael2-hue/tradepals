@@ -46,6 +46,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useColors } from '../hooks/useColors';
+import { colors as staticColors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
@@ -55,8 +56,11 @@ import { useKeyboard } from '../hooks/useKeyboardVisible';
 import Button from '../components/ui/Button';
 import ColorPicker from '../components/ui/ColorPicker';
 
-const DEFAULT_PRIMARY = '#007AFF';
-const DEFAULT_SECONDARY = '#0D0D0D';
+// SPT-276 — defaults pull from the static design tokens so a palette
+// shift in colors.ts cascades here too. Static (not useColors) because
+// module-level constants can't subscribe to a hook.
+const DEFAULT_PRIMARY = staticColors.payment;
+const DEFAULT_SECONDARY = staticColors.accent;
 
 export default function InvoiceBrandingScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
@@ -469,7 +473,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     },
     previewAvatarLetter: {
       ...typography.h3,
-      color: '#FFFFFF',
+      color: colors.white,
     },
     previewBusinessName: {
       ...typography.h3,
@@ -535,7 +539,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     },
     previewPayLabel: {
       ...typography.label,
-      color: '#FFFFFF',
+      color: colors.white,
     },
     // Logo upload affordance — passive surface, no border.
     logoUploadCard: {

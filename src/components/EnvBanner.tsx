@@ -7,13 +7,16 @@
 import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors } from '../constants/colors';
 
 const ENV = (process.env.EXPO_PUBLIC_ENV ?? 'development').toLowerCase();
 const IS_PROD = ENV === 'production' || ENV === 'prod';
 
+// SPT-276 — pulls bg/fg from design tokens. STAGING uses warning amber,
+// DEV uses the onyx accent — both stand-in semantics rather than raw hex.
 const LABELS: Record<string, { text: string; bg: string; fg: string }> = {
-  staging: { text: 'STAGING', bg: '#FF9500', fg: '#FFFFFF' },
-  development: { text: 'DEV', bg: '#0D0D0D', fg: '#FFFFFF' },
+  staging: { text: 'STAGING', bg: colors.status.warning, fg: colors.white },
+  development: { text: 'DEV', bg: colors.accent, fg: colors.white },
 };
 
 export default function EnvBanner() {

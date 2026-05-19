@@ -8,6 +8,7 @@
 
 import React from 'react';
 import { View, Text, Image, StyleSheet, ImageSourcePropType } from 'react-native';
+import { colors } from '../../constants/colors';
 
 type SupportedProvider = 'freeagent' | 'xero' | 'quickbooks' | 'sage' | 'wave';
 
@@ -102,11 +103,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // SPT-276 — backgroundColor + borderColor pull from design tokens so
+  // the wrapper tracks the palette even though the integration brand
+  // colours (FreeAgent, Xero, QuickBooks, Sage, Wave) remain literal
+  // brand hex per their official guidelines.
   assetCircle: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg.card,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E5E5E5',
+    borderColor: colors.border.light,
   },
 });
