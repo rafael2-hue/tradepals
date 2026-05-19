@@ -71,7 +71,7 @@ type QuickActionId =
   | 'new_certificate'
   | 'live_session'
   | 'pass_lead'
-  | 'view_earnings'
+  | 'view_payouts'
   | 'train_ai';
 
 // SPT-220 follow-up - bumped to v2 when we switched the ranking model
@@ -86,7 +86,7 @@ const QUICK_ACTION_DEFAULT_ORDER: QuickActionId[] = [
   'new_certificate',
   'live_session',
   'pass_lead',
-  'view_earnings',
+  'view_payouts',
   'train_ai',
 ];
 
@@ -114,7 +114,7 @@ const ACTION_CONFIG: Record<QuickActionId, QuickActionConfig> = {
   new_certificate: { title: 'New Certificate', metricLabel: '', metricValue: '', icon: 'document-text', metricIsStat: false },
   live_session: { title: 'Live AI Session', metricLabel: '', metricValue: '', icon: 'videocam', metricIsStat: false },
   pass_lead: { title: 'Pass a Lead', metricLabel: 'EARNED', metricValue: '£0.00', icon: 'share-social', metricIsStat: true },
-  view_earnings: { title: 'View Earnings', metricLabel: 'TODAY', metricValue: '£0.00', icon: 'cash', metricIsStat: true },
+  view_payouts: { title: 'View Payouts', metricLabel: 'TODAY', metricValue: '£0.00', icon: 'cash', metricIsStat: true },
   train_ai: { title: 'Train AI', metricLabel: '', metricValue: '', icon: 'sparkles', metricIsStat: false },
 };
 
@@ -371,8 +371,8 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
     navigation.navigate('Network');
   };
 
-  const handleViewEarnings = () => {
-    navigation.navigate('Settings', { screen: 'Earnings' });
+  const handleViewPayouts = () => {
+    navigation.navigate('Settings', { screen: 'Payouts' });
   };
 
   const handleTrainAI = () => {
@@ -490,8 +490,8 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
                 return () => trackAndRun('live_session', handleLiveSession);
               case 'pass_lead':
                 return () => trackAndRun('pass_lead', handlePassLead);
-              case 'view_earnings':
-                return () => trackAndRun('view_earnings', handleViewEarnings);
+              case 'view_payouts':
+                return () => trackAndRun('view_payouts', handleViewPayouts);
               case 'train_ai':
                 return () => trackAndRun('train_ai', handleTrainAI);
               case 'new_certificate':
@@ -512,7 +512,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             if (id === 'new_invoice') {
               return { ...base, metricValue: String(stats.draftCount) };
             }
-            if (id === 'view_earnings') {
+            if (id === 'view_payouts') {
               return { ...base, metricValue: formatGBP(stats.moneyInToday) };
             }
             if (id === 'pass_lead') {

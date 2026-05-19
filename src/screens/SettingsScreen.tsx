@@ -195,11 +195,6 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
           onPress={() => navigation.navigate('Payouts')}
         />
         <SettingsRow
-          label="Earnings"
-          icon={<Ionicons name="receipt" size={18} color={colors.text.secondary} />}
-          onPress={() => navigation.navigate('Earnings')}
-        />
-        <SettingsRow
           label="Analytics"
           icon={<Ionicons name="bar-chart" size={18} color={colors.text.secondary} />}
           onPress={() => {

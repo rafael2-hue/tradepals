@@ -76,9 +76,9 @@ export const GLOBAL_ACTIONS: ActionDef[] = [
     aliases: ['refer', 'network', 'hand off', 'share lead'],
   },
   {
-    id: 'view_earnings',
-    title: 'View Earnings',
-    subtitle: 'Paid jobs, fees, payouts',
+    id: 'view_payouts',
+    title: 'View Payouts',
+    subtitle: 'Paid jobs, fees, balance',
     icon: 'cash-outline',
     aliases: ['money', 'income', 'payouts', 'earnings'],
   },

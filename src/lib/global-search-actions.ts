@@ -104,8 +104,8 @@ export async function activateSearchResult(
         case 'pass_lead':
           nav.navigate('Network');
           return;
-        case 'view_earnings':
-          nav.navigate('Settings', { screen: 'Earnings' });
+        case 'view_payouts':
+          nav.navigate('Settings', { screen: 'Payouts' });
           return;
         case 'view_settings':
           nav.navigate('Settings');

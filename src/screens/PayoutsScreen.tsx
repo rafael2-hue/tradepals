@@ -22,7 +22,6 @@ import {
   Alert,
   Pressable,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useColors } from '../hooks/useColors';
 import { typography, fontFamilies } from '../constants/typography';
@@ -200,17 +199,6 @@ export default function PayoutsScreen({ navigation }: { navigation: any }) {
           />
         </View>
 
-        <Pressable
-          style={styles.linkRow}
-          onPress={() => navigation.navigate('Earnings')}
-        >
-          <Ionicons name="receipt-outline" size={18} color={colors.text.secondary} />
-          <Text style={styles.linkRowText} numberOfLines={1}>
-            Per-job earnings breakdown
-          </Text>
-          <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
-        </Pressable>
-
         <Text style={styles.sectionHeader}>PAYOUT HISTORY</Text>
         {history.length === 0 ? (
           <EmptyState
@@ -351,22 +339,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     ...typography.caption,
     color: colors.text.tertiary,
     marginTop: spacing.xs,
-  },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xl,
-    marginBottom: spacing.lg,
-    ...shadows.sm,
-  },
-  linkRowText: {
-    ...typography.body,
-    color: colors.text.primary,
-    flex: 1,
   },
   sectionHeader: {
     ...typography.overline,

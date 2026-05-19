@@ -79,7 +79,6 @@ import TrainAIScreen from './src/screens/TrainAIScreen';
 import EditDetailsScreen from './src/screens/EditDetailsScreen';
 import InvoiceBrandingScreen from './src/screens/InvoiceBrandingScreen';
 import BankDetailsScreen from './src/screens/BankDetailsScreen';
-import EarningsScreen from './src/screens/EarningsScreen';
 import IntegrationsScreen from './src/screens/IntegrationsScreen';
 import PayoutsScreen from './src/screens/PayoutsScreen';
 import AnalyticsScreen from './src/screens/AnalyticsScreen';
@@ -342,7 +341,6 @@ function SettingsStackNavigator() {
       />
       <SettingsStack.Screen name="BankDetails" component={BankDetailsScreen} />
       <SettingsStack.Screen name="Payouts" component={PayoutsScreen} />
-      <SettingsStack.Screen name="Earnings" component={EarningsScreen} />
       {/* SPT-242 - Integrations as a slide-up sheet (matches Invoice /
           Cert sheet pattern). Three stacked detail cards inside. */}
       <SettingsStack.Screen
