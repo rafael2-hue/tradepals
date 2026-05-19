@@ -528,10 +528,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   profileCardBg: {
     ...StyleSheet.absoluteFillObject,
-    // Enlarge the image so the blurred edge artefacts sit outside the
-    // visible clip area — gives the "enlarged version" feel the ticket
-    // describes without trying to set explicit dimensions.
-    transform: [{ scale: 1.25 }],
   },
   // ~82% opacity over the blur lets a hint of the logo's hue show
   // through while keeping text contrast WCAG-AA against text.primary.
