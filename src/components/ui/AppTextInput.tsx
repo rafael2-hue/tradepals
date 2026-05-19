@@ -74,6 +74,12 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     borderRadius: radii.md,
     paddingHorizontal: spacing.lg,
     ...typography.body,
+    // SPT-286 — typography.body carries lineHeight:24 for static body
+    // text, but on editable TextInput iOS re-measures the line box
+    // every time a glyph is inserted, producing the per-keystroke
+    // character wobble. Clearing lineHeight lets iOS use the font's
+    // intrinsic line height and the cursor stays stable.
+    lineHeight: undefined,
     color: colors.text.primary,
   },
   inputFocused: {
