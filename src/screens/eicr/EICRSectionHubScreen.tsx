@@ -377,14 +377,31 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
 
   // SPT-250 follow-up — once a cert is completed it's locked: the
   // bottom Save/Complete/Export bar disappears and the header swaps the
-  // Voice pill for a "…" UIMenu (Edit / Send / Delete). Tapping Edit
-  // flips this back so the bar re-appears for revisions.
-  const [editingCompleted, setEditingCompleted] = useState(false);
+  // Voice pill for a "…" UIMenu (Edit / Send / Delete).
+  //
+  // SPT-291 — when this screen is opened with `forceEdit: true` (the
+  // ellipsis > Edit path from the locked pushed page), `editingCompleted`
+  // initialises to true so the form opens in edit mode immediately
+  // regardless of cert.status. This lets a completed cert get edited
+  // again inside the pageSheet pop-up the user expects.
+  const [editingCompleted, setEditingCompleted] = useState(
+    !!route.params?.forceEdit,
+  );
   const isLocked = cert.status === 'completed' && !editingCompleted;
 
   const handleMenuAction = (event: string) => {
     if (event === 'edit') {
-      setEditingCompleted(true);
+      // SPT-291 — present the editable pageSheet over the current
+      // (locked) pushed page. NewCertificate is the pageSheet variant
+      // of this same screen; `forceEdit:true` makes it open in edit
+      // mode even though cert.status === 'completed'. Dismissing the
+      // sheet (swipe down or Complete) returns the user to the pushed
+      // page, which refreshes its data on focus.
+      navigation.navigate('NewCertificate', {
+        certificate: cert,
+        certificateType: cert.certificateType ?? 'eicr',
+        forceEdit: true,
+      });
     } else if (event === 'send') {
       handleSharePdf();
     } else if (event === 'delete') {
