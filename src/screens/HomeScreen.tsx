@@ -24,7 +24,8 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { ScreenContainer, ListRow, EmptyState, GlobalSearchBar } from '../components/ui';
+import { ScreenContainer, ListRow, EmptyState, ProfileAvatarButton } from '../components/ui';
+import GlobalSearchOverlay from '../components/ui/GlobalSearchOverlay';
 import { paymentStatusToAvatarStatus } from '../components/ui/ListRow';
 import { useGlobalSearchSources } from '../hooks/useGlobalSearchSources';
 import { activateSearchResult } from '../lib/global-search-actions';
@@ -168,6 +169,9 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   const insets = useSafeAreaInsets();
   const { user, electrician, aiTraining } = useAuth();
   const searchSources = useGlobalSearchSources();
+  // SPT-300 — universal search overlay state. Triggered by the search
+  // icon in the header; replaces the old inline GlobalSearchBar.
+  const [searchOpen, setSearchOpen] = useState(false);
   const hideOnScroll = useScrollToHideTabBar();
   const [jobs, setJobs] = useState<Job[]>([]);
   // SPT-220 - outgoing referrals power the "EARNED" metric on the
@@ -644,26 +648,67 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         })()}
       </ScrollView>
 
-      {/* Floating BlurView header overlay (iOS nav-bar style). */}
+      {/* Floating BlurView header overlay (iOS nav-bar style).
+          SPT-300 — replaced the inline GlobalSearchBar with a tighter
+          avatar + search-icon row. Tapping the icon opens
+          GlobalSearchOverlay (a blurred modal with a floating card)
+          instead of expanding an inline dropdown. */}
       <View style={[styles.headerOverlay, { paddingTop: insets.top }]}>
         <BlurView
           intensity={50}
           tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
           style={StyleSheet.absoluteFill}
         />
-        <GlobalSearchBar
-          sources={searchSources}
-          onActivateResult={(r) =>
-            activateSearchResult(r, { navigation, userId: user?.id })
-          }
-        />
+        <View style={styles.headerRow}>
+          <ProfileAvatarButton />
+          <View style={{ flex: 1 }} />
+          <TouchableOpacity
+            onPress={() => setSearchOpen(true)}
+            hitSlop={8}
+            style={styles.headerSearchBtn}
+            accessibilityLabel="Search"
+          >
+            <Ionicons name="search" size={18} color={colors.text.primary} />
+          </TouchableOpacity>
+        </View>
       </View>
+
+      <GlobalSearchOverlay
+        visible={searchOpen}
+        onDismiss={() => setSearchOpen(false)}
+        onSelectLead={(job) =>
+          (navigation as any).navigate('Jobs', { screen: 'JobDetail', params: { job } })
+        }
+        onSelectCert={(cert) =>
+          (navigation as any).navigate('Certs', {
+            screen: 'EICRSectionHub',
+            params: { certificate: cert, certificateType: cert.certificateType ?? 'eicr' },
+          })
+        }
+      />
     </ScreenContainer>
   );
 }
 
 const makeStyles = (colors: ReturnType<typeof useColors>) =>
   StyleSheet.create({
+    // SPT-300 — tighter header row to replace the inline search bar.
+    // ProfileAvatarButton on the left, search icon on the right.
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingHorizontal: layout.screenPadding,
+      paddingVertical: spacing.sm,
+    },
+    headerSearchBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.bg.input,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     // SPT-206 v3 — floating BlurView overlay sitting above the scroll
     // content. Position absolute so content scrolls behind it. The
     // BlurView fills the entire overlay (StyleSheet.absoluteFill).
