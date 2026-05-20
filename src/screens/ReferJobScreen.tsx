@@ -210,20 +210,23 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
               style={styles.sliderTrack}
               {...panResponder.panHandlers}
             >
+              <View style={styles.sliderTrackBg} />
               <View style={[styles.sliderFill, { width: thumbX }]} />
-              <View style={[styles.sliderThumb, { left: thumbX - 12 }]} />
+              <View style={[styles.sliderThumb, { left: thumbX - 14 }]} />
             </View>
-            <TextInput
-              style={styles.rateInput}
-              value={percentInput}
-              onChangeText={(v) => setPercentInput(v.replace(/[^\d]/g, '').slice(0, 2))}
-              onBlur={commitPercentInput}
-              onSubmitEditing={commitPercentInput}
-              keyboardType="number-pad"
-              maxLength={2}
-              returnKeyType="done"
-            />
-            <Text style={styles.ratePercent}>%</Text>
+            <View style={styles.rateInputWrap}>
+              <TextInput
+                style={styles.rateInput}
+                value={percentInput}
+                onChangeText={(v) => setPercentInput(v.replace(/[^\d]/g, '').slice(0, 2))}
+                onBlur={commitPercentInput}
+                onSubmitEditing={commitPercentInput}
+                keyboardType="number-pad"
+                maxLength={2}
+                returnKeyType="done"
+              />
+              <Text style={styles.ratePercent}>%</Text>
+            </View>
           </View>
 
           <View style={styles.feeCard}>
@@ -340,17 +343,29 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     lineHeight: 18,
     marginTop: spacing.sm,
   },
-  // SPT-293 — slider row: track + thumb on the left, numeric % field
+  // SPT-293 — slider row: track + thumb on the left, numeric % chip
   // on the right. Both drive the same commissionPercent state.
+  // SPT-293 polish — iOS-style track with a light grey background bar
+  // so the slider reads as a "rail" instead of a hairline; thumb sized
+  // up to 28pt to match Apple's UISlider default.
   rateRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   sliderTrack: {
     flex: 1,
     height: 32,
     justifyContent: 'center',
+    paddingRight: spacing.xs,
+  },
+  sliderTrackBg: {
+    position: 'absolute',
+    left: 0,
+    right: spacing.xs,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border.light,
   },
   sliderFill: {
     position: 'absolute',
@@ -361,23 +376,29 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   sliderThumb: {
     position: 'absolute',
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: colors.bg.card,
-    ...shadows.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border.light,
+    ...shadows.button,
+  },
+  // SPT-293 polish — group the % number + symbol in a single rounded
+  // chip so the slider's right edge has a clean visual stop.
+  rateInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    gap: 2,
   },
   rateInput: {
     ...typography.h3,
     color: colors.text.primary,
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    minWidth: 56,
+    minWidth: 28,
     textAlign: 'center',
+    padding: 0,
   },
   ratePercent: {
     ...typography.h3,
