@@ -36,8 +36,25 @@ import { shadows } from '../../constants/shadows';
 import { useAuth } from '../../contexts/AuthContext';
 import { loadJobs } from '../../lib/storage';
 import { loadEICRCertificates } from '../../lib/eicr-storage';
+import { formatGBP } from '../../lib/utils';
+import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
+import ListRow, { paymentStatusToAvatarStatus, AvatarStatus } from './ListRow';
 import type { Job } from '../../types/job';
 import type { EICRCertificate } from '../../types/eicr';
+
+// SPT-300 — match JobsListScreen + EICRListScreen formatDate (same
+// 'en-GB day + month' format) so the search results read as direct
+// echoes of their source tabs.
+const formatDate = (ts: number) =>
+  new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+const getInitials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('') || '?';
 
 type ResultLead = {
   kind: 'lead';
@@ -220,27 +237,57 @@ export default function GlobalSearchOverlay({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              {results.map((r) => (
-                <TouchableOpacity
-                  key={`${r.kind}:${r.id}`}
-                  style={styles.resultRow}
-                  activeOpacity={0.6}
-                  onPress={() => handleSelect(r)}
-                >
-                  <View style={styles.resultIcon}>
-                    <Ionicons
-                      name={r.kind === 'lead' ? 'briefcase-outline' : 'document-text-outline'}
-                      size={18}
-                      color={colors.text.secondary}
+              {/* SPT-300 — each result row uses the SAME <ListRow>
+                  component the originating tab uses (JobsList for
+                  leads, EICRList for certs). Lead rows show price +
+                  date · urgency on the right; cert rows show cert-type
+                  shortLabel + date. avatarStatus matches each source
+                  so the user reads search results as direct echoes
+                  of the tab they came from. */}
+              {results.map((r) => {
+                if (r.kind === 'lead') {
+                  const job = r.job;
+                  const name = job.quote?.customer_name || 'No name';
+                  const address = job.quote?.customer_address || job.quote?.job_summary || '—';
+                  const displayPrice =
+                    job.invoiceAmount ??
+                    job.officialQuote?.total_estimate_high ??
+                    job.quote?.total_estimate_low ??
+                    0;
+                  const urgency = job.quote?.urgency || 'routine';
+                  return (
+                    <ListRow
+                      key={`lead:${r.id}`}
+                      title={name}
+                      subtitle={address.length > 50 ? address.slice(0, 50) + '…' : address}
+                      rightLabel={formatGBP(displayPrice)}
+                      rightSublabel={`${formatDate(job.createdAt)} · ${urgency}`}
+                      avatarInitials={getInitials(name)}
+                      avatarStatus={paymentStatusToAvatarStatus(job.paymentStatus)}
+                      onPress={() => handleSelect(r)}
                     />
-                  </View>
-                  <View style={styles.resultText}>
-                    <Text style={styles.resultTitle} numberOfLines={1}>{r.title}</Text>
-                    <Text style={styles.resultSubtitle} numberOfLines={1}>{r.subtitle}</Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={16} color={colors.text.tertiary} />
-                </TouchableOpacity>
-              ))}
+                  );
+                }
+                const cert = r.cert;
+                const name = cert.clientName || cert.installationOccupier || 'No name';
+                const certType = CERTIFICATE_TYPE_INFO[cert.certificateType ?? 'eicr'];
+                const certAvatarStatus: AvatarStatus =
+                  cert.status === 'completed' ? 'paid'
+                  : cert.status === 'in_progress' ? 'pending'
+                  : 'none';
+                return (
+                  <ListRow
+                    key={`cert:${r.id}`}
+                    title={name}
+                    subtitle={cert.installationAddress || cert.clientAddress || 'No address'}
+                    rightLabel={certType.shortLabel}
+                    rightSublabel={formatDate(cert.createdAt ?? Date.now())}
+                    avatarInitials={getInitials(name)}
+                    avatarStatus={certAvatarStatus}
+                    onPress={() => handleSelect(r)}
+                  />
+                );
+              })}
             </ScrollView>
           )}
         </View>
