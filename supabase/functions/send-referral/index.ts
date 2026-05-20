@@ -12,7 +12,12 @@
  *    through that link, the post-signup hook claims the invite: the lead
  *    attaches and a referrals row is created.
  *
- * Body: { job_id: string, referee_email: string, note?: string | null }
+ * Body: {
+ *   job_id: string,
+ *   referee_email: string,
+ *   note?: string | null,
+ *   commission_rate?: number  // SPT-293 — decimal 0.01–0.30; clamped server-side
+ * }
  *
  * Response:
  *   MATCH   → { ok:true, kind:'assigned', referee_name, referral_id }
@@ -31,6 +36,17 @@ const corsHeaders = {
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') ?? '';
 const INVITE_BASE_URL = Deno.env.get('INVITE_BASE_URL') ?? 'https://tradepals.co/invite';
 const DEFAULT_RATE = 0.10;
+const MIN_RATE = 0.01;
+const MAX_RATE = 0.30;
+
+// SPT-293 — sender now picks the referrer commission % on the Send Lead
+// screen. Clamp + sanitise here so a tampered client can't push absurd
+// rates through. Always returns a value in [MIN_RATE, MAX_RATE].
+function clampCommissionRate(raw: unknown): number {
+  const n = typeof raw === 'number' ? raw : parseFloat(String(raw));
+  if (!Number.isFinite(n)) return DEFAULT_RATE;
+  return Math.min(MAX_RATE, Math.max(MIN_RATE, n));
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -52,7 +68,11 @@ async function sendInviteEmail(params: {
   customerName: string;
   note: string | null;
   inviteUrl: string;
+  // SPT-293 — dynamic rate so the email tells the receiver the actual
+  // % they agreed to, not a hardcoded 10.
+  commissionRate: number;
 }) {
+  const pct = Math.round(params.commissionRate * 100);
   if (!RESEND_API_KEY) {
     console.warn('[send-referral] RESEND_API_KEY unset; skipping invite email');
     return;
@@ -88,12 +108,12 @@ async function sendInviteEmail(params: {
               <li style="margin:0 0 6px;">Tap the blue <strong>Claim this lead</strong> button above.</li>
               <li style="margin:0 0 6px;">If you don't already have TradePals, install it when prompted.</li>
               <li style="margin:0 0 6px;">Open the app — your invite is auto-claimed and the lead from ${params.referrerName} lands on your home screen.</li>
-              <li style="margin:0;">Quote, visit, and invoice as normal — TradePals deducts the 10% referral fee automatically when the customer pays.</li>
+              <li style="margin:0;">Quote, visit, and invoice as normal — TradePals deducts the ${pct}% referral fee automatically when the customer pays.</li>
             </ol>
           </div>
 
           <p style="font-size:12px;color:#8E8E93;margin:24px 0 0;line-height:18px;">
-            TradePals is the workflow tool for tradesmen — quote, invoice, and certify by voice. When the customer pays, ${params.referrerName} earns a 10% referral fee and you keep the rest after the standard platform commission.
+            TradePals is the workflow tool for tradesmen — quote, invoice, and certify by voice. When the customer pays, ${params.referrerName} earns a ${pct}% referral fee and you keep the rest after the standard platform commission.
           </p>
         </div>
       `,
@@ -112,8 +132,10 @@ async function sendAssignmentEmail(params: {
   jobSummary: string;
   customerName: string;
   note: string | null;
+  commissionRate: number;
 }) {
   if (!RESEND_API_KEY) return;
+  const pct = Math.round(params.commissionRate * 100);
   await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -137,7 +159,7 @@ async function sendAssignmentEmail(params: {
             <p style="margin:0;font-size:14px;color:#3A3A3C;line-height:20px;">${params.jobSummary}</p>
           </div>
           ${params.note ? `<p style="font-size:14px;color:#525252;font-style:italic;margin:0 0 24px;">"${params.note}"</p>` : ''}
-          <p style="font-size:12px;color:#8E8E93;margin:0;line-height:18px;">When the customer pays, ${params.referrerName} earns a 10% referral fee and you keep the rest after the standard platform commission.</p>
+          <p style="font-size:12px;color:#8E8E93;margin:0;line-height:18px;">When the customer pays, ${params.referrerName} earns a ${pct}% referral fee and you keep the rest after the standard platform commission.</p>
         </div>
       `,
     }),
@@ -181,11 +203,15 @@ serve(async (req) => {
     const referrerId = userData.user.id;
 
     // Body
-    const { job_id, referee_email, note } = (await req.json()) as {
+    const { job_id, referee_email, note, commission_rate } = (await req.json()) as {
       job_id?: string;
       referee_email?: string;
       note?: string | null;
+      commission_rate?: number;
     };
+    // SPT-293 — clamp the rate server-side so a tampered client can't
+    // push an out-of-range or NaN value through.
+    const rate = clampCommissionRate(commission_rate);
     if (!job_id || !referee_email) {
       return json({ ok: false, error: 'job_id and referee_email are required' }, 400);
     }
@@ -243,7 +269,7 @@ serve(async (req) => {
         p_referrer_id: referrerId,
         p_referee_id: referee.id,
         p_referee_email: email,
-        p_commission_rate: DEFAULT_RATE,
+        p_commission_rate: rate,
         p_note: note ?? null,
       });
       if (claimErr) return json({ ok: false, error: claimErr.message }, 500);
@@ -272,6 +298,7 @@ serve(async (req) => {
             jobSummary,
             customerName,
             note: note ?? null,
+            commissionRate: rate,
           });
         } catch (e) {
           console.warn('[send-referral] email failed:', (e as Error).message);
@@ -306,7 +333,7 @@ serve(async (req) => {
         .update({
           invite_token: inviteToken,
           note: note ?? null,
-          referrer_commission_rate: DEFAULT_RATE,
+          referrer_commission_rate: rate,
         })
         .eq('id', existing.id)
         .select('id')
@@ -320,7 +347,7 @@ serve(async (req) => {
           email,
           job_id,
           referrer_id: referrerId,
-          referrer_commission_rate: DEFAULT_RATE,
+          referrer_commission_rate: rate,
           note: note ?? null,
           invite_token: inviteToken,
         })
@@ -338,6 +365,7 @@ serve(async (req) => {
         customerName,
         note: note ?? null,
         inviteUrl: `${INVITE_BASE_URL}/${inviteToken}`,
+        commissionRate: rate,
       });
     } catch (e) {
       console.warn('[send-referral] invite email failed:', (e as Error).message);

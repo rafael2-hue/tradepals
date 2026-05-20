@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,8 @@ import {
   ScrollView,
   ActivityIndicator,
   Platform,
+  PanResponder,
+  Pressable,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../hooks/useColors';
@@ -44,7 +46,61 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
   const [submitting, setSubmitting] = useState(false);
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
 
-  const commissionPercent = Math.round(DEFAULT_REFERRER_COMMISSION_RATE * 100);
+  // SPT-293 — sender picks the % cut they earn if the lead converts.
+  // Default is the legacy 10%; slider + text input both clamp to 1..30.
+  const RATE_MIN = 1;
+  const RATE_MAX = 30;
+  const [commissionPercent, setCommissionPercent] = useState(
+    Math.round(DEFAULT_REFERRER_COMMISSION_RATE * 100),
+  );
+  // Local string buffer for the text input so typing '1' on the way to
+  // '10' doesn't immediately clamp + revert. Sync to commissionPercent
+  // on blur and on slider drag.
+  const [percentInput, setPercentInput] = useState(String(commissionPercent));
+
+  // Slider geometry — track width measured on layout; pageX captured
+  // so PanResponder can translate gesture coords into track-relative.
+  const [trackWidth, setTrackWidth] = useState(1);
+  const trackPageX = useRef(0);
+  const trackRef = useRef<View>(null);
+
+  const setPercentFromTrackX = (xWithinTrack: number) => {
+    const clamped = Math.max(0, Math.min(trackWidth, xWithinTrack));
+    const value = Math.round(RATE_MIN + (clamped / trackWidth) * (RATE_MAX - RATE_MIN));
+    setCommissionPercent(value);
+    setPercentInput(String(value));
+  };
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (evt) => {
+          setPercentFromTrackX(evt.nativeEvent.pageX - trackPageX.current);
+        },
+        onPanResponderMove: (evt) => {
+          setPercentFromTrackX(evt.nativeEvent.pageX - trackPageX.current);
+        },
+      }),
+    // setPercentFromTrackX closes over state setters which are stable
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [trackWidth],
+  );
+
+  const commitPercentInput = () => {
+    const parsed = parseInt(percentInput, 10);
+    if (!Number.isFinite(parsed)) {
+      setPercentInput(String(commissionPercent));
+      return;
+    }
+    const clamped = Math.max(RATE_MIN, Math.min(RATE_MAX, parsed));
+    setCommissionPercent(clamped);
+    setPercentInput(String(clamped));
+  };
+
+  // Thumb position in pixels along the track (0..trackWidth).
+  const thumbX = ((commissionPercent - RATE_MIN) / (RATE_MAX - RATE_MIN)) * trackWidth;
 
   const handleSubmit = async () => {
     const trimmed = email.trim();
@@ -57,7 +113,12 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
       return;
     }
     setSubmitting(true);
-    const result = await sendReferral({ jobId, refereeEmail: trimmed, note });
+    const result = await sendReferral({
+      jobId,
+      refereeEmail: trimmed,
+      note,
+      commissionRate: commissionPercent / 100,
+    });
     setSubmitting(false);
 
     if (!result.ok) {
@@ -133,6 +194,37 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
             multiline
             textAlignVertical="top"
           />
+
+          {/* SPT-293 — sender picks the referrer commission %.
+              Slider drags + text input edits, both clamped to 1..30. */}
+          <Text style={[styles.label, { marginTop: spacing.xl }]}>Your cut</Text>
+          <View style={styles.rateRow}>
+            <View
+              ref={trackRef}
+              onLayout={(e) => {
+                setTrackWidth(e.nativeEvent.layout.width);
+                trackRef.current?.measureInWindow((x) => {
+                  trackPageX.current = x;
+                });
+              }}
+              style={styles.sliderTrack}
+              {...panResponder.panHandlers}
+            >
+              <View style={[styles.sliderFill, { width: thumbX }]} />
+              <View style={[styles.sliderThumb, { left: thumbX - 12 }]} />
+            </View>
+            <TextInput
+              style={styles.rateInput}
+              value={percentInput}
+              onChangeText={(v) => setPercentInput(v.replace(/[^\d]/g, '').slice(0, 2))}
+              onBlur={commitPercentInput}
+              onSubmitEditing={commitPercentInput}
+              keyboardType="number-pad"
+              maxLength={2}
+              returnKeyType="done"
+            />
+            <Text style={styles.ratePercent}>%</Text>
+          </View>
 
           <View style={styles.feeCard}>
             <Ionicons name="cash-outline" size={20} color={colors.status.success} />
@@ -247,6 +339,49 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     color: colors.text.tertiary,
     lineHeight: 18,
     marginTop: spacing.sm,
+  },
+  // SPT-293 — slider row: track + thumb on the left, numeric % field
+  // on the right. Both drive the same commissionPercent state.
+  rateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  sliderTrack: {
+    flex: 1,
+    height: 32,
+    justifyContent: 'center',
+  },
+  sliderFill: {
+    position: 'absolute',
+    left: 0,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.accent,
+  },
+  sliderThumb: {
+    position: 'absolute',
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.bg.card,
+    ...shadows.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border.light,
+  },
+  rateInput: {
+    ...typography.h3,
+    color: colors.text.primary,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    minWidth: 56,
+    textAlign: 'center',
+  },
+  ratePercent: {
+    ...typography.h3,
+    color: colors.text.secondary,
   },
   feeCard: {
     flexDirection: 'row',

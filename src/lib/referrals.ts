@@ -79,12 +79,17 @@ export async function sendReferral(params: {
   jobId: string;
   refereeEmail: string;
   note?: string;
+  // SPT-293 — sender picks the referrer commission % on the Send Lead
+  // screen. Server clamps to [0.01, 0.30]; omit to fall back to the
+  // edge fn's DEFAULT_RATE (0.10).
+  commissionRate?: number;
 }): Promise<SendReferralResult> {
   const { data, error } = await supabase.functions.invoke('send-referral', {
     body: {
       job_id: params.jobId,
       referee_email: params.refereeEmail.trim().toLowerCase(),
       note: params.note?.trim() || null,
+      commission_rate: params.commissionRate,
     },
   });
   if (error) {
