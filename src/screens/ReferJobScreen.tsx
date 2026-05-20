@@ -224,10 +224,13 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
 
           {/* SPT-293 — sender picks the referrer commission %.
               Centered hero treatment: big tappable % up top, slider
-              below. Tap the number to type a precise value; drag the
-              slider for ballpark adjustment. */}
+              below, consequence card at the bottom. All three live in
+              the same section so the cause→effect reads as one unit. */}
           <View style={styles.rateSection}>
-            <Text style={styles.rateLabel}>YOUR CUT</Text>
+            <View style={styles.rateLabelRow}>
+              <Text style={styles.rateLabel}>YOUR COMMISSION</Text>
+              <Text style={styles.rateLabelHint}>MAX 30%</Text>
+            </View>
             <View style={styles.rateHero}>
               <TextInput
                 style={styles.rateHeroValue}
@@ -257,13 +260,12 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
               <View style={[styles.sliderFill, { width: thumbX }]} />
               <View style={[styles.sliderThumb, { left: thumbX - 14 }]} />
             </View>
-          </View>
-
-          <View style={styles.feeCard}>
-            <Ionicons name="cash-outline" size={20} color={colors.status.success} />
-            <Text style={styles.feeText}>
-              You earn <Text style={styles.feeBold}>{commissionPercent}%</Text> of the final invoice when they get paid.
-            </Text>
+            <View style={styles.feeCard}>
+              <Ionicons name="cash-outline" size={20} color={colors.status.success} />
+              <Text style={styles.feeText}>
+                You earn <Text style={styles.feeBold}>{commissionPercent}%</Text> of the final invoice when they get paid.
+              </Text>
+            </View>
           </View>
 
           {/* SPT-230 - The footer is position:absolute and overlays the
@@ -416,10 +418,25 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     marginTop: spacing.xl,
     alignItems: 'center',
   },
+  // SPT-293 polish — label row spans the full section width so the
+  // 'MAX 30%' hint can sit right-aligned, balancing the left-aligned
+  // section title.
+  rateLabelRow: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+  },
   rateLabel: {
     ...typography.overline,
     color: colors.text.tertiary,
     letterSpacing: 1.2,
+  },
+  rateLabelHint: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    letterSpacing: 1.2,
+    opacity: 0.55,
   },
   rateHero: {
     flexDirection: 'row',
@@ -482,7 +499,11 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     shadowRadius: 6,
     elevation: 4,
   },
+  // SPT-293 polish — fee card now lives inside the rate section, so
+  // it stretches with the section + sits tight under the slider as
+  // the visible consequence of the chosen %.
   feeCard: {
+    alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -490,7 +511,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
   },
   feeText: {
     ...typography.bodySm,
