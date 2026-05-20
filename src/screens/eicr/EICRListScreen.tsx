@@ -352,7 +352,16 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           rightSublabel={formatDate(item.createdAt)}
           avatarInitials={initials}
           avatarStatus={certAvatarStatus}
-          onPress={() => navigation.navigate('EICRSectionHub', { certificate: item, certificateType: item.certificateType ?? 'eicr' })}
+          onPress={() => {
+            // SPT-291 — in-progress (draft) certs reopen as a pageSheet
+            // pop-up form (same surface as the "+ New" FAB), so the
+            // editing experience is consistent. Completed certs push
+            // as a normal page so the read-only review view has back
+            // chevron + ellipsis chrome and doesn't feel like another
+            // edit session.
+            const route = item.status === 'completed' ? 'EICRSectionHub' : 'NewCertificate';
+            navigation.navigate(route, { certificate: item, certificateType: item.certificateType ?? 'eicr' });
+          }}
           separator={true}
         />
       </Swipeable>
