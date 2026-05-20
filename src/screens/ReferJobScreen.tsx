@@ -455,10 +455,14 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     letterSpacing: 1.2,
     opacity: 0.55,
   },
+  // SPT-293 polish — vertical balance: marginTop matches the gap below
+  // (marginBottom + the slider track's 14pt internal top padding so
+  // the number sits visually equidistant between the label row above
+  // and the blue line below.
   rateHero: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    marginTop: spacing.sm,
+    alignItems: 'center',
+    marginTop: spacing.xl,
     marginBottom: spacing.md,
   },
   rateHeroValue: {
@@ -469,11 +473,15 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     // Sized to comfortably fit '30' (the cap). Explicit height so the
     // glyph has room (iOS clips tall TextInputs without one). Centered
     // so the cursor sits middle when empty + selectTextOnFocus
-    // replaces the value on tap.
-    minWidth: 90,
-    height: 68,
+    // replaces the value on tap. Subtle bg.input background signals
+    // 'tap to type' — the static % label sits outside the box.
+    minWidth: 110,
+    height: 76,
     textAlign: 'center',
     padding: 0,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
   },
   rateHeroPercent: {
     fontSize: 32,
