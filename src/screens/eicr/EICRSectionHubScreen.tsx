@@ -506,7 +506,6 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
                   size={14}
                   color={colors.text.primary}
                 />
-                <Text style={styles.sheetPillText}>{voiceMode ? 'Edit' : 'Voice'}</Text>
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity
@@ -560,7 +559,6 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
                   size={14}
                   color={colors.text.primary}
                 />
-                <Text style={styles.sheetPillText}>{voiceMode ? 'Edit' : 'Voice'}</Text>
               </TouchableOpacity>
             ) : undefined
           }
