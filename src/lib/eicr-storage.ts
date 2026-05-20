@@ -97,6 +97,8 @@ type DbEICR = {
   authoriser_name: string | null;
   authoriser_position: string | null;
   authoriser_signature_date: string | null;
+  // SPT-292 — captured signature data URLs (base64 PNG) per role.
+  signatures: Record<string, string> | null;
   // Inspection schedule
   inspection_outcomes: Record<string, string> | null;
   // Certificate type
@@ -224,6 +226,7 @@ function dbToEICR(row: DbEICR): EICRCertificate {
     inspectorName: row.inspector_name ?? undefined,
     inspectorPosition: row.inspector_position ?? undefined,
     inspectorSignatureDate: row.inspector_signature_date ?? undefined,
+    signatures: row.signatures ?? undefined,
     authoriserName: row.authoriser_name ?? undefined,
     authoriserPosition: row.authoriser_position ?? undefined,
     authoriserSignatureDate: row.authoriser_signature_date ?? undefined,
@@ -352,6 +355,7 @@ function eicrToDb(cert: Partial<EICRCertificate>, electricianId: string): Record
   if (cert.inspectorName !== undefined) row.inspector_name = cert.inspectorName || null;
   if (cert.inspectorPosition !== undefined) row.inspector_position = cert.inspectorPosition || null;
   if (cert.inspectorSignatureDate !== undefined) row.inspector_signature_date = cert.inspectorSignatureDate || null;
+  if (cert.signatures !== undefined) row.signatures = cert.signatures && Object.keys(cert.signatures).length ? cert.signatures : null;
   if (cert.authoriserName !== undefined) row.authoriser_name = cert.authoriserName || null;
   if (cert.authoriserPosition !== undefined) row.authoriser_position = cert.authoriserPosition || null;
   if (cert.authoriserSignatureDate !== undefined) row.authoriser_signature_date = cert.authoriserSignatureDate || null;

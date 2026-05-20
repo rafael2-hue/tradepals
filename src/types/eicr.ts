@@ -283,6 +283,20 @@ export type EICRCertificate = {
   authoriserPosition?: string;
   authoriserSignatureDate?: string;
 
+  // SPT-292 — captured signature data URLs (base64 PNG) keyed by role.
+  // Shape varies per cert type:
+  //   EICR  -> { inspector }
+  //   EIC   -> { designer, installer, inspector }
+  //   MEIWC -> { installer }
+  // Phase 1 of SPT-292 wires only the `inspector` slot for all cert
+  // types; per-cert-type signature blocks are a follow-up.
+  signatures?: {
+    inspector?: string;
+    installer?: string;
+    designer?: string;
+    authoriser?: string;
+  };
+
   // EIC-specific fields (designer + installer)
   designerName?: string;
   designerPosition?: string;

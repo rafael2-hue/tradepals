@@ -23,8 +23,10 @@ import {
   TouchableOpacity,
   TextInput,
   Switch,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -917,9 +919,152 @@ export default function EICRFormBody({
         </View>
         <FieldRow label="Overall Comments" value={cert.overallComments || ''} onChangeText={(v) => updateField('overallComments', v)} multiline />
       </CollapsibleSection>
+
+      {/* SPT-292 — Signature section. Phase 1 wires only the
+          'inspector' slot for all cert types as the foundation;
+          per-cert-type signature blocks (EIC needs 3, etc.) and PDF
+          rendering are follow-up tickets. */}
+      <CollapsibleSection
+        title="Signature"
+        sectionKey="signature"
+        onLayout={handleSectionLayout}
+        forceExpanded={scrollToSection === 'signature'}
+        hasData={!!cert.signatures?.inspector}
+      >
+        <SignatureBlock
+          label="Inspector signature"
+          value={cert.signatures?.inspector}
+          locked={locked}
+          onCapture={(sig) =>
+            setCert((prev) => ({
+              ...prev,
+              signatures: { ...(prev.signatures ?? {}), inspector: sig },
+            }))
+          }
+          onClear={() =>
+            setCert((prev) => {
+              const next = { ...(prev.signatures ?? {}) };
+              delete next.inspector;
+              return { ...prev, signatures: next };
+            })
+          }
+        />
+      </CollapsibleSection>
     </EICRFormLockedContext.Provider>
   );
 }
+
+// SPT-292 — single signature slot. Shows a preview if captured, a
+// 'Tap to sign' placeholder otherwise. Tapping navigates to the
+// shared SignatureCaptureScreen and passes back the base64 PNG via
+// an onCapture callback set on the route params. When locked the
+// preview renders but the tap is disabled.
+function SignatureBlock({
+  label,
+  value,
+  locked,
+  onCapture,
+  onClear,
+}: {
+  label: string;
+  value: string | undefined;
+  locked: boolean;
+  onCapture: (sig: string) => void;
+  onClear: () => void;
+}) {
+  const colors = useColors();
+  const navigation = useNavigation<any>();
+  const fieldStyles = useMemo(() => makeFieldStyles(colors), [colors]);
+  const sigStyles = useMemo(() => makeSignatureStyles(colors), [colors]);
+
+  const openCapture = () => {
+    if (locked) return;
+    navigation.navigate('SignatureCapture', {
+      initialSignature: value,
+      onCapture,
+    });
+  };
+
+  return (
+    <View style={fieldStyles.container}>
+      <Text style={fieldStyles.label}>{label}</Text>
+      {value ? (
+        <View style={sigStyles.previewWrap}>
+          <Image source={{ uri: value }} style={sigStyles.preview} resizeMode="contain" />
+          {!locked && (
+            <View style={sigStyles.previewActions}>
+              <TouchableOpacity onPress={openCapture} style={sigStyles.previewBtn} activeOpacity={0.7}>
+                <Ionicons name="pencil-outline" size={14} color={colors.text.secondary} />
+                <Text style={sigStyles.previewBtnText}>Redo</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={onClear} style={sigStyles.previewBtn} activeOpacity={0.7}>
+                <Ionicons name="trash-outline" size={14} color={colors.status.error} />
+                <Text style={[sigStyles.previewBtnText, { color: colors.status.error }]}>Clear</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      ) : (
+        <TouchableOpacity
+          onPress={openCapture}
+          disabled={locked}
+          activeOpacity={0.7}
+          style={sigStyles.placeholder}
+        >
+          <Ionicons name="create-outline" size={18} color={colors.text.secondary} />
+          <Text style={sigStyles.placeholderText}>
+            {locked ? 'No signature' : 'Tap to sign'}
+          </Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+const makeSignatureStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
+  placeholder: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border.light,
+    borderStyle: 'dashed',
+  },
+  placeholderText: {
+    ...typography.body,
+    color: colors.text.secondary,
+  },
+  previewWrap: {
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    overflow: 'hidden',
+  },
+  preview: {
+    width: '100%',
+    height: 140,
+    backgroundColor: colors.bg.card,
+  },
+  previewActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  previewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  previewBtnText: {
+    ...typography.caption,
+    color: colors.text.secondary,
+  },
+});
 
 const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   toggleRow: {

@@ -286,6 +286,11 @@ function EICRStackNavigator() {
         component={EICRCameraScanScreen}
         options={{ gestureEnabled: false }}
       />
+      {/* SPT-292 — signature capture is now also reachable from the
+          cert flow (was JobsStack-only for the invoice signature
+          path). Same component, separate registration so each stack
+          owns its own back-stack semantics. */}
+      <EICRStack.Screen name="SignatureCapture" component={SignatureCaptureScreen} />
     </EICRStack.Navigator>
   );
 }
