@@ -502,9 +502,9 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
                 accessibilityLabel="Voice Fill"
               >
                 <Ionicons
-                  name={voiceMode ? 'create-outline' : 'mic'}
-                  size={14}
-                  color={colors.text.primary}
+                  name={voiceMode ? 'create-outline' : 'mic-outline'}
+                  size={18}
+                  color={voiceMode ? colors.accent : colors.text.secondary}
                 />
               </TouchableOpacity>
             ) : null}
@@ -555,9 +555,9 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
                 accessibilityLabel="Voice Fill"
               >
                 <Ionicons
-                  name={voiceMode ? 'create-outline' : 'mic'}
-                  size={14}
-                  color={colors.text.primary}
+                  name={voiceMode ? 'create-outline' : 'mic-outline'}
+                  size={18}
+                  color={voiceMode ? colors.accent : colors.text.secondary}
                 />
               </TouchableOpacity>
             ) : undefined
