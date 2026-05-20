@@ -565,10 +565,10 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
                 actions={menuActions}
                 shouldOpenOnLongPress={false}
               >
-                <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
+                <IconButton accessibilityLabel="Sort and filter">
                   <Ionicons name="options-outline" size={18} color={colors.text.primary} />
                   {filterIsActive && <View style={styles.menuBtnBadge} />}
-                </TouchableOpacity>
+                </IconButton>
               </MenuView>
             </View>
           )}

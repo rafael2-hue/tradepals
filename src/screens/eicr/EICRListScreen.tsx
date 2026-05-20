@@ -433,10 +433,10 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
                 shouldOpenOnLongPress={false}
                 actions={menuActions}
               >
-                <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
+                <IconButton accessibilityLabel="Sort and filter">
                   <Ionicons name="options-outline" size={18} color={colors.text.primary} />
                   {filterIsActive && <View style={styles.menuBtnBadge} />}
-                </TouchableOpacity>
+                </IconButton>
               </MenuView>
             </View>
           )}
