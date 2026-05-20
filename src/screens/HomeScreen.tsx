@@ -24,7 +24,7 @@ import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { ScreenContainer, ListRow, EmptyState, ProfileAvatarButton } from '../components/ui';
+import { ScreenContainer, ListRow, EmptyState, ProfileAvatarButton, IconButton } from '../components/ui';
 import GlobalSearchOverlay from '../components/ui/GlobalSearchOverlay';
 import { paymentStatusToAvatarStatus } from '../components/ui/ListRow';
 import { useGlobalSearchSources } from '../hooks/useGlobalSearchSources';
@@ -662,14 +662,9 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         <View style={styles.headerRow}>
           <ProfileAvatarButton />
           <View style={{ flex: 1 }} />
-          <TouchableOpacity
-            onPress={() => setSearchOpen(true)}
-            hitSlop={8}
-            style={styles.headerSearchBtn}
-            accessibilityLabel="Search"
-          >
+          <IconButton onPress={() => setSearchOpen(true)} accessibilityLabel="Search">
             <Ionicons name="search" size={18} color={colors.text.primary} />
-          </TouchableOpacity>
+          </IconButton>
         </View>
       </View>
 
@@ -693,21 +688,13 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
 const makeStyles = (colors: ReturnType<typeof useColors>) =>
   StyleSheet.create({
     // SPT-300 — tighter header row to replace the inline search bar.
-    // ProfileAvatarButton on the left, search icon on the right.
+    // ProfileAvatarButton on the left, IconButton (search) on the right.
     headerRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
       paddingHorizontal: layout.screenPadding,
       paddingVertical: spacing.sm,
-    },
-    headerSearchBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: colors.bg.input,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     // SPT-206 v3 — floating BlurView overlay sitting above the scroll
     // content. Position absolute so content scrolls behind it. The
