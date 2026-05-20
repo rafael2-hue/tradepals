@@ -197,46 +197,13 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
             </View>
           </View>
 
-          <Text style={styles.label}>ELECTRICIAN'S EMAIL</Text>
-          <View style={styles.inputWrap}>
-            <Ionicons
-              name="mail-outline"
-              size={18}
-              color={colors.text.tertiary}
-              style={styles.inputIcon}
-            />
-            <TextInput
-              style={styles.inputWithIcon}
-              value={email}
-              onChangeText={setEmail}
-              placeholder="them@example.com"
-              placeholderTextColor={colors.text.tertiary}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoFocus
-            />
-          </View>
-
-          <Text style={styles.helper}>
-            On TradePals already? Lead lands instantly. New? We invite them.
-          </Text>
-
-          <Text style={[styles.label, { marginTop: spacing.xl }]}>NOTE</Text>
-          <TextInput
-            style={[styles.input, styles.noteInput]}
-            value={note}
-            onChangeText={setNote}
-            placeholder="Optional — e.g. fairly straightforward, customer is in on Tuesdays."
-            placeholderTextColor={colors.text.tertiary}
-            multiline
-            textAlignVertical="top"
-          />
-
           {/* SPT-293 — sender picks the referrer commission %.
-              Centered hero treatment: big tappable % up top, slider
-              below, consequence card at the bottom. All three live in
-              the same section so the cause→effect reads as one unit. */}
+              Promoted above the email + note so it's the first decision
+              the user makes (the cut amount drives the conversation
+              they'll have outside the app). Centered hero treatment:
+              big tappable % up top, slider below, consequence footnote
+              underneath. All three live in the same section so the
+              cause→effect reads as one unit. */}
           <View style={styles.rateSection}>
             <View style={styles.rateLabelRow}>
               <Text style={styles.rateLabel}>YOUR COMMISSION</Text>
@@ -276,11 +243,45 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
             </Text>
           </View>
 
+          <Text style={[styles.label, { marginTop: spacing.xl }]}>ELECTRICIAN'S EMAIL</Text>
+          <View style={styles.inputWrap}>
+            <Ionicons
+              name="mail-outline"
+              size={18}
+              color={colors.text.tertiary}
+              style={styles.inputIcon}
+            />
+            <TextInput
+              style={styles.inputWithIcon}
+              value={email}
+              onChangeText={setEmail}
+              placeholder="them@example.com"
+              placeholderTextColor={colors.text.tertiary}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
+
+          <Text style={styles.helper}>
+            On TradePals already? Lead lands instantly. New? We invite them.
+          </Text>
+
+          <Text style={[styles.label, { marginTop: spacing.xl }]}>NOTE</Text>
+          <TextInput
+            style={[styles.input, styles.noteInput]}
+            value={note}
+            onChangeText={setNote}
+            placeholder="Optional — e.g. fairly straightforward, customer is in on Tuesdays."
+            placeholderTextColor={colors.text.tertiary}
+            multiline
+            textAlignVertical="top"
+          />
+
           {/* SPT-230 - The footer is position:absolute and overlays the
-              bottom of the ScrollView, so the green feeCard above used to
-              be partially hidden behind the Send button. This spacer
-              reserves footer-clearance and grows by keyboardHeight when
-              the keyboard is up (because the footer also lifts that far). */}
+              bottom of the ScrollView. This spacer reserves footer
+              clearance and grows by keyboardHeight when the keyboard
+              is up (because the footer also lifts that far). */}
           <View style={{ height: keyboardUp ? keyboardHeight + 120 : 120 }} />
         </ScrollView>
 
