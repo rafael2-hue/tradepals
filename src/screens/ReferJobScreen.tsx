@@ -102,6 +102,17 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
   // Thumb position in pixels along the track (0..trackWidth).
   const thumbX = ((commissionPercent - RATE_MIN) / (RATE_MAX - RATE_MIN)) * trackWidth;
 
+  // SPT-293 polish — initials for the lead card avatar (matches the
+  // initials-circle pattern used in JobsList rows).
+  const initials = customerName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2) || '?';
+
   const handleSubmit = async () => {
     const trimmed = email.trim();
     if (!trimmed || !/^\S+@\S+\.\S+$/.test(trimmed)) {
@@ -161,35 +172,51 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.summaryCard}>
-            <Text style={styles.summaryOverline}>Lead</Text>
-            <Text style={styles.summaryName}>{customerName}</Text>
-            <Text style={styles.summaryBody} numberOfLines={3}>{jobSummary}</Text>
+          {/* SPT-293 polish — lead card mirrors the JobsList row
+              pattern: initials avatar on the left + name and one-line
+              job summary on the right. Keeps the visual language
+              consistent with where the user just came from. */}
+          <View style={styles.leadCard}>
+            <View style={styles.leadAvatar}>
+              <Text style={styles.leadAvatarText}>{initials}</Text>
+            </View>
+            <View style={styles.leadBody}>
+              <Text style={styles.leadName} numberOfLines={1}>{customerName}</Text>
+              <Text style={styles.leadSummary} numberOfLines={2}>{jobSummary}</Text>
+            </View>
           </View>
 
-          <Text style={styles.label}>Electrician's email</Text>
-          <TextInput
-            style={styles.input}
-            value={email}
-            onChangeText={setEmail}
-            placeholder="them@example.com"
-            placeholderTextColor={colors.text.tertiary}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoFocus
-          />
+          <Text style={styles.label}>ELECTRICIAN'S EMAIL</Text>
+          <View style={styles.inputWrap}>
+            <Ionicons
+              name="mail-outline"
+              size={18}
+              color={colors.text.tertiary}
+              style={styles.inputIcon}
+            />
+            <TextInput
+              style={styles.inputWithIcon}
+              value={email}
+              onChangeText={setEmail}
+              placeholder="them@example.com"
+              placeholderTextColor={colors.text.tertiary}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoFocus
+            />
+          </View>
 
           <Text style={styles.helper}>
-            If they're already on TradePals, this lead lands in their Jobs list instantly. If not, we'll invite them and they'll claim it when they join.
+            On TradePals already? Lead lands instantly. New? We invite them.
           </Text>
 
-          <Text style={[styles.label, { marginTop: spacing.xl }]}>Note (optional)</Text>
+          <Text style={[styles.label, { marginTop: spacing.xl }]}>NOTE</Text>
           <TextInput
             style={[styles.input, styles.noteInput]}
             value={note}
             onChangeText={setNote}
-            placeholder="e.g. Good first job, fairly straightforward."
+            placeholder="Optional — e.g. fairly straightforward, customer is in on Tuesdays."
             placeholderTextColor={colors.text.tertiary}
             multiline
             textAlignVertical="top"
@@ -300,32 +327,68 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
-  summaryCard: {
+  // SPT-293 polish — lead card matches the JobsList row pattern so the
+  // user reads it as "this is the lead being passed" without thinking.
+  leadCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
     backgroundColor: colors.bg.card,
     borderRadius: radii.lg,
-    padding: spacing.lg,
+    padding: spacing.md,
     marginBottom: spacing.xl,
     ...shadows.sm,
   },
-  summaryOverline: {
-    ...typography.overline,
-    color: colors.text.tertiary,
-    marginBottom: spacing.xs,
+  leadAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.bg.input,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  summaryName: {
+  leadAvatarText: {
+    ...typography.label,
+    color: colors.text.secondary,
+    fontSize: 15,
+  },
+  leadBody: {
+    flex: 1,
+  },
+  leadName: {
     ...typography.h3,
     color: colors.text.primary,
-    marginBottom: spacing.xs,
+    marginBottom: 2,
   },
-  summaryBody: {
+  leadSummary: {
     ...typography.bodySm,
     color: colors.text.secondary,
-    lineHeight: 20,
   },
   label: {
     ...typography.overline,
     color: colors.text.tertiary,
     marginBottom: spacing.sm,
+    letterSpacing: 1.2,
+  },
+  // SPT-293 polish — email field gets an icon prefix so it visually
+  // matches iOS form patterns. Note input stays plain since it's a
+  // multiline body with placeholder text doing the labelling.
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.bg.input,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    minHeight: layout.inputHeight,
+  },
+  inputIcon: {
+    marginRight: spacing.sm,
+  },
+  inputWithIcon: {
+    ...typography.body,
+    color: colors.text.primary,
+    flex: 1,
+    paddingVertical: spacing.md + 2,
   },
   input: {
     ...typography.body,
