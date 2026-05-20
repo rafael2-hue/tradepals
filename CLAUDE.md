@@ -217,7 +217,6 @@ App-owned steps are marked **[APP]**. Everything else happens in WhatsApp / phon
 
 | Ticket | Title | Priority |
 |--------|-------|----------|
-| SPT-269 | Wire Sentry or remove `EXPO_PUBLIC_SENTRY_DSN` | High |
 | SPT-270 | Strip / `__DEV__`-gate 200+ console logs | High |
 | SPT-271 | Sensitive-data audit on console logs | High |
 | SPT-272 | `accessibilityLabel` coverage on tappable elements | Medium |
@@ -374,7 +373,6 @@ EXPO_PUBLIC_SUPABASE_URL
 EXPO_PUBLIC_SUPABASE_ANON_KEY
 EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY        # ⚠️ SPT-262 — pk_test_ today, must flip to pk_live_
 EXPO_PUBLIC_DEEPGRAM_API_KEY
-EXPO_PUBLIC_SENTRY_DSN                    # ⚠️ SPT-269 — populated but Sentry isn't wired
 EXPO_PUBLIC_POSTHOG_API_KEY
 EXPO_PUBLIC_POSTHOG_HOST
 ```
