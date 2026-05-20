@@ -196,9 +196,25 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
           />
 
           {/* SPT-293 — sender picks the referrer commission %.
-              Slider drags + text input edits, both clamped to 1..30. */}
-          <Text style={[styles.label, { marginTop: spacing.xl }]}>Your cut</Text>
-          <View style={styles.rateRow}>
+              Centered hero treatment: big tappable % up top, slider
+              below. Tap the number to type a precise value; drag the
+              slider for ballpark adjustment. */}
+          <View style={styles.rateSection}>
+            <Text style={styles.rateLabel}>YOUR CUT</Text>
+            <View style={styles.rateHero}>
+              <TextInput
+                style={styles.rateHeroValue}
+                value={percentInput}
+                onChangeText={(v) => setPercentInput(v.replace(/[^\d]/g, '').slice(0, 2))}
+                onBlur={commitPercentInput}
+                onSubmitEditing={commitPercentInput}
+                keyboardType="number-pad"
+                maxLength={2}
+                returnKeyType="done"
+                selectTextOnFocus
+              />
+              <Text style={styles.rateHeroPercent}>%</Text>
+            </View>
             <View
               ref={trackRef}
               onLayout={(e) => {
@@ -213,19 +229,6 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
               <View style={styles.sliderTrackBg} />
               <View style={[styles.sliderFill, { width: thumbX }]} />
               <View style={[styles.sliderThumb, { left: thumbX - 14 }]} />
-            </View>
-            <View style={styles.rateInputWrap}>
-              <TextInput
-                style={styles.rateInput}
-                value={percentInput}
-                onChangeText={(v) => setPercentInput(v.replace(/[^\d]/g, '').slice(0, 2))}
-                onBlur={commitPercentInput}
-                onSubmitEditing={commitPercentInput}
-                keyboardType="number-pad"
-                maxLength={2}
-                returnKeyType="done"
-              />
-              <Text style={styles.ratePercent}>%</Text>
             </View>
           </View>
 
@@ -343,26 +346,54 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     lineHeight: 18,
     marginTop: spacing.sm,
   },
-  // SPT-293 — slider row: track + thumb on the left, numeric % chip
-  // on the right. Both drive the same commissionPercent state.
-  // SPT-293 polish — iOS-style track with a light grey background bar
-  // so the slider reads as a "rail" instead of a hairline; thumb sized
-  // up to 28pt to match Apple's UISlider default.
-  rateRow: {
-    flexDirection: 'row',
+  // SPT-293 — referrer commission % picker. Centered hero layout: big
+  // tappable % on top, slider full-width below. Blue fill marks this
+  // as a money-moving control (per colors.payment design rule).
+  rateSection: {
+    marginTop: spacing.xl,
     alignItems: 'center',
-    gap: spacing.lg,
+  },
+  rateLabel: {
+    ...typography.overline,
+    color: colors.text.tertiary,
+    letterSpacing: 1.2,
+  },
+  rateHero: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  rateHeroValue: {
+    fontSize: 56,
+    fontFamily: 'Inter_700Bold',
+    color: colors.text.primary,
+    letterSpacing: -1.5,
+    // Sized to comfortably fit '30' (the cap). Explicit height so the
+    // glyph has room (iOS clips tall TextInputs without one). Centered
+    // so the cursor sits middle when empty + selectTextOnFocus
+    // replaces the value on tap.
+    minWidth: 90,
+    height: 68,
+    textAlign: 'center',
+    padding: 0,
+  },
+  rateHeroPercent: {
+    fontSize: 32,
+    fontFamily: 'Inter_500Medium',
+    color: colors.text.tertiary,
+    letterSpacing: -0.5,
+    marginLeft: spacing.xs,
   },
   sliderTrack: {
-    flex: 1,
+    alignSelf: 'stretch',
     height: 32,
     justifyContent: 'center',
-    paddingRight: spacing.xs,
   },
   sliderTrackBg: {
     position: 'absolute',
     left: 0,
-    right: spacing.xs,
+    right: 0,
     height: 4,
     borderRadius: 2,
     backgroundColor: colors.border.light,
@@ -372,37 +403,21 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     left: 0,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.payment,
   },
+  // Heavier drop shadow so the thumb lifts off the white sheet bg
+  // — the prior shadows.button (opacity 0.08) was disappearing.
   sliderThumb: {
     position: 'absolute',
     width: 28,
     height: 28,
     borderRadius: 14,
     backgroundColor: colors.bg.card,
-    ...shadows.button,
-  },
-  // SPT-293 polish — group the % number + symbol in a single rounded
-  // chip so the slider's right edge has a clean visual stop.
-  rateInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.bg.input,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    gap: 2,
-  },
-  rateInput: {
-    ...typography.h3,
-    color: colors.text.primary,
-    minWidth: 28,
-    textAlign: 'center',
-    padding: 0,
-  },
-  ratePercent: {
-    ...typography.h3,
-    color: colors.text.secondary,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 4,
   },
   feeCard: {
     flexDirection: 'row',
