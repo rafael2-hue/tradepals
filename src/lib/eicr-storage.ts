@@ -401,6 +401,25 @@ export async function loadCertificatesForJob(jobId: string): Promise<EICRCertifi
   return (data ?? []).map(dbToEICR);
 }
 
+// SPT-291 — single-cert loader. Used by EICRSectionHubScreen on focus
+// so the locked pushed page refreshes after the user edits the cert in
+// the pageSheet pop-up sitting on top of it.
+export async function loadEICRCertificate(certId: string, electricianId: string): Promise<EICRCertificate | null> {
+  const { data, error } = await supabase
+    .from('eicr_certificates')
+    .select('*')
+    .eq('id', certId)
+    .eq('electrician_id', electricianId)
+    .maybeSingle();
+
+  if (error) {
+    console.error('Failed to load EICR certificate:', error.message);
+    return null;
+  }
+
+  return data ? dbToEICR(data) : null;
+}
+
 export async function loadEICRCertificates(electricianId: string): Promise<EICRCertificate[]> {
   const { data, error } = await supabase
     .from('eicr_certificates')

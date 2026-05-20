@@ -22,7 +22,7 @@ import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
 import { EICRCertificate, CertificateType } from '../../types/eicr';
 import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
-import { saveEICRCertificate, deleteEICRCertificate } from '../../lib/eicr-storage';
+import { saveEICRCertificate, deleteEICRCertificate, loadEICRCertificate } from '../../lib/eicr-storage';
 import { MenuView } from '@react-native-menu/menu';
 import { shareCertificatePdf } from '../../lib/eicr-pdf';
 import { loadJobs } from '../../lib/storage';
@@ -195,6 +195,15 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
 
   // When returning from EICRReview (legacy push path still exists for
   // backward-compat / global search), pick up the updated certificate
+  // from explicit route params.
+  //
+  // SPT-291 — also refetch the cert from the DB on focus when this is
+  // the pushed (locked) variant of the screen. The pageSheet edit
+  // variant (`NewCertificate` route) saves edits to DB when it
+  // dismisses; when focus returns to the pushed page underneath, this
+  // pulls those edits so the read-only view shows the latest data
+  // immediately (instead of forcing the user to back out to the list
+  // and re-tap).
   useFocusEffect(
     useCallback(() => {
       const updated = route.params?.updatedCertificate as EICRCertificate | undefined;
@@ -206,8 +215,25 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
           inspectionOutcomes: updated.inspectionOutcomes || {},
         });
         navigation.setParams({ updatedCertificate: undefined });
+        return;
       }
-    }, [route.params?.updatedCertificate]),
+      // Only the pushed (read-only) variant needs the post-edit refresh
+      // pull. The pageSheet variant already holds the freshest copy.
+      if (route.name === 'EICRSectionHub' && cert.id && user?.id) {
+        let alive = true;
+        loadEICRCertificate(cert.id, user.id).then((latest) => {
+          if (alive && latest) {
+            setCert({
+              ...latest,
+              circuits: latest.circuits || [],
+              observations: latest.observations || [],
+              inspectionOutcomes: latest.inspectionOutcomes || {},
+            });
+          }
+        });
+        return () => { alive = false; };
+      }
+    }, [route.params?.updatedCertificate, route.name, cert.id, user?.id]),
   );
 
   const handleSaveDraft = async () => {
