@@ -25,8 +25,6 @@ import GlobalSearchOverlay from '../../components/ui/GlobalSearchOverlay';
 import type { AvatarStatus } from '../../components/ui/ListRow';
 import { MenuView } from '@react-native-menu/menu';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useGlobalSearchSources } from '../../hooks/useGlobalSearchSources';
-import { activateSearchResult } from '../../lib/global-search-actions';
 import { EICRCertificate } from '../../types/eicr';
 import { CERTIFICATE_TYPE_INFO } from '../../types/certificate';
 import { loadEICRCertificates, deleteEICRCertificate } from '../../lib/eicr-storage';
@@ -102,7 +100,6 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
   // the user's choice sticks across navigation and app restarts.
   const [sortBy, setSortBy] = useState<SortId>('date-new');
   const [statusFilter, setStatusFilter] = useState<StatusFilterId>('all');
-  const searchSources = useGlobalSearchSources();
   // SPT-300 — search overlay state.
   const [searchOpen, setSearchOpen] = useState(false);
 

@@ -27,8 +27,6 @@ import { shadows } from '../constants/shadows';
 import { ScreenContainer, ListRow, EmptyState, ProfileAvatarButton, IconButton } from '../components/ui';
 import GlobalSearchOverlay from '../components/ui/GlobalSearchOverlay';
 import { paymentStatusToAvatarStatus } from '../components/ui/ListRow';
-import { useGlobalSearchSources } from '../hooks/useGlobalSearchSources';
-import { activateSearchResult } from '../lib/global-search-actions';
 import { useAuth } from '../contexts/AuthContext';
 import { loadJobs, saveJob } from '../lib/storage';
 import { listOutgoingReferrals } from '../lib/referrals';
@@ -168,7 +166,6 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { user, electrician, aiTraining } = useAuth();
-  const searchSources = useGlobalSearchSources();
   // SPT-300 — universal search overlay state. Triggered by the search
   // icon in the header; replaces the old inline GlobalSearchBar.
   const [searchOpen, setSearchOpen] = useState(false);

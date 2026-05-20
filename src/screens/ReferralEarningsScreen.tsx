@@ -20,8 +20,6 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { ScreenContainer, EmptyState, RevealCard, ProfileAvatarButton, IconButton } from '../components/ui';
 import GlobalSearchOverlay from '../components/ui/GlobalSearchOverlay';
-import { useGlobalSearchSources } from '../hooks/useGlobalSearchSources';
-import { activateSearchResult } from '../lib/global-search-actions';
 import { useAuth } from '../contexts/AuthContext';
 import { useScrollToHideTabBar } from '../hooks/useScrollToHideTabBar';
 import { supabase } from '../lib/supabase';
@@ -58,7 +56,6 @@ export default function ReferralEarningsScreen({ navigation }: { navigation: any
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const searchSources = useGlobalSearchSources();
   // SPT-300 — search overlay state.
   const [searchOpen, setSearchOpen] = useState(false);
   const [loading, setLoading] = useState(true);

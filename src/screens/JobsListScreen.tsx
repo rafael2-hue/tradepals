@@ -21,8 +21,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { ScreenContainer, EmptyState, ListRow, Badge, ProfileAvatarButton, IconButton } from '../components/ui';
 import GlobalSearchOverlay from '../components/ui/GlobalSearchOverlay';
 import { paymentStatusToAvatarStatus } from '../components/ui/ListRow';
-import { useGlobalSearchSources } from '../hooks/useGlobalSearchSources';
-import { activateSearchResult } from '../lib/global-search-actions';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
@@ -149,7 +147,6 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
   const [refreshing, setRefreshing] = useState(false);
   const [sortBy, setSortBy] = useState<SortId>('date-new');
   const [filterBy, setFilterBy] = useState<FilterId>('all');
-  const searchSources = useGlobalSearchSources();
   // SPT-300 — search overlay state.
   const [searchOpen, setSearchOpen] = useState(false);
 
