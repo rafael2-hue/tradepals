@@ -532,7 +532,9 @@ export default function JobDetailScreen({
     if (!requireConnect()) return;
     const q = job.officialQuote;
     const amount = job.invoiceAmount ?? q.total_estimate_high ?? q.total_estimate_low ?? 0;
-    console.log('[JobDetail] openPaymentPage amount:', amount, 'jobId:', job.id, 'user:', user.id);
+    // SPT-271 — was logging user.id on every Open Payment Page tap.
+    // Dropped the PII; kept the diagnostic context for in-dev tracing.
+    if (__DEV__) console.log('[JobDetail] openPaymentPage amount:', amount, 'jobId:', job.id);
     if (!amount || amount < 0.3 || amount > 999999) {
       Alert.alert('Invalid amount', `Invoice amount is £${amount}. Stripe requires at least £0.30 and at most £999,999.99.`);
       return;

@@ -154,7 +154,10 @@ export function useEICRSession() {
   const handleSectionUpdate = useCallback((section: EICRSection, dataStr: string) => {
     try {
       const data = JSON.parse(dataStr);
-      console.log(`[EICR] Section update: ${section}`, data);
+      // SPT-271 — was dumping the entire `data` payload (could include
+      // client name, address, cert number). Logging just the section
+      // key now; the data still hits state, just not the console.
+      if (__DEV__) console.log(`[EICR] Section update: ${section}`);
 
       setCertificate((prev) => {
         const updated = { ...prev };

@@ -10,7 +10,9 @@ WebBrowser.maybeCompleteAuthSession();
 
 // Auto-detect scheme: uses exp:// in Expo Go, quotepilot:// in dev builds
 const redirectTo = makeRedirectUri({ path: 'auth/callback' });
-console.log('[Auth] OAuth redirect URI:', redirectTo);
+// SPT-271 — gated to __DEV__ so production builds don't log the OAuth
+// redirect URI on every cold start (low risk but unnecessary noise).
+if (__DEV__) console.log('[Auth] OAuth redirect URI:', redirectTo);
 
 type Electrician = {
   id: string;
