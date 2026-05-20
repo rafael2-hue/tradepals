@@ -16,12 +16,23 @@ import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../hooks/useColors';
 import { typography } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
+import type { TextStyle } from 'react-native';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { Button } from '../components/ui';
 import { sendReferral } from '../lib/referrals';
 import { useKeyboard } from '../hooks/useKeyboardVisible';
 import { DEFAULT_REFERRER_COMMISSION_RATE } from '../types/referral';
+
+// SPT-293 polish — pilot of the SF Pro switch on this one screen. The
+// app-wide sweep (Inter -> SF Pro across every screen) lives in its
+// own backlog ticket. `fontFamily: 'System'` resolves to SF on iOS +
+// Roboto on Android — both are the platform-native defaults, which is
+// the canonical 'system font' pattern.
+const sf = (weight: TextStyle['fontWeight'] = '400'): TextStyle => ({
+  fontFamily: 'System',
+  fontWeight: weight,
+});
 
 /**
  * SPT-41 — pass a lead to another electrician by email.
@@ -311,6 +322,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   sheetTitle: {
     ...typography.h3,
+    ...sf('600'),
     color: colors.text.primary,
   },
   closeBtn: {
@@ -348,6 +360,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   leadAvatarText: {
     ...typography.label,
+    ...sf('600'),
     color: colors.text.secondary,
     fontSize: 15,
   },
@@ -356,15 +369,18 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   leadName: {
     ...typography.h3,
+    ...sf('600'),
     color: colors.text.primary,
     marginBottom: 2,
   },
   leadSummary: {
     ...typography.bodySm,
+    ...sf('400'),
     color: colors.text.secondary,
   },
   label: {
     ...typography.overline,
+    ...sf('600'),
     color: colors.text.tertiary,
     marginBottom: spacing.sm,
     letterSpacing: 1.2,
@@ -385,12 +401,14 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   inputWithIcon: {
     ...typography.body,
+    ...sf('400'),
     color: colors.text.primary,
     flex: 1,
     paddingVertical: spacing.md + 2,
   },
   input: {
     ...typography.body,
+    ...sf('400'),
     color: colors.text.primary,
     backgroundColor: colors.bg.input,
     borderRadius: radii.md,
@@ -404,6 +422,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   helper: {
     ...typography.caption,
+    ...sf('400'),
     color: colors.text.tertiary,
     lineHeight: 18,
     marginTop: spacing.sm,
@@ -426,6 +445,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   rateLabel: {
     ...typography.overline,
+    ...sf('600'),
     color: colors.text.tertiary,
     letterSpacing: 1.2,
   },
@@ -443,7 +463,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   rateHeroValue: {
     fontSize: 56,
-    fontFamily: 'Inter_700Bold',
+    ...sf('700'),
     color: colors.text.primary,
     letterSpacing: -1.5,
     // Sized to comfortably fit '30' (the cap). Explicit height so the
@@ -457,7 +477,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   rateHeroPercent: {
     fontSize: 32,
-    fontFamily: 'Inter_500Medium',
+    ...sf('500'),
     color: colors.text.tertiary,
     letterSpacing: -0.5,
     marginLeft: spacing.xs,
@@ -502,12 +522,13 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   // confirmation sentence without a heavy banner breaking the rhythm.
   rateFootnote: {
     ...typography.caption,
+    ...sf('400'),
     color: colors.text.tertiary,
     marginTop: spacing.md,
     textAlign: 'center',
   },
   rateFootnoteBold: {
-    fontFamily: 'Inter_600SemiBold',
+    ...sf('600'),
     color: colors.payment,
   },
   footer: {
