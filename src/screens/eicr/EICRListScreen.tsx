@@ -20,7 +20,8 @@ import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
-import { ScreenContainer, ScreenHeader, EmptyState, ListRow, GlobalSearchBar } from '../../components/ui';
+import { ScreenContainer, ScreenHeader, EmptyState, ListRow, ProfileAvatarButton, IconButton } from '../../components/ui';
+import GlobalSearchOverlay from '../../components/ui/GlobalSearchOverlay';
 import type { AvatarStatus } from '../../components/ui/ListRow';
 import { MenuView } from '@react-native-menu/menu';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -102,6 +103,8 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
   const [sortBy, setSortBy] = useState<SortId>('date-new');
   const [statusFilter, setStatusFilter] = useState<StatusFilterId>('all');
   const searchSources = useGlobalSearchSources();
+  // SPT-300 — search overlay state.
+  const [searchOpen, setSearchOpen] = useState(false);
 
   // SPT-257 — restore persisted sort / filter choices once on mount.
   useEffect(() => {
@@ -408,41 +411,39 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
           style={StyleSheet.absoluteFill}
         />
-        <GlobalSearchBar
-          sources={searchSources}
-          onActivateResult={(r) =>
-            activateSearchResult(r, { navigation, userId: user?.id })
-          }
-          rightSlot={
-            certificates.length > 0 ? (
-              // SPT-216 — see FloatingTabBar. Dismiss keyboard before
-              // the native UIMenu opens (it bypasses RN's responder
-              // chain so RN can't auto-dismiss).
-              <View
-                onStartShouldSetResponder={() => {
-                  Keyboard.dismiss();
-                  return false;
+        {/* SPT-300 — replaced inline GlobalSearchBar with a tight
+            avatar + filter + search-icon row. */}
+        <View style={styles.headerRow}>
+          <ProfileAvatarButton />
+          <View style={{ flex: 1 }} />
+          {certificates.length > 0 && (
+            <View
+              onStartShouldSetResponder={() => {
+                Keyboard.dismiss();
+                return false;
+              }}
+            >
+              <MenuView
+                title="Certs list"
+                onPressAction={({ nativeEvent }) => {
+                  const [kind, id] = nativeEvent.event.split(':');
+                  if (kind === 'sort') persistSort(id as SortId);
+                  if (kind === 'type') persistTypeFilter(id);
                 }}
+                shouldOpenOnLongPress={false}
+                actions={menuActions}
               >
-                <MenuView
-                  title="Certs list"
-                  onPressAction={({ nativeEvent }) => {
-                    const [kind, id] = nativeEvent.event.split(':');
-                    if (kind === 'sort') persistSort(id as SortId);
-                    if (kind === 'type') persistTypeFilter(id);
-                  }}
-                  shouldOpenOnLongPress={false}
-                  actions={menuActions}
-                >
-                  <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
-                    <Ionicons name="options-outline" size={18} color={colors.text.primary} />
-                    {filterIsActive && <View style={styles.menuBtnBadge} />}
-                  </TouchableOpacity>
-                </MenuView>
-              </View>
-            ) : undefined
-          }
-        />
+                <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
+                  <Ionicons name="options-outline" size={18} color={colors.text.primary} />
+                  {filterIsActive && <View style={styles.menuBtnBadge} />}
+                </TouchableOpacity>
+              </MenuView>
+            </View>
+          )}
+          <IconButton onPress={() => setSearchOpen(true)} accessibilityLabel="Search">
+            <Ionicons name="search" size={18} color={colors.text.primary} />
+          </IconButton>
+        </View>
 
         {/* SPT-257 — status filter chips. Each chip carries its status
             shape (filled green / orange ring / neutral) plus a label.
@@ -484,6 +485,20 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           </View>
         )}
       </View>
+
+      <GlobalSearchOverlay
+        visible={searchOpen}
+        onDismiss={() => setSearchOpen(false)}
+        onSelectLead={(job) =>
+          (navigation as any).navigate('Jobs', { screen: 'JobDetail', params: { job } })
+        }
+        onSelectCert={(cert) =>
+          (navigation as any).navigate('EICRSectionHub', {
+            certificate: cert,
+            certificateType: cert.certificateType ?? 'eicr',
+          })
+        }
+      />
     </ScreenContainer>
   );
 }

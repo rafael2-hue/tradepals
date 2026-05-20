@@ -18,7 +18,8 @@ import { typography, fontFamilies } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
-import { ScreenContainer, EmptyState, RevealCard, GlobalSearchBar } from '../components/ui';
+import { ScreenContainer, EmptyState, RevealCard, ProfileAvatarButton, IconButton } from '../components/ui';
+import GlobalSearchOverlay from '../components/ui/GlobalSearchOverlay';
 import { useGlobalSearchSources } from '../hooks/useGlobalSearchSources';
 import { activateSearchResult } from '../lib/global-search-actions';
 import { useAuth } from '../contexts/AuthContext';
@@ -58,6 +59,8 @@ export default function ReferralEarningsScreen({ navigation }: { navigation: any
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const searchSources = useGlobalSearchSources();
+  // SPT-300 — search overlay state.
+  const [searchOpen, setSearchOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
@@ -244,13 +247,29 @@ export default function ReferralEarningsScreen({ navigation }: { navigation: any
           tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
           style={StyleSheet.absoluteFill}
         />
-        <GlobalSearchBar
-          sources={searchSources}
-          onActivateResult={(r) =>
-            activateSearchResult(r, { navigation, userId: user?.id })
-          }
-        />
+        {/* SPT-300 — avatar + search-icon row replaces the inline bar. */}
+        <View style={styles.headerRow}>
+          <ProfileAvatarButton />
+          <View style={{ flex: 1 }} />
+          <IconButton onPress={() => setSearchOpen(true)} accessibilityLabel="Search">
+            <Ionicons name="search" size={18} color={colors.text.primary} />
+          </IconButton>
+        </View>
       </View>
+
+      <GlobalSearchOverlay
+        visible={searchOpen}
+        onDismiss={() => setSearchOpen(false)}
+        onSelectLead={(job) =>
+          (navigation as any).navigate('Jobs', { screen: 'JobDetail', params: { job } })
+        }
+        onSelectCert={(cert) =>
+          (navigation as any).navigate('Certs', {
+            screen: 'EICRSectionHub',
+            params: { certificate: cert, certificateType: cert.certificateType ?? 'eicr' },
+          })
+        }
+      />
     </ScreenContainer>
   );
 }

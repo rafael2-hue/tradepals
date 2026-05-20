@@ -18,7 +18,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ScreenContainer, EmptyState, ListRow, Badge, GlobalSearchBar } from '../components/ui';
+import { ScreenContainer, EmptyState, ListRow, Badge, ProfileAvatarButton, IconButton } from '../components/ui';
+import GlobalSearchOverlay from '../components/ui/GlobalSearchOverlay';
 import { paymentStatusToAvatarStatus } from '../components/ui/ListRow';
 import { useGlobalSearchSources } from '../hooks/useGlobalSearchSources';
 import { activateSearchResult } from '../lib/global-search-actions';
@@ -149,6 +150,8 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
   const [sortBy, setSortBy] = useState<SortId>('date-new');
   const [filterBy, setFilterBy] = useState<FilterId>('all');
   const searchSources = useGlobalSearchSources();
+  // SPT-300 — search overlay state.
+  const [searchOpen, setSearchOpen] = useState(false);
 
   // Restore sort / filter preferences once on mount.
   useEffect(() => {
@@ -539,41 +542,40 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           tint={colors.bg.screen === '#FFFFFF' || colors.bg.screen === '#F7F8FA' ? 'systemChromeMaterialLight' : 'systemChromeMaterialDark'}
           style={StyleSheet.absoluteFill}
         />
-        <GlobalSearchBar
-          sources={searchSources}
-          onActivateResult={(r) =>
-            activateSearchResult(r, { navigation, userId: user?.id })
-          }
-          rightSlot={
-            !noJobsAtAll ? (
-              // SPT-216 — see FloatingTabBar. MenuView opens a native
-              // UIMenu that bypasses RN's responder chain, so the
-              // GlobalSearchBar's keyboard would carry over.
-              <View
-                onStartShouldSetResponder={() => {
-                  Keyboard.dismiss();
-                  return false;
+        {/* SPT-300 — replaced inline GlobalSearchBar with a tight
+            avatar + filter + search-icon row. Tapping the search
+            icon opens GlobalSearchOverlay (blurred modal). */}
+        <View style={styles.headerRow}>
+          <ProfileAvatarButton />
+          <View style={{ flex: 1 }} />
+          {!noJobsAtAll && (
+            <View
+              onStartShouldSetResponder={() => {
+                Keyboard.dismiss();
+                return false;
+              }}
+            >
+              <MenuView
+                title="Jobs list"
+                onPressAction={({ nativeEvent }) => {
+                  const [kind, id] = nativeEvent.event.split(':');
+                  if (kind === 'sort') persistSort(id as SortId);
+                  if (kind === 'filter') persistFilter(id as FilterId);
                 }}
+                actions={menuActions}
+                shouldOpenOnLongPress={false}
               >
-                <MenuView
-                  title="Jobs list"
-                  onPressAction={({ nativeEvent }) => {
-                    const [kind, id] = nativeEvent.event.split(':');
-                    if (kind === 'sort') persistSort(id as SortId);
-                    if (kind === 'filter') persistFilter(id as FilterId);
-                  }}
-                  actions={menuActions}
-                  shouldOpenOnLongPress={false}
-                >
-                  <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
-                    <Ionicons name="options-outline" size={18} color={colors.text.primary} />
-                    {filterIsActive && <View style={styles.menuBtnBadge} />}
-                  </TouchableOpacity>
-                </MenuView>
-              </View>
-            ) : undefined
-          }
-        />
+                <TouchableOpacity style={styles.headerMenuBtn} activeOpacity={0.6}>
+                  <Ionicons name="options-outline" size={18} color={colors.text.primary} />
+                  {filterIsActive && <View style={styles.menuBtnBadge} />}
+                </TouchableOpacity>
+              </MenuView>
+            </View>
+          )}
+          <IconButton onPress={() => setSearchOpen(true)} accessibilityLabel="Search">
+            <Ionicons name="search" size={18} color={colors.text.primary} />
+          </IconButton>
+        </View>
 
         {/* SPT-257 — status filter chips. Carries the avatar shape
             vocabulary so the chip + row overlays speak the same
@@ -621,6 +623,20 @@ export default function JobsListScreen({ navigation }: { navigation: any }) {
           </ScrollView>
         )}
       </View>
+
+      <GlobalSearchOverlay
+        visible={searchOpen}
+        onDismiss={() => setSearchOpen(false)}
+        onSelectLead={(job) =>
+          (navigation as any).navigate('JobDetail', { job })
+        }
+        onSelectCert={(cert) =>
+          (navigation as any).navigate('Certs', {
+            screen: 'EICRSectionHub',
+            params: { certificate: cert, certificateType: cert.certificateType ?? 'eicr' },
+          })
+        }
+      />
     </ScreenContainer>
   );
 }
