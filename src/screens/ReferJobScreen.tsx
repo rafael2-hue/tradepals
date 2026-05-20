@@ -260,12 +260,9 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
               <View style={[styles.sliderFill, { width: thumbX }]} />
               <View style={[styles.sliderThumb, { left: thumbX - 14 }]} />
             </View>
-            <View style={styles.feeCard}>
-              <Ionicons name="cash-outline" size={20} color={colors.status.success} />
-              <Text style={styles.feeText}>
-                You earn <Text style={styles.feeBold}>{commissionPercent}%</Text> of the final invoice when they get paid.
-              </Text>
-            </View>
+            <Text style={styles.rateFootnote}>
+              You'll earn <Text style={styles.rateFootnoteBold}>{commissionPercent}%</Text> when the customer pays.
+            </Text>
           </View>
 
           {/* SPT-230 - The footer is position:absolute and overlays the
@@ -499,29 +496,19 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     shadowRadius: 6,
     elevation: 4,
   },
-  // SPT-293 polish — fee card now lives inside the rate section, so
-  // it stretches with the section + sits tight under the slider as
-  // the visible consequence of the chosen %.
-  feeCard: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.statusBg.success,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    marginTop: spacing.lg,
+  // SPT-293 polish — green fee card swapped for a subtle inline caption
+  // sitting just under the slider. The % is the same colour as the
+  // slider fill (payment blue) so eye flows: hero number -> slider ->
+  // confirmation sentence without a heavy banner breaking the rhythm.
+  rateFootnote: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: spacing.md,
+    textAlign: 'center',
   },
-  feeText: {
-    ...typography.bodySm,
-    color: colors.text.primary,
-    flex: 1,
-    lineHeight: 20,
-  },
-  feeBold: {
-    fontFamily: 'Inter_700Bold',
-    color: colors.status.success,
+  rateFootnoteBold: {
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.payment,
   },
   footer: {
     position: 'absolute',
