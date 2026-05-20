@@ -17,7 +17,7 @@ const CLIENT_ID = Deno.env.get('QUICKBOOKS_CLIENT_ID') ?? '';
 const SCOPES = ['com.intuit.quickbooks.accounting'].join(' ');
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': 'https://tradepals.co',
   'Access-Control-Allow-Headers':
     'authorization, x-client-info, apikey, content-type',
 };

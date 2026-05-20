@@ -16,7 +16,7 @@ const FREEAGENT_API_BASE =
 const CLIENT_ID = Deno.env.get('FREEAGENT_CLIENT_ID')!;
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': 'https://tradepals.co',
   'Access-Control-Allow-Headers':
     'authorization, x-client-info, apikey, content-type',
 };

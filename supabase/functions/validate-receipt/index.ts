@@ -5,7 +5,7 @@ const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': 'https://tradepals.co',
   'Access-Control-Allow-Headers':
     'authorization, x-client-info, apikey, content-type',
 };

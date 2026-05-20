@@ -26,7 +26,7 @@ import type {
 } from './types.ts';
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': 'https://tradepals.co',
   'Access-Control-Allow-Headers':
     'authorization, x-client-info, apikey, content-type, x-operator-token',
 };
