@@ -982,6 +982,9 @@ function SignatureBlock({
     navigation.navigate('SignatureCapture', {
       initialSignature: value,
       onCapture,
+      title: 'Sign certificate',
+      description:
+        'Sign in the box below — this signature will appear on the certificate PDF.',
     });
   };
 

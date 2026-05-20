@@ -222,7 +222,14 @@ function JobsStackNavigator() {
         }}
       />
       {/* SPT-117 — pre-send signature pad */}
-      <JobsStack.Screen name="SignatureCapture" component={SignatureCaptureScreen} />
+      {/* SPT-292 — fullScreenModal lifts the canvas out of any
+          underlying pageSheet so drawing strokes don't fight the
+          sheet's swipe-down-to-dismiss gesture. */}
+      <JobsStack.Screen
+        name="SignatureCapture"
+        component={SignatureCaptureScreen}
+        options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+      />
     </JobsStack.Navigator>
   );
 }
@@ -289,8 +296,14 @@ function EICRStackNavigator() {
       {/* SPT-292 — signature capture is now also reachable from the
           cert flow (was JobsStack-only for the invoice signature
           path). Same component, separate registration so each stack
-          owns its own back-stack semantics. */}
-      <EICRStack.Screen name="SignatureCapture" component={SignatureCaptureScreen} />
+          owns its own back-stack semantics. fullScreenModal +
+          gestureEnabled:false so the canvas isn't trapped inside the
+          NewCertificate pageSheet's swipe-down-to-dismiss gesture. */}
+      <EICRStack.Screen
+        name="SignatureCapture"
+        component={SignatureCaptureScreen}
+        options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+      />
     </EICRStack.Navigator>
   );
 }
