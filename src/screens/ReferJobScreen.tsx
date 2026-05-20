@@ -283,7 +283,7 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
               enough clearance so the last input sits close to the
               Send button. Grows by keyboardHeight when the keyboard
               is up (because the footer also lifts that far). */}
-          <View style={{ height: keyboardUp ? keyboardHeight + 80 : 80 }} />
+          <View style={{ height: keyboardUp ? keyboardHeight + 16 : 16 }} />
         </ScrollView>
 
         <View
