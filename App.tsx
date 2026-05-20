@@ -1,4 +1,28 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+
+// SPT-270 — silence diagnostic console output in production builds.
+//
+// The codebase has 200+ console.log/warn calls used as dev tracing
+// (module-ready signals, state-change traces, fetch logging, etc.).
+// In production those are dead weight that clutters device logs and
+// could expose payload shapes to anyone running `idevice_syslog`.
+//
+// Strategy: global override at app entry. __DEV__ is true for
+// metro/Expo Go/expo run:ios; false for TestFlight + App Store
+// archives. So dev still gets full noise; production gets a clean
+// console.
+//
+// console.error is intentionally left alone — kept so any future
+// production error sink (Sentry / device logs / TestFlight crash
+// reporter) still sees real failures. The SPT-271 audit confirmed
+// no sensitive payloads land in console.error today.
+if (!__DEV__) {
+  // eslint-disable-next-line no-console
+  console.log = () => {};
+  // eslint-disable-next-line no-console
+  console.warn = () => {};
+}
+
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, useNavigationContainerRef, getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
