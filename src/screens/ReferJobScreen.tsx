@@ -299,7 +299,6 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
             onPress={handleSubmit}
             loading={submitting}
             disabled={submitting}
-            iconLeft={submitting ? undefined : <Ionicons name="arrow-forward" size={18} color={colors.white} />}
           />
         </View>
       </View>
