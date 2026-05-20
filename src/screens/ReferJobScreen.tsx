@@ -279,10 +279,11 @@ export default function ReferJobScreen({ route, navigation }: { route: any; navi
           />
 
           {/* SPT-230 - The footer is position:absolute and overlays the
-              bottom of the ScrollView. This spacer reserves footer
-              clearance and grows by keyboardHeight when the keyboard
+              bottom of the ScrollView. This spacer reserves just
+              enough clearance so the last input sits close to the
+              Send button. Grows by keyboardHeight when the keyboard
               is up (because the footer also lifts that far). */}
-          <View style={{ height: keyboardUp ? keyboardHeight + 120 : 120 }} />
+          <View style={{ height: keyboardUp ? keyboardHeight + 80 : 80 }} />
         </ScrollView>
 
         <View
