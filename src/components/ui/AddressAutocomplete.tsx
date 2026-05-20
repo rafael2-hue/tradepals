@@ -52,6 +52,10 @@ type Props = {
   placeholder?: string;
   textInputStyle?: StyleProp<TextStyle>;
   containerStyle?: StyleProp<ViewStyle>;
+  /** SPT-291 — when false, the input is read-only and the autocomplete
+   *  dropdown is suppressed. Used by EICRFormBody when the cert is
+   *  locked (status='completed' + not in edit-override). */
+  editable?: boolean;
 };
 
 export default function AddressAutocomplete({
@@ -60,6 +64,7 @@ export default function AddressAutocomplete({
   placeholder = 'Property Address',
   textInputStyle,
   containerStyle,
+  editable = true,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -164,6 +169,7 @@ export default function AddressAutocomplete({
           placeholderTextColor={colors.text.tertiary}
           value={value}
           onChangeText={handleType}
+          editable={editable}
           onFocus={() => setFocused(true)}
           onBlur={() =>
             // Tiny delay so a tap on a suggestion lands BEFORE the blur

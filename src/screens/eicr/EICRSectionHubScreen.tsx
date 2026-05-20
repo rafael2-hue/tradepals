@@ -693,12 +693,18 @@ export default function EICRSectionHubScreen({ navigation, route }: { navigation
 
             {/* SPT-250 — Cert form body. All editing happens inline now;
                 tapping a section just expands the CollapsibleSection in
-                place, no nested push. */}
+                place, no nested push.
+                SPT-291 — when the cert is locked (status='completed'
+                and not in edit override), `locked` propagates through
+                the form body's context so every TextInput renders
+                read-only. Sections still expand/collapse so the
+                electrician can review what they entered. */}
             <EICRFormBody
               cert={cert}
               setCert={setCert}
               scrollToSection={scrollToSection}
               scrollViewRef={scrollViewRef}
+              locked={isLocked}
             />
 
             <View style={{ height: keyboardUp ? spacing.lg : 120 }} />

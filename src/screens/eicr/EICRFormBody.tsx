@@ -14,7 +14,7 @@
 // IMPORTANT: this component does NOT render its own ScrollView, header,
 // or bottom action bar. Those belong to the host screen.
 
-import React, { useCallback, useEffect, useMemo, useState, RefObject } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState, RefObject } from 'react';
 import {
   View,
   Text,
@@ -186,6 +186,12 @@ const makeSectionStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.c
   },
 });
 
+// SPT-291 — locked context so 73 FieldRow / AddressFieldRow render sites
+// don't each need an explicit `editable` prop drilled through. When the
+// host cert is `status='completed'` and not in edit-override mode, the
+// entire form body becomes read-only.
+const EICRFormLockedContext = React.createContext(false);
+
 // ── Field Row ────────────────────────────────────────────────────────
 
 function FieldRow({
@@ -205,6 +211,7 @@ function FieldRow({
 }) {
   const colors = useColors();
   const fieldStyles = useMemo(() => makeFieldStyles(colors), [colors]);
+  const locked = useContext(EICRFormLockedContext);
   return (
     <View style={fieldStyles.container}>
       <Text style={fieldStyles.label}>{label}</Text>
@@ -216,6 +223,7 @@ function FieldRow({
         placeholderTextColor={colors.text.tertiary}
         keyboardType={keyboardType}
         multiline={multiline}
+        editable={!locked}
       />
     </View>
   );
@@ -236,6 +244,7 @@ function AddressFieldRow({
 }) {
   const colors = useColors();
   const fieldStyles = useMemo(() => makeFieldStyles(colors), [colors]);
+  const locked = useContext(EICRFormLockedContext);
   return (
     <View style={fieldStyles.container}>
       <Text style={fieldStyles.label}>{label}</Text>
@@ -244,6 +253,7 @@ function AddressFieldRow({
         onChange={({ address }) => onChangeText(address)}
         placeholder={placeholder || label}
         textInputStyle={fieldStyles.input}
+        editable={!locked}
       />
     </View>
   );
@@ -481,6 +491,10 @@ type EICRFormBodyProps = {
   scrollToSection?: string;
   /** The host's ScrollView ref — required when scrollToSection is provided. */
   scrollViewRef?: RefObject<ScrollView | null>;
+  /** SPT-291 — when true, every input in the form body is read-only.
+   *  Used by EICRSectionHubScreen when the cert is completed + not in
+   *  edit-override mode. */
+  locked?: boolean;
 };
 
 export default function EICRFormBody({
@@ -488,6 +502,7 @@ export default function EICRFormBody({
   setCert,
   scrollToSection,
   scrollViewRef,
+  locked = false,
 }: EICRFormBodyProps) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -609,7 +624,7 @@ export default function EICRFormBody({
   };
 
   return (
-    <>
+    <EICRFormLockedContext.Provider value={locked}>
       <CollapsibleSection title="Certificate" defaultExpanded={false} sectionKey="certificate" onLayout={handleSectionLayout} forceExpanded={scrollToSection === 'certificate'} hasData={sectionHasData('certificate')}>
         <FieldRow label="Certificate Number" value={cert.certificateNumber || ''} onChangeText={(v) => updateField('certificateNumber', v)} placeholder="Auto-generated if left blank" />
       </CollapsibleSection>
@@ -902,7 +917,7 @@ export default function EICRFormBody({
         </View>
         <FieldRow label="Overall Comments" value={cert.overallComments || ''} onChangeText={(v) => updateField('overallComments', v)} multiline />
       </CollapsibleSection>
-    </>
+    </EICRFormLockedContext.Provider>
   );
 }
 
