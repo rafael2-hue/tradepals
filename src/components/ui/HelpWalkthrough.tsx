@@ -10,6 +10,20 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+// SPT-288 — expo-av carries the Video player; bundled already so no
+// extra deps. Lazy-loaded so Expo Go sessions without the native
+// module still boot (the import would otherwise crash on web-only
+// runs). The walkthrough only renders Video when a slide actually
+// has a `video` source set, so the icon-only legacy slides still work.
+let Video: any = null;
+let ResizeMode: any = { CONTAIN: 'contain' };
+try {
+  const av = require('expo-av');
+  Video = av.Video;
+  ResizeMode = av.ResizeMode ?? ResizeMode;
+} catch {
+  // expo-av not in this build — Video stays null, slides fall back to icon.
+}
 import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -20,8 +34,13 @@ import CarouselDots from './CarouselDots';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = SCREEN_WIDTH - 48;
 
+// SPT-288 — slides are migrating from icon hero to short video clips.
+// Both shapes are supported during the rollout: pass `video` (a
+// require()'d local MP4 or a remote { uri } object) for the new style,
+// `icon` for the legacy style. Title + subtitle apply to both.
 export type HelpSlide = {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon?: keyof typeof Ionicons.glyphMap;
+  video?: any;
   title: string;
   subtitle: string;
 };
@@ -106,9 +125,25 @@ export default function HelpWalkthrough({
               return (
                 <View key={i} style={[styles.slide, { width: CARD_WIDTH }]}>
                   <Animated.View style={[styles.slideContent, { opacity, transform: [{ translateY }] }]}>
-                    <View style={styles.iconCircle}>
-                      <Ionicons name={slide.icon} size={32} color={colors.accent} />
-                    </View>
+                    {slide.video && Video ? (
+                      <View style={styles.videoFrame}>
+                        <Video
+                          source={slide.video}
+                          style={styles.video}
+                          resizeMode={ResizeMode.CONTAIN}
+                          shouldPlay={i === currentSlide}
+                          isLooping
+                          isMuted
+                          // SPT-288 — no user controls; the modal owns the
+                          // chrome via the dots + swipe-hint + Got it.
+                          useNativeControls={false}
+                        />
+                      </View>
+                    ) : slide.icon ? (
+                      <View style={styles.iconCircle}>
+                        <Ionicons name={slide.icon} size={32} color={colors.accent} />
+                      </View>
+                    ) : null}
                     <Text style={styles.title}>{slide.title}</Text>
                     <Text style={styles.subtitle}>{slide.subtitle}</Text>
                   </Animated.View>
@@ -180,6 +215,22 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.xl,
     ...shadows.sm,
+  },
+  // SPT-288 — phone-aspect video hero. 200×280 fits the modal card
+  // comfortably while still showing real-app density (vertical screen
+  // recordings will scale to fit).
+  videoFrame: {
+    width: 200,
+    height: 280,
+    borderRadius: radii.lg,
+    overflow: 'hidden',
+    backgroundColor: colors.bg.screen,
+    marginBottom: spacing.xl,
+    ...shadows.sm,
+  },
+  video: {
+    width: '100%',
+    height: '100%',
   },
   title: {
     ...typography.h2,
