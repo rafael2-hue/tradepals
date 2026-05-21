@@ -102,16 +102,16 @@ App-owned steps are marked **[APP]**. Everything else happens in WhatsApp / phon
 - **Voice quote** — describe the job by voice, AI generates the estimate
 - **Manual quote** — photos + text, AI generates the estimate
 - **Two-stage quoting** — customer AI estimate → electrician's official quote after site visit
-- **Inline quote calibration** — buttons train per-electrician pricing on customer-initiated AI quotes (SPT-84, SPT-256)
+- **Inline quote calibration** — buttons train per-electrician pricing on customer-initiated AI quotes
 
 ### Invoicing & Payments
 - Official quote builder (voice or manual)
 - PDF generation + email/SMS dispatch
 - Stripe payment (Apple Pay, Google Pay, card)
-- **Flat 2.9% commission** — `PLATFORM_COMMISSION_RATE` in `supabase/functions/stripe-webhook/index.ts:66` (SPT-201 pricing pivot, 2026-05-06)
-- **Stripe Custom Connect** — eBay-style holding model (SPT-79), nightly `issue-payouts` cron, refund-after-payout reverses transfers (SPT-85)
-- Two-path invoice send: Apple Pay collect-now vs Stripe Checkout link (SPT-68)
-- Sent status only flips when Stripe session AND email both succeed (SPT-76)
+- **Flat 2.9% commission** — `PLATFORM_COMMISSION_RATE` in `supabase/functions/stripe-webhook/index.ts`
+- **Stripe Custom Connect** — eBay-style holding model, nightly `issue-payouts` cron, refund-after-payout reverses transfers
+- Two-path invoice send: Apple Pay collect-now vs Stripe Checkout link
+- Sent status only flips when Stripe session AND email both succeed
 
 ### Certificates (EICR, EIC, MEIWC)
 - Cert list with search + status chip filter
@@ -123,28 +123,28 @@ App-owned steps are marked **[APP]**. Everything else happens in WhatsApp / phon
 
 ### Jobs & Leads
 - Jobs list with search, filter chips, semantic status colours
-- Job detail with segmented pipeline, hero price card, Stripe-style activity timeline (SPT-86)
-- Append-only `job_events` table via `append_job_event` RPC (migration 023)
+- Job detail with segmented pipeline, hero price card, Stripe-style activity timeline
+- Append-only `job_events` table via `append_job_event` RPC
 
-### Referrals — "Everyone Earns" (SPT-41)
+### Referrals — "Everyone Earns"
 - Pass-a-lead from JobDetail → email + note
 - **Match path** — existing electrician → instant reassign, referrals row with `status='active'`
 - **Invite path** — no account → `pending_invites` row + magic link → `claim-invite` edge fn on signup
 - Commission split on payment: invoice − 2.9% platform − referrer cut (10% default)
-- Referrals nav lives in primary tab bar (SPT-70); Support moved into Settings
+- Referrals nav lives in primary tab bar; Support moved into Settings
 
 ### AI Training & Learning
 - Train-Your-AI: hourly rate, services, IF/THEN rules, service area, certifications, preferred supplier
 - AI learning: equipment patterns, pricing history, common jobs fed back into the Gemini prompt
-- Rewritten for trades language, not SaaS jargon (SPT-251)
+- Trades language, not SaaS jargon
 
 ### Settings & Profile
 - Profile avatar (company logo upload), pushed Settings stack
 - Edit details (business name, contact, email, phone)
 - Verification flow (email + phone + details)
-- Forgot password (SPT-61) + Privacy/Terms links (SPT-62)
-- Referral earnings screen (SPT-41)
-- Subscription sheet — Apple IAP, slide-up sheet (SPT-253)
+- Forgot password + Privacy/Terms links
+- Referral earnings screen
+- Subscription sheet — Apple IAP, slide-up sheet
 - GDPR account deletion via edge function
 
 ### Customer (Guest) Flow
@@ -154,45 +154,39 @@ App-owned steps are marked **[APP]**. Everything else happens in WhatsApp / phon
 
 ### Auth & Onboarding
 - Email + Apple + Google + Facebook (Supabase Auth)
-- Apple/Google sign-in skips 6-digit verify (SPT-105)
-- ANZ-style step-by-step onboarding (SPT-40), one field per screen
-- Custom 6-digit code via `send-verification-email` Resend edge fn (SPT-88)
+- Apple/Google sign-in skips 6-digit verify
+- ANZ-style step-by-step onboarding, one field per screen
+- Custom 6-digit code via `send-verification-email` Resend edge fn
 - AI training wizard
-- 4-slide walkthrough (manual-only post SPT-92)
+- 4-slide walkthrough (manual-only)
 
 ### Navigation & Design
 - Bottom tab bar: **Home | Jobs | Certs | Referrals** (Support moved to Settings)
-- Floating tab pill, scroll-aware hide/reveal (SPT-101)
+- Floating tab pill, scroll-aware hide/reveal
 - Pinned headers above scroll content
-- iOS UIMenu via `@react-native-menu/menu` on JobsList + JobDetail (SPT-95, SPT-96)
-- Borderless cards across the app (SPT-254)
+- iOS UIMenu via `@react-native-menu/menu` on JobsList + JobDetail
+- Borderless cards across the app
 
 ### Infrastructure
 - **Supabase** — PostgreSQL + Auth + Realtime + Storage + 25 edge functions
-- **Stripe** — Custom Connect, webhook signature verification, idempotency-key retries (SPT-83)
+- **Stripe** — Custom Connect, webhook signature verification, idempotency-key retries
 - **Gemini 2.5 Flash** — REST proxy edge function (key server-side), live session via WebSocket
 - **PostHog** — screen tracking + event analytics
 - **Expo Push** — token registration + deep-link routing
-- **Universal/App Links** — AASA + assetlinks.json on tradepals.co (SPT-87)
+- **Universal/App Links** — AASA + assetlinks.json on tradepals.co
 
 ---
 
 ## App Store State
 
 **Bundle ID:** `com.quotepilot.app`
-**Current build:** **29** (on TestFlight)
-**Public release:** **NOT READY** — three engineering blockers + six operational items open in Linear.
+**Current build / ship state:** Check App Store Connect — the build number, TestFlight status, and outstanding submission items live there, not here.
 
 ### Build & upload rules
 - **Never use EAS Build** or any third-party cloud build service.
 - Always build **locally** via Xcode.
 - Upload directly to App Store Connect via Xcode Organizer.
 - Process: `npx expo prebuild --platform ios --clean` → Xcode → Archive → Distribute.
-
-### Resolved rejection issues
-- Account deletion (delete-account edge fn + Settings UI) ✅
-- ATT privacy labels ✅
-- IAP products in App Store Connect ✅
 
 ---
 
@@ -208,17 +202,6 @@ Any agent with Linear API access should query the GraphQL endpoint (`https://api
 - `In Progress` + `In Review` → what's being worked on right now
 - `Todo` → what's queued next
 - `Backlog` → parking lot of ideas not yet promoted to active work
-
-### Longer-horizon themes (not yet ticketed)
-Strategic direction for after launch polish settles. Not in Linear because they're product concepts, not work items yet:
-- **The Orb** — Siri-like animated sphere for voice AI from anywhere
-- AI Receptionist (calls, WhatsApp, SMS)
-- Smart Scheduling / Calendar
-- CRM & Service Reminders
-- Analytics dashboard
-- Directory / Marketplace
-- Multi-trade support (plumbers, gas, HVAC)
-- Xero / QuickBooks integration
 
 ---
 
@@ -292,23 +275,13 @@ sitepilot-mobile/
 
 ## Database Schema (Supabase)
 
-| Table | Purpose |
-|-------|---------|
-| `electricians` | User profiles (business, contact, slug, service area, logo_url, verification_status) |
-| `ai_training` | Per-electrician AI config (hourly_rate, services, custom_instructions, pricing_adjustment) |
-| `ai_learning` | Per-electrician learning data (equipment_patterns, pricing_history, common_jobs) |
-| `jobs` | Quotes + invoices (customer info, quote JSON, equipment, conversation, payment_status) |
-| `job_events` | Append-only activity timeline (SPT-86) |
-| `eicr_certificates` | EICR/EIC/MEIWC certs (all fields, circuits, observations, job_id link) |
-| `push_tokens` | Expo push notification tokens |
-| `quote_feedback` | Customer post-job survey |
-| `customers` | Customer profiles (authenticated customer flow) |
-| `referrals` | SPT-41 — passed-lead ledger + payout state |
-| `pending_invites` | SPT-41 — magic-link capability table |
+Schema lives in `supabase/migrations/` — that's the source of truth. Don't restate column-by-column tables here; they rot on every migration.
 
-**Payment statuses:** `unpaid → invoiced → paid` (or `refunded`)
-**Verification statuses:** `unverified → verified`
-**RLS:** Electricians only access their own data. Anonymous can create jobs (customer quote flow).
+**Cross-cutting invariants to know before touching DB code:**
+- **Payment statuses:** `unpaid → invoiced → paid` (or `refunded`)
+- **Verification statuses:** `unverified → verified`
+- **RLS:** Electricians only access their own data. Anonymous (no auth) can create `jobs` rows — that's how customer self-quote works.
+- **Append-only activity:** Job events go through the `append_job_event` RPC; never `INSERT` directly into `job_events`.
 
 ---
 
@@ -340,20 +313,11 @@ sitepilot-mobile/
 
 ## Environment Variables
 
-```
-EXPO_PUBLIC_GEMINI_API_KEY
-EXPO_PUBLIC_SUPABASE_URL
-EXPO_PUBLIC_SUPABASE_ANON_KEY
-EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY        # ⚠️ SPT-262 — pk_test_ today, must flip to pk_live_
-EXPO_PUBLIC_DEEPGRAM_API_KEY
-EXPO_PUBLIC_POSTHOG_API_KEY
-EXPO_PUBLIC_POSTHOG_HOST
-```
+The canonical list lives in:
+- **`.env.example`** — production / default reference (copy to `.env`, fill in real values)
+- **`.env.staging.example`** — staging-specific overrides (copy to `.env.staging` for `EXPO_PUBLIC_ENV=staging` builds)
 
-**Supabase edge function secrets:**
-```
-GEMINI_API_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET_LIVE, RESEND_API_KEY
-```
+Edge function secrets (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET_LIVE`, `RESEND_API_KEY`, `GEMINI_API_KEY`) live in Supabase secrets — set via `supabase secrets set <KEY>=<value>`, never bundled into the app.
 
 ---
 
