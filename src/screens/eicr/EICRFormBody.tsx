@@ -40,8 +40,23 @@ import {
   EICRObservationCode,
   EICROverallCondition,
   EICRInspectionOutcome,
+  CertificateType,
   INSPECTION_SCHEDULE_ITEMS,
 } from '../../types/eicr';
+
+// SPT-301 — per-cert-type signature roles. Drives the dynamic
+// SignatureBlock rendering at the bottom of the form. Roles match the
+// jsonb shape on eicr_certificates.signatures (migration 033).
+type SignatureRole = 'inspector' | 'installer' | 'designer' | 'authoriser';
+const SIGNATURE_ROLES_BY_TYPE: Record<CertificateType, Array<{ role: SignatureRole; label: string }>> = {
+  eicr: [{ role: 'inspector', label: 'Inspector signature' }],
+  eic: [
+    { role: 'designer', label: 'Designer signature' },
+    { role: 'installer', label: 'Constructor (installer) signature' },
+    { role: 'inspector', label: 'Inspector signature' },
+  ],
+  meiwc: [{ role: 'installer', label: 'Installer signature' }],
+};
 
 // ── Code colour helpers (extracted from EICRReviewScreen) ─────────────
 
@@ -920,35 +935,37 @@ export default function EICRFormBody({
         <FieldRow label="Overall Comments" value={cert.overallComments || ''} onChangeText={(v) => updateField('overallComments', v)} multiline />
       </CollapsibleSection>
 
-      {/* SPT-292 — Signature section. Phase 1 wires only the
-          'inspector' slot for all cert types as the foundation;
-          per-cert-type signature blocks (EIC needs 3, etc.) and PDF
-          rendering are follow-up tickets. */}
+      {/* SPT-301 — per-cert-type signature blocks. EICR has one signer
+          (inspector); EIC needs three (designer / installer / inspector);
+          MEIWC has one (installer). Source of truth: SIGNATURE_ROLES_BY_TYPE. */}
       <CollapsibleSection
         title="Signature"
         sectionKey="signature"
         onLayout={handleSectionLayout}
         forceExpanded={scrollToSection === 'signature'}
-        hasData={!!cert.signatures?.inspector}
+        hasData={!!(cert.signatures && Object.values(cert.signatures).some(Boolean))}
       >
-        <SignatureBlock
-          label="Inspector signature"
-          value={cert.signatures?.inspector}
-          locked={locked}
-          onCapture={(sig) =>
-            setCert((prev) => ({
-              ...prev,
-              signatures: { ...(prev.signatures ?? {}), inspector: sig },
-            }))
-          }
-          onClear={() =>
-            setCert((prev) => {
-              const next = { ...(prev.signatures ?? {}) };
-              delete next.inspector;
-              return { ...prev, signatures: next };
-            })
-          }
-        />
+        {SIGNATURE_ROLES_BY_TYPE[cert.certificateType ?? 'eicr'].map(({ role, label }) => (
+          <SignatureBlock
+            key={role}
+            label={label}
+            value={cert.signatures?.[role]}
+            locked={locked}
+            onCapture={(sig) =>
+              setCert((prev) => ({
+                ...prev,
+                signatures: { ...(prev.signatures ?? {}), [role]: sig },
+              }))
+            }
+            onClear={() =>
+              setCert((prev) => {
+                const next = { ...(prev.signatures ?? {}) };
+                delete next[role];
+                return { ...prev, signatures: next };
+              })
+            }
+          />
+        ))}
       </CollapsibleSection>
     </EICRFormLockedContext.Provider>
   );
