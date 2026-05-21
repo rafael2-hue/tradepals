@@ -141,6 +141,17 @@ export default function OfficialQuoteScreen({
   const [partsAllocation, setPartsAllocation] = useState<PartsAllocation>({});
   const [saving, setSaving] = useState(false);
   const [voiceMode, setVoiceMode] = useState(false);
+  // SPT-296 — invoice lock parity with cert side (SPT-291). A sent / paid
+  // invoice opens in read-only mode; tapping "Edit again" in the bottom
+  // bar flips forceEdit and re-enables every input. forceEdit can also
+  // be passed via route params (matches cert's NewCertificate forceEdit
+  // path) for callers that want to skip straight into edit mode.
+  const [forceEdit, setForceEdit] = useState<boolean>(
+    (route?.params as any)?.forceEdit === true,
+  );
+  const isLocked =
+    !forceEdit &&
+    (job?.invoiceStatus === 'sent' || job?.invoiceStatus === 'paid');
   // SPT-234 - 'edit' shows the form; 'review' renders the live invoice
   // HTML in a pinch-zoom WebView. State is preserved when toggling
   // because all form values live in their own useState above.
@@ -232,7 +243,11 @@ export default function OfficialQuoteScreen({
     // otherwise the initial empty state can clobber a real draft on
     // the same tick the load resolves.
     if (!job?.id || !draftRestored) return;
-    if (job.invoiceStatus === 'sent' || job.invoiceStatus === 'paid') return;
+    // SPT-296 — was a flat invoiceStatus check; switched to isLocked so
+    // that when the user taps "Edit again" (forceEdit), their in-flight
+    // edits get autosaved locally too. Without this, edits to a sent
+    // invoice would only survive a Send-tap, never a screen dismissal.
+    if (isLocked) return;
     const t = setTimeout(() => {
       saveDraft(job.id, {
         customerName,
@@ -1018,6 +1033,7 @@ export default function OfficialQuoteScreen({
               placeholder="Customer name"
               placeholderTextColor={colors.text.tertiary}
               autoCapitalize="words"
+              editable={!isLocked}
             />
             <View style={styles.formDivider} />
             <AddressAutocomplete
@@ -1030,6 +1046,7 @@ export default function OfficialQuoteScreen({
               }}
               placeholder="Address"
               textInputStyle={styles.formInput}
+              editable={!isLocked}
             />
             <View style={styles.formDivider} />
             {/* SPT-227 — customer email + phone moved into the invoice
@@ -1044,6 +1061,7 @@ export default function OfficialQuoteScreen({
               autoCapitalize="none"
               keyboardType="email-address"
               autoCorrect={false}
+              editable={!isLocked}
             />
             <View style={styles.formDivider} />
             <TextInput
@@ -1053,6 +1071,7 @@ export default function OfficialQuoteScreen({
               placeholder="Customer phone"
               placeholderTextColor={colors.text.tertiary}
               keyboardType="phone-pad"
+              editable={!isLocked}
             />
             <View style={styles.formDivider} />
             <TextInput
@@ -1062,15 +1081,18 @@ export default function OfficialQuoteScreen({
               placeholder="Job description"
               placeholderTextColor={colors.text.tertiary}
               multiline
+              editable={!isLocked}
             />
           </View>
 
           {/* Tasks & Labour */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionLabel}>Tasks & Labour</Text>
-            <TouchableOpacity onPress={addLineItem} activeOpacity={0.7} accessibilityRole="button">
-              <Ionicons name="add-circle-outline" size={22} color={colors.accent} />
-            </TouchableOpacity>
+            {!isLocked && (
+              <TouchableOpacity onPress={addLineItem} activeOpacity={0.7} accessibilityRole="button">
+                <Ionicons name="add-circle-outline" size={22} color={colors.accent} />
+              </TouchableOpacity>
+            )}
           </View>
 
           {lineItems.map((li, i) => (
@@ -1082,10 +1104,13 @@ export default function OfficialQuoteScreen({
                   onChangeText={(v) => updateLineItem(li.id, 'description', v)}
                   placeholder="Task description"
                   placeholderTextColor={colors.text.tertiary}
+                  editable={!isLocked}
                 />
-                <TouchableOpacity onPress={() => removeLineItem(li.id)} style={{ padding: spacing.md }} accessibilityRole="button">
-                  <Ionicons name="close" size={18} color={colors.text.tertiary} />
-                </TouchableOpacity>
+                {!isLocked && (
+                  <TouchableOpacity onPress={() => removeLineItem(li.id)} style={{ padding: spacing.md }} accessibilityRole="button">
+                    <Ionicons name="close" size={18} color={colors.text.tertiary} />
+                  </TouchableOpacity>
+                )}
               </View>
               <View style={styles.formDivider} />
               <View style={styles.lineItemRow}>
@@ -1097,6 +1122,7 @@ export default function OfficialQuoteScreen({
                     onChangeValue={(n) => updateLineItem(li.id, 'estimated_hours', String(n))}
                     placeholder="0"
                     placeholderTextColor={colors.text.tertiary}
+                    editable={!isLocked}
                   />
                 </View>
                 <View style={styles.lineFieldDivider} />
@@ -1108,13 +1134,14 @@ export default function OfficialQuoteScreen({
                     onChangeValue={(n) => updateLineItem(li.id, 'estimated_cost', String(n))}
                     placeholder="0"
                     placeholderTextColor={colors.text.tertiary}
+                    editable={!isLocked}
                   />
                 </View>
               </View>
             </View>
           ))}
 
-          {lineItems.length === 0 && (
+          {lineItems.length === 0 && !isLocked && (
             <TouchableOpacity style={styles.addBtn} onPress={addLineItem} activeOpacity={0.7} accessibilityRole="button">
               <Ionicons name="add" size={18} color={colors.accent} />
               <Text style={styles.addBtnText}>Add a task</Text>
@@ -1124,9 +1151,11 @@ export default function OfficialQuoteScreen({
           {/* Parts & Materials */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionLabel}>Parts & Materials</Text>
-            <TouchableOpacity onPress={addMaterial} activeOpacity={0.7} accessibilityRole="button">
-              <Ionicons name="add-circle-outline" size={22} color={colors.accent} />
-            </TouchableOpacity>
+            {!isLocked && (
+              <TouchableOpacity onPress={addMaterial} activeOpacity={0.7} accessibilityRole="button">
+                <Ionicons name="add-circle-outline" size={22} color={colors.accent} />
+              </TouchableOpacity>
+            )}
           </View>
 
           {materials.map((m) => (
@@ -1141,12 +1170,14 @@ export default function OfficialQuoteScreen({
             />
           ))}
 
-          <TouchableOpacity style={styles.addBtn} onPress={addMaterial} activeOpacity={0.7} accessibilityRole="button">
-            <Ionicons name="add" size={18} color={colors.accent} />
-            <Text style={styles.addBtnText}>
-              {materials.length === 0 ? 'Add a part' : 'Add another part'}
-            </Text>
-          </TouchableOpacity>
+          {!isLocked && (
+            <TouchableOpacity style={styles.addBtn} onPress={addMaterial} activeOpacity={0.7} accessibilityRole="button">
+              <Ionicons name="add" size={18} color={colors.accent} />
+              <Text style={styles.addBtnText}>
+                {materials.length === 0 ? 'Add a part' : 'Add another part'}
+              </Text>
+            </TouchableOpacity>
+          )}
 
           {/* Notes */}
           <View style={styles.sectionHeader}>
@@ -1160,6 +1191,7 @@ export default function OfficialQuoteScreen({
               placeholder="Notes (optional)"
               placeholderTextColor={colors.text.tertiary}
               multiline
+              editable={!isLocked}
             />
           </View>
 
@@ -1242,53 +1274,63 @@ export default function OfficialQuoteScreen({
             keyboardUp && { paddingBottom: keyboardHeight + spacing.sm },
           ]}
         >
-        {/* SPT-206 — Pareto buttons. Two outcomes only:
-              • Send Invoice          — customer not present (~80% of jobs)
-              • Collect with Apple Pay — customer present, Apple Pay
-                                         sheet opens on the merchant's
-                                         phone for customer Face-ID
-                                         confirmation. SPT-307 renamed
-                                         this from the misleading 'Tap
-                                         to Pay' (which suggested NFC).
-            Preview was dead weight (user just built the invoice; they
-            already know what's in it) — moved to the overflow menu
-            on the job-detail page if anyone ever needs it. */}
-        <TouchableOpacity
-          style={styles.bottomBtnPrimary}
-          onPress={handleSave}
-          disabled={saving || collecting}
-          activeOpacity={0.7}
-         accessibilityRole="button">
-          {saving ? (
-            <ActivityIndicator size="small" color={colors.white} />
-          ) : (
-            <>
-              <Ionicons name="paper-plane" size={16} color={colors.white} />
-              <Text style={styles.bottomBtnPrimaryText}>Send Invoice</Text>
-            </>
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.bottomBtnOutline}
-          onPress={handleCollectNow}
-          disabled={collecting || saving}
-          activeOpacity={0.7}
-         accessibilityRole="button">
-          {collecting ? (
-            <ActivityIndicator size="small" color={colors.text.primary} />
-          ) : (
-            <>
-              <Ionicons name="logo-apple" size={16} color={colors.text.primary} />
-              {/* SPT-307 Part 1 — was 'Tap to Pay' which falsely implied
-                  Apple's NFC Tap-to-Pay on iPhone. This button actually
-                  opens the Apple Pay sheet ON the merchant's phone for
-                  the customer to confirm via Face ID. Real Tap-to-Pay
-                  (NFC) is a separate ticket pending the Apple entitlement
-                  + Stripe Terminal SDK. */}
-              <Text style={styles.bottomBtnOutlineText}>Collect with Apple Pay</Text>
-            </>
-          )}
-        </TouchableOpacity>
+        {/* SPT-296 — when this invoice has already been sent / paid,
+            swap the Send + Collect CTAs for a single "Edit again"
+            button. Tapping flips forceEdit -> true and the form
+            unlocks in place, mirroring the cert side's
+            ellipsis > Edit path (SPT-291). */}
+        {isLocked ? (
+          <TouchableOpacity
+            style={styles.bottomBtnPrimary}
+            onPress={() => setForceEdit(true)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+          >
+            <Ionicons name="create-outline" size={16} color={colors.white} />
+            <Text style={styles.bottomBtnPrimaryText}>Edit again</Text>
+          </TouchableOpacity>
+        ) : (
+          <>
+            {/* SPT-206 — Pareto buttons. Two outcomes only:
+                  • Send Invoice          — customer not present (~80% of jobs)
+                  • Collect with Apple Pay — customer present, Apple Pay
+                                             sheet opens on the merchant's
+                                             phone for customer Face-ID
+                                             confirmation. SPT-307 renamed
+                                             this from the misleading 'Tap
+                                             to Pay' (which suggested NFC). */}
+            <TouchableOpacity
+              style={styles.bottomBtnPrimary}
+              onPress={handleSave}
+              disabled={saving || collecting}
+              activeOpacity={0.7}
+             accessibilityRole="button">
+              {saving ? (
+                <ActivityIndicator size="small" color={colors.white} />
+              ) : (
+                <>
+                  <Ionicons name="paper-plane" size={16} color={colors.white} />
+                  <Text style={styles.bottomBtnPrimaryText}>Send Invoice</Text>
+                </>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.bottomBtnOutline}
+              onPress={handleCollectNow}
+              disabled={collecting || saving}
+              activeOpacity={0.7}
+             accessibilityRole="button">
+              {collecting ? (
+                <ActivityIndicator size="small" color={colors.text.primary} />
+              ) : (
+                <>
+                  <Ionicons name="logo-apple" size={16} color={colors.text.primary} />
+                  <Text style={styles.bottomBtnOutlineText}>Collect with Apple Pay</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </>
+        )}
       </View>
       </View>
     </View>
