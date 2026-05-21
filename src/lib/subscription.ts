@@ -111,6 +111,9 @@ export function getFeatureUpgradeInfo(feature: Feature): { name: string; require
 // under the new prices, after which we'll swap them in a follow-up
 // commit. Yearly prices follow the convention "10\u00D7 monthly" for a
 // 2-month-free saving.
+// SPT-298 — `quoteLimit` is also enforced server-side by a trigger in
+// supabase/migrations/035_quote_cap_trigger.sql. Keep the values in
+// lockstep; the trigger is the security boundary and wins if they drift.
 export const TIER_CONFIG: Record<SubscriptionTier, {
   name: string;
   quoteLimit: number;
