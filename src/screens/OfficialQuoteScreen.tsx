@@ -835,8 +835,8 @@ export default function OfficialQuoteScreen({
     // like to send it?" sheet - that split the user across three
     // diverging paths (email / SMS / open payment page) and muddied the
     // mental model. Falls back to SMS only when no email is on file.
-    // Tap to Pay (the outline button next to this one) remains the
-    // in-person path.
+    // Collect with Apple Pay (the outline button next to this one)
+    // remains the in-person path.
     if (job.customerEmail) {
       await dispatchInvoice('email');
       return;
@@ -1264,8 +1264,13 @@ export default function OfficialQuoteScreen({
           ]}
         >
         {/* SPT-206 — Pareto buttons. Two outcomes only:
-              • Send Invoice — customer not present (~80% of jobs)
-              • Tap to Pay   — customer present, Apple Pay on iPhone
+              • Send Invoice          — customer not present (~80% of jobs)
+              • Collect with Apple Pay — customer present, Apple Pay
+                                         sheet opens on the merchant's
+                                         phone for customer Face-ID
+                                         confirmation. SPT-307 renamed
+                                         this from the misleading 'Tap
+                                         to Pay' (which suggested NFC).
             Preview was dead weight (user just built the invoice; they
             already know what's in it) — moved to the overflow menu
             on the job-detail page if anyone ever needs it. */}
@@ -1295,7 +1300,13 @@ export default function OfficialQuoteScreen({
           ) : (
             <>
               <Ionicons name="logo-apple" size={16} color={colors.text.primary} />
-              <Text style={styles.bottomBtnOutlineText}>Tap to Pay</Text>
+              {/* SPT-307 Part 1 — was 'Tap to Pay' which falsely implied
+                  Apple's NFC Tap-to-Pay on iPhone. This button actually
+                  opens the Apple Pay sheet ON the merchant's phone for
+                  the customer to confirm via Face ID. Real Tap-to-Pay
+                  (NFC) is a separate ticket pending the Apple entitlement
+                  + Stripe Terminal SDK. */}
+              <Text style={styles.bottomBtnOutlineText}>Collect with Apple Pay</Text>
             </>
           )}
         </TouchableOpacity>
