@@ -1,5 +1,6 @@
 import Stripe from 'https://esm.sh/stripe@14.11.0?target=deno';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
+import { enforceRateLimit } from '../_shared/rate-limit.ts';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, {
   apiVersion: '2024-04-10',
@@ -20,6 +21,12 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
+
+  // SPT-275 — 10 sends per 60 s per IP. Caps spam-the-customer abuse
+  // without throttling a legitimate electrician sending a few invoices
+  // in quick succession.
+  const rl = await enforceRateLimit(req, supabase, 'send-invoice', 60, 10, corsHeaders);
+  if (!rl.ok) return rl.response;
 
   try {
     const {

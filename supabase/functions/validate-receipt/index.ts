@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
+import { enforceRateLimit } from '../_shared/rate-limit.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -32,6 +33,12 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
+
+  // SPT-275 — 5 calls per 10 s per IP. Apple IAP receipt validation
+  // is rare in normal use (subscription purchase, manual restore);
+  // anything tighter than that is replay / brute-force territory.
+  const rl = await enforceRateLimit(req, supabase, 'validate-receipt', 10, 5, corsHeaders);
+  if (!rl.ok) return rl.response;
 
   try {
     const { receipt_data, electrician_id } = await req.json();
