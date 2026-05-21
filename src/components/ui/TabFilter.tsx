@@ -32,6 +32,9 @@ export default function TabFilter({ tabs, activeTab, onTabChange }: TabFilterPro
             style={[styles.tab, isActive && styles.tabActive]}
             onPress={() => onTabChange(tab)}
             activeOpacity={0.7}
+            accessibilityRole="tab"
+            accessibilityLabel={tab}
+            accessibilityState={{ selected: isActive }}
           >
             <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
               {tab}

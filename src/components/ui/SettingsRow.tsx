@@ -71,8 +71,17 @@ export default function SettingsRow({
   );
 
   if (onPress && !onSwitchChange) {
+    // SPT-272 — label + subtitle + value join into one screen-reader
+    // announcement (e.g. 'Bank details, ••2345' for a row that
+    // shows the last-4 on the right).
+    const a11yLabel = [label, subtitle, value].filter(Boolean).join(', ');
     return (
-      <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
+      <TouchableOpacity
+        onPress={onPress}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={a11yLabel}
+      >
         {content}
       </TouchableOpacity>
     );

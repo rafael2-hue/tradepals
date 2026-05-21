@@ -59,7 +59,13 @@ export default function ScreenHeader({
       <View style={[styles.header, !transparent && styles.bordered]}>
         <View style={styles.left}>
           {onBack && (
-            <TouchableOpacity onPress={onBack} style={styles.backButton} activeOpacity={0.7}>
+            <TouchableOpacity
+              onPress={onBack}
+              style={styles.backButton}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+            >
               <Ionicons name="chevron-back" size={20} color={colors.text.primary} />
             </TouchableOpacity>
           )}

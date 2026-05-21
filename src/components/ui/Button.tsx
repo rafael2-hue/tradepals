@@ -30,6 +30,9 @@ interface ButtonProps {
   style?: ViewStyle;
   textStyle?: TextStyle;
   fullWidth?: boolean;
+  // SPT-272 — optional override; defaults to `title` so every Button
+  // is screen-reader-friendly without callers remembering to set it.
+  accessibilityLabel?: string;
 }
 
 const sizeStyles: Record<ButtonSize, { height: number; paddingHorizontal: number; text: TextStyle }> = {
@@ -103,6 +106,7 @@ export default function Button({
   style,
   textStyle,
   fullWidth = true,
+  accessibilityLabel,
 }: ButtonProps) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -121,6 +125,9 @@ export default function Button({
       onPress={onPress}
       disabled={disabled || loading}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      accessibilityLabel={accessibilityLabel ?? title}
     >
       {loading ? (
         <ActivityIndicator size="small" color={variantConfig.spinner} />
