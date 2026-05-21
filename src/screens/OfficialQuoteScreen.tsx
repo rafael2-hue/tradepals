@@ -144,10 +144,6 @@ export default function OfficialQuoteScreen({
   // HTML in a pinch-zoom WebView. State is preserved when toggling
   // because all form values live in their own useState above.
   const [mode, setMode] = useState<'edit' | 'review'>('edit');
-  // SPT-117 — captured signature data URL (PNG). Set when the user comes
-  // back from the SignatureCaptureScreen modal. Embedded into the PDF
-  // every time we generate or preview, optional everywhere.
-  const [signatureDataUrl, setSignatureDataUrl] = useState<string | undefined>(undefined);
 
   // SPT-175 — auto-save in-flight form state to AsyncStorage so the
   // user doesn't lose work if they cancel mid-flow, background the
@@ -166,11 +162,11 @@ export default function OfficialQuoteScreen({
   // not the closure values from the first render.
   const latestStateRef = useRef({
     customerName, customerAddress, jobSummary, notes, lineItems,
-    materials, signatureDataUrl,
+    materials,
   });
   latestStateRef.current = {
     customerName, customerAddress, jobSummary, notes, lineItems,
-    materials, signatureDataUrl,
+    materials,
   };
   useEffect(() => {
     return () => {
@@ -186,8 +182,7 @@ export default function OfficialQuoteScreen({
         s.jobSummary.trim() !== '' ||
         s.notes.trim() !== '' ||
         s.lineItems.length > 0 ||
-        s.materials.length > 0 ||
-        !!s.signatureDataUrl;
+        s.materials.length > 0;
       if (!hasContent) {
         deleteJob(job.id, user?.id).catch(() => {});
       }
@@ -221,7 +216,6 @@ export default function OfficialQuoteScreen({
         setLineItems(draft.lineItems as EditableLineItem[]);
         setMaterials(draft.materials as EditableMaterial[]);
         setPartsAllocation(draft.partsAllocation ?? {});
-        if (draft.signatureDataUrl) setSignatureDataUrl(draft.signatureDataUrl);
       }
       setDraftRestored(true);
     });
@@ -254,7 +248,6 @@ export default function OfficialQuoteScreen({
         lineItems,
         materials,
         partsAllocation,
-        signatureDataUrl,
       });
     }, 500);
     return () => clearTimeout(t);
@@ -274,7 +267,6 @@ export default function OfficialQuoteScreen({
     lineItems,
     materials,
     partsAllocation,
-    signatureDataUrl,
   ]);
 
   const handleVoiceProcess = useCallback(async (transcript: string) => {
@@ -349,11 +341,10 @@ export default function OfficialQuoteScreen({
       invoiceDate: new Date().toISOString().slice(0, 10),
       jobId: job?.id ?? 'preview',
       notes: notes || undefined,
-      signatureDataUrl,
     });
   }, [
     electrician, user, customerName, customerAddress, jobSummary, lineItems,
-    materials, partsAllocation, grandTotal, notes, signatureDataUrl, job?.id,
+    materials, partsAllocation, grandTotal, notes, job?.id,
   ]);
 
   // SPT-175/176 follow-up — debounced server-side persist of the
@@ -762,7 +753,6 @@ export default function OfficialQuoteScreen({
           jobId: job.id,
           notes: notes || undefined,
           paymentUrl,
-          signatureDataUrl, // SPT-117
         });
       } else {
         dispatchResult = await sendInvoiceViaSMS({
@@ -1153,40 +1143,6 @@ export default function OfficialQuoteScreen({
             />
           </View>
 
-          {/* SPT-117 — signature capture */}
-          <TouchableOpacity
-            style={styles.signatureCard}
-            activeOpacity={0.7}
-            onPress={() => navigation.navigate('SignatureCapture', {
-              initialSignature: signatureDataUrl,
-              onCapture: (sig: string) => setSignatureDataUrl(sig),
-            })}
-           accessibilityRole="button">
-            {signatureDataUrl ? (
-              <View style={styles.signatureRowCompleted}>
-                <View style={styles.signatureBadge}>
-                  <Ionicons name="checkmark" size={16} color={colors.white} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.signatureTitle}>Signature added</Text>
-                  <Text style={styles.signatureSubtitle}>Tap to update</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
-              </View>
-            ) : (
-              <View style={styles.signatureRow}>
-                <View style={styles.signatureIconCircle}>
-                  <Ionicons name="create-outline" size={18} color={colors.text.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.signatureTitle}>Sign before sending</Text>
-                  <Text style={styles.signatureSubtitle}>Adds your signature to the PDF</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
-              </View>
-            )}
-          </TouchableOpacity>
-
           {/* Totals */}
           <View style={styles.totalsCard}>
             <View style={styles.totalsRow}>
@@ -1475,50 +1431,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   addBtnText: {
     ...typography.label,
     color: colors.accent,
-  },
-
-  // SPT-117 — signature capture entry row
-  signatureCard: {
-    backgroundColor: colors.bg.card,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    marginTop: spacing.md,
-    ...shadows.sm,
-  },
-  signatureRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  signatureRowCompleted: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  signatureIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.bg.input,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  signatureBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.status.success,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  signatureTitle: {
-    ...typography.label,
-    color: colors.text.primary,
-  },
-  signatureSubtitle: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-    marginTop: 2,
   },
 
   // Totals

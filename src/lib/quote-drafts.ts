@@ -41,7 +41,6 @@ export type OfficialQuoteDraft = {
     supplier_suggestions?: any[];
   }>;
   partsAllocation: Record<string, string>;
-  signatureDataUrl?: string;
   savedAt: number;
 };
 
