@@ -1132,6 +1132,9 @@ export default function OfficialQuoteScreen({
           </TouchableOpacity>
 
           {/* Notes */}
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionLabel}>Notes</Text>
+          </View>
           <View style={styles.formCard}>
             <TextInput
               style={[styles.formInput, { minHeight: 80, textAlignVertical: 'top' }]}
@@ -1144,6 +1147,9 @@ export default function OfficialQuoteScreen({
           </View>
 
           {/* Totals */}
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionLabel}>Totals</Text>
+          </View>
           <View style={styles.totalsCard}>
             <View style={styles.totalsRow}>
               <Text style={styles.totalsLabel}>Labour & Tasks</Text>
