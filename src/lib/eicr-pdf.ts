@@ -849,63 +849,68 @@ function buildMEIWCHtml(cert: EICRCertificate): string {
   // to the dotted-line placeholder; no highlight.
   const fld = (v: string) => v ? `<strong class="filled">${esc(v)}</strong>` : '<span class="dots">&nbsp;</span>';
 
-  // Extract MEIWC-specific fields with fallbacks
+  // SPT-302 follow-up — MEIWC fields are RAW values; fld() does the
+  // wrapping + escaping. Previous version wrapped each value with val()
+  // first, then passed to fld(), which double-wrapped + escaped the
+  // span tags so they rendered as literal text on the PDF.
+  const toStr = (v: unknown): string =>
+    v === undefined || v === null || v === '' ? '' : String(v);
   const a = cert as any;
-  const certNo = val(cert.certificateNumber);
-  const clientDetails = val(cert.clientName);
+  const certNo = toStr(cert.certificateNumber);
+  const clientDetails = toStr(cert.clientName);
   const dateCompleted = formatDate(cert.dateOfInspection);
-  const installAddr = val(cert.installationAddress);
-  const descWork = val(cert.descriptionOfWork);
-  const departures = val(a.meiwcDepartures);
+  const installAddr = toStr(cert.installationAddress);
+  const descWork = toStr(cert.descriptionOfWork);
+  const departures = toStr(a.meiwcDepartures);
   const riskAssessAttached = !!a.meiwcRiskAssessmentAttached;
-  const existingComments = val(a.meiwcExistingInstallationComments);
+  const existingComments = toStr(a.meiwcExistingInstallationComments);
 
   // Part 2
   const st = (cert.supplyType || '').toUpperCase().replace(/[^A-Z-]/g, '');
   const isTNS = st.includes('TN-S') && !st.includes('TN-C-S');
   const isTNCS = st.includes('TN-C-S');
   const isTT = st.includes('TT');
-  const zdb = val(a.meiwcZdb || cert.externalLoopImpedance);
+  const zdb = toStr(a.meiwcZdb || cert.externalLoopImpedance);
   const earthCond = !!a.meiwcEarthingConductorPresent;
 
   // Part 3
-  const dbRef = val(a.meiwcDbReference);
-  const dbLoc = val(a.meiwcDbLocation || cert.consumerUnitLocation);
-  const circNo = val(cert.meiwcCircuitDesignation);
-  const circDesc = val(a.meiwcCircuitDescription || cert.meiwcCircuitType);
-  const refMeth = val(a.meiwcRefMethod);
-  const liveMm = val(a.meiwcLiveConductorSize);
-  const cpcMm = val(a.meiwcCpcConductorSize);
-  const ocpdBs = val(a.meiwcOcpdBs);
-  const ocpdType = val(cert.meiwcCircuitType);
-  const ocpdRating = val(cert.meiwcCircuitRating);
-  const rcdBs = val(a.meiwcRcdBs);
-  const rcdType = val(a.meiwcRcdType);
-  const rcdRat = val(cert.meiwcRcdRating);
-  const rcdIdn = val(a.meiwcRcdIdn || cert.meiwcRcdRating);
-  const afddBs = val(a.meiwcAfddBs);
-  const afddRat = val(a.meiwcAfddRating);
-  const spdBs = val(a.meiwcSpdBs);
-  const spdType = val(a.meiwcSpdType);
+  const dbRef = toStr(a.meiwcDbReference);
+  const dbLoc = toStr(a.meiwcDbLocation || cert.consumerUnitLocation);
+  const circNo = toStr(cert.meiwcCircuitDesignation);
+  const circDesc = toStr(a.meiwcCircuitDescription || cert.meiwcCircuitType);
+  const refMeth = toStr(a.meiwcRefMethod);
+  const liveMm = toStr(a.meiwcLiveConductorSize);
+  const cpcMm = toStr(a.meiwcCpcConductorSize);
+  const ocpdBs = toStr(a.meiwcOcpdBs);
+  const ocpdType = toStr(cert.meiwcCircuitType);
+  const ocpdRating = toStr(cert.meiwcCircuitRating);
+  const rcdBs = toStr(a.meiwcRcdBs);
+  const rcdType = toStr(a.meiwcRcdType);
+  const rcdRat = toStr(cert.meiwcRcdRating);
+  const rcdIdn = toStr(a.meiwcRcdIdn || cert.meiwcRcdRating);
+  const afddBs = toStr(a.meiwcAfddBs);
+  const afddRat = toStr(a.meiwcAfddRating);
+  const spdBs = toStr(a.meiwcSpdBs);
+  const spdType = toStr(a.meiwcSpdType);
 
   // Part 4
-  const r1r2 = val(cert.meiwcContinuity);
-  const r2Only = val(a.meiwcR2);
-  const ringL = val(a.meiwcRingL);
-  const ringN = val(a.meiwcRingN);
-  const ringCpc = val(a.meiwcRingCpc);
-  const insTV = val(a.meiwcInsulationTestVoltage);
-  const insLL = val(a.meiwcInsulationLiveLive);
-  const insLE = val(cert.meiwcInsulationResistance);
+  const r1r2 = toStr(cert.meiwcContinuity);
+  const r2Only = toStr(a.meiwcR2);
+  const ringL = toStr(a.meiwcRingL);
+  const ringN = toStr(a.meiwcRingN);
+  const ringCpc = toStr(a.meiwcRingCpc);
+  const insTV = toStr(a.meiwcInsulationTestVoltage);
+  const insLL = toStr(a.meiwcInsulationLiveLive);
+  const insLE = toStr(cert.meiwcInsulationResistance);
   const polSat = !!cert.meiwcPolarity;
-  const zsVal = val(cert.meiwcEarthFaultLoop);
-  const rcdTrip = val(cert.meiwcRcdTripTime);
+  const zsVal = toStr(cert.meiwcEarthFaultLoop);
+  const rcdTrip = toStr(cert.meiwcRcdTripTime);
   const rcdTBOk = !!a.meiwcRcdTestButtonOk;
   const afddTBOk = !!a.meiwcAfddTestButtonOk;
   const spdOk = !!a.meiwcSpdFunctionalityOk;
 
   // Part 5
-  const bsDate = val(cert.bsEdition || a.meiwcBsDate);
+  const bsDate = toStr(cert.bsEdition || a.meiwcBsDate);
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 @page { margin: 0; size: A4; }
@@ -979,9 +984,9 @@ table.form td { border: 1px solid #000; padding: 2px 5px; font-size: 8pt; vertic
 </table>
 
 <table class="sig-tbl">
-<tr><td style="width:50%;">Name: ${fld(val(cert.inspectorName))}</td><td>For and on behalf of: ${fld(val(cert.contractorName))}</td></tr>
-<tr><td>Address: ${fld(val(cert.contractorAddress))}</td><td>Signature: ${cert.signatures?.installer ? sigImg(cert, 'installer') : '<span class="dots-w">&nbsp;</span>'}</td></tr>
-<tr><td><span class="dots-w">&nbsp;</span></td><td>Position: ${fld(val(cert.inspectorPosition))}</td></tr>
+<tr><td style="width:50%;">Name: ${fld(toStr(cert.inspectorName))}</td><td>For and on behalf of: ${fld(toStr(cert.contractorName))}</td></tr>
+<tr><td>Address: ${fld(toStr(cert.contractorAddress))}</td><td>Signature: ${cert.signatures?.installer || cert.signatures?.inspector ? sigImg(cert, cert.signatures?.installer ? 'installer' : 'inspector') : '<span class="dots-w">&nbsp;</span>'}</td></tr>
+<tr><td><span class="dots-w">&nbsp;</span></td><td>Position: ${fld(toStr(cert.inspectorPosition))}</td></tr>
 <tr><td>&nbsp;</td><td>Date: ${fld(formatDate(cert.inspectorSignatureDate))}</td></tr>
 </table>
 
