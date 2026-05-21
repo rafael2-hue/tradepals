@@ -115,7 +115,7 @@ export default function EditCustomerScreen({
           onPress={() => navigation.goBack()}
           hitSlop={10}
           style={styles.closeBtn}
-        >
+         accessibilityRole="button">
           <Ionicons name="close" size={18} color={colors.text.secondary} />
         </TouchableOpacity>
       </View>

@@ -114,7 +114,7 @@ export default function VoiceDictationOverlay({
               style={styles.micButton}
               onPress={voice.startRecording}
               activeOpacity={0.7}
-            >
+             accessibilityRole="button">
               <Ionicons name="mic" size={32} color={colors.white} />
             </TouchableOpacity>
           )}
@@ -123,7 +123,7 @@ export default function VoiceDictationOverlay({
               style={styles.doneButton}
               onPress={voice.finish}
               activeOpacity={0.7}
-            >
+             accessibilityRole="button">
               <Ionicons name="checkmark" size={24} color={colors.white} />
               <Text style={styles.doneText}>Done</Text>
             </TouchableOpacity>

@@ -211,7 +211,7 @@ export default function GlobalSearchOverlay({
               autoCapitalize="none"
               returnKeyType="search"
             />
-            <TouchableOpacity onPress={onDismiss} hitSlop={8} style={styles.closeBtn}>
+            <TouchableOpacity onPress={onDismiss} hitSlop={8} style={styles.closeBtn} accessibilityRole="button">
               <Ionicons name="close" size={18} color={colors.text.secondary} />
             </TouchableOpacity>
           </View>

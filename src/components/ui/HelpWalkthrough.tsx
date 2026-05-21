@@ -94,7 +94,7 @@ export default function HelpWalkthrough({
             style={styles.closeBtn}
             onPress={onDismiss}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
+           accessibilityRole="button">
             <Ionicons name="close" size={22} color={colors.text.tertiary} />
           </TouchableOpacity>
 
@@ -162,7 +162,7 @@ export default function HelpWalkthrough({
           />
 
           {currentSlide === slides.length - 1 ? (
-            <TouchableOpacity style={styles.gotItBtn} onPress={onDismiss} activeOpacity={0.85}>
+            <TouchableOpacity style={styles.gotItBtn} onPress={onDismiss} activeOpacity={0.85} accessibilityRole="button">
               <Text style={styles.gotItText}>{doneLabel}</Text>
             </TouchableOpacity>
           ) : (

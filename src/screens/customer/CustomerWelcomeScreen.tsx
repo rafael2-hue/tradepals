@@ -77,7 +77,7 @@ export default function CustomerWelcomeScreen({ navigation }: { navigation: any 
                 style={[styles.goButton, (!slug.trim() || loading) && styles.goButtonDisabled]}
                 onPress={handleLookup}
                 disabled={!slug.trim() || loading}
-              >
+               accessibilityRole="button">
                 {loading ? (
                   <ActivityIndicator size="small" color={colors.white} />
                 ) : (
@@ -99,7 +99,7 @@ export default function CustomerWelcomeScreen({ navigation }: { navigation: any 
         <TouchableOpacity
           style={styles.inboxLink}
           onPress={() => navigation.navigate('CustomerInbox')}
-        >
+         accessibilityRole="button">
           <Ionicons name="receipt-outline" size={16} color={colors.accent} />
           <Text style={styles.inboxLinkText}>My Quotes & Invoices</Text>
         </TouchableOpacity>
@@ -108,7 +108,7 @@ export default function CustomerWelcomeScreen({ navigation }: { navigation: any 
         <TouchableOpacity
           style={styles.electricianLink}
           onPress={() => navigation.navigate('ElectricianAuth')}
-        >
+         accessibilityRole="button">
           <Text style={styles.electricianLinkText}>
             Are you an electrician?{' '}
             <Text style={styles.electricianLinkBold}>Sign in here</Text>

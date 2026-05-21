@@ -131,7 +131,7 @@ export default function EICRVoiceCaptureScreen({ navigation, route }: { navigati
           onPress={() => navigation.goBack()}
           style={styles.onboardingBackButton}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
+         accessibilityRole="button">
           <Ionicons name="chevron-back" size={24} color="#0E0E0C" />
         </TouchableOpacity>
 
@@ -198,7 +198,7 @@ export default function EICRVoiceCaptureScreen({ navigation, route }: { navigati
               style={styles.getStartedButton}
               onPress={handleGetStarted}
               activeOpacity={0.85}
-            >
+             accessibilityRole="button">
               <Text style={styles.getStartedText}>Get Started</Text>
             </TouchableOpacity>
           ) : (
@@ -215,7 +215,7 @@ export default function EICRVoiceCaptureScreen({ navigation, route }: { navigati
       <StatusBar barStyle="dark-content" />
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleCancel} style={styles.backBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+        <TouchableOpacity onPress={handleCancel} style={styles.backBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityRole="button">
           <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Voice Capture</Text>
@@ -232,7 +232,7 @@ export default function EICRVoiceCaptureScreen({ navigation, route }: { navigati
               onPress={startRecording}
               disabled={!micReady}
               activeOpacity={0.7}
-            >
+             accessibilityRole="button">
               <Ionicons name="mic" size={48} color={colors.white} />
             </TouchableOpacity>
             <Text style={styles.hint}>Tap to start recording</Text>
@@ -265,11 +265,11 @@ export default function EICRVoiceCaptureScreen({ navigation, route }: { navigati
                 style={styles.doneButton}
                 onPress={handleDone}
                 activeOpacity={0.7}
-              >
+               accessibilityRole="button">
                 <Ionicons name="stop" size={28} color={colors.white} />
               </TouchableOpacity>
               <Text style={styles.doneHint}>Tap to stop</Text>
-              <TouchableOpacity onPress={handleCancel} style={styles.cancelTouch}>
+              <TouchableOpacity onPress={handleCancel} style={styles.cancelTouch} accessibilityRole="button">
                 <Text style={styles.cancelText}>Cancel</Text>
               </TouchableOpacity>
             </View>

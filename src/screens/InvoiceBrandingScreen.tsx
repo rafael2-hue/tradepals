@@ -249,7 +249,7 @@ export default function InvoiceBrandingScreen({ navigation }: { navigation: any 
           hitSlop={10}
           style={styles.closeBtn}
           activeOpacity={0.7}
-        >
+         accessibilityRole="button">
           <Ionicons name="close" size={18} color={colors.text.secondary} />
         </TouchableOpacity>
       </View>
@@ -315,7 +315,7 @@ export default function InvoiceBrandingScreen({ navigation }: { navigation: any 
                 style={styles.logoActionBtn}
                 activeOpacity={0.7}
                 disabled={uploading}
-              >
+               accessibilityRole="button">
                 <Text style={styles.logoActionText}>Replace</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -323,7 +323,7 @@ export default function InvoiceBrandingScreen({ navigation }: { navigation: any 
                 style={[styles.logoActionBtn, styles.logoActionBtnDestructive]}
                 activeOpacity={0.7}
                 disabled={uploading}
-              >
+               accessibilityRole="button">
                 <Text style={[styles.logoActionText, styles.logoActionTextDestructive]}>Remove</Text>
               </TouchableOpacity>
             </View>
@@ -334,7 +334,7 @@ export default function InvoiceBrandingScreen({ navigation }: { navigation: any 
             style={styles.logoUploadCard}
             activeOpacity={0.7}
             disabled={uploading}
-          >
+           accessibilityRole="button">
             {uploading ? (
               <ActivityIndicator color={colors.text.secondary} />
             ) : (

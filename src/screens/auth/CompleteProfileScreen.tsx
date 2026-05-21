@@ -98,7 +98,7 @@ export default function CompleteProfileScreen() {
                 style={{ marginTop: spacing.xxl }}
               />
 
-              <TouchableOpacity onPress={signOut} style={styles.signOutButton}>
+              <TouchableOpacity onPress={signOut} style={styles.signOutButton} accessibilityRole="button">
                 <Text style={styles.signOutText}>Sign out</Text>
               </TouchableOpacity>
             </View>

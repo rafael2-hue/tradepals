@@ -72,7 +72,7 @@ export default function PartCard({
             placeholder="Part name"
             placeholderTextColor={colors.text.tertiary}
           />
-          <TouchableOpacity onPress={onRemove} style={styles.removeBtn} hitSlop={8}>
+          <TouchableOpacity onPress={onRemove} style={styles.removeBtn} hitSlop={8} accessibilityRole="button">
             <Ionicons name="close" size={18} color={colors.text.tertiary} />
           </TouchableOpacity>
         </View>
@@ -121,7 +121,7 @@ export default function PartCard({
           style={styles.allocationRow}
           onPress={onToggleAllocation}
           activeOpacity={0.6}
-        >
+         accessibilityRole="button">
           <Ionicons
             name={allocation === 'customer' ? 'person-outline' : 'build-outline'}
             size={16}
@@ -145,7 +145,7 @@ export default function PartCard({
               style={styles.findRow}
               onPress={() => setModalVisible(true)}
               activeOpacity={0.6}
-            >
+             accessibilityRole="button">
               <Ionicons name="call-outline" size={14} color={colors.accent} />
               <Text style={styles.findText}>Call a supplier to pick up</Text>
               <Ionicons name="chevron-forward" size={14} color={colors.text.tertiary} />
@@ -165,8 +165,8 @@ export default function PartCard({
           style={styles.modalOverlay}
           activeOpacity={1}
           onPress={() => setModalVisible(false)}
-        >
-          <TouchableOpacity activeOpacity={1} style={styles.modalContent}>
+         accessibilityRole="button">
+          <TouchableOpacity activeOpacity={1} style={styles.modalContent} accessibilityRole="button">
             <View style={styles.modalHandle} />
 
             <Text style={styles.modalOverline}>Call a supplier</Text>
@@ -210,7 +210,7 @@ export default function PartCard({
                               setModalVisible(false);
                             }}
                             activeOpacity={0.6}
-                          >
+                           accessibilityRole="button">
                             <Text style={styles.supplierPhone}>{phone}</Text>
                           </TouchableOpacity>
                         ) : null}
@@ -222,7 +222,7 @@ export default function PartCard({
                                 setModalVisible(false);
                               }}
                               activeOpacity={0.6}
-                            >
+                             accessibilityRole="button">
                               <Text style={styles.supplierLink}>Find branch</Text>
                             </TouchableOpacity>
                           ) : null}
@@ -232,7 +232,7 @@ export default function PartCard({
                               setModalVisible(false);
                             }}
                             activeOpacity={0.6}
-                          >
+                           accessibilityRole="button">
                             <Text style={styles.supplierLink}>{description}</Text>
                           </TouchableOpacity>
                         </View>
@@ -245,7 +245,7 @@ export default function PartCard({
                             setModalVisible(false);
                           }}
                           activeOpacity={0.6}
-                        >
+                         accessibilityRole="button">
                           <Ionicons name="call" size={16} color={colors.text.inverse} />
                         </TouchableOpacity>
                       ) : (
@@ -255,7 +255,7 @@ export default function PartCard({
                             setModalVisible(false);
                           }}
                           activeOpacity={0.6}
-                        >
+                         accessibilityRole="button">
                           <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
                         </TouchableOpacity>
                       )}
@@ -270,7 +270,7 @@ export default function PartCard({
               style={styles.closeButton}
               onPress={() => setModalVisible(false)}
               activeOpacity={0.6}
-            >
+             accessibilityRole="button">
               <Text style={styles.closeButtonText}>Close</Text>
             </TouchableOpacity>
           </TouchableOpacity>

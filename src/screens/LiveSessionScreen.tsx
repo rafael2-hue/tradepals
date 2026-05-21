@@ -81,10 +81,10 @@ function HighlightOverlay({
         )}
       </View>
       <View style={styles.detectionActions}>
-        <TouchableOpacity style={styles.confirmBtn} onPress={onConfirm}>
+        <TouchableOpacity style={styles.confirmBtn} onPress={onConfirm} accessibilityRole="button">
           <Ionicons name="checkmark" size={22} color={colors.session.text} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.dismissBtn} onPress={onDismiss}>
+        <TouchableOpacity style={styles.dismissBtn} onPress={onDismiss} accessibilityRole="button">
           <Ionicons name="close" size={22} color={colors.session.text} />
         </TouchableOpacity>
       </View>
@@ -118,7 +118,7 @@ function SettingsModal({
       <View style={modalStyles.backdrop}>
         <View style={modalStyles.sheet}>
           <View style={modalStyles.header}>
-            <TouchableOpacity onPress={onClose} style={modalStyles.closeBtn}>
+            <TouchableOpacity onPress={onClose} style={modalStyles.closeBtn} accessibilityRole="button">
               <Ionicons name="close" size={22} color={colors.text.primary} />
             </TouchableOpacity>
             <Text style={modalStyles.title}>Settings</Text>
@@ -135,7 +135,7 @@ function SettingsModal({
                   style={[modalStyles.optionRow, selected && modalStyles.optionRowSelected]}
                   onPress={() => onChangeVoice(voice.id)}
                   activeOpacity={0.7}
-                >
+                 accessibilityRole="button">
                   <View style={modalStyles.optionText}>
                     <Text style={[modalStyles.optionTitle, selected && modalStyles.optionTitleSelected]}>
                       {voice.label}
@@ -156,7 +156,7 @@ function SettingsModal({
               style={[modalStyles.optionRow, activationMode === 'hands_free' && modalStyles.optionRowSelected]}
               onPress={() => onChangeActivation('hands_free')}
               activeOpacity={0.7}
-            >
+             accessibilityRole="button">
               <View style={modalStyles.optionText}>
                 <Text style={[modalStyles.optionTitle, activationMode === 'hands_free' && modalStyles.optionTitleSelected]}>
                   Hands free
@@ -173,7 +173,7 @@ function SettingsModal({
               style={[modalStyles.optionRow, activationMode === 'push_to_talk' && modalStyles.optionRowSelected]}
               onPress={() => onChangeActivation('push_to_talk')}
               activeOpacity={0.7}
-            >
+             accessibilityRole="button">
               <View style={modalStyles.optionText}>
                 <Text style={[modalStyles.optionTitle, activationMode === 'push_to_talk' && modalStyles.optionTitleSelected]}>
                   Push to talk
@@ -330,10 +330,10 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
         </View>
         <Text style={styles.infoTitle}>Camera Access Required</Text>
         <Text style={styles.infoText}>The AI assistant needs your camera to inspect electrical work.</Text>
-        <TouchableOpacity style={styles.actionButton} onPress={requestCameraPermission}>
+        <TouchableOpacity style={styles.actionButton} onPress={requestCameraPermission} accessibilityRole="button">
           <Text style={styles.actionButtonText}>Grant Camera Access</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.secondaryButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.secondaryButton} onPress={() => navigation.goBack()} accessibilityRole="button">
           <Text style={styles.secondaryButtonText}>Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -349,10 +349,10 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
         </View>
         <Text style={styles.infoTitle}>Connection Error</Text>
         <Text style={styles.infoText}>{error}</Text>
-        <TouchableOpacity style={styles.actionButton} onPress={() => connect(geminiTraining, learningData ?? undefined)}>
+        <TouchableOpacity style={styles.actionButton} onPress={() => connect(geminiTraining, learningData ?? undefined)} accessibilityRole="button">
           <Text style={styles.actionButtonText}>Retry Connection</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.secondaryButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.secondaryButton} onPress={() => navigation.goBack()} accessibilityRole="button">
           <Text style={styles.secondaryButtonText}>Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -397,7 +397,7 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
           <TouchableOpacity
             style={styles.settingsGear}
             onPress={() => setShowSettings(true)}
-          >
+           accessibilityRole="button">
             <Ionicons name="settings-outline" size={20} color={colors.session.text} />
           </TouchableOpacity>
         </View>
@@ -426,7 +426,7 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
           <TouchableOpacity
             style={[styles.controlButton, muted && styles.controlButtonMuted]}
             onPress={toggleMute}
-          >
+           accessibilityRole="button">
             <Ionicons
               name={muted ? 'mic-off' : 'mic'}
               size={24}
@@ -451,7 +451,7 @@ export default function LiveSessionScreen({ navigation, route }: { navigation: a
             </Pressable>
           )}
 
-          <TouchableOpacity style={styles.endButton} onPress={handleEnd}>
+          <TouchableOpacity style={styles.endButton} onPress={handleEnd} accessibilityRole="button">
             <Ionicons name="close" size={26} color={colors.session.text} />
           </TouchableOpacity>
         </View>

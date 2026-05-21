@@ -135,7 +135,7 @@ export default function FeedbackScreen({
                 style={[styles.optionButton, selected && styles.optionButtonSelected]}
                 onPress={() => setAccuracy(opt.value)}
                 activeOpacity={0.7}
-              >
+               accessibilityRole="button">
                 <Ionicons
                   name={opt.icon as any}
                   size={20}
@@ -165,7 +165,7 @@ export default function FeedbackScreen({
                 style={[styles.optionButton, selected && styles.optionButtonSelected]}
                 onPress={() => setHelpfulness(opt.value)}
                 activeOpacity={0.7}
-              >
+               accessibilityRole="button">
                 <Ionicons
                   name={opt.icon as any}
                   size={20}

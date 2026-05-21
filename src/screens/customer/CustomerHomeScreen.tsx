@@ -120,7 +120,7 @@ export default function CustomerHomeScreen({ navigation }: { navigation: any }) 
         style={styles.jobCard}
         onPress={() => navigation.navigate('CustomerJobDetail', { job: item })}
         activeOpacity={0.7}
-      >
+       accessibilityRole="button">
         <View style={styles.jobCardLeft}>
           <Text style={styles.jobTitle} numberOfLines={1}>{title}</Text>
           <Text style={styles.jobElectrician}>{item.electrician_name}</Text>
@@ -148,7 +148,7 @@ export default function CustomerHomeScreen({ navigation }: { navigation: any }) 
             { text: 'Sign Out', style: 'destructive', onPress: () => signOut() },
           ])}
           activeOpacity={0.7}
-        >
+         accessibilityRole="button">
           <Ionicons name="person-outline" size={20} color={colors.text.primary} />
         </TouchableOpacity>
       </View>
@@ -176,7 +176,7 @@ export default function CustomerHomeScreen({ navigation }: { navigation: any }) 
             onPress={handleGetQuote}
             activeOpacity={0.7}
             disabled={lookingUp}
-          >
+           accessibilityRole="button">
             <Text style={styles.codeButtonText}>{lookingUp ? '...' : 'Go'}</Text>
           </TouchableOpacity>
         </View>

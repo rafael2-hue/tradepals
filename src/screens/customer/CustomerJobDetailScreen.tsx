@@ -89,7 +89,7 @@ export default function CustomerJobDetailScreen({ route, navigation }: { route: 
           style={styles.payButton}
           onPress={() => navigation.navigate('CustomerInvoice', { jobId: job.id })}
           activeOpacity={0.7}
-        >
+         accessibilityRole="button">
           <Text style={styles.payButtonText}>View Invoice & Pay</Text>
         </TouchableOpacity>
       )}

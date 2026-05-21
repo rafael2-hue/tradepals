@@ -169,6 +169,8 @@ export default function PayoutsScreen({ navigation }: { navigation: any }) {
             style={[styles.cashoutBtn, cashoutDisabled && styles.cashoutBtnDisabled]}
             disabled={cashoutDisabled}
             onPress={onCashout}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: cashoutDisabled }}
           >
             {cashingOut ? (
               <ActivityIndicator color="#fff" />

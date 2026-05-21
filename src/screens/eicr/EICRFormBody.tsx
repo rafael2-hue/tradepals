@@ -115,7 +115,7 @@ function CollapsibleSection({
         style={sectionStyles.header}
         onPress={() => setExpanded(!expanded)}
         activeOpacity={0.7}
-      >
+       accessibilityRole="button">
         <View style={sectionStyles.headerLeft}>
           <Text style={sectionStyles.title}>{title}</Text>
           {badge ? (
@@ -364,7 +364,7 @@ function InspectionScheduleSection({
                     <TouchableOpacity
                       onPress={() => setExpandedItem(isExpanded ? null : item.id)}
                       style={[schedStyles.outcomeBadge, { backgroundColor: oColor.bg }]}
-                    >
+                     accessibilityRole="button">
                       <Text style={[schedStyles.outcomeText, { color: oColor.text }]}>{outcome}</Text>
                     </TouchableOpacity>
                   </View>
@@ -384,7 +384,7 @@ function InspectionScheduleSection({
                               onUpdateOutcome(item.id, o);
                               setExpandedItem(null);
                             }}
-                          >
+                           accessibilityRole="button">
                             <Text style={[
                               schedStyles.pickerText,
                               isSelected && { color: c.text, ...typography.captionBold },
@@ -776,7 +776,7 @@ export default function EICRFormBody({
             <View style={styles.numberedContent}>
               <View style={styles.circuitHeader}>
                 <Text style={styles.circuitTitle}>Circuit {circuit.circuitNumber}</Text>
-                <TouchableOpacity onPress={() => removeCircuit(index)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <TouchableOpacity onPress={() => removeCircuit(index)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button">
                   <Ionicons name="trash-outline" size={16} color={colors.status.error} />
                 </TouchableOpacity>
               </View>
@@ -805,7 +805,7 @@ export default function EICRFormBody({
             </View>
           </View>
         ))}
-        <TouchableOpacity style={styles.addButton} onPress={addCircuit} activeOpacity={0.7}>
+        <TouchableOpacity style={styles.addButton} onPress={addCircuit} activeOpacity={0.7} accessibilityRole="button">
           <Ionicons name="add-circle-outline" size={18} color={colors.text.primary} />
           <Text style={styles.addButtonText}>Add Circuit</Text>
         </TouchableOpacity>
@@ -820,7 +820,7 @@ export default function EICRFormBody({
                 <View style={styles.observationHeaderLeft}>
                   <CodeBadge code={obs.code} />
                 </View>
-                <TouchableOpacity onPress={() => removeObservation(index)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <TouchableOpacity onPress={() => removeObservation(index)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button">
                   <Ionicons name="trash-outline" size={16} color={colors.status.error} />
                 </TouchableOpacity>
               </View>
@@ -837,7 +837,7 @@ export default function EICRFormBody({
                     ]}
                     onPress={() => updateObservation(index, 'code', code)}
                     activeOpacity={0.7}
-                  >
+                   accessibilityRole="button">
                     <Text style={[
                       styles.codeSelectorText,
                       obs.code === code && { color: codeColors[code].text, ...typography.captionBold },
@@ -848,7 +848,7 @@ export default function EICRFormBody({
             </View>
           </View>
         ))}
-        <TouchableOpacity style={styles.addButton} onPress={addObservation} activeOpacity={0.7}>
+        <TouchableOpacity style={styles.addButton} onPress={addObservation} activeOpacity={0.7} accessibilityRole="button">
           <Ionicons name="add-circle-outline" size={18} color={colors.text.primary} />
           <Text style={styles.addButtonText}>Add Observation</Text>
         </TouchableOpacity>
@@ -887,7 +887,7 @@ export default function EICRFormBody({
             ]}
             onPress={() => updateField('overallCondition', 'satisfactory' as EICROverallCondition)}
             activeOpacity={0.7}
-          >
+           accessibilityRole="button">
             <Ionicons
               name={cert.overallCondition === 'satisfactory' ? 'checkmark-circle' : 'ellipse-outline'}
               size={18}
@@ -905,7 +905,7 @@ export default function EICRFormBody({
             ]}
             onPress={() => updateField('overallCondition', 'unsatisfactory' as EICROverallCondition)}
             activeOpacity={0.7}
-          >
+           accessibilityRole="button">
             <Ionicons
               name={cert.overallCondition === 'unsatisfactory' ? 'checkmark-circle' : 'ellipse-outline'}
               size={18}
@@ -996,11 +996,11 @@ function SignatureBlock({
           <Image source={{ uri: value }} style={sigStyles.preview} resizeMode="contain" />
           {!locked && (
             <View style={sigStyles.previewActions}>
-              <TouchableOpacity onPress={openCapture} style={sigStyles.previewBtn} activeOpacity={0.7}>
+              <TouchableOpacity onPress={openCapture} style={sigStyles.previewBtn} activeOpacity={0.7} accessibilityRole="button">
                 <Ionicons name="pencil-outline" size={14} color={colors.text.secondary} />
                 <Text style={sigStyles.previewBtnText}>Redo</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={onClear} style={sigStyles.previewBtn} activeOpacity={0.7}>
+              <TouchableOpacity onPress={onClear} style={sigStyles.previewBtn} activeOpacity={0.7} accessibilityRole="button">
                 <Ionicons name="trash-outline" size={14} color={colors.status.error} />
                 <Text style={[sigStyles.previewBtnText, { color: colors.status.error }]}>Clear</Text>
               </TouchableOpacity>
@@ -1013,7 +1013,7 @@ function SignatureBlock({
           disabled={locked}
           activeOpacity={0.7}
           style={sigStyles.placeholder}
-        >
+         accessibilityRole="button">
           <Ionicons name="create-outline" size={18} color={colors.text.secondary} />
           <Text style={sigStyles.placeholderText}>
             {locked ? 'No signature' : 'Tap to sign'}

@@ -109,7 +109,7 @@ export default function QuoteCalibrationRow({ job, electricianId, onCalibrated }
             onPress={() => submit(p.pence)}
             disabled={saving !== null}
             activeOpacity={0.7}
-          >
+           accessibilityRole="button">
             {saving === p.pence ? (
               <ActivityIndicator size="small" color={colors.text.primary} />
             ) : (
@@ -144,7 +144,7 @@ export default function QuoteCalibrationRow({ job, electricianId, onCalibrated }
               onPress={submitCustom}
               disabled={saving !== null}
               activeOpacity={0.7}
-            >
+             accessibilityRole="button">
               {saving === 'custom' ? (
                 <ActivityIndicator size="small" color={colors.white} />
               ) : (
@@ -154,7 +154,7 @@ export default function QuoteCalibrationRow({ job, electricianId, onCalibrated }
           </View>
         </View>
       ) : (
-        <TouchableOpacity onPress={() => setCustomMode(true)} style={styles.linkBtn}>
+        <TouchableOpacity onPress={() => setCustomMode(true)} style={styles.linkBtn} accessibilityRole="button">
           <Text style={styles.linkText}>Or type the price I'd actually quote →</Text>
         </TouchableOpacity>
       )}

@@ -168,7 +168,7 @@ export default function CustomerVoiceQuoteScreen({
           onPress={() => navigation.goBack()}
           style={styles.backButton}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
+         accessibilityRole="button">
           <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
         </TouchableOpacity>
 
@@ -242,7 +242,7 @@ export default function CustomerVoiceQuoteScreen({
               style={styles.getStartedButton}
               onPress={handleGetStarted}
               activeOpacity={0.85}
-            >
+             accessibilityRole="button">
               <Text style={styles.getStartedText}>Get Started</Text>
             </TouchableOpacity>
           ) : (
@@ -279,7 +279,7 @@ export default function CustomerVoiceQuoteScreen({
           }}
           style={styles.skipButton}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
+         accessibilityRole="button">
           <Text style={styles.skipText}>Skip</Text>
         </TouchableOpacity>
 
@@ -330,7 +330,7 @@ export default function CustomerVoiceQuoteScreen({
             style={styles.getStartedButton}
             onPress={handleContinueToQuote}
             activeOpacity={0.85}
-          >
+           accessibilityRole="button">
             <Text style={styles.getStartedText}>View My Quote</Text>
           </TouchableOpacity>
         </View>
@@ -346,7 +346,7 @@ export default function CustomerVoiceQuoteScreen({
           onPress={handleBack}
           style={styles.backButton}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
+         accessibilityRole="button">
           <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
         </TouchableOpacity>
 
@@ -356,7 +356,7 @@ export default function CustomerVoiceQuoteScreen({
             onPress={handleStartRecording}
             disabled={!micReady}
             activeOpacity={0.7}
-          >
+           accessibilityRole="button">
             <Ionicons name="mic" size={48} color={colors.white} />
           </TouchableOpacity>
           <Text style={styles.idleHint}>Tap to start recording</Text>
@@ -393,14 +393,14 @@ export default function CustomerVoiceQuoteScreen({
           { top: insets.top + spacing.sm },
         ]}
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-      >
+       accessibilityRole="button">
         <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
       </TouchableOpacity>
       <TouchableOpacity
         onPress={handleCancel}
         style={[styles.cancelOverlayTouch, { top: insets.top + spacing.md }]}
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-      >
+       accessibilityRole="button">
         <Text style={styles.cancelText}>Cancel</Text>
       </TouchableOpacity>
     </View>

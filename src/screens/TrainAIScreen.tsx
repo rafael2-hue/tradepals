@@ -307,7 +307,7 @@ export default function TrainAIScreen({ navigation }: { navigation: any }) {
                   style={[styles.serviceCard, isActive && styles.serviceCardActive]}
                   onPress={() => toggleService(service)}
                   activeOpacity={0.6}
-                >
+                 accessibilityRole="button">
                   <View style={[styles.serviceCheckCircle, isActive && styles.serviceCheckCircleActive]}>
                     {isActive && (
                       <Ionicons name="checkmark" size={14} color={colors.white} />

@@ -154,7 +154,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
         style={styles.profileCard}
         activeOpacity={0.85}
         onPress={() => navigation.navigate('Payouts')}
-      >
+       accessibilityRole="button">
         {electrician?.logo_url ? (
           <View style={styles.profileCardBgClip} pointerEvents="none">
             <Image

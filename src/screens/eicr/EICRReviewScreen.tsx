@@ -195,7 +195,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             onPress={handleSaveDraft}
             disabled={saving}
             activeOpacity={0.7}
-          >
+           accessibilityRole="button">
             <Ionicons name="save-outline" size={18} color={colors.text.secondary} />
             <Text style={styles.bottomBtnText}>Save</Text>
           </TouchableOpacity>
@@ -205,7 +205,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             onPress={handleComplete}
             disabled={saving || exporting}
             activeOpacity={0.7}
-          >
+           accessibilityRole="button">
             <Ionicons name="checkmark-circle" size={18} color={colors.white} />
             <Text style={styles.bottomBtnPrimaryText}>Complete</Text>
           </TouchableOpacity>
@@ -215,7 +215,7 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             onPress={handleSharePdf}
             disabled={exporting}
             activeOpacity={0.7}
-          >
+           accessibilityRole="button">
             <Ionicons name="share-outline" size={18} color={colors.text.secondary} />
             <Text style={styles.bottomBtnText}>Export</Text>
           </TouchableOpacity>

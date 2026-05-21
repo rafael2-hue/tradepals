@@ -81,7 +81,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           style={styles.cardLightFull}
           onPress={() => navigation.navigate('ManualQuote')}
           activeOpacity={0.85}
-        >
+         accessibilityRole="button">
           <Ionicons name="cash-outline" size={22} color={colors.text.primary} style={styles.cardIcon} />
           <Text style={styles.cardLightTitle}>Estimate</Text>
           <Text style={styles.cardLightDesc}>
@@ -96,7 +96,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           style={styles.cardLightFull}
           onPress={() => navigation.navigate('ManualAuthoring')}
           activeOpacity={0.85}
-        >
+         accessibilityRole="button">
           <Ionicons name="pencil" size={22} color={colors.text.primary} style={styles.cardIcon} />
           <Text style={styles.cardLightTitle}>Write it yourself</Text>
           <Text style={styles.cardLightDesc}>Type or dictate every line yourself</Text>
@@ -107,7 +107,7 @@ export default function NewQuoteScreen({ navigation }: { navigation: any }) {
           style={styles.cardLightFull}
           onPress={handleLiveSession}
           activeOpacity={0.85}
-        >
+         accessibilityRole="button">
           <Ionicons name="videocam" size={22} color={colors.text.primary} style={styles.cardIcon} />
           <Text style={styles.cardLightTitle}>Live Session</Text>
           <Text style={styles.cardLightDesc}>Point your camera at the job</Text>

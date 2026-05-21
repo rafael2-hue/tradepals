@@ -95,7 +95,7 @@ export default function WalkthroughScreen({ onComplete }: Props) {
       {/* Skip top-right */}
       <View style={styles.header}>
         <View style={styles.headerSpacer} />
-        <TouchableOpacity onPress={onComplete} style={styles.skipButton} activeOpacity={0.6}>
+        <TouchableOpacity onPress={onComplete} style={styles.skipButton} activeOpacity={0.6} accessibilityRole="button">
           <Text style={styles.skipText}>Skip</Text>
         </TouchableOpacity>
       </View>
@@ -166,7 +166,7 @@ export default function WalkthroughScreen({ onComplete }: Props) {
               style={styles.getStartedButton}
               onPress={handleGetStarted}
               activeOpacity={0.85}
-            >
+             accessibilityRole="button">
               <Text style={styles.getStartedText}>Get Started</Text>
             </TouchableOpacity>
           </Animated.View>

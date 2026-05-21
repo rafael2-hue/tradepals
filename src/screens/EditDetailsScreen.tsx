@@ -154,7 +154,7 @@ export default function EditDetailsScreen({ navigation }: { navigation: any }) {
             onPress={handlePickImage}
             activeOpacity={0.7}
             disabled={uploading}
-          >
+           accessibilityRole="button">
             {uploading ? (
               <View style={styles.avatarCircle}>
                 <ActivityIndicator size="small" color={colors.text.tertiary} />

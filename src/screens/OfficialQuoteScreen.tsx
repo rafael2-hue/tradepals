@@ -888,7 +888,7 @@ export default function OfficialQuoteScreen({
             onPress={() => navigation.goBack()}
             hitSlop={10}
             style={styles.sheetClose}
-          >
+           accessibilityRole="button">
             <Ionicons name="close" size={18} color={colors.text.secondary} />
           </TouchableOpacity>
         </View>
@@ -917,7 +917,7 @@ export default function OfficialQuoteScreen({
               }}
               hitSlop={10}
               style={styles.sheetClose}
-            >
+             accessibilityRole="button">
               <Ionicons
                 name={voiceMode ? 'create-outline' : 'mic-outline'}
                 size={18}
@@ -932,7 +932,7 @@ export default function OfficialQuoteScreen({
             }}
             hitSlop={10}
             style={styles.sheetClose}
-          >
+           accessibilityRole="button">
             <Ionicons name="close" size={18} color={colors.text.secondary} />
           </TouchableOpacity>
         </View>
@@ -1061,7 +1061,7 @@ export default function OfficialQuoteScreen({
           {/* Tasks & Labour */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionLabel}>Tasks & Labour</Text>
-            <TouchableOpacity onPress={addLineItem} activeOpacity={0.7}>
+            <TouchableOpacity onPress={addLineItem} activeOpacity={0.7} accessibilityRole="button">
               <Ionicons name="add-circle-outline" size={22} color={colors.accent} />
             </TouchableOpacity>
           </View>
@@ -1076,7 +1076,7 @@ export default function OfficialQuoteScreen({
                   placeholder="Task description"
                   placeholderTextColor={colors.text.tertiary}
                 />
-                <TouchableOpacity onPress={() => removeLineItem(li.id)} style={{ padding: spacing.md }}>
+                <TouchableOpacity onPress={() => removeLineItem(li.id)} style={{ padding: spacing.md }} accessibilityRole="button">
                   <Ionicons name="close" size={18} color={colors.text.tertiary} />
                 </TouchableOpacity>
               </View>
@@ -1108,7 +1108,7 @@ export default function OfficialQuoteScreen({
           ))}
 
           {lineItems.length === 0 && (
-            <TouchableOpacity style={styles.addBtn} onPress={addLineItem} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.addBtn} onPress={addLineItem} activeOpacity={0.7} accessibilityRole="button">
               <Ionicons name="add" size={18} color={colors.accent} />
               <Text style={styles.addBtnText}>Add a task</Text>
             </TouchableOpacity>
@@ -1117,7 +1117,7 @@ export default function OfficialQuoteScreen({
           {/* Parts & Materials */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionLabel}>Parts & Materials</Text>
-            <TouchableOpacity onPress={addMaterial} activeOpacity={0.7}>
+            <TouchableOpacity onPress={addMaterial} activeOpacity={0.7} accessibilityRole="button">
               <Ionicons name="add-circle-outline" size={22} color={colors.accent} />
             </TouchableOpacity>
           </View>
@@ -1134,7 +1134,7 @@ export default function OfficialQuoteScreen({
             />
           ))}
 
-          <TouchableOpacity style={styles.addBtn} onPress={addMaterial} activeOpacity={0.7}>
+          <TouchableOpacity style={styles.addBtn} onPress={addMaterial} activeOpacity={0.7} accessibilityRole="button">
             <Ionicons name="add" size={18} color={colors.accent} />
             <Text style={styles.addBtnText}>
               {materials.length === 0 ? 'Add a part' : 'Add another part'}
@@ -1161,7 +1161,7 @@ export default function OfficialQuoteScreen({
               initialSignature: signatureDataUrl,
               onCapture: (sig: string) => setSignatureDataUrl(sig),
             })}
-          >
+           accessibilityRole="button">
             {signatureDataUrl ? (
               <View style={styles.signatureRowCompleted}>
                 <View style={styles.signatureBadge}>
@@ -1274,7 +1274,7 @@ export default function OfficialQuoteScreen({
           onPress={handleSave}
           disabled={saving || collecting}
           activeOpacity={0.7}
-        >
+         accessibilityRole="button">
           {saving ? (
             <ActivityIndicator size="small" color={colors.white} />
           ) : (
@@ -1289,7 +1289,7 @@ export default function OfficialQuoteScreen({
           onPress={handleCollectNow}
           disabled={collecting || saving}
           activeOpacity={0.7}
-        >
+         accessibilityRole="button">
           {collecting ? (
             <ActivityIndicator size="small" color={colors.text.primary} />
           ) : (

@@ -19,7 +19,7 @@ function ErrorFallback({ onReset }: { onReset: () => void }) {
       <Text style={styles.message}>
         The app ran into an unexpected error. Please try again.
       </Text>
-      <TouchableOpacity style={styles.button} onPress={onReset}>
+      <TouchableOpacity style={styles.button} onPress={onReset} accessibilityRole="button">
         <Text style={styles.buttonText}>Try Again</Text>
       </TouchableOpacity>
     </View>

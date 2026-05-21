@@ -78,7 +78,7 @@ export default function CustomerLoginScreen({ navigation }: { navigation: any })
               onPress={handleGetQuote}
               disabled={!referralCode.trim() || lookingUp}
               activeOpacity={0.7}
-            >
+             accessibilityRole="button">
               {lookingUp ? (
                 <ActivityIndicator size="small" color={colors.white} />
               ) : (
@@ -93,7 +93,7 @@ export default function CustomerLoginScreen({ navigation }: { navigation: any })
           style={styles.backLink}
           onPress={() => navigation.goBack()}
           activeOpacity={0.6}
-        >
+         accessibilityRole="button">
           <Ionicons name="chevron-back" size={16} color={colors.payment} />
           <Text style={styles.backLinkText}>Back</Text>
         </TouchableOpacity>

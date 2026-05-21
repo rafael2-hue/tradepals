@@ -225,7 +225,7 @@ export default function AddressAutocomplete({
                   style={[styles.suggestionRow, i > 0 && styles.suggestionDivider]}
                   activeOpacity={0.55}
                   onPress={() => handlePick(s)}
-                >
+                 accessibilityRole="button">
                   <View style={styles.suggestionIconCircle}>
                     <Ionicons
                       name="location-outline"

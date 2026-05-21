@@ -545,7 +545,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
         {/* ── Top bar ── */}
         <View style={s.topBar}>
           {showBack ? (
-            <TouchableOpacity onPress={goBack} style={s.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity onPress={goBack} style={s.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button">
               <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
             </TouchableOpacity>
           ) : (
@@ -574,16 +574,16 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                 </Text>
               </View>
               <View style={s.footer}>
-                <TouchableOpacity style={s.btnPrimary} onPress={goNext} activeOpacity={0.8}>
+                <TouchableOpacity style={s.btnPrimary} onPress={goNext} activeOpacity={0.8} accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>Get Started</Text>
                 </TouchableOpacity>
                 {onSignIn && (
-                  <TouchableOpacity style={s.linkBtn} onPress={onSignIn}>
+                  <TouchableOpacity style={s.linkBtn} onPress={onSignIn} accessibilityRole="button">
                     <Text style={s.linkBtnText}>I already have an account</Text>
                   </TouchableOpacity>
                 )}
                 {onCustomer && (
-                  <TouchableOpacity style={s.linkBtn} onPress={onCustomer}>
+                  <TouchableOpacity style={s.linkBtn} onPress={onCustomer} accessibilityRole="button">
                     <Text style={s.skipText}>I'm a customer with a quote code</Text>
                   </TouchableOpacity>
                 )}
@@ -615,14 +615,14 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                   </View>
                 </View>
               </View>
-              <TouchableOpacity onPress={() => Linking.openURL('https://TradePals.co/privacy')}>
+              <TouchableOpacity onPress={() => Linking.openURL('https://TradePals.co/privacy')} accessibilityRole="button">
                 <Text style={s.blueLink}>View Privacy Notice</Text>
               </TouchableOpacity>
               <Text style={s.legal}>
                 By continuing, you agree to our Terms of Service and Privacy Policy.
               </Text>
               <View style={s.footer}>
-                <TouchableOpacity style={s.btnPrimary} onPress={goNext} activeOpacity={0.8}>
+                <TouchableOpacity style={s.btnPrimary} onPress={goNext} activeOpacity={0.8} accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>Continue</Text>
                 </TouchableOpacity>
               </View>
@@ -639,7 +639,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                   style={s.countryPicker}
                   onPress={() => setShowCountryPicker(true)}
                   activeOpacity={0.6}
-                >
+                 accessibilityRole="button">
                   <Text style={s.countryFlag}>{selectedCountry.flag}</Text>
                   <Text style={s.countryCode}>{selectedCountry.code}</Text>
                   <Ionicons name="chevron-down" size={14} color={colors.text.tertiary} />
@@ -661,7 +661,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                   onPress={goNext}
                   disabled={!phone.trim()}
                   activeOpacity={0.8}
-                >
+                 accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>Continue</Text>
                 </TouchableOpacity>
               </View>
@@ -688,7 +688,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                   onPress={goNext}
                   disabled={!name.trim()}
                   activeOpacity={0.8}
-                >
+                 accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>Continue</Text>
                 </TouchableOpacity>
               </View>
@@ -719,7 +719,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                   onPress={goNext}
                   disabled={!email.trim()}
                   activeOpacity={0.8}
-                >
+                 accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>Continue</Text>
                 </TouchableOpacity>
               </View>
@@ -746,7 +746,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                   onPress={handleCreateAccount}
                   disabled={password.length < 6}
                   activeOpacity={0.8}
-                >
+                 accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>Create Account</Text>
                 </TouchableOpacity>
               </View>
@@ -789,7 +789,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                 onPress={handleResendCode}
                 style={s.linkBtn}
                 disabled={sendingCode}
-              >
+               accessibilityRole="button">
                 <Text style={s.linkBtnText}>
                   {sendingCode ? 'Sending…' : 'Resend code'}
                 </Text>
@@ -803,7 +803,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                   onPress={handleVerifyCode}
                   activeOpacity={0.8}
                   disabled={verificationCode.length !== 6 || verifying}
-                >
+                 accessibilityRole="button">
                   {verifying ? (
                     <ActivityIndicator color={colors.white} />
                   ) : (
@@ -829,7 +829,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                 </Text>
               </View>
               <View style={s.footer}>
-                <TouchableOpacity style={s.btnPrimary} onPress={goNext} activeOpacity={0.8}>
+                <TouchableOpacity style={s.btnPrimary} onPress={goNext} activeOpacity={0.8} accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>Continue</Text>
                 </TouchableOpacity>
               </View>
@@ -856,7 +856,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                   onPress={goNext}
                   disabled={!businessName.trim()}
                   activeOpacity={0.8}
-                >
+                 accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>Continue</Text>
                 </TouchableOpacity>
               </View>
@@ -878,10 +878,10 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                 autoFocus
               />
               <View style={s.footer}>
-                <TouchableOpacity style={s.btnPrimary} onPress={handleSaveProfile} activeOpacity={0.8}>
+                <TouchableOpacity style={s.btnPrimary} onPress={handleSaveProfile} activeOpacity={0.8} accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>Continue</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={s.linkBtn} onPress={() => { setServiceArea(''); handleSaveProfile(); }}>
+                <TouchableOpacity style={s.linkBtn} onPress={() => { setServiceArea(''); handleSaveProfile(); }} accessibilityRole="button">
                   <Text style={s.skipText}>Skip for now</Text>
                 </TouchableOpacity>
               </View>
@@ -908,10 +908,10 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                 />
               </View>
               <View style={s.footer}>
-                <TouchableOpacity style={s.btnPrimary} onPress={handleSaveHourlyRate} activeOpacity={0.8}>
+                <TouchableOpacity style={s.btnPrimary} onPress={handleSaveHourlyRate} activeOpacity={0.8} accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>Continue</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={s.linkBtn} onPress={() => { setHourlyRate(''); handleSaveHourlyRate(); }}>
+                <TouchableOpacity style={s.linkBtn} onPress={() => { setHourlyRate(''); handleSaveHourlyRate(); }} accessibilityRole="button">
                   <Text style={s.skipText}>Skip for now</Text>
                 </TouchableOpacity>
               </View>
@@ -927,7 +927,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                   activeOpacity={0.8}
                   disabled={uploadingLogo}
                   style={s.logoPickWrap}
-                >
+                 accessibilityRole="button">
                   {logoPreviewUri ? (
                     <Image source={{ uri: logoPreviewUri }} style={s.logoPreview} />
                   ) : (
@@ -952,12 +952,12 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                   onPress={logoPreviewUri ? goNext : handlePickLogo}
                   activeOpacity={0.8}
                   disabled={uploadingLogo}
-                >
+                 accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>
                     {uploadingLogo ? 'Uploading…' : logoPreviewUri ? 'Continue' : 'Choose Photo'}
                   </Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={s.linkBtn} onPress={goNext} disabled={uploadingLogo}>
+                <TouchableOpacity style={s.linkBtn} onPress={goNext} disabled={uploadingLogo} accessibilityRole="button">
                   <Text style={s.skipText}>Maybe Later</Text>
                 </TouchableOpacity>
               </View>
@@ -977,10 +977,10 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                 </Text>
               </View>
               <View style={s.footer}>
-                <TouchableOpacity style={s.btnPrimary} onPress={handleEnableNotifications} activeOpacity={0.8}>
+                <TouchableOpacity style={s.btnPrimary} onPress={handleEnableNotifications} activeOpacity={0.8} accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>Turn On Notifications</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={s.linkBtn} onPress={() => animateTo('done')}>
+                <TouchableOpacity style={s.linkBtn} onPress={() => animateTo('done')} accessibilityRole="button">
                   <Text style={s.skipText}>Maybe Later</Text>
                 </TouchableOpacity>
               </View>
@@ -1000,7 +1000,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                 </Text>
               </View>
               <View style={s.footer}>
-                <TouchableOpacity style={s.btnPrimary} onPress={onComplete} activeOpacity={0.8}>
+                <TouchableOpacity style={s.btnPrimary} onPress={onComplete} activeOpacity={0.8} accessibilityRole="button">
                   <Text style={s.btnPrimaryText}>Let's Go</Text>
                 </TouchableOpacity>
               </View>
@@ -1016,7 +1016,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
           <View style={s.pickerSheet}>
             <View style={s.pickerHeader}>
               <Text style={s.pickerTitle}>Select Country</Text>
-              <TouchableOpacity onPress={() => { setShowCountryPicker(false); setCountrySearch(''); }}>
+              <TouchableOpacity onPress={() => { setShowCountryPicker(false); setCountrySearch(''); }} accessibilityRole="button">
                 <Text style={s.pickerClose}>Done</Text>
               </TouchableOpacity>
             </View>
@@ -1053,7 +1053,7 @@ export default function OnboardingFlow({ onComplete, skipAuth, onCustomer, onSig
                     setCountrySearch('');
                   }}
                   activeOpacity={0.6}
-                >
+                 accessibilityRole="button">
                   <Text style={s.pickerFlag}>{item.flag}</Text>
                   <Text style={s.pickerName}>{item.name}</Text>
                   <Text style={s.pickerCode}>{item.code}</Text>

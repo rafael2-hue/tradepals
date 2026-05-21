@@ -263,7 +263,7 @@ export default function OnboardingScreen() {
               style={[styles.serviceCard, active && styles.serviceCardActive]}
               onPress={() => toggleService(service)}
               activeOpacity={0.7}
-            >
+             accessibilityRole="button">
               <Ionicons
                 name={active ? 'checkmark-circle' : 'add-circle-outline'}
                 size={20}
@@ -352,14 +352,14 @@ export default function OnboardingScreen() {
         <View style={styles.header}>
           <View style={styles.headerRow}>
             {step > 0 && step < TOTAL_STEPS - 1 ? (
-              <TouchableOpacity onPress={handleBack} style={styles.headerBackButton} activeOpacity={0.6}>
+              <TouchableOpacity onPress={handleBack} style={styles.headerBackButton} activeOpacity={0.6} accessibilityRole="button">
                 <Ionicons name="chevron-back" size={24} color={isWelcome ? colors.white : colors.text.primary} />
               </TouchableOpacity>
             ) : (
               <View style={styles.headerBackButton} />
             )}
             {step === 0 ? (
-              <TouchableOpacity onPress={signOut} style={styles.headerAction} activeOpacity={0.6}>
+              <TouchableOpacity onPress={signOut} style={styles.headerAction} activeOpacity={0.6} accessibilityRole="button">
                 <Text style={styles.signOutText}>Sign out</Text>
               </TouchableOpacity>
             ) : step < TOTAL_STEPS - 1 ? (
@@ -367,7 +367,7 @@ export default function OnboardingScreen() {
                 onPress={() => animateTransition(TOTAL_STEPS - 1)}
                 style={styles.headerAction}
                 activeOpacity={0.6}
-              >
+               accessibilityRole="button">
                 <Text style={[styles.skipText, !isWelcome && styles.skipTextDark]}>Skip</Text>
               </TouchableOpacity>
             ) : (
@@ -401,7 +401,7 @@ export default function OnboardingScreen() {
               onPress={handleNext}
               disabled={!canProceed()}
               activeOpacity={0.8}
-            >
+             accessibilityRole="button">
               <Text style={styles.primaryButtonText}>
                 {step === 0 ? "Let's go" : 'Continue'}
               </Text>
@@ -413,7 +413,7 @@ export default function OnboardingScreen() {
               onPress={handleFinish}
               disabled={saving}
               activeOpacity={0.8}
-            >
+             accessibilityRole="button">
               {saving ? (
                 <ActivityIndicator color={colors.white} />
               ) : (

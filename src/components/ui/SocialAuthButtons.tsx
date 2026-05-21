@@ -38,7 +38,7 @@ export default function SocialAuthButtons({
             style={[styles.socialButton, styles.appleButton]}
             onPress={onApple}
             disabled={socialLoading !== null}
-          >
+           accessibilityRole="button">
             {socialLoading === 'apple' ? (
               <ActivityIndicator color="#fff" />
             ) : (
@@ -56,7 +56,7 @@ export default function SocialAuthButtons({
           style={[styles.socialButton, styles.outlineButton]}
           onPress={onGoogle}
           disabled={socialLoading !== null}
-        >
+         accessibilityRole="button">
           {socialLoading === 'google' ? (
             <ActivityIndicator color={colors.text.primary} />
           ) : (
@@ -80,7 +80,7 @@ export default function SocialAuthButtons({
       <TouchableOpacity
         style={[styles.socialButton, styles.outlineButton]}
         onPress={onEmail}
-      >
+       accessibilityRole="button">
         <Ionicons name="mail-outline" size={18} color={colors.text.secondary} />
         <Text style={styles.socialButtonText}>{emailLabel}</Text>
       </TouchableOpacity>

@@ -106,7 +106,7 @@ export default function CustomerInboxScreen({ navigation }: { navigation: any })
         style={styles.jobCard}
         onPress={() => handleJobPress(job)}
         activeOpacity={0.7}
-      >
+       accessibilityRole="button">
         <View style={styles.jobHeader}>
           <View style={styles.jobMeta}>
             <Text style={styles.jobSummary} numberOfLines={2}>

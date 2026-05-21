@@ -134,7 +134,7 @@ export default function EICRCameraScanScreen({
               style={styles.card}
               activeOpacity={0.7}
               onPress={() => launchCameraForSection(sectionKey)}
-            >
+             accessibilityRole="button">
               <View style={styles.cardIconCircle}>
                 <Ionicons
                   name={SECTION_ICONS[sectionKey] || 'camera'}

@@ -100,7 +100,7 @@ export default function LinkJobPickerScreen({
         style={styles.row}
         onPress={() => handlePick(item)}
         activeOpacity={0.6}
-      >
+       accessibilityRole="button">
         <View style={styles.avatar}>
           <Text style={styles.avatarInitials}>{initials}</Text>
         </View>
@@ -135,7 +135,7 @@ export default function LinkJobPickerScreen({
               hitSlop={10}
               style={styles.headerUnlinkBtn}
               activeOpacity={0.7}
-            >
+             accessibilityRole="button">
               <Text style={styles.headerUnlinkText}>Unlink</Text>
             </TouchableOpacity>
           )}
@@ -143,7 +143,7 @@ export default function LinkJobPickerScreen({
             onPress={() => navigation.goBack()}
             hitSlop={10}
             style={styles.closeBtn}
-          >
+           accessibilityRole="button">
             <Ionicons name="close" size={18} color={colors.text.secondary} />
           </TouchableOpacity>
         </View>

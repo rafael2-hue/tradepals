@@ -330,10 +330,10 @@ export default function EICRSessionScreen({ route, navigation }: { route: any; n
             ? { businessName: electrician.business_name, contactName: electrician.contact_name }
             : undefined;
           connect(elec, voiceName);
-        }}>
+        }} accessibilityRole="button">
           <Text style={styles.actionButtonText}>Retry Connection</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.actionButton, styles.secondaryButton]} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={[styles.actionButton, styles.secondaryButton]} onPress={() => navigation.goBack()} accessibilityRole="button">
           <Text style={[styles.actionButtonText, styles.secondaryButtonText]}>Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -400,7 +400,7 @@ export default function EICRSessionScreen({ route, navigation }: { route: any; n
           <TouchableOpacity
             style={[styles.controlButton, muted && styles.controlButtonMuted]}
             onPress={toggleMute}
-          >
+           accessibilityRole="button">
             <Ionicons
               name={muted ? 'mic-off' : 'mic'}
               size={24}
@@ -408,7 +408,7 @@ export default function EICRSessionScreen({ route, navigation }: { route: any; n
             />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.endButton} onPress={handleEnd}>
+          <TouchableOpacity style={styles.endButton} onPress={handleEnd} accessibilityRole="button">
             <Ionicons name="checkmark" size={26} color={colors.session.text} />
           </TouchableOpacity>
         </View>
