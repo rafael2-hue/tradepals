@@ -1518,7 +1518,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   totalsValue: {
     ...typography.bodySm,
-    fontFamily: 'Inter_500Medium',
+    fontWeight: '500',
     color: colors.text.primary,
   },
   totalsDivider: {
@@ -1532,7 +1532,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   grandTotalValue: {
     fontSize: 24,
-    fontFamily: 'Inter_500Medium',
+    fontWeight: '500',
     color: colors.text.primary,
   },
 

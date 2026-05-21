@@ -40,16 +40,8 @@ import { supabase } from './src/lib/supabase';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
-import {
-  useFonts,
-  Inter_300Light,
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-  Inter_800ExtraBold,
-  Inter_900Black,
-} from '@expo-google-fonts/inter';
+// SPT-299 — Inter font dropped in favour of SF Pro (system default on iOS).
+// No font preload needed; React Native uses fontWeight on the system font.
 let Notifications: any = null;
 try {
   Notifications = require('expo-notifications');
@@ -736,25 +728,13 @@ const stripePublishableKey =
   process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '';
 
 function App() {
-  const [fontsLoaded] = useFonts({
-    Inter_300Light,
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    Inter_800ExtraBold,
-    Inter_900Black,
-  });
+  // SPT-299 — Inter useFonts() removed. SF Pro is bundled in iOS, no
+  // preload needed. SplashScreen hides immediately after the root layout
+  // mounts instead of waiting for an async font load.
   const navigationRef = useNavigationContainerRef();
   const onLayoutRootView = useCallback(async () => {
-    if (fontsLoaded) {
-      await SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded]);
-
-  if (!fontsLoaded) {
-    return null;
-  }
+    await SplashScreen.hideAsync();
+  }, []);
 
   const content = (
     <ThemeProvider>

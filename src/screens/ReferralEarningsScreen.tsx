@@ -366,7 +366,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   summaryBig: {
     fontSize: 34,
-    fontFamily: fontFamilies.medium,
+    fontWeight: fontFamilies.medium,
     letterSpacing: -1,
     color: colors.text.primary,
     marginBottom: spacing.lg,
@@ -419,7 +419,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   rowPillText: {
     ...typography.tiny,
-    fontFamily: 'Inter_600SemiBold',
+    fontWeight: '600',
   },
   rowBottom: {
     flexDirection: 'row',

@@ -88,7 +88,7 @@ export default function ConnectionLogo({ provider, size = 28 }: Props) {
         style={{
           color: brand.foreground,
           fontSize,
-          fontFamily: 'Inter_700Bold',
+          fontWeight: '700',
           letterSpacing: -0.4,
         }}
       >

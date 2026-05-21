@@ -488,7 +488,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   earnedTodayValue: {
     color: colors.text.primary,
-    fontFamily: fontFamilies.medium,
+    fontWeight: fontFamilies.medium,
     fontSize: 24,
     letterSpacing: -0.5,
     marginTop: spacing.xs,

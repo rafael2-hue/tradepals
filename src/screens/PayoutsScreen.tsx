@@ -276,7 +276,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   heroValue: {
     color: colors.text.primary,
-    fontFamily: fontFamilies.medium,
+    fontWeight: fontFamilies.medium,
     fontSize: 40,
     letterSpacing: -1,
     lineHeight: 46,
@@ -332,7 +332,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   tileValue: {
     color: colors.text.primary,
-    fontFamily: fontFamilies.medium,
+    fontWeight: fontFamilies.medium,
     fontSize: 18,
     letterSpacing: -0.3,
     marginTop: spacing.xs,
@@ -370,7 +370,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   payoutAmount: {
     color: colors.text.primary,
-    fontFamily: fontFamilies.medium,
+    fontWeight: fontFamilies.medium,
     fontSize: 16,
   },
 });

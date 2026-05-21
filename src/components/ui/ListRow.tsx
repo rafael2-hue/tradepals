@@ -275,7 +275,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   rightLabel: {
     ...typography.label,
-    fontFamily: 'Inter_500Medium',
+    fontWeight: '500',
     color: colors.text.primary,
   },
   rightSublabel: {
@@ -305,7 +305,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   avatarInitials: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontFamily: 'Inter_600SemiBold',
+    fontWeight: '600',
     letterSpacing: 0.2,
   },
 });

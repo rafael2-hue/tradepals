@@ -80,7 +80,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   amount: {
     fontSize: 28,
-    fontFamily: 'Inter_500Medium',
+    fontWeight: '500',
     letterSpacing: -0.6,
     color: colors.text.primary,
   },

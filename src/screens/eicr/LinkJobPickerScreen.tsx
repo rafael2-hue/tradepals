@@ -289,7 +289,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     avatarInitials: {
       color: '#FFFFFF',
       fontSize: 13,
-      fontFamily: 'Inter_600SemiBold',
+      fontWeight: '600',
       letterSpacing: 0.2,
     },
     rowName: {

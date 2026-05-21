@@ -628,8 +628,8 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   // SPT-253 follow-up — visual hierarchy: tier name now reads as a
   // proper heading (h2), price as a hero number consistent with the
-  // money-display weight used in JobDetail / QuoteReview (Inter_500
-  // Medium @ 32pt, -1 letter spacing).
+  // money-display weight used in JobDetail / QuoteReview (SF Pro
+  // weight 500 @ 32pt, -1 letter spacing).
   tierName: {
     ...typography.h2,
     color: colors.text.primary,
@@ -642,13 +642,13 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
     fontSize: 26,
     lineHeight: 32,
     letterSpacing: -0.5,
-    fontFamily: 'Inter_500Medium',
+    fontWeight: '500',
     color: colors.payment,
     marginTop: spacing.xs,
   },
   tierPerMonth: {
     fontSize: 13,
-    fontFamily: 'Inter_400Regular',
+    fontWeight: '400',
     color: colors.text.tertiary,
     marginTop: -2,
   },

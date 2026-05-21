@@ -1736,7 +1736,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   pipelineCurrentLabel: {
     ...typography.bodySm,
     color: colors.text.primary,
-    fontFamily: 'Inter_500Medium',
+    fontWeight: '500',
   },
   pipelineCount: {
     ...typography.caption,
@@ -1817,7 +1817,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   urgencyHot: {
     color: colors.status.error,
-    fontFamily: 'Inter_500Medium',
+    fontWeight: '500',
   },
   heroRowLink: {
     ...typography.bodySm,
@@ -1837,7 +1837,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   heroPrice: {
     fontSize: 34,
-    fontFamily: 'Inter_500Medium',
+    fontWeight: '500',
     letterSpacing: -1,
     color: colors.text.primary,
     textAlign: 'center',
@@ -1872,7 +1872,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   heroDetailValue: {
     ...typography.caption,
-    fontFamily: 'Inter_500Medium',
+    fontWeight: '500',
     color: colors.text.secondary,
   },
   summaryPayoutLabel: {
@@ -1881,7 +1881,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   summaryPayoutValue: {
     ...typography.caption,
-    fontFamily: 'Inter_500Medium',
+    fontWeight: '500',
     color: colors.text.secondary,
   },
 
@@ -1931,7 +1931,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   mapCaptionHint: {
     ...typography.caption,
     color: colors.payment,
-    fontFamily: 'Inter_500Medium',
+    fontWeight: '500',
   },
   // Floating directions badge anchored top-right of the map. The dark
   // pill keeps it readable on top of the road colours of the map tiles.
@@ -1993,7 +1993,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   detailValue: {
     ...typography.caption,
-    fontFamily: 'Inter_500Medium',
+    fontWeight: '500',
     color: colors.text.secondary,
   },
   emptyDetail: {
