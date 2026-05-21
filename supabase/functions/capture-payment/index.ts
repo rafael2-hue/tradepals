@@ -16,35 +16,17 @@ const corsHeaders = {
     'authorization, x-client-info, apikey, content-type',
 };
 
-/**
- * Commission tiers — 5% to 15% based on payment amount.
- * Larger jobs get lower commission rates.
- */
-function calculateCommission(depositAmount: number): {
+// SPT-201 — flat 2.9% per Stripe-paid invoice. Keep this in lock-step
+// with PLATFORM_COMMISSION_RATE in stripe-webhook/index.ts.
+const PLATFORM_COMMISSION_RATE = 0.029;
+
+function calculateCommission(amountPence: number): {
   rate: number;
   amount: number;
 } {
-  let rate: number;
-  if (depositAmount >= 200000) {
-    // Over £2,000
-    rate = 0.05;
-  } else if (depositAmount >= 100000) {
-    // £1,000 – £2,000
-    rate = 0.07;
-  } else if (depositAmount >= 50000) {
-    // £500 – £1,000
-    rate = 0.10;
-  } else if (depositAmount >= 20000) {
-    // £200 – £500
-    rate = 0.12;
-  } else {
-    // Under £200
-    rate = 0.15;
-  }
-
   return {
-    rate,
-    amount: Math.round(depositAmount * rate),
+    rate: PLATFORM_COMMISSION_RATE,
+    amount: Math.round(amountPence * PLATFORM_COMMISSION_RATE),
   };
 }
 
