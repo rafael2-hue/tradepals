@@ -198,46 +198,19 @@ App-owned steps are marked **[APP]**. Everything else happens in WhatsApp / phon
 
 ## Current Priorities
 
-**Source of truth: Linear.** This file links to the live tickets; don't restate ticket detail here (it rots).
+**All active work lives in Linear, not in this file.** Bugs, features, polish work, launch blockers, ship state — every one of those evolves daily, so any list inlined here would rot in days. Don't put ticket lists here; query Linear instead.
 
-### 🚨 Launch blockers (SPT)
+Two teams hold the work:
+- **SPT** (App) — bugs, features, polish, launch blockers
+- **WEB** (Web) — marketing site, App Store Connect, operational tasks
 
-| Ticket | Title | Priority |
-|--------|-------|----------|
-| **SPT-261** | Swap test → live financial credentials (umbrella) | Urgent |
-| ├─ SPT-262 | Stripe publishable key `pk_test_` → `pk_live_` | Urgent |
-| ├─ SPT-263 | Rotate `STRIPE_SECRET_KEY` to live in Supabase secrets | Urgent |
-| ├─ SPT-264 | Live Stripe webhook endpoint + signing secret | Urgent |
-| ├─ SPT-265 | Stripe Connect onboarding live mode | Urgent |
-| └─ SPT-266 | Real-card end-to-end smoke test (physical device) | Urgent |
-| **SPT-267** | `DEV_UNLOCK_ALL=true` bypasses all subscription enforcement | Urgent |
-| **SPT-268** | `capture-payment` still uses old 5–15% tiered commission | Urgent |
-
-### Pre-launch polish (SPT)
-
-| Ticket | Title | Priority |
-|--------|-------|----------|
-| SPT-270 | Strip / `__DEV__`-gate 200+ console logs | High |
-| SPT-271 | Sensitive-data audit on console logs | High |
-| SPT-272 | `accessibilityLabel` coverage on tappable elements | Medium |
-| SPT-273 | Quote counter — confirm server-side enforcement | Medium |
-| SPT-274 | Test coverage baseline (zero tests today) | Medium |
-| SPT-275 | Edge function rate limiting | Medium |
-| SPT-276 | Hardcoded hex colors in auth/integration screens | Medium |
-| SPT-277 | Tighten edge function CORS (currently `*`) | Low |
-
-### Operational (WEB)
-
-| Ticket | Title | Priority |
-|--------|-------|----------|
-| WEB-1 | App Store Connect — refresh screenshots | High |
-| WEB-2 | App Store Connect — re-verify privacy nutrition labels | High |
-| WEB-3 | App Store Connect — UK Trader Declaration | High |
-| WEB-4 | AASA + assetlinks.json — confirm tradepals.co serves current files | High |
-| WEB-5 | PostHog — confirm production project IDs in `.env` | Medium |
-| **WEB-6** | **Build 30 archive + App Store submission** (final step) | Urgent |
+Any agent with Linear API access should query the GraphQL endpoint (`https://api.linear.app/graphql`) directly to see what's actually current:
+- `In Progress` + `In Review` → what's being worked on right now
+- `Todo` → what's queued next
+- `Backlog` → parking lot of ideas not yet promoted to active work
 
 ### Longer-horizon themes (not yet ticketed)
+Strategic direction for after launch polish settles. Not in Linear because they're product concepts, not work items yet:
 - **The Orb** — Siri-like animated sphere for voice AI from anywhere
 - AI Receptionist (calls, WhatsApp, SMS)
 - Smart Scheduling / Calendar
