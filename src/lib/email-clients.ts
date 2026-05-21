@@ -17,7 +17,6 @@ import { sendInvoiceViaEmail, type InvoiceDispatchResult } from './invoice-pdf';
 type EmailClient = {
   id: 'gmail' | 'outlook';
   label: string;
-  detectUrl: string;
   buildComposeUrl: (to: string, subject: string, body: string) => string;
 };
 
@@ -25,29 +24,16 @@ const THIRD_PARTY_CLIENTS: EmailClient[] = [
   {
     id: 'gmail',
     label: 'Gmail',
-    detectUrl: 'googlegmail://',
     buildComposeUrl: (to, subject, body) =>
       `googlegmail://co?to=${encodeURIComponent(to)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
   },
   {
     id: 'outlook',
     label: 'Outlook',
-    detectUrl: 'ms-outlook://',
     buildComposeUrl: (to, subject, body) =>
       `ms-outlook://compose?to=${encodeURIComponent(to)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
   },
 ];
-
-async function detectInstalled(): Promise<EmailClient[]> {
-  if (Platform.OS !== 'ios') return [];
-  const checks = await Promise.all(
-    THIRD_PARTY_CLIENTS.map(async (c) => ({
-      c,
-      ok: await Linking.canOpenURL(c.detectUrl).catch(() => false),
-    })),
-  );
-  return checks.filter((x) => x.ok).map((x) => x.c);
-}
 
 function formatGBP(n: number): string {
   return '£' + n.toFixed(2);
@@ -84,21 +70,24 @@ type DispatchParams = Parameters<typeof sendInvoiceViaEmail>[0];
 
 /**
  * Present an ActionSheet for the email client (Apple Mail / Gmail /
- * Outlook), then route the invoice to the chosen client. When no
- * third-party email apps are installed, skips the picker and goes
- * straight to the existing Apple Mail composer.
+ * Outlook), then route the invoice to the chosen client.
+ *
+ * The picker shows ALL three options unconditionally on iOS — detection
+ * via canOpenURL is unreliable in Expo Go (LSApplicationQueriesSchemes
+ * is baked into the native Info.plist, so JS-bundle whitelist changes
+ * don't take effect until the next native rebuild). If the user picks
+ * an app that isn't installed, openURL throws and we return 'failed'
+ * with the standard "Couldn't open your mail app" alert from the caller.
  */
 export async function presentEmailClientPickerAndSend(
   params: DispatchParams,
 ): Promise<InvoiceDispatchResult> {
-  const thirdParty = await detectInstalled();
-
-  if (thirdParty.length === 0 || Platform.OS !== 'ios') {
-    // No third-party apps detected (or not iOS) → existing flow.
+  if (Platform.OS !== 'ios') {
     return sendInvoiceViaEmail(params);
   }
 
-  const options = ['Apple Mail', ...thirdParty.map((c) => c.label), 'Cancel'];
+  // Always offer the same three platforms; the user picks, we route.
+  const options = ['Apple Mail', ...THIRD_PARTY_CLIENTS.map((c) => c.label), 'Cancel'];
   const cancelIdx = options.length - 1;
 
   return new Promise((resolve) => {
@@ -118,7 +107,7 @@ export async function presentEmailClientPickerAndSend(
           resolve(await sendInvoiceViaEmail(params));
           return;
         }
-        const client = thirdParty[idx - 1];
+        const client = THIRD_PARTY_CLIENTS[idx - 1];
         const subject = `Invoice from ${params.electricianName} — ${formatGBP(params.totalAmount)}`;
         const body = buildPlainBody({
           customerName: params.customerName,
