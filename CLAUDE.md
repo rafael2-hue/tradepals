@@ -6,6 +6,16 @@
 
 ---
 
+## First-time setup (after `git clone`)
+
+```sh
+./scripts/setup.sh
+```
+
+Wires the tracked git hooks (`.githooks/`) so every commit auto-pushes to origin. Run once per checkout.
+
+---
+
 ## Five Rules for Working on This Codebase
 
 1. **Only touch what I asked.** Don't refactor, add features, or "improve" code beyond the task. A bug fix is a bug fix, not a cleanup sprint.

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Auto-push to GitHub after every commit so the remote always mirrors local.
+# Silent + non-fatal: a failed push (offline, auth issue) does NOT roll back the commit.
+git push --quiet origin "$(git rev-parse --abbrev-ref HEAD)" >/dev/null 2>&1 &
+exit 0
