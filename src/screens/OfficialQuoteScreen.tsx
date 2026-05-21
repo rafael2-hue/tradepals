@@ -33,7 +33,8 @@ try {
   console.log('[OfficialQuote] Stripe not available');
 }
 import { generateSupplierLinks } from '../lib/suppliers';
-import { sendInvoiceViaEmail, sendInvoiceViaSMS, buildInvoicePreviewHtml } from '../lib/invoice-pdf';
+import { sendInvoiceViaSMS, buildInvoicePreviewHtml } from '../lib/invoice-pdf';
+import { presentEmailClientPickerAndSend } from '../lib/email-clients';
 import { sendInvoice } from '../lib/stripe';
 import { usePostHog } from 'posthog-react-native';
 import { trackOfficialQuoteCreated, trackInvoiceSent, trackStripeCheckoutFailed } from '../lib/analytics';
@@ -733,7 +734,10 @@ export default function OfficialQuoteScreen({
       // and we ask the user to confirm.
       let dispatchResult: 'sent' | 'cancelled' | 'failed';
       if (method === 'email') {
-        dispatchResult = await sendInvoiceViaEmail({
+        // SPT-305 — picker chooses Apple Mail / Gmail / Outlook based on
+        // which apps are installed. Apple Mail still gets the PDF attached;
+        // third-party apps go via URL scheme (text + Stripe link only).
+        dispatchResult = await presentEmailClientPickerAndSend({
           recipientEmail: job.customerEmail!,
           electricianName: electrician?.business_name ?? 'Electrician',
           electricianPhone: electrician?.phone ?? undefined,
