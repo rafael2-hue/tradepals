@@ -738,7 +738,8 @@ export default function OfficialQuoteScreen({
         // which apps are installed. Apple Mail still gets the PDF attached;
         // third-party apps go via URL scheme (text + Stripe link only).
         dispatchResult = await presentEmailClientPickerAndSend({
-          recipientEmail: job.customerEmail!,
+          // SPT-306 — live form state, not the stale persisted job prop.
+          recipientEmail: customerEmail.trim(),
           electricianName: electrician?.business_name ?? 'Electrician',
           electricianPhone: electrician?.phone ?? undefined,
           electricianEmail: user?.email ?? undefined,
@@ -749,7 +750,9 @@ export default function OfficialQuoteScreen({
           secondaryColor: (electrician as any)?.invoice_secondary_color ?? undefined,
           buttonText: (electrician as any)?.invoice_button_text ?? undefined,
           customerName,
-          customerAddress: job.quote?.customer_address ?? undefined,
+          // SPT-306 — live state. The customerAddress useState is the
+          // form-truth; job.quote.customer_address can lag the typing.
+          customerAddress: customerAddress.trim() || undefined,
           jobSummary,
           lineItems: lineItems.map(({ id, ...rest }) => rest),
           materials: customerMaterials,
@@ -760,7 +763,8 @@ export default function OfficialQuoteScreen({
         });
       } else {
         dispatchResult = await sendInvoiceViaSMS({
-          phone: job.customerPhone!,
+          // SPT-306 — live form state, not the stale persisted job prop.
+          phone: customerPhone.trim(),
           electricianName: electrician?.business_name ?? 'Electrician',
           customerName,
           totalAmount: grandTotal,
@@ -831,12 +835,21 @@ export default function OfficialQuoteScreen({
     // mental model. Falls back to SMS only when no email is on file.
     // Collect with Apple Pay (the outline button next to this one)
     // remains the in-person path.
-    if (job.customerEmail) {
+    //
+    // SPT-306 — read from live form state, NOT job.customerEmail /
+    // job.customerPhone. The persisted `job` prop only updates after
+    // the 500ms debounce + server roundtrip; tapping Send immediately
+    // after typing an email would otherwise hit the "Add customer
+    // contact" branch even though the email is right there on screen.
+    const liveEmail = customerEmail.trim();
+    const livePhone = customerPhone.trim();
+
+    if (liveEmail) {
       await dispatchInvoice('email');
       return;
     }
 
-    if (job.customerPhone) {
+    if (livePhone) {
       Alert.alert(
         'No email on file',
         `${customerName} does not have an email address on file. Send by SMS instead, or go back and add an email.`,
