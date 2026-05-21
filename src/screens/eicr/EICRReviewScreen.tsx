@@ -177,6 +177,11 @@ export default function EICRReviewScreen({ navigation, route }: { navigation: an
             setCert={setCert}
             scrollToSection={scrollToSection}
             scrollViewRef={scrollViewRef}
+            // SPT-304 — match EICRSectionHubScreen's locking behavior. A
+            // completed cert must render read-only here too, otherwise
+            // Review (still reachable via global search) becomes a side
+            // door around the lock that SPT-291 put in place.
+            locked={cert.status === 'completed'}
           />
 
           {/* SPT-230 - Collapse when keyboard is up: bottom bar lifts
