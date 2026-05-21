@@ -168,7 +168,7 @@ App-owned steps are marked **[APP]**. Everything else happens in WhatsApp / phon
 - Borderless cards across the app (SPT-254)
 
 ### Infrastructure
-- **Supabase** — PostgreSQL + Auth + Realtime + Storage + 11 edge functions
+- **Supabase** — PostgreSQL + Auth + Realtime + Storage + 25 edge functions
 - **Stripe** — Custom Connect, webhook signature verification, idempotency-key retries (SPT-83)
 - **Gemini 2.5 Flash** — REST proxy edge function (key server-side), live session via WebSocket
 - **PostHog** — screen tracking + event analytics
