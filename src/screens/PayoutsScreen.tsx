@@ -24,7 +24,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useColors } from '../hooks/useColors';
-import { typography, fontFamilies } from '../constants/typography';
+import { typography, fontWeights } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
@@ -276,7 +276,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   heroValue: {
     color: colors.text.primary,
-    fontWeight: fontFamilies.medium,
+    fontWeight: fontWeights.medium,
     fontSize: 40,
     letterSpacing: -1,
     lineHeight: 46,
@@ -332,7 +332,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   tileValue: {
     color: colors.text.primary,
-    fontWeight: fontFamilies.medium,
+    fontWeight: fontWeights.medium,
     fontSize: 18,
     letterSpacing: -0.3,
     marginTop: spacing.xs,
@@ -370,7 +370,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   payoutAmount: {
     color: colors.text.primary,
-    fontWeight: fontFamilies.medium,
+    fontWeight: fontWeights.medium,
     fontSize: 16,
   },
 });

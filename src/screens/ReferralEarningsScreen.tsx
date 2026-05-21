@@ -14,7 +14,7 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useColors } from '../hooks/useColors';
-import { typography, fontFamilies } from '../constants/typography';
+import { typography, fontWeights } from '../constants/typography';
 import { spacing, layout } from '../constants/spacing';
 import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
@@ -366,7 +366,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   summaryBig: {
     fontSize: 34,
-    fontWeight: fontFamilies.medium,
+    fontWeight: fontWeights.medium,
     letterSpacing: -1,
     color: colors.text.primary,
     marginBottom: spacing.lg,

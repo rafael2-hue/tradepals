@@ -592,7 +592,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   detectionConfirmedText: {
     color: 'rgba(80, 200, 120, 0.95)',
     ...typography.tiny,
-    fontFamily: typography.captionBold.fontFamily,
     marginTop: 2,
   },
   detectionActions: {

@@ -28,7 +28,7 @@ import type { HelpSlide } from '../components/ui';
 import { getSubscriptionStatus, TIER_CONFIG, SubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature } from '../lib/subscription';
 import { fetchEarnedTodayPence } from '../lib/payouts';
 import { useTheme, ThemePreference } from '../contexts/ThemeContext';
-import { fontFamilies } from '../constants/typography';
+import { fontWeights } from '../constants/typography';
 import { formatGBP } from '../lib/utils';
 import {
   getIntegration,
@@ -488,7 +488,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   },
   earnedTodayValue: {
     color: colors.text.primary,
-    fontWeight: fontFamilies.medium,
+    fontWeight: fontWeights.medium,
     fontSize: 24,
     letterSpacing: -0.5,
     marginTop: spacing.xs,

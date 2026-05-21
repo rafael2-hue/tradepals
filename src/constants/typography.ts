@@ -3,14 +3,6 @@ import { TextStyle } from 'react-native';
 // SPT-299 — app-wide font sweep: Inter -> SF Pro (system font).
 // React Native picks SF Pro on iOS automatically when fontFamily is
 // left to the system default; weight is controlled via fontWeight.
-// Typography styles below switched from `fontFamily: 'Inter_NNNWeight'`
-// to plain `fontWeight: 'NNN'`.
-//
-// The named export was historically called `fontFamilies` since each
-// entry was an Inter font family name. With the SF Pro switch, those
-// strings are now fontWeight values, so the export is renamed
-// `fontWeights` and any caller using `fontFamily: fontWeights.X` is
-// migrated to `fontWeight: fontWeights.X`.
 const weights = {
   light: '300',
   regular: '400',
@@ -124,12 +116,5 @@ export const typography = {
 };
 
 // Re-exported for screens that set a single Text's weight outside the
-// shared typography styles. NOTE: as of SPT-299, these are fontWeight
-// values (numeric strings), not fontFamily names. Use as
-// `fontWeight: fontWeights.medium`, NOT `fontFamily: ...`.
+// shared typography styles. Use as `fontWeight: fontWeights.medium`.
 export { weights as fontWeights };
-
-// Back-compat alias so callers still importing { fontFamilies } compile
-// during the rollout. Same values; same usage pattern as fontWeights.
-// Remove in a follow-up commit once all callers migrate.
-export { weights as fontFamilies };

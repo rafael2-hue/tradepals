@@ -498,7 +498,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   preferredBadgeText: {
     ...typography.caption,
     color: colors.white,
-    fontFamily: typography.label.fontFamily,
     fontSize: 10,
   },
 
