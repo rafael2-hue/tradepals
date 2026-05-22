@@ -2,11 +2,17 @@
 
 export type CertFieldType = 'text' | 'date' | 'number' | 'checkbox' | 'signature';
 
+// Position is normalised 0..1 relative to the source image (x,y from
+// top-left; w,h as fractions). Drives the overlay input rendering so
+// the typed value appears in the right spot on the rendered cert.
+export type CertPosition = { x: number; y: number; w: number; h: number };
+
 export type CertField = {
   key: string;
   label: string;
   hint?: string | null;
   type: CertFieldType;
+  position?: CertPosition | null;
 };
 
 export type CertTable = {
@@ -14,6 +20,9 @@ export type CertTable = {
   label: string;
   columns: CertField[];
   maxRows?: number;
+  // One position rect per visible empty data row. Inputs for that row
+  // are derived by dividing the rect equally across columns.length.
+  rowPositions?: CertPosition[];
 };
 
 // The shape stored on cert_templates.fields after extraction.

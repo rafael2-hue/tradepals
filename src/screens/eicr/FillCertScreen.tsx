@@ -1,15 +1,18 @@
 /**
- * SPT-323 — FillCertScreen.
+ * SPT-323 — FillCertScreen (overlay mode).
  *
- * Renders an editable form derived from an AI-extracted cert template.
- * The source image sits at the top as visual context; below it, scalar
- * fields render as inputs and tables render as repeatable row groups.
- * Values autosave to cert_template_fills every ~700ms; tapping
- * "Export PDF" generates a flattened printable copy.
+ * The source cert image is the canvas; input boxes are absolutely
+ * positioned ON TOP of it at the coordinates Gemini detected. The
+ * electrician types directly into the fields where they'd write on
+ * paper — no separate form view, no field list.
  *
- * Voice fill is a planned follow-up (the Gemini prompt is already
- * structured to make a voice-transcript -> values mapping
- * straightforward to add).
+ * If a field has no detected position (older extractions, or AI
+ * couldn't locate it), it falls into a "below the image" section so
+ * nothing gets lost. Tables use rowPositions divided across columns;
+ * if rowPositions are missing they also fall through to the list mode.
+ *
+ * Autosaves every ~700ms to cert_template_fills. Export PDF flattens
+ * the image + typed values into a sharable A4 PDF.
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -22,14 +25,13 @@ import {
   TouchableOpacity,
   Image,
   Alert,
-  ActivityIndicator,
+  Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
-import { shadows } from '../../constants/shadows';
 import { ScreenContainer, ScreenHeader, Button } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -39,6 +41,7 @@ import {
   CertField,
   CertFieldType,
   CertFillValues,
+  CertPosition,
   CertScalarValue,
   CertTable,
   emptyFillValues,
@@ -47,12 +50,14 @@ import {
 type RouteParams = {
   templateId: string;
   templateName: string;
-  sourceUri: string; // local file:// URI captured during this session
+  sourceUri: string;
   fields: CertField[];
   tables: CertTable[];
   existingFillId?: string;
   existingValues?: CertFillValues;
 };
+
+const SCREEN_W = Dimensions.get('window').width;
 
 export default function FillCertScreen({ route, navigation }: { route: any; navigation: any }) {
   const { templateId, templateName, sourceUri, fields, tables, existingFillId, existingValues } =
@@ -64,12 +69,25 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
   const [values, setValues] = useState<CertFillValues>(existingValues ?? emptyFillValues());
   const [fillId, setFillId] = useState<string | null>(existingFillId ?? null);
   const [exporting, setExporting] = useState(false);
+  // Discovered from the source asset so we can scale the overlay-input
+  // coordinates to actual on-screen pixels. Default ~A4 portrait while
+  // the natural size resolves.
+  const [imgAspect, setImgAspect] = useState<number>(1 / 1.414);
+
+  useEffect(() => {
+    Image.getSize(
+      sourceUri,
+      (w, h) => setImgAspect(h / w),
+      () => {},
+    );
+  }, [sourceUri]);
+
+  const imgHeight = SCREEN_W * imgAspect;
+
   const valuesRef = useRef(values);
   valuesRef.current = values;
 
-  // Create the fill row up-front so every autosave can UPDATE rather than
-  // race with INSERT. Mirrors the pattern OfficialQuoteScreen uses for
-  // blank-draft jobs (SPT-226).
+  // Create the fill row up-front (same pattern as the old form version).
   useEffect(() => {
     if (fillId || !user?.id) return;
     const id = generateUUID();
@@ -84,14 +102,14 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
       })
       .then(({ error }) => {
         if (error) {
-          console.warn('[FillCert] could not create fill row:', error.message);
+          console.warn('[FillCert] create fill failed:', error.message);
           return;
         }
         setFillId(id);
       });
   }, [fillId, user?.id, templateId]);
 
-  // Debounced autosave — same recipe as OfficialQuote draft autosave.
+  // Autosave.
   useEffect(() => {
     if (!fillId) return;
     const t = setTimeout(() => {
@@ -124,21 +142,6 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
     });
   };
 
-  const addTableRow = (tableKey: string) => {
-    setValues((prev) => ({
-      ...prev,
-      tables: { ...prev.tables, [tableKey]: [...(prev.tables[tableKey] ?? []), {}] },
-    }));
-  };
-
-  const removeTableRow = (tableKey: string, rowIdx: number) => {
-    setValues((prev) => {
-      const rows = [...(prev.tables[tableKey] ?? [])];
-      rows.splice(rowIdx, 1);
-      return { ...prev, tables: { ...prev.tables, [tableKey]: rows } };
-    });
-  };
-
   const handleExport = async () => {
     setExporting(true);
     try {
@@ -156,22 +159,72 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
     }
   };
 
+  // Split fields into "overlaid on image" vs "no position — render
+  // below" so nothing the AI extracted gets lost when position
+  // detection is partial.
+  const overlaidFields = fields.filter((f) => isValidPos(f.position));
+  const unpositionedFields = fields.filter((f) => !isValidPos(f.position));
+
   return (
     <ScreenContainer scroll={false} edges={['top']}>
-      <ScreenHeader title="Fill cert" onBack={() => navigation.goBack()} />
+      <ScreenHeader title={templateName} onBack={() => navigation.goBack()} />
 
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <Image source={{ uri: sourceUri }} style={styles.preview} resizeMode="contain" />
-        <Text style={styles.templateName}>{templateName}</Text>
-        <Text style={styles.hintLine}>
-          Saved automatically. Tap Export PDF when you're done to share or print.
-        </Text>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.canvas, { width: SCREEN_W, height: imgHeight }]}>
+          <Image
+            source={{ uri: sourceUri }}
+            style={StyleSheet.absoluteFillObject}
+            resizeMode="contain"
+          />
 
-        {fields.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>Details</Text>
-            {fields.map((f) => (
-              <FieldRow
+          {overlaidFields.map((f) => (
+            <OverlayInput
+              key={f.key}
+              field={f}
+              value={values.fields[f.key]}
+              onChange={(v) => setFieldValue(f.key, v)}
+              imgWidth={SCREEN_W}
+              imgHeight={imgHeight}
+              colors={colors}
+            />
+          ))}
+
+          {tables.map((t) =>
+            (t.rowPositions ?? []).map((rowPos, rowIdx) =>
+              t.columns.map((c, colIdx) => {
+                const cellPos = sliceRow(rowPos, colIdx, t.columns.length);
+                return (
+                  <OverlayInput
+                    key={`${t.key}-${rowIdx}-${c.key}`}
+                    field={{ ...c, position: cellPos }}
+                    value={values.tables[t.key]?.[rowIdx]?.[c.key]}
+                    onChange={(v) => setTableCell(t.key, rowIdx, c.key, v)}
+                    imgWidth={SCREEN_W}
+                    imgHeight={imgHeight}
+                    colors={colors}
+                  />
+                );
+              }),
+            ),
+          )}
+        </View>
+
+        {/* Fallback: anything Gemini extracted without a position lives
+            here so the electrician can still fill it. Tables without
+            rowPositions render here as a flat list too. */}
+        {(unpositionedFields.length > 0 ||
+          tables.some((t) => !t.rowPositions?.length)) && (
+          <View style={styles.fallbackBlock}>
+            <Text style={styles.fallbackHint}>
+              These regions didn't get a precise location from the AI — fill them here.
+            </Text>
+
+            {unpositionedFields.map((f) => (
+              <ListInput
                 key={f.key}
                 field={f}
                 value={values.fields[f.key]}
@@ -180,53 +233,50 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
                 styles={styles}
               />
             ))}
-          </View>
-        )}
 
-        {tables.map((t) => {
-          const rows = values.tables[t.key] ?? [];
-          return (
-            <View key={t.key} style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionLabel}>{t.label}</Text>
-                <Text style={styles.sectionMeta}>
-                  {rows.length} of {t.maxRows ?? '∞'}
-                </Text>
-              </View>
-
-              {rows.map((row, rowIdx) => (
-                <View key={rowIdx} style={styles.rowCard}>
-                  <View style={styles.rowHeader}>
-                    <Text style={styles.rowHeaderText}>Row {rowIdx + 1}</Text>
+            {tables
+              .filter((t) => !t.rowPositions?.length)
+              .map((t) => {
+                const rows = values.tables[t.key] ?? [];
+                return (
+                  <View key={t.key} style={{ marginTop: spacing.md }}>
+                    <Text style={styles.fallbackTableLabel}>{t.label}</Text>
+                    {rows.map((row, rowIdx) => (
+                      <View key={rowIdx} style={styles.fallbackRowCard}>
+                        <Text style={styles.fallbackRowLabel}>Row {rowIdx + 1}</Text>
+                        {t.columns.map((c) => (
+                          <ListInput
+                            key={c.key}
+                            field={c}
+                            value={row[c.key]}
+                            onChange={(v) => setTableCell(t.key, rowIdx, c.key, v)}
+                            colors={colors}
+                            styles={styles}
+                          />
+                        ))}
+                      </View>
+                    ))}
                     <TouchableOpacity
-                      onPress={() => removeTableRow(t.key, rowIdx)}
+                      style={styles.addRowBtn}
+                      onPress={() =>
+                        setValues((prev) => ({
+                          ...prev,
+                          tables: {
+                            ...prev.tables,
+                            [t.key]: [...(prev.tables[t.key] ?? []), {}],
+                          },
+                        }))
+                      }
                       accessibilityRole="button"
                     >
-                      <Ionicons name="trash-outline" size={16} color={colors.status.error} />
+                      <Ionicons name="add-circle-outline" size={18} color={colors.payment} />
+                      <Text style={styles.addRowText}>Add row</Text>
                     </TouchableOpacity>
                   </View>
-                  {t.columns.map((c) => (
-                    <FieldRow
-                      key={c.key}
-                      field={c}
-                      value={row[c.key]}
-                      onChange={(v) => setTableCell(t.key, rowIdx, c.key, v)}
-                      colors={colors}
-                      styles={styles}
-                    />
-                  ))}
-                </View>
-              ))}
-
-              {(!t.maxRows || rows.length < t.maxRows) && (
-                <TouchableOpacity style={styles.addRowBtn} onPress={() => addTableRow(t.key)} accessibilityRole="button">
-                  <Ionicons name="add-circle-outline" size={18} color={colors.payment} />
-                  <Text style={styles.addRowText}>Add row</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          );
-        })}
+                );
+              })}
+          </View>
+        )}
 
         <View style={{ height: spacing.xxxl }} />
       </ScrollView>
@@ -244,7 +294,81 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
   );
 }
 
-function FieldRow({
+function OverlayInput({
+  field,
+  value,
+  onChange,
+  imgWidth,
+  imgHeight,
+  colors,
+}: {
+  field: CertField;
+  value: CertScalarValue | undefined;
+  onChange: (v: CertScalarValue) => void;
+  imgWidth: number;
+  imgHeight: number;
+  colors: ReturnType<typeof useColors>;
+}) {
+  const pos = field.position!;
+  const left = Math.max(0, pos.x * imgWidth);
+  const top = Math.max(0, pos.y * imgHeight);
+  const width = Math.max(20, pos.w * imgWidth);
+  const height = Math.max(18, pos.h * imgHeight);
+
+  if (field.type === 'checkbox') {
+    const checked = value === true;
+    return (
+      <TouchableOpacity
+        onPress={() => onChange(!checked)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked }}
+        style={[
+          overlayStyles.box,
+          {
+            left,
+            top,
+            width,
+            height,
+            backgroundColor: checked ? colors.payment + 'AA' : 'rgba(0,122,255,0.10)',
+            borderColor: colors.payment,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+        ]}
+      >
+        {checked && <Ionicons name="checkmark" size={14} color="#fff" />}
+      </TouchableOpacity>
+    );
+  }
+
+  return (
+    <TextInput
+      style={[
+        overlayStyles.box,
+        {
+          left,
+          top,
+          width,
+          height,
+          color: colors.payment,
+          backgroundColor: 'rgba(0,122,255,0.06)',
+          borderColor: colors.payment,
+          fontSize: Math.max(9, Math.min(13, height * 0.55)),
+          paddingHorizontal: 3,
+        },
+      ]}
+      value={value === null || value === undefined ? '' : String(value)}
+      onChangeText={(s) => onChange(coerce(field.type, s))}
+      placeholder={field.label}
+      placeholderTextColor="rgba(0,122,255,0.35)"
+      keyboardType={keyboardFor(field.type)}
+      autoCapitalize="none"
+      autoCorrect={false}
+    />
+  );
+}
+
+function ListInput({
   field,
   value,
   onChange,
@@ -261,7 +385,7 @@ function FieldRow({
     const checked = value === true;
     return (
       <TouchableOpacity
-        style={styles.checkboxRow}
+        style={styles.listCheckboxRow}
         onPress={() => onChange(!checked)}
         activeOpacity={0.7}
         accessibilityRole="checkbox"
@@ -272,29 +396,49 @@ function FieldRow({
           size={22}
           color={checked ? colors.payment : colors.text.tertiary}
         />
-        <Text style={styles.checkboxLabel}>{field.label}</Text>
+        <Text style={styles.listCheckboxLabel}>{field.label}</Text>
       </TouchableOpacity>
     );
   }
-
   return (
-    <View style={styles.inputRow}>
-      <Text style={styles.inputLabel}>
-        {field.label}
-        {field.hint ? <Text style={styles.inputHint}>  ({field.hint})</Text> : null}
-      </Text>
+    <View style={styles.listInputRow}>
+      <Text style={styles.listInputLabel}>{field.label}</Text>
       <TextInput
-        style={styles.input}
+        style={styles.listInput}
         value={value === null || value === undefined ? '' : String(value)}
         onChangeText={(s) => onChange(coerce(field.type, s))}
-        placeholder={field.hint ?? placeholderFor(field.type)}
+        placeholder={field.hint ?? ''}
         placeholderTextColor={colors.text.tertiary}
         keyboardType={keyboardFor(field.type)}
-        autoCapitalize={field.type === 'text' ? 'sentences' : 'none'}
-        autoCorrect={field.type === 'text'}
       />
     </View>
   );
+}
+
+function isValidPos(p?: CertPosition | null): boolean {
+  if (!p) return false;
+  return (
+    typeof p.x === 'number' &&
+    typeof p.y === 'number' &&
+    typeof p.w === 'number' &&
+    typeof p.h === 'number' &&
+    p.w > 0 &&
+    p.h > 0 &&
+    p.x >= 0 &&
+    p.y >= 0 &&
+    p.x + p.w <= 1.05 &&
+    p.y + p.h <= 1.05
+  );
+}
+
+function sliceRow(rowPos: CertPosition, colIdx: number, colCount: number): CertPosition {
+  const colW = rowPos.w / colCount;
+  return {
+    x: rowPos.x + colW * colIdx,
+    y: rowPos.y,
+    w: colW,
+    h: rowPos.h,
+  };
 }
 
 function coerce(type: CertFieldType, raw: string): CertScalarValue {
@@ -317,112 +461,81 @@ function keyboardFor(type: CertFieldType): any {
   }
 }
 
-function placeholderFor(type: CertFieldType): string {
-  switch (type) {
-    case 'date':
-      return 'DD/MM/YYYY';
-    case 'number':
-      return '0';
-    case 'signature':
-      return '(signature — coming soon)';
-    default:
-      return '';
-  }
-}
+const overlayStyles = StyleSheet.create({
+  box: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderRadius: 3,
+  },
+});
 
 const makeStyles = (colors: ReturnType<typeof useColors>) =>
   StyleSheet.create({
     scroll: {
-      padding: layout.screenPadding,
+      paddingBottom: spacing.lg,
     },
-    preview: {
-      width: '100%',
-      height: 200,
-      borderRadius: radii.md,
+    canvas: {
       backgroundColor: colors.bg.input,
-      marginBottom: spacing.md,
+      position: 'relative',
     },
-    templateName: {
-      ...typography.h3,
-      color: colors.text.primary,
+    fallbackBlock: {
+      padding: layout.screenPadding,
+      gap: spacing.sm,
     },
-    hintLine: {
+    fallbackHint: {
       ...typography.caption,
       color: colors.text.secondary,
-      marginTop: 4,
-      marginBottom: spacing.lg,
-    },
-    section: {
-      marginBottom: spacing.xl,
-    },
-    sectionHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
       marginBottom: spacing.sm,
     },
-    sectionLabel: {
-      ...typography.label,
-      color: colors.text.primary,
+    listInputRow: {
+      marginBottom: spacing.sm,
     },
-    sectionMeta: {
-      ...typography.caption,
-      color: colors.text.tertiary,
-    },
-    inputRow: {
-      marginBottom: spacing.md,
-    },
-    inputLabel: {
+    listInputLabel: {
       ...typography.caption,
       color: colors.text.secondary,
       marginBottom: 4,
     },
-    inputHint: {
-      color: colors.text.tertiary,
-    },
-    input: {
+    listInput: {
       ...typography.body,
       color: colors.text.primary,
       backgroundColor: colors.bg.card,
       borderRadius: radii.md,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm + 2,
-      ...shadows.sm,
     },
-    checkboxRow: {
+    listCheckboxRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
       paddingVertical: spacing.sm,
     },
-    checkboxLabel: {
+    listCheckboxLabel: {
       ...typography.body,
       color: colors.text.primary,
       flex: 1,
     },
-    rowCard: {
+    fallbackTableLabel: {
+      ...typography.label,
+      color: colors.text.primary,
+      marginBottom: spacing.sm,
+    },
+    fallbackRowCard: {
       padding: spacing.md,
       borderRadius: radii.lg,
       backgroundColor: colors.bg.card,
       marginBottom: spacing.sm,
-      ...shadows.sm,
     },
-    rowHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: spacing.sm,
-    },
-    rowHeaderText: {
+    fallbackRowLabel: {
       ...typography.captionBold,
       color: colors.text.secondary,
+      marginBottom: spacing.sm,
     },
     addRowBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.xs,
-      paddingVertical: spacing.md,
+      paddingVertical: spacing.sm,
       borderRadius: radii.md,
       borderWidth: 1,
       borderStyle: 'dashed',
