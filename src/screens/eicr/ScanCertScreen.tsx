@@ -33,8 +33,20 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
+
+// SPT-323 — expo-document-picker is a native module added in this
+// ticket. In Expo Go (or any build that predates the prebuild +
+// Xcode rebuild) the native side isn't registered yet, so the
+// require throws "Cannot find native module 'ExpoDocumentPicker'".
+// Lazy-require + null fallback so the screen still works via the
+// Camera / Library pickers until the next native rebuild lands.
+let DocumentPicker: typeof import('expo-document-picker') | null = null;
+try {
+  DocumentPicker = require('expo-document-picker');
+} catch (e) {
+  console.log('[ScanCert] expo-document-picker not available in this build');
+}
 import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -91,6 +103,13 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
   };
 
   const handleFile = async () => {
+    if (!DocumentPicker) {
+      Alert.alert(
+        'PDF picker not available yet',
+        'PDF file picking needs the next native rebuild. For now, use Take Photo or Pick from Library — both work with any screenshot or photo.',
+      );
+      return;
+    }
     const result = await DocumentPicker.getDocumentAsync({
       type: ['application/pdf', 'image/*'],
       copyToCacheDirectory: true,
