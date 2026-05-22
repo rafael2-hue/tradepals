@@ -32,71 +32,44 @@ const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 const GEMINI_MODEL = 'gemini-2.5-flash';
 
-const SYSTEM_INSTRUCTION = `You are a vision parser for UK electrical certificates (EICR, EIC, Minor Works, NICEIC, NAPIT, Stroma) and similar fillable forms. Identify every fillable region and return them in two groups:
+const SYSTEM_INSTRUCTION = `You are a vision parser for UK electrical certificates and fillable forms. Identify every fillable region on the page and return them with PIXEL-NORMALISED POSITION COORDINATES so an app can render input boxes directly on top of the original image at the right spot.
 
-1. SCALAR FIELDS — single inputs that appear once on the page (e.g. client name, date of inspection, Ze, supply voltage, signature lines).
-2. TABLES — repeating column layouts where each row is one record (e.g. the Circuit Details / Test Results table). For tables, define the COLUMNS once + a sensible maxRows. NEVER emit one entry per cell.
+OUTPUT ONLY valid JSON in this exact shape:
+{
+  "fields": [
+    {
+      "key": "snake_case_label",
+      "label": "Human-readable label as on the form",
+      "type": "text" | "date" | "number" | "checkbox" | "signature",
+      "hint": "optional unit or format hint or null",
+      "position": { "x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0 }
+    }
+  ],
+  "tables": [
+    {
+      "key": "circuit_details",
+      "label": "Circuit Details",
+      "columns": [{ "key": "...", "label": "...", "type": "...", "hint": null }],
+      "maxRows": 24,
+      "rowPositions": [{ "x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0 }]
+    }
+  ]
+}
 
 Rules:
-- Keys are snake_case, derived from the label. Unique within their scope.
-- Labels are the human-readable header text as it appears on the form.
-- Types: text / date / number / checkbox / signature.
-- If a form has no tables, return an empty tables array. If no scalar fields, return an empty fields array.
-- Ignore static labels, page numbers, legal boilerplate, and pre-filled non-input text.
-- Do NOT invent rows that aren't on the form. If the table shows 6 visible blank rows for circuits, set maxRows to 6 (or a reasonable default like 24 if it's a standard EICR grid).`;
+- Position coordinates are NORMALISED 0..1 relative to image dimensions: x and y from top-left, w (width) and h (height) as fractions. Be ACCURATE — these drive the input-box overlay.
+- For scalar fields, "position" covers the empty input region (where the user writes), NOT the label text.
+- For tables, "columns" defines the SCHEMA once. "rowPositions" gives ONE position-rect per visible empty data row (the full row's bounding box). The app draws inputs by dividing each row rect into N columns. NEVER emit per-cell entries.
+- Use snake_case keys. Types: text / date / number / checkbox / signature.
+- Ignore static text, headings, page numbers, legal boilerplate, and ALREADY-FILLED values.
+- If no fillable regions, return { "fields": [], "tables": [] }.`;
 
-// JSON schema enforced by Gemini's responseSchema feature. Subset of
-// OpenAPI 3.0 supported by the Gemini API.
-const RESPONSE_SCHEMA = {
-  type: 'object',
-  properties: {
-    fields: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          key: { type: 'string' },
-          label: { type: 'string' },
-          hint: { type: 'string', nullable: true },
-          type: {
-            type: 'string',
-            enum: ['text', 'date', 'number', 'checkbox', 'signature'],
-          },
-        },
-        required: ['key', 'label', 'type'],
-      },
-    },
-    tables: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          key: { type: 'string' },
-          label: { type: 'string' },
-          columns: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                key: { type: 'string' },
-                label: { type: 'string' },
-                hint: { type: 'string', nullable: true },
-                type: {
-                  type: 'string',
-                  enum: ['text', 'date', 'number', 'checkbox', 'signature'],
-                },
-              },
-              required: ['key', 'label', 'type'],
-            },
-          },
-          maxRows: { type: 'integer' },
-        },
-        required: ['key', 'label', 'columns'],
-      },
-    },
-  },
-  required: ['fields', 'tables'],
-};
+// Earlier versions used Gemini's `responseSchema` to enforce the shape,
+// but it isn't reliably supported alongside inline multimodal input —
+// the request silently 400s with an empty body that surfaces to the
+// client as "non-2xx" with no detail. Prose schema in the system
+// instruction + `responseMimeType: application/json` is enough to get
+// well-formed JSON in practice; we validate the shape ourselves below.
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -177,7 +150,6 @@ Deno.serve(async (req) => {
       systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
       generationConfig: {
         responseMimeType: 'application/json',
-        responseSchema: RESPONSE_SCHEMA,
         temperature: 0.1,
         maxOutputTokens: 8192,
       },
