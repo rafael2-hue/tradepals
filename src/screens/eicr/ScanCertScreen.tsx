@@ -61,6 +61,7 @@ import { ScreenContainer, ScreenHeader, Button } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { generateUUID } from '../../lib/utils';
+import { unwrapInvokeError } from '../../lib/invoke-errors';
 
 type ExtractedField = {
   key: string;
@@ -185,7 +186,11 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         },
       );
       if (exErr) {
-        throw new Error(`AI extraction failed: ${exErr.message}`);
+        // SPT-75 pattern — supabase-js wraps real edge-function errors
+        // behind a generic "non-2xx" message. Unwrap to see what the
+        // server actually said.
+        const detail = await unwrapInvokeError(exErr);
+        throw new Error(detail || 'AI extraction failed (unknown server error)');
       }
       const extracted = (extractRes as { fields?: ExtractedField[] })?.fields ?? [];
       setFields(extracted);
