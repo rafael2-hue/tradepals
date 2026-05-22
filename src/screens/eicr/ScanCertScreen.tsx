@@ -63,15 +63,7 @@ import { supabase } from '../../lib/supabase';
 import { generateUUID } from '../../lib/utils';
 import { unwrapInvokeError } from '../../lib/invoke-errors';
 
-type ExtractedField = {
-  key: string;
-  label: string;
-  hint?: string | null;
-  type: 'text' | 'date' | 'number' | 'checkbox' | 'signature';
-  position?: { x: number; y: number; w: number; h: number } | null;
-};
-
-type Stage = 'pick' | 'uploading' | 'extracting' | 'done' | 'error';
+type Stage = 'pick' | 'uploading' | 'extracting' | 'error';
 
 export default function ScanCertScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
@@ -81,7 +73,6 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
   const [stage, setStage] = useState<Stage>('pick');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
-  const [fields, setFields] = useState<ExtractedField[] | null>(null);
 
   const handleCamera = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -214,9 +205,21 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
                 : 'AI extraction failed (unknown server error)'),
         );
       }
-      const extracted = (extractRes as { fields?: ExtractedField[] })?.fields ?? [];
-      setFields(extracted);
-      setStage('done');
+      const extractedFields = (extractRes as any)?.fields ?? [];
+      const extractedTables = (extractRes as any)?.tables ?? [];
+
+      // SPT-323 — extract succeeded. Hop straight into the editable
+      // FillCertScreen with the schema + local source URI for the
+      // preview. The cert_templates row already has the schema saved
+      // server-side (the edge fn writes it back), so re-opens can
+      // hydrate from the DB.
+      navigation.replace('FillCert', {
+        templateId,
+        templateName: defaultName(sourceKind),
+        sourceUri: localUri,
+        fields: extractedFields,
+        tables: extractedTables,
+      });
     } catch (err: any) {
       console.error('[ScanCert] pipeline failed:', err);
       setErrorMsg(err.message || String(err));
@@ -290,40 +293,8 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         </View>
       )}
 
-      {stage === 'done' && (
-        <ScrollView contentContainerStyle={styles.resultRoot}>
-          {previewUri && (
-            <Image
-              source={{ uri: previewUri }}
-              style={styles.resultPreview}
-              resizeMode="contain"
-            />
-          )}
-          <Text style={styles.resultTitle}>
-            AI extracted {fields?.length ?? 0} fillable region{fields?.length === 1 ? '' : 's'}
-          </Text>
-          <Text style={styles.resultSub}>
-            Review the list below. Next step: voice / manual fill (coming in the next ticket commit).
-          </Text>
-          <View style={styles.fieldList}>
-            {(fields ?? []).map((f, i) => (
-              <View key={`${f.key}-${i}`} style={styles.fieldRow}>
-                <View style={styles.fieldHeader}>
-                  <Text style={styles.fieldLabel}>{f.label}</Text>
-                  <View style={styles.fieldTypePill}>
-                    <Text style={styles.fieldTypePillText}>{f.type}</Text>
-                  </View>
-                </View>
-                <Text style={styles.fieldMeta}>
-                  key: {f.key}
-                  {f.hint ? `   ·   hint: ${f.hint}` : ''}
-                </Text>
-              </View>
-            ))}
-          </View>
-          <Button title="Done" onPress={() => navigation.goBack()} variant="payment" />
-        </ScrollView>
-      )}
+      {/* SPT-323 — 'done' stage removed; we navigation.replace into
+          FillCertScreen as soon as extraction succeeds. */}
     </ScreenContainer>
   );
 }

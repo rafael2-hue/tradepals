@@ -105,6 +105,7 @@ import WalkthroughScreen from './src/screens/WalkthroughScreen';
 import EICRListScreen from './src/screens/eicr/EICRListScreen';
 import EICRSectionHubScreen from './src/screens/eicr/EICRSectionHubScreen';
 import ScanCertScreen from './src/screens/eicr/ScanCertScreen';
+import FillCertScreen from './src/screens/eicr/FillCertScreen';
 import LinkJobPickerScreen from './src/screens/eicr/LinkJobPickerScreen';
 import EICRSessionScreen from './src/screens/eicr/EICRSessionScreen';
 import EICRReviewScreen from './src/screens/eicr/EICRReviewScreen';
@@ -284,6 +285,12 @@ function EICRStackNavigator() {
           sheetCornerRadius: 24,
         }}
       />
+      {/* SPT-323 — editable form rendered from an extracted cert
+          template schema. Default slide-from-right because ScanCert
+          (the pageSheet) pushes here after extraction completes — same
+          pattern as EICRSectionHub being a pushed page off the cert
+          list. */}
+      <EICRStack.Screen name="FillCert" component={FillCertScreen} />
       {/* SPT-206 — Link-to-Job picker presented as a real iOS sheet
           (UISheetPresentationController under the hood). */}
       <EICRStack.Screen
