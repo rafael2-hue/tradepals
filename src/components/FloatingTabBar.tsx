@@ -229,6 +229,15 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
         initial: false,
         params: { certificateType: event },
       } as never);
+    } else if (event === 'scanCert') {
+      // SPT-323 — pivot path. Electrician brings their own IET-sourced
+      // cert (photo or PDF), AI extracts the field schema, user fills
+      // digitally. `initial: false` same reason as above (pageSheet
+      // needs a non-empty underlying stack to slide up over).
+      navigation.navigate('Certs', {
+        screen: 'ScanCert',
+        initial: false,
+      } as never);
     }
   };
 
@@ -257,6 +266,7 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
           id: 'newCertificate',
           title: 'New Certificate',
           subactions: [
+            { id: 'scanCert', title: 'Scan a cert' },
             { id: 'eicr', title: 'EICR' },
             { id: 'eic', title: 'EIC' },
             { id: 'meiwc', title: 'MEIWC' },

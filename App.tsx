@@ -104,6 +104,7 @@ import OnboardingScreen from './src/screens/auth/OnboardingScreen';
 import WalkthroughScreen from './src/screens/WalkthroughScreen';
 import EICRListScreen from './src/screens/eicr/EICRListScreen';
 import EICRSectionHubScreen from './src/screens/eicr/EICRSectionHubScreen';
+import ScanCertScreen from './src/screens/eicr/ScanCertScreen';
 import LinkJobPickerScreen from './src/screens/eicr/LinkJobPickerScreen';
 import EICRSessionScreen from './src/screens/eicr/EICRSessionScreen';
 import EICRReviewScreen from './src/screens/eicr/EICRReviewScreen';
@@ -264,6 +265,18 @@ function EICRStackNavigator() {
       <EICRStack.Screen
         name="NewCertificate"
         component={EICRSectionHubScreen}
+        options={{
+          presentation: 'pageSheet',
+          gestureEnabled: true,
+          sheetExpandsWhenScrolledToEdge: false,
+          sheetCornerRadius: 24,
+        }}
+      />
+      {/* SPT-323 — scan-cert pivot. Same pageSheet recipe as
+          NewCertificate so the two cert-creation flows feel uniform. */}
+      <EICRStack.Screen
+        name="ScanCert"
+        component={ScanCertScreen}
         options={{
           presentation: 'pageSheet',
           gestureEnabled: true,
