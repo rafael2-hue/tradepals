@@ -183,27 +183,23 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         },
       );
       if (exErr) {
-        // SPT-75 pattern — supabase-js wraps real edge-function errors
-        // behind a generic "non-2xx" message. Unwrap to see what the
-        // server actually said. Also log the raw error so we can see
-        // the response status + body in Metro when JSON parse fails.
-        console.warn('[ScanCert] raw invoke error:', JSON.stringify(exErr, null, 2));
-        const detail = await unwrapInvokeError(exErr);
         const res: any = (exErr as any)?.context?.response;
+        const status: number | undefined = res?.status;
         let rawText = '';
         if (res?.clone) {
           try {
             rawText = await res.clone().text();
-            console.warn('[ScanCert] edge fn raw response body:', rawText);
           } catch {}
         }
-        throw new Error(
-          detail !== 'Edge Function returned a non-2xx status code'
+        console.warn('[ScanCert] edge fn failed status=' + status, 'body=' + rawText);
+        const detail = await unwrapInvokeError(exErr);
+        const surfaced =
+          detail && detail !== 'Edge Function returned a non-2xx status code'
             ? detail
             : (rawText
-                ? `Edge fn: ${rawText.slice(0, 200)}`
-                : 'AI extraction failed (unknown server error)'),
-        );
+                ? rawText.slice(0, 200)
+                : `Edge fn returned ${status ?? '?'} with empty body`);
+        throw new Error(`AI extraction failed: ${surfaced}`);
       }
       const extractedFields = (extractRes as any)?.fields ?? [];
       const extractedTables = (extractRes as any)?.tables ?? [];

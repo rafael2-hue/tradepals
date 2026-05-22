@@ -32,7 +32,9 @@ const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 const GEMINI_MODEL = 'gemini-2.5-flash';
 
-const SYSTEM_INSTRUCTION = `You are a vision parser for UK electrical certificates and fillable forms. Identify every fillable region on the page and return them with PIXEL-NORMALISED POSITION COORDINATES so an app can render input boxes directly on top of the original image at the right spot.
+const SYSTEM_INSTRUCTION = `You are a vision parser for UK electrical certificates and fillable forms. Detect every EMPTY fillable region and return its precise bounding box.
+
+Use Gemini's native bounding-box format: [ymin, xmin, ymax, xmax] on a 0-1000 scale (NOT 0-1 floats). The box MUST cover only the empty input region (the white space where the user writes / ticks) — NEVER the label text next to it, NEVER a cell that already has a value written in it.
 
 OUTPUT ONLY valid JSON in this exact shape:
 {
@@ -41,31 +43,31 @@ OUTPUT ONLY valid JSON in this exact shape:
       "key": "snake_case_label",
       "label": "Human-readable label as on the form",
       "type": "text" | "date" | "number" | "checkbox" | "signature",
-      "hint": "optional unit or format hint or null",
-      "position": { "x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0 }
+      "hint": "optional unit/format hint or null",
+      "box_2d": [ymin, xmin, ymax, xmax]
     }
   ],
   "tables": [
     {
       "key": "circuit_details",
       "label": "Circuit Details",
-      "columns": [{ "key": "...", "label": "...", "type": "...", "hint": null }],
-      "maxRows": 24,
-      "rowPositions": [{ "x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0 }]
+      "columns": [
+        { "key": "circuit_no", "label": "Circuit ref", "type": "number", "hint": null }
+      ],
+      "rows": [
+        { "box_2d": [ymin, xmin, ymax, xmax] }
+      ]
     }
   ]
 }
 
 Rules:
-- Position coordinates are NORMALISED 0..1 relative to image dimensions: x and y from top-left, w (width) and h (height) as fractions. Be ACCURATE — these drive the input-box overlay.
-- For scalar fields, "position" covers the empty input region (where the user writes), NOT the label text.
-- For tables, "columns" defines the SCHEMA once. "rowPositions" gives ONE position-rect per VISIBLE EMPTY data row only — do NOT include rows that already have data written in them. The app draws inputs by dividing each row rect into N columns. NEVER emit per-cell entries.
-- ROWS WITH EXISTING VALUES (handwritten or printed numeric/text data inside the cells) are NOT fillable — skip them. Only emit rowPositions for rows where every column is visibly blank.
-- Use snake_case keys. Types: text / date / number / checkbox / signature.
-- Ignore static text, headings, page numbers, legal boilerplate, and ALREADY-FILLED scalar fields.
-- If no fillable regions, return { "fields": [], "tables": [] }.
-
-Example: a circuit-table page with rows 1-5 already filled (lights, cooker, sockets) and rows 6-24 blank — emit ONE table with 19 rowPositions (rows 6 through 24 only), not 24.`;
+- box_2d is mandatory and uses [ymin, xmin, ymax, xmax] integers 0..1000.
+- A fillable region is the EMPTY space (white box, unticked checkbox, blank line). Skip any cell that already has visible written content.
+- Tables: define "columns" once. "rows" is ONE entry per VISIBLE EMPTY data row — never per cell.
+- If a circuit table shows rows 1-5 with data and rows 6-24 blank, emit "rows" with 19 entries (rows 6-24 only).
+- Skip static labels, page numbers, headings, legal boilerplate.
+- Return { "fields": [], "tables": [] } if no fillable regions found.`;
 
 // Earlier versions used Gemini's `responseSchema` to enforce the shape,
 // but it isn't reliably supported alongside inline multimodal input —
@@ -73,6 +75,29 @@ Example: a circuit-table page with rows 1-5 already filled (lights, cooker, sock
 // client as "non-2xx" with no detail. Prose schema in the system
 // instruction + `responseMimeType: application/json` is enough to get
 // well-formed JSON in practice; we validate the shape ourselves below.
+
+function box2dToPosition(box: unknown): { x: number; y: number; w: number; h: number } | null {
+  if (!Array.isArray(box) || box.length !== 4) return null;
+  const [ymin, xmin, ymax, xmax] = box.map(Number);
+  if (![ymin, xmin, ymax, xmax].every(Number.isFinite)) return null;
+  const x = xmin / 1000;
+  const y = ymin / 1000;
+  const w = (xmax - xmin) / 1000;
+  const h = (ymax - ymin) / 1000;
+  if (w <= 0 || h <= 0) return null;
+  return { x, y, w, h };
+}
+
+function normaliseField(f: any): any {
+  const pos = box2dToPosition(f?.box_2d);
+  return {
+    key: f?.key,
+    label: f?.label,
+    type: f?.type,
+    hint: f?.hint ?? null,
+    position: pos,
+  };
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -218,8 +243,23 @@ Deno.serve(async (req) => {
       );
     }
 
-    const fields = Array.isArray(parsed?.fields) ? parsed.fields : [];
-    const tables = Array.isArray(parsed?.tables) ? parsed.tables : [];
+    // Normalise the Gemini-native box_2d format ([ymin,xmin,ymax,xmax]
+    // 0..1000) to {x,y,w,h} 0..1 floats the React Native overlay
+    // already knows how to render. This keeps the client schema stable
+    // even if we swap the model later.
+    const fields = (Array.isArray(parsed?.fields) ? parsed.fields : []).map(normaliseField);
+    const rawTables = Array.isArray(parsed?.tables) ? parsed.tables : [];
+    const tables = rawTables.map((t: any) => ({
+      key: t?.key,
+      label: t?.label,
+      columns: Array.isArray(t?.columns) ? t.columns.map((c: any) => ({
+        key: c?.key, label: c?.label, type: c?.type, hint: c?.hint ?? null,
+      })) : [],
+      maxRows: Array.isArray(t?.rows) ? t.rows.length : (t?.maxRows ?? 0),
+      rowPositions: (Array.isArray(t?.rows) ? t.rows : [])
+        .map((r: any) => box2dToPosition(r?.box_2d))
+        .filter(Boolean),
+    }));
 
     const { error: updErr } = await supabase
       .from('cert_templates')
