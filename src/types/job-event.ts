@@ -6,6 +6,7 @@ export type JobEventType =
   | 'quote_sent'
   | 'quote_accepted'
   | 'invoice_sent'
+  | 'invoice_link_clicked'
   | 'payment_started'
   | 'payment_succeeded'
   | 'payment_failed'

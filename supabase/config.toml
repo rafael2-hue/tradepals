@@ -10,6 +10,13 @@ verify_jwt = false
 [functions.issue-payouts]
 verify_jwt = false
 
+# SPT-310 — customer follows a tradepals.co/pay/<token> link from their
+# email or SMS; no JWT in that request. The handler validates the token
+# against jobs.pay_token (unguessable, 64-bit random) before logging the
+# click and 302-ing to Stripe.
+[functions.pay-redirect]
+verify_jwt = false
+
 # SPT-154 — FreeAgent redirects the customer's browser back here after
 # OAuth approval; there's no JWT in that request. State-param check is
 # done inside the function (electrician_id round-trips through `state`).

@@ -15,6 +15,14 @@ export type SendInvoiceResult = {
    *  backwards-compat with callers that referenced the old wrapper /
    *  raw-URL distinction. */
   stripeCheckoutUrl: string;
+  /** SPT-310 — customer-facing redirect URL that logs an
+   *  `invoice_link_clicked` event before 302-ing to the Stripe URL.
+   *  Send THIS in emails / SMS / shareable links, not `paymentUrl`,
+   *  so every customer tap shows up on JobDetail's activity timeline. */
+  redirectUrl: string;
+  /** SPT-310 — opaque token component of `redirectUrl`. Persists across
+   *  invoice resends so the URL stays stable per job. */
+  payToken: string;
   invoiceAmount: number;
   /** Number of attempts needed to succeed (1 = first try, ≥2 = retried). */
   attempts: number;

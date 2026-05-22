@@ -34,6 +34,7 @@ const buildIconMap = (
     quote_sent: { name: 'paper-plane', color: colors.text.primary, bg: colors.bg.input },
     quote_accepted: { name: 'checkmark-circle', color: colors.status.success, bg: colors.statusBg.success },
     invoice_sent: { name: 'receipt', color: colors.payment, bg: colors.bg.input },
+    invoice_link_clicked: { name: 'eye', color: colors.payment, bg: colors.bg.input },
     payment_started: { name: 'time', color: colors.status.warning, bg: colors.statusBg.warning },
     payment_succeeded: { name: 'checkmark-circle', color: colors.status.success, bg: colors.statusBg.success },
     payment_failed: { name: 'alert-circle', color: colors.status.error, bg: colors.statusBg.error },

@@ -719,7 +719,13 @@ export default function OfficialQuoteScreen({
       // SPT-76 — create the Stripe Checkout session first so jobs.payment_url
       // is persisted regardless of whether the customer actually gets the
       // composer email/SMS. Electrician can copy/resend later from JobDetail.
+      // SPT-310 — paymentUrl is the raw Stripe Checkout URL (internal).
+      // redirectUrl wraps it via pay-redirect so we capture an
+      // 'invoice_link_clicked' event before the customer hits Stripe.
+      // Email + SMS bodies use redirectUrl so every click is tracked;
+      // paymentUrl stays for internal callers that don't need tracking.
       let paymentUrl: string | undefined;
+      let customerLinkUrl: string | undefined;
       let stripeAttempts = 0;
       try {
         const result = await sendInvoice(
@@ -732,6 +738,7 @@ export default function OfficialQuoteScreen({
           jobSummary,
         );
         paymentUrl = result.paymentUrl;
+        customerLinkUrl = result.redirectUrl;
         stripeAttempts = result.attempts;
       } catch (err: any) {
         console.error('[InvoiceBuilder] Stripe Checkout failed after retries:', err?.message || err);
@@ -774,7 +781,8 @@ export default function OfficialQuoteScreen({
           totalAmount: grandTotal,
           jobId: job.id,
           notes: notes || undefined,
-          paymentUrl,
+          // SPT-310 — customer email gets the tracked redirect URL.
+          paymentUrl: customerLinkUrl ?? paymentUrl,
         });
       } else {
         dispatchResult = await sendInvoiceViaSMS({
@@ -784,7 +792,8 @@ export default function OfficialQuoteScreen({
           customerName,
           totalAmount: grandTotal,
           jobSummary,
-          paymentUrl,
+          // SPT-310 — same: SMS recipient gets the tracked redirect URL.
+          paymentUrl: customerLinkUrl ?? paymentUrl,
         });
       }
 

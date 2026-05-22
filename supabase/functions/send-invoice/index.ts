@@ -78,10 +78,17 @@ Deno.serve(async (req) => {
     // link is a no-op.
     const { data: existingJob } = await supabase
       .from('jobs')
-      .select('stripe_checkout_session_id')
+      .select('stripe_checkout_session_id, pay_token')
       .eq('id', job_id)
       .maybeSingle();
     const oldLinkId = existingJob?.stripe_checkout_session_id;
+
+    // SPT-310 — mint a stable per-job click-tracking token once. Resends
+    // reuse the same token so the redirect URL we put in the email is
+    // permanent for that invoice.
+    const payToken =
+      existingJob?.pay_token ||
+      crypto.randomUUID().replace(/-/g, '').slice(0, 16);
     if (oldLinkId && oldLinkId.startsWith('plink_')) {
       try {
         await stripe.paymentLinks.update(oldLinkId, { active: false });
@@ -177,6 +184,8 @@ Deno.serve(async (req) => {
         stripe_payment_intent_id: null,
         stripe_checkout_session_id: paymentLink.id,
         invoice_total_pence: amountPence,
+        // SPT-310 — token only changes if it was previously unset.
+        pay_token: payToken,
       })
       .eq('id', job_id);
 
@@ -184,12 +193,24 @@ Deno.serve(async (req) => {
       console.error('DB update error:', dbError);
     }
 
+    // SPT-310 — build the customer-facing redirect URL. Defaults to the
+    // Supabase functions URL; override via PAY_REDIRECT_BASE_URL env to
+    // point at the branded tradepals.co/pay path once the web rewrite is
+    // in place. Email + SMS bodies use redirectUrl, not paymentUrl, so
+    // every click lands at pay-redirect and gets logged.
+    const redirectBase =
+      Deno.env.get('PAY_REDIRECT_BASE_URL') ??
+      `${supabaseUrl}/functions/v1/pay-redirect`;
+    const redirectUrl = `${redirectBase}?token=${payToken}`;
+
     return new Response(
       JSON.stringify({
         success: true,
         sessionId: paymentLink.id,
         paymentUrl,
         stripeCheckoutUrl,
+        redirectUrl,
+        payToken,
         invoiceAmount: amount,
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
