@@ -23,6 +23,8 @@ import { radii } from '../constants/radii';
 import { shadows } from '../constants/shadows';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
+import { usePostHog } from 'posthog-react-native';
+import { trackAccountDeleted } from '../lib/analytics';
 import { ScreenContainer, ScreenHeader, SectionHeader, SettingsGroup, SettingsRow, ConnectionLogo, HelpWalkthrough } from '../components/ui';
 import type { HelpSlide } from '../components/ui';
 import { getSubscriptionStatus, TIER_CONFIG, SubscriptionStatus, hasFeatureAccess, getFeatureUpgradeInfo, Feature } from '../lib/subscription';
@@ -79,6 +81,7 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { electrician, signOut, user } = useAuth();
+  const posthog = usePostHog();
   const { preference: themePreference, setPreference: setThemePreference } = useTheme();
   const [notifications, setNotifications] = useState(true);
   // SPT-219 — single canonical entry point for the walkthrough now
@@ -407,6 +410,9 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                         setDeleting(false);
                         return;
                       }
+                      // SPT-295 — capture BEFORE signOut so the event
+                      // attributes to this user before the session clears.
+                      trackAccountDeleted(posthog);
                       await signOut();
                     } catch (e: any) {
                       Alert.alert('Error', `Delete failed: ${e?.message || 'Unknown error'}`);

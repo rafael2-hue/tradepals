@@ -21,6 +21,8 @@ import { useElectricianContext } from '../hooks/useElectricianContext';
 import { sendPushNotification, getDevicePushToken } from '../lib/notifications';
 import { ScreenContainer, ScreenHeader, Button, EstimateRangeBar } from '../components/ui';
 import { useKeyboard } from '../hooks/useKeyboardVisible';
+import { usePostHog } from 'posthog-react-native';
+import { trackQuoteCreated, trackJobBooked } from '../lib/analytics';
 
 // SPT-183 — factory takes the live palette so urgency badges swap
 // when the user toggles theme.
@@ -55,6 +57,15 @@ export default function QuoteReviewScreen({
   const customerAddressVerified: boolean = route.params?.customerAddressVerified === true;
   const [booked, setBooked] = useState(false);
   const [bookLoading, setBookLoading] = useState(false);
+  const posthog = usePostHog();
+  // SPT-295 — landing on this screen means an AI quote has been
+  // generated (voice/manual/live converge here). Fire the funnel event
+  // once per mount; the savedRef-style guards below prevent double-save
+  // but quote_created is a per-screen-instance metric.
+  useEffect(() => {
+    trackQuoteCreated(posthog, source);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const jobRef = useRef<Job | null>(null);
   // SPT-65 — guard against React StrictMode double-invocation and any
   // re-mount path that would otherwise insert a fresh `jobs` row each
@@ -136,6 +147,9 @@ export default function QuoteReviewScreen({
         );
         return;
       }
+      // SPT-295 — customer confirmed the quote and the row is now in
+      // the DB with status='requested'. That's the funnel "booked" event.
+      trackJobBooked(posthog);
 
       const customerToken = await getDevicePushToken();
       if (customerToken) {

@@ -27,6 +27,8 @@ import {
 } from '../lib/subscription';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
+import { usePostHog } from 'posthog-react-native';
+import { trackSubscriptionUpgraded } from '../lib/analytics';
 
 // Lazy-load IAP — deferred until first use to prevent native crash on startup
 let IAP: any = null;
@@ -97,6 +99,7 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
+  const posthog = usePostHog();
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('monthly');
@@ -151,6 +154,8 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
                 const ok = await updateSubscriptionTier(user.id, tier);
                 setPurchasing(null);
                 if (ok) {
+                  // SPT-295 — dev-mode simulated purchase also counts.
+                  trackSubscriptionUpgraded(posthog, TIER_CONFIG[tier].name, billingPeriod);
                   Alert.alert('Upgraded!', `You're now on the ${TIER_CONFIG[tier].name} plan (${periodLabel}).`);
                   onUpgraded();
                 }
@@ -210,6 +215,9 @@ export default function PaywallScreen({ status, onDismiss, onUpgraded }: Props) 
 
             await iap.finishTransactionAsync(purchase, false);
           }
+          // SPT-295 — real IAP path. Fires once per successful purchase,
+          // after the receipt has been server-validated.
+          trackSubscriptionUpgraded(posthog, TIER_CONFIG[tier].name, billingPeriod);
           Alert.alert('Upgraded!', `You're now on the ${TIER_CONFIG[tier].name} plan.`);
           onUpgraded();
         } else if (responseCode === iap.IAPResponseCode.USER_CANCELED) {

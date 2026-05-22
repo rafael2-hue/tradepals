@@ -56,6 +56,8 @@ import { getReferralForJob } from '../lib/referrals';
 import { supabase } from '../lib/supabase';
 import { Referral } from '../types/referral';
 import { loadJobEvents } from '../lib/job-events';
+import { usePostHog } from 'posthog-react-native';
+import { trackInvoicePaid } from '../lib/analytics';
 import { JobEvent } from '../types/job-event';
 import ActivityTimeline from '../components/ActivityTimeline';
 import QuoteCalibrationRow from '../components/QuoteCalibrationRow';
@@ -282,6 +284,7 @@ export default function JobDetailScreen({
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user, aiTraining, electrician } = useAuth();
+  const posthog = usePostHog();
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
   const passedJob: Job | undefined = route.params?.job;
   const [job, setJob] = useState<Job | null>(passedJob ?? null);
@@ -401,22 +404,33 @@ export default function JobDetailScreen({
         },
         (payload) => {
           const r = payload.new as Record<string, any>;
-          setJob((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  paymentStatus: (r.payment_status as Job['paymentStatus']) ?? prev.paymentStatus,
-                  invoiceStatus: r.invoice_status ?? prev.invoiceStatus,
-                  invoiceAmount: r.invoice_amount ?? prev.invoiceAmount,
-                  invoicePaidAt: r.invoice_paid_at ? new Date(r.invoice_paid_at).getTime() : prev.invoicePaidAt,
-                  invoiceSentAt: r.invoice_sent_at ? new Date(r.invoice_sent_at).getTime() : prev.invoiceSentAt,
-                  completedAt: r.completed_at ? new Date(r.completed_at).getTime() : prev.completedAt,
-                  commissionAmount: r.commission_amount ?? prev.commissionAmount,
-                  commissionRate: r.commission_rate ?? prev.commissionRate,
-                  paymentUrl: r.payment_url ?? prev.paymentUrl,
-                }
-              : prev,
-          );
+          setJob((prev) => {
+            if (!prev) return prev;
+            const nextStatus =
+              (r.payment_status as Job['paymentStatus']) ?? prev.paymentStatus;
+            // SPT-295 — fire trackInvoicePaid exactly once when the
+            // webhook transitions us into 'paid'. Skip if we were
+            // already paid (idempotent webhook replays don't double-count).
+            if (
+              nextStatus === 'paid' &&
+              prev.paymentStatus !== 'paid' &&
+              prev.invoiceAmount != null
+            ) {
+              trackInvoicePaid(posthog, prev.invoiceAmount);
+            }
+            return {
+              ...prev,
+              paymentStatus: nextStatus,
+              invoiceStatus: r.invoice_status ?? prev.invoiceStatus,
+              invoiceAmount: r.invoice_amount ?? prev.invoiceAmount,
+              invoicePaidAt: r.invoice_paid_at ? new Date(r.invoice_paid_at).getTime() : prev.invoicePaidAt,
+              invoiceSentAt: r.invoice_sent_at ? new Date(r.invoice_sent_at).getTime() : prev.invoiceSentAt,
+              completedAt: r.completed_at ? new Date(r.completed_at).getTime() : prev.completedAt,
+              commissionAmount: r.commission_amount ?? prev.commissionAmount,
+              commissionRate: r.commission_rate ?? prev.commissionRate,
+              paymentUrl: r.payment_url ?? prev.paymentUrl,
+            };
+          });
           // Refresh the timeline + linked certs in case the webhook
           // added a payment_succeeded event.
           loadJobEvents(passedJob.id).then(setJobEvents);

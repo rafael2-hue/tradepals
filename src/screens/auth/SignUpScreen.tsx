@@ -22,6 +22,8 @@ import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { useAuth } from '../../contexts/AuthContext';
 import { AppTextInput, Button, IconButton } from '../../components/ui';
+import { usePostHog } from 'posthog-react-native';
+import { trackSignUp } from '../../lib/analytics';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const IMAGE_HEIGHT = SCREEN_HEIGHT * 0.50;
@@ -32,6 +34,7 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { signUp, signInWithApple, signInWithOAuth } = useAuth();
+  const posthog = usePostHog();
   const insets = useSafeAreaInsets();
   const [businessName, setBusinessName] = useState('');
   const [contactName, setContactName] = useState('');
@@ -58,21 +61,33 @@ export default function SignUpScreen({ onSwitchToLogin, onBack }: { onSwitchToLo
       contactName.trim(),
     );
     setLoading(false);
-    if (error) Alert.alert('Sign up failed', error);
+    if (error) {
+      Alert.alert('Sign up failed', error);
+      return;
+    }
+    trackSignUp(posthog, 'email');
   };
 
   const handleApple = async () => {
     setSocialLoading('apple');
     const { error } = await signInWithApple();
     setSocialLoading(null);
-    if (error) Alert.alert('Sign up failed', error);
+    if (error) {
+      Alert.alert('Sign up failed', error);
+      return;
+    }
+    trackSignUp(posthog, 'apple');
   };
 
   const handleGoogle = async () => {
     setSocialLoading('google');
     const { error } = await signInWithOAuth('google');
     setSocialLoading(null);
-    if (error) Alert.alert('Sign up failed', error);
+    if (error) {
+      Alert.alert('Sign up failed', error);
+      return;
+    }
+    trackSignUp(posthog, 'google');
   };
 
   // ── Email form view (no image, full dark background) ──
