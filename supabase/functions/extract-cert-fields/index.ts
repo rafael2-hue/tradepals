@@ -2,19 +2,16 @@
  * extract-cert-fields — Gemini Vision extracts the fillable field schema
  * from a scanned cert image / PDF page.
  *
- * SPT-323. Called by ScanCertScreen after the source has been uploaded
- * to the `cert-templates` Storage bucket. Returns a structured field
- * list the app uses to render an editable form on top of the source.
+ * SPT-323. Schema separates SCALAR fields (single inputs like
+ * "client_name") from TABLES (repeating sets of columns like a
+ * circuit-test grid). Without this split a typical EICR circuit table
+ * with 25 columns × 24 rows becomes ~600 individual inputs in the
+ * extracted JSON — Gemini hits maxOutputTokens, the response truncates,
+ * the function returns a non-2xx, and the user sees a generic error.
  *
- * Request body:
- *   { electrician_id: string, template_id: string, source_path: string }
- *
- * Response (200):
- *   { fields: Array<{ key, label, hint?, type, position? }> }
- *
- * The handler also writes the extracted fields back onto the
- * cert_templates row so the client doesn't have to round-trip the
- * payload to persist it.
+ * `responseSchema` is set in generationConfig so Gemini's structured-output
+ * mode enforces the shape — without it the model ignores the prose schema
+ * and returns ad-hoc keys.
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
@@ -35,67 +32,96 @@ const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 const GEMINI_MODEL = 'gemini-2.5-flash';
 
-// System prompt: Vision-only extraction. Constrains the model to a
-// strict JSON shape; the response is parsed as JSON downstream.
-const SYSTEM_INSTRUCTION = `You are a vision parser for UK electrical certificates and similar fillable forms (EICR, EIC, Minor Works, NICEIC, NAPIT, Stroma, etc.). The user uploads a scanned image or PDF page. Your job is to identify every FILLABLE region on the page — empty input lines, blank boxes, unticked checkboxes, signature lines — and return them as a structured list.
+const SYSTEM_INSTRUCTION = `You are a vision parser for UK electrical certificates (EICR, EIC, Minor Works, NICEIC, NAPIT, Stroma) and similar fillable forms. Identify every fillable region and return them in two groups:
+
+1. SCALAR FIELDS — single inputs that appear once on the page (e.g. client name, date of inspection, Ze, supply voltage, signature lines).
+2. TABLES — repeating column layouts where each row is one record (e.g. the Circuit Details / Test Results table). For tables, define the COLUMNS once + a sensible maxRows. NEVER emit one entry per cell.
 
 Rules:
-- Return ONLY valid JSON matching the schema below. No prose, no markdown fences.
-- A "fillable region" is anywhere the form expects user input. Ignore static labels, headings, page numbers, legal boilerplate, and pre-filled text.
-- Group multi-line free-text regions into a single field (don't split a notes box across multiple entries).
-- Use snake_case stable keys derived from the nearest label ("installation_address", "date_of_inspection"). If no label is obvious, use "field_N".
-- Infer the field type from the visual context:
-    "text"      — generic free-text line or box
-    "date"      — date line (look for DD / MM / YYYY hints, or label like "Date")
-    "number"    — measured value (ohms, volts, mm², etc.)
-    "checkbox"  — unticked box ☐ where the user marks ✓ or X
-    "signature" — long underlined region preceded by "Signature" or similar
-- Position is optional. If you can estimate it, return normalised 0..1 coordinates (x, y from top-left; w, h as fractions of page width/height). If not, omit.
-- If there are no fillable regions, return { "fields": [] }.
+- Keys are snake_case, derived from the label. Unique within their scope.
+- Labels are the human-readable header text as it appears on the form.
+- Types: text / date / number / checkbox / signature.
+- If a form has no tables, return an empty tables array. If no scalar fields, return an empty fields array.
+- Ignore static labels, page numbers, legal boilerplate, and pre-filled non-input text.
+- Do NOT invent rows that aren't on the form. If the table shows 6 visible blank rows for circuits, set maxRows to 6 (or a reasonable default like 24 if it's a standard EICR grid).`;
 
-Schema:
-{
-  "fields": [
-    {
-      "key": string,            // snake_case, unique within the list
-      "label": string,          // human-readable label nearest to the field
-      "hint": string | null,    // optional short help text, e.g. "DD/MM/YYYY", "Ω"
-      "type": "text" | "date" | "number" | "checkbox" | "signature",
-      "position": { "x": number, "y": number, "w": number, "h": number } | null
-    }
-  ]
-}`;
+// JSON schema enforced by Gemini's responseSchema feature. Subset of
+// OpenAPI 3.0 supported by the Gemini API.
+const RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    fields: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          key: { type: 'string' },
+          label: { type: 'string' },
+          hint: { type: 'string', nullable: true },
+          type: {
+            type: 'string',
+            enum: ['text', 'date', 'number', 'checkbox', 'signature'],
+          },
+        },
+        required: ['key', 'label', 'type'],
+      },
+    },
+    tables: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          key: { type: 'string' },
+          label: { type: 'string' },
+          columns: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                key: { type: 'string' },
+                label: { type: 'string' },
+                hint: { type: 'string', nullable: true },
+                type: {
+                  type: 'string',
+                  enum: ['text', 'date', 'number', 'checkbox', 'signature'],
+                },
+              },
+              required: ['key', 'label', 'type'],
+            },
+          },
+          maxRows: { type: 'integer' },
+        },
+        required: ['key', 'label', 'columns'],
+      },
+    },
+  },
+  required: ['fields', 'tables'],
+};
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
-  // Vision calls are expensive — cap per-IP per-minute.
   const rl = await enforceRateLimit(req, supabase, 'extract-cert-fields', 60, 5, corsHeaders);
   if (!rl.ok) return rl.response;
 
   try {
-    if (!GEMINI_API_KEY) {
-      throw new Error('GEMINI_API_KEY not configured');
-    }
+    if (!GEMINI_API_KEY) throw new Error('GEMINI_API_KEY not configured');
 
     const { electrician_id, template_id, source_path } = await req.json();
     if (!electrician_id || !template_id || !source_path) {
       return new Response(
-        JSON.stringify({ error: 'electrician_id, template_id, and source_path are required' }),
+        JSON.stringify({ error: 'electrician_id, template_id, source_path required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
 
-    // Verify the template row exists and belongs to this electrician —
-    // also confirms source_path matches what was uploaded.
     const { data: template, error: tErr } = await supabase
       .from('cert_templates')
       .select('id, electrician_id, source_path, source_kind')
       .eq('id', template_id)
       .maybeSingle();
-
     if (tErr || !template) {
       return new Response(
         JSON.stringify({ error: 'template not found' }),
@@ -115,8 +141,6 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Fetch the source file from Storage as base64 to inline into the
-    // Gemini Vision request. Service-role bypasses Storage RLS.
     console.log(`[extract-cert-fields] step=download path=${source_path}`);
     const t0 = Date.now();
     const { data: fileBlob, error: dlErr } = await supabase.storage
@@ -146,24 +170,22 @@ Deno.serve(async (req) => {
           role: 'user',
           parts: [
             { inlineData: { mimeType, data: b64 } },
-            { text: 'Extract all fillable regions from this certificate.' },
+            { text: 'Extract the fillable regions from this certificate page.' },
           ],
         },
       ],
       systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
       generationConfig: {
         responseMimeType: 'application/json',
+        responseSchema: RESPONSE_SCHEMA,
         temperature: 0.1,
+        maxOutputTokens: 8192,
       },
     };
 
     console.log(`[extract-cert-fields] step=gemini_call model=${GEMINI_MODEL} b64_len=${b64.length}`);
     const t1 = Date.now();
 
-    // SPT-323 — bound the Gemini call so we return a clean timeout
-    // error instead of letting the Supabase gateway kill us mid-call
-    // with no response body. 120s is a generous ceiling — Vision on
-    // a complex cert page is ~40-90s in practice.
     const ctrl = new AbortController();
     const timeoutId = setTimeout(() => ctrl.abort(), 120_000);
     let geminiRes: Response;
@@ -202,12 +224,19 @@ Deno.serve(async (req) => {
       );
     }
 
-    const text = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-    let parsed: { fields: unknown[] };
+    // Check finish reason — MAX_TOKENS or SAFETY can produce truncated JSON.
+    const candidate = geminiData?.candidates?.[0];
+    const finishReason = candidate?.finishReason;
+    if (finishReason && finishReason !== 'STOP') {
+      console.warn(`[extract-cert-fields] finish_reason=${finishReason}`);
+    }
+
+    const text = candidate?.content?.parts?.[0]?.text ?? '';
+    let parsed: { fields: unknown[]; tables: unknown[] };
     try {
       parsed = JSON.parse(text);
     } catch {
-      console.error('[extract-cert-fields] non-JSON response from Gemini:', text.slice(0, 500));
+      console.error('[extract-cert-fields] non-JSON response:', text.slice(0, 500));
       return new Response(
         JSON.stringify({ error: 'AI returned malformed response — try re-uploading' }),
         { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
@@ -215,20 +244,18 @@ Deno.serve(async (req) => {
     }
 
     const fields = Array.isArray(parsed?.fields) ? parsed.fields : [];
+    const tables = Array.isArray(parsed?.tables) ? parsed.tables : [];
 
-    // Persist back onto the template row so the client can render
-    // immediately on the next fetch without re-running the extraction.
     const { error: updErr } = await supabase
       .from('cert_templates')
-      .update({ fields })
+      .update({ fields: { fields, tables } })
       .eq('id', template_id);
     if (updErr) {
       console.warn('[extract-cert-fields] update failed:', updErr.message);
-      // Non-fatal — still return the fields to the caller.
     }
 
     return new Response(
-      JSON.stringify({ fields }),
+      JSON.stringify({ fields, tables }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   } catch (err: any) {
