@@ -75,7 +75,14 @@ export default function TemplateBuilderScreen({ route, navigation }: { route: an
   useEffect(() => {
     Image.getSize(
       sourceUri,
-      (w, h) => setImgAspect(h / w),
+      (w, h) => {
+        // iOS sometimes returns pre-rotation dimensions for camera
+        // photos with EXIF orientation. Detect landscape-reported
+        // images and flip the aspect to portrait if needed — most
+        // certs are taller than wide, so default to that orientation.
+        const reported = h / w;
+        setImgAspect(reported < 1 ? 1 / reported : reported);
+      },
       () => {},
     );
   }, [sourceUri]);
@@ -181,10 +188,14 @@ export default function TemplateBuilderScreen({ route, navigation }: { route: an
           pinchGestureEnabled
         >
           <Pressable
-            style={[styles.canvas, { width: SCREEN_W, height: imgHeight }]}
+            style={[styles.canvas, { width: SCREEN_W, height: imgHeight, overflow: 'hidden' }]}
             onPress={(e) => handleCanvasTap(e.nativeEvent.locationX, e.nativeEvent.locationY)}
           >
-            <Image source={{ uri: sourceUri }} style={StyleSheet.absoluteFillObject} resizeMode="contain" />
+            <Image
+              source={{ uri: sourceUri }}
+              style={{ width: '100%', height: '100%' }}
+              resizeMode="contain"
+            />
             {fields.map((f, idx) => (
               <DraggableField
                 key={f.key}
