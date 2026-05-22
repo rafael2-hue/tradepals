@@ -61,9 +61,9 @@ import { ScreenContainer, ScreenHeader, Button } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { generateUUID } from '../../lib/utils';
-import { unwrapInvokeError } from '../../lib/invoke-errors';
+import { imageToPdf } from '../../lib/cert-template-pdf';
 
-type Stage = 'pick' | 'uploading' | 'extracting' | 'error';
+type Stage = 'pick' | 'converting' | 'uploading' | 'error';
 
 export default function ScanCertScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
@@ -135,86 +135,65 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
     try {
       setErrorMsg(null);
       setPreviewUri(sourceKind === 'image' ? localUri : null);
-      setStage('uploading');
 
+      // SPT-323 — convert image -> single-page PDF up front, so the
+      // canonical source we store + render is always a PDF. PDFs from
+      // the document picker skip the conversion step.
+      let pdfLocalUri = localUri;
+      let displayUri = localUri;
+      if (sourceKind === 'image') {
+        setStage('converting');
+        try {
+          pdfLocalUri = await imageToPdf({
+            imageUri: localUri,
+            title: defaultName('pdf'),
+          });
+        } catch (err: any) {
+          console.warn('[ScanCert] image->pdf failed, will upload as image:', err?.message);
+          pdfLocalUri = localUri;
+        }
+      }
+
+      setStage('uploading');
       const templateId = generateUUID();
-      const ext = sourceKind === 'pdf' ? 'pdf' : (mimeType.split('/')[1] || 'jpg');
+      // The canvas (TemplateBuilder + FillCert) renders from the
+      // ORIGINAL image so the user can see the cert in colour with
+      // good rendering performance. The PDF is what we ship.
+      const storedKind: 'image' | 'pdf' = pdfLocalUri.endsWith('.pdf') ? 'pdf' : sourceKind;
+      const ext = storedKind === 'pdf' ? 'pdf' : (mimeType.split('/')[1] || 'jpg');
       const sourcePath = `${user.id}/${templateId}/source.${ext}`;
 
-      // Read the file into a binary blob the supabase-js client can
-      // upload. expo-file-system's readAsStringAsync(base64) is the
-      // path-friendly option for this environment.
-      // expo-file-system v19 moved the EncodingType enum out of the
-      // top-level export; the string literal 'base64' is still accepted
-      // by ReadingOptions.encoding and is forward-compatible.
-      const base64 = await FileSystem.readAsStringAsync(localUri, {
+      const base64 = await FileSystem.readAsStringAsync(pdfLocalUri, {
         encoding: 'base64',
       });
       const bytes = decodeBase64(base64);
 
       const { error: upErr } = await supabase.storage
         .from('cert-templates')
-        .upload(sourcePath, bytes, { contentType: mimeType, upsert: false });
-      if (upErr) {
-        throw new Error(`Upload failed: ${upErr.message}`);
-      }
+        .upload(sourcePath, bytes, {
+          contentType: storedKind === 'pdf' ? 'application/pdf' : mimeType,
+          upsert: false,
+        });
+      if (upErr) throw new Error(`Upload failed: ${upErr.message}`);
 
       const { error: insErr } = await supabase.from('cert_templates').insert({
         id: templateId,
         electrician_id: user.id,
-        name: defaultName(sourceKind),
+        name: defaultName(storedKind),
         source_path: sourcePath,
-        source_kind: sourceKind,
-        fields: [],
+        source_kind: storedKind,
+        fields: { fields: [], tables: [] },
       });
-      if (insErr) {
-        throw new Error(`Could not save template row: ${insErr.message}`);
-      }
+      if (insErr) throw new Error(`Could not save template row: ${insErr.message}`);
 
-      setStage('extracting');
-      const { data: extractRes, error: exErr } = await supabase.functions.invoke(
-        'extract-cert-fields',
-        {
-          body: {
-            electrician_id: user.id,
-            template_id: templateId,
-            source_path: sourcePath,
-          },
-        },
-      );
-      if (exErr) {
-        const res: any = (exErr as any)?.context?.response;
-        const status: number | undefined = res?.status;
-        let rawText = '';
-        if (res?.clone) {
-          try {
-            rawText = await res.clone().text();
-          } catch {}
-        }
-        console.warn('[ScanCert] edge fn failed status=' + status, 'body=' + rawText);
-        const detail = await unwrapInvokeError(exErr);
-        const surfaced =
-          detail && detail !== 'Edge Function returned a non-2xx status code'
-            ? detail
-            : (rawText
-                ? rawText.slice(0, 200)
-                : `Edge fn returned ${status ?? '?'} with empty body`);
-        throw new Error(`AI extraction failed: ${surfaced}`);
-      }
-      const extractedFields = (extractRes as any)?.fields ?? [];
-      const extractedTables = (extractRes as any)?.tables ?? [];
-
-      // SPT-323 — extract succeeded. Hop straight into the editable
-      // FillCertScreen with the schema + local source URI for the
-      // preview. The cert_templates row already has the schema saved
-      // server-side (the edge fn writes it back), so re-opens can
-      // hydrate from the DB.
-      navigation.replace('FillCert', {
+      // Manual builder — user taps to drop input boxes on the canvas,
+      // labels each one, picks types, saves. Way more reliable than
+      // AI positional output. AI extraction stays available as an
+      // opt-in path (extract-cert-fields edge fn still deployed).
+      navigation.replace('TemplateBuilder', {
         templateId,
-        templateName: defaultName(sourceKind),
-        sourceUri: localUri,
-        fields: extractedFields,
-        tables: extractedTables,
+        templateName: defaultName(storedKind),
+        sourceUri: displayUri,
       });
     } catch (err: any) {
       console.error('[ScanCert] pipeline failed:', err);
@@ -264,7 +243,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         </ScrollView>
       )}
 
-      {(stage === 'uploading' || stage === 'extracting') && (
+      {(stage === 'converting' || stage === 'uploading') && (
         <View style={styles.busyRoot}>
           {previewUri && (
             <Image
@@ -275,7 +254,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
           )}
           <ActivityIndicator size="large" color={colors.payment} style={{ marginTop: spacing.lg }} />
           <Text style={styles.busyLabel}>
-            {stage === 'uploading' ? 'Uploading your cert…' : 'AI is reading the form…'}
+            {stage === 'converting' ? 'Converting to PDF…' : 'Uploading your cert…'}
           </Text>
         </View>
       )}

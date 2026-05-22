@@ -1,11 +1,15 @@
-// SPT-323 — render a filled scanned cert as a sharable PDF.
+// SPT-323 — convert a user-supplied image (camera / library / files)
+// into a one-page PDF, and render a filled cert as a sharable PDF.
 //
-// V1 layout: source image on page 1 (the original cert the electrician
-// uploaded), then a clean printout of every filled value below it.
-// Future iterations (SPT-324) will lay typed values directly on top of
-// the source image at the AI-detected coordinates, producing a true
-// AcroForm-style output. For now this gives the electrician something
-// shareable + auditable.
+// Image -> PDF: the lightweight "scanner converter" step. We don't auto-
+// crop or de-skew (that's a follow-up using iOS VisionKit). We just wrap
+// the image in HTML and let expo-print render the PDF. Output is one
+// page, image scaled to fit A4 with a small margin.
+//
+// Fill -> PDF: same renderer, source image as the background plus the
+// typed values overlaid at their stored positions. v1 renders values
+// stacked over the image inside positioned divs; a future SPT-324 pass
+// can upgrade to real AcroForm fields via pdf-lib.
 
 import { CertField, CertFillValues, CertTable } from '../types/cert-template';
 
@@ -38,26 +42,49 @@ function esc(s: unknown): string {
 }
 
 function fmtVal(v: unknown): string {
-  if (v === null || v === undefined || v === '') return '<span style="color:#bbb;">—</span>';
-  if (v === true) return '<span style="font-family:serif;">&#9746;</span>';
-  if (v === false) return '<span style="font-family:serif;">&#9744;</span>';
+  if (v === null || v === undefined || v === '') return '';
+  if (v === true) return '✓';
+  if (v === false) return '';
   return esc(v);
 }
 
 async function imageDataUrl(uri: string): Promise<string> {
   if (!FileSystem) return '';
-  // Strip the file:// prefix iOS uses and pass through for local files.
-  // For data: / http: URIs, return as-is.
   if (uri.startsWith('data:')) return uri;
   try {
     const base64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
-    // Best-effort MIME — JPEG covers camera/library, PNG covers most screenshots.
     const mime = uri.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
     return `data:${mime};base64,${base64}`;
   } catch (e) {
     console.warn('[cert-template-pdf] could not read source image:', e);
     return '';
   }
+}
+
+/**
+ * SPT-323 — convert a user-uploaded image (camera/library/files) into a
+ * single-page PDF the rest of the cert pipeline treats as the source of
+ * truth. Returns the local file:// URI of the new PDF.
+ */
+export async function imageToPdf(opts: {
+  imageUri: string;
+  title?: string;
+}): Promise<string> {
+  if (!Print) throw new Error('PDF generation is not available on this device.');
+  const imgUrl = await imageDataUrl(opts.imageUri);
+  if (!imgUrl) throw new Error('Could not read the selected image.');
+
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@page { margin: 0; size: A4; }
+html, body { margin: 0; padding: 0; height: 100%; background: #fff; }
+.page { display: flex; align-items: center; justify-content: center; height: 100vh; }
+img { max-width: 100%; max-height: 100%; display: block; }
+</style></head><body>
+<div class="page"><img src="${imgUrl}" alt="${esc(opts.title ?? 'Scanned cert')}" /></div>
+</body></html>`;
+
+  const { uri } = await Print.printToFileAsync({ html, base64: false });
+  return uri;
 }
 
 export async function exportFilledCertPdf(opts: {
@@ -67,85 +94,70 @@ export async function exportFilledCertPdf(opts: {
   tables: CertTable[];
   values: CertFillValues;
 }): Promise<void> {
-  if (!Print) {
-    throw new Error('PDF generation is not available on this device.');
-  }
+  if (!Print) throw new Error('PDF generation is not available on this device.');
 
   const imgUrl = await imageDataUrl(opts.sourceUri);
 
-  const fieldsHtml = opts.fields.length
-    ? `<h2>Details</h2>
-       <table class="kv">
-         ${opts.fields
-           .map(
-             (f) => `
-           <tr>
-             <td class="label">${esc(f.label)}</td>
-             <td class="val">${fmtVal(opts.values.fields?.[f.key])}</td>
-           </tr>`,
-           )
-           .join('')}
-       </table>`
-    : '';
-
-  const tablesHtml = opts.tables
-    .map((t) => {
-      const rows = opts.values.tables?.[t.key] ?? [];
-      if (rows.length === 0) return '';
-      const headers = t.columns.map((c) => `<th>${esc(c.label)}</th>`).join('');
-      const body = rows
-        .map(
-          (r) =>
-            `<tr>${t.columns.map((c) => `<td>${fmtVal(r[c.key])}</td>`).join('')}</tr>`,
-        )
-        .join('');
-      return `
-        <h2>${esc(t.label)}</h2>
-        <table class="grid">
-          <thead><tr>${headers}</tr></thead>
-          <tbody>${body}</tbody>
-        </table>`;
+  // Render each scalar field as an absolutely-positioned div on top of
+  // the source image. Position is normalised 0..1, so we scale by 100%
+  // for an A4 page that fills the viewport.
+  const overlays = opts.fields
+    .filter((f) => f.position)
+    .map((f) => {
+      const p = f.position!;
+      const val = opts.values.fields?.[f.key];
+      if (val === undefined || val === null || val === '') return '';
+      return `<div class="ov" style="left:${(p.x * 100).toFixed(3)}%;top:${(p.y * 100).toFixed(3)}%;width:${(p.w * 100).toFixed(3)}%;height:${(p.h * 100).toFixed(3)}%">${fmtVal(val)}</div>`;
     })
     .join('');
 
-  const date = new Date().toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  // Tables: each rowPositions[i] slices into N columns.
+  const tableOverlays = opts.tables
+    .map((t) => {
+      const rows = opts.values.tables?.[t.key] ?? [];
+      if (!t.rowPositions?.length) return '';
+      return t.rowPositions
+        .map((rp, rowIdx) => {
+          const row = rows[rowIdx] ?? {};
+          const colCount = t.columns.length;
+          const colW = rp.w / colCount;
+          return t.columns
+            .map((c, colIdx) => {
+              const v = row[c.key];
+              if (v === undefined || v === null || v === '') return '';
+              const x = rp.x + colW * colIdx;
+              return `<div class="ov" style="left:${(x * 100).toFixed(3)}%;top:${(rp.y * 100).toFixed(3)}%;width:${(colW * 100).toFixed(3)}%;height:${(rp.h * 100).toFixed(3)}%">${fmtVal(v)}</div>`;
+            })
+            .join('');
+        })
+        .join('');
+    })
+    .join('');
 
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-@page { margin: 18mm; size: A4; }
-* { box-sizing: border-box; }
-body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; color: #0D0D0D; font-size: 11pt; line-height: 1.4; }
-h1 { font-size: 18pt; font-weight: 600; margin: 0 0 4px; }
-.subtitle { font-size: 10pt; color: #777; margin-bottom: 18px; }
-h2 { font-size: 13pt; font-weight: 600; margin: 24px 0 8px; }
-img.source { width: 100%; height: auto; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 16px; }
-table { width: 100%; border-collapse: collapse; font-size: 10pt; }
-table.kv td { padding: 6px 8px; vertical-align: top; border-bottom: 1px solid #eee; }
-table.kv td.label { width: 40%; color: #555; font-weight: 500; }
-table.kv td.val { color: #000; }
-table.grid th, table.grid td { border: 1px solid #ccc; padding: 5px 6px; text-align: left; vertical-align: top; }
-table.grid th { background: #f5f5f5; font-weight: 600; font-size: 9pt; }
-table.grid td { font-size: 9pt; }
-.footer { margin-top: 36px; font-size: 8pt; color: #999; border-top: 1px solid #eee; padding-top: 8px; }
-.footer .disclaim { font-style: italic; }
+@page { margin: 0; size: A4; }
+html, body { margin: 0; padding: 0; background: #fff; }
+.canvas { position: relative; width: 100%; }
+.canvas img { width: 100%; display: block; }
+.ov {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 2px;
+  color: #0D0D0D;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 8.5pt;
+  line-height: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
 </style></head><body>
-
-<h1>${esc(opts.templateName)}</h1>
-<div class="subtitle">Filled ${esc(date)} via TradePals</div>
-
-${imgUrl ? `<img class="source" src="${imgUrl}" alt="Source cert" />` : ''}
-
-${fieldsHtml}
-${tablesHtml}
-
-<div class="footer">
-  <div>Generated by TradePals.</div>
-  <div class="disclaim">This output is a digital reproduction of the uploaded source cert with the electrician's typed values. The authoritative compliance document is the original template the electrician sourced from the IET (or other certifying body).</div>
+<div class="canvas">
+  ${imgUrl ? `<img src="${imgUrl}" alt="" />` : ''}
+  ${overlays}
+  ${tableOverlays}
 </div>
-
 </body></html>`;
 
   const { uri } = await Print.printToFileAsync({ html, base64: false });
