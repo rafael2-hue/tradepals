@@ -30,7 +30,11 @@ const supabase = createClient(
 
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
-const GEMINI_MODEL = 'gemini-2.5-flash';
+// SPT-323 — flash-lite is materially faster than full flash on Vision +
+// dense forms (2-3× in benchmarks) and Supabase Edge Function gateway
+// kills calls past ~60s with no body. Full flash was brushing the
+// ceiling on 1MB cert images.
+const GEMINI_MODEL = 'gemini-2.5-flash-lite';
 
 const SYSTEM_INSTRUCTION = `You are a vision parser for UK electrical certificates and fillable forms. Detect every EMPTY fillable region and return its precise bounding box.
 
@@ -186,8 +190,10 @@ Deno.serve(async (req) => {
     console.log(`[extract-cert-fields] step=gemini_call model=${GEMINI_MODEL} b64_len=${b64.length}`);
     const t1 = Date.now();
 
+    // Tight enough to always return a clean error before the Supabase
+    // gateway aborts us with an empty body (~60s on Hobby plan).
     const ctrl = new AbortController();
-    const timeoutId = setTimeout(() => ctrl.abort(), 120_000);
+    const timeoutId = setTimeout(() => ctrl.abort(), 50_000);
     let geminiRes: Response;
     try {
       geminiRes = await fetch(
