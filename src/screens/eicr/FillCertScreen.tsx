@@ -174,44 +174,62 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.canvas, { width: SCREEN_W, height: imgHeight }]}>
-          <Image
-            source={{ uri: sourceUri }}
-            style={StyleSheet.absoluteFillObject}
-            resizeMode="contain"
-          />
-
-          {overlaidFields.map((f) => (
-            <OverlayInput
-              key={f.key}
-              field={f}
-              value={values.fields[f.key]}
-              onChange={(v) => setFieldValue(f.key, v)}
-              imgWidth={SCREEN_W}
-              imgHeight={imgHeight}
-              colors={colors}
+        {/* SPT-323 — inner ScrollView gets iOS pinch-zoom by setting
+            maximumZoomScale. The canvas + overlay inputs all live
+            inside, so they scale together — pinching out makes
+            tiny circuit-row inputs into easy tap targets. The outer
+            ScrollView above handles vertical scrolling between the
+            canvas and the fallback fields below. */}
+        <ScrollView
+          style={{ width: SCREEN_W, height: imgHeight }}
+          contentContainerStyle={{ width: SCREEN_W, height: imgHeight }}
+          maximumZoomScale={4}
+          minimumZoomScale={1}
+          bouncesZoom
+          showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
+          pinchGestureEnabled
+          scrollEnabled
+        >
+          <View style={[styles.canvas, { width: SCREEN_W, height: imgHeight }]}>
+            <Image
+              source={{ uri: sourceUri }}
+              style={StyleSheet.absoluteFillObject}
+              resizeMode="contain"
             />
-          ))}
 
-          {tables.map((t) =>
-            (t.rowPositions ?? []).map((rowPos, rowIdx) =>
-              t.columns.map((c, colIdx) => {
-                const cellPos = sliceRow(rowPos, colIdx, t.columns.length);
-                return (
-                  <OverlayInput
-                    key={`${t.key}-${rowIdx}-${c.key}`}
-                    field={{ ...c, position: cellPos }}
-                    value={values.tables[t.key]?.[rowIdx]?.[c.key]}
-                    onChange={(v) => setTableCell(t.key, rowIdx, c.key, v)}
-                    imgWidth={SCREEN_W}
-                    imgHeight={imgHeight}
-                    colors={colors}
-                  />
-                );
-              }),
-            ),
-          )}
-        </View>
+            {overlaidFields.map((f) => (
+              <OverlayInput
+                key={f.key}
+                field={f}
+                value={values.fields[f.key]}
+                onChange={(v) => setFieldValue(f.key, v)}
+                imgWidth={SCREEN_W}
+                imgHeight={imgHeight}
+                colors={colors}
+              />
+            ))}
+
+            {tables.map((t) =>
+              (t.rowPositions ?? []).map((rowPos, rowIdx) =>
+                t.columns.map((c, colIdx) => {
+                  const cellPos = sliceRow(rowPos, colIdx, t.columns.length);
+                  return (
+                    <OverlayInput
+                      key={`${t.key}-${rowIdx}-${c.key}`}
+                      field={{ ...c, position: cellPos }}
+                      value={values.tables[t.key]?.[rowIdx]?.[c.key]}
+                      onChange={(v) => setTableCell(t.key, rowIdx, c.key, v)}
+                      imgWidth={SCREEN_W}
+                      imgHeight={imgHeight}
+                      colors={colors}
+                    />
+                  );
+                }),
+              ),
+            )}
+          </View>
+        </ScrollView>
 
         {/* Fallback: anything Gemini extracted without a position lives
             here so the electrician can still fill it. Tables without
