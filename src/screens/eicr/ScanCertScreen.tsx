@@ -91,7 +91,10 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
     }
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.85,
+      // SPT-323 — keep upload light (was 0.85). Gemini Vision handles
+      // 0.5-quality JPEGs just as well for label extraction, and the
+      // round-trip + extraction latency drops 3-4× vs full quality.
+      quality: 0.5,
     });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
@@ -101,7 +104,10 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
   const handleLibrary = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.85,
+      // SPT-323 — keep upload light (was 0.85). Gemini Vision handles
+      // 0.5-quality JPEGs just as well for label extraction, and the
+      // round-trip + extraction latency drops 3-4× vs full quality.
+      quality: 0.5,
     });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];

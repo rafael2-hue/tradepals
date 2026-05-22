@@ -117,19 +117,21 @@ Deno.serve(async (req) => {
 
     // Fetch the source file from Storage as base64 to inline into the
     // Gemini Vision request. Service-role bypasses Storage RLS.
+    console.log(`[extract-cert-fields] step=download path=${source_path}`);
+    const t0 = Date.now();
     const { data: fileBlob, error: dlErr } = await supabase.storage
       .from('cert-templates')
       .download(source_path);
     if (dlErr || !fileBlob) {
       console.error('[extract-cert-fields] download failed:', dlErr);
       return new Response(
-        JSON.stringify({ error: 'could not read source file' }),
+        JSON.stringify({ error: `could not read source file: ${dlErr?.message ?? 'unknown'}` }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
+    console.log(`[extract-cert-fields] step=download_done ms=${Date.now() - t0} size=${fileBlob.size}`);
 
     const buf = new Uint8Array(await fileBlob.arrayBuffer());
-    // Standard base64 encode (btoa expects binary string).
     let bin = '';
     for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
     const b64 = btoa(bin);
@@ -155,14 +157,41 @@ Deno.serve(async (req) => {
       },
     };
 
-    const geminiRes = await fetch(
-      `${GEMINI_BASE_URL}/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(geminiBody),
-      },
-    );
+    console.log(`[extract-cert-fields] step=gemini_call model=${GEMINI_MODEL} b64_len=${b64.length}`);
+    const t1 = Date.now();
+
+    // SPT-323 — bound the Gemini call so we return a clean timeout
+    // error instead of letting the Supabase gateway kill us mid-call
+    // with no response body. 120s is a generous ceiling — Vision on
+    // a complex cert page is ~40-90s in practice.
+    const ctrl = new AbortController();
+    const timeoutId = setTimeout(() => ctrl.abort(), 120_000);
+    let geminiRes: Response;
+    try {
+      geminiRes = await fetch(
+        `${GEMINI_BASE_URL}/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(geminiBody),
+          signal: ctrl.signal,
+        },
+      );
+    } catch (err: any) {
+      clearTimeout(timeoutId);
+      const aborted = err?.name === 'AbortError';
+      console.error(`[extract-cert-fields] gemini ${aborted ? 'timed out' : 'fetch failed'}:`, err);
+      return new Response(
+        JSON.stringify({
+          error: aborted
+            ? 'AI took too long — try a smaller / clearer photo or retry'
+            : `Gemini fetch failed: ${err?.message ?? 'network'}`,
+        }),
+        { status: aborted ? 504 : 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
+    clearTimeout(timeoutId);
+    console.log(`[extract-cert-fields] step=gemini_done ms=${Date.now() - t1} status=${geminiRes.status}`);
 
     const geminiData = await geminiRes.json();
     if (!geminiRes.ok) {
