@@ -59,10 +59,13 @@ OUTPUT ONLY valid JSON in this exact shape:
 Rules:
 - Position coordinates are NORMALISED 0..1 relative to image dimensions: x and y from top-left, w (width) and h (height) as fractions. Be ACCURATE — these drive the input-box overlay.
 - For scalar fields, "position" covers the empty input region (where the user writes), NOT the label text.
-- For tables, "columns" defines the SCHEMA once. "rowPositions" gives ONE position-rect per visible empty data row (the full row's bounding box). The app draws inputs by dividing each row rect into N columns. NEVER emit per-cell entries.
+- For tables, "columns" defines the SCHEMA once. "rowPositions" gives ONE position-rect per VISIBLE EMPTY data row only — do NOT include rows that already have data written in them. The app draws inputs by dividing each row rect into N columns. NEVER emit per-cell entries.
+- ROWS WITH EXISTING VALUES (handwritten or printed numeric/text data inside the cells) are NOT fillable — skip them. Only emit rowPositions for rows where every column is visibly blank.
 - Use snake_case keys. Types: text / date / number / checkbox / signature.
-- Ignore static text, headings, page numbers, legal boilerplate, and ALREADY-FILLED values.
-- If no fillable regions, return { "fields": [], "tables": [] }.`;
+- Ignore static text, headings, page numbers, legal boilerplate, and ALREADY-FILLED scalar fields.
+- If no fillable regions, return { "fields": [], "tables": [] }.
+
+Example: a circuit-table page with rows 1-5 already filled (lights, cooker, sockets) and rows 6-24 blank — emit ONE table with 19 rowPositions (rows 6 through 24 only), not 24.`;
 
 // Earlier versions used Gemini's `responseSchema` to enforce the shape,
 // but it isn't reliably supported alongside inline multimodal input —

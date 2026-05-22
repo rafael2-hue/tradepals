@@ -315,6 +315,8 @@ function OverlayInput({
   const width = Math.max(20, pos.w * imgWidth);
   const height = Math.max(18, pos.h * imgHeight);
 
+  const [focused, setFocused] = React.useState(false);
+
   if (field.type === 'checkbox') {
     const checked = value === true;
     return (
@@ -329,18 +331,24 @@ function OverlayInput({
             top,
             width,
             height,
-            backgroundColor: checked ? colors.payment + 'AA' : 'rgba(0,122,255,0.10)',
-            borderColor: colors.payment,
+            backgroundColor: checked ? colors.payment : 'transparent',
+            borderColor: checked ? colors.payment : 'rgba(0,122,255,0.30)',
             alignItems: 'center',
             justifyContent: 'center',
           },
         ]}
       >
-        {checked && <Ionicons name="checkmark" size={14} color="#fff" />}
+        {checked && <Ionicons name="checkmark" size={Math.min(14, height * 0.7)} color="#fff" />}
       </TouchableOpacity>
     );
   }
 
+  // Visual recipe: the box almost disappears when empty (dashed,
+  // 25% opacity outline, no fill) so the original cert reads
+  // cleanly. On focus the border solidifies + the fill nudges
+  // up so the user knows they're typing in the right slot. The
+  // typed value renders in ink-dark so it reads as if hand-written
+  // on the cert, not as form-app blue.
   return (
     <TextInput
       style={[
@@ -350,20 +358,22 @@ function OverlayInput({
           top,
           width,
           height,
-          color: colors.payment,
-          backgroundColor: 'rgba(0,122,255,0.06)',
-          borderColor: colors.payment,
+          color: '#0D0D0D',
+          backgroundColor: focused ? 'rgba(0,122,255,0.08)' : 'transparent',
+          borderColor: focused ? colors.payment : 'rgba(0,122,255,0.28)',
+          borderStyle: focused ? 'solid' : 'dashed',
           fontSize: Math.max(9, Math.min(13, height * 0.55)),
           paddingHorizontal: 3,
         },
       ]}
       value={value === null || value === undefined ? '' : String(value)}
       onChangeText={(s) => onChange(coerce(field.type, s))}
-      placeholder={field.label}
-      placeholderTextColor="rgba(0,122,255,0.35)"
+      placeholder=""
       keyboardType={keyboardFor(field.type)}
       autoCapitalize="none"
       autoCorrect={false}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
     />
   );
 }
