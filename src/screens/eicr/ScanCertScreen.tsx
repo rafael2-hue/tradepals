@@ -33,7 +33,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system';
+// expo-file-system v19 moved the read/write helpers behind a /legacy
+// import. The top-level export still exposes them but throws at
+// runtime ("readAsStringAsync ... is deprecated"). The /legacy path
+// keeps the same call shape working until we migrate to the new
+// File/Directory class-based API.
+import * as FileSystem from 'expo-file-system/legacy';
 
 // SPT-323 — expo-document-picker is a native module added in this
 // ticket. In Expo Go (or any build that predates the prebuild +
