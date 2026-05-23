@@ -570,9 +570,15 @@ export default function JobDetailScreen({
         job.customerPhone,
         q.job_summary,
       );
-      const paymentUrl = result.paymentUrl;
       const stripeCheckoutUrl = result.stripeCheckoutUrl;
-      await Clipboard.setStringAsync(paymentUrl);
+      // SPT-329 \u2014 clipboard gets the TRACKED redirect URL so when the
+      // electrician pastes it to the customer (WhatsApp / SMS / email),
+      // that click logs an `invoice_link_clicked` event on the timeline.
+      // The in-app browser still opens stripeCheckoutUrl directly
+      // because the electrician's own preview tap shouldn't pollute
+      // the customer-engagement signal.
+      const customerLink = result.redirectUrl ?? result.paymentUrl;
+      await Clipboard.setStringAsync(customerLink);
       Alert.alert(
         'Payment link copied',
         `The payment page is opening now. The link has also been copied to your clipboard \u2014 paste it to ${q.customer_name} so they can pay.`,
