@@ -9,7 +9,13 @@ import {
   Alert,
   TextInput,
   Keyboard,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
+import { supabase } from '../../lib/supabase';
+import { generateUUID } from '../../lib/utils';
+import type { CertTemplateSchema, CertField, CertTable } from '../../types/cert-template';
 import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
@@ -87,6 +93,22 @@ const STATUS_CHIPS: Array<{ id: StatusFilterId; label: string }> = [
 const HEADER_HEIGHT = 96;
 const HEADER_HEIGHT_EMPTY = 52;
 
+function formatTemplateDate(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// SPT-335 — shape we keep in state for the "My Templates" section.
+type TemplateRow = {
+  id: string;
+  name: string;
+  sourcePath: string;
+  sourceKind: 'image' | 'pdf';
+  schema: CertTemplateSchema;
+  createdAt: string;
+  thumbUrl: string | null;
+};
+
 export default function EICRListScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -94,6 +116,10 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
   const hideOnScroll = useScrollToHideTabBar();
   const [certificates, setCertificates] = useState<EICRCertificate[]>([]);
+  // SPT-335 — My Templates section. Each row is a saved scan template
+  // (cert_templates) plus a signed thumbnail URL we mint on fetch.
+  const [templates, setTemplates] = useState<TemplateRow[]>([]);
+  const [openingTemplateId, setOpeningTemplateId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState(TAB_ALL);
   // SPT-257 — sort + status filter state, persisted to AsyncStorage so
@@ -146,16 +172,115 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     }
   }, [user?.id]);
 
+  // SPT-335 — pull saved scan templates + mint short-lived signed URLs
+  // for their thumbnails. Image thumbnails preview directly; PDF
+  // sources show a generic doc tile until we wire page-1 extraction.
+  const fetchTemplates = useCallback(async () => {
+    if (!user?.id) return;
+    const { data, error } = await supabase
+      .from('cert_templates')
+      .select('id, name, source_path, source_kind, fields, created_at')
+      .eq('electrician_id', user.id)
+      .order('created_at', { ascending: false });
+    if (error) {
+      console.warn('[EICRList] fetchTemplates failed:', error.message);
+      return;
+    }
+    const rows = data ?? [];
+    const withUrls = await Promise.all(
+      rows.map(async (r) => {
+        let thumbUrl: string | null = null;
+        if (r.source_kind === 'image') {
+          const { data: signed } = await supabase.storage
+            .from('cert-templates')
+            .createSignedUrl(r.source_path, 300);
+          thumbUrl = signed?.signedUrl ?? null;
+        }
+        return {
+          id: r.id,
+          name: r.name,
+          sourcePath: r.source_path,
+          sourceKind: r.source_kind as 'image' | 'pdf',
+          schema: (r.fields ?? { fields: [], tables: [] }) as CertTemplateSchema,
+          createdAt: r.created_at,
+          thumbUrl,
+        } as TemplateRow;
+      }),
+    );
+    setTemplates(withUrls);
+  }, [user?.id]);
+
   useFocusEffect(
     useCallback(() => {
       fetchCertificates();
-    }, [fetchCertificates]),
+      fetchTemplates();
+    }, [fetchCertificates, fetchTemplates]),
   );
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await fetchCertificates();
+    await Promise.all([fetchCertificates(), fetchTemplates()]);
     setRefreshing(false);
+  };
+
+  // SPT-335 — opening a saved template downloads the source from
+  // Storage to local cache (FillCertScreen + PDF export expect a
+  // file:// URI, not a signed https:// one), then navigates with a
+  // fresh fill row.
+  const openTemplate = async (t: TemplateRow) => {
+    if (openingTemplateId) return;
+    setOpeningTemplateId(t.id);
+    try {
+      const { data: signed, error } = await supabase.storage
+        .from('cert-templates')
+        .createSignedUrl(t.sourcePath, 300);
+      if (error || !signed?.signedUrl) {
+        throw new Error(error?.message ?? 'Could not access template source');
+      }
+      const ext = t.sourceKind === 'pdf' ? 'pdf' : 'jpg';
+      const localUri = `${FileSystem.cacheDirectory}cert_template_${t.id}.${ext}`;
+      const dl = await FileSystem.downloadAsync(signed.signedUrl, localUri);
+      if (dl.status >= 400) throw new Error(`Download failed (${dl.status})`);
+      navigation.navigate('FillCert', {
+        templateId: t.id,
+        templateName: t.name,
+        sourceUri: dl.uri,
+        fields: t.schema.fields ?? [],
+        tables: t.schema.tables ?? [],
+      });
+    } catch (e: any) {
+      Alert.alert('Could not open template', e?.message ?? 'Unknown error');
+    } finally {
+      setOpeningTemplateId(null);
+    }
+  };
+
+  const handleDeleteTemplate = (t: TemplateRow) => {
+    Alert.alert(
+      'Delete template?',
+      `"${t.name}" and any fills made with it will be removed. This can't be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setTemplates((prev) => prev.filter((x) => x.id !== t.id));
+            // Cascade is set on cert_template_fills.template_id, so the
+            // fills row gets removed automatically by Postgres. Source
+            // image stays in Storage; cleanup is a follow-up.
+            const { error } = await supabase
+              .from('cert_templates')
+              .delete()
+              .eq('id', t.id);
+            if (error) {
+              console.warn('[EICRList] template delete failed:', error.message);
+              fetchTemplates();
+            }
+          },
+        },
+      ],
+    );
   };
 
   const swipeableRefs = useRef<Map<string, Swipeable>>(new Map());
@@ -370,10 +495,71 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
 
   const headerHeightForState = certificates.length === 0 ? HEADER_HEIGHT_EMPTY : HEADER_HEIGHT;
 
+  // SPT-335 — "My Templates" section. Always renders (even when there
+  // are no templates yet) so the user has a discoverable surface above
+  // their cert list. Tap a row -> opens FillCertScreen with a fresh
+  // fill from that template.
+  const templatesSection = (
+    <View style={styles.templatesSection}>
+      <View style={styles.templatesHeaderRow}>
+        <Text style={styles.templatesSectionLabel}>My Templates</Text>
+        {templates.length > 0 && (
+          <Text style={styles.templatesCount}>{templates.length}</Text>
+        )}
+      </View>
+      {templates.length === 0 ? (
+        <View style={styles.templatesEmpty}>
+          <Text style={styles.templatesEmptyText}>
+            Tap + at the top, choose New Certificate → Scan a cert to create a reusable template.
+          </Text>
+        </View>
+      ) : (
+        templates.map((t) => (
+          <TouchableOpacity
+            key={t.id}
+            style={styles.templateCard}
+            activeOpacity={0.7}
+            onPress={() => openTemplate(t)}
+            onLongPress={() => handleDeleteTemplate(t)}
+            accessibilityRole="button"
+            accessibilityLabel={t.name}
+            disabled={!!openingTemplateId}
+          >
+            <View style={styles.templateThumb}>
+              {t.thumbUrl ? (
+                <Image
+                  source={{ uri: t.thumbUrl }}
+                  style={StyleSheet.absoluteFillObject}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Ionicons name="document-text-outline" size={22} color={colors.text.tertiary} />
+              )}
+            </View>
+            <View style={styles.templateBody}>
+              <Text style={styles.templateName} numberOfLines={1}>{t.name}</Text>
+              <Text style={styles.templateMeta} numberOfLines={1}>
+                {(t.schema.fields?.length ?? 0) + (t.schema.tables?.length ?? 0)} fields · {formatTemplateDate(t.createdAt)}
+              </Text>
+            </View>
+            {openingTemplateId === t.id ? (
+              <ActivityIndicator size="small" color={colors.text.secondary} />
+            ) : (
+              <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+            )}
+          </TouchableOpacity>
+        ))
+      )}
+    </View>
+  );
+
+  const showEmptyScreen = certificates.length === 0 && templates.length === 0;
+
   return (
     <ScreenContainer scroll={false} padded={false} edges={[]}>
-      {certificates.length === 0 ? (
+      {showEmptyScreen ? (
         <View style={[styles.emptyWrapper, { paddingTop: insets.top + headerHeightForState }]}>
+          {templatesSection}
           <EmptyState
             icon="document-text-outline"
             title="No Certificates Yet"
@@ -385,6 +571,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           data={filteredCertificates}
           keyExtractor={(item) => item.id}
           renderItem={renderCertificate}
+          ListHeaderComponent={templatesSection}
           contentContainerStyle={[styles.listContent, { paddingTop: insets.top + headerHeightForState }]}
           {...hideOnScroll}
           refreshControl={
@@ -597,6 +784,70 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   emptyWrapper: {
     flex: 1,
     paddingHorizontal: layout.screenPadding,
+  },
+  // SPT-335 — My Templates section (sits above the cert list).
+  templatesSection: {
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
+    gap: spacing.sm,
+  },
+  templatesHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xs,
+  },
+  templatesSectionLabel: {
+    ...typography.overline,
+    color: colors.text.secondary,
+    letterSpacing: 1,
+  },
+  templatesCount: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+  },
+  templatesEmpty: {
+    padding: spacing.md,
+    borderRadius: radii.lg,
+    backgroundColor: colors.bg.card,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border.light,
+  },
+  templatesEmptyText: {
+    ...typography.caption,
+    color: colors.text.secondary,
+  },
+  templateCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.sm,
+    borderRadius: radii.lg,
+    backgroundColor: colors.bg.card,
+    ...shadows.sm,
+  },
+  templateThumb: {
+    width: 48,
+    height: 56,
+    borderRadius: radii.md,
+    backgroundColor: colors.bg.input,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  templateBody: {
+    flex: 1,
+  },
+  templateName: {
+    ...typography.label,
+    color: colors.text.primary,
+  },
+  templateMeta: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: 2,
   },
   listTitle: {
     ...typography.h2,
