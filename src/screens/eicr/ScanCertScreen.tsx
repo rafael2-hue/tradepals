@@ -52,6 +52,17 @@ try {
 } catch (e) {
   console.log('[ScanCert] expo-document-picker not available in this build');
 }
+
+// SPT-323 — native iOS document scanner (VisionKit / VNDocumentCameraVC).
+// Auto edge-detect + perspective correction + colour/B&W enhancement +
+// multi-page in one session. Falls back to plain camera pick in Expo Go.
+let DocumentScanner: any = null;
+try {
+  DocumentScanner = require('react-native-document-scanner-plugin').default;
+} catch (e) {
+  console.log('[ScanCert] react-native-document-scanner-plugin not available in this build');
+}
+
 import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -75,6 +86,29 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
   const [previewUri, setPreviewUri] = useState<string | null>(null);
 
   const handleCamera = async () => {
+    // SPT-323 — primary scan path uses iOS VisionKit's native document
+    // scanner: auto corners + perspective correction + colour/B&W
+    // enhancement + multi-page. Falls back to the plain ImagePicker
+    // camera in Expo Go (where the native module isn't registered).
+    if (DocumentScanner) {
+      try {
+        const result = await DocumentScanner.scanDocument({
+          croppedImageQuality: 90,
+          maxNumDocuments: 1,
+        });
+        const scanned: string[] = result?.scannedImages ?? [];
+        if (!scanned.length) return; // user cancelled
+        // v1: take the first scanned page. Multi-page support is a
+        // follow-up (SPT-338 — would feed all pages into a multi-page
+        // template). For now, additional pages are silently dropped.
+        await runPipeline(scanned[0], 'image', 'image/jpeg');
+        return;
+      } catch (err: any) {
+        console.warn('[ScanCert] document scanner failed, falling back:', err?.message);
+        // Drop through to the plain camera below.
+      }
+    }
+
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
       Alert.alert('Camera access needed', 'Allow camera access in Settings to scan a cert.');
@@ -82,10 +116,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
     }
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      // SPT-323 — keep upload light (was 0.85). Gemini Vision handles
-      // 0.5-quality JPEGs just as well for label extraction, and the
-      // round-trip + extraction latency drops 3-4× vs full quality.
-      quality: 0.5,
+      quality: 0.6,
     });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
@@ -215,9 +246,9 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
 
           <View style={styles.pickActions}>
             <PickAction
-              icon="camera"
-              title="Take Photo"
-              subtitle="Snap a paper cert"
+              icon="scan"
+              title="Scan a cert"
+              subtitle="Auto-crop + perspective + B&W enhance"
               onPress={handleCamera}
               colors={colors}
               styles={styles}
