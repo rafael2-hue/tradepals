@@ -79,7 +79,14 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
 
-  const [imgAspect, setImgAspect] = useState<number>(1 / 1.414);
+  // Aspect ratio (height / width). Default to A4 portrait while
+  // Image.getSize resolves. Defended against EXIF-rotated images that
+  // report landscape dims for what's actually portrait.
+  const [imgAspect, setImgAspect] = useState<number>(1.414);
+  // Actual rendered canvas width (set via onLayout). The screen-width
+  // constant doesn't account for safe-area insets / parent padding;
+  // measuring the wrapper is more reliable for overlay coordinates.
+  const [canvasWidth, setCanvasWidth] = useState<number>(SCREEN_W);
   const [fields, setFields] = useState<CertField[]>(existingFields ?? []);
   const [values, setValues] = useState<Record<string, CertScalarValue>>(
     (existingValues?.fields as any) ?? {},
@@ -104,7 +111,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     );
   }, [sourceUri]);
 
-  const imgHeight = SCREEN_W * imgAspect;
+  const imgHeight = canvasWidth * imgAspect;
 
   // Debounced autosave to cert_templates (values + fields).
   useEffect(() => {
@@ -255,28 +262,36 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          style={{ width: SCREEN_W, height: imgHeight }}
-          contentContainerStyle={{ width: SCREEN_W, height: imgHeight }}
-          maximumZoomScale={4}
-          minimumZoomScale={1}
-          bouncesZoom
-          showsHorizontalScrollIndicator={false}
-          showsVerticalScrollIndicator={false}
-          pinchGestureEnabled
-          keyboardShouldPersistTaps="handled"
+        {/* SPT-323 phase B — canvas is a single fixed-aspect box with
+            overflow: hidden. Pinch-zoom was sitting in another
+            ScrollView that turned out to be the cause of the
+            right-side cropping (its contentSize grew when child
+            absolute positions overflowed). Static canvas now; zoom is
+            queued as a follow-up using react-native-zoom-view or
+            similar that doesn't widen its contentSize on overflow. */}
+        <View
+          onLayout={(e) => {
+            const w = e.nativeEvent.layout.width;
+            if (Number.isFinite(w) && w > 0) setCanvasWidth(w);
+          }}
+          style={{ width: '100%', overflow: 'hidden' }}
         >
           <Pressable
-            style={[styles.canvas, { width: SCREEN_W, height: imgHeight, overflow: 'hidden' }]}
+            style={[
+              styles.canvas,
+              {
+                width: '100%',
+                aspectRatio: 1 / imgAspect,
+                overflow: 'hidden',
+              },
+            ]}
             onPress={(e) => {
-              // Only treat as "tap empty area to add a box" when nothing
-              // else absorbed the tap — children get first dibs.
               handleCanvasTap(e.nativeEvent.locationX, e.nativeEvent.locationY);
             }}
           >
             <Image
               source={{ uri: sourceUri }}
-              style={{ width: '100%', height: '100%' }}
+              style={StyleSheet.absoluteFillObject}
               resizeMode="contain"
             />
             {fields.map((f) => (
@@ -284,7 +299,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                 key={f.key}
                 field={f}
                 value={values[f.key]}
-                imgWidth={SCREEN_W}
+                imgWidth={canvasWidth}
                 imgHeight={imgHeight}
                 focused={focusedFieldKey === f.key}
                 onFocus={() => setFocusedFieldKey(f.key)}
@@ -296,7 +311,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
               />
             ))}
           </Pressable>
-        </ScrollView>
+        </View>
 
         <View style={styles.belowCanvas}>
           <Text style={styles.helpLine}>
