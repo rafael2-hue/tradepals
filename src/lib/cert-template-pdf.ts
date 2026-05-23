@@ -15,7 +15,11 @@
 // pdf-lib is pure JS so this works in Expo Go. Output files land in
 // FileSystem.cacheDirectory; callers share via expo-sharing.
 
-import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, rgb } from 'pdf-lib';
+// @cantoo/pdf-lib — fork of pdf-lib that fixes the Hermes
+// "Cannot read property '__extends' of undefined" crash by inlining
+// tslib helpers instead of relying on the runtime import resolution
+// Metro can't satisfy in production bundles. Drop-in API match.
+import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, rgb } from '@cantoo/pdf-lib';
 import { CertField, CertFillValues, CertTable } from '../types/cert-template';
 
 let Sharing: any = null;
