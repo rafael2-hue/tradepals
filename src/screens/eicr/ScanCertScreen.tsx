@@ -72,7 +72,18 @@ import { ScreenContainer, ScreenHeader, Button } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { generateUUID } from '../../lib/utils';
-type Stage = 'pick' | 'uploading' | 'error';
+// SPT-339 — react-native-pdf-thumbnail rasterizes each PDF page to a
+// JPG so we can render it in the editor canvas. Native module: falls
+// back gracefully in Expo Go (we tell the user to use Take Photo
+// instead, same as the document scanner fallback).
+let PdfThumbnail: any = null;
+try {
+  PdfThumbnail = require('react-native-pdf-thumbnail').default;
+} catch {
+  console.log('[ScanCert] react-native-pdf-thumbnail not available');
+}
+
+type Stage = 'pick' | 'rasterizing' | 'uploading' | 'error';
 
 export default function ScanCertScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
@@ -118,16 +129,19 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
   };
 
   const handleLibrary = async () => {
+    // SPT-338 — multi-select to match the scanner's multi-page output.
+    // Photos picked in order become pages in that order.
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      // SPT-323 — keep upload light (was 0.85). Gemini Vision handles
-      // 0.5-quality JPEGs just as well for label extraction, and the
-      // round-trip + extraction latency drops 3-4× vs full quality.
+      allowsMultipleSelection: true,
+      selectionLimit: 24,
+      orderedSelection: true,
       quality: 0.5,
     });
-    if (result.canceled || !result.assets?.[0]) return;
-    const asset = result.assets[0];
-    await runPipeline([asset.uri], 'image', asset.mimeType ?? 'image/jpeg');
+    if (result.canceled || !result.assets?.length) return;
+    const uris = result.assets.map((a) => a.uri);
+    const mime = result.assets[0].mimeType ?? 'image/jpeg';
+    await runPipeline(uris, 'image', mime);
   };
 
   const handleFile = async () => {
@@ -141,11 +155,27 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
     const result = await DocumentPicker.getDocumentAsync({
       type: ['application/pdf', 'image/*'],
       copyToCacheDirectory: true,
+      multiple: true,
     });
-    if (result.canceled || !result.assets?.[0]) return;
-    const asset = result.assets[0];
-    const kind: 'image' | 'pdf' = asset.mimeType === 'application/pdf' ? 'pdf' : 'image';
-    await runPipeline([asset.uri], kind, asset.mimeType ?? 'application/octet-stream');
+    if (result.canceled || !result.assets?.length) return;
+    const assets = result.assets;
+    // If any asset is a PDF, the whole batch is treated as PDF source
+    // (one PDF per cert template — mixing PDFs and loose images in a
+    // single template isn't supported yet; we'd need to rasterize the
+    // PDF pages first to merge their preview with the loose images,
+    // and that's a separate flow).
+    const anyPdf = assets.some((a) => a.mimeType === 'application/pdf');
+    if (anyPdf && assets.length > 1) {
+      Alert.alert(
+        'One PDF at a time',
+        'Pick a single PDF, or pick multiple images. Mixing them in one cert needs the upcoming PDF-page-rasterize flow.',
+      );
+      return;
+    }
+    const kind: 'image' | 'pdf' = anyPdf ? 'pdf' : 'image';
+    const uris = assets.map((a) => a.uri);
+    const mime = assets[0].mimeType ?? (anyPdf ? 'application/pdf' : 'image/jpeg');
+    await runPipeline(uris, kind, mime);
   };
 
   const runPipeline = async (
@@ -162,17 +192,40 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
       setErrorMsg(null);
       setPreviewUri(sourceKind === 'image' ? localUris[0] : null);
 
-      setStage('uploading');
       const templateId = generateUUID();
-      const ext = sourceKind === 'pdf' ? 'pdf' : (mimeType.split('/')[1] || 'jpg');
-      const contentType = sourceKind === 'pdf' ? 'application/pdf' : mimeType;
 
-      // SPT-338 — upload one Storage object per scanned page.
-      // source_paths[i] is the path for page i (0-indexed).
+      // ── PDF source ─────────────────────────────────────────────────
+      // SPT-339 — rasterize each page so the editor canvas has an
+      // image to render. Keep the original PDF in Storage so export
+      // can copy its vector pages and overlay form widgets on top.
+      let pageImageUris: string[] = [];
+      let originalPdfPath: string | null = null;
+      let originalPdfLocalUri: string | null = null;
+
+      if (sourceKind === 'pdf') {
+        if (!PdfThumbnail) {
+          throw new Error(
+            'PDF rasterizer not available in Expo Go. Use Take Photo or rebuild the dev client.',
+          );
+        }
+        setStage('rasterizing');
+        const thumbs = await PdfThumbnail.generateAllPages(localUris[0], 80);
+        if (!thumbs?.length) throw new Error('PDF has no pages');
+        pageImageUris = thumbs.map((t: any) => t.uri);
+        originalPdfLocalUri = localUris[0];
+      } else {
+        pageImageUris = localUris;
+      }
+
+      setStage('uploading');
+      const contentType = 'image/jpeg';
+
+      // SPT-338 — upload one Storage object per page (always JPG;
+      // PDF source pages are rasterized to JPG above).
       const sourcePaths: string[] = [];
-      for (let i = 0; i < localUris.length; i++) {
-        const uri = localUris[i];
-        const path = `${user.id}/${templateId}/page_${String(i).padStart(3, '0')}.${ext}`;
+      for (let i = 0; i < pageImageUris.length; i++) {
+        const uri = pageImageUris[i];
+        const path = `${user.id}/${templateId}/page_${String(i).padStart(3, '0')}.jpg`;
         const base64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
         const bytes = decodeBase64(base64);
         const { error: upErr } = await supabase.storage
@@ -182,15 +235,28 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         sourcePaths.push(path);
       }
 
+      // SPT-339 — upload the original PDF alongside the rasterized
+      // images so the exporter can use it as the page base later.
+      if (originalPdfLocalUri) {
+        originalPdfPath = `${user.id}/${templateId}/original.pdf`;
+        const b64 = await FileSystem.readAsStringAsync(originalPdfLocalUri, { encoding: 'base64' });
+        const { error: pdfErr } = await supabase.storage
+          .from('cert-templates')
+          .upload(originalPdfPath, decodeBase64(b64), {
+            contentType: 'application/pdf',
+            upsert: false,
+          });
+        if (pdfErr) throw new Error(`PDF upload failed: ${pdfErr.message}`);
+      }
+
       const { error: insErr } = await supabase.from('cert_templates').insert({
         id: templateId,
         electrician_id: user.id,
         name: defaultName(sourceKind),
-        // Back-compat: keep source_path = first page so legacy queries
-        // (e.g. the My Templates thumbnail signer) still work.
         source_path: sourcePaths[0],
         source_paths: sourcePaths,
         source_kind: sourceKind,
+        original_pdf_path: originalPdfPath,
         fields: { fields: [], tables: [] },
       });
       if (insErr) throw new Error(`Could not save template row: ${insErr.message}`);
@@ -198,7 +264,8 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
       navigation.replace('CertEditor', {
         templateId,
         templateName: defaultName(sourceKind),
-        sourceUris: localUris,
+        sourceUris: pageImageUris,
+        originalPdfUri: originalPdfLocalUri,
       });
     } catch (err: any) {
       console.error('[ScanCert] pipeline failed:', err);
@@ -248,7 +315,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         </ScrollView>
       )}
 
-      {stage === 'uploading' && (
+      {(stage === 'rasterizing' || stage === 'uploading') && (
         <View style={styles.busyRoot}>
           {previewUri && (
             <Image
@@ -259,7 +326,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
           )}
           <ActivityIndicator size="large" color={colors.payment} style={{ marginTop: spacing.lg }} />
           <Text style={styles.busyLabel}>
-            Uploading your cert…
+            {stage === 'rasterizing' ? 'Reading the PDF…' : 'Uploading your cert…'}
           </Text>
         </View>
       )}

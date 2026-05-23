@@ -19,7 +19,9 @@
 // "Cannot read property '__extends' of undefined" crash by inlining
 // tslib helpers instead of relying on the runtime import resolution
 // Metro can't satisfy in production bundles. Drop-in API match.
-import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, rgb } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFFont, PDFImage, PDFPage, degrees, rgb } from '@cantoo/pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+import { Asset } from 'expo-asset';
 import { CertField, CertFillValues, CertTable } from '../types/cert-template';
 
 let Sharing: any = null;
@@ -72,6 +74,36 @@ async function writePdfToCache(bytes: Uint8Array, name: string): Promise<string>
   const uri = `${FileSystem.cacheDirectory}${name}`;
   await FileSystem.writeAsStringAsync(uri, uint8ToBase64(bytes), { encoding: 'base64' });
   return uri;
+}
+
+// ── font embedding ───────────────────────────────────────────────────
+// StandardFonts.Helvetica is WinAnsi-only — no ✓, no £, no curly
+// apostrophes. We bundle Inter (the brand language) and embed it via
+// fontkit so PDFs render real UK / EU glyphs.
+
+let cachedRegular: Uint8Array | null = null;
+let cachedBold: Uint8Array | null = null;
+
+async function loadFontBytes(mod: number): Promise<Uint8Array> {
+  const asset = Asset.fromModule(mod);
+  if (!asset.localUri) await asset.downloadAsync();
+  const uri = asset.localUri ?? asset.uri;
+  if (!FileSystem) throw new Error('expo-file-system unavailable');
+  const b64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+  return base64ToUint8(b64);
+}
+
+async function embedAppFonts(pdf: PDFDocument): Promise<{ regular: PDFFont; bold: PDFFont }> {
+  pdf.registerFontkit(fontkit);
+  if (!cachedRegular) {
+    cachedRegular = await loadFontBytes(require('../../assets/fonts/Inter-Regular.ttf'));
+  }
+  if (!cachedBold) {
+    cachedBold = await loadFontBytes(require('../../assets/fonts/Inter-Bold.ttf'));
+  }
+  const regular = await pdf.embedFont(cachedRegular, { subset: true });
+  const bold = await pdf.embedFont(cachedBold, { subset: true });
+  return { regular, bold };
 }
 
 async function embedImage(pdf: PDFDocument, uri: string): Promise<PDFImage> {
@@ -140,13 +172,22 @@ export async function imageToPdf(opts: {
 
 export async function exportFilledCertPdf(opts: {
   templateName: string;
-  // Either a single sourceUri (legacy) or N pages.
   sourceUri?: string;
   sourceUris?: string[];
+  originalPdfUri?: string | null;
+  pageRotations?: number[];
   fields: CertField[];
   tables: CertTable[];
   values: CertFillValues;
 }): Promise<void> {
+  // SPT-339 — when the cert was ingested from an existing PDF, use
+  // it as the page base. Vector text + branding stays intact and we
+  // just draw values on top. Otherwise (scan / photo), fall back to
+  // image-overlay on a fresh A4 portrait page.
+  if (opts.originalPdfUri) {
+    return exportFilledOntoOriginalPdf(opts);
+  }
+
   const pages = opts.sourceUris ?? (opts.sourceUri ? [opts.sourceUri] : []);
   if (pages.length === 0) throw new Error('exportFilledCertPdf needs at least one page');
 
@@ -156,11 +197,8 @@ export async function exportFilledCertPdf(opts: {
   pdf.setCreator('TradePals (pdf-lib)');
   pdf.setCreationDate(new Date());
 
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const fontBold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const { regular: font, bold: fontBold } = await embedAppFonts(pdf);
 
-  // SPT-338 — one PDF page per scanned source page. Fields and table
-  // rows route to their respective page by pageIndex.
   for (let p = 0; p < pages.length; p++) {
     const img = await embedImage(pdf, pages[p]);
     const page = pdf.addPage([PAGE_W, PAGE_H]);
@@ -172,6 +210,9 @@ export async function exportFilledCertPdf(opts: {
 
     page.drawImage(img, { x: imgX, y: imgY, width: imgW, height: imgH });
 
+    const rot = (opts.pageRotations?.[p] ?? 0) % 360;
+    if (rot) page.setRotation(degrees(rot));
+
     const fieldsOnPage = opts.fields.filter((f) => (f.pageIndex ?? 0) === p);
     for (const f of fieldsOnPage) {
       if (!f.position) continue;
@@ -179,7 +220,6 @@ export async function exportFilledCertPdf(opts: {
       if (v === undefined || v === null || v === '') continue;
       drawValueAt(page, f.type, v, {
         x: imgX + f.position.x * imgW,
-        // pdf-lib origin is bottom-left; editor is top-left.
         y: PAGE_H - imgY - (f.position.y + f.position.h) * imgH,
         w: f.position.w * imgW,
         h: f.position.h * imgH,
@@ -214,11 +254,83 @@ export async function exportFilledCertPdf(opts: {
 
   const bytes = await pdf.save();
   const uri = await writePdfToCache(bytes, `${slug(opts.templateName)}_${Date.now()}.pdf`);
+  await shareIfPossible(uri, opts.templateName);
+}
 
+// SPT-339 — flat export with original PDF as page base.
+async function exportFilledOntoOriginalPdf(opts: {
+  templateName: string;
+  originalPdfUri?: string | null;
+  pageRotations?: number[];
+  fields: CertField[];
+  tables: CertTable[];
+  values: CertFillValues;
+}): Promise<void> {
+  if (!opts.originalPdfUri) throw new Error('originalPdfUri required');
+  const origBytes = await readFileAsBytes(opts.originalPdfUri);
+  const pdf = await PDFDocument.load(origBytes);
+  pdf.setTitle(opts.templateName);
+  pdf.setProducer('TradePals');
+  pdf.setCreator('TradePals (pdf-lib + original)');
+  pdf.setModificationDate(new Date());
+
+  const { regular: font, bold: fontBold } = await embedAppFonts(pdf);
+  const pages = pdf.getPages();
+
+  for (let p = 0; p < pages.length; p++) {
+    const page = pages[p];
+    const pw = page.getWidth();
+    const ph = page.getHeight();
+    const rot = (opts.pageRotations?.[p] ?? 0) % 360;
+    if (rot) page.setRotation(degrees(rot));
+    const fieldsOnPage = opts.fields.filter((f) => (f.pageIndex ?? 0) === p);
+    for (const f of fieldsOnPage) {
+      if (!f.position) continue;
+      const v = opts.values.fields?.[f.key];
+      if (v === undefined || v === null || v === '') continue;
+      drawValueAt(page, f.type, v, {
+        x: f.position.x * pw,
+        y: ph - (f.position.y + f.position.h) * ph,
+        w: f.position.w * pw,
+        h: f.position.h * ph,
+        font,
+        fontBold,
+      });
+    }
+    for (const t of opts.tables) {
+      const rows = opts.values.tables?.[t.key] ?? [];
+      if (!t.rowPositions?.length) continue;
+      t.rowPositions.forEach((rp, rowIdx) => {
+        const row = rows[rowIdx];
+        if (!row) return;
+        const colCount = t.columns.length;
+        const colW = rp.w / colCount;
+        t.columns.forEach((c, colIdx) => {
+          const v = row[c.key];
+          if (v === undefined || v === null || v === '') return;
+          drawValueAt(page, c.type, v, {
+            x: (rp.x + colW * colIdx) * pw,
+            y: ph - (rp.y + rp.h) * ph,
+            w: colW * pw,
+            h: rp.h * ph,
+            font,
+            fontBold,
+          });
+        });
+      });
+    }
+  }
+
+  const bytes = await pdf.save();
+  const uri = await writePdfToCache(bytes, `${slug(opts.templateName)}_${Date.now()}.pdf`);
+  await shareIfPossible(uri, opts.templateName);
+}
+
+async function shareIfPossible(uri: string, title: string) {
   if (Sharing && (await Sharing.isAvailableAsync())) {
     await Sharing.shareAsync(uri, {
       mimeType: 'application/pdf',
-      dialogTitle: opts.templateName,
+      dialogTitle: title,
       UTI: 'com.adobe.pdf',
     });
   }
@@ -241,10 +353,18 @@ export async function exportFillableCertPdf(opts: {
   templateName: string;
   sourceUri?: string;
   sourceUris?: string[];
+  originalPdfUri?: string | null;
+  pageRotations?: number[];
   fields: CertField[];
   tables: CertTable[];
   values: CertFillValues;
 }): Promise<void> {
+  // SPT-339 — same branch as the flat path: use original PDF when
+  // present, fall back to image-overlay otherwise.
+  if (opts.originalPdfUri) {
+    return exportFillableOntoOriginalPdf(opts);
+  }
+
   const pages = opts.sourceUris ?? (opts.sourceUri ? [opts.sourceUri] : []);
   if (pages.length === 0) throw new Error('exportFillableCertPdf needs at least one page');
 
@@ -254,7 +374,7 @@ export async function exportFillableCertPdf(opts: {
   pdf.setCreator('TradePals (pdf-lib AcroForm)');
   pdf.setCreationDate(new Date());
 
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const { regular: font } = await embedAppFonts(pdf);
   const form = pdf.getForm();
   // Used to disambiguate same-keyed fields if a page re-uses a key.
   const usedNames = new Set<string>();
@@ -276,6 +396,9 @@ export async function exportFillableCertPdf(opts: {
     const imgH = fit.h;
 
     page.drawImage(img, { x: imgX, y: imgY, width: imgW, height: imgH });
+
+    const rot = (opts.pageRotations?.[p] ?? 0) % 360;
+    if (rot) page.setRotation(degrees(rot));
 
     const fieldsOnPage = opts.fields.filter((f) => (f.pageIndex ?? 0) === p);
     for (const f of fieldsOnPage) {
@@ -340,14 +463,69 @@ export async function exportFillableCertPdf(opts: {
 
   const bytes = await pdf.save();
   const uri = await writePdfToCache(bytes, `${slug(opts.templateName)}_fillable_${Date.now()}.pdf`);
+  await shareIfPossible(uri, opts.templateName);
+}
 
-  if (Sharing && (await Sharing.isAvailableAsync())) {
-    await Sharing.shareAsync(uri, {
-      mimeType: 'application/pdf',
-      dialogTitle: opts.templateName,
-      UTI: 'com.adobe.pdf',
-    });
+// SPT-339 — fillable export with original PDF as page base.
+async function exportFillableOntoOriginalPdf(opts: {
+  templateName: string;
+  originalPdfUri?: string | null;
+  pageRotations?: number[];
+  fields: CertField[];
+  tables: CertTable[];
+  values: CertFillValues;
+}): Promise<void> {
+  if (!opts.originalPdfUri) throw new Error('originalPdfUri required');
+  const origBytes = await readFileAsBytes(opts.originalPdfUri);
+  const pdf = await PDFDocument.load(origBytes);
+  pdf.setTitle(opts.templateName);
+  pdf.setProducer('TradePals');
+  pdf.setCreator('TradePals (pdf-lib AcroForm + original)');
+  pdf.setModificationDate(new Date());
+
+  const { regular: font } = await embedAppFonts(pdf);
+  const form = pdf.getForm();
+  const usedNames = new Set<string>();
+  const uniqueName = (base: string) => {
+    let n = base;
+    let i = 2;
+    while (usedNames.has(n)) n = `${base}_${i++}`;
+    usedNames.add(n);
+    return n;
+  };
+
+  const pages = pdf.getPages();
+  for (let p = 0; p < pages.length; p++) {
+    const page = pages[p];
+    const pw = page.getWidth();
+    const ph = page.getHeight();
+    const rot = (opts.pageRotations?.[p] ?? 0) % 360;
+    if (rot) page.setRotation(degrees(rot));
+    const fieldsOnPage = opts.fields.filter((f) => (f.pageIndex ?? 0) === p);
+    for (const f of fieldsOnPage) {
+      if (!f.position) continue;
+      const v = opts.values.fields?.[f.key];
+      const x = f.position.x * pw;
+      const y = ph - (f.position.y + f.position.h) * ph;
+      const w = f.position.w * pw;
+      const h = f.position.h * ph;
+      const name = uniqueName(`p${p}_${f.key}`);
+      if (f.type === 'checkbox') {
+        const cb = form.createCheckBox(name);
+        if (v === true) cb.check();
+        cb.addToPage(page, { x, y, width: w, height: h, borderWidth: 0 });
+        continue;
+      }
+      const tf = form.createTextField(name);
+      if (v !== undefined && v !== null && v !== '') tf.setText(String(v));
+      tf.setFontSize(Math.max(7, Math.min(11, h * 0.65)));
+      tf.addToPage(page, { x, y, width: w, height: h, font, borderWidth: 0 });
+    }
   }
+
+  const bytes = await pdf.save();
+  const uri = await writePdfToCache(bytes, `${slug(opts.templateName)}_fillable_${Date.now()}.pdf`);
+  await shareIfPossible(uri, opts.templateName);
 }
 
 function drawValueAt(
@@ -360,22 +538,17 @@ function drawValueAt(
 
   if (type === 'checkbox') {
     if (value === true) {
-      // Filled square via two overlapping strokes — pdf-lib doesn't
-      // have a glyph for ✓ in StandardFonts (WinAnsi only).
-      const cx = x + w / 2;
-      const cy = y + h / 2;
-      const sz = Math.min(w, h) * 0.55;
-      page.drawLine({
-        start: { x: cx - sz / 2, y: cy },
-        end: { x: cx - sz / 8, y: cy - sz / 2.5 },
-        thickness: Math.max(1, h * 0.08),
-        color: rgb(0.05, 0.1, 0.5),
-      });
-      page.drawLine({
-        start: { x: cx - sz / 8, y: cy - sz / 2.5 },
-        end: { x: cx + sz / 2, y: cy + sz / 2.5 },
-        thickness: Math.max(1, h * 0.08),
-        color: rgb(0.05, 0.1, 0.5),
+      // Embedded Inter has ✓ (U+2713) — draw it sized to fit the
+      // editor box, near-black to match other field text.
+      const glyph = '✓';
+      const size = Math.min(w, h) * 0.85;
+      const textW = fontBold.widthOfTextAtSize(glyph, size);
+      page.drawText(glyph, {
+        x: x + (w - textW) / 2,
+        y: y + (h - size) / 2 + size * 0.18,
+        size,
+        font: fontBold,
+        color: rgb(0.05, 0.05, 0.05),
       });
     }
     return;

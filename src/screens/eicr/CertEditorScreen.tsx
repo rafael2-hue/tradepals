@@ -45,6 +45,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { generateUUID } from '../../lib/utils';
 import { exportFilledCertPdf, exportFillableCertPdf } from '../../lib/cert-template-pdf';
+import { offerSourceSheet, pickPages, decodeBase64 } from '../../lib/cert-page-pick';
+// SPT-341 — append-pages flow imports FileSystem to base64 the new
+// pages before uploading them to Storage.
+import * as FileSystem from 'expo-file-system/legacy';
 import {
   CertField,
   CertFieldType,
@@ -60,9 +64,13 @@ type RouteParams = {
   sourceUri?: string;
   // SPT-338 — multi-page sources, one entry per page.
   sourceUris?: string[];
+  // SPT-339 — when ingested from an existing PDF, the original is
+  // cached locally so export can use its vector pages as the base.
+  originalPdfUri?: string | null;
   // When opening an existing cert from "My Templates":
   existingFields?: CertField[];
   existingValues?: CertFillValues;
+  existingPageRotations?: number[];
 };
 
 const SCREEN_W = Dimensions.get('window').width;
@@ -76,8 +84,16 @@ const DEFAULT_SIZE: Record<CertFieldType, { w: number; h: number }> = {
 };
 
 export default function CertEditorScreen({ route, navigation }: { route: any; navigation: any }) {
-  const { templateId, templateName, sourceUri, sourceUris, existingFields, existingValues } =
-    route.params as RouteParams;
+  const {
+    templateId,
+    templateName,
+    sourceUri,
+    sourceUris,
+    originalPdfUri,
+    existingFields,
+    existingValues,
+    existingPageRotations,
+  } = route.params as RouteParams;
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
@@ -85,13 +101,23 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   // SPT-338 — pages array; falls back to a single page if only
   // sourceUri was passed (legacy callers / library pick / single
   // scanner page).
-  const pages = useMemo<string[]>(() => {
+  // SPT-340 — pages + rotations live in state so the user can reorder,
+  // delete, and rotate them in-place.
+  const initialPages = useMemo<string[]>(() => {
     if (sourceUris && sourceUris.length > 0) return sourceUris;
     if (sourceUri) return [sourceUri];
     return [];
   }, [sourceUri, sourceUris]);
+  const [pages, setPages] = useState<string[]>(initialPages);
+  const [rotations, setRotations] = useState<number[]>(() => {
+    if (existingPageRotations && existingPageRotations.length === initialPages.length) {
+      return existingPageRotations;
+    }
+    return initialPages.map(() => 0);
+  });
   const [pageIdx, setPageIdx] = useState(0);
   const currentPageUri = pages[pageIdx] ?? pages[0];
+  const currentRotation = rotations[pageIdx] ?? 0;
 
   // Per-page aspect ratio so each page renders at its correct size.
   const [imgAspect, setImgAspect] = useState<number>(1.414);
@@ -121,7 +147,12 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     );
   }, [currentPageUri]);
 
-  const imgHeight = canvasWidth * imgAspect;
+  // SPT-340 — when the page is rotated 90° or 270°, the visible aspect
+  // ratio inverts. Canvas dimensions, field overlays, and PDF export
+  // coords all need to operate in the rotated frame.
+  const isQuarterTurn = currentRotation % 180 !== 0;
+  const effectiveAspect = isQuarterTurn ? 1 / imgAspect : imgAspect;
+  const imgHeight = canvasWidth * effectiveAspect;
 
   // Fields visible on the current page (pageIndex undefined = page 0).
   const fieldsOnPage = useMemo(
@@ -129,14 +160,23 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     [fields, pageIdx],
   );
 
-  // Debounced autosave to cert_templates (values + fields).
+  const rotationsRef = useRef(rotations);
+  rotationsRef.current = rotations;
+
+  // Debounced autosave to cert_templates (values + fields + page state).
   useEffect(() => {
     if (!user?.id || !templateId) return;
     const t = setTimeout(() => {
       supabase
         .from('cert_templates')
         .update({
-          fields: { fields: fieldsRef.current, tables: [] },
+          fields: {
+            fields: fieldsRef.current,
+            tables: [],
+            // SPT-340 — page rotation state lives next to fields so it
+            // travels with the schema on reload.
+            pageRotations: rotationsRef.current,
+          },
           values: { fields: valuesRef.current, tables: {} },
           updated_at: new Date().toISOString(),
         })
@@ -146,7 +186,157 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         });
     }, 600);
     return () => clearTimeout(t);
-  }, [fields, values, templateId, user?.id]);
+  }, [fields, values, rotations, templateId, user?.id]);
+
+  // ── SPT-340 page operations ───────────────────────────────────────
+  // Move page i to position j. Updates rotations + every field's
+  // pageIndex so anything anchored to the moved pages still lands on
+  // the right page after the swap.
+  const movePage = (from: number, to: number) => {
+    if (from === to) return;
+    if (from < 0 || from >= pages.length || to < 0 || to >= pages.length) return;
+    setPages((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+    setRotations((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+    setFields((prev) =>
+      prev.map((f) => {
+        const cur = f.pageIndex ?? 0;
+        if (cur === from) return { ...f, pageIndex: to };
+        if (from < to && cur > from && cur <= to) return { ...f, pageIndex: cur - 1 };
+        if (from > to && cur >= to && cur < from) return { ...f, pageIndex: cur + 1 };
+        return f;
+      }),
+    );
+    setPageIdx(to);
+  };
+
+  const deletePage = (idx: number) => {
+    if (pages.length <= 1) {
+      Alert.alert('Can’t delete the only page', 'A cert needs at least one page.');
+      return;
+    }
+    Alert.alert('Delete this page?', `Page ${idx + 1} and any fields on it will be removed.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete page',
+        style: 'destructive',
+        onPress: () => {
+          setPages((prev) => prev.filter((_, i) => i !== idx));
+          setRotations((prev) => prev.filter((_, i) => i !== idx));
+          setFields((prev) =>
+            prev
+              .filter((f) => (f.pageIndex ?? 0) !== idx)
+              .map((f) => {
+                const cur = f.pageIndex ?? 0;
+                return cur > idx ? { ...f, pageIndex: cur - 1 } : f;
+              }),
+          );
+          setPageIdx((cur) => Math.max(0, Math.min(cur, pages.length - 2)));
+        },
+      },
+    ]);
+  };
+
+  // Rotate the current page 90° clockwise. Field positions on this
+  // page are remapped so what was at (x, y, w, h) lands at the same
+  // physical spot in the rotated frame: (1 - y - h, x, h, w).
+  const rotatePage = (idx: number) => {
+    setRotations((prev) => prev.map((r, i) => (i === idx ? (r + 90) % 360 : r)));
+    setFields((prev) =>
+      prev.map((f) => {
+        if ((f.pageIndex ?? 0) !== idx || !f.position) return f;
+        const p = f.position;
+        return { ...f, position: { x: 1 - p.y - p.h, y: p.x, w: p.h, h: p.w } };
+      }),
+    );
+  };
+
+  const openPageMenu = () => {
+    const canUp = pageIdx > 0;
+    const canDown = pageIdx < pages.length - 1;
+    const opts: { text: string; onPress?: () => void; style?: 'destructive' | 'cancel' }[] = [];
+    if (canUp) opts.push({ text: 'Move page up', onPress: () => movePage(pageIdx, pageIdx - 1) });
+    if (canDown) opts.push({ text: 'Move page down', onPress: () => movePage(pageIdx, pageIdx + 1) });
+    opts.push({ text: 'Rotate 90°', onPress: () => rotatePage(pageIdx) });
+    opts.push({ text: 'Add more pages', onPress: () => offerSourceSheet(addPagesFromSource) });
+    opts.push({ text: 'Delete page', style: 'destructive', onPress: () => deletePage(pageIdx) });
+    opts.push({ text: 'Cancel', style: 'cancel' });
+    Alert.alert(`Page ${pageIdx + 1} of ${pages.length}`, undefined, opts as any);
+  };
+
+  // SPT-341 — pick new pages (camera / library / files) and append
+  // them to this template. The new pages live in Storage alongside
+  // the existing ones; cert_templates.source_paths is rewritten with
+  // the combined list. If the user adds a PDF, we drop the original-
+  // PDF-as-export-base linkage because mixing vector + raster pages
+  // in one export pipeline is non-trivial (see SPT-339 follow-up).
+  const [appending, setAppending] = useState(false);
+  const addPagesFromSource = async (source: 'camera' | 'library' | 'file') => {
+    if (appending || !user?.id) return;
+    try {
+      const picked = await pickPages(source);
+      if (!picked || picked.pageImageUris.length === 0) return;
+      setAppending(true);
+
+      // Pull current paths from the DB so we don't have to track them
+      // locally — the editor only ever needs the local file URIs.
+      const { data: existing } = await supabase
+        .from('cert_templates')
+        .select('source_paths, original_pdf_path')
+        .eq('id', templateId)
+        .maybeSingle();
+      const existingPaths = (existing?.source_paths ?? []) as string[];
+      const baseIdx = pages.length;
+      const uploadedPaths: string[] = [];
+
+      for (let i = 0; i < picked.pageImageUris.length; i++) {
+        const uri = picked.pageImageUris[i];
+        const targetIdx = baseIdx + i;
+        const path = `${user.id}/${templateId}/page_${String(targetIdx).padStart(3, '0')}.jpg`;
+        const b64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+        const bytes = decodeBase64(b64);
+        const { error } = await supabase.storage
+          .from('cert-templates')
+          .upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
+        if (error) throw new Error(`Upload failed (page ${targetIdx + 1}): ${error.message}`);
+        uploadedPaths.push(path);
+      }
+
+      // If the user appended a fresh PDF, the previous "use original
+      // PDF as export base" optimisation no longer covers every page,
+      // so we clear it and let the exporter fall back to the image
+      // overlay path uniformly.
+      const droppingOriginal = !!originalPdfUri && !!picked.originalPdfLocalUri;
+      const merged = [...existingPaths, ...uploadedPaths];
+      const { error: updErr } = await supabase
+        .from('cert_templates')
+        .update({
+          source_paths: merged,
+          source_path: merged[0],
+          original_pdf_path: droppingOriginal ? null : existing?.original_pdf_path,
+        })
+        .eq('id', templateId);
+      if (updErr) throw new Error(updErr.message);
+
+      setPages((prev) => [...prev, ...picked.pageImageUris]);
+      setRotations((prev) => [...prev, ...picked.pageImageUris.map(() => 0)]);
+      setPageIdx(baseIdx);
+    } catch (err: any) {
+      console.error('[CertEditor] addPages failed:', err);
+      Alert.alert('Could not add pages', err?.message ?? 'Unknown error');
+    } finally {
+      setAppending(false);
+    }
+  };
 
   const handleCanvasTap = (locX: number, locY: number) => {
     const nx = locX / canvasWidth;
@@ -241,6 +431,14 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         // N-page document (each scanned page becomes its own PDF page
         // with its own field overlays).
         sourceUris: pages,
+        // SPT-339 — when the source is an existing PDF, the exporter
+        // copies vector pages from it and overlays widgets, instead
+        // of redrawing rasterized images.
+        originalPdfUri: originalPdfUri ?? null,
+        // SPT-340 — rotation per page; exporter applies via
+        // page.setRotation() so the PDF reader respects the user's
+        // orientation choice.
+        pageRotations: rotations,
         fields,
         tables: [],
         values: { fields: values, tables: {} },
@@ -324,7 +522,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
               styles.canvas,
               {
                 width: '100%',
-                aspectRatio: 1 / imgAspect,
+                aspectRatio: 1 / effectiveAspect,
                 overflow: 'hidden',
               },
             ]}
@@ -334,7 +532,24 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
           >
             <Image
               source={{ uri: currentPageUri }}
-              style={StyleSheet.absoluteFillObject}
+              // SPT-340 — rotate via transform around the canvas centre.
+              // When quarter-turned, the natural (unrotated) box needs
+              // to be swapped so the image fills the rotated frame.
+              style={
+                isQuarterTurn
+                  ? {
+                      position: 'absolute',
+                      left: (canvasWidth - imgHeight) / 2,
+                      top: (imgHeight - canvasWidth) / 2,
+                      width: imgHeight,
+                      height: canvasWidth,
+                      transform: [{ rotate: `${currentRotation}deg` }],
+                    }
+                  : [
+                      StyleSheet.absoluteFillObject,
+                      { transform: [{ rotate: `${currentRotation}deg` }] },
+                    ]
+              }
               resizeMode="contain"
             />
             {fieldsOnPage.map((f) => (
@@ -356,23 +571,39 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
           </Pressable>
         </View>
 
-        {pages.length > 1 && (
+        {pages.length > 0 && (
           <View style={styles.pager}>
             <TouchableOpacity
               onPress={() => setPageIdx((i) => Math.max(0, i - 1))}
               disabled={pageIdx === 0}
+              activeOpacity={0.7}
               style={[styles.pagerBtn, pageIdx === 0 && styles.pagerBtnDisabled]}
               accessibilityRole="button"
               accessibilityLabel="Previous page"
             >
               <Ionicons name="chevron-back" size={18} color={pageIdx === 0 ? colors.text.tertiary : colors.payment} />
             </TouchableOpacity>
-            <Text style={styles.pagerLabel}>
-              Page {pageIdx + 1} of {pages.length}
-            </Text>
+            <TouchableOpacity
+              onPress={openPageMenu}
+              activeOpacity={0.7}
+              style={styles.pagerLabelHit}
+              accessibilityRole="button"
+              accessibilityLabel="Page options"
+            >
+              <Text style={styles.pagerLabel}>
+                Page {pageIdx + 1} of {pages.length}
+              </Text>
+              <Ionicons
+                name="ellipsis-horizontal"
+                size={14}
+                color={colors.text.secondary}
+                style={{ marginLeft: spacing.xs }}
+              />
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setPageIdx((i) => Math.min(pages.length - 1, i + 1))}
               disabled={pageIdx >= pages.length - 1}
+              activeOpacity={0.7}
               style={[styles.pagerBtn, pageIdx >= pages.length - 1 && styles.pagerBtnDisabled]}
               accessibilityRole="button"
               accessibilityLabel="Next page"
@@ -389,7 +620,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         <View style={styles.belowCanvas}>
           <Text style={styles.helpLine}>
             Tap the cert to drop a field. Long-press a field for options.
-            {pages.length > 1 ? ' Swipe between pages with the arrows.' : ''}
+            {pages.length > 1 ? ' Tap the page indicator for reorder / rotate / delete.' : ''}
           </Text>
         </View>
       </ScrollView>
@@ -655,8 +886,14 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     pagerLabel: {
       ...typography.label,
       color: colors.text.primary,
-      minWidth: 120,
       textAlign: 'center',
+    },
+    pagerLabelHit: {
+      minWidth: 140,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: spacing.xs,
     },
     bottomBar: {
       paddingHorizontal: layout.screenPadding,

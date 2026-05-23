@@ -104,6 +104,10 @@ type TemplateRow = {
   name: string;
   sourcePath: string;
   sourcePaths: string[];
+  // SPT-339 — set when the template was ingested from an existing PDF.
+  // Export uses this PDF as the page base so vector text + branding
+  // survive instead of being redrawn from the rasterized image.
+  originalPdfPath: string | null;
   sourceKind: 'image' | 'pdf';
   schema: CertTemplateSchema;
   createdAt: string;
@@ -180,7 +184,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     if (!user?.id) return;
     const { data, error } = await supabase
       .from('cert_templates')
-      .select('id, name, source_path, source_paths, source_kind, fields, created_at')
+      .select('id, name, source_path, source_paths, original_pdf_path, source_kind, fields, created_at')
       .eq('electrician_id', user.id)
       .order('created_at', { ascending: false });
     if (error) {
@@ -202,6 +206,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           name: r.name,
           sourcePath: r.source_path,
           sourcePaths: (r.source_paths ?? [r.source_path]).filter(Boolean) as string[],
+          originalPdfPath: (r as any).original_pdf_path ?? null,
           sourceKind: r.source_kind as 'image' | 'pdf',
           schema: (r.fields ?? { fields: [], tables: [] }) as CertTemplateSchema,
           createdAt: r.created_at,
@@ -233,10 +238,8 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     if (openingTemplateId) return;
     setOpeningTemplateId(t.id);
     try {
-      // SPT-338 — download every page to local cache so the editor +
-      // PDF exporter (both pdf-lib + FileSystem.readAsStringAsync) can
-      // read them via file:// URIs.
-      const ext = t.sourceKind === 'pdf' ? 'pdf' : 'jpg';
+      // SPT-338 — download every page to local cache (file:// URIs
+      // are what pdf-lib + FileSystem.readAsStringAsync expect).
       const paths = t.sourcePaths.length > 0 ? t.sourcePaths : [t.sourcePath];
       const localUris: string[] = [];
       for (let i = 0; i < paths.length; i++) {
@@ -246,10 +249,28 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
         if (error || !signed?.signedUrl) {
           throw new Error(error?.message ?? 'Could not access template source');
         }
+        // Derive the on-disk extension from the storage path, not the
+        // legacy source_kind — SPT-339 PDFs are rasterized to JPG pages
+        // so source_paths[i] for a PDF-source template is .jpg.
+        const ext = (paths[i].split('.').pop() ?? 'jpg').toLowerCase();
         const localUri = `${FileSystem.cacheDirectory}cert_template_${t.id}_p${i}.${ext}`;
         const dl = await FileSystem.downloadAsync(signed.signedUrl, localUri);
         if (dl.status >= 400) throw new Error(`Download failed (${dl.status})`);
         localUris.push(dl.uri);
+      }
+
+      // SPT-339 — pull the original PDF too if one exists, so export
+      // can use it as the vector page base.
+      let originalPdfLocalUri: string | null = null;
+      if (t.originalPdfPath) {
+        const { data: pdfSigned, error: pdfErr } = await supabase.storage
+          .from('cert-templates')
+          .createSignedUrl(t.originalPdfPath, 300);
+        if (!pdfErr && pdfSigned?.signedUrl) {
+          const pdfLocal = `${FileSystem.cacheDirectory}cert_template_${t.id}_original.pdf`;
+          const pdfDl = await FileSystem.downloadAsync(pdfSigned.signedUrl, pdfLocal);
+          if (pdfDl.status < 400) originalPdfLocalUri = pdfDl.uri;
+        }
       }
 
       const { data: row } = await supabase
@@ -262,8 +283,11 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
         templateId: t.id,
         templateName: t.name,
         sourceUris: localUris,
+        originalPdfUri: originalPdfLocalUri,
         existingFields: t.schema.fields ?? [],
         existingValues: savedValues,
+        // SPT-340 — restore prior per-page rotation choices.
+        existingPageRotations: t.schema.pageRotations ?? [],
       });
     } catch (e: any) {
       Alert.alert('Could not open template', e?.message ?? 'Unknown error');

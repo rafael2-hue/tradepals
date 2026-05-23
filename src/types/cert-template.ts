@@ -33,6 +33,10 @@ export type CertTable = {
 export type CertTemplateSchema = {
   fields: CertField[];
   tables: CertTable[];
+  // SPT-340 — per-page rotation in degrees (0, 90, 180, 270). Empty /
+  // missing entries default to 0. Applied to both the editor preview
+  // and the exported PDF page.
+  pageRotations?: number[];
 };
 
 // Scalar value the electrician types into a single input cell.
