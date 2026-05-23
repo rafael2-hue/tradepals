@@ -29,8 +29,6 @@ import {
   Modal,
   Pressable,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../../hooks/useColors';
@@ -88,7 +86,19 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
   useEffect(() => {
     Image.getSize(
       sourceUri,
-      (w, h) => setImgAspect(h / w),
+      (w, h) => {
+        // Image.getSize occasionally returns 0/NaN for cached / EXIF-
+        // rotated images. NaN propagates to imgHeight and absolute-
+        // positioned overlays pass it to native, which crashes the
+        // iOS bridge ("Malformed calls from JS: field sizes are
+        // different"). Guard against it.
+        if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+          return;
+        }
+        const aspect = h / w;
+        // Flip EXIF-reported landscape to portrait (most certs).
+        setImgAspect(aspect < 1 ? 1 / aspect : aspect);
+      },
       () => {},
     );
   }, [sourceUri]);
@@ -408,57 +418,57 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
         />
       </View>
 
+      {/* SPT-336 — KeyboardAvoidingView removed (was crashing iOS
+          bridge with "Malformed calls from JS"). iOS Modal already
+          adjusts its sheet position when the keyboard opens via the
+          `presentationStyle` default; manual KAV inside a Modal
+          double-pushes and corrupts the layout commands. */}
       <Modal
         visible={voiceOpen}
         transparent
         animationType="slide"
         onRequestClose={() => setVoiceOpen(false)}
       >
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View style={styles.voiceModalRoot}>
-            <Pressable style={styles.voiceBackdrop} onPress={() => setVoiceOpen(false)} />
-            <View style={styles.voiceSheet}>
-              <View style={styles.voiceHeader}>
-                <Text style={styles.voiceTitle}>Voice fill</Text>
-                <TouchableOpacity onPress={() => setVoiceOpen(false)} accessibilityRole="button">
-                  <Ionicons name="close" size={20} color={colors.text.secondary} />
-                </TouchableOpacity>
-              </View>
-              <Text style={styles.voiceHint}>
-                Tap the mic on your keyboard, then speak everything you'd write on the cert. AI
-                routes the words to the right fields.
-              </Text>
-              <Text style={styles.voiceHint}>
-                Example: "Installation address 12 Main Road, date of inspection 23rd May, polarity
-                confirmed, Ze 0.35 ohms."
-              </Text>
-              <TextInput
-                style={styles.voiceInput}
-                value={voiceTranscript}
-                onChangeText={setVoiceTranscript}
-                placeholder="Dictate or type here…"
-                placeholderTextColor={colors.text.tertiary}
-                multiline
-                autoFocus
-              />
-              <Button
-                title={voiceParsing ? 'Filling…' : 'Apply'}
-                onPress={handleApplyVoice}
-                disabled={voiceParsing || !voiceTranscript.trim()}
-                variant="payment"
-                fullWidth
-              />
-              {voiceParsing && (
-                <View style={{ alignItems: 'center', marginTop: spacing.sm }}>
-                  <ActivityIndicator color={colors.payment} />
-                </View>
-              )}
+        <View style={styles.voiceModalRoot}>
+          <Pressable style={styles.voiceBackdrop} onPress={() => setVoiceOpen(false)} />
+          <View style={styles.voiceSheet}>
+            <View style={styles.voiceHeader}>
+              <Text style={styles.voiceTitle}>Voice fill</Text>
+              <TouchableOpacity onPress={() => setVoiceOpen(false)} accessibilityRole="button">
+                <Ionicons name="close" size={20} color={colors.text.secondary} />
+              </TouchableOpacity>
             </View>
+            <Text style={styles.voiceHint}>
+              Tap the mic on your keyboard, then speak everything you'd write on the cert. AI
+              routes the words to the right fields.
+            </Text>
+            <Text style={styles.voiceHint}>
+              Example: "Installation address 12 Main Road, date of inspection 23rd May, polarity
+              confirmed, Ze 0.35 ohms."
+            </Text>
+            <TextInput
+              style={styles.voiceInput}
+              value={voiceTranscript}
+              onChangeText={setVoiceTranscript}
+              placeholder="Dictate or type here…"
+              placeholderTextColor={colors.text.tertiary}
+              multiline
+              autoFocus
+            />
+            <Button
+              title={voiceParsing ? 'Filling…' : 'Apply'}
+              onPress={handleApplyVoice}
+              disabled={voiceParsing || !voiceTranscript.trim()}
+              variant="payment"
+              fullWidth
+            />
+            {voiceParsing && (
+              <View style={{ alignItems: 'center', marginTop: spacing.sm }}>
+                <ActivityIndicator color={colors.payment} />
+              </View>
+            )}
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
     </ScreenContainer>
   );
