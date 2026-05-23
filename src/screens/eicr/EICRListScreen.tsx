@@ -16,6 +16,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { supabase } from '../../lib/supabase';
 import { generateUUID } from '../../lib/utils';
 import type { CertTemplateSchema, CertField, CertTable } from '../../types/cert-template';
+import { exportFilledCertPdf } from '../../lib/cert-template-pdf';
 import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
@@ -296,6 +297,90 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     }
   };
 
+  // SPT-344 — rename template via inline prompt. Persists to
+  // cert_templates.name and refreshes the local list.
+  const handleRenameTemplate = (t: TemplateRow) => {
+    Alert.prompt(
+      'Rename template',
+      undefined,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Save',
+          onPress: async (next?: string) => {
+            const trimmed = (next ?? '').trim();
+            if (!trimmed || trimmed === t.name) return;
+            setTemplates((prev) =>
+              prev.map((x) => (x.id === t.id ? { ...x, name: trimmed } : x)),
+            );
+            const { error } = await supabase
+              .from('cert_templates')
+              .update({ name: trimmed })
+              .eq('id', t.id);
+            if (error) {
+              console.warn('[EICRList] rename failed:', error.message);
+              fetchTemplates();
+            }
+          },
+        },
+      ],
+      'plain-text',
+      t.name,
+    );
+  };
+
+  // SPT-344 — share template by opening it and exporting the PDF.
+  // Reuses the existing openTemplate download + the pdf-lib exporter
+  // so we don't duplicate the fetch/rasterize/sign-url pipeline.
+  const handleShareTemplate = async (t: TemplateRow) => {
+    try {
+      // Download every page + the original PDF (if any) to local cache.
+      const paths = t.sourcePaths.length > 0 ? t.sourcePaths : [t.sourcePath];
+      const localUris: string[] = [];
+      for (let i = 0; i < paths.length; i++) {
+        const { data: signed, error } = await supabase.storage
+          .from('cert-templates')
+          .createSignedUrl(paths[i], 300);
+        if (error || !signed?.signedUrl) {
+          throw new Error(error?.message ?? 'Could not access template source');
+        }
+        const ext = (paths[i].split('.').pop() ?? 'jpg').toLowerCase();
+        const localUri = `${FileSystem.cacheDirectory}cert_template_${t.id}_p${i}.${ext}`;
+        const dl = await FileSystem.downloadAsync(signed.signedUrl, localUri);
+        if (dl.status >= 400) throw new Error(`Download failed (${dl.status})`);
+        localUris.push(dl.uri);
+      }
+      let originalPdfLocalUri: string | null = null;
+      if (t.originalPdfPath) {
+        const { data: pdfSigned } = await supabase.storage
+          .from('cert-templates')
+          .createSignedUrl(t.originalPdfPath, 300);
+        if (pdfSigned?.signedUrl) {
+          const local = `${FileSystem.cacheDirectory}cert_template_${t.id}_original.pdf`;
+          const dl = await FileSystem.downloadAsync(pdfSigned.signedUrl, local);
+          if (dl.status < 400) originalPdfLocalUri = dl.uri;
+        }
+      }
+      const { data: row } = await supabase
+        .from('cert_templates')
+        .select('values')
+        .eq('id', t.id)
+        .maybeSingle();
+      const savedValues = (row?.values as any) ?? { fields: {}, tables: {} };
+      await exportFilledCertPdf({
+        templateName: t.name,
+        sourceUris: localUris,
+        originalPdfUri: originalPdfLocalUri,
+        pageRotations: t.schema.pageRotations ?? [],
+        fields: t.schema.fields ?? [],
+        tables: t.schema.tables ?? [],
+        values: savedValues,
+      });
+    } catch (e: any) {
+      Alert.alert('Could not share template', e?.message ?? 'Unknown error');
+    }
+  };
+
   const handleDeleteTemplate = (t: TemplateRow) => {
     Alert.alert(
       'Delete template?',
@@ -556,39 +641,68 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
         </View>
       ) : (
         templates.map((t) => (
-          <TouchableOpacity
-            key={t.id}
-            style={styles.templateCard}
-            activeOpacity={0.7}
-            onPress={() => openTemplate(t)}
-            onLongPress={() => handleDeleteTemplate(t)}
-            accessibilityRole="button"
-            accessibilityLabel={t.name}
-            disabled={!!openingTemplateId}
-          >
-            <View style={styles.templateThumb}>
-              {t.thumbUrl ? (
-                <Image
-                  source={{ uri: t.thumbUrl }}
-                  style={StyleSheet.absoluteFillObject}
-                  resizeMode="cover"
-                />
-              ) : (
-                <Ionicons name="document-text-outline" size={22} color={colors.text.tertiary} />
+          <View key={t.id} style={styles.templateCard}>
+            <TouchableOpacity
+              style={styles.templateCardTap}
+              activeOpacity={0.7}
+              onPress={() => openTemplate(t)}
+              accessibilityRole="button"
+              accessibilityLabel={t.name}
+              disabled={!!openingTemplateId}
+            >
+              <View style={styles.templateThumb}>
+                {t.thumbUrl ? (
+                  <Image
+                    source={{ uri: t.thumbUrl }}
+                    style={StyleSheet.absoluteFillObject}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Ionicons name="document-text-outline" size={22} color={colors.text.tertiary} />
+                )}
+              </View>
+              <View style={styles.templateBody}>
+                <Text style={styles.templateName} numberOfLines={1}>{t.name}</Text>
+                <Text style={styles.templateMeta} numberOfLines={1}>
+                  {(t.schema.fields?.length ?? 0) + (t.schema.tables?.length ?? 0)} fields · {formatTemplateDate(t.createdAt)}
+                </Text>
+              </View>
+              {openingTemplateId === t.id && (
+                <ActivityIndicator size="small" color={colors.text.secondary} />
               )}
-            </View>
-            <View style={styles.templateBody}>
-              <Text style={styles.templateName} numberOfLines={1}>{t.name}</Text>
-              <Text style={styles.templateMeta} numberOfLines={1}>
-                {(t.schema.fields?.length ?? 0) + (t.schema.tables?.length ?? 0)} fields · {formatTemplateDate(t.createdAt)}
-              </Text>
-            </View>
-            {openingTemplateId === t.id ? (
-              <ActivityIndicator size="small" color={colors.text.secondary} />
-            ) : (
-              <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
-            )}
-          </TouchableOpacity>
+            </TouchableOpacity>
+            {/* SPT-344 — UIMenu trigger. Rename / Share / Delete.
+                Matches the JobsList row pattern (@react-native-menu/menu). */}
+            <MenuView
+              title={t.name}
+              onPressAction={({ nativeEvent }) => {
+                if (nativeEvent.event === 'rename') handleRenameTemplate(t);
+                else if (nativeEvent.event === 'share') handleShareTemplate(t);
+                else if (nativeEvent.event === 'delete') handleDeleteTemplate(t);
+              }}
+              actions={[
+                { id: 'rename', title: 'Rename', image: 'pencil' },
+                { id: 'share', title: 'Share PDF', image: 'square.and.arrow.up' },
+                {
+                  id: 'delete',
+                  title: 'Delete',
+                  image: 'trash',
+                  attributes: { destructive: true },
+                },
+              ]}
+              shouldOpenOnLongPress={false}
+            >
+              <TouchableOpacity
+                activeOpacity={0.7}
+                style={styles.templateMenuBtn}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Template options"
+              >
+                <Ionicons name="ellipsis-horizontal" size={18} color={colors.text.secondary} />
+              </TouchableOpacity>
+            </MenuView>
+          </View>
         ))
       )}
     </View>
@@ -863,11 +977,24 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   templateCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.sm,
+    paddingRight: spacing.xs,
     borderRadius: radii.lg,
     backgroundColor: colors.bg.card,
     ...shadows.sm,
+  },
+  templateCardTap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.sm,
+  },
+  templateMenuBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 18,
   },
   templateThumb: {
     width: 48,

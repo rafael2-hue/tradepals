@@ -40,7 +40,8 @@ import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { shadows } from '../../constants/shadows';
-import { ScreenContainer, ScreenHeader, Button } from '../../components/ui';
+import { ScreenContainer, Button, TabFilter } from '../../components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { generateUUID } from '../../lib/utils';
@@ -128,6 +129,14 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   );
   const [focusedFieldKey, setFocusedFieldKey] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  // SPT-342 — Edit / Review toggle to mirror the rest of the cert
+  // flow (OfficialQuote, NewCertificate). Edit = canvas + field
+  // dropping; Review = clean preview of what the PDF will look like.
+  const [mode, setMode] = useState<'edit' | 'review'>('edit');
+  // SPT-343 — currently-selected field type for the next canvas tap.
+  // Replaces the old "drop text then long-press to change type" flow.
+  const [selectedType, setSelectedType] = useState<CertFieldType>('text');
+  const insets = useSafeAreaInsets();
 
   const valuesRef = useRef(values);
   const fieldsRef = useRef(fields);
@@ -339,14 +348,15 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   };
 
   const handleCanvasTap = (locX: number, locY: number) => {
+    if (mode !== 'edit') return;
     const nx = locX / canvasWidth;
     const ny = locY / imgHeight;
-    const size = DEFAULT_SIZE.text;
+    const size = DEFAULT_SIZE[selectedType];
     const newKey = `f_${Date.now()}`;
     const newField: CertField = {
       key: newKey,
       label: '',
-      type: 'text',
+      type: selectedType,
       pageIndex: pageIdx,
       position: {
         x: Math.max(0, Math.min(1 - size.w, nx - size.w / 2)),
@@ -356,7 +366,11 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
       },
     };
     setFields((prev) => [...prev, newField]);
-    setFocusedFieldKey(newKey);
+    // Only auto-focus typing fields — checkbox/signature shouldn't
+    // hijack the keyboard.
+    if (selectedType === 'text' || selectedType === 'date' || selectedType === 'number') {
+      setFocusedFieldKey(newKey);
+    }
   };
 
   const updateFieldValue = (key: string, value: CertScalarValue) => {
@@ -487,16 +501,82 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   };
 
   return (
-    <ScreenContainer scroll={false} edges={['top']}>
-      <ScreenHeader
-        title={templateName}
-        onBack={() => navigation.goBack()}
-        rightAction={
-          <TouchableOpacity onPress={handleDone} accessibilityRole="button">
-            <Text style={styles.doneBtn}>Done</Text>
-          </TouchableOpacity>
-        }
-      />
+    <ScreenContainer scroll={false} edges={[]}>
+      {/* SPT-342 — sheet header (typography.h3 title + 28×28 grey
+          circle close X). Mirrors OfficialQuote / NewCertificate /
+          LinkJobPicker so the cert flow feels uniform. */}
+      <View style={styles.sheetHeader}>
+        <Text style={styles.sheetTitle} numberOfLines={1}>
+          {templateName}
+        </Text>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          hitSlop={10}
+          activeOpacity={0.7}
+          style={styles.sheetClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        >
+          <Ionicons name="close" size={18} color={colors.text.secondary} />
+        </TouchableOpacity>
+      </View>
+
+      {/* SPT-342 — Edit / Review segmented control. */}
+      <View style={styles.modeToggleRow}>
+        <TabFilter
+          tabs={['Edit', 'Review']}
+          activeTab={mode === 'edit' ? 'Edit' : 'Review'}
+          onTabChange={(tab) => setMode(tab === 'Review' ? 'review' : 'edit')}
+        />
+      </View>
+
+      {/* SPT-343 — field-type picker. Tap an icon, then tap the
+          canvas to drop that type. Selected icon highlighted in
+          payment blue. Hidden in Review mode. */}
+      {mode === 'edit' && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.typePickerRow}
+        >
+          {(
+            [
+              { type: 'text', icon: 'text-outline', label: 'Text' },
+              { type: 'date', icon: 'calendar-outline', label: 'Date' },
+              { type: 'number', icon: 'keypad-outline', label: 'Number' },
+              { type: 'checkbox', icon: 'checkbox-outline', label: 'Checkbox' },
+              { type: 'signature', icon: 'create-outline', label: 'Signature' },
+            ] as { type: CertFieldType; icon: any; label: string }[]
+          ).map((t) => {
+            const active = selectedType === t.type;
+            return (
+              <TouchableOpacity
+                key={t.type}
+                onPress={() => setSelectedType(t.type)}
+                activeOpacity={0.7}
+                style={[styles.typePickerChip, active && styles.typePickerChipActive]}
+                accessibilityRole="button"
+                accessibilityLabel={`Add ${t.label} field`}
+                accessibilityState={{ selected: active }}
+              >
+                <Ionicons
+                  name={t.icon}
+                  size={16}
+                  color={active ? '#fff' : colors.text.primary}
+                />
+                <Text
+                  style={[
+                    styles.typePickerChipLabel,
+                    active && styles.typePickerChipLabelActive,
+                  ]}
+                >
+                  {t.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
 
       <ScrollView
         contentContainerStyle={styles.scroll}
@@ -552,22 +632,39 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
               }
               resizeMode="contain"
             />
-            {fieldsOnPage.map((f) => (
-              <EditableBox
-                key={f.key}
-                field={f}
-                value={values[f.key]}
-                imgWidth={canvasWidth}
-                imgHeight={imgHeight}
-                focused={focusedFieldKey === f.key}
-                onFocus={() => setFocusedFieldKey(f.key)}
-                onBlur={() => setFocusedFieldKey((cur) => (cur === f.key ? null : cur))}
-                onChangeValue={(v) => updateFieldValue(f.key, v)}
-                onChangePosition={(p) => updateFieldPosition(f.key, p)}
-                onLongPress={() => openActionMenu(f.key)}
-                colors={colors}
-              />
-            ))}
+            {mode === 'edit' &&
+              fieldsOnPage.map((f) => (
+                <EditableBox
+                  key={f.key}
+                  field={f}
+                  value={values[f.key]}
+                  imgWidth={canvasWidth}
+                  imgHeight={imgHeight}
+                  focused={focusedFieldKey === f.key}
+                  onFocus={() => setFocusedFieldKey(f.key)}
+                  onBlur={() => setFocusedFieldKey((cur) => (cur === f.key ? null : cur))}
+                  onChangeValue={(v) => updateFieldValue(f.key, v)}
+                  onChangePosition={(p) => updateFieldPosition(f.key, p)}
+                  onLongPress={() => openActionMenu(f.key)}
+                  colors={colors}
+                />
+              ))}
+
+            {/* SPT-342 — Review mode renders each field as plain
+                rendered text/check on top of the cert image, no
+                drag handles or dashed borders. Mirrors the exported
+                PDF as closely as possible. */}
+            {mode === 'review' &&
+              fieldsOnPage.map((f) => (
+                <ReviewValue
+                  key={f.key}
+                  field={f}
+                  value={values[f.key]}
+                  imgWidth={canvasWidth}
+                  imgHeight={imgHeight}
+                  colors={colors}
+                />
+              ))}
           </Pressable>
         </View>
 
@@ -619,22 +716,89 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
 
         <View style={styles.belowCanvas}>
           <Text style={styles.helpLine}>
-            Tap the cert to drop a field. Long-press a field for options.
-            {pages.length > 1 ? ' Tap the page indicator for reorder / rotate / delete.' : ''}
+            {mode === 'edit'
+              ? `Pick a field type above, then tap the cert to drop it. Long-press a field for options.${
+                  pages.length > 1
+                    ? ' Tap the page indicator for reorder / rotate / delete.'
+                    : ''
+                }`
+              : 'This is what the exported PDF will look like.'}
           </Text>
         </View>
       </ScrollView>
 
-      <View style={styles.bottomBar}>
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
         <Button
-          title={exporting ? 'Exporting…' : 'Export PDF'}
-          onPress={handleExport}
-          disabled={exporting || fields.length === 0}
+          title={exporting ? 'Exporting…' : mode === 'review' ? 'Export PDF' : 'Done'}
+          onPress={mode === 'review' ? handleExport : handleDone}
+          disabled={exporting}
           variant="payment"
           fullWidth
         />
       </View>
     </ScreenContainer>
+  );
+}
+
+// SPT-342 — read-only mirror of EditableBox for Review mode. Plain
+// text rendered on top of the cert image; matches the PDF exporter's
+// flat output (auto-shrunk to fit, near-black on light grey, ✓ glyph
+// for checked boxes). No drag, no input, no chrome.
+function ReviewValue({
+  field,
+  value,
+  imgWidth,
+  imgHeight,
+  colors,
+}: {
+  field: CertField;
+  value: CertScalarValue;
+  imgWidth: number;
+  imgHeight: number;
+  colors: ReturnType<typeof useColors>;
+}) {
+  if (!field.position) return null;
+  const left = field.position.x * imgWidth;
+  const top = field.position.y * imgHeight;
+  const w = field.position.w * imgWidth;
+  const h = field.position.h * imgHeight;
+  if (field.type === 'checkbox') {
+    if (value !== true) return null;
+    return (
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          left,
+          top,
+          width: w,
+          height: h,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ionicons name="checkmark" size={Math.min(w, h) * 0.85} color={colors.text.primary} />
+      </View>
+    );
+  }
+  if (value === undefined || value === null || value === '') return null;
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left,
+        top,
+        width: w,
+        height: h,
+        justifyContent: 'center',
+        paddingHorizontal: 2,
+      }}
+    >
+      <Text numberOfLines={1} style={{ color: '#0d0d0d', fontSize: Math.max(9, h * 0.55) }}>
+        {String(value)}
+      </Text>
+    </View>
   );
 }
 
@@ -902,5 +1066,60 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border.light,
       backgroundColor: colors.bg.screen,
+    },
+    // SPT-342 — sheet header styles. Mirror OfficialQuoteScreen.
+    sheetHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: layout.screenPadding,
+      paddingTop: spacing.lg,
+      paddingBottom: spacing.md,
+    },
+    sheetTitle: {
+      ...typography.h3,
+      color: colors.text.primary,
+      flex: 1,
+      marginRight: spacing.md,
+    },
+    sheetClose: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: colors.bg.input,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modeToggleRow: {
+      paddingHorizontal: layout.screenPadding,
+      paddingBottom: spacing.sm,
+    },
+    // SPT-343 — field-type picker. Horizontal scroll of pill chips,
+    // each with icon + label. Selected one is filled with payment
+    // blue; idle ones are card-tinted with primary text.
+    typePickerRow: {
+      paddingHorizontal: layout.screenPadding,
+      paddingBottom: spacing.md,
+      gap: spacing.sm,
+    },
+    typePickerChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radii.pill,
+      backgroundColor: colors.bg.card,
+      gap: spacing.xs,
+      ...shadows.sm,
+    },
+    typePickerChipActive: {
+      backgroundColor: colors.payment,
+    },
+    typePickerChipLabel: {
+      ...typography.label,
+      color: colors.text.primary,
+    },
+    typePickerChipLabelActive: {
+      color: '#fff',
     },
   });

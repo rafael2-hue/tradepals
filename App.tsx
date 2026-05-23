@@ -286,10 +286,19 @@ function EICRStackNavigator() {
         }}
       />
       {/* SPT-323 phase B — unified cert editor (replaces the old
-          TemplateBuilder + FillCert split). Tap the canvas to drop a
-          field, type immediately, drag to position, long-press for
-          options, autosaves, export PDF. */}
-      <EICRStack.Screen name="CertEditor" component={CertEditorScreen} />
+          TemplateBuilder + FillCert split). Presented as a pageSheet
+          so it slides up like NewCertificate + ScanCert, keeping the
+          cert flow visually uniform. */}
+      <EICRStack.Screen
+        name="CertEditor"
+        component={CertEditorScreen}
+        options={{
+          presentation: 'pageSheet',
+          gestureEnabled: true,
+          sheetExpandsWhenScrolledToEdge: false,
+          sheetCornerRadius: 24,
+        }}
+      />
       {/* SPT-206 — Link-to-Job picker presented as a real iOS sheet
           (UISheetPresentationController under the hood). */}
       <EICRStack.Screen
