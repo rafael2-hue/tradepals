@@ -26,17 +26,24 @@ import {
   Image,
   Alert,
   Dimensions,
+  Modal,
+  Pressable,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
+import { shadows } from '../../constants/shadows';
 import { ScreenContainer, ScreenHeader, Button } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { generateUUID } from '../../lib/utils';
 import { exportFilledCertPdf } from '../../lib/cert-template-pdf';
+import { parseVoiceTranscript } from '../../lib/cert-template-voice-fill';
 import {
   CertField,
   CertFieldType,
@@ -69,6 +76,10 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
   const [values, setValues] = useState<CertFillValues>(existingValues ?? emptyFillValues());
   const [fillId, setFillId] = useState<string | null>(existingFillId ?? null);
   const [exporting, setExporting] = useState(false);
+  // SPT-336 — voice fill modal state.
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [voiceParsing, setVoiceParsing] = useState(false);
   // Discovered from the source asset so we can scale the overlay-input
   // coordinates to actual on-screen pixels. Default ~A4 portrait while
   // the natural size resolves.
@@ -156,6 +167,82 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
       Alert.alert('Export failed', err?.message ?? 'Unknown error');
     } finally {
       setExporting(false);
+    }
+  };
+
+  // SPT-336 — apply a dictated transcript. Gemini routes the speech to
+  // the right field keys; we merge those values into state.
+  const handleApplyVoice = async () => {
+    if (!voiceTranscript.trim()) {
+      setVoiceOpen(false);
+      return;
+    }
+    setVoiceParsing(true);
+    try {
+      const parsed = await parseVoiceTranscript({
+        transcript: voiceTranscript,
+        fields,
+        tables,
+      });
+      const fieldsFilled = Object.keys(parsed.fields).length;
+      const rowsFilled = Object.values(parsed.tables).reduce(
+        (acc, rows) => acc + rows.length,
+        0,
+      );
+      setValues((prev) => {
+        const next: CertFillValues = {
+          fields: { ...prev.fields },
+          tables: { ...prev.tables },
+        };
+        for (const [k, v] of Object.entries(parsed.fields)) {
+          // Coerce checkbox strings ("true"/"false") back to booleans.
+          const fieldDef = fields.find((f) => f.key === k);
+          if (fieldDef?.type === 'checkbox') {
+            next.fields[k] = v === 'true';
+          } else if (fieldDef?.type === 'number') {
+            const n = parseFloat(v);
+            next.fields[k] = Number.isFinite(n) ? n : v;
+          } else {
+            next.fields[k] = v;
+          }
+        }
+        for (const [tableKey, rows] of Object.entries(parsed.tables)) {
+          const existing = next.tables[tableKey] ?? [];
+          const merged = [...existing];
+          rows.forEach((row, idx) => {
+            const targetIdx = idx; // 1-indexed in the prompt -> 0-indexed here
+            while (merged.length <= targetIdx) merged.push({});
+            const tableDef = tables.find((t) => t.key === tableKey);
+            const coerced: Record<string, CertScalarValue> = { ...merged[targetIdx] };
+            for (const [colKey, colVal] of Object.entries(row)) {
+              const colDef = tableDef?.columns.find((c) => c.key === colKey);
+              if (colDef?.type === 'checkbox') {
+                coerced[colKey] = colVal === 'true';
+              } else if (colDef?.type === 'number') {
+                const n = parseFloat(colVal);
+                coerced[colKey] = Number.isFinite(n) ? n : colVal;
+              } else {
+                coerced[colKey] = colVal;
+              }
+            }
+            merged[targetIdx] = coerced;
+          });
+          next.tables[tableKey] = merged;
+        }
+        return next;
+      });
+      setVoiceOpen(false);
+      setVoiceTranscript('');
+      if (fieldsFilled + rowsFilled === 0) {
+        Alert.alert(
+          'Nothing matched',
+          'AI couldn\'t map your speech to any of the fields on this template. Try naming the labels more directly (e.g. "installation address Main Road 12").',
+        );
+      }
+    } catch (err: any) {
+      Alert.alert('Voice fill failed', err?.message ?? 'Unknown error');
+    } finally {
+      setVoiceParsing(false);
     }
   };
 
@@ -299,6 +386,18 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
         <View style={{ height: spacing.xxxl }} />
       </ScrollView>
 
+      {/* SPT-336 — floating voice-fill action button. Sits above the
+          bottom Export bar so it's reachable without scrolling. */}
+      <TouchableOpacity
+        style={styles.voiceFab}
+        onPress={() => setVoiceOpen(true)}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel="Voice fill"
+      >
+        <Ionicons name="mic" size={22} color="#fff" />
+      </TouchableOpacity>
+
       <View style={styles.bottomBar}>
         <Button
           title={exporting ? 'Exporting…' : 'Export PDF'}
@@ -308,6 +407,59 @@ export default function FillCertScreen({ route, navigation }: { route: any; navi
           fullWidth
         />
       </View>
+
+      <Modal
+        visible={voiceOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setVoiceOpen(false)}
+      >
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.voiceModalRoot}>
+            <Pressable style={styles.voiceBackdrop} onPress={() => setVoiceOpen(false)} />
+            <View style={styles.voiceSheet}>
+              <View style={styles.voiceHeader}>
+                <Text style={styles.voiceTitle}>Voice fill</Text>
+                <TouchableOpacity onPress={() => setVoiceOpen(false)} accessibilityRole="button">
+                  <Ionicons name="close" size={20} color={colors.text.secondary} />
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.voiceHint}>
+                Tap the mic on your keyboard, then speak everything you'd write on the cert. AI
+                routes the words to the right fields.
+              </Text>
+              <Text style={styles.voiceHint}>
+                Example: "Installation address 12 Main Road, date of inspection 23rd May, polarity
+                confirmed, Ze 0.35 ohms."
+              </Text>
+              <TextInput
+                style={styles.voiceInput}
+                value={voiceTranscript}
+                onChangeText={setVoiceTranscript}
+                placeholder="Dictate or type here…"
+                placeholderTextColor={colors.text.tertiary}
+                multiline
+                autoFocus
+              />
+              <Button
+                title={voiceParsing ? 'Filling…' : 'Apply'}
+                onPress={handleApplyVoice}
+                disabled={voiceParsing || !voiceTranscript.trim()}
+                variant="payment"
+                fullWidth
+              />
+              {voiceParsing && (
+                <View style={{ alignItems: 'center', marginTop: spacing.sm }}>
+                  <ActivityIndicator color={colors.payment} />
+                </View>
+              )}
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </ScreenContainer>
   );
 }
@@ -580,5 +732,58 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border.light,
       backgroundColor: colors.bg.screen,
+    },
+    voiceFab: {
+      position: 'absolute',
+      right: spacing.lg,
+      bottom: 84,
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: colors.payment,
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...shadows.lg,
+    },
+    voiceModalRoot: {
+      flex: 1,
+      justifyContent: 'flex-end',
+    },
+    voiceBackdrop: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: 'rgba(0,0,0,0.35)',
+    },
+    voiceSheet: {
+      backgroundColor: colors.bg.screen,
+      padding: layout.screenPadding,
+      paddingBottom: spacing.xxl,
+      borderTopLeftRadius: radii.lg,
+      borderTopRightRadius: radii.lg,
+      gap: spacing.sm,
+    },
+    voiceHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.sm,
+    },
+    voiceTitle: {
+      ...typography.h3,
+      color: colors.text.primary,
+    },
+    voiceHint: {
+      ...typography.caption,
+      color: colors.text.secondary,
+    },
+    voiceInput: {
+      ...typography.body,
+      color: colors.text.primary,
+      backgroundColor: colors.bg.card,
+      borderRadius: radii.md,
+      padding: spacing.md,
+      minHeight: 120,
+      textAlignVertical: 'top',
+      marginVertical: spacing.sm,
+      ...shadows.sm,
     },
   });
