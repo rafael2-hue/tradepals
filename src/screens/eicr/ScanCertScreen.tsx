@@ -72,9 +72,7 @@ import { ScreenContainer, ScreenHeader, Button } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { generateUUID } from '../../lib/utils';
-import { imageToPdf } from '../../lib/cert-template-pdf';
-
-type Stage = 'pick' | 'converting' | 'uploading' | 'error';
+type Stage = 'pick' | 'uploading' | 'error';
 
 export default function ScanCertScreen({ navigation }: { navigation: any }) {
   const colors = useColors();
@@ -88,24 +86,20 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
   const handleCamera = async () => {
     // SPT-323 — primary scan path uses iOS VisionKit's native document
     // scanner: auto corners + perspective correction + colour/B&W
-    // enhancement + multi-page. Falls back to the plain ImagePicker
-    // camera in Expo Go (where the native module isn't registered).
+    // enhancement + multi-page in one session. SPT-338: every page
+    // returned by the scanner is treated as a page of one template.
     if (DocumentScanner) {
       try {
         const result = await DocumentScanner.scanDocument({
           croppedImageQuality: 90,
-          maxNumDocuments: 1,
+          maxNumDocuments: 24,
         });
         const scanned: string[] = result?.scannedImages ?? [];
-        if (!scanned.length) return; // user cancelled
-        // v1: take the first scanned page. Multi-page support is a
-        // follow-up (SPT-338 — would feed all pages into a multi-page
-        // template). For now, additional pages are silently dropped.
-        await runPipeline(scanned[0], 'image', 'image/jpeg');
+        if (!scanned.length) return;
+        await runPipeline(scanned, 'image', 'image/jpeg');
         return;
       } catch (err: any) {
         console.warn('[ScanCert] document scanner failed, falling back:', err?.message);
-        // Drop through to the plain camera below.
       }
     }
 
@@ -120,7 +114,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
     });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
-    await runPipeline(asset.uri, 'image', asset.mimeType ?? 'image/jpeg');
+    await runPipeline([asset.uri], 'image', asset.mimeType ?? 'image/jpeg');
   };
 
   const handleLibrary = async () => {
@@ -133,7 +127,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
     });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
-    await runPipeline(asset.uri, 'image', asset.mimeType ?? 'image/jpeg');
+    await runPipeline([asset.uri], 'image', asset.mimeType ?? 'image/jpeg');
   };
 
   const handleFile = async () => {
@@ -151,11 +145,11 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
     const kind: 'image' | 'pdf' = asset.mimeType === 'application/pdf' ? 'pdf' : 'image';
-    await runPipeline(asset.uri, kind, asset.mimeType ?? 'application/octet-stream');
+    await runPipeline([asset.uri], kind, asset.mimeType ?? 'application/octet-stream');
   };
 
   const runPipeline = async (
-    localUri: string,
+    localUris: string[],
     sourceKind: 'image' | 'pdf',
     mimeType: string,
   ) => {
@@ -163,67 +157,48 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
       Alert.alert('Sign in required', 'Sign in to scan a cert.');
       return;
     }
+    if (localUris.length === 0) return;
     try {
       setErrorMsg(null);
-      setPreviewUri(sourceKind === 'image' ? localUri : null);
-
-      // SPT-323 — convert image -> single-page PDF up front, so the
-      // canonical source we store + render is always a PDF. PDFs from
-      // the document picker skip the conversion step.
-      let pdfLocalUri = localUri;
-      let displayUri = localUri;
-      if (sourceKind === 'image') {
-        setStage('converting');
-        try {
-          pdfLocalUri = await imageToPdf({
-            imageUri: localUri,
-            title: defaultName('pdf'),
-          });
-        } catch (err: any) {
-          console.warn('[ScanCert] image->pdf failed, will upload as image:', err?.message);
-          pdfLocalUri = localUri;
-        }
-      }
+      setPreviewUri(sourceKind === 'image' ? localUris[0] : null);
 
       setStage('uploading');
       const templateId = generateUUID();
-      // The canvas (TemplateBuilder + FillCert) renders from the
-      // ORIGINAL image so the user can see the cert in colour with
-      // good rendering performance. The PDF is what we ship.
-      const storedKind: 'image' | 'pdf' = pdfLocalUri.endsWith('.pdf') ? 'pdf' : sourceKind;
-      const ext = storedKind === 'pdf' ? 'pdf' : (mimeType.split('/')[1] || 'jpg');
-      const sourcePath = `${user.id}/${templateId}/source.${ext}`;
+      const ext = sourceKind === 'pdf' ? 'pdf' : (mimeType.split('/')[1] || 'jpg');
+      const contentType = sourceKind === 'pdf' ? 'application/pdf' : mimeType;
 
-      const base64 = await FileSystem.readAsStringAsync(pdfLocalUri, {
-        encoding: 'base64',
-      });
-      const bytes = decodeBase64(base64);
-
-      const { error: upErr } = await supabase.storage
-        .from('cert-templates')
-        .upload(sourcePath, bytes, {
-          contentType: storedKind === 'pdf' ? 'application/pdf' : mimeType,
-          upsert: false,
-        });
-      if (upErr) throw new Error(`Upload failed: ${upErr.message}`);
+      // SPT-338 — upload one Storage object per scanned page.
+      // source_paths[i] is the path for page i (0-indexed).
+      const sourcePaths: string[] = [];
+      for (let i = 0; i < localUris.length; i++) {
+        const uri = localUris[i];
+        const path = `${user.id}/${templateId}/page_${String(i).padStart(3, '0')}.${ext}`;
+        const base64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+        const bytes = decodeBase64(base64);
+        const { error: upErr } = await supabase.storage
+          .from('cert-templates')
+          .upload(path, bytes, { contentType, upsert: false });
+        if (upErr) throw new Error(`Upload failed (page ${i + 1}): ${upErr.message}`);
+        sourcePaths.push(path);
+      }
 
       const { error: insErr } = await supabase.from('cert_templates').insert({
         id: templateId,
         electrician_id: user.id,
-        name: defaultName(storedKind),
-        source_path: sourcePath,
-        source_kind: storedKind,
+        name: defaultName(sourceKind),
+        // Back-compat: keep source_path = first page so legacy queries
+        // (e.g. the My Templates thumbnail signer) still work.
+        source_path: sourcePaths[0],
+        source_paths: sourcePaths,
+        source_kind: sourceKind,
         fields: { fields: [], tables: [] },
       });
       if (insErr) throw new Error(`Could not save template row: ${insErr.message}`);
 
-      // SPT-323 phase B — unified CertEditor: tap-to-drop boxes, type
-      // immediately, drag, export. Single editing surface replacing
-      // the previous TemplateBuilder -> FillCert two-step flow.
       navigation.replace('CertEditor', {
         templateId,
-        templateName: defaultName(storedKind),
-        sourceUri: displayUri,
+        templateName: defaultName(sourceKind),
+        sourceUris: localUris,
       });
     } catch (err: any) {
       console.error('[ScanCert] pipeline failed:', err);
@@ -273,7 +248,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         </ScrollView>
       )}
 
-      {(stage === 'converting' || stage === 'uploading') && (
+      {stage === 'uploading' && (
         <View style={styles.busyRoot}>
           {previewUri && (
             <Image
@@ -284,7 +259,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
           )}
           <ActivityIndicator size="large" color={colors.payment} style={{ marginTop: spacing.lg }} />
           <Text style={styles.busyLabel}>
-            {stage === 'converting' ? 'Converting to PDF…' : 'Uploading your cert…'}
+            Uploading your cert…
           </Text>
         </View>
       )}

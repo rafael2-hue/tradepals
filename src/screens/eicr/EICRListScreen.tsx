@@ -103,6 +103,7 @@ type TemplateRow = {
   id: string;
   name: string;
   sourcePath: string;
+  sourcePaths: string[];
   sourceKind: 'image' | 'pdf';
   schema: CertTemplateSchema;
   createdAt: string;
@@ -179,7 +180,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     if (!user?.id) return;
     const { data, error } = await supabase
       .from('cert_templates')
-      .select('id, name, source_path, source_kind, fields, created_at')
+      .select('id, name, source_path, source_paths, source_kind, fields, created_at')
       .eq('electrician_id', user.id)
       .order('created_at', { ascending: false });
     if (error) {
@@ -200,6 +201,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
           id: r.id,
           name: r.name,
           sourcePath: r.source_path,
+          sourcePaths: (r.source_paths ?? [r.source_path]).filter(Boolean) as string[],
           sourceKind: r.source_kind as 'image' | 'pdf',
           schema: (r.fields ?? { fields: [], tables: [] }) as CertTemplateSchema,
           createdAt: r.created_at,
@@ -231,19 +233,25 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
     if (openingTemplateId) return;
     setOpeningTemplateId(t.id);
     try {
-      const { data: signed, error } = await supabase.storage
-        .from('cert-templates')
-        .createSignedUrl(t.sourcePath, 300);
-      if (error || !signed?.signedUrl) {
-        throw new Error(error?.message ?? 'Could not access template source');
-      }
+      // SPT-338 — download every page to local cache so the editor +
+      // PDF exporter (both pdf-lib + FileSystem.readAsStringAsync) can
+      // read them via file:// URIs.
       const ext = t.sourceKind === 'pdf' ? 'pdf' : 'jpg';
-      const localUri = `${FileSystem.cacheDirectory}cert_template_${t.id}.${ext}`;
-      const dl = await FileSystem.downloadAsync(signed.signedUrl, localUri);
-      if (dl.status >= 400) throw new Error(`Download failed (${dl.status})`);
-      // SPT-323 phase B — open the unified CertEditor with the
-      // template's fields + saved values prefilled. cert_templates row
-      // now holds both via migration 038.
+      const paths = t.sourcePaths.length > 0 ? t.sourcePaths : [t.sourcePath];
+      const localUris: string[] = [];
+      for (let i = 0; i < paths.length; i++) {
+        const { data: signed, error } = await supabase.storage
+          .from('cert-templates')
+          .createSignedUrl(paths[i], 300);
+        if (error || !signed?.signedUrl) {
+          throw new Error(error?.message ?? 'Could not access template source');
+        }
+        const localUri = `${FileSystem.cacheDirectory}cert_template_${t.id}_p${i}.${ext}`;
+        const dl = await FileSystem.downloadAsync(signed.signedUrl, localUri);
+        if (dl.status >= 400) throw new Error(`Download failed (${dl.status})`);
+        localUris.push(dl.uri);
+      }
+
       const { data: row } = await supabase
         .from('cert_templates')
         .select('values')
@@ -253,7 +261,7 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
       navigation.navigate('CertEditor', {
         templateId: t.id,
         templateName: t.name,
-        sourceUri: dl.uri,
+        sourceUris: localUris,
         existingFields: t.schema.fields ?? [],
         existingValues: savedValues,
       });

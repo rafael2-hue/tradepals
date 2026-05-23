@@ -44,7 +44,7 @@ import { ScreenContainer, ScreenHeader, Button } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { generateUUID } from '../../lib/utils';
-import { exportFilledCertPdf } from '../../lib/cert-template-pdf';
+import { exportFilledCertPdf, exportFillableCertPdf } from '../../lib/cert-template-pdf';
 import {
   CertField,
   CertFieldType,
@@ -56,7 +56,10 @@ import {
 type RouteParams = {
   templateId: string;
   templateName: string;
-  sourceUri: string;
+  // Single source — back-compat for legacy callers.
+  sourceUri?: string;
+  // SPT-338 — multi-page sources, one entry per page.
+  sourceUris?: string[];
   // When opening an existing cert from "My Templates":
   existingFields?: CertField[];
   existingValues?: CertFillValues;
@@ -73,19 +76,25 @@ const DEFAULT_SIZE: Record<CertFieldType, { w: number; h: number }> = {
 };
 
 export default function CertEditorScreen({ route, navigation }: { route: any; navigation: any }) {
-  const { templateId, templateName, sourceUri, existingFields, existingValues } =
+  const { templateId, templateName, sourceUri, sourceUris, existingFields, existingValues } =
     route.params as RouteParams;
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
 
-  // Aspect ratio (height / width). Default to A4 portrait while
-  // Image.getSize resolves. Defended against EXIF-rotated images that
-  // report landscape dims for what's actually portrait.
+  // SPT-338 — pages array; falls back to a single page if only
+  // sourceUri was passed (legacy callers / library pick / single
+  // scanner page).
+  const pages = useMemo<string[]>(() => {
+    if (sourceUris && sourceUris.length > 0) return sourceUris;
+    if (sourceUri) return [sourceUri];
+    return [];
+  }, [sourceUri, sourceUris]);
+  const [pageIdx, setPageIdx] = useState(0);
+  const currentPageUri = pages[pageIdx] ?? pages[0];
+
+  // Per-page aspect ratio so each page renders at its correct size.
   const [imgAspect, setImgAspect] = useState<number>(1.414);
-  // Actual rendered canvas width (set via onLayout). The screen-width
-  // constant doesn't account for safe-area insets / parent padding;
-  // measuring the wrapper is more reliable for overlay coordinates.
   const [canvasWidth, setCanvasWidth] = useState<number>(SCREEN_W);
   const [fields, setFields] = useState<CertField[]>(existingFields ?? []);
   const [values, setValues] = useState<Record<string, CertScalarValue>>(
@@ -100,8 +109,9 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   fieldsRef.current = fields;
 
   useEffect(() => {
+    if (!currentPageUri) return;
     Image.getSize(
-      sourceUri,
+      currentPageUri,
       (w, h) => {
         if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
         const a = h / w;
@@ -109,9 +119,15 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
       },
       () => {},
     );
-  }, [sourceUri]);
+  }, [currentPageUri]);
 
   const imgHeight = canvasWidth * imgAspect;
+
+  // Fields visible on the current page (pageIndex undefined = page 0).
+  const fieldsOnPage = useMemo(
+    () => fields.filter((f) => (f.pageIndex ?? 0) === pageIdx),
+    [fields, pageIdx],
+  );
 
   // Debounced autosave to cert_templates (values + fields).
   useEffect(() => {
@@ -133,9 +149,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   }, [fields, values, templateId, user?.id]);
 
   const handleCanvasTap = (locX: number, locY: number) => {
-    // Drop a fresh box at the tapped point + auto-focus its input so
-    // the keyboard pops up and the user can type immediately.
-    const nx = locX / SCREEN_W;
+    const nx = locX / canvasWidth;
     const ny = locY / imgHeight;
     const size = DEFAULT_SIZE.text;
     const newKey = `f_${Date.now()}`;
@@ -143,6 +157,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
       key: newKey,
       label: '',
       type: 'text',
+      pageIndex: pageIdx,
       position: {
         x: Math.max(0, Math.min(1 - size.w, nx - size.w / 2)),
         y: Math.max(0, Math.min(1 - size.h, ny - size.h / 2)),
@@ -215,13 +230,17 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     );
   };
 
-  const handleExport = async () => {
+  const runExport = async (mode: 'flat' | 'fillable') => {
     Keyboard.dismiss();
     setExporting(true);
     try {
-      await exportFilledCertPdf({
+      const exporter = mode === 'fillable' ? exportFillableCertPdf : exportFilledCertPdf;
+      await exporter({
         templateName,
-        sourceUri,
+        // SPT-338 — pass all pages so the PDF exporter emits a real
+        // N-page document (each scanned page becomes its own PDF page
+        // with its own field overlays).
+        sourceUris: pages,
         fields,
         tables: [],
         values: { fields: values, tables: {} },
@@ -231,6 +250,30 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     } finally {
       setExporting(false);
     }
+  };
+
+  const handleExport = () => {
+    if (fields.length === 0 || exporting) return;
+    // SPT-324 — give the user a choice: flatten the values onto the
+    // image (default; what most customers expect to receive), or emit
+    // a fillable PDF where every field is a real AcroForm widget the
+    // customer can still edit in Acrobat / Files / iOS Markup.
+    Alert.alert(
+      'Export PDF',
+      'Choose how to export this cert.',
+      [
+        {
+          text: 'Flat PDF (recommended)',
+          onPress: () => runExport('flat'),
+        },
+        {
+          text: 'Fillable PDF',
+          onPress: () => runExport('fillable'),
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+      { cancelable: true },
+    );
   };
 
   const handleDone = async () => {
@@ -290,11 +333,11 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
             }}
           >
             <Image
-              source={{ uri: sourceUri }}
+              source={{ uri: currentPageUri }}
               style={StyleSheet.absoluteFillObject}
               resizeMode="contain"
             />
-            {fields.map((f) => (
+            {fieldsOnPage.map((f) => (
               <EditableBox
                 key={f.key}
                 field={f}
@@ -313,9 +356,40 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
           </Pressable>
         </View>
 
+        {pages.length > 1 && (
+          <View style={styles.pager}>
+            <TouchableOpacity
+              onPress={() => setPageIdx((i) => Math.max(0, i - 1))}
+              disabled={pageIdx === 0}
+              style={[styles.pagerBtn, pageIdx === 0 && styles.pagerBtnDisabled]}
+              accessibilityRole="button"
+              accessibilityLabel="Previous page"
+            >
+              <Ionicons name="chevron-back" size={18} color={pageIdx === 0 ? colors.text.tertiary : colors.payment} />
+            </TouchableOpacity>
+            <Text style={styles.pagerLabel}>
+              Page {pageIdx + 1} of {pages.length}
+            </Text>
+            <TouchableOpacity
+              onPress={() => setPageIdx((i) => Math.min(pages.length - 1, i + 1))}
+              disabled={pageIdx >= pages.length - 1}
+              style={[styles.pagerBtn, pageIdx >= pages.length - 1 && styles.pagerBtnDisabled]}
+              accessibilityRole="button"
+              accessibilityLabel="Next page"
+            >
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={pageIdx >= pages.length - 1 ? colors.text.tertiary : colors.payment}
+              />
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={styles.belowCanvas}>
           <Text style={styles.helpLine}>
-            Tap the cert to drop a field. Long-press a field for options. Pinch to zoom.
+            Tap the cert to drop a field. Long-press a field for options.
+            {pages.length > 1 ? ' Swipe between pages with the arrows.' : ''}
           </Text>
         </View>
       </ScrollView>
@@ -556,6 +630,32 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     helpLine: {
       ...typography.caption,
       color: colors.text.secondary,
+      textAlign: 'center',
+    },
+    pager: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.lg,
+      paddingVertical: spacing.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border.light,
+    },
+    pagerBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.bg.card,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pagerBtnDisabled: {
+      backgroundColor: colors.bg.input,
+    },
+    pagerLabel: {
+      ...typography.label,
+      color: colors.text.primary,
+      minWidth: 120,
       textAlign: 'center',
     },
     bottomBar: {

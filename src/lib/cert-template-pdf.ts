@@ -136,11 +136,16 @@ export async function imageToPdf(opts: {
 
 export async function exportFilledCertPdf(opts: {
   templateName: string;
-  sourceUri: string;
+  // Either a single sourceUri (legacy) or N pages.
+  sourceUri?: string;
+  sourceUris?: string[];
   fields: CertField[];
   tables: CertTable[];
   values: CertFillValues;
 }): Promise<void> {
+  const pages = opts.sourceUris ?? (opts.sourceUri ? [opts.sourceUri] : []);
+  if (pages.length === 0) throw new Error('exportFilledCertPdf needs at least one page');
+
   const pdf = await PDFDocument.create();
   pdf.setTitle(opts.templateName);
   pdf.setProducer('TradePals');
@@ -150,58 +155,187 @@ export async function exportFilledCertPdf(opts: {
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdf.embedFont(StandardFonts.HelveticaBold);
 
-  const img = await embedImage(pdf, opts.sourceUri);
-  const page = pdf.addPage([PAGE_W, PAGE_H]);
-  const fit = fitContain(img.width, img.height, PAGE_W, PAGE_H);
-  const imgX = fit.offsetX;
-  const imgY = fit.offsetY;
-  const imgW = fit.w;
-  const imgH = fit.h;
+  // SPT-338 — one PDF page per scanned source page. Fields and table
+  // rows route to their respective page by pageIndex.
+  for (let p = 0; p < pages.length; p++) {
+    const img = await embedImage(pdf, pages[p]);
+    const page = pdf.addPage([PAGE_W, PAGE_H]);
+    const fit = fitContain(img.width, img.height, PAGE_W, PAGE_H);
+    const imgX = fit.offsetX;
+    const imgY = fit.offsetY;
+    const imgW = fit.w;
+    const imgH = fit.h;
 
-  page.drawImage(img, { x: imgX, y: imgY, width: imgW, height: imgH });
+    page.drawImage(img, { x: imgX, y: imgY, width: imgW, height: imgH });
 
-  // Scalar fields.
-  for (const f of opts.fields) {
-    if (!f.position) continue;
-    const v = opts.values.fields?.[f.key];
-    if (v === undefined || v === null || v === '') continue;
-    drawValueAt(page, f.type, v, {
-      // Editor coords are top-left origin; pdf-lib is bottom-left.
-      x: imgX + f.position.x * imgW,
-      y: PAGE_H - (imgY + f.position.y * imgH) - f.position.h * imgH + imgY,
-      w: f.position.w * imgW,
-      h: f.position.h * imgH,
-      font,
-      fontBold,
-    });
-  }
+    const fieldsOnPage = opts.fields.filter((f) => (f.pageIndex ?? 0) === p);
+    for (const f of fieldsOnPage) {
+      if (!f.position) continue;
+      const v = opts.values.fields?.[f.key];
+      if (v === undefined || v === null || v === '') continue;
+      drawValueAt(page, f.type, v, {
+        x: imgX + f.position.x * imgW,
+        // pdf-lib origin is bottom-left; editor is top-left.
+        y: PAGE_H - imgY - (f.position.y + f.position.h) * imgH,
+        w: f.position.w * imgW,
+        h: f.position.h * imgH,
+        font,
+        fontBold,
+      });
+    }
 
-  // Tables — divide each row rect into N columns.
-  for (const t of opts.tables) {
-    const rows = opts.values.tables?.[t.key] ?? [];
-    if (!t.rowPositions?.length) continue;
-    t.rowPositions.forEach((rp, rowIdx) => {
-      const row = rows[rowIdx];
-      if (!row) return;
-      const colCount = t.columns.length;
-      const colW = rp.w / colCount;
-      t.columns.forEach((c, colIdx) => {
-        const v = row[c.key];
-        if (v === undefined || v === null || v === '') return;
-        drawValueAt(page, c.type, v, {
-          x: imgX + (rp.x + colW * colIdx) * imgW,
-          y: PAGE_H - (imgY + rp.y * imgH) - rp.h * imgH + imgY,
-          w: colW * imgW,
-          h: rp.h * imgH,
-          font,
-          fontBold,
+    for (const t of opts.tables) {
+      const rows = opts.values.tables?.[t.key] ?? [];
+      if (!t.rowPositions?.length) continue;
+      t.rowPositions.forEach((rp, rowIdx) => {
+        const row = rows[rowIdx];
+        if (!row) return;
+        const colCount = t.columns.length;
+        const colW = rp.w / colCount;
+        t.columns.forEach((c, colIdx) => {
+          const v = row[c.key];
+          if (v === undefined || v === null || v === '') return;
+          drawValueAt(page, c.type, v, {
+            x: imgX + (rp.x + colW * colIdx) * imgW,
+            y: PAGE_H - imgY - (rp.y + rp.h) * imgH,
+            w: colW * imgW,
+            h: rp.h * imgH,
+            font,
+            fontBold,
+          });
         });
       });
-    });
+    }
   }
 
   const bytes = await pdf.save();
   const uri = await writePdfToCache(bytes, `${slug(opts.templateName)}_${Date.now()}.pdf`);
+
+  if (Sharing && (await Sharing.isAvailableAsync())) {
+    await Sharing.shareAsync(uri, {
+      mimeType: 'application/pdf',
+      dialogTitle: opts.templateName,
+      UTI: 'com.adobe.pdf',
+    });
+  }
+}
+
+// ── exportFillableCertPdf ────────────────────────────────────────────
+//
+// SPT-324 — emits an interactive PDF. Each editor field becomes a real
+// AcroForm widget (text / checkbox), positioned on top of the source
+// image, pre-filled with the value the electrician typed. The customer
+// can open the PDF in Acrobat / Apple Files / iOS Markup and edit any
+// field directly. Useful when the customer needs to add their own
+// info (e.g. a self-cert tick box, a signature line, etc.).
+//
+// AcroForm field names must be globally unique inside the document, so
+// we suffix with the page index to keep cross-page keys distinct (the
+// editor's `key` only has to be unique per template, not per page).
+
+export async function exportFillableCertPdf(opts: {
+  templateName: string;
+  sourceUri?: string;
+  sourceUris?: string[];
+  fields: CertField[];
+  tables: CertTable[];
+  values: CertFillValues;
+}): Promise<void> {
+  const pages = opts.sourceUris ?? (opts.sourceUri ? [opts.sourceUri] : []);
+  if (pages.length === 0) throw new Error('exportFillableCertPdf needs at least one page');
+
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(opts.templateName);
+  pdf.setProducer('TradePals');
+  pdf.setCreator('TradePals (pdf-lib AcroForm)');
+  pdf.setCreationDate(new Date());
+
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const form = pdf.getForm();
+  // Used to disambiguate same-keyed fields if a page re-uses a key.
+  const usedNames = new Set<string>();
+  const uniqueName = (base: string) => {
+    let n = base;
+    let i = 2;
+    while (usedNames.has(n)) n = `${base}_${i++}`;
+    usedNames.add(n);
+    return n;
+  };
+
+  for (let p = 0; p < pages.length; p++) {
+    const img = await embedImage(pdf, pages[p]);
+    const page = pdf.addPage([PAGE_W, PAGE_H]);
+    const fit = fitContain(img.width, img.height, PAGE_W, PAGE_H);
+    const imgX = fit.offsetX;
+    const imgY = fit.offsetY;
+    const imgW = fit.w;
+    const imgH = fit.h;
+
+    page.drawImage(img, { x: imgX, y: imgY, width: imgW, height: imgH });
+
+    const fieldsOnPage = opts.fields.filter((f) => (f.pageIndex ?? 0) === p);
+    for (const f of fieldsOnPage) {
+      if (!f.position) continue;
+      const v = opts.values.fields?.[f.key];
+      const x = imgX + f.position.x * imgW;
+      const y = PAGE_H - imgY - (f.position.y + f.position.h) * imgH;
+      const w = f.position.w * imgW;
+      const h = f.position.h * imgH;
+      const name = uniqueName(`p${p}_${f.key}`);
+
+      if (f.type === 'checkbox') {
+        const cb = form.createCheckBox(name);
+        if (v === true) cb.check();
+        cb.addToPage(page, { x, y, width: w, height: h, borderWidth: 0 });
+        continue;
+      }
+
+      const tf = form.createTextField(name);
+      if (v !== undefined && v !== null && v !== '') tf.setText(String(v));
+      tf.setFontSize(Math.max(7, Math.min(11, h * 0.65)));
+      tf.addToPage(page, {
+        x,
+        y,
+        width: w,
+        height: h,
+        font,
+        borderWidth: 0,
+        backgroundColor: undefined,
+      });
+    }
+
+    for (const t of opts.tables) {
+      if (!t.rowPositions?.length) continue;
+      const rows = opts.values.tables?.[t.key] ?? [];
+      t.rowPositions.forEach((rp, rowIdx) => {
+        const row = rows[rowIdx];
+        const colCount = t.columns.length;
+        const colW = rp.w / colCount;
+        t.columns.forEach((c, colIdx) => {
+          const x = imgX + (rp.x + colW * colIdx) * imgW;
+          const y = PAGE_H - imgY - (rp.y + rp.h) * imgH;
+          const w = colW * imgW;
+          const h = rp.h * imgH;
+          const name = uniqueName(`p${p}_${t.key}_r${rowIdx}_${c.key}`);
+          const v = row?.[c.key];
+
+          if (c.type === 'checkbox') {
+            const cb = form.createCheckBox(name);
+            if (v === true) cb.check();
+            cb.addToPage(page, { x, y, width: w, height: h, borderWidth: 0 });
+            return;
+          }
+          const tf = form.createTextField(name);
+          if (v !== undefined && v !== null && v !== '') tf.setText(String(v));
+          tf.setFontSize(Math.max(7, Math.min(11, h * 0.65)));
+          tf.addToPage(page, { x, y, width: w, height: h, font, borderWidth: 0 });
+        });
+      });
+    }
+  }
+
+  const bytes = await pdf.save();
+  const uri = await writePdfToCache(bytes, `${slug(opts.templateName)}_fillable_${Date.now()}.pdf`);
 
   if (Sharing && (await Sharing.isAvailableAsync())) {
     await Sharing.shareAsync(uri, {

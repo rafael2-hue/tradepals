@@ -13,6 +13,10 @@ export type CertField = {
   hint?: string | null;
   type: CertFieldType;
   position?: CertPosition | null;
+  // SPT-338 — index into the cert's source_paths array. 0 = first page,
+  // omitted = back-compat for single-page templates that pre-date the
+  // multi-page upgrade.
+  pageIndex?: number;
 };
 
 export type CertTable = {
