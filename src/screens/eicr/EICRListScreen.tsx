@@ -241,12 +241,21 @@ export default function EICRListScreen({ navigation }: { navigation: any }) {
       const localUri = `${FileSystem.cacheDirectory}cert_template_${t.id}.${ext}`;
       const dl = await FileSystem.downloadAsync(signed.signedUrl, localUri);
       if (dl.status >= 400) throw new Error(`Download failed (${dl.status})`);
-      navigation.navigate('FillCert', {
+      // SPT-323 phase B — open the unified CertEditor with the
+      // template's fields + saved values prefilled. cert_templates row
+      // now holds both via migration 038.
+      const { data: row } = await supabase
+        .from('cert_templates')
+        .select('values')
+        .eq('id', t.id)
+        .maybeSingle();
+      const savedValues = (row?.values as any) ?? { fields: {}, tables: {} };
+      navigation.navigate('CertEditor', {
         templateId: t.id,
         templateName: t.name,
         sourceUri: dl.uri,
-        fields: t.schema.fields ?? [],
-        tables: t.schema.tables ?? [],
+        existingFields: t.schema.fields ?? [],
+        existingValues: savedValues,
       });
     } catch (e: any) {
       Alert.alert('Could not open template', e?.message ?? 'Unknown error');

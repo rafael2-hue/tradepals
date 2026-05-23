@@ -186,11 +186,10 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
       });
       if (insErr) throw new Error(`Could not save template row: ${insErr.message}`);
 
-      // Manual builder — user taps to drop input boxes on the canvas,
-      // labels each one, picks types, saves. Way more reliable than
-      // AI positional output. AI extraction stays available as an
-      // opt-in path (extract-cert-fields edge fn still deployed).
-      navigation.replace('TemplateBuilder', {
+      // SPT-323 phase B — unified CertEditor: tap-to-drop boxes, type
+      // immediately, drag, export. Single editing surface replacing
+      // the previous TemplateBuilder -> FillCert two-step flow.
+      navigation.replace('CertEditor', {
         templateId,
         templateName: defaultName(storedKind),
         sourceUri: displayUri,

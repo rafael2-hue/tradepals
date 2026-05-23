@@ -105,8 +105,7 @@ import WalkthroughScreen from './src/screens/WalkthroughScreen';
 import EICRListScreen from './src/screens/eicr/EICRListScreen';
 import EICRSectionHubScreen from './src/screens/eicr/EICRSectionHubScreen';
 import ScanCertScreen from './src/screens/eicr/ScanCertScreen';
-import TemplateBuilderScreen from './src/screens/eicr/TemplateBuilderScreen';
-import FillCertScreen from './src/screens/eicr/FillCertScreen';
+import CertEditorScreen from './src/screens/eicr/CertEditorScreen';
 import LinkJobPickerScreen from './src/screens/eicr/LinkJobPickerScreen';
 import EICRSessionScreen from './src/screens/eicr/EICRSessionScreen';
 import EICRReviewScreen from './src/screens/eicr/EICRReviewScreen';
@@ -286,15 +285,11 @@ function EICRStackNavigator() {
           sheetCornerRadius: 24,
         }}
       />
-      {/* SPT-323 — manual template builder (replaces AI-extract). User
-          taps the cert image to drop fields, drags to position, labels
-          + types each. Push presentation so it slides over ScanCert's
-          pageSheet. */}
-      <EICRStack.Screen name="TemplateBuilder" component={TemplateBuilderScreen} />
-      {/* SPT-323 — editable form rendered from a saved cert template.
-          Pushed in from TemplateBuilder after Save, or from the cert
-          list when reopening an existing template. */}
-      <EICRStack.Screen name="FillCert" component={FillCertScreen} />
+      {/* SPT-323 phase B — unified cert editor (replaces the old
+          TemplateBuilder + FillCert split). Tap the canvas to drop a
+          field, type immediately, drag to position, long-press for
+          options, autosaves, export PDF. */}
+      <EICRStack.Screen name="CertEditor" component={CertEditorScreen} />
       {/* SPT-206 — Link-to-Job picker presented as a real iOS sheet
           (UISheetPresentationController under the hood). */}
       <EICRStack.Screen
