@@ -129,6 +129,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   );
   const [focusedFieldKey, setFocusedFieldKey] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [name, setName] = useState<string>(templateName);
   // SPT-342 — Edit / Review toggle to mirror the rest of the cert
   // flow (OfficialQuote, NewCertificate). Edit = canvas + field
   // dropping; Review = clean preview of what the PDF will look like.
@@ -440,7 +441,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     try {
       const exporter = mode === 'fillable' ? exportFillableCertPdf : exportFilledCertPdf;
       await exporter({
-        templateName,
+        templateName: name.trim() || templateName,
         // SPT-338 — pass all pages so the PDF exporter emits a real
         // N-page document (each scanned page becomes its own PDF page
         // with its own field overlays).
@@ -506,9 +507,29 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
           circle close X). Mirrors OfficialQuote / NewCertificate /
           LinkJobPicker so the cert flow feels uniform. */}
       <View style={styles.sheetHeader}>
-        <Text style={styles.sheetTitle} numberOfLines={1}>
-          {templateName}
-        </Text>
+        <TextInput
+          value={name}
+          onChangeText={setName}
+          onBlur={() => {
+            const trimmed = name.trim();
+            if (!trimmed || trimmed === templateName) {
+              if (!trimmed) setName(templateName);
+              return;
+            }
+            supabase
+              .from('cert_templates')
+              .update({ name: trimmed, updated_at: new Date().toISOString() })
+              .eq('id', templateId)
+              .then(({ error }) => {
+                if (error) console.warn('[CertEditor] rename failed:', error.message);
+              });
+          }}
+          returnKeyType="done"
+          onSubmitEditing={() => Keyboard.dismiss()}
+          style={styles.sheetTitle}
+          selectionColor={colors.payment}
+          accessibilityLabel="Template name"
+        />
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           hitSlop={10}
