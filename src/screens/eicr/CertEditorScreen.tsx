@@ -114,12 +114,10 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     }
     return initialPages.map(() => 0);
   });
-  const [pageIdx, setPageIdx] = useState(0);
-  const currentPageUri = pages[pageIdx] ?? pages[0];
-  const currentRotation = rotations[pageIdx] ?? 0;
 
-  // Per-page aspect ratio so each page renders at its correct size.
-  const [imgAspect, setImgAspect] = useState<number>(1.414);
+  // Per-page natural aspect ratio (h/w, always ≥ 1 so portraits stay tall).
+  // Cached lazily as Image.getSize resolves each page.
+  const [pageAspects, setPageAspects] = useState<Record<string, number>>({});
   const [canvasWidth, setCanvasWidth] = useState<number>(SCREEN_W);
   const [fields, setFields] = useState<CertField[]>(existingFields ?? []);
   const [values, setValues] = useState<Record<string, CertScalarValue>>(
@@ -143,30 +141,28 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   fieldsRef.current = fields;
 
   useEffect(() => {
-    if (!currentPageUri) return;
-    Image.getSize(
-      currentPageUri,
-      (w, h) => {
-        if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
-        const a = h / w;
-        setImgAspect(a < 1 ? 1 / a : a);
-      },
-      () => {},
-    );
-  }, [currentPageUri]);
+    pages.forEach((uri) => {
+      if (!uri || pageAspects[uri] != null) return;
+      Image.getSize(
+        uri,
+        (w, h) => {
+          if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
+          const a = h / w;
+          setPageAspects((prev) => ({ ...prev, [uri]: a < 1 ? 1 / a : a }));
+        },
+        () => {},
+      );
+    });
+  }, [pages, pageAspects]);
 
-  // SPT-340 — when the page is rotated 90° or 270°, the visible aspect
-  // ratio inverts. Canvas dimensions, field overlays, and PDF export
-  // coords all need to operate in the rotated frame.
-  const isQuarterTurn = currentRotation % 180 !== 0;
-  const effectiveAspect = isQuarterTurn ? 1 / imgAspect : imgAspect;
-  const imgHeight = canvasWidth * effectiveAspect;
-
-  // Fields visible on the current page (pageIndex undefined = page 0).
-  const fieldsOnPage = useMemo(
-    () => fields.filter((f) => (f.pageIndex ?? 0) === pageIdx),
-    [fields, pageIdx],
-  );
+  // Per-page effective aspect ratio: rotating 90°/270° inverts it. Used
+  // for canvas height, field overlay coords, and PDF export geometry.
+  const aspectFor = (idx: number): number => {
+    const uri = pages[idx];
+    const base = (uri && pageAspects[uri]) || 1.414;
+    const isQuarterTurn = (rotations[idx] ?? 0) % 180 !== 0;
+    return isQuarterTurn ? 1 / base : base;
+  };
 
   const rotationsRef = useRef(rotations);
   rotationsRef.current = rotations;
@@ -224,7 +220,6 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         return f;
       }),
     );
-    setPageIdx(to);
   };
 
   const deletePage = (idx: number) => {
@@ -248,7 +243,6 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                 return cur > idx ? { ...f, pageIndex: cur - 1 } : f;
               }),
           );
-          setPageIdx((cur) => Math.max(0, Math.min(cur, pages.length - 2)));
         },
       },
     ]);
@@ -268,17 +262,17 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     );
   };
 
-  const openPageMenu = () => {
-    const canUp = pageIdx > 0;
-    const canDown = pageIdx < pages.length - 1;
+  const openPageMenu = (idx: number) => {
+    const canUp = idx > 0;
+    const canDown = idx < pages.length - 1;
     const opts: { text: string; onPress?: () => void; style?: 'destructive' | 'cancel' }[] = [];
-    if (canUp) opts.push({ text: 'Move page up', onPress: () => movePage(pageIdx, pageIdx - 1) });
-    if (canDown) opts.push({ text: 'Move page down', onPress: () => movePage(pageIdx, pageIdx + 1) });
-    opts.push({ text: 'Rotate 90°', onPress: () => rotatePage(pageIdx) });
+    if (canUp) opts.push({ text: 'Move page up', onPress: () => movePage(idx, idx - 1) });
+    if (canDown) opts.push({ text: 'Move page down', onPress: () => movePage(idx, idx + 1) });
+    opts.push({ text: 'Rotate 90°', onPress: () => rotatePage(idx) });
     opts.push({ text: 'Add more pages', onPress: () => offerSourceSheet(addPagesFromSource) });
-    opts.push({ text: 'Delete page', style: 'destructive', onPress: () => deletePage(pageIdx) });
+    opts.push({ text: 'Delete page', style: 'destructive', onPress: () => deletePage(idx) });
     opts.push({ text: 'Cancel', style: 'cancel' });
-    Alert.alert(`Page ${pageIdx + 1} of ${pages.length}`, undefined, opts as any);
+    Alert.alert(`Page ${idx + 1} of ${pages.length}`, undefined, opts as any);
   };
 
   // SPT-341 — pick new pages (camera / library / files) and append
@@ -337,7 +331,6 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
 
       setPages((prev) => [...prev, ...picked.pageImageUris]);
       setRotations((prev) => [...prev, ...picked.pageImageUris.map(() => 0)]);
-      setPageIdx(baseIdx);
     } catch (err: any) {
       console.error('[CertEditor] addPages failed:', err);
       Alert.alert('Could not add pages', err?.message ?? 'Unknown error');
@@ -346,10 +339,10 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     }
   };
 
-  const handleCanvasTap = (locX: number, locY: number) => {
+  const handleCanvasTap = (pageIdx: number, locX: number, locY: number, pageH: number) => {
     if (mode !== 'edit') return;
     const nx = locX / canvasWidth;
-    const ny = locY / imgHeight;
+    const ny = locY / pageH;
     const size = DEFAULT_SIZE[selectedType];
     const newKey = `f_${Date.now()}`;
     const newField: CertField = {
@@ -559,145 +552,103 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* SPT-323 phase B — canvas is a single fixed-aspect box with
-            overflow: hidden. Pinch-zoom was sitting in another
-            ScrollView that turned out to be the cause of the
-            right-side cropping (its contentSize grew when child
-            absolute positions overflowed). Static canvas now; zoom is
-            queued as a follow-up using react-native-zoom-view or
-            similar that doesn't widen its contentSize on overflow. */}
+        {/* All pages stacked vertically. Each page is its own canvas
+            with a per-page menu chip (rotate / reorder / delete /
+            add). Replaces the old single-canvas + pager. */}
         <View
           onLayout={(e) => {
             const w = e.nativeEvent.layout.width;
             if (Number.isFinite(w) && w > 0) setCanvasWidth(w);
           }}
-          style={{ width: '100%', overflow: 'hidden' }}
+          style={{ width: '100%' }}
         >
-          <Pressable
-            style={[
-              styles.canvas,
-              {
-                width: '100%',
-                aspectRatio: 1 / effectiveAspect,
-                overflow: 'hidden',
-              },
-            ]}
-            onPress={(e) => {
-              handleCanvasTap(e.nativeEvent.locationX, e.nativeEvent.locationY);
-            }}
-          >
-            <Image
-              source={{ uri: currentPageUri }}
-              // SPT-340 — rotate via transform around the canvas centre.
-              // When quarter-turned, the natural (unrotated) box needs
-              // to be swapped so the image fills the rotated frame.
-              style={
-                isQuarterTurn
-                  ? {
-                      position: 'absolute',
-                      left: (canvasWidth - imgHeight) / 2,
-                      top: (imgHeight - canvasWidth) / 2,
-                      width: imgHeight,
-                      height: canvasWidth,
-                      transform: [{ rotate: `${currentRotation}deg` }],
+          {pages.map((pageUri, idx) => {
+            const pageAspect = aspectFor(idx);
+            const pageH = canvasWidth * pageAspect;
+            const rot = rotations[idx] ?? 0;
+            const isQuarterTurn = rot % 180 !== 0;
+            const fieldsOnPage = fields.filter((f) => (f.pageIndex ?? 0) === idx);
+            return (
+              <View key={`${pageUri}-${idx}`} style={styles.pageWrap}>
+                <Pressable
+                  style={[
+                    styles.canvas,
+                    { width: '100%', aspectRatio: 1 / pageAspect, overflow: 'hidden' },
+                  ]}
+                  onPress={(e) =>
+                    handleCanvasTap(idx, e.nativeEvent.locationX, e.nativeEvent.locationY, pageH)
+                  }
+                >
+                  <Image
+                    source={{ uri: pageUri }}
+                    style={
+                      isQuarterTurn
+                        ? {
+                            position: 'absolute',
+                            left: (canvasWidth - pageH) / 2,
+                            top: (pageH - canvasWidth) / 2,
+                            width: pageH,
+                            height: canvasWidth,
+                            transform: [{ rotate: `${rot}deg` }],
+                          }
+                        : [
+                            StyleSheet.absoluteFillObject,
+                            { transform: [{ rotate: `${rot}deg` }] },
+                          ]
                     }
-                  : [
-                      StyleSheet.absoluteFillObject,
-                      { transform: [{ rotate: `${currentRotation}deg` }] },
-                    ]
-              }
-              resizeMode="contain"
-            />
-            {mode === 'edit' &&
-              fieldsOnPage.map((f) => (
-                <EditableBox
-                  key={f.key}
-                  field={f}
-                  value={values[f.key]}
-                  imgWidth={canvasWidth}
-                  imgHeight={imgHeight}
-                  focused={focusedFieldKey === f.key}
-                  onFocus={() => setFocusedFieldKey(f.key)}
-                  onBlur={() => setFocusedFieldKey((cur) => (cur === f.key ? null : cur))}
-                  onChangeValue={(v) => updateFieldValue(f.key, v)}
-                  onChangePosition={(p) => updateFieldPosition(f.key, p)}
-                  onDelete={() => deleteField(f.key)}
-                  colors={colors}
-                />
-              ))}
-
-            {/* SPT-342 — Review mode renders each field as plain
-                rendered text/check on top of the cert image, no
-                drag handles or dashed borders. Mirrors the exported
-                PDF as closely as possible. */}
-            {mode === 'review' &&
-              fieldsOnPage.map((f) => (
-                <ReviewValue
-                  key={f.key}
-                  field={f}
-                  value={values[f.key]}
-                  imgWidth={canvasWidth}
-                  imgHeight={imgHeight}
-                  colors={colors}
-                />
-              ))}
-          </Pressable>
+                    resizeMode="contain"
+                  />
+                  {mode === 'edit' &&
+                    fieldsOnPage.map((f) => (
+                      <EditableBox
+                        key={f.key}
+                        field={f}
+                        value={values[f.key]}
+                        imgWidth={canvasWidth}
+                        imgHeight={pageH}
+                        focused={focusedFieldKey === f.key}
+                        onFocus={() => setFocusedFieldKey(f.key)}
+                        onBlur={() => setFocusedFieldKey((cur) => (cur === f.key ? null : cur))}
+                        onChangeValue={(v) => updateFieldValue(f.key, v)}
+                        onChangePosition={(p) => updateFieldPosition(f.key, p)}
+                        onDelete={() => deleteField(f.key)}
+                        colors={colors}
+                      />
+                    ))}
+                  {mode === 'review' &&
+                    fieldsOnPage.map((f) => (
+                      <ReviewValue
+                        key={f.key}
+                        field={f}
+                        value={values[f.key]}
+                        imgWidth={canvasWidth}
+                        imgHeight={pageH}
+                        colors={colors}
+                      />
+                    ))}
+                </Pressable>
+                {mode === 'edit' && (
+                  <TouchableOpacity
+                    onPress={() => openPageMenu(idx)}
+                    activeOpacity={0.7}
+                    style={styles.pageMenuChip}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Page ${idx + 1} options`}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.pageMenuLabel}>Page {idx + 1}</Text>
+                    <Ionicons name="ellipsis-horizontal" size={14} color={colors.text.secondary} />
+                  </TouchableOpacity>
+                )}
+              </View>
+            );
+          })}
         </View>
-
-        {pages.length > 0 && (
-          <View style={styles.pager}>
-            <TouchableOpacity
-              onPress={() => setPageIdx((i) => Math.max(0, i - 1))}
-              disabled={pageIdx === 0}
-              activeOpacity={0.7}
-              style={[styles.pagerBtn, pageIdx === 0 && styles.pagerBtnDisabled]}
-              accessibilityRole="button"
-              accessibilityLabel="Previous page"
-            >
-              <Ionicons name="chevron-back" size={18} color={pageIdx === 0 ? colors.text.tertiary : colors.payment} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={openPageMenu}
-              activeOpacity={0.7}
-              style={styles.pagerLabelHit}
-              accessibilityRole="button"
-              accessibilityLabel="Page options"
-            >
-              <Text style={styles.pagerLabel}>
-                Page {pageIdx + 1} of {pages.length}
-              </Text>
-              <Ionicons
-                name="ellipsis-horizontal"
-                size={14}
-                color={colors.text.secondary}
-                style={{ marginLeft: spacing.xs }}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setPageIdx((i) => Math.min(pages.length - 1, i + 1))}
-              disabled={pageIdx >= pages.length - 1}
-              activeOpacity={0.7}
-              style={[styles.pagerBtn, pageIdx >= pages.length - 1 && styles.pagerBtnDisabled]}
-              accessibilityRole="button"
-              accessibilityLabel="Next page"
-            >
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={pageIdx >= pages.length - 1 ? colors.text.tertiary : colors.payment}
-              />
-            </TouchableOpacity>
-          </View>
-        )}
 
         <View style={styles.belowCanvas}>
           <Text style={styles.helpLine}>
             {mode === 'edit'
-              ? `Pick a field type above, then tap the cert to drop it. Tap the X to remove a field; drag the corner to resize.${
-                  pages.length > 1
-                    ? ' Tap the page indicator for reorder / rotate / delete.'
-                    : ''
-                }`
+              ? `Pick a field type above, then tap the cert to drop it. Tap the X to remove a field; drag the corner to resize. Tap a page chip for rotate / reorder / delete.`
               : 'This is what the exported PDF will look like.'}
           </Text>
         </View>
@@ -1079,37 +1030,26 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       color: colors.text.secondary,
       textAlign: 'center',
     },
-    pager: {
+    pageWrap: {
+      position: 'relative',
+      marginBottom: spacing.md,
+    },
+    pageMenuChip: {
+      position: 'absolute',
+      top: spacing.sm,
+      right: spacing.sm,
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.lg,
-      paddingVertical: spacing.sm,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border.light,
-    },
-    pagerBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: colors.bg.card,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    pagerBtnDisabled: {
-      backgroundColor: colors.bg.input,
-    },
-    pagerLabel: {
-      ...typography.label,
-      color: colors.text.primary,
-      textAlign: 'center',
-    },
-    pagerLabelHit: {
-      minWidth: 140,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
+      gap: spacing.xs,
+      paddingHorizontal: spacing.sm,
       paddingVertical: spacing.xs,
+      borderRadius: radii.pill,
+      backgroundColor: 'rgba(255,255,255,0.92)',
+      ...shadows.sm,
+    },
+    pageMenuLabel: {
+      ...typography.caption,
+      color: colors.text.primary,
     },
     bottomBar: {
       paddingHorizontal: layout.screenPadding,
@@ -1175,3 +1115,4 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       color: '#fff',
     },
   });
+
