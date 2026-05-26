@@ -140,23 +140,17 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   valuesRef.current = values;
   fieldsRef.current = fields;
 
-  useEffect(() => {
-    pages.forEach((uri) => {
-      if (!uri || pageAspects[uri] != null) return;
-      Image.getSize(
-        uri,
-        (w, h) => {
-          if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
-          const a = h / w;
-          setPageAspects((prev) => ({ ...prev, [uri]: a < 1 ? 1 / a : a }));
-        },
-        () => {},
-      );
-    });
-  }, [pages, pageAspects]);
+  // Per-page natural aspect: captured via the Image's onLoad event so
+  // we get exactly what the renderer uses (Image.getSize sometimes
+  // drifts from the rendered intrinsic size when EXIF / source quirks
+  // are involved). Raw h/w with no orientation flip — rotation is
+  // handled separately via the rotations state.
+  const captureAspect = (uri: string, w: number, h: number) => {
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
+    const a = h / w;
+    setPageAspects((prev) => (prev[uri] === a ? prev : { ...prev, [uri]: a }));
+  };
 
-  // Per-page effective aspect ratio: rotating 90°/270° inverts it. Used
-  // for canvas height, field overlay coords, and PDF export geometry.
   const aspectFor = (idx: number): number => {
     const uri = pages[idx];
     const base = (uri && pageAspects[uri]) || 1.414;
@@ -505,6 +499,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
       {mode === 'edit' && (
         <ScrollView
           horizontal
+          style={styles.typePickerScroll}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.typePickerRow}
         >
@@ -604,6 +599,10 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                     source={{ uri: pageUri }}
                     style={imageStyle}
                     resizeMode="contain"
+                    onLoad={(e) => {
+                      const src = (e as any).nativeEvent?.source;
+                      if (src) captureAspect(pageUri, src.width, src.height);
+                    }}
                   />
                   {/* Field overlay + tap target — clipped so fields
                       placed near edges don't escape the page. */}
@@ -1108,10 +1107,15 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     // SPT-343 — field-type picker. Horizontal scroll of pill chips,
     // each with icon + label. Selected one is filled with payment
     // blue; idle ones are card-tinted with primary text.
+    typePickerScroll: {
+      flexGrow: 0,
+      maxHeight: 60,
+    },
     typePickerRow: {
       paddingHorizontal: layout.screenPadding,
       paddingBottom: spacing.md,
       gap: spacing.sm,
+      alignItems: 'center',
     },
     typePickerChip: {
       flexDirection: 'row',
