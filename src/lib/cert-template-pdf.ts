@@ -135,6 +135,17 @@ function fitContain(
   };
 }
 
+// Page dimensions that match the source image's aspect, scaled so the
+// longer side equals A4's long side. Used by cert exporters so the
+// rendered image fills the page edge-to-edge — no surrounding bars.
+function pageSizeForImage(imgW: number, imgH: number): { pageW: number; pageH: number } {
+  const LONG = PAGE_H; // A4 long-edge in points
+  if (imgW >= imgH) {
+    return { pageW: LONG, pageH: LONG * (imgH / imgW) };
+  }
+  return { pageW: LONG * (imgW / imgH), pageH: LONG };
+}
+
 // ── imageToPdf ───────────────────────────────────────────────────────
 
 export async function imageToPdf(opts: {
@@ -201,14 +212,12 @@ export async function exportFilledCertPdf(opts: {
 
   for (let p = 0; p < pages.length; p++) {
     const img = await embedImage(pdf, pages[p]);
-    const page = pdf.addPage([PAGE_W, PAGE_H]);
-    const fit = fitContain(img.width, img.height, PAGE_W, PAGE_H);
-    const imgX = fit.offsetX;
-    const imgY = fit.offsetY;
-    const imgW = fit.w;
-    const imgH = fit.h;
+    // Page is sized to the image aspect (scaled so the longer side
+    // matches A4's long side) — no letterboxing, no surrounding bars.
+    const { pageW, pageH } = pageSizeForImage(img.width, img.height);
+    const page = pdf.addPage([pageW, pageH]);
 
-    page.drawImage(img, { x: imgX, y: imgY, width: imgW, height: imgH });
+    page.drawImage(img, { x: 0, y: 0, width: pageW, height: pageH });
 
     const rot = (opts.pageRotations?.[p] ?? 0) % 360;
     if (rot) page.setRotation(degrees(rot));
@@ -219,10 +228,10 @@ export async function exportFilledCertPdf(opts: {
       const v = opts.values.fields?.[f.key];
       if (v === undefined || v === null || v === '') continue;
       drawValueAt(page, f.type, v, {
-        x: imgX + f.position.x * imgW,
-        y: PAGE_H - imgY - (f.position.y + f.position.h) * imgH,
-        w: f.position.w * imgW,
-        h: f.position.h * imgH,
+        x: f.position.x * pageW,
+        y: pageH - (f.position.y + f.position.h) * pageH,
+        w: f.position.w * pageW,
+        h: f.position.h * pageH,
         font,
         fontBold,
       });
@@ -240,10 +249,10 @@ export async function exportFilledCertPdf(opts: {
           const v = row[c.key];
           if (v === undefined || v === null || v === '') return;
           drawValueAt(page, c.type, v, {
-            x: imgX + (rp.x + colW * colIdx) * imgW,
-            y: PAGE_H - imgY - (rp.y + rp.h) * imgH,
-            w: colW * imgW,
-            h: rp.h * imgH,
+            x: (rp.x + colW * colIdx) * pageW,
+            y: pageH - (rp.y + rp.h) * pageH,
+            w: colW * pageW,
+            h: rp.h * pageH,
             font,
             fontBold,
           });
@@ -388,14 +397,11 @@ export async function exportFillableCertPdf(opts: {
 
   for (let p = 0; p < pages.length; p++) {
     const img = await embedImage(pdf, pages[p]);
-    const page = pdf.addPage([PAGE_W, PAGE_H]);
-    const fit = fitContain(img.width, img.height, PAGE_W, PAGE_H);
-    const imgX = fit.offsetX;
-    const imgY = fit.offsetY;
-    const imgW = fit.w;
-    const imgH = fit.h;
+    // Page sized to image aspect — no letterboxing around the cert.
+    const { pageW, pageH } = pageSizeForImage(img.width, img.height);
+    const page = pdf.addPage([pageW, pageH]);
 
-    page.drawImage(img, { x: imgX, y: imgY, width: imgW, height: imgH });
+    page.drawImage(img, { x: 0, y: 0, width: pageW, height: pageH });
 
     const rot = (opts.pageRotations?.[p] ?? 0) % 360;
     if (rot) page.setRotation(degrees(rot));
@@ -404,10 +410,10 @@ export async function exportFillableCertPdf(opts: {
     for (const f of fieldsOnPage) {
       if (!f.position) continue;
       const v = opts.values.fields?.[f.key];
-      const x = imgX + f.position.x * imgW;
-      const y = PAGE_H - imgY - (f.position.y + f.position.h) * imgH;
-      const w = f.position.w * imgW;
-      const h = f.position.h * imgH;
+      const x = f.position.x * pageW;
+      const y = pageH - (f.position.y + f.position.h) * pageH;
+      const w = f.position.w * pageW;
+      const h = f.position.h * pageH;
       const name = uniqueName(`p${p}_${f.key}`);
 
       if (f.type === 'checkbox') {
@@ -439,10 +445,10 @@ export async function exportFillableCertPdf(opts: {
         const colCount = t.columns.length;
         const colW = rp.w / colCount;
         t.columns.forEach((c, colIdx) => {
-          const x = imgX + (rp.x + colW * colIdx) * imgW;
-          const y = PAGE_H - imgY - (rp.y + rp.h) * imgH;
-          const w = colW * imgW;
-          const h = rp.h * imgH;
+          const x = (rp.x + colW * colIdx) * pageW;
+          const y = pageH - (rp.y + rp.h) * pageH;
+          const w = colW * pageW;
+          const h = rp.h * pageH;
           const name = uniqueName(`p${p}_${t.key}_r${rowIdx}_${c.key}`);
           const v = row?.[c.key];
 
