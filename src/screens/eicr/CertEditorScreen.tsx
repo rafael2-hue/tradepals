@@ -1018,7 +1018,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       color: colors.payment,
     },
     canvas: {
-      backgroundColor: colors.bg.input,
+      backgroundColor: '#ffffff',
       position: 'relative',
     },
     belowCanvas: {
