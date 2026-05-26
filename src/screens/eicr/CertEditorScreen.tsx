@@ -887,6 +887,34 @@ function EditableBox({
     }),
   ).current;
 
+  // Resize handle (bottom-right). Drags update w/h while keeping the
+  // top-left anchored. Animated values drive the live size so the box
+  // tracks the finger; commits to normalized field.position on release.
+  const sizeDelta = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const MIN_W_PX = 28;
+  const MIN_H_PX = 22;
+  const resizeResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        sizeDelta.setValue({ x: 0, y: 0 });
+      },
+      onPanResponderMove: Animated.event([null, { dx: sizeDelta.x, dy: sizeDelta.y }], {
+        useNativeDriver: false,
+      }),
+      onPanResponderRelease: (_, g) => {
+        const newWPx = Math.max(MIN_W_PX, width + g.dx);
+        const newHPx = Math.max(MIN_H_PX, height + g.dy);
+        const newW = Math.min(1 - pos.x, newWPx / imgWidth);
+        const newH = Math.min(1 - pos.y, newHPx / imgHeight);
+        onChangePosition({ x: pos.x, y: pos.y, w: newW, h: newH });
+        sizeDelta.setValue({ x: 0, y: 0 });
+      },
+      onPanResponderTerminate: () => sizeDelta.setValue({ x: 0, y: 0 }),
+    }),
+  ).current;
+
   // Auto-focus newly-created boxes (the parent set focusedFieldKey to
   // this key) — opens the keyboard immediately so the user types.
   useEffect(() => {
@@ -896,13 +924,24 @@ function EditableBox({
     }
   }, [focused]);
 
+  // Live width/height during resize: base value tracks the current
+  // committed size; resize delta adds to it while the user drags.
+  const baseW = useRef(new Animated.Value(width)).current;
+  const baseH = useRef(new Animated.Value(height)).current;
+  useEffect(() => {
+    baseW.setValue(width);
+    baseH.setValue(height);
+  }, [width, height, baseW, baseH]);
+  const animatedW = Animated.add(baseW, sizeDelta.x);
+  const animatedH = Animated.add(baseH, sizeDelta.y);
+
   if (field.type === 'checkbox') {
     const checked = value === true;
     return (
       <Animated.View
         style={[
           overlayStyles.boxWrap,
-          { left, top, width, height, transform: pan.getTranslateTransform() },
+          { left, top, width: animatedW, height: animatedH, transform: pan.getTranslateTransform() },
         ]}
       >
         <Pressable
@@ -923,6 +962,11 @@ function EditableBox({
             <Ionicons name="move-outline" size={10} color={colors.payment} />
           </View>
         )}
+        {focused && (
+          <View {...resizeResponder.panHandlers} style={overlayStyles.resizeHandle} hitSlop={8}>
+            <Ionicons name="resize-outline" size={10} color={colors.payment} />
+          </View>
+        )}
       </Animated.View>
     );
   }
@@ -931,7 +975,7 @@ function EditableBox({
     <Animated.View
       style={[
         overlayStyles.boxWrap,
-        { left, top, width, height, transform: pan.getTranslateTransform() },
+        { left, top, width: animatedW, height: animatedH, transform: pan.getTranslateTransform() },
       ]}
     >
       <TextInput
@@ -967,6 +1011,17 @@ function EditableBox({
         >
           <Ionicons name="ellipsis-horizontal" size={12} color={colors.payment} />
         </Pressable>
+      )}
+      {focused && (
+        <View
+          {...resizeResponder.panHandlers}
+          style={overlayStyles.resizeHandle}
+          hitSlop={8}
+          accessibilityRole="adjustable"
+          accessibilityLabel="Resize field"
+        >
+          <Ionicons name="resize-outline" size={10} color={colors.payment} />
+        </View>
       )}
     </Animated.View>
   );
@@ -1017,6 +1072,20 @@ const overlayStyles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: 'rgba(0,122,255,0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...{ shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+  },
+  resizeHandle: {
+    position: 'absolute',
+    bottom: -10,
+    right: -10,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: 'rgba(0,122,255,0.4)',
