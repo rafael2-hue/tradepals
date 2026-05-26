@@ -568,65 +568,81 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
             const rot = rotations[idx] ?? 0;
             const isQuarterTurn = rot % 180 !== 0;
             const fieldsOnPage = fields.filter((f) => (f.pageIndex ?? 0) === idx);
+            // For 90/270 rotation we need a pre-rotation layout box that
+            // is transposed relative to the canvas (so post-rotation it
+            // fits edge-to-edge). That box necessarily extends beyond
+            // the canvas — so the image lives in a sibling with
+            // overflow: visible, while a separate overlay handles
+            // field clipping.
+            const imageStyle = isQuarterTurn
+              ? {
+                  position: 'absolute' as const,
+                  left: (canvasWidth - pageH) / 2,
+                  top: (pageH - canvasWidth) / 2,
+                  width: pageH,
+                  height: canvasWidth,
+                  transform: [{ rotate: `${rot}deg` }],
+                }
+              : ([
+                  StyleSheet.absoluteFillObject,
+                  { transform: [{ rotate: `${rot}deg` }] },
+                ] as any);
             return (
               <View key={`${pageUri}-${idx}`} style={styles.pageWrap}>
-                <Pressable
-                  style={[
-                    styles.canvas,
-                    { width: '100%', aspectRatio: 1 / pageAspect, overflow: 'hidden' },
-                  ]}
-                  onPress={(e) =>
-                    handleCanvasTap(idx, e.nativeEvent.locationX, e.nativeEvent.locationY, pageH)
-                  }
+                <View
+                  style={{
+                    width: '100%',
+                    aspectRatio: 1 / pageAspect,
+                    position: 'relative',
+                    backgroundColor: '#ffffff',
+                  }}
                 >
+                  {/* Image layer — no overflow clipping, otherwise the
+                      pre-rotation layout box gets cut off and the
+                      rotated image renders with letterbox gaps. */}
                   <Image
                     source={{ uri: pageUri }}
-                    style={
-                      isQuarterTurn
-                        ? {
-                            position: 'absolute',
-                            left: (canvasWidth - pageH) / 2,
-                            top: (pageH - canvasWidth) / 2,
-                            width: pageH,
-                            height: canvasWidth,
-                            transform: [{ rotate: `${rot}deg` }],
-                          }
-                        : [
-                            StyleSheet.absoluteFillObject,
-                            { transform: [{ rotate: `${rot}deg` }] },
-                          ]
-                    }
+                    style={imageStyle}
                     resizeMode="contain"
                   />
-                  {mode === 'edit' &&
-                    fieldsOnPage.map((f) => (
-                      <EditableBox
-                        key={f.key}
-                        field={f}
-                        value={values[f.key]}
-                        imgWidth={canvasWidth}
-                        imgHeight={pageH}
-                        focused={focusedFieldKey === f.key}
-                        onFocus={() => setFocusedFieldKey(f.key)}
-                        onBlur={() => setFocusedFieldKey((cur) => (cur === f.key ? null : cur))}
-                        onChangeValue={(v) => updateFieldValue(f.key, v)}
-                        onChangePosition={(p) => updateFieldPosition(f.key, p)}
-                        onDelete={() => deleteField(f.key)}
-                        colors={colors}
-                      />
-                    ))}
-                  {mode === 'review' &&
-                    fieldsOnPage.map((f) => (
-                      <ReviewValue
-                        key={f.key}
-                        field={f}
-                        value={values[f.key]}
-                        imgWidth={canvasWidth}
-                        imgHeight={pageH}
-                        colors={colors}
-                      />
-                    ))}
-                </Pressable>
+                  {/* Field overlay + tap target — clipped so fields
+                      placed near edges don't escape the page. */}
+                  <Pressable
+                    style={[StyleSheet.absoluteFillObject, { overflow: 'hidden' }]}
+                    onPress={(e) =>
+                      handleCanvasTap(idx, e.nativeEvent.locationX, e.nativeEvent.locationY, pageH)
+                    }
+                  >
+                    {mode === 'edit' &&
+                      fieldsOnPage.map((f) => (
+                        <EditableBox
+                          key={f.key}
+                          field={f}
+                          value={values[f.key]}
+                          imgWidth={canvasWidth}
+                          imgHeight={pageH}
+                          focused={focusedFieldKey === f.key}
+                          onFocus={() => setFocusedFieldKey(f.key)}
+                          onBlur={() => setFocusedFieldKey((cur) => (cur === f.key ? null : cur))}
+                          onChangeValue={(v) => updateFieldValue(f.key, v)}
+                          onChangePosition={(p) => updateFieldPosition(f.key, p)}
+                          onDelete={() => deleteField(f.key)}
+                          colors={colors}
+                        />
+                      ))}
+                    {mode === 'review' &&
+                      fieldsOnPage.map((f) => (
+                        <ReviewValue
+                          key={f.key}
+                          field={f}
+                          value={values[f.key]}
+                          imgWidth={canvasWidth}
+                          imgHeight={pageH}
+                          colors={colors}
+                        />
+                      ))}
+                  </Pressable>
+                </View>
                 {mode === 'edit' && (
                   <TouchableOpacity
                     onPress={() => openPageMenu(idx)}
