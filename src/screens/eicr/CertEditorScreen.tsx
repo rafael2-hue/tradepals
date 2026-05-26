@@ -30,8 +30,6 @@ import {
   Animated,
   PanResponder,
   Pressable,
-  ActionSheetIOS,
-  Platform,
   Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -382,20 +380,6 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     setFields((prev) => prev.map((f) => (f.key === key ? { ...f, position } : f)));
   };
 
-  const changeFieldType = (key: string, type: CertFieldType) => {
-    setFields((prev) =>
-      prev.map((f) => {
-        if (f.key !== key) return f;
-        const def = DEFAULT_SIZE[type];
-        return {
-          ...f,
-          type,
-          position: f.position ? { x: f.position.x, y: f.position.y, w: def.w, h: def.h } : undefined,
-        };
-      }),
-    );
-  };
-
   const deleteField = (key: string) => {
     setFields((prev) => prev.filter((f) => f.key !== key));
     setValues((prev) => {
@@ -404,35 +388,6 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
       return next;
     });
     if (focusedFieldKey === key) setFocusedFieldKey(null);
-  };
-
-  const openActionMenu = (key: string) => {
-    if (Platform.OS !== 'ios') {
-      Alert.alert('Field options', '', [
-        { text: 'Change type to text', onPress: () => changeFieldType(key, 'text') },
-        { text: 'Change type to number', onPress: () => changeFieldType(key, 'number') },
-        { text: 'Change type to date', onPress: () => changeFieldType(key, 'date') },
-        { text: 'Change type to checkbox', onPress: () => changeFieldType(key, 'checkbox') },
-        { text: 'Delete', style: 'destructive', onPress: () => deleteField(key) },
-        { text: 'Cancel', style: 'cancel' },
-      ]);
-      return;
-    }
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: 'Field options',
-        options: ['Cancel', 'Text', 'Number', 'Date', 'Checkbox', 'Signature', 'Delete'],
-        cancelButtonIndex: 0,
-        destructiveButtonIndex: 6,
-      },
-      (idx) => {
-        const typeMap: Record<number, CertFieldType> = {
-          1: 'text', 2: 'number', 3: 'date', 4: 'checkbox', 5: 'signature',
-        };
-        if (typeMap[idx]) changeFieldType(key, typeMap[idx]);
-        else if (idx === 6) deleteField(key);
-      },
-    );
   };
 
   const runExport = async (mode: 'flat' | 'fillable') => {
@@ -666,7 +621,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                   onBlur={() => setFocusedFieldKey((cur) => (cur === f.key ? null : cur))}
                   onChangeValue={(v) => updateFieldValue(f.key, v)}
                   onChangePosition={(p) => updateFieldPosition(f.key, p)}
-                  onLongPress={() => openActionMenu(f.key)}
+                  onDelete={() => deleteField(f.key)}
                   colors={colors}
                 />
               ))}
@@ -738,7 +693,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         <View style={styles.belowCanvas}>
           <Text style={styles.helpLine}>
             {mode === 'edit'
-              ? `Pick a field type above, then tap the cert to drop it. Long-press a field for options.${
+              ? `Pick a field type above, then tap the cert to drop it. Tap the X to remove a field; drag the corner to resize.${
                   pages.length > 1
                     ? ' Tap the page indicator for reorder / rotate / delete.'
                     : ''
@@ -833,7 +788,7 @@ function EditableBox({
   onBlur,
   onChangeValue,
   onChangePosition,
-  onLongPress,
+  onDelete,
   colors,
 }: {
   field: CertField;
@@ -845,7 +800,7 @@ function EditableBox({
   onBlur: () => void;
   onChangeValue: (v: CertScalarValue) => void;
   onChangePosition: (p: CertPosition) => void;
-  onLongPress: () => void;
+  onDelete: () => void;
   colors: ReturnType<typeof useColors>;
 }) {
   const pos = field.position!;
@@ -946,7 +901,6 @@ function EditableBox({
       >
         <Pressable
           onPress={() => onChangeValue(!checked)}
-          onLongPress={onLongPress}
           style={[
             overlayStyles.checkbox,
             {
@@ -958,9 +912,17 @@ function EditableBox({
           {checked && <Ionicons name="checkmark" size={Math.min(14, height * 0.65)} color="#fff" />}
         </Pressable>
         {focused && (
-          <View {...responder.panHandlers} style={overlayStyles.dragHandle}>
-            <Ionicons name="move-outline" size={10} color={colors.payment} />
-          </View>
+          // Tap = delete this field. Drag = move the box. PanResponder
+          // only captures actual movement (>5px) so taps fall through.
+          <Pressable
+            onPress={onDelete}
+            {...responder.panHandlers}
+            style={overlayStyles.dragHandle}
+            accessibilityRole="button"
+            accessibilityLabel="Delete field"
+          >
+            <Ionicons name="close" size={12} color={colors.payment} />
+          </Pressable>
         )}
         {focused && (
           <View {...resizeResponder.panHandlers} style={overlayStyles.resizeHandle} hitSlop={8}>
@@ -999,17 +961,17 @@ function EditableBox({
         selectionColor={colors.payment}
       />
       {focused && (
-        // Drag handle: tap = action menu (delete / change type),
-        // drag = move the box. PanResponder only captures actual
-        // movement (>5px) so single taps fall through to onPress.
+        // Tap = delete this field. Drag = move the box. PanResponder
+        // only captures actual movement (>5px) so single taps fall
+        // through to onPress. Type changes happen via the top picker.
         <Pressable
-          onPress={onLongPress}
+          onPress={onDelete}
           {...responder.panHandlers}
           style={overlayStyles.dragHandle}
           accessibilityRole="button"
-          accessibilityLabel="Field options"
+          accessibilityLabel="Delete field"
         >
-          <Ionicons name="ellipsis-horizontal" size={12} color={colors.payment} />
+          <Ionicons name="close" size={12} color={colors.payment} />
         </Pressable>
       )}
       {focused && (
