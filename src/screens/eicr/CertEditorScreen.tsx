@@ -851,7 +851,10 @@ function EditableBox({
         ]}
       >
         <Pressable
-          onPress={() => onChangeValue(!checked)}
+          onPress={() => {
+            onFocus();
+            onChangeValue(!checked);
+          }}
           style={[
             overlayStyles.checkbox,
             {
