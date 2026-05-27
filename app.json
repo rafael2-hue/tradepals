@@ -107,7 +107,8 @@
       "expo-speech-recognition",
       "expo-mail-composer",
       "expo-localization",
-      "react-native-document-scanner-plugin"
+      "react-native-document-scanner-plugin",
+      "expo-asset"
     ],
     "extra": {
       "eas": {
