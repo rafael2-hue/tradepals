@@ -55,6 +55,17 @@ import {
   CertPosition,
   CertScalarValue,
 } from '../../types/cert-template';
+// SPT-342 part 2 — CamScanner-style enhancement. The native module
+// lives in the dev client; the import is wrapped so the editor still
+// loads in Expo Go (where Fast OpenCV isn't linked).
+let applyFilter:
+  | ((uri: string, preset: string) => Promise<string>)
+  | null = null;
+try {
+  applyFilter = require('../../lib/cert-enhance').applyFilter;
+} catch (e) {
+  console.log('[CertEditor] cert-enhance not available in this build');
+}
 
 type RouteParams = {
   templateId: string;
@@ -139,11 +150,47 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   // each page's inner ScrollView zoomScale via onScroll.
   const [zoomedPageIdx, setZoomedPageIdx] = useState<number | null>(null);
   const isZoomed = zoomedPageIdx !== null;
-  // SPT-342 — CamScanner-style filter selection. UI-only for now
-  // (chips highlight on tap); the actual OpenCV pipeline lands in
-  // part 2 when react-native-fast-opencv is installed.
+  // SPT-342 — CamScanner-style filter selection. Part 1 was UI-only;
+  // part 2 (this) wires the actual OpenCV pipeline. enhancedPages
+  // maps page index → file:// URI of the filter-applied JPEG.
+  // displayUriFor() falls back to the original URI when no enhanced
+  // version exists yet (e.g. mid-application, or when filter='original').
   const [selectedFilter, setSelectedFilter] = useState<string>('original');
+  const [enhancedPages, setEnhancedPages] = useState<Record<number, string>>({});
+  const [applyingFilter, setApplyingFilter] = useState(false);
   const insets = useSafeAreaInsets();
+
+  // When the filter changes (and we have the native module), apply it
+  // to every page in parallel. Cache lives inside cert-enhance, so
+  // re-selecting a preset is instant.
+  useEffect(() => {
+    if (!applyFilter || selectedFilter === 'original') {
+      setEnhancedPages({});
+      return;
+    }
+    let cancelled = false;
+    setApplyingFilter(true);
+    const work = pages.map(async (uri, idx) => {
+      try {
+        const out = await applyFilter!(uri, selectedFilter);
+        if (!cancelled) {
+          setEnhancedPages((prev) => ({ ...prev, [idx]: out }));
+        }
+      } catch (err: any) {
+        console.warn(`[CertEditor] filter ${selectedFilter} failed for page ${idx}:`, err?.message);
+      }
+    });
+    Promise.all(work).finally(() => {
+      if (!cancelled) setApplyingFilter(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedFilter, pages]);
+
+  const displayUriFor = (idx: number): string => {
+    return enhancedPages[idx] ?? pages[idx];
+  };
 
   const valuesRef = useRef(values);
   const fieldsRef = useRef(fields);
@@ -403,12 +450,16 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     setExporting(true);
     try {
       const exporter = mode === 'fillable' ? exportFillableCertPdf : exportFilledCertPdf;
+      // SPT-342 — export uses the filter-applied images when a filter
+      // is active; falls back to originals for 'original' preset or
+      // any pages that didn't enhance successfully.
+      const exportPages = pages.map((u, i) => enhancedPages[i] ?? u);
       await exporter({
         templateName: name.trim() || templateName,
         // SPT-338 — pass all pages so the PDF exporter emits a real
         // N-page document (each scanned page becomes its own PDF page
         // with its own field overlays).
-        sourceUris: pages,
+        sourceUris: exportPages,
         // SPT-339 — when the source is an existing PDF, the exporter
         // copies vector pages from it and overlays widgets, instead
         // of redrawing rasterized images.
@@ -661,7 +712,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                       pre-rotation layout box gets cut off and the
                       rotated image renders with letterbox gaps. */}
                   <Image
-                    source={{ uri: pageUri }}
+                    source={{ uri: displayUriFor(idx) }}
                     style={imageStyle}
                     resizeMode="contain"
                     onLoad={(e) => {
