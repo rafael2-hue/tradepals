@@ -952,8 +952,30 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                   id: 'crop',
                   icon: 'crop-outline',
                   label: 'Crop',
-                  onPress: () =>
-                    Alert.alert('Crop', 'Manual crop tool is on the SPT-342 follow-up list.'),
+                  onPress: () => {
+                    if (pages.length === 0) return;
+                    // For now Crop targets page 0; multi-page crop
+                    // (which page to crop) is a follow-up.
+                    const targetIdx = 0;
+                    const sourceUri = pages[targetIdx];
+                    navigation.navigate('CertCrop', {
+                      sourceUri,
+                      onCropped: (newUri: string) => {
+                        setPages((prev) => {
+                          const next = [...prev];
+                          next[targetIdx] = newUri;
+                          return next;
+                        });
+                        // Drop any cached enhanced version for this
+                        // page — it was applied to the old URI.
+                        setEnhancedPages((prev) => {
+                          const next = { ...prev };
+                          delete next[targetIdx];
+                          return next;
+                        });
+                      },
+                    });
+                  },
                 },
                 {
                   id: 'extract',

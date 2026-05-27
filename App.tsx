@@ -106,6 +106,7 @@ import EICRListScreen from './src/screens/eicr/EICRListScreen';
 import EICRSectionHubScreen from './src/screens/eicr/EICRSectionHubScreen';
 import ScanCertScreen from './src/screens/eicr/ScanCertScreen';
 import CertEditorScreen from './src/screens/eicr/CertEditorScreen';
+import CertCropScreen from './src/screens/eicr/CertCropScreen';
 import LinkJobPickerScreen from './src/screens/eicr/LinkJobPickerScreen';
 import EICRSessionScreen from './src/screens/eicr/EICRSessionScreen';
 import EICRReviewScreen from './src/screens/eicr/EICRReviewScreen';
@@ -292,6 +293,13 @@ function EICRStackNavigator() {
       <EICRStack.Screen
         name="CertEditor"
         component={CertEditorScreen}
+        options={{
+          gestureEnabled: true,
+        }}
+      />
+      <EICRStack.Screen
+        name="CertCrop"
+        component={CertCropScreen}
         options={{
           gestureEnabled: true,
         }}
