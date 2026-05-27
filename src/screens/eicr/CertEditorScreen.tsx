@@ -139,6 +139,10 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   // each page's inner ScrollView zoomScale via onScroll.
   const [zoomedPageIdx, setZoomedPageIdx] = useState<number | null>(null);
   const isZoomed = zoomedPageIdx !== null;
+  // SPT-342 — CamScanner-style filter selection. UI-only for now
+  // (chips highlight on tap); the actual OpenCV pipeline lands in
+  // part 2 when react-native-fast-opencv is installed.
+  const [selectedFilter, setSelectedFilter] = useState<string>('original');
   const insets = useSafeAreaInsets();
 
   const valuesRef = useRef(values);
@@ -770,16 +774,157 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         </View>
       </ScrollView>
 
-      {!isZoomed && (
-      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
-        <Button
-          title={exporting ? 'Exporting…' : mode === 'review' ? 'Export PDF' : 'Done'}
-          onPress={mode === 'review' ? handleExport : handleDone}
-          disabled={exporting}
-          variant="payment"
-          fullWidth
-        />
-      </View>
+      {/* SPT-342 — CamScanner-style bottom chrome:
+          horizontal filter strip + 6-button action bar. Both hide
+          when zoomed so the cert image owns the screen. */}
+      {!isZoomed && mode === 'edit' && (
+        <View style={[styles.camChrome, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterStrip}
+          >
+            {(
+              [
+                { id: 'original', label: 'Original' },
+                { id: 'top1', label: 'Top 1' },
+                { id: 'no-shadow', label: 'No Shadow' },
+                { id: 'no-handwriting', label: 'No Handwriting' },
+                { id: 'lighten', label: 'Lighten' },
+                { id: 'enhance', label: 'Enhance' },
+                { id: 'eco', label: 'Eco' },
+                { id: 'grayscale', label: 'Grayscale' },
+              ] as { id: string; label: string }[]
+            ).map((f) => {
+              const active = selectedFilter === f.id;
+              return (
+                <TouchableOpacity
+                  key={f.id}
+                  onPress={() => setSelectedFilter(f.id)}
+                  activeOpacity={0.7}
+                  style={[styles.filterChip, active && styles.filterChipActive]}
+                  accessibilityRole="button"
+                  accessibilityLabel={f.label}
+                  accessibilityState={{ selected: active }}
+                >
+                  <View
+                    style={[
+                      styles.filterThumb,
+                      active && styles.filterThumbActive,
+                    ]}
+                  >
+                    <Text style={styles.filterThumbGlyph}>Aa</Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.filterLabel,
+                      active && styles.filterLabelActive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {f.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+          <View style={styles.actionBar}>
+            {(
+              [
+                {
+                  id: 'retake',
+                  icon: 'camera-outline',
+                  label: 'Retake',
+                  onPress: () =>
+                    Alert.alert('Retake', 'Capture flow rebuild lands with the OpenCV enhancement pipeline.'),
+                },
+                {
+                  id: 'rotate',
+                  icon: 'refresh-outline',
+                  label: 'Rotate',
+                  onPress: () => rotatePage(0),
+                },
+                {
+                  id: 'crop',
+                  icon: 'crop-outline',
+                  label: 'Crop',
+                  onPress: () =>
+                    Alert.alert('Crop', 'Manual crop tool is on the SPT-342 follow-up list.'),
+                },
+                {
+                  id: 'extract',
+                  icon: 'document-text-outline',
+                  label: 'Extract',
+                  onPress: () =>
+                    Alert.alert('Extract Text', 'OCR-based extraction is a future enhancement.'),
+                },
+                {
+                  id: 'sign',
+                  icon: 'create-outline',
+                  label: 'Sign',
+                  onPress: () =>
+                    Alert.alert('Sign', 'Tap a Signature field on the cert to draw your signature.'),
+                },
+                {
+                  id: 'done',
+                  icon: 'checkmark',
+                  label: exporting ? '…' : 'Done',
+                  onPress: handleDone,
+                  primary: true,
+                },
+              ] as {
+                id: string;
+                icon: any;
+                label: string;
+                onPress: () => void;
+                primary?: boolean;
+              }[]
+            ).map((a) => (
+              <TouchableOpacity
+                key={a.id}
+                onPress={a.onPress}
+                disabled={exporting}
+                activeOpacity={0.7}
+                style={styles.actionBtn}
+                accessibilityRole="button"
+                accessibilityLabel={a.label}
+              >
+                <View
+                  style={[
+                    styles.actionIconWrap,
+                    a.primary && styles.actionIconWrapPrimary,
+                  ]}
+                >
+                  <Ionicons
+                    name={a.icon}
+                    size={a.primary ? 22 : 20}
+                    color={a.primary ? '#ffffff' : colors.text.primary}
+                  />
+                </View>
+                <Text
+                  style={[
+                    styles.actionLabel,
+                    a.primary && styles.actionLabelPrimary,
+                  ]}
+                >
+                  {a.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
+      {/* Review mode keeps a single primary CTA (Export PDF). */}
+      {!isZoomed && mode === 'review' && (
+        <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+          <Button
+            title={exporting ? 'Exporting…' : 'Export PDF'}
+            onPress={handleExport}
+            disabled={exporting}
+            variant="payment"
+            fullWidth
+          />
+        </View>
       )}
     </ScreenContainer>
   );
@@ -1201,6 +1346,88 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border.light,
       backgroundColor: colors.bg.screen,
+    },
+    // SPT-342 — CamScanner-style bottom chrome: filter strip + action bar.
+    camChrome: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border.light,
+      backgroundColor: colors.bg.screen,
+    },
+    filterStrip: {
+      paddingHorizontal: layout.screenPadding,
+      paddingVertical: spacing.sm,
+      gap: spacing.sm,
+      alignItems: 'center',
+    },
+    filterChip: {
+      alignItems: 'center',
+      gap: 4,
+      width: 76,
+    },
+    filterChipActive: {
+      // Selection is shown on the thumbnail + label; no chip-wide bg.
+    },
+    filterThumb: {
+      width: 64,
+      height: 64,
+      borderRadius: radii.md,
+      backgroundColor: colors.bg.input,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: 'transparent',
+    },
+    filterThumbActive: {
+      borderColor: colors.payment,
+      backgroundColor: 'rgba(0,122,255,0.08)',
+    },
+    filterThumbGlyph: {
+      ...typography.h3,
+      color: colors.text.tertiary,
+    },
+    filterLabel: {
+      ...typography.caption,
+      color: colors.text.secondary,
+      textAlign: 'center',
+    },
+    filterLabelActive: {
+      color: colors.payment,
+      fontWeight: '600',
+    },
+    actionBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-around',
+      paddingHorizontal: spacing.sm,
+      paddingTop: spacing.xs,
+      paddingBottom: spacing.xs,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border.light,
+    },
+    actionBtn: {
+      alignItems: 'center',
+      paddingVertical: spacing.xs,
+      paddingHorizontal: spacing.xs,
+      gap: 2,
+      minWidth: 52,
+    },
+    actionIconWrap: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    actionIconWrapPrimary: {
+      backgroundColor: colors.payment,
+    },
+    actionLabel: {
+      ...typography.caption,
+      color: colors.text.secondary,
+    },
+    actionLabelPrimary: {
+      color: colors.payment,
+      fontWeight: '600',
     },
     // SPT-341 — pushed full-screen page header (chevron-back left,
     // TextInput title centred, right spacer to balance the layout).
