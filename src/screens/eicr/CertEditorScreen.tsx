@@ -84,6 +84,12 @@ type RouteParams = {
 };
 
 const SCREEN_W = Dimensions.get('window').width;
+const SCREEN_H = Dimensions.get('window').height;
+// SPT-340 — per-page viewing height. Sized so each page fills the
+// available viewport between the top chrome (header + mode toggle +
+// type picker ≈ 220pt) and the bottom chrome (filter strip + action
+// bar + safe-area ≈ 190pt). Pinch zoom happens inside this box.
+const PAGE_BOX_HEIGHT = Math.max(360, SCREEN_H - 410);
 
 const DEFAULT_SIZE: Record<CertFieldType, { w: number; h: number }> = {
   text: { w: 0.32, h: 0.028 },
@@ -144,12 +150,12 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   // SPT-343 — currently-selected field type for the next canvas tap.
   // Replaces the old "drop text then long-press to change type" flow.
   const [selectedType, setSelectedType] = useState<CertFieldType>('text');
-  // SPT-340 — track which page (if any) is currently pinched > 1×.
-  // When set, chrome (header, type picker, mode toggle, pager bars,
-  // Done button) hides so the cert image owns the screen. Driven by
-  // each page's inner ScrollView zoomScale via onScroll.
-  const [zoomedPageIdx, setZoomedPageIdx] = useState<number | null>(null);
-  const isZoomed = zoomedPageIdx !== null;
+  // SPT-340 — chrome stays visible at all zoom levels (matches the
+  // CamScanner reference image #16). Pinch + pan happen WITHIN each
+  // page's container; the chrome surrounding it doesn't move.
+  // Previous chrome-hide logic was removed — it made the rest of the
+  // app vanish during zoom which is the opposite of what was wanted.
+  const isZoomed = false;
   // SPT-342 — CamScanner-style filter selection. Part 1 was UI-only;
   // part 2 (this) wires the actual OpenCV pipeline. enhancedPages
   // maps page index → file:// URI of the filter-applied JPEG.
@@ -643,29 +649,22 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         >
           {pages.map((pageUri, idx) => {
             const pageAspect = aspectFor(idx);
-            const pageH = canvasWidth * pageAspect;
+            // SPT-340 — pageH was the aspect-matched canvas height;
+            // now the canvas is fixed at PAGE_BOX_HEIGHT, and fields
+            // are normalized to that box. Image inside fits via
+            // contain (may letterbox).
+            const pageH = PAGE_BOX_HEIGHT;
             const rot = rotations[idx] ?? 0;
             const isQuarterTurn = rot % 180 !== 0;
             const fieldsOnPage = fields.filter((f) => (f.pageIndex ?? 0) === idx);
-            // For 90/270 rotation we need a pre-rotation layout box that
-            // is transposed relative to the canvas (so post-rotation it
-            // fits edge-to-edge). That box necessarily extends beyond
-            // the canvas — so the image lives in a sibling with
-            // overflow: visible, while a separate overlay handles
-            // field clipping.
-            const imageStyle = isQuarterTurn
-              ? {
-                  position: 'absolute' as const,
-                  left: (canvasWidth - pageH) / 2,
-                  top: (pageH - canvasWidth) / 2,
-                  width: pageH,
-                  height: canvasWidth,
-                  transform: [{ rotate: `${rot}deg` }],
-                }
-              : ([
-                  StyleSheet.absoluteFillObject,
-                  { transform: [{ rotate: `${rot}deg` }] },
-                ] as any);
+            // Image fills the fixed-size page box; resizeMode contain
+            // preserves its natural aspect (letterboxes if needed).
+            // For 90/270° rotations, the transform happens around
+            // the layout box centre — visual result fits the box.
+            const imageStyle = [
+              StyleSheet.absoluteFillObject,
+              { transform: [{ rotate: `${rot}deg` }] },
+            ] as any;
             const isLastPage = idx === pages.length - 1;
             return (
               <View
@@ -675,11 +674,14 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                   pageOffsets.current[idx] = e.nativeEvent.layout.y;
                 }}
               >
-                {/* SPT-340 — per-page pinch-zoom container. Inner
-                    ScrollView with maximumZoomScale handles pinch
-                    + pan natively (iOS). When zoomed > 1.05, set
-                    zoomedPageIdx so the chrome hides and the image
-                    owns the screen. */}
+                {/* SPT-340 (rewritten) — pinch + pan happen WITHIN a
+                    fixed, generously-sized container. No chrome
+                    hiding, no aspect-matched tiny box. Container
+                    height fills the available viewport between the
+                    header chrome above and the filter+action bar
+                    below; image inside uses contain mode so it
+                    touches the sides exactly like CamScanner's
+                    editor (ref: image #16). */}
                 <ScrollView
                   maximumZoomScale={5}
                   minimumZoomScale={1}
@@ -688,29 +690,21 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                   bounces={false}
                   showsVerticalScrollIndicator={false}
                   showsHorizontalScrollIndicator={false}
-                  scrollEventThrottle={32}
-                  onScroll={(e) => {
-                    const z = (e.nativeEvent as any).zoomScale ?? 1;
-                    if (z > 1.05) {
-                      if (zoomedPageIdx !== idx) setZoomedPageIdx(idx);
-                    } else if (zoomedPageIdx === idx) {
-                      setZoomedPageIdx(null);
-                    }
-                  }}
-                  style={{ width: '100%', aspectRatio: 1 / pageAspect }}
+                  style={{ width: '100%', height: PAGE_BOX_HEIGHT }}
                   contentContainerStyle={{ width: '100%', height: '100%' }}
                 >
                 <View
                   style={{
                     width: '100%',
-                    aspectRatio: 1 / pageAspect,
+                    height: '100%',
                     position: 'relative',
                     backgroundColor: '#ffffff',
                   }}
                 >
-                  {/* Image layer — no overflow clipping, otherwise the
-                      pre-rotation layout box gets cut off and the
-                      rotated image renders with letterbox gaps. */}
+                  {/* Image layer — fills the fixed-size page box;
+                      uses resizeMode contain so the cert's natural
+                      aspect is preserved (letterboxes top/bottom or
+                      left/right as needed). */}
                   <Image
                     source={{ uri: displayUriFor(idx) }}
                     style={imageStyle}

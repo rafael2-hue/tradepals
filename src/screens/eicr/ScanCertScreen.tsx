@@ -99,12 +99,15 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
     // scanner: auto corners + perspective correction + colour/B&W
     // enhancement + multi-page in one session. SPT-338: every page
     // returned by the scanner is treated as a page of one template.
+    console.log('[ScanCert] handleCamera tapped; DocumentScanner =', DocumentScanner ? 'LOADED' : 'NOT LOADED (will fall back to ImagePicker)');
     if (DocumentScanner) {
       try {
+        console.log('[ScanCert] launching VisionKit scanner…');
         const result = await DocumentScanner.scanDocument({
           croppedImageQuality: 90,
           maxNumDocuments: 24,
         });
+        console.log('[ScanCert] VisionKit returned status=', result?.status, 'pages=', result?.scannedImages?.length ?? 0);
         const scanned: string[] = result?.scannedImages ?? [];
         if (!scanned.length) return;
         await runPipeline(scanned, 'image', 'image/jpeg');
@@ -113,6 +116,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         console.warn('[ScanCert] document scanner failed, falling back:', err?.message);
       }
     }
+    console.log('[ScanCert] FALLBACK: launching plain ImagePicker camera (no document detection)');
 
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
