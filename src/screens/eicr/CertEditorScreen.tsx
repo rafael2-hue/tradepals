@@ -207,6 +207,16 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   // smoothly to the previous / next page when its arrows are tapped.
   const scrollRef = useRef<ScrollView>(null);
   const pageOffsets = useRef<number[]>([]);
+  // SPT-340 follow-up — refs to each page wrapper so drag-to-place
+  // can measure where the page sits on screen and convert release
+  // coords into normalized field positions.
+  const pageRefs = useRef<Record<number, View | null>>({});
+  // Drag state for chip → cert dragging. type comes from the chip
+  // that triggered the drag; x/y track the finger position on
+  // screen so a floating ghost can follow.
+  const [dragChip, setDragChip] = useState<
+    { type: CertFieldType; x: number; y: number } | null
+  >(null);
   const scrollToPage = (idx: number) => {
     const y = pageOffsets.current[idx];
     if (typeof y === 'number' && scrollRef.current) {
@@ -407,6 +417,58 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     }
   };
 
+  // SPT-340 follow-up — drop a chip at screen coords (sx, sy). Walks
+  // each page's measured rect to find the one under the release point,
+  // converts to normalized coords, creates a field of the chip's type.
+  const dropChipOnPages = (type: CertFieldType, sx: number, sy: number) => {
+    const refs = pageRefs.current;
+    const pageIndices = Object.keys(refs).map(Number);
+    let pending = pageIndices.length;
+    if (pending === 0) {
+      setDragChip(null);
+      return;
+    }
+    let dropped = false;
+    pageIndices.forEach((idx) => {
+      const node = refs[idx];
+      if (!node) {
+        pending -= 1;
+        if (pending === 0 && !dropped) setDragChip(null);
+        return;
+      }
+      node.measureInWindow((px, py, w, h) => {
+        if (!dropped && sx >= px && sx <= px + w && sy >= py && sy <= py + h) {
+          dropped = true;
+          const nx = (sx - px) / w;
+          const ny = (sy - py) / h;
+          const size = DEFAULT_SIZE[type];
+          const newKey = `f_${Date.now()}`;
+          setFields((prev) => [
+            ...prev,
+            {
+              key: newKey,
+              label: '',
+              type,
+              pageIndex: idx,
+              position: {
+                x: Math.max(0, Math.min(1 - size.w, nx - size.w / 2)),
+                y: Math.max(0, Math.min(1 - size.h, ny - size.h / 2)),
+                w: size.w,
+                h: size.h,
+              },
+            },
+          ]);
+          if (type === 'text' || type === 'date' || type === 'number') {
+            setFocusedFieldKey(newKey);
+          }
+          setDragChip(null);
+        }
+        pending -= 1;
+        if (pending === 0 && !dropped) setDragChip(null);
+      });
+    });
+  };
+
   const handleCanvasTap = (pageIdx: number, locX: number, locY: number, pageH: number) => {
     if (mode !== 'edit') return;
     const nx = locX / canvasWidth;
@@ -602,29 +664,23 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
           ).map((t) => {
             const active = selectedType === t.type;
             return (
-              <TouchableOpacity
+              <DraggableChip
                 key={t.type}
-                onPress={() => setSelectedType(t.type)}
-                activeOpacity={0.7}
-                style={[styles.typePickerChip, active && styles.typePickerChipActive]}
-                accessibilityRole="button"
-                accessibilityLabel={`Add ${t.label} field`}
-                accessibilityState={{ selected: active }}
-              >
-                <Ionicons
-                  name={t.icon}
-                  size={16}
-                  color={active ? '#fff' : colors.text.primary}
-                />
-                <Text
-                  style={[
-                    styles.typePickerChipLabel,
-                    active && styles.typePickerChipLabelActive,
-                  ]}
-                >
-                  {t.label}
-                </Text>
-              </TouchableOpacity>
+                type={t.type}
+                icon={t.icon}
+                label={t.label}
+                active={active}
+                colors={colors}
+                styles={styles}
+                onSelect={() => setSelectedType(t.type)}
+                onDragStart={(x, y) =>
+                  setDragChip({ type: t.type, x, y })
+                }
+                onDragMove={(x, y) =>
+                  setDragChip((cur) => (cur ? { ...cur, x, y } : null))
+                }
+                onDragRelease={(x, y) => dropChipOnPages(t.type, x, y)}
+              />
             );
           })}
         </ScrollView>
@@ -669,6 +725,9 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
             return (
               <View
                 key={`${pageUri}-${idx}`}
+                ref={(r) => {
+                  pageRefs.current[idx] = r;
+                }}
                 style={styles.pageWrap}
                 onLayout={(e) => {
                   pageOffsets.current[idx] = e.nativeEvent.layout.y;
@@ -959,6 +1018,35 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
           </View>
         </View>
       )}
+      {/* SPT-340 follow-up — drag ghost. Floats with the finger
+          while a chip is being dragged onto a page. pointerEvents
+          'none' so it doesn't swallow gestures from the chip's
+          own PanResponder. */}
+      {dragChip && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: dragChip.x - 38,
+            top: dragChip.y - 22,
+            zIndex: 9999,
+          }}
+        >
+          <View
+            style={[
+              styles.typePickerChip,
+              styles.typePickerChipActive,
+              { ...shadows.button },
+            ]}
+          >
+            <Ionicons name="add" size={16} color="#fff" />
+            <Text style={[styles.typePickerChipLabel, styles.typePickerChipLabelActive]}>
+              {dragChip.type[0].toUpperCase() + dragChip.type.slice(1)}
+            </Text>
+          </View>
+        </View>
+      )}
+
       {/* Review mode keeps a single primary CTA (Export PDF). */}
       {!isZoomed && mode === 'review' && (
         <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
@@ -1540,4 +1628,72 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     },
   });
 
-// SPT-340 zoom
+// SPT-340 follow-up — chip with drag-to-place behaviour.
+// - Tap (no movement): selects the type for the existing tap-to-drop
+//   flow on the cert canvas.
+// - Vertical drag (down toward the cert): captures the gesture, fires
+//   onDragStart/Move/Release so the parent can show a floating ghost
+//   and create the field at the release point. PanResponder only
+//   grants on movement that's primarily vertical and >5px, so a
+//   horizontal swipe to scroll the chip strip still wins.
+function DraggableChip({
+  type,
+  icon,
+  label,
+  active,
+  colors,
+  styles,
+  onSelect,
+  onDragStart,
+  onDragMove,
+  onDragRelease,
+}: {
+  type: CertFieldType;
+  icon: any;
+  label: string;
+  active: boolean;
+  colors: ReturnType<typeof useColors>;
+  styles: any;
+  onSelect: () => void;
+  onDragStart: (x: number, y: number) => void;
+  onDragMove: (x: number, y: number) => void;
+  onDragRelease: (x: number, y: number) => void;
+}) {
+  const responder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, g) =>
+        Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderGrant: (e) => {
+        onDragStart(e.nativeEvent.pageX, e.nativeEvent.pageY);
+      },
+      onPanResponderMove: (e) => {
+        onDragMove(e.nativeEvent.pageX, e.nativeEvent.pageY);
+      },
+      onPanResponderRelease: (e) => {
+        onDragRelease(e.nativeEvent.pageX, e.nativeEvent.pageY);
+      },
+      onPanResponderTerminate: (e) => {
+        onDragRelease(e.nativeEvent.pageX, e.nativeEvent.pageY);
+      },
+    }),
+  ).current;
+
+  return (
+    <View {...responder.panHandlers}>
+      <TouchableOpacity
+        onPress={onSelect}
+        activeOpacity={0.7}
+        style={[styles.typePickerChip, active && styles.typePickerChipActive]}
+        accessibilityRole="button"
+        accessibilityLabel={`Add ${label} field`}
+        accessibilityState={{ selected: active }}
+      >
+        <Ionicons name={icon} size={16} color={active ? '#fff' : colors.text.primary} />
+        <Text style={[styles.typePickerChipLabel, active && styles.typePickerChipLabelActive]}>
+          {label}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
