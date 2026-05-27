@@ -285,18 +285,15 @@ function EICRStackNavigator() {
           sheetCornerRadius: 24,
         }}
       />
-      {/* SPT-323 phase B — unified cert editor (replaces the old
-          TemplateBuilder + FillCert split). Presented as a pageSheet
-          so it slides up like NewCertificate + ScanCert, keeping the
-          cert flow visually uniform. */}
+      {/* SPT-341 — unified cert editor as a pushed full-screen route
+          (was pageSheet). The sheet's drag-down gesture was stealing
+          touches from in-canvas drags (field resize, etc.), making the
+          editor unusable on a phone. */}
       <EICRStack.Screen
         name="CertEditor"
         component={CertEditorScreen}
         options={{
-          presentation: 'pageSheet',
           gestureEnabled: true,
-          sheetExpandsWhenScrolledToEdge: false,
-          sheetCornerRadius: 24,
         }}
       />
       {/* SPT-206 — Link-to-Job picker presented as a real iOS sheet

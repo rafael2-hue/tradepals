@@ -445,10 +445,20 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
 
   return (
     <ScreenContainer scroll={false} edges={[]}>
-      {/* SPT-342 — sheet header (typography.h3 title + 28×28 grey
-          circle close X). Mirrors OfficialQuote / NewCertificate /
-          LinkJobPicker so the cert flow feels uniform. */}
-      <View style={styles.sheetHeader}>
+      {/* SPT-341 — pushed full-screen header: chevron-back on the
+          left (matches the ScreenHeader pattern), inline-rename
+          TextInput as the centred title. No sheet drag gesture. */}
+      <View style={styles.pageHeader}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          hitSlop={10}
+          activeOpacity={0.7}
+          style={styles.pageHeaderBack}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <Ionicons name="chevron-back" size={20} color={colors.text.primary} />
+        </TouchableOpacity>
         <TextInput
           value={name}
           onChangeText={setName}
@@ -468,20 +478,12 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
           }}
           returnKeyType="done"
           onSubmitEditing={() => Keyboard.dismiss()}
-          style={styles.sheetTitle}
+          style={styles.pageHeaderTitle}
           selectionColor={colors.payment}
           accessibilityLabel="Template name"
+          textAlign="center"
         />
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          hitSlop={10}
-          activeOpacity={0.7}
-          style={styles.sheetClose}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-        >
-          <Ionicons name="close" size={18} color={colors.text.secondary} />
-        </TouchableOpacity>
+        <View style={styles.pageHeaderRightSpacer} />
       </View>
 
       {/* SPT-342 — Edit / Review segmented control. */}
@@ -1077,28 +1079,32 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       borderTopColor: colors.border.light,
       backgroundColor: colors.bg.screen,
     },
-    // SPT-342 — sheet header styles. Mirror OfficialQuoteScreen.
-    sheetHeader: {
+    // SPT-341 — pushed full-screen page header (chevron-back left,
+    // TextInput title centred, right spacer to balance the layout).
+    pageHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: layout.screenPadding,
-      paddingTop: spacing.lg,
-      paddingBottom: spacing.md,
+      height: 58,
+      paddingHorizontal: spacing.lg,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border.light,
     },
-    sheetTitle: {
-      ...typography.h3,
-      color: colors.text.primary,
-      flex: 1,
-      marginRight: spacing.md,
-    },
-    sheetClose: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+    pageHeaderBack: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
       backgroundColor: colors.bg.input,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    pageHeaderTitle: {
+      flex: 1,
+      ...typography.h3,
+      color: colors.text.primary,
+      marginHorizontal: spacing.md,
+    },
+    pageHeaderRightSpacer: {
+      width: 34,
     },
     modeToggleRow: {
       paddingHorizontal: layout.screenPadding,
