@@ -140,6 +140,17 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   valuesRef.current = values;
   fieldsRef.current = fields;
 
+  // SPT-341 — refs + per-page Y so the below-page pager can scroll
+  // smoothly to the previous / next page when its arrows are tapped.
+  const scrollRef = useRef<ScrollView>(null);
+  const pageOffsets = useRef<number[]>([]);
+  const scrollToPage = (idx: number) => {
+    const y = pageOffsets.current[idx];
+    if (typeof y === 'number' && scrollRef.current) {
+      scrollRef.current.scrollTo({ y: Math.max(0, y - spacing.md), animated: true });
+    }
+  };
+
   // Per-page natural aspect: captured via the Image's onLoad event so
   // we get exactly what the renderer uses (Image.getSize sometimes
   // drifts from the rendered intrinsic size when EXIF / source quirks
@@ -444,7 +455,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   };
 
   return (
-    <ScreenContainer scroll={false} edges={[]}>
+    <ScreenContainer scroll={false} edges={['top']}>
       {/* SPT-341 — pushed full-screen header: chevron-back on the
           left (matches the ScreenHeader pattern), inline-rename
           TextInput as the centred title. No sheet drag gesture. */}
@@ -545,6 +556,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
       )}
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -584,8 +596,15 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                   StyleSheet.absoluteFillObject,
                   { transform: [{ rotate: `${rot}deg` }] },
                 ] as any);
+            const isLastPage = idx === pages.length - 1;
             return (
-              <View key={`${pageUri}-${idx}`} style={styles.pageWrap}>
+              <View
+                key={`${pageUri}-${idx}`}
+                style={styles.pageWrap}
+                onLayout={(e) => {
+                  pageOffsets.current[idx] = e.nativeEvent.layout.y;
+                }}
+              >
                 <View
                   style={{
                     width: '100%',
@@ -645,29 +664,68 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                   </Pressable>
                 </View>
                 {mode === 'edit' && (
-                  <TouchableOpacity
-                    onPress={() => openPageMenu(idx)}
-                    activeOpacity={0.7}
-                    style={styles.pageMenuChip}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Page ${idx + 1} options`}
-                    hitSlop={8}
-                  >
-                    <Text style={styles.pageMenuLabel}>Page {idx + 1}</Text>
-                    <Ionicons name="ellipsis-horizontal" size={14} color={colors.text.secondary} />
-                  </TouchableOpacity>
+                  // Per-page pager bar — hovers below the page.
+                  // Left arrow → previous page · centre = "Page X of Y"
+                  // (tap opens the rotate/reorder/delete menu) ·
+                  // right arrow → next page OR add-page sheet when on
+                  // the last page.
+                  <View style={styles.pagerBar}>
+                    <TouchableOpacity
+                      onPress={() => idx > 0 && scrollToPage(idx - 1)}
+                      disabled={idx === 0}
+                      activeOpacity={0.7}
+                      style={[styles.pagerArrow, idx === 0 && styles.pagerArrowDisabled]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Previous page"
+                      hitSlop={8}
+                    >
+                      <Ionicons
+                        name="chevron-back"
+                        size={18}
+                        color={idx === 0 ? colors.text.tertiary : colors.payment}
+                      />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => openPageMenu(idx)}
+                      activeOpacity={0.7}
+                      style={styles.pagerLabelHit}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Page ${idx + 1} options`}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.pagerLabel}>
+                        Page {idx + 1} of {pages.length}
+                      </Text>
+                      <Ionicons
+                        name="ellipsis-horizontal"
+                        size={14}
+                        color={colors.text.secondary}
+                        style={{ marginLeft: spacing.xs }}
+                      />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() =>
+                        isLastPage
+                          ? offerSourceSheet(addPagesFromSource)
+                          : scrollToPage(idx + 1)
+                      }
+                      activeOpacity={0.7}
+                      style={styles.pagerArrow}
+                      accessibilityRole="button"
+                      accessibilityLabel={isLastPage ? 'Add a new page' : 'Next page'}
+                      hitSlop={8}
+                    >
+                      <Ionicons
+                        name={isLastPage ? 'add' : 'chevron-forward'}
+                        size={isLastPage ? 22 : 18}
+                        color={colors.payment}
+                      />
+                    </TouchableOpacity>
+                  </View>
                 )}
               </View>
             );
           })}
-        </View>
-
-        <View style={styles.belowCanvas}>
-          <Text style={styles.helpLine}>
-            {mode === 'edit'
-              ? `Pick a field type above, then tap the cert to drop it. Tap the X to remove a field; drag the corner to resize. Tap a page chip for rotate / reorder / delete.`
-              : 'This is what the exported PDF will look like.'}
-          </Text>
         </View>
       </ScrollView>
 
@@ -1052,23 +1110,45 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     },
     pageWrap: {
       position: 'relative',
-      marginBottom: spacing.md,
+      marginBottom: spacing.lg,
     },
-    pageMenuChip: {
-      position: 'absolute',
-      top: spacing.sm,
-      right: spacing.sm,
+    // SPT-341 — per-page pager bar sitting just below each page.
+    // Centered row: ← chevron · "Page X of Y · ⋯" · → chevron (or
+    // + on the last page, which opens the add-pages source sheet).
+    pagerBar: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xs,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
-      borderRadius: radii.pill,
-      backgroundColor: 'rgba(255,255,255,0.92)',
+      justifyContent: 'center',
+      gap: spacing.md,
+      paddingTop: spacing.sm,
+    },
+    pagerArrow: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.bg.card,
+      alignItems: 'center',
+      justifyContent: 'center',
       ...shadows.sm,
     },
-    pageMenuLabel: {
-      ...typography.caption,
+    pagerArrowDisabled: {
+      backgroundColor: colors.bg.input,
+      shadowOpacity: 0,
+      elevation: 0,
+    },
+    pagerLabelHit: {
+      minWidth: 140,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: spacing.xs,
+      paddingHorizontal: spacing.md,
+      borderRadius: radii.pill,
+      backgroundColor: colors.bg.card,
+      ...shadows.sm,
+    },
+    pagerLabel: {
+      ...typography.label,
       color: colors.text.primary,
     },
     bottomBar: {
