@@ -133,6 +133,12 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
   // SPT-343 — currently-selected field type for the next canvas tap.
   // Replaces the old "drop text then long-press to change type" flow.
   const [selectedType, setSelectedType] = useState<CertFieldType>('text');
+  // SPT-340 — track which page (if any) is currently pinched > 1×.
+  // When set, chrome (header, type picker, mode toggle, pager bars,
+  // Done button) hides so the cert image owns the screen. Driven by
+  // each page's inner ScrollView zoomScale via onScroll.
+  const [zoomedPageIdx, setZoomedPageIdx] = useState<number | null>(null);
+  const isZoomed = zoomedPageIdx !== null;
   const insets = useSafeAreaInsets();
 
   const valuesRef = useRef(values);
@@ -458,7 +464,10 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     <ScreenContainer scroll={false} edges={['top']}>
       {/* SPT-341 — pushed full-screen header: chevron-back on the
           left (matches the ScreenHeader pattern), inline-rename
-          TextInput as the centred title. No sheet drag gesture. */}
+          TextInput as the centred title. No sheet drag gesture.
+          SPT-340 — hidden when a page is zoomed > 1× so the cert
+          image owns the screen. */}
+      {!isZoomed && (
       <View style={styles.pageHeader}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
@@ -472,6 +481,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         </TouchableOpacity>
         <TextInput
           value={name}
+          editable={!isZoomed}
           onChangeText={setName}
           onBlur={() => {
             const trimmed = name.trim();
@@ -496,8 +506,11 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         />
         <View style={styles.pageHeaderRightSpacer} />
       </View>
+      )}
 
-      {/* SPT-342 — Edit / Review segmented control. */}
+      {/* SPT-342 — Edit / Review segmented control.
+          SPT-340 — hidden when zoomed. */}
+      {!isZoomed && (
       <View style={styles.modeToggleRow}>
         <TabFilter
           tabs={['Edit', 'Review']}
@@ -505,11 +518,12 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
           onTabChange={(tab) => setMode(tab === 'Review' ? 'review' : 'edit')}
         />
       </View>
+      )}
 
       {/* SPT-343 — field-type picker. Tap an icon, then tap the
           canvas to drop that type. Selected icon highlighted in
-          payment blue. Hidden in Review mode. */}
-      {mode === 'edit' && (
+          payment blue. Hidden in Review mode + when zoomed. */}
+      {mode === 'edit' && !isZoomed && (
         <ScrollView
           horizontal
           style={styles.typePickerScroll}
@@ -560,6 +574,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        scrollEnabled={!isZoomed}
       >
         {/* All pages stacked vertically. Each page is its own canvas
             with a per-page menu chip (rotate / reorder / delete /
@@ -605,6 +620,31 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                   pageOffsets.current[idx] = e.nativeEvent.layout.y;
                 }}
               >
+                {/* SPT-340 — per-page pinch-zoom container. Inner
+                    ScrollView with maximumZoomScale handles pinch
+                    + pan natively (iOS). When zoomed > 1.05, set
+                    zoomedPageIdx so the chrome hides and the image
+                    owns the screen. */}
+                <ScrollView
+                  maximumZoomScale={5}
+                  minimumZoomScale={1}
+                  pinchGestureEnabled={true}
+                  bouncesZoom={true}
+                  bounces={false}
+                  showsVerticalScrollIndicator={false}
+                  showsHorizontalScrollIndicator={false}
+                  scrollEventThrottle={32}
+                  onScroll={(e) => {
+                    const z = (e.nativeEvent as any).zoomScale ?? 1;
+                    if (z > 1.05) {
+                      if (zoomedPageIdx !== idx) setZoomedPageIdx(idx);
+                    } else if (zoomedPageIdx === idx) {
+                      setZoomedPageIdx(null);
+                    }
+                  }}
+                  style={{ width: '100%', aspectRatio: 1 / pageAspect }}
+                  contentContainerStyle={{ width: '100%', height: '100%' }}
+                >
                 <View
                   style={{
                     width: '100%',
@@ -663,12 +703,13 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                       ))}
                   </Pressable>
                 </View>
-                {mode === 'edit' && (
+                </ScrollView>
+                {mode === 'edit' && !isZoomed && (
                   // Per-page pager bar — hovers below the page.
                   // Left arrow → previous page · centre = "Page X of Y"
                   // (tap opens the rotate/reorder/delete menu) ·
                   // right arrow → next page OR add-page sheet when on
-                  // the last page.
+                  // the last page. Hidden when any page is zoomed.
                   <View style={styles.pagerBar}>
                     <TouchableOpacity
                       onPress={() => idx > 0 && scrollToPage(idx - 1)}
@@ -729,6 +770,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         </View>
       </ScrollView>
 
+      {!isZoomed && (
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
         <Button
           title={exporting ? 'Exporting…' : mode === 'review' ? 'Export PDF' : 'Done'}
@@ -738,6 +780,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
           fullWidth
         />
       </View>
+      )}
     </ScreenContainer>
   );
 }
@@ -1225,3 +1268,4 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
     },
   });
 
+// SPT-340 zoom
