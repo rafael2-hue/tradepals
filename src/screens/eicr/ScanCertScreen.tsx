@@ -162,6 +162,11 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
     // FALLBACK: custom camera (vision-camera). Used when plugin
     // didn't autolink, or threw. CertCameraScreen handles the
     // sim/no-camera case with a library picker.
+    console.warn(
+      '[ScanCert] FALLBACK to CertCamera (DocumentScanner =',
+      DocumentScanner ? 'loaded but path was not taken' : 'NULL — require failed at load',
+      ')',
+    );
     //
     // The old react-native-document-scanner-plugin / ImagePicker
     // fallback path is below; CertCameraScreen falls back to the
