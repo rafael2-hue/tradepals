@@ -53,16 +53,6 @@ try {
   console.log('[ScanCert] expo-document-picker not available in this build');
 }
 
-// SPT-323 — native iOS document scanner (VisionKit / VNDocumentCameraVC).
-// Auto edge-detect + perspective correction + colour/B&W enhancement +
-// multi-page in one session. Falls back to plain camera pick in Expo Go.
-let DocumentScanner: any = null;
-try {
-  DocumentScanner = require('react-native-document-scanner-plugin').default;
-} catch (e) {
-  console.log('[ScanCert] react-native-document-scanner-plugin not available in this build');
-}
-
 import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
