@@ -153,7 +153,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         // page. Skip OUR crop step (would double-process) but apply
         // a color-preserving sharpening pass ("crisp") to make text
         // edges crisper without converting to grayscale.
-        await runPipeline(scanned, 'image', 'image/jpeg', { postFilter: 'crisp' });
+        await runPipeline(scanned, 'image', 'image/jpeg', { skipAutoClean: true, postFilter: 'crisp' });
         return;
       } catch (err: any) {
         console.warn('[ScanCert] VisionKit threw, falling back to CertCamera:', err?.message);

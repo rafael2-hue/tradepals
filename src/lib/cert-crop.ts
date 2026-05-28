@@ -275,7 +275,7 @@ export async function cropToQuad(uri: string, corners: QuadCorners): Promise<str
   const dir = await ensureCacheDir();
   const outPath = `${dir}crop_${Date.now()}.jpg`;
   const diskPath = outPath.replace(/^file:\/\//, '');
-  OpenCV.saveMatToFile(dst, diskPath, 'jpeg', 0.92);
+  OpenCV.saveMatToFile(dst, diskPath, 'jpeg', 1.0);
   OpenCV.clearBuffers();
 
   return outPath;

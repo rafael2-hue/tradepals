@@ -76,7 +76,8 @@ export async function applyFilter(
   // saveMatToFile writes JPEG/PNG to disk. Path is expected to be a
   // plain filesystem path (no file:// prefix) on iOS.
   const diskPath = outPath.replace(/^file:\/\//, '');
-  OpenCV.saveMatToFile(out, diskPath, 'jpeg', 0.9);
+  // Quality 1.0 = no extra JPEG compression on top of camera blur.
+  OpenCV.saveMatToFile(out, diskPath, 'jpeg', 1.0);
 
   // Free native buffers we allocated this round so memory doesn't
   // creep across many pages.

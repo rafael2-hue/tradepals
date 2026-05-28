@@ -24,7 +24,7 @@ import {
   ScrollView,
   TextInput,
   TouchableOpacity,
-  Image,
+  Image as RNImage,
   Alert,
   Dimensions,
   Animated,
@@ -32,6 +32,10 @@ import {
   Pressable,
   Keyboard,
 } from 'react-native';
+// expo-image uses SDWebImage on iOS — sharper decoding + better
+// caching than the stock RN Image. RNImage is kept as a fallback
+// for the few places we still need Image.getSize.
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
