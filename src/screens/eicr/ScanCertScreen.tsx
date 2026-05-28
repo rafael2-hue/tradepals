@@ -62,8 +62,8 @@ let DocumentScanner: any = null;
 try {
   DocumentScanner = require('react-native-document-scanner-plugin').default;
   console.log('[ScanCert] DocumentScanner (VisionKit) loaded');
-} catch (e) {
-  console.log('[ScanCert] DocumentScanner (VisionKit) not available — will fall back to CertCamera');
+} catch (e: any) {
+  console.log('[ScanCert] DocumentScanner (VisionKit) require FAILED:', e?.message ?? e);
 }
 
 import { useColors } from '../../hooks/useColors';
