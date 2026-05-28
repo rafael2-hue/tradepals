@@ -53,6 +53,19 @@ try {
   console.log('[ScanCert] expo-document-picker not available in this build');
 }
 
+// Apple VisionKit native document scanner — wraps VNDocumentCameraVC.
+// Live edge outline + auto-crop + perspective + B&W enhancement, all
+// built into Apple's UI. Same framework CamScanner uses on iOS.
+// Primary path; CertCameraScreen is the fallback if this plugin
+// failed to autolink.
+let DocumentScanner: any = null;
+try {
+  DocumentScanner = require('react-native-document-scanner-plugin').default;
+  console.log('[ScanCert] DocumentScanner (VisionKit) loaded');
+} catch (e) {
+  console.log('[ScanCert] DocumentScanner (VisionKit) not available — will fall back to CertCamera');
+}
+
 import { useColors } from '../../hooks/useColors';
 import { typography } from '../../constants/typography';
 import { spacing, layout } from '../../constants/spacing';
@@ -121,12 +134,34 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
   const [previewUri, setPreviewUri] = useState<string | null>(null);
 
   const handleCamera = async () => {
-    // SPT-340 follow-up — primary scan path now uses our OWN
-    // camera screen (CertCameraScreen) built on react-native-vision-
-    // camera + react-native-fast-opencv frame processor. That gives
-    // us a live green polygon outline while framing (matching
-    // CamScanner reference image #20) instead of Apple's stock
-    // VisionKit / Photos camera UI.
+    // PRIMARY: react-native-document-scanner-plugin = Apple VisionKit's
+    // native document scanner. Live yellow→green edge outline, auto-
+    // crop, perspective correction, B&W enhancement — all native, no
+    // custom OpenCV needed. Returns file URIs to already-processed
+    // JPEG(s) that can go straight to upload.
+    if (DocumentScanner) {
+      try {
+        console.log('[ScanCert] launching VisionKit document scanner');
+        const result = await DocumentScanner.scanDocument({
+          croppedImageQuality: 95,
+          maxNumDocuments: 24,
+        });
+        console.log('[ScanCert] VisionKit returned status=', result?.status, 'pages=', result?.scannedImages?.length ?? 0);
+        const scanned: string[] = result?.scannedImages ?? [];
+        if (scanned.length === 0) return; // user cancelled
+        // VisionKit already cropped + perspective-corrected each
+        // page; skip our cleanCertImage pipeline so we don't
+        // double-process and over-darken the result.
+        await runPipeline(scanned, 'image', 'image/jpeg', { skipAutoClean: true });
+        return;
+      } catch (err: any) {
+        console.warn('[ScanCert] VisionKit threw, falling back to CertCamera:', err?.message);
+      }
+    }
+
+    // FALLBACK: custom camera (vision-camera). Used when plugin
+    // didn't autolink, or threw. CertCameraScreen handles the
+    // sim/no-camera case with a library picker.
     //
     // The old react-native-document-scanner-plugin / ImagePicker
     // fallback path is below; CertCameraScreen falls back to the
@@ -193,6 +228,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
     localUris: string[],
     sourceKind: 'image' | 'pdf',
     mimeType: string,
+    opts?: { skipAutoClean?: boolean },
   ) => {
     if (!user?.id) {
       Alert.alert('Sign in required', 'Sign in to scan a cert.');
@@ -228,12 +264,11 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         pageImageUris = localUris;
       }
 
-      // SPT-340 follow-up — auto-clean every image page through
-      // detect+crop+enhance before upload, so the editor opens with
-      // a clean, shadow-removed scan (CamScanner-style flow) instead
-      // of the raw photo. PDF pages are skipped — they're already
-      // rendered cleanly from vector source.
-      if (sourceKind === 'image') {
+      // Auto-clean (detect → crop → No Shadow) — only when the source
+      // wasn't already processed. VisionKit's output is already
+      // cropped + perspective-corrected, so we skip to avoid
+      // double-processing.
+      if (sourceKind === 'image' && !opts?.skipAutoClean) {
         setStage('rasterizing');
         const cleaned: string[] = [];
         for (const uri of pageImageUris) {
