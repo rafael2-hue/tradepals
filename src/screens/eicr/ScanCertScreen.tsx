@@ -149,11 +149,20 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         console.log('[ScanCert] VisionKit returned status=', result?.status, 'pages=', result?.scannedImages?.length ?? 0);
         const scanned: string[] = result?.scannedImages ?? [];
         if (scanned.length === 0) return; // user cancelled
-        // VisionKit already cropped + perspective-corrected each
-        // page. Skip OUR crop step (would double-process) but apply
-        // a color-preserving sharpening pass ("crisp") to make text
-        // edges crisper without converting to grayscale.
-        await runPipeline(scanned, 'image', 'image/jpeg', { skipAutoClean: true, postFilter: 'crisp' });
+        // Diagnostic: log the actual file size + dims of each
+        // VisionKit output so we can tell if quality loss is from
+        // (a) our pipeline re-encoding, (b) VisionKit returning a
+        // low-resolution image, or (c) display-time downsampling.
+        for (let i = 0; i < scanned.length; i++) {
+          try {
+            const info = await FileSystem.getInfoAsync(scanned[i]);
+            console.log(`[ScanCert] page ${i + 1} file size=`, (info as any).size, 'bytes');
+          } catch {}
+        }
+        // VisionKit already cropped + perspective-corrected + enhanced.
+        // Skip every step of our pipeline; upload the raw JPG bytes
+        // unchanged so we have no re-encoding loss.
+        await runPipeline(scanned, 'image', 'image/jpeg', { skipAutoClean: true });
         return;
       } catch (err: any) {
         console.warn('[ScanCert] VisionKit threw, falling back to CertCamera:', err?.message);
