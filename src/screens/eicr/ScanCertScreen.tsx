@@ -72,6 +72,42 @@ import { ScreenContainer, ScreenHeader, Button } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { generateUUID } from '../../lib/utils';
+
+// SPT-340 follow-up — auto-clean wraps each captured/picked image
+// through (1) detect document corners, (2) perspective-correct,
+// (3) No Shadow enhancement. Wrapped in try/require so the screen
+// still loads in builds without fast-opencv (degrades to raw image).
+let autoDetectCorners: any = null;
+let cropToQuad: any = null;
+let applyFilter: any = null;
+try {
+  const crop = require('../../lib/cert-crop');
+  autoDetectCorners = crop.autoDetectCorners;
+  cropToQuad = crop.cropToQuad;
+} catch {}
+try {
+  applyFilter = require('../../lib/cert-enhance').applyFilter;
+} catch {}
+
+async function cleanCertImage(uri: string): Promise<string> {
+  let result = uri;
+  if (autoDetectCorners && cropToQuad) {
+    try {
+      const auto = await autoDetectCorners(uri);
+      if (auto?.corners) result = await cropToQuad(uri, auto.corners);
+    } catch (e: any) {
+      console.warn('[cleanCertImage] crop failed:', e?.message);
+    }
+  }
+  if (applyFilter) {
+    try {
+      result = await applyFilter(result, 'no-shadow');
+    } catch (e: any) {
+      console.warn('[cleanCertImage] enhance failed:', e?.message);
+    }
+  }
+  return result;
+}
 // SPT-339 — react-native-pdf-thumbnail rasterizes each PDF page to a
 // JPG so we can render it in the editor canvas. Native module: falls
 // back gracefully in Expo Go (we tell the user to use Take Photo
@@ -200,6 +236,20 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         originalPdfLocalUri = localUris[0];
       } else {
         pageImageUris = localUris;
+      }
+
+      // SPT-340 follow-up — auto-clean every image page through
+      // detect+crop+enhance before upload, so the editor opens with
+      // a clean, shadow-removed scan (CamScanner-style flow) instead
+      // of the raw photo. PDF pages are skipped — they're already
+      // rendered cleanly from vector source.
+      if (sourceKind === 'image') {
+        setStage('rasterizing');
+        const cleaned: string[] = [];
+        for (const uri of pageImageUris) {
+          cleaned.push(await cleanCertImage(uri));
+        }
+        pageImageUris = cleaned;
       }
 
       setStage('uploading');
