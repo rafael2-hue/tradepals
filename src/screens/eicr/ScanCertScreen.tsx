@@ -39,6 +39,7 @@ import * as ImagePicker from 'expo-image-picker';
 // keeps the same call shape working until we migrate to the new
 // File/Directory class-based API.
 import * as FileSystem from 'expo-file-system/legacy';
+import * as ImageManipulator from 'expo-image-manipulator';
 
 // SPT-323 — expo-document-picker is a native module added in this
 // ticket. In Expo Go (or any build that predates the prebuild +
@@ -91,6 +92,24 @@ try {
 try {
   applyFilter = require('../../lib/cert-enhance').applyFilter;
 } catch {}
+
+// Compress a JPG so the upload doesn't time out. Targets ~2200px on
+// the long edge (enough for 3x zoom on a 393pt display) and 0.85
+// JPEG quality. Keeps text crisp while shrinking 5–8MB iPhone shots
+// down to ~700KB-1.5MB.
+async function shrinkForUpload(uri: string): Promise<string> {
+  try {
+    const r = await ImageManipulator.manipulateAsync(
+      uri,
+      [{ resize: { width: 2200 } }],
+      { compress: 0.85, format: ImageManipulator.SaveFormat.JPEG },
+    );
+    return r.uri;
+  } catch (e: any) {
+    console.warn('[ScanCert] shrinkForUpload failed, using original:', e?.message);
+    return uri;
+  }
+}
 
 async function cleanCertImage(uri: string): Promise<string> {
   let result = uri;
@@ -303,6 +322,23 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
           }
         }
         pageImageUris = sharpened;
+      }
+
+      // Resize + recompress before upload so the network request
+      // doesn't time out on 4G. VisionKit at full sensor produces
+      // 5-10 MB JPGs; we target ~2200px / quality 0.85 (~700KB-1.5MB).
+      if (sourceKind === 'image') {
+        const shrunk: string[] = [];
+        for (let i = 0; i < pageImageUris.length; i++) {
+          const before = await FileSystem.getInfoAsync(pageImageUris[i]);
+          const out = await shrinkForUpload(pageImageUris[i]);
+          const after = await FileSystem.getInfoAsync(out);
+          console.log(
+            `[ScanCert] page ${i + 1}: ${(before as any).size}B → ${(after as any).size}B`,
+          );
+          shrunk.push(out);
+        }
+        pageImageUris = shrunk;
       }
 
       setStage('uploading');
