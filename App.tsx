@@ -107,6 +107,7 @@ import EICRSectionHubScreen from './src/screens/eicr/EICRSectionHubScreen';
 import ScanCertScreen from './src/screens/eicr/ScanCertScreen';
 import CertEditorScreen from './src/screens/eicr/CertEditorScreen';
 import CertCropScreen from './src/screens/eicr/CertCropScreen';
+import CertCameraScreen from './src/screens/eicr/CertCameraScreen';
 import LinkJobPickerScreen from './src/screens/eicr/LinkJobPickerScreen';
 import EICRSessionScreen from './src/screens/eicr/EICRSessionScreen';
 import EICRReviewScreen from './src/screens/eicr/EICRReviewScreen';
@@ -302,6 +303,14 @@ function EICRStackNavigator() {
         component={CertCropScreen}
         options={{
           gestureEnabled: true,
+        }}
+      />
+      <EICRStack.Screen
+        name="CertCamera"
+        component={CertCameraScreen}
+        options={{
+          gestureEnabled: false,
+          headerShown: false,
         }}
       />
       {/* SPT-206 — Link-to-Job picker presented as a real iOS sheet

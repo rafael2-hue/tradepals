@@ -95,41 +95,22 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
   const [previewUri, setPreviewUri] = useState<string | null>(null);
 
   const handleCamera = async () => {
-    // SPT-323 — primary scan path uses iOS VisionKit's native document
-    // scanner: auto corners + perspective correction + colour/B&W
-    // enhancement + multi-page in one session. SPT-338: every page
-    // returned by the scanner is treated as a page of one template.
-    console.log('[ScanCert] handleCamera tapped; DocumentScanner =', DocumentScanner ? 'LOADED' : 'NOT LOADED (will fall back to ImagePicker)');
-    if (DocumentScanner) {
-      try {
-        console.log('[ScanCert] launching VisionKit scanner…');
-        const result = await DocumentScanner.scanDocument({
-          croppedImageQuality: 90,
-          maxNumDocuments: 24,
-        });
-        console.log('[ScanCert] VisionKit returned status=', result?.status, 'pages=', result?.scannedImages?.length ?? 0);
-        const scanned: string[] = result?.scannedImages ?? [];
-        if (!scanned.length) return;
-        await runPipeline(scanned, 'image', 'image/jpeg');
-        return;
-      } catch (err: any) {
-        console.warn('[ScanCert] document scanner failed, falling back:', err?.message);
-      }
-    }
-    console.log('[ScanCert] FALLBACK: launching plain ImagePicker camera (no document detection)');
-
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert('Camera access needed', 'Allow camera access in Settings to scan a cert.');
-      return;
-    }
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.6,
+    // SPT-340 follow-up — primary scan path now uses our OWN
+    // camera screen (CertCameraScreen) built on react-native-vision-
+    // camera + react-native-fast-opencv frame processor. That gives
+    // us a live green polygon outline while framing (matching
+    // CamScanner reference image #20) instead of Apple's stock
+    // VisionKit / Photos camera UI.
+    //
+    // The old react-native-document-scanner-plugin / ImagePicker
+    // fallback path is below; CertCameraScreen falls back to the
+    // same chain internally if vision-camera isn't linked.
+    console.log('[ScanCert] handleCamera tapped — navigating to CertCamera');
+    navigation.navigate('CertCamera', {
+      onCaptured: async (uri: string) => {
+        await runPipeline([uri], 'image', 'image/jpeg');
+      },
     });
-    if (result.canceled || !result.assets?.[0]) return;
-    const asset = result.assets[0];
-    await runPipeline([asset.uri], 'image', asset.mimeType ?? 'image/jpeg');
   };
 
   const handleLibrary = async () => {
