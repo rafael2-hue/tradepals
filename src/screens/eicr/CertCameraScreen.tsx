@@ -36,7 +36,9 @@ import {
   Dimensions,
   Linking,
   Alert,
+  Platform,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../../hooks/useColors';
@@ -287,9 +289,33 @@ export default function CertCameraScreen({
   }
 
   if (!device) {
+    // iOS Simulator has no camera hardware; vision-camera returns
+    // null for the device. Give a clear message + a "Pick from
+    // Library" escape hatch so the sim can still exercise the
+    // capture pipeline by picking a stored photo.
+    const pickFromLibrary = async () => {
+      const r = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.9,
+      });
+      if (r.canceled || !r.assets?.[0]) return;
+      onCaptured(r.assets[0].uri);
+      navigation.goBack();
+    };
     return (
       <View style={styles.fallback}>
-        <ActivityIndicator color="#fff" />
+        <Ionicons name="camera-outline" size={48} color="#fff" />
+        <Text style={styles.fallbackText}>
+          No camera available.
+          {'\n'}
+          {Platform.OS === 'ios' ? 'You\'re probably running in the iOS Simulator — pick a photo from the library instead.' : 'Pick a photo from the library instead.'}
+        </Text>
+        <TouchableOpacity onPress={pickFromLibrary} style={styles.fallbackBtn}>
+          <Text style={styles.fallbackBtnText}>Pick from Library</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.fallbackBtnSecondary}>
+          <Text style={styles.fallbackBtnSecondaryText}>Cancel</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -478,17 +504,26 @@ const makeStyles = (colors: ReturnType<typeof useColors>) =>
       ...typography.body,
       color: '#fff',
       textAlign: 'center',
-      marginBottom: spacing.lg,
+      marginVertical: spacing.lg,
     },
     fallbackBtn: {
       paddingVertical: spacing.md,
       paddingHorizontal: spacing.xl,
       borderRadius: 24,
       backgroundColor: colors.payment,
+      marginBottom: spacing.md,
     },
     fallbackBtnText: {
       ...typography.label,
       color: '#fff',
+    },
+    fallbackBtnSecondary: {
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.lg,
+    },
+    fallbackBtnSecondaryText: {
+      ...typography.label,
+      color: 'rgba(255,255,255,0.7)',
     },
     detectionNotice: {
       position: 'absolute',
