@@ -575,6 +575,74 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
     );
   };
 
+  // SPT-323 — invoke the Gemini Vision edge function to auto-detect
+  // fillable regions in the cert and add them to the canvas. Currently
+  // runs on page 1 only; multi-page extract is a follow-up. Returns
+  // fields with normalized {x,y,w,h} positions, so we just merge them
+  // into the existing fields state (user can delete any they don't want).
+  const [extracting, setExtracting] = useState(false);
+  const handleAutoDetectFields = async () => {
+    if (extracting) return;
+    if (!user?.id || !templateId) {
+      Alert.alert('Sign in required', 'Sign in to use AI field detection.');
+      return;
+    }
+    setExtracting(true);
+    try {
+      // The edge fn reads source_path from the cert_templates row. We
+      // pass the first page's path (page 1 only for v1).
+      const { data: row, error: rowErr } = await supabase
+        .from('cert_templates')
+        .select('source_path')
+        .eq('id', templateId)
+        .maybeSingle();
+      if (rowErr || !row?.source_path) throw new Error('Template source not found');
+
+      const { data, error } = await supabase.functions.invoke('extract-cert-fields', {
+        body: {
+          electrician_id: user.id,
+          template_id: templateId,
+          source_path: row.source_path,
+        },
+      });
+      if (error) throw new Error(error.message ?? 'Auto-detect failed');
+      const detected: any[] = Array.isArray((data as any)?.fields) ? (data as any).fields : [];
+      if (!detected.length) {
+        Alert.alert('No fields detected', 'Try a clearer photo, or drag chips manually.');
+        return;
+      }
+
+      // Add detected fields to canvas. pageIndex = 0 (page 1).
+      // Skip any with a missing position (Gemini sometimes returns a
+      // field with a label but no box_2d).
+      const additions: CertField[] = detected
+        .filter((f) => f?.position && Number.isFinite(f.position.x))
+        .map((f, i) => ({
+          key: `ai_${Date.now()}_${i}`,
+          label: f.label ?? '',
+          type: (f.type as CertFieldType) ?? 'text',
+          pageIndex: 0,
+          position: {
+            x: Math.max(0, Math.min(1, f.position.x)),
+            y: Math.max(0, Math.min(1, f.position.y)),
+            w: Math.max(0.02, Math.min(0.95, f.position.w)),
+            h: Math.max(0.015, Math.min(0.15, f.position.h)),
+          },
+        }));
+
+      setFields((prev) => [...prev, ...additions]);
+      Alert.alert(
+        'Fields added',
+        `${additions.length} field${additions.length === 1 ? '' : 's'} detected. Tap any to edit, or X to remove.`,
+      );
+    } catch (err: any) {
+      console.warn('[CertEditor] auto-detect failed:', err?.message);
+      Alert.alert('Auto-detect failed', err?.message ?? 'Unknown error');
+    } finally {
+      setExtracting(false);
+    }
+  };
+
   const handleDone = async () => {
     Keyboard.dismiss();
     // Mark completed on Done press (autosave already wrote the latest data).
@@ -981,10 +1049,9 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                 },
                 {
                   id: 'extract',
-                  icon: 'document-text-outline',
-                  label: 'Extract',
-                  onPress: () =>
-                    Alert.alert('Extract Text', 'OCR-based extraction is a future enhancement.'),
+                  icon: 'sparkles-outline',
+                  label: 'Auto-fields',
+                  onPress: handleAutoDetectFields,
                 },
                 {
                   id: 'sign',
