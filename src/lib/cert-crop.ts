@@ -19,6 +19,7 @@ import {
   InterpolationFlags,
   BorderTypes,
   DecompTypes,
+  MorphShapes,
 } from 'react-native-fast-opencv';
 
 export type Corner = { x: number; y: number };
@@ -37,10 +38,15 @@ async function ensureCacheDir(): Promise<string> {
 }
 
 /**
- * Best-effort auto-detection of the document's 4 corners. Returns
- * the corners in image-pixel coords ordered TL, TR, BR, BL plus the
- * source image dims. Returns null if no plausible document is found
- * — caller should fall back to a full-frame rectangle.
+ * Auto-detect the document's 4 corners with the classic OpenCV
+ * scanner pipeline:
+ *   downsample → grayscale → blur → Canny → dilate → findContours
+ *   → approxPolyDP each → keep largest 4-vertex polygon covering
+ *   >= 15% of the frame → order TL/TR/BR/BL.
+ *
+ * Coords are returned in **original-image pixel space** (the
+ * downsample is purely for processing speed; we scale back up at
+ * the end). Returns null if no plausible quadrilateral is found.
  */
 export async function autoDetectCorners(uri: string): Promise<{
   corners: QuadCorners;
@@ -50,63 +56,96 @@ export async function autoDetectCorners(uri: string): Promise<{
   try {
     const b64 = await readBase64(uri);
     const src = OpenCV.base64ToMat(b64);
-    const buf = OpenCV.matToBuffer(src, 'uint8');
-    const imageW = buf.cols;
-    const imageH = buf.rows;
+    const srcBuf = OpenCV.matToBuffer(src, 'uint8');
+    const imageW = srcBuf.cols;
+    const imageH = srcBuf.rows;
+
+    // Downsample for speed. 800px long-edge keeps detection fast
+    // (<200ms) without losing the edges we care about. Scale all
+    // detected corners back up at the end.
+    const MAX_DIM = 800;
+    const scale = Math.min(1, MAX_DIM / Math.max(imageW, imageH));
+    const procW = Math.max(1, Math.round(imageW * scale));
+    const procH = Math.max(1, Math.round(imageH * scale));
+    const proc = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
+    const procSize = OpenCV.createObject(ObjectType.Size, procW, procH);
+    OpenCV.invoke('resize', src, proc, procSize, 0, 0, InterpolationFlags.INTER_AREA);
 
     const gray = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
-    OpenCV.invoke('cvtColor', src, gray, ColorConversionCodes.COLOR_BGR2GRAY);
+    OpenCV.invoke('cvtColor', proc, gray, ColorConversionCodes.COLOR_BGR2GRAY);
 
     const blurred = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
     const kSize = OpenCV.createObject(ObjectType.Size, 5, 5);
     OpenCV.invoke('GaussianBlur', gray, blurred, kSize, 0);
 
     const edges = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
-    OpenCV.invoke('Canny', blurred, edges, 75, 200);
+    OpenCV.invoke('Canny', blurred, edges, 50, 150);
+
+    // Close small gaps in the edge map so a slightly broken
+    // rectangle still becomes a single contour.
+    const dilateKernel = OpenCV.invoke(
+      'getStructuringElement',
+      MorphShapes.MORPH_RECT,
+      OpenCV.createObject(ObjectType.Size, 3, 3),
+    );
+    const dilated = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
+    const anchor = OpenCV.createObject(ObjectType.Point, -1, -1);
+    const black = OpenCV.createObject(ObjectType.Scalar, 0, 0, 0, 0);
+    OpenCV.invoke(
+      'dilate',
+      edges,
+      dilated,
+      dilateKernel,
+      anchor,
+      2,
+      BorderTypes.BORDER_CONSTANT,
+      black,
+    );
 
     const contours = OpenCV.createObject(ObjectType.PointVectorOfVectors);
     OpenCV.invoke(
       'findContours',
-      edges,
+      dilated,
       contours,
       RetrievalModes.RETR_LIST,
       ContourApproximationModes.CHAIN_APPROX_SIMPLE,
     );
 
-    // Pull all contours into JS, score by bounding-box area, keep
-    // the largest one that covers ≥15% of the frame. This is a
-    // bounding-rect approximation — good for flat docs on contrast
-    // backgrounds; refined polygon detection is a follow-up.
+    // Count contours by pulling once into JS — cheap because
+    // each contour is just an array of (x,y).
     const contourList = OpenCV.toJSValue(contours).array;
-    OpenCV.clearBuffers();
-    if (!contourList?.length) return null;
+    const minArea = procW * procH * 0.15;
 
-    const minArea = imageW * imageH * 0.15;
     let bestArea = 0;
-    let best: { minX: number; maxX: number; minY: number; maxY: number } | null = null;
-    for (const points of contourList) {
-      if (!points || points.length < 4) continue;
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      for (const p of points) {
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.y > maxY) maxY = p.y;
-      }
-      const area = (maxX - minX) * (maxY - minY);
-      if (area > bestArea && area > minArea) {
-        bestArea = area;
-        best = { minX, maxX, minY, maxY };
+    let bestQuad: { x: number; y: number }[] | null = null;
+    for (let i = 0; i < contourList.length; i++) {
+      // Approximate this contour to a polygon via OpenCV — keeps
+      // the tilted-quad shape, not just an axis-aligned bbox.
+      const contour = OpenCV.copyObjectFromVector(contours, i);
+      const perimeter = OpenCV.invoke('arcLength', contour, true).value;
+      if (perimeter < 100) continue;
+      const approx = OpenCV.createObject(ObjectType.PointVector);
+      OpenCV.invoke('approxPolyDP', contour, approx, 0.02 * perimeter, true);
+      const pts = OpenCV.toJSValue(approx).array;
+      if (pts.length !== 4) continue;
+      const a = polyArea(pts);
+      if (a > bestArea && a > minArea) {
+        bestArea = a;
+        bestQuad = pts;
       }
     }
-    if (!best) return null;
+
+    OpenCV.clearBuffers();
+    if (!bestQuad) return null;
+
+    // Scale back up to original-image coords and re-order corners.
+    const inv = 1 / scale;
+    const scaledQuad = bestQuad.map((p) => ({
+      x: p.x * inv,
+      y: p.y * inv,
+    }));
     return {
-      corners: [
-        { x: best.minX, y: best.minY },
-        { x: best.maxX, y: best.minY },
-        { x: best.maxX, y: best.maxY },
-        { x: best.minX, y: best.maxY },
-      ],
+      corners: orderCorners(scaledQuad),
       imageW,
       imageH,
     };
@@ -114,6 +153,32 @@ export async function autoDetectCorners(uri: string): Promise<{
     console.warn('[cert-crop] autoDetectCorners failed:', err?.message);
     return null;
   }
+}
+
+// Shoelace formula — unsigned polygon area.
+function polyArea(points: { x: number; y: number }[]): number {
+  let a = 0;
+  for (let i = 0; i < points.length; i++) {
+    const j = (i + 1) % points.length;
+    a += points[i].x * points[j].y - points[j].x * points[i].y;
+  }
+  return Math.abs(a) / 2;
+}
+
+// Re-order 4 arbitrary points into TL, TR, BR, BL by sum + diff
+// of coords. Works for any reasonably-axis-aligned quadrilateral.
+function orderCorners(points: { x: number; y: number }[]): QuadCorners {
+  const tagged = points.map((p) => ({ ...p, s: p.x + p.y, d: p.y - p.x }));
+  const tl = tagged.reduce((a, b) => (a.s < b.s ? a : b));
+  const br = tagged.reduce((a, b) => (a.s > b.s ? a : b));
+  const tr = tagged.reduce((a, b) => (a.d < b.d ? a : b));
+  const bl = tagged.reduce((a, b) => (a.d > b.d ? a : b));
+  return [
+    { x: tl.x, y: tl.y },
+    { x: tr.x, y: tr.y },
+    { x: br.x, y: br.y },
+    { x: bl.x, y: bl.y },
+  ];
 }
 
 /**
