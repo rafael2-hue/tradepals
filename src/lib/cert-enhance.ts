@@ -23,7 +23,8 @@ export type FilterPreset =
   | 'lighten'
   | 'enhance'
   | 'eco'
-  | 'grayscale';
+  | 'grayscale'
+  | 'crisp';
 
 // In-memory URI cache keyed by `${sourceUri}::${preset}` so reselecting
 // a preset returns instantly. The actual files live in the cache dir.
@@ -94,6 +95,23 @@ function runPipeline(src: any, preset: FilterPreset): any {
     const out = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
     OpenCV.invoke('cvtColor', src, out, ColorConversionCodes.COLOR_BGR2GRAY);
     return out;
+  }
+
+  if (preset === 'crisp') {
+    // Color-preserving sharpening: unsharp mask via Gaussian +
+    // addWeighted, then a mild contrast bump. No grayscale conversion,
+    // no shadow removal — designed to run on VisionKit's already-clean
+    // output to make text edges crisper without changing the look.
+    const blurred = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
+    const blurK = OpenCV.createObject(ObjectType.Size, 0, 0); // 0 = auto from sigma
+    OpenCV.invoke('GaussianBlur', src, blurred, blurK, 1.2);
+    const sharpened = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
+    // unsharp: out = src * 1.6 + blur * -0.6 (gamma 0)
+    OpenCV.invoke('addWeighted', src, 1.6, blurred, -0.6, 0, sharpened);
+    // Mild contrast: alpha 1.05, beta 0
+    const contrasted = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
+    OpenCV.invoke('convertScaleAbs', sharpened, contrasted, 1.05, 0);
+    return contrasted;
   }
 
   // Common first step for everything else: derive a single-channel

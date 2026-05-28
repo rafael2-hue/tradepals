@@ -143,16 +143,17 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
       try {
         console.log('[ScanCert] launching VisionKit document scanner');
         const result = await DocumentScanner.scanDocument({
-          croppedImageQuality: 95,
+          croppedImageQuality: 100,
           maxNumDocuments: 24,
         });
         console.log('[ScanCert] VisionKit returned status=', result?.status, 'pages=', result?.scannedImages?.length ?? 0);
         const scanned: string[] = result?.scannedImages ?? [];
         if (scanned.length === 0) return; // user cancelled
         // VisionKit already cropped + perspective-corrected each
-        // page; skip our cleanCertImage pipeline so we don't
-        // double-process and over-darken the result.
-        await runPipeline(scanned, 'image', 'image/jpeg', { skipAutoClean: true });
+        // page. Skip OUR crop step (would double-process) but apply
+        // a color-preserving sharpening pass ("crisp") to make text
+        // edges crisper without converting to grayscale.
+        await runPipeline(scanned, 'image', 'image/jpeg', { postFilter: 'crisp' });
         return;
       } catch (err: any) {
         console.warn('[ScanCert] VisionKit threw, falling back to CertCamera:', err?.message);
@@ -233,7 +234,7 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
     localUris: string[],
     sourceKind: 'image' | 'pdf',
     mimeType: string,
-    opts?: { skipAutoClean?: boolean },
+    opts?: { skipAutoClean?: boolean; postFilter?: string },
   ) => {
     if (!user?.id) {
       Alert.alert('Sign in required', 'Sign in to scan a cert.');
@@ -269,10 +270,11 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
         pageImageUris = localUris;
       }
 
-      // Auto-clean (detect → crop → No Shadow) — only when the source
-      // wasn't already processed. VisionKit's output is already
-      // cropped + perspective-corrected, so we skip to avoid
-      // double-processing.
+      // Image processing. Two paths:
+      // 1. Raw camera capture / library photo → full pipeline
+      //    (detect → crop → No Shadow).
+      // 2. VisionKit output → already cropped, just run a
+      //    color-preserving sharpening pass (postFilter).
       if (sourceKind === 'image' && !opts?.skipAutoClean) {
         setStage('rasterizing');
         const cleaned: string[] = [];
@@ -280,6 +282,18 @@ export default function ScanCertScreen({ navigation }: { navigation: any }) {
           cleaned.push(await cleanCertImage(uri));
         }
         pageImageUris = cleaned;
+      } else if (sourceKind === 'image' && opts?.postFilter && applyFilter) {
+        setStage('rasterizing');
+        const sharpened: string[] = [];
+        for (const uri of pageImageUris) {
+          try {
+            sharpened.push(await applyFilter(uri, opts.postFilter));
+          } catch (e: any) {
+            console.warn('[ScanCert] postFilter failed:', e?.message);
+            sharpened.push(uri);
+          }
+        }
+        pageImageUris = sharpened;
       }
 
       setStage('uploading');
