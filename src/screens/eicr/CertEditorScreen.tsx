@@ -705,11 +705,9 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
         >
           {pages.map((pageUri, idx) => {
             const pageAspect = aspectFor(idx);
-            // SPT-340 — pageH was the aspect-matched canvas height;
-            // now the canvas is fixed at PAGE_BOX_HEIGHT, and fields
-            // are normalized to that box. Image inside fits via
-            // contain (may letterbox).
-            const pageH = PAGE_BOX_HEIGHT;
+            // Canvas height = canvasWidth × pageAspect, so the
+            // container exactly matches the image — no letterboxing.
+            const pageH = canvasWidth * pageAspect;
             const rot = rotations[idx] ?? 0;
             const isQuarterTurn = rot % 180 !== 0;
             const fieldsOnPage = fields.filter((f) => (f.pageIndex ?? 0) === idx);
@@ -749,7 +747,7 @@ export default function CertEditorScreen({ route, navigation }: { route: any; na
                   bounces={false}
                   showsVerticalScrollIndicator={false}
                   showsHorizontalScrollIndicator={false}
-                  style={{ width: '100%', height: PAGE_BOX_HEIGHT }}
+                  style={{ width: '100%', aspectRatio: 1 / pageAspect }}
                   contentContainerStyle={{ width: '100%', height: '100%' }}
                 >
                 <View

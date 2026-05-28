@@ -111,36 +111,76 @@ export async function autoDetectCorners(uri: string): Promise<{
       ContourApproximationModes.CHAIN_APPROX_SIMPLE,
     );
 
-    // Count contours by pulling once into JS — cheap because
-    // each contour is just an array of (x,y).
     const contourList = OpenCV.toJSValue(contours).array;
-    const minArea = procW * procH * 0.15;
+    // Looser threshold (8% of frame) so cert detection survives
+    // textured backgrounds + non-flat shots.
+    const minArea = procW * procH * 0.08;
 
+    // Pass 1: look for a 4-vertex polygon (true tilted quad). Try
+    // increasing approxPolyDP epsilons so a slightly noisy edge
+    // still simplifies to 4 corners.
     let bestArea = 0;
     let bestQuad: { x: number; y: number }[] | null = null;
+    // Also track the largest contour's bounding box as a fallback
+    // in case no quad qualifies.
+    let bestBboxArea = 0;
+    let bestBbox: { x: number; y: number }[] | null = null;
+
     for (let i = 0; i < contourList.length; i++) {
-      // Approximate this contour to a polygon via OpenCV — keeps
-      // the tilted-quad shape, not just an axis-aligned bbox.
       const contour = OpenCV.copyObjectFromVector(contours, i);
       const perimeter = OpenCV.invoke('arcLength', contour, true).value;
-      if (perimeter < 100) continue;
-      const approx = OpenCV.createObject(ObjectType.PointVector);
-      OpenCV.invoke('approxPolyDP', contour, approx, 0.02 * perimeter, true);
-      const pts = OpenCV.toJSValue(approx).array;
-      if (pts.length !== 4) continue;
-      const a = polyArea(pts);
-      if (a > bestArea && a > minArea) {
-        bestArea = a;
-        bestQuad = pts;
+      if (perimeter < 60) continue;
+
+      // Bounding box of this contour (for fallback). Cheaper than
+      // polygon approximation.
+      const pts0 = OpenCV.toJSValue(contour).array;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const p of pts0) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const bboxArea = (maxX - minX) * (maxY - minY);
+      if (bboxArea > bestBboxArea && bboxArea > minArea) {
+        bestBboxArea = bboxArea;
+        bestBbox = [
+          { x: minX, y: minY },
+          { x: maxX, y: minY },
+          { x: maxX, y: maxY },
+          { x: minX, y: maxY },
+        ];
+      }
+
+      // Try several epsilons — strict, loose, looser — so we accept
+      // contours whose edges are slightly noisy without falling
+      // back to a bbox immediately.
+      for (const epsMul of [0.02, 0.03, 0.04]) {
+        const approx = OpenCV.createObject(ObjectType.PointVector);
+        OpenCV.invoke('approxPolyDP', contour, approx, epsMul * perimeter, true);
+        const pts = OpenCV.toJSValue(approx).array;
+        if (pts.length !== 4) continue;
+        const a = polyArea(pts);
+        if (a > bestArea && a > minArea) {
+          bestArea = a;
+          bestQuad = pts;
+        }
+        break; // got 4 verts at this epsilon, stop trying looser
       }
     }
 
     OpenCV.clearBuffers();
-    if (!bestQuad) return null;
+
+    // Prefer a real quad; if nothing qualified, fall back to the
+    // largest contour's bounding box. Better to crop the wrong way
+    // than to skip cropping entirely (which leaves the wood floor
+    // in the final image).
+    const chosen = bestQuad ?? bestBbox;
+    if (!chosen) return null;
 
     // Scale back up to original-image coords and re-order corners.
     const inv = 1 / scale;
-    const scaledQuad = bestQuad.map((p) => ({
+    const scaledQuad = chosen.map((p) => ({
       x: p.x * inv,
       y: p.y * inv,
     }));
