@@ -126,97 +126,10 @@ function CameraImpl({ route, navigation }: { route: any; navigation: any }) {
     if (!permission.hasPermission) permission.requestPermission?.();
   }, [permission]);
 
-  const lastUpdate = useRef(0);
-  const setCornersFromWorklet = useMemo(() => {
-    if (!Worklets) return null;
-    return Worklets.createRunOnJS(
-      (c: { x: number; y: number }[] | null, fw: number, fh: number) => {
-        const now = Date.now();
-        if (now - lastUpdate.current < 150) return;
-        lastUpdate.current = now;
-        frameSize.current = { w: fw, h: fh };
-        setCorners(c);
-      },
-    );
-  }, []);
-
-  // Always call useFrameProcessor (no conditional hook). When
-  // OpenCV/Worklets aren't ready, the worklet body just returns.
-  const frameProcessor = useFrameProcessor(
-    (frame: any) => {
-      'worklet';
-      if (!OPENCV_READY || !setCornersFromWorklet) return;
-      try {
-        const buf = frame.toArrayBuffer();
-        const u8 = new Uint8Array(buf);
-        const fw = frame.width;
-        const fh = frame.height;
-        const src = OpenCV.frameBufferToMat(fh, fw, 4, u8);
-
-        const gray = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
-        OpenCV.invoke('cvtColor', src, gray, CC.COLOR_BGRA2GRAY);
-
-        const blurred = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
-        const k = OpenCV.createObject(ObjectType.Size, 5, 5);
-        OpenCV.invoke('GaussianBlur', gray, blurred, k, 0);
-
-        const edges = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
-        OpenCV.invoke('Canny', blurred, edges, 50, 150);
-
-        const dKernel = OpenCV.invoke(
-          'getStructuringElement',
-          MS.MORPH_RECT,
-          OpenCV.createObject(ObjectType.Size, 3, 3),
-        );
-        const dilated = OpenCV.createObject(ObjectType.Mat, 0, 0, DataTypes.CV_8U);
-        const anchor = OpenCV.createObject(ObjectType.Point, -1, -1);
-        const black = OpenCV.createObject(ObjectType.Scalar, 0, 0, 0, 0);
-        OpenCV.invoke(
-          'dilate',
-          edges,
-          dilated,
-          dKernel,
-          anchor,
-          2,
-          BT.BORDER_CONSTANT,
-          black,
-        );
-
-        const contours = OpenCV.createObject(ObjectType.PointVectorOfVectors);
-        OpenCV.invoke('findContours', dilated, contours, RM.RETR_LIST, CAM.CHAIN_APPROX_SIMPLE);
-
-        const list = OpenCV.toJSValue(contours).array;
-        const minArea = fw * fh * 0.15;
-        let bestArea = 0;
-        let best: { x: number; y: number }[] | null = null;
-        for (let i = 0; i < list.length; i++) {
-          const c = OpenCV.copyObjectFromVector(contours, i);
-          const peri = OpenCV.invoke('arcLength', c, true).value;
-          if (peri < 100) continue;
-          const approx = OpenCV.createObject(ObjectType.PointVector);
-          OpenCV.invoke('approxPolyDP', c, approx, 0.02 * peri, true);
-          const pts = OpenCV.toJSValue(approx).array;
-          if (pts.length !== 4) continue;
-          let a = 0;
-          for (let j = 0; j < 4; j++) {
-            const p = pts[j];
-            const q = pts[(j + 1) % 4];
-            a += p.x * q.y - q.x * p.y;
-          }
-          a = Math.abs(a) / 2;
-          if (a > bestArea && a > minArea) {
-            bestArea = a;
-            best = pts;
-          }
-        }
-        OpenCV.clearBuffers();
-        setCornersFromWorklet(best, fw, fh);
-      } catch (e) {
-        // bad frame — skip
-      }
-    },
-    [setCornersFromWorklet],
-  );
+  // Frame processor removed for now — the in-worklet OpenCV pipeline
+  // was crashing on first frame on real device. Live polygon overlay
+  // is deferred; detection still happens at capture time via Auto
+  // Crop in CertCropScreen.
 
   const handleCapture = async () => {
     if (!cameraRef.current || busy) return;
@@ -274,7 +187,6 @@ function CameraImpl({ route, navigation }: { route: any; navigation: any }) {
         device={device}
         isActive={true}
         photo={true}
-        frameProcessor={frameProcessor}
       />
       {overlayCorners && overlayCorners.length === 4 && (
         <PolygonOverlay corners={overlayCorners} color="#39e0b3" />
