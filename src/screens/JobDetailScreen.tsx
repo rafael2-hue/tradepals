@@ -13,6 +13,7 @@ import {
   Image,
   ActivityIndicator,
   Keyboard,
+  ActionSheetIOS,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
@@ -184,19 +185,38 @@ function LocationMapCard({
     // Also include the address as `q=` so Apple Maps shows it as the
     // destination label even when we're sending coords.
     const labelQuery = useExactCoords ? `&q=${encodeURIComponent(address)}` : '';
-    const url = Platform.select({
-      ios: `https://maps.apple.com/?daddr=${dest}${labelQuery}&dirflg=d`,
-      android: `https://www.google.com/maps/dir/?api=1&destination=${dest}`,
-      default: `https://maps.apple.com/?daddr=${dest}${labelQuery}`,
-    })!;
-    try {
-      await Linking.openURL(url);
-    } catch {
-      Alert.alert(
-        "Couldn't open Maps",
-        `Copy this address and open Maps manually:\n\n${address}`,
-      );
+    const appleUrl = `https://maps.apple.com/?daddr=${dest}${labelQuery}&dirflg=d`;
+    const googleUrl = `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+
+    const openUrl = async (url: string) => {
+      try {
+        await Linking.openURL(url);
+      } catch {
+        Alert.alert(
+          "Couldn't open Maps",
+          `Copy this address and open Maps manually:\n\n${address}`,
+        );
+      }
+    };
+
+    // SPT-333 — Android has no Apple Maps; open Google straight away.
+    if (Platform.OS !== 'ios') {
+      await openUrl(googleUrl);
+      return;
     }
+
+    // iOS — let the customer pick between Apple Maps and Google Maps.
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: 'Open directions in',
+        options: ['Apple Maps', 'Google Maps', 'Cancel'],
+        cancelButtonIndex: 2,
+      },
+      (idx) => {
+        if (idx === 0) openUrl(appleUrl);
+        else if (idx === 1) openUrl(googleUrl);
+      },
+    );
   };
 
   // Discrete pin+address caption that sits below the map — same
