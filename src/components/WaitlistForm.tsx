@@ -52,7 +52,7 @@ export default function WaitlistForm() {
         </svg>
         <p className="text-green-800 font-semibold">You&rsquo;re on the list!</p>
         <p className="text-green-600 text-sm mt-1">
-          We&rsquo;ll be in touch when SitePilot is ready for you.
+          We&rsquo;ll be in touch when TradePals is ready for you.
         </p>
       </div>
     );

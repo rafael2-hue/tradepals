@@ -33,7 +33,7 @@ export default function Navbar() {
                 />
               </svg>
             </div>
-            <span className="text-xl font-bold text-slate-900">SitePilot</span>
+            <span className="text-xl font-bold text-slate-900">TradePals</span>
           </a>
 
           {/* Desktop Links */}

@@ -68,6 +68,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // SPT-377 — persist the verified coords (mirrors mobile saveJob →
+  // set_job_coords) so the referral email can render a map of the job location.
+  if (typeof input.customer_lat === 'number' && typeof input.customer_lng === 'number') {
+    const coordRes = await callRpc('set_job_coords', {
+      p_job_id: jobId,
+      p_lat: input.customer_lat,
+      p_lng: input.customer_lng,
+    });
+    if (!coordRes.ok) {
+      console.warn('[book] set_job_coords failed:', coordRes.error);
+    }
+  }
+
   // Fire-and-forget push so a missing token doesn't block the booking.
   const summary = (input.quote.job_summary || 'a job').slice(0, 60);
   const customerName = input.quote.customer_name || 'A customer';

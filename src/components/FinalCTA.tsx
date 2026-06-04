@@ -18,7 +18,7 @@ export default function FinalCTA() {
           Start running your business properly.
         </h2>
         <p className="mt-4 text-lg text-brand-200 max-w-2xl mx-auto">
-          Join the waitlist and be the first to get access when SitePilot
+          Join the waitlist and be the first to get access when TradePals
           launches. Early members get a founding discount.
         </p>
 

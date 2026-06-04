@@ -3,7 +3,7 @@ const steps = [
     number: "01",
     title: "Lead comes in",
     description:
-      "Phone call, WhatsApp, website form, Checkatrade — wherever it comes from, SitePilot's AI answers instantly. Collects all the details and books a provisional appointment.",
+      "Phone call, WhatsApp, website form, Checkatrade — wherever it comes from, TradePals's AI answers instantly. Collects all the details and books a provisional appointment.",
     icon: (
       <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
@@ -14,7 +14,7 @@ const steps = [
     number: "02",
     title: "Quote on-site in minutes",
     description:
-      "Take photos, record a voice note. SitePilot generates a branded, itemised quote with live material prices. Send to customer — they accept with one tap.",
+      "Take photos, record a voice note. TradePals generates a branded, itemised quote with live material prices. Send to customer — they accept with one tap.",
     icon: (
       <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
@@ -24,7 +24,7 @@ const steps = [
   },
   {
     number: "03",
-    title: "Do the job, SitePilot documents it",
+    title: "Do the job, TradePals documents it",
     description:
       "Voice notes transcribed into job records. Photos timestamped and GPS-tagged. Checklists and test results auto-validated. Certificates pre-filled and ready to sign.",
     icon: (
@@ -37,7 +37,7 @@ const steps = [
     number: "04",
     title: "Get paid. Automatically.",
     description:
-      "Job marked complete — invoice sent instantly. Customer pays by card, bank transfer, or Apple Pay. If they don't? SitePilot chases for you. Politely at first, then firmly.",
+      "Job marked complete — invoice sent instantly. Customer pays by card, bank transfer, or Apple Pay. If they don't? TradePals chases for you. Politely at first, then firmly.",
     icon: (
       <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -58,7 +58,7 @@ export default function HowItWorks() {
             Four steps. Zero admin.
           </h2>
           <p className="mt-4 text-lg text-slate-600">
-            SitePilot handles every stage of a job — from first contact to final
+            TradePals handles every stage of a job — from first contact to final
             payment.
           </p>
         </div>

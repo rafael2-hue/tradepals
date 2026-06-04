@@ -4,22 +4,22 @@ import { useState } from "react";
 
 const faqs = [
   {
-    question: "Who is SitePilot for?",
+    question: "Who is TradePals for?",
     answer:
-      "SitePilot is built specifically for UK electricians, plumbers, gas engineers, and HVAC installers — both sole traders and small firms with up to 15+ engineers. If you spend your days on-site and your evenings doing admin, SitePilot is for you.",
+      "TradePals is built specifically for UK electricians, plumbers, gas engineers, and HVAC installers — both sole traders and small firms with up to 15+ engineers. If you spend your days on-site and your evenings doing admin, TradePals is for you.",
   },
   {
     question: "How does the AI receptionist work?",
     answer:
-      "When you can't answer a call, SitePilot's AI picks up. It understands trade-specific language (\"my boiler's making a banging noise\", \"I need more sockets in my kitchen\"), collects the customer's details, checks your calendar, and books a provisional appointment. You get a structured summary of every call. It also handles WhatsApp, SMS, Facebook, Instagram, and website enquiries — all with under 60 seconds response time.",
+      "When you can't answer a call, TradePals's AI picks up. It understands trade-specific language (\"my boiler's making a banging noise\", \"I need more sockets in my kitchen\"), collects the customer's details, checks your calendar, and books a provisional appointment. You get a structured summary of every call. It also handles WhatsApp, SMS, Facebook, Instagram, and website enquiries — all with under 60 seconds response time.",
   },
   {
     question: "How does the AI quoting work?",
     answer:
-      "Take photos on-site and record a voice note describing the job. SitePilot generates a fully itemised quote: labour (based on job type and complexity), materials (with live trade prices from suppliers like Screwfix, CEF, and Wolseley), compliance fees, waste disposal, VAT, and your configured margin. The customer gets a professional branded PDF and accepts with one tap.",
+      "Take photos on-site and record a voice note describing the job. TradePals generates a fully itemised quote: labour (based on job type and complexity), materials (with live trade prices from suppliers like Screwfix, CEF, and Wolseley), compliance fees, waste disposal, VAT, and your configured margin. The customer gets a professional branded PDF and accepts with one tap.",
   },
   {
-    question: "Which certificates can SitePilot generate?",
+    question: "Which certificates can TradePals generate?",
     answer:
       "Electrical: EIC, MEIWC, EICR (BS 7671 18th Edition Amendment 2 compliant). Gas: Gas Safety Record (CP12), Benchmark Commissioning Checklist. Renewables: MCS Installation Certificate. Plus unvented hot water, OFTEC, and FGAS certificates. All pre-populated from your job data and test results — no double entry.",
   },
@@ -31,7 +31,7 @@ const faqs = [
   {
     question: "Can I use it if I'm not VAT registered?",
     answer:
-      "Absolutely. SitePilot adapts to your VAT status. If you're not VAT registered, quotes and invoices are generated without VAT. If you are, it's applied correctly. CIS deductions are handled too, if applicable.",
+      "Absolutely. TradePals adapts to your VAT status. If you're not VAT registered, quotes and invoices are generated without VAT. If you are, it's applied correctly. CIS deductions are handled too, if applicable.",
   },
   {
     question: "What about data security and GDPR?",
@@ -41,10 +41,10 @@ const faqs = [
   {
     question: "Is there a free trial?",
     answer:
-      "Yes — 14 days, no card required. We're confident SitePilot will pay for itself in the first week. One missed lead recovered or one evening saved on quoting covers the monthly cost.",
+      "Yes — 14 days, no card required. We're confident TradePals will pay for itself in the first week. One missed lead recovered or one evening saved on quoting covers the monthly cost.",
   },
   {
-    question: "When is SitePilot launching?",
+    question: "When is TradePals launching?",
     answer:
       "We're in development now. Join the waitlist to get early access and help shape the product. Waitlist members get priority access and a founding member discount.",
   },

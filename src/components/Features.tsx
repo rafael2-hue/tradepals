@@ -4,7 +4,7 @@ const features = [
     tag: "AI Receptionist",
     title: "Your AI answers calls and messages — instantly",
     description:
-      "When you can't pick up, SitePilot answers. It understands trade enquiries (\"my boiler's making a banging noise\"), collects all the details, books provisional appointments, and sends you a structured summary. Works across calls, SMS, WhatsApp, Facebook, Instagram, and your website.",
+      "When you can't pick up, TradePals answers. It understands trade enquiries (\"my boiler's making a banging noise\"), collects all the details, books provisional appointments, and sends you a structured summary. Works across calls, SMS, WhatsApp, Facebook, Instagram, and your website.",
     points: [
       "Responds in under 60 seconds — before they call someone else",
       "Collects name, address, job description, urgency, and photos",
@@ -22,7 +22,7 @@ const features = [
     tag: "AI Quoting",
     title: "Photo it. Voice-note it. Quote sent.",
     description:
-      "Take photos on-site. Record a quick voice note. SitePilot generates a fully itemised, professional quote — labour, materials with live trade prices, compliance fees, VAT — branded with your logo and accreditations. Customer accepts with one tap.",
+      "Take photos on-site. Record a quick voice note. TradePals generates a fully itemised, professional quote — labour, materials with live trade prices, compliance fees, VAT — branded with your logo and accreditations. Customer accepts with one tap.",
     points: [
       "Itemised: labour, materials, waste, compliance, contingency, VAT",
       "Live trade prices from Screwfix, Toolstation, CEF, Wolseley, and more",
@@ -118,7 +118,7 @@ const features = [
     tag: "AI Technical Assistant",
     title: "BS 7671, Gas Safe, Building Regs — at your fingertips",
     description:
-      "Ask in plain English while on-site. \"What's the minimum cable size for a 32A radial?\" — SitePilot cites the specific regulation, clause, and table. Covers BS 7671, Building Regs Parts L/F/P/S/G, Gas Safe Technical Bulletins, MCS standards, WRAS, and more.",
+      "Ask in plain English while on-site. \"What's the minimum cable size for a 32A radial?\" — TradePals cites the specific regulation, clause, and table. Covers BS 7671, Building Regs Parts L/F/P/S/G, Gas Safe Technical Bulletins, MCS standards, WRAS, and more.",
     points: [
       "Plain English answers with regulation references",
       "Cable and pipe sizing calculators",
@@ -136,7 +136,7 @@ const features = [
     tag: "CRM & Marketing",
     title: "Turn one-off jobs into recurring revenue",
     description:
-      "Every customer builds a profile. SitePilot sends automated service reminders — annual boiler service, Gas Safe renewal, EICR due — with one-tap booking. AI generates social media content from your job photos. Review requests at the perfect time. Referral programme built in.",
+      "Every customer builds a profile. TradePals sends automated service reminders — annual boiler service, Gas Safe renewal, EICR due — with one-tap booking. AI generates social media content from your job photos. Review requests at the perfect time. Referral programme built in.",
     points: [
       "Customer and property database with full job history",
       "Automated service reminders (boiler, Gas Safe, EICR)",
@@ -156,7 +156,7 @@ const features = [
     tag: "Business Intelligence",
     title: "See what you're actually earning — per job, per hour",
     description:
-      "Profit and loss per job. Cash flow dashboard with 30/60/90 day projections. Quote conversion analytics. Revenue forecasting. Tax-ready expense tracking. SitePilot tells you your real hourly rate — and where you're leaving money on the table.",
+      "Profit and loss per job. Cash flow dashboard with 30/60/90 day projections. Quote conversion analytics. Revenue forecasting. Tax-ready expense tracking. TradePals tells you your real hourly rate — and where you're leaving money on the table.",
     points: [
       "Profit per job, per job type, per postcode area",
       "Cash flow dashboard with future projections",
@@ -184,7 +184,7 @@ export default function Features() {
             One app to run your entire business
           </h2>
           <p className="mt-4 text-lg text-slate-600">
-            From the first phone call to the final payment &mdash; SitePilot handles
+            From the first phone call to the final payment &mdash; TradePals handles
             the business so you can handle the job.
           </p>
         </div>

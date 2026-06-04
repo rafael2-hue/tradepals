@@ -61,7 +61,7 @@ export default function Integrations() {
           </h2>
           <p className="mt-4 text-lg text-slate-600">
             Accounting software, trade platforms, suppliers, accreditation bodies
-            &mdash; SitePilot connects them all so you never double-enter data again.
+            &mdash; TradePals connects them all so you never double-enter data again.
           </p>
         </div>
 

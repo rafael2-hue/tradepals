@@ -2,15 +2,15 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SitePilot — AI-Powered Business Platform for Electricians & Plumbers",
+  title: "TradePals — AI-Powered Business Platform for Electricians & Plumbers",
   description:
-    "SitePilot handles your calls, quotes, invoices, certificates, and scheduling — so you can focus on the job. Built for UK electricians, plumbers, and HVAC engineers.",
+    "TradePals handles your calls, quotes, invoices, certificates, and scheduling — so you can focus on the job. Built for UK electricians, plumbers, and HVAC engineers.",
   keywords:
     "electrician software, plumber app, HVAC business management, trade business software, AI quotes, AI receptionist, UK trades",
   openGraph: {
-    title: "SitePilot — AI-Powered Business Platform for Trades",
+    title: "TradePals — AI-Powered Business Platform for Trades",
     description:
-      "Stop losing leads. Stop chasing payments. SitePilot runs your business while you're on the tools.",
+      "Stop losing leads. Stop chasing payments. TradePals runs your business while you're on the tools.",
     type: "website",
   },
 };
@@ -21,7 +21,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link

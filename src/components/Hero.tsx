@@ -28,7 +28,7 @@ export default function Hero() {
 
           {/* Subheadline */}
           <p className="mt-6 text-lg sm:text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed">
-            SitePilot answers your calls, sends quotes in minutes, chases
+            TradePals answers your calls, sends quotes in minutes, chases
             invoices, and fills your calendar &mdash; while you&rsquo;re on a
             job. No more losing leads because you couldn&rsquo;t pick up the
             phone.

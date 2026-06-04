@@ -21,7 +21,7 @@ export default function Footer() {
                   />
                 </svg>
               </div>
-              <span className="text-xl font-bold text-white">SitePilot</span>
+              <span className="text-xl font-bold text-white">TradePals</span>
             </div>
             <p className="text-slate-400 text-sm leading-relaxed">
               AI-powered business platform for UK electricians, plumbers, and
@@ -124,7 +124,7 @@ export default function Footer() {
 
         <div className="mt-12 pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-slate-500 text-sm">
-            &copy; {new Date().getFullYear()} SitePilot. All rights reserved.
+            &copy; {new Date().getFullYear()} TradePals. All rights reserved.
           </p>
           <div className="flex items-center gap-6">
             <a

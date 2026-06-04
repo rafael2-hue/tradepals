@@ -51,6 +51,9 @@ export type BookJobInput = {
   quote: Quote;
   customer_phone: string;
   customer_email: string;
+  // SPT-377 — verified coords from the customer's picked address (Mapbox).
+  customer_lat?: number | null;
+  customer_lng?: number | null;
 };
 
 export type TrainingService = {

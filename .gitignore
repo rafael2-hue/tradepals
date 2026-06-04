@@ -8,3 +8,7 @@ waitlist.json
 .env
 .env.local
 .env.production.local
+
+# Machine-local config (never commit)
+.vercel
+.claude/

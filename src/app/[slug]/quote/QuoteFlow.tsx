@@ -2,6 +2,21 @@
 
 import { useState } from 'react';
 import type { Quote } from '@/lib/types';
+import dynamic from 'next/dynamic';
+
+// SPT-377 — Mapbox Search JS references `document` at import time, which
+// crashes SSR. Load the address field client-side only.
+const AddressAutocomplete = dynamic(() => import('@/components/AddressAutocomplete'), {
+  ssr: false,
+  loading: () => (
+    <input
+      type="text"
+      placeholder="Property address"
+      disabled
+      className="w-full px-5 py-4 text-base text-slate-400 placeholder-slate-400 bg-transparent outline-none"
+    />
+  ),
+});
 
 type Step = 'form' | 'review' | 'booked';
 
@@ -46,6 +61,10 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
+  // SPT-377 — coords captured when the customer picks an address suggestion.
+  const [addressLat, setAddressLat] = useState<number | null>(null);
+  const [addressLng, setAddressLng] = useState<number | null>(null);
+  const [addressVerified, setAddressVerified] = useState(false);
   const [description, setDescription] = useState('');
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -87,6 +106,12 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
 
     if (!description.trim()) {
       setError('Describe the work you need.');
+      return;
+    }
+    // SPT-377 — require a picked (verified) address so the electrician gets the
+    // exact location, not an ambiguous free-text string.
+    if (!addressVerified) {
+      setError('Please pick your address from the suggestions so we have the exact location.');
       return;
     }
 
@@ -135,6 +160,9 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
           quote,
           customer_phone: phone.trim(),
           customer_email: email.trim(),
+          // SPT-377 — verified coords → persisted on the job → referral-email map.
+          customer_lat: addressLat,
+          customer_lng: addressLng,
         }),
       });
       const data = await res.json();
@@ -231,7 +259,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
           <p className="mt-4 text-sm text-red-600">{error}</p>
         ) : null}
 
-        <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-3 sm:py-4">
+        <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-slate-200 px-4 pt-3 sm:pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="max-w-2xl mx-auto flex flex-col sm:flex-row gap-2 sm:gap-3">
             <button
               type="button"
@@ -312,13 +340,22 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
           onChange={(e) => setEmail(e.target.value)}
           className="w-full px-5 py-4 text-base text-slate-900 placeholder-slate-400 bg-transparent outline-none"
         />
-        <input
-          type="text"
-          autoComplete="street-address"
-          placeholder="Property address"
+        <AddressAutocomplete
           value={address}
-          onChange={(e) => setAddress(e.target.value)}
+          placeholder="Property address — pick from the list"
           className="w-full px-5 py-4 text-base text-slate-900 placeholder-slate-400 bg-transparent outline-none"
+          onChange={(v) => {
+            setAddress(v);
+            setAddressVerified(false);
+            setAddressLat(null);
+            setAddressLng(null);
+          }}
+          onSelect={(s) => {
+            setAddress(s.address);
+            setAddressLat(s.lat);
+            setAddressLng(s.lng);
+            setAddressVerified(true);
+          }}
         />
       </div>
 
@@ -378,7 +415,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
         <p className="mt-4 text-sm text-red-600">{error}</p>
       ) : null}
 
-      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-3 sm:py-4">
+      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-slate-200 px-4 pt-3 sm:pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="max-w-2xl mx-auto">
           <button
             type="submit"
