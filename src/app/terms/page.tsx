@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { COMPANY } from "@/lib/company";
 
 export const metadata: Metadata = {
   title: "Terms of Service | TradePals",
@@ -9,47 +10,174 @@ export default function Terms() {
     <main className="max-w-[700px] mx-auto px-5 sm:px-6 py-16 sm:py-24">
       <a href="/" className="text-[14px] text-gray-400 hover:text-gray-900 transition-colors">&larr; Back to home</a>
       <h1 className="text-[32px] sm:text-[40px] font-bold text-gray-900 tracking-tight mt-8">Terms of Service</h1>
-      <p className="text-[13px] text-gray-400 mt-2">Last updated: February 2026</p>
+      <p className="text-[13px] text-gray-400 mt-2">Last updated: {COMPANY.lastUpdated}</p>
 
       <div className="mt-10 space-y-8 text-[15px] text-gray-600 leading-relaxed">
         <section>
-          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Overview</h2>
-          <p>These terms govern your use of the TradePals website and waitlist. By signing up, you agree to these terms. If you don't agree, please don't use the service.</p>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">About these terms</h2>
+          <p>
+            These Terms of Service (&ldquo;Terms&rdquo;) are an agreement between you and {COMPANY.legalName}
+            (&ldquo;TradePals&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;) governing your use of the TradePals app and
+            website. By creating an account or using TradePals, you agree to these Terms. If you don&rsquo;t agree, please
+            don&rsquo;t use TradePals.
+          </p>
         </section>
 
         <section>
-          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">The waitlist</h2>
-          <p>Joining the waitlist does not guarantee access to TradePals. It means we'll notify you when the product is available and you may be offered early access. There is no cost to join the waitlist.</p>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">What TradePals is</h2>
+          <p>
+            TradePals is a software tool that helps tradespeople produce quotes, invoices and certificates and pass leads.
+            TradePals is a platform — when a tradesperson does work for a customer, the contract for that work is directly
+            between the tradesperson and the customer. We are not a party to it, we do not carry out the work, and we are
+            not responsible for the quality, safety or legality of work carried out.
+          </p>
         </section>
 
         <section>
-          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Your account</h2>
-          <p>You must provide a valid email address to join the waitlist. You are responsible for ensuring the information you provide is accurate. We reserve the right to remove entries that appear fraudulent or abusive.</p>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Eligibility &amp; your account</h2>
+          <p>
+            You must be at least 18 and able to enter into a binding contract. You are responsible for your account, for
+            keeping your login secure, and for all activity under it. Please provide accurate information and keep it up to
+            date. We may remove or suspend accounts that appear fraudulent or abusive.
+          </p>
         </section>
 
         <section>
-          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Quotes and pricing</h2>
-          <p>TradePals generates preliminary estimates based on standard UK trade pricing. These quotes are indicative only and should not be treated as binding contracts. Final pricing is always at the discretion of the tradesperson carrying out the work.</p>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Subscriptions &amp; billing</h2>
+          <p>
+            Paid plans (Core £19.99/month, Grow £39.99/month, or the equivalent annual plans) are sold as auto-renewing
+            subscriptions through Apple&rsquo;s App Store. Payment is charged to your Apple ID, and the subscription renews
+            automatically unless you cancel at least 24 hours before the end of the current period. You can manage or cancel
+            anytime in your Apple ID settings. Refunds for App Store purchases are handled by Apple under their terms. Prices
+            may change, and we&rsquo;ll give notice of any change before it applies to you.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Invoice payments &amp; commission</h2>
+          <p>
+            TradePals lets a tradesperson collect payment for their invoices from their customers via Stripe. Payments and
+            payouts are handled through Stripe (including Stripe Connect). We deduct a flat platform commission of 2.9% of
+            each successfully paid invoice; the remainder is paid out to the tradesperson&rsquo;s connected account. We do
+            not hold customer deposits, and we are not a bank or payment institution — Stripe is the payment processor, and
+            your use of payments is also subject to Stripe&rsquo;s terms.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">AI-generated estimates</h2>
+          <p>
+            Quotes produced with TradePals&rsquo; AI are indicative estimates based on the information and media provided.
+            They are not binding quotes and are not professional advice. The tradesperson is responsible for reviewing and
+            setting the final price; customers should treat AI estimates as a starting point, not a contract.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Certificates</h2>
+          <p>
+            TradePals provides tools to help qualified tradespeople prepare and complete certificates (for example,
+            electrical certificates to BS 7671). TradePals does not certify work and is not a competent person. The
+            tradesperson is solely responsible for the accuracy, completeness, competence and legal validity of any
+            certificate they issue.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Acceptable use</h2>
+          <p>You agree not to misuse TradePals. In particular, you must not:</p>
+          <ul className="list-disc pl-5 mt-2 space-y-1">
+            <li>use it for any unlawful, fraudulent or infringing purpose;</li>
+            <li>upload content you don&rsquo;t have the right to use;</li>
+            <li>attempt to break, overload, or reverse-engineer the service; or</li>
+            <li>use it to issue false certificates or invoices.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Customer data</h2>
+          <p>
+            If you input or upload another person&rsquo;s data (for example, your customer&rsquo;s contact details or photos
+            of their property), you confirm that you have the right to do so and a lawful basis to share it with us for the
+            processing described in our Privacy Policy.
+          </p>
         </section>
 
         <section>
           <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Intellectual property</h2>
-          <p>All content on this website, including text, design, logos, and screenshots, is owned by TradePals and may not be copied or reproduced without permission.</p>
+          <p>
+            TradePals and its content, software, branding and designs are owned by us or our licensors. We grant you a
+            limited, non-exclusive, non-transferable licence to use the app for your business while these Terms apply. The
+            documents you generate — your quotes, invoices and certificates — are yours.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Third-party services</h2>
+          <p>
+            TradePals relies on third parties (such as Apple, Stripe, Google and Supabase) and can integrate with services
+            you choose to connect (such as FreeAgent, Xero or QuickBooks). Your use of those services is subject to their own
+            terms, and we are not responsible for them.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Disclaimers</h2>
+          <p>
+            TradePals is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo;. To the extent permitted by law, we
+            disclaim implied warranties and do not guarantee that the service will be uninterrupted or error-free, or that AI
+            outputs will be accurate.
+          </p>
         </section>
 
         <section>
           <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Limitation of liability</h2>
-          <p>TradePals is provided as-is during the beta period. We do our best to ensure accuracy and reliability, but we cannot guarantee uninterrupted service or that quotes will be error-free. We are not liable for any losses arising from the use of preliminary quotes generated by the platform.</p>
+          <p>
+            To the extent permitted by law, we are not liable for indirect or consequential loss, or for loss of profit, data
+            or goodwill, or for losses arising from AI estimates, work carried out by a tradesperson, or third-party
+            services. Our total liability to you in any 12-month period is limited to the greater of the fees you paid us in
+            that period or £100. Nothing in these Terms limits liability that cannot be excluded by law (such as liability
+            for death or personal injury caused by negligence, or for fraud). If you are a consumer, your statutory rights
+            are not affected.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Indemnity</h2>
+          <p>
+            You agree to indemnify us against claims, losses and costs arising from your misuse of TradePals, your breach of
+            these Terms, or the work you carry out for your customers.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Suspension &amp; termination</h2>
+          <p>
+            You can stop using TradePals and delete your account at any time. We may suspend or end your access if you breach
+            these Terms or where necessary to protect the service or other users.
+          </p>
         </section>
 
         <section>
           <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Changes to these terms</h2>
-          <p>We may update these terms as the product develops. Continued use of TradePals after changes are posted constitutes acceptance of the updated terms.</p>
+          <p>
+            We may update the service and these Terms as the product develops. We&rsquo;ll post changes on this page with an
+            updated date. Continued use of TradePals after changes are posted means you accept the updated Terms.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Governing law</h2>
+          <p>
+            These Terms are governed by the laws of {COMPANY.governingLaw}, and the courts of {COMPANY.governingLaw} have
+            jurisdiction. If you are a consumer, you may also benefit from mandatory protections under the law of the country
+            where you live.
+          </p>
         </section>
 
         <section>
           <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Contact</h2>
-          <p>If you have questions about these terms, email us at info@cearth.co.</p>
+          <p>Questions about these Terms? Email us at {COMPANY.contactEmail}.</p>
         </section>
       </div>
     </main>
