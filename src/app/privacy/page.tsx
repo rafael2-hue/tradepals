@@ -78,7 +78,7 @@ export default function Privacy() {
             <li><strong>Google (Gemini)</strong> and <strong>Deepgram</strong> — AI processing of images and audio for quotes and certificates.</li>
             <li><strong>PostHog</strong> — product analytics.</li>
             <li><strong>Resend</strong> — transactional email delivery.</li>
-            <li><strong>Mapbox</strong> — address lookup and static maps.</li>
+            <li><strong>Mapbox</strong>, <strong>OpenStreetMap (Nominatim)</strong> and <strong>Photon</strong> — address autocomplete, geocoding and static maps. When you type a job or customer address, it is sent to one of these services to look up the location.</li>
             <li><strong>Expo</strong> — push notifications.</li>
             <li><strong>FreeAgent, Xero, QuickBooks</strong> — only if you choose to connect your accounting software, to sync invoices.</li>
           </ul>
