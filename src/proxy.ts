@@ -32,7 +32,8 @@ const PUBLIC_PREFIXES = [
   "/terms",
   "/.well-known", // Apple AASA + Android assetlinks (deep links)
   "/invite", // invite-claim deep-link flow
-  "/pay", // payment links
+  "/pay", // payment links (/pay/[id] re-mint)
+  "/p", // WEB-8 branded pay-redirect link — must work behind the gate
   "/api", // backing APIs for the above
   "/opengraph-image", // social card
 ];
