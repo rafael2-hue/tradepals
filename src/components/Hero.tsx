@@ -1,78 +1,53 @@
-"use client";
-
-import WaitlistForm from "./WaitlistForm";
+import { Container } from "./ui/Container";
+import { AppStoreBadge } from "./ui/AppStoreBadge";
+import CustomerQuoteEntry from "./CustomerQuoteEntry";
 
 export default function Hero() {
   return (
-    <section className="relative pt-32 pb-20 sm:pt-40 sm:pb-28 overflow-hidden">
-      {/* Background gradient */}
-      <div className="absolute inset-0 bg-gradient-to-br from-brand-50 via-white to-slate-50 -z-10" />
-      <div className="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-brand-100/30 to-transparent -z-10" />
+    <section className="relative flex flex-1 items-center overflow-hidden bg-paper py-10 sm:py-12">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute right-[-12%] top-0 -z-10 h-[560px] w-[560px] rounded-full bg-brand-500/[0.08] blur-3xl"
+      />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto text-center">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-brand-100 text-brand-700 rounded-full text-sm font-medium mb-8">
-            <span className="w-2 h-2 bg-brand-500 rounded-full animate-pulse" />
-            Built for UK Electricians, Plumbers &amp; HVAC Engineers
-          </div>
-
-          {/* Headline */}
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.1]">
-            Your AI business partner.
-            <br />
-            <span className="text-brand-600">
-              So you can stay on the tools.
-            </span>
-          </h1>
-
-          {/* Subheadline */}
-          <p className="mt-6 text-lg sm:text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed">
-            TradePals answers your calls, sends quotes in minutes, chases
-            invoices, and fills your calendar &mdash; while you&rsquo;re on a
-            job. No more losing leads because you couldn&rsquo;t pick up the
-            phone.
-          </p>
-
-          {/* Stats */}
-          <div className="mt-10 flex flex-wrap justify-center gap-8 sm:gap-12">
-            <div className="text-center">
-              <div className="text-3xl sm:text-4xl font-bold text-slate-900">
-                60s
-              </div>
-              <div className="text-sm text-slate-500 mt-1">
-                Average response time
-              </div>
+      <Container>
+        <div className="grid items-center gap-12 lg:grid-cols-[1.4fr_1fr] lg:gap-14">
+          {/* Copy, left aligned */}
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-line bg-paper py-1.5 pl-3 pr-4 text-[13px] font-medium text-muted shadow-soft">
+              <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+              Built for electricians
             </div>
-            <div className="text-center">
-              <div className="text-3xl sm:text-4xl font-bold text-slate-900">
-                3x
-              </div>
-              <div className="text-sm text-slate-500 mt-1">
-                Faster quoting
-              </div>
+
+            <h1 className="mt-6 text-[clamp(2.7rem,5.4vw,4.3rem)] font-medium leading-[1.05] tracking-[-0.027em] text-ink">
+              The workflow tool for individual electricians
+            </h1>
+
+            <p className="mt-5 max-w-lg text-[18px] leading-relaxed text-muted">
+              A new generation of software, built for the real world. Quote,
+              invoice and certify from your phone.
+            </p>
+
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <AppStoreBadge href="#" />
             </div>
-            <div className="text-center">
-              <div className="text-3xl sm:text-4xl font-bold text-slate-900">
-                &pound;0
-              </div>
-              <div className="text-sm text-slate-500 mt-1">
-                Missed lead cost
-              </div>
+
+            <div className="mt-6 border-t border-line pt-5">
+              <CustomerQuoteEntry />
             </div>
           </div>
 
-          {/* Waitlist CTA */}
-          <div className="mt-12" id="waitlist">
-            <WaitlistForm />
+          {/* Product, right side — angled device mockup (shadow baked in) */}
+          <div className="relative mx-auto w-full max-w-[360px] sm:max-w-[440px] lg:mx-0 lg:ml-auto lg:-translate-x-10">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/mockups/home-mockup.png"
+              alt="The TradePals app dashboard showing money in, awaiting payment and recent leads"
+              className="block w-full"
+            />
           </div>
-
-          {/* Social proof */}
-          <p className="mt-6 text-sm text-slate-400">
-            Join 2,000+ tradespeople on the waitlist. Launching soon.
-          </p>
         </div>
-      </div>
+      </Container>
     </section>
   );
 }

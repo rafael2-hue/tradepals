@@ -1,21 +1,32 @@
 @import "tailwindcss";
 
 @theme {
-  /* TradePals brand blue — #007AFF at 500, mirroring the app palette. */
-  --color-brand-50: #E5F2FF;
-  --color-brand-100: #CCE5FF;
-  --color-brand-200: #99CBFF;
-  --color-brand-300: #66B1FF;
-  --color-brand-400: #3397FF;
-  --color-brand-500: #007AFF;
-  --color-brand-600: #0062CC;
+  /* ─────────────────────────────────────────────────────────────
+     TradePals brand blue — #007AFF at 500. Reserved for primary
+     and money actions, mirroring the app.
+     ───────────────────────────────────────────────────────────── */
+  --color-brand-50: #e5f2ff;
+  --color-brand-100: #cce5ff;
+  --color-brand-200: #99cbff;
+  --color-brand-300: #66b1ff;
+  --color-brand-400: #3397ff;
+  --color-brand-500: #007aff;
+  --color-brand-600: #0062cc;
   --color-brand-700: #004999;
   --color-brand-800: #003166;
   --color-brand-900: #001833;
 
-  --color-accent-400: #facc15;
-  --color-accent-500: #eab308;
+  /* App palette: white / onyx / blue */
+  --color-paper: #ffffff; /* page */
+  --color-canvas: #f6f7f9; /* light off-white panels */
+  --color-elevated: #ffffff;
+  --color-ink: #0d0d0d; /* onyx — text + dark accents */
+  --color-ink-700: #2a2c31;
+  --color-muted: #57606b; /* secondary text */
+  --color-faint: #8b929c; /* tertiary / captions */
+  --color-line: #e8eaee; /* hairline border */
 
+  /* Legacy slate ramp — kept until the old sections are removed. */
   --color-slate-50: #f8fafc;
   --color-slate-100: #f1f5f9;
   --color-slate-200: #e2e8f0;
@@ -27,6 +38,18 @@
   --color-slate-800: #1e293b;
   --color-slate-900: #0f172a;
   --color-slate-950: #020617;
+  --color-accent-400: #facc15;
+  --color-accent-500: #eab308;
+
+  /* Type — Inter everywhere, wired from next/font */
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+
+  /* One generous radius for every panel; pills for controls. */
+  --radius-card: 26px;
+
+  --shadow-soft: 0 1px 2px rgba(13, 13, 13, 0.04), 0 10px 30px -16px rgba(13, 13, 13, 0.16);
+  --shadow-lift: 0 2px 4px rgba(13, 13, 13, 0.05), 0 40px 70px -32px rgba(13, 13, 13, 0.22);
 }
 
 html {
@@ -34,6 +57,45 @@ html {
 }
 
 body {
+  background: var(--color-paper);
+  color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #007aff;
+  color: #fff;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(13, 13, 13, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(13, 13, 13, 0.035) 1px, transparent 1px);
+  background-size: 60px 60px;
 }

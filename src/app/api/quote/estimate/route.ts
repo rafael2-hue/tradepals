@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   // pricing, custom rules and pricing adjustments calibrate the estimate.
   // Missing row is fine; the prompt falls back to generic UK ranges.
   const training = await selectOne<ElectricianTraining>(
-    'ai_training',
+    'ai_training_public',
     { electrician_id: input.electrician_id },
     'hourly_rate,services,custom_instructions,pricing_adjustment,service_area,vat_registered',
   );

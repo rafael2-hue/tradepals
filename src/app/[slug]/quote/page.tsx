@@ -15,7 +15,7 @@ export async function generateMetadata({
   params: Promise<Params>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const electrician = await selectOne<Electrician>('electricians', { slug });
+  const electrician = await selectOne<Electrician>('electricians_public', { slug });
   if (!electrician) {
     return { title: 'Not found — TradePals', robots: { index: false } };
   }
@@ -31,19 +31,19 @@ export default async function QuotePage({
   params: Promise<Params>;
 }) {
   const { slug } = await params;
-  const electrician = await selectOne<Electrician>('electricians', { slug });
+  const electrician = await selectOne<Electrician>('electricians_public', { slug });
   if (!electrician) notFound();
 
   const initial = (electrician.business_name?.[0] || 'E').toUpperCase();
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-200">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
+    <main className="min-h-screen bg-canvas">
+      <header className="sticky top-0 z-10 border-b border-line bg-paper/85 backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
           <Link
             href={`/${electrician.slug}`}
             aria-label="Back"
-            className="w-10 h-10 -ml-2 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-700"
+            className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 18l-6-6 6-6" />
@@ -54,19 +54,19 @@ export default async function QuotePage({
             <img
               src={electrician.logo_url}
               alt=""
-              className="w-9 h-9 rounded-full object-cover bg-slate-100"
+              className="h-9 w-9 rounded-full bg-canvas object-cover"
             />
           ) : (
-            <div className="w-9 h-9 rounded-full bg-brand-500 text-white flex items-center justify-center text-sm font-semibold">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-500 text-sm font-medium text-white">
               {initial}
             </div>
           )}
           <div className="min-w-0">
-            <p className="text-sm font-medium text-slate-900 truncate">
+            <p className="truncate text-[15px] font-medium text-ink">
               {electrician.business_name}
             </p>
             {electrician.service_area ? (
-              <p className="text-xs text-slate-500 truncate">{electrician.service_area}</p>
+              <p className="truncate text-[13px] text-faint">{electrician.service_area}</p>
             ) : null}
           </div>
         </div>

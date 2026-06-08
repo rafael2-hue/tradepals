@@ -1,110 +1,103 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { Container } from "./ui/Container";
+import { Eyebrow } from "./ui/Eyebrow";
 
 const faqs = [
   {
-    question: "Who is TradePals for?",
-    answer:
-      "TradePals is built specifically for UK electricians, plumbers, gas engineers, and HVAC installers — both sole traders and small firms with up to 15+ engineers. If you spend your days on-site and your evenings doing admin, TradePals is for you.",
+    q: "Who is TradePals for?",
+    a: "UK electricians, from sole traders to small firms. If you spend your days on the tools and your evenings on admin, it is built for you.",
   },
   {
-    question: "How does the AI receptionist work?",
-    answer:
-      "When you can't answer a call, TradePals's AI picks up. It understands trade-specific language (\"my boiler's making a banging noise\", \"I need more sockets in my kitchen\"), collects the customer's details, checks your calendar, and books a provisional appointment. You get a structured summary of every call. It also handles WhatsApp, SMS, Facebook, Instagram, and website enquiries — all with under 60 seconds response time.",
+    q: "How does the quoting work?",
+    a: "Record a voice note or take a few photos on site. The AI writes a clear, priced, branded quote in minutes. You check it and send it, and your customer accepts in one tap.",
   },
   {
-    question: "How does the AI quoting work?",
-    answer:
-      "Take photos on-site and record a voice note describing the job. TradePals generates a fully itemised quote: labour (based on job type and complexity), materials (with live trade prices from suppliers like Screwfix, CEF, and Wolseley), compliance fees, waste disposal, VAT, and your configured margin. The customer gets a professional branded PDF and accepts with one tap.",
+    q: "Can my customers quote themselves?",
+    a: "Yes. Share your own quote link. The customer describes the job, and a ready-made quote lands in your app for you to review and send.",
   },
   {
-    question: "Which certificates can TradePals generate?",
-    answer:
-      "Electrical: EIC, MEIWC, EICR (BS 7671 18th Edition Amendment 2 compliant). Gas: Gas Safety Record (CP12), Benchmark Commissioning Checklist. Renewables: MCS Installation Certificate. Plus unvented hot water, OFTEC, and FGAS certificates. All pre-populated from your job data and test results — no double entry.",
+    q: "Which certificates can it do?",
+    a: "Electrical certificates to BS 7671: EICR, EIC and MEIWC. Fill them by voice, scan an old certificate to pull details in, then sign and send on site.",
   },
   {
-    question: "Does it work offline?",
-    answer:
-      "Yes. Core features work without signal: job notes, photos, checklists, test result entry, and time tracking. Everything syncs automatically when you get signal back. We know that basements, new builds, and rural properties often have no signal — this isn't optional, it's essential.",
+    q: "How do payments work?",
+    a: "Send an invoice in a tap. Customers pay by card or Apple Pay through Stripe. You pay a flat 2.9% only when you get paid, and we never hold a deposit, so the money is yours.",
   },
   {
-    question: "Can I use it if I'm not VAT registered?",
-    answer:
-      "Absolutely. TradePals adapts to your VAT status. If you're not VAT registered, quotes and invoices are generated without VAT. If you are, it's applied correctly. CIS deductions are handled too, if applicable.",
+    q: "How much does it cost?",
+    a: "Core is £19.99 a month and Grow is £39.99 a month, with a cheaper yearly option. Both start with a free trial. The 2.9% on payments is the only other cost.",
   },
   {
-    question: "What about data security and GDPR?",
-    answer:
-      "All customer data is encrypted at rest and in transit. We're fully GDPR-compliant with proper data retention policies, right to deletion, and data export. Customer photos and property data are handled with appropriate security. For firms, role-based access means apprentices see different things than the office manager.",
+    q: "Is my data safe?",
+    a: "Yes. Your data is encrypted and handled under UK GDPR. You can export or delete your account from inside the app at any time.",
   },
   {
-    question: "Is there a free trial?",
-    answer:
-      "Yes — 14 days, no card required. We're confident TradePals will pay for itself in the first week. One missed lead recovered or one evening saved on quoting covers the monthly cost.",
-  },
-  {
-    question: "When is TradePals launching?",
-    answer:
-      "We're in development now. Join the waitlist to get early access and help shape the product. Waitlist members get priority access and a founding member discount.",
+    q: "Do I need to be VAT registered?",
+    a: "No. TradePals works whether you are VAT registered or not, and applies VAT correctly when you are.",
   },
 ];
 
 export default function FAQ() {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [open, setOpen] = useState<number | null>(0);
 
   return (
-    <section id="faq" className="py-20">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-16">
-          <div className="text-sm font-semibold text-brand-600 uppercase tracking-wide mb-3">
-            FAQ
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-bold text-slate-900">
+    <section id="faq" className="bg-paper py-24 sm:py-28">
+      <Container className="max-w-3xl">
+        <div className="text-center">
+          <Eyebrow>FAQ</Eyebrow>
+          <h2 className="mt-5 font-display text-[clamp(2rem,4vw,2.9rem)] font-bold leading-[1.08] tracking-[-0.02em] text-ink">
             Common questions
           </h2>
         </div>
 
-        <div className="space-y-3">
-          {faqs.map((faq, i) => (
-            <div
-              key={i}
-              className="border border-slate-200 rounded-xl overflow-hidden"
-            >
-              <button
-                onClick={() => setOpenIndex(openIndex === i ? null : i)}
-                className="w-full flex items-center justify-between px-6 py-4 text-left hover:bg-slate-50 transition-colors"
+        <div className="mt-14 space-y-3">
+          {faqs.map((faq, i) => {
+            const isOpen = open === i;
+            return (
+              <div
+                key={faq.q}
+                className={cn(
+                  "rounded-2xl border bg-paper transition-colors",
+                  isOpen ? "border-ink/15" : "border-line",
+                )}
               >
-                <span className="text-sm font-semibold text-slate-900 pr-4">
-                  {faq.question}
-                </span>
-                <svg
-                  className={`w-5 h-5 text-slate-400 shrink-0 transition-transform ${
-                    openIndex === i ? "rotate-180" : ""
-                  }`}
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  strokeWidth={2}
-                  stroke="currentColor"
+                <button
+                  onClick={() => setOpen(isOpen ? null : i)}
+                  className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left"
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M19.5 8.25l-7.5 7.5-7.5-7.5"
+                  <span className="font-display text-[17px] font-semibold text-ink">
+                    {faq.q}
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      "h-5 w-5 shrink-0 text-faint transition-transform duration-300",
+                      isOpen && "rotate-180",
+                    )}
                   />
-                </svg>
-              </button>
-              {openIndex === i && (
-                <div className="px-6 pb-4">
-                  <p className="text-sm text-slate-600 leading-relaxed">
-                    {faq.answer}
-                  </p>
+                </button>
+                <div
+                  className={cn(
+                    "grid transition-all duration-300 ease-out",
+                    isOpen
+                      ? "grid-rows-[1fr] opacity-100"
+                      : "grid-rows-[0fr] opacity-0",
+                  )}
+                >
+                  <div className="overflow-hidden">
+                    <p className="px-6 pb-5 text-[15px] leading-relaxed text-muted">
+                      {faq.a}
+                    </p>
+                  </div>
                 </div>
-              )}
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
-      </div>
+      </Container>
     </section>
   );
 }

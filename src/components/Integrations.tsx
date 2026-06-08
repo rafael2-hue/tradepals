@@ -1,84 +1,58 @@
-const integrationGroups = [
+import { Calculator, CreditCard, Fingerprint } from "lucide-react";
+import { Container } from "./ui/Container";
+import { Eyebrow } from "./ui/Eyebrow";
+
+const groups = [
   {
-    title: "Accounting",
-    items: ["Xero", "QuickBooks", "FreeAgent", "Sage"],
+    icon: Calculator,
+    title: "Your accounting",
+    body: "Invoices flow straight into the books you already keep.",
+    items: ["FreeAgent", "Xero", "QuickBooks"],
   },
   {
-    title: "Trade Platforms",
-    items: [
-      "Checkatrade",
-      "MyBuilder",
-      "Rated People",
-      "Bark",
-      "Trustatrader",
-    ],
+    icon: CreditCard,
+    title: "Getting paid",
+    body: "Take card payments on the spot for a flat 2.9% fee.",
+    items: ["Stripe", "Apple Pay", "Google Pay"],
   },
   {
-    title: "Suppliers",
-    items: [
-      "Screwfix",
-      "Toolstation",
-      "CEF",
-      "Edmundson",
-      "Rexel",
-      "City Plumbing",
-      "Wolseley",
-      "Graham",
-      "PTS",
-      "Plumbase",
-    ],
-  },
-  {
-    title: "Accreditation Bodies",
-    items: ["Gas Safe", "NICEIC", "NAPIT", "ELECSA", "MCS", "OFTEC", "FGAS"],
-  },
-  {
-    title: "Calendars & Comms",
-    items: [
-      "Google Calendar",
-      "Apple Calendar",
-      "Outlook",
-      "WhatsApp",
-      "SMS",
-    ],
-  },
-  {
-    title: "Government & Funding",
-    items: ["TrustMark", "Building Control", "Boiler Upgrade Scheme", "EV Chargepoint Grant"],
+    icon: Fingerprint,
+    title: "Signing in",
+    body: "One tap to get started. No new password to remember.",
+    items: ["Apple", "Google"],
   },
 ];
 
 export default function Integrations() {
   return (
-    <section className="py-20 bg-slate-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <div className="text-sm font-semibold text-brand-600 uppercase tracking-wide mb-3">
-            Integrations
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-bold text-slate-900">
-            Plugs into everything you already use
+    <section className="bg-canvas py-24 sm:py-28">
+      <Container>
+        <div className="mx-auto max-w-2xl text-center">
+          <Eyebrow>Works with your tools</Eyebrow>
+          <h2 className="mt-5 font-display text-[clamp(2rem,4vw,2.9rem)] font-bold leading-[1.08] tracking-[-0.02em] text-ink">
+            Fits the way you already work
           </h2>
-          <p className="mt-4 text-lg text-slate-600">
-            Accounting software, trade platforms, suppliers, accreditation bodies
-            &mdash; TradePals connects them all so you never double-enter data again.
+          <p className="mt-4 text-[18px] leading-relaxed text-muted">
+            Connect your books, take payments, and sign in fast. No double
+            entry.
           </p>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {integrationGroups.map((group) => (
-            <div
-              key={group.title}
-              className="bg-white rounded-xl p-6 border border-slate-200"
-            >
-              <h3 className="text-sm font-semibold text-slate-900 uppercase tracking-wide mb-4">
-                {group.title}
+        <div className="mt-16 grid gap-6 md:grid-cols-3">
+          {groups.map(({ icon: Icon, title, body, items }) => (
+            <div key={title} className="rounded-card border border-line bg-paper p-7">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+                <Icon className="h-5 w-5" strokeWidth={1.75} />
+              </div>
+              <h3 className="mt-5 font-display text-[19px] font-semibold tracking-tight text-ink">
+                {title}
               </h3>
-              <div className="flex flex-wrap gap-2">
-                {group.items.map((item) => (
+              <p className="mt-2 text-[15px] leading-relaxed text-muted">{body}</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {items.map((item) => (
                   <span
                     key={item}
-                    className="inline-flex items-center px-3 py-1.5 bg-slate-100 text-slate-700 rounded-full text-sm font-medium"
+                    className="rounded-full border border-line bg-canvas px-3 py-1.5 text-[13px] font-medium text-ink"
                   >
                     {item}
                   </span>
@@ -87,7 +61,7 @@ export default function Integrations() {
             </div>
           ))}
         </div>
-      </div>
+      </Container>
     </section>
   );
 }

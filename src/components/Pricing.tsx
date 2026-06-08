@@ -1,209 +1,147 @@
-const tiers = [
+"use client";
+
+import { useState } from "react";
+import { Check } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { Container } from "./ui/Container";
+import { Eyebrow } from "./ui/Eyebrow";
+
+const plans = [
   {
-    name: "Solo",
-    users: "1 user",
-    price: "39",
-    description: "Everything you need as a sole trader.",
+    name: "Core",
+    tagline: "Everything you need to quote, invoice and get paid.",
+    monthly: "19.99",
+    yearly: "199.99",
     features: [
-      "AI Receptionist (calls + messages)",
-      "AI Quote Generator",
-      "Instant invoicing & payments",
-      "Smart calendar & scheduling",
-      "Voice job notes & photo docs",
-      "Compliance certificates",
-      "Customer CRM",
-      "Business intelligence dashboard",
-      "Regulation AI assistant",
-      "Parts recognition & ordering",
+      "AI voice and photo quoting",
+      "Your own customer quote link",
+      "Invoices with card and Apple Pay",
+      "Flat 2.9% on payments, no monthly fee",
+      "Accounting sync with FreeAgent, Xero and QuickBooks",
+      "Lead passing on the Network",
     ],
-    cta: "Join Waitlist",
     popular: false,
   },
   {
-    name: "Team",
-    users: "2-5 users",
-    price: "29",
-    priceNote: "per user",
-    description: "For small firms with a team of engineers.",
+    name: "Grow",
+    tagline: "For busy sparks who live in the app.",
+    monthly: "39.99",
+    yearly: "399.99",
     features: [
-      "Everything in Solo, plus:",
-      "Multi-engineer dispatch",
-      "Team chat & coordination",
-      "Skill-based job assignment",
-      "Central dispatch dashboard",
-      "Workload balancing",
-      "Apprentice & trainee tools",
-    ],
-    cta: "Join Waitlist",
-    popular: true,
-  },
-  {
-    name: "Business",
-    users: "6-15 users",
-    price: "24",
-    priceNote: "per user",
-    description: "For growing firms with office staff.",
-    features: [
-      "Everything in Team, plus:",
-      "Landlord & property manager portal",
-      "Customer self-service portal",
-      "White-label branding",
-      "Advanced analytics & forecasting",
-      "Fleet & asset management",
-      "Google Ads automation",
-    ],
-    cta: "Join Waitlist",
-    popular: false,
-  },
-  {
-    name: "Enterprise",
-    users: "16+ users",
-    price: "Custom",
-    description: "Multi-branch operations and franchises.",
-    features: [
-      "Everything in Business, plus:",
-      "Multi-branch management",
-      "API access",
-      "Custom integrations",
-      "Dedicated account manager",
+      "Everything in Core",
+      "Unlimited quotes",
+      "BS 7671 certificates (EICR, EIC, MEIWC)",
+      "Live AI camera quoting",
       "Priority support",
-      "Custom training & onboarding",
     ],
-    cta: "Contact Us",
-    popular: false,
+    popular: true,
   },
 ];
 
 export default function Pricing() {
+  const [annual, setAnnual] = useState(false);
+
   return (
-    <section id="pricing" className="py-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <div className="text-sm font-semibold text-brand-600 uppercase tracking-wide mb-3">
-            Pricing
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-bold text-slate-900">
-            Pays for itself in the first week
+    <section id="pricing" className="bg-canvas py-24 sm:py-28">
+      <Container>
+        <div className="mx-auto max-w-2xl text-center">
+          <Eyebrow>Pricing</Eyebrow>
+          <h2 className="mt-5 font-display text-[clamp(2rem,4vw,2.9rem)] font-bold leading-[1.08] tracking-[-0.02em] text-ink">
+            Simple pricing. Free to try.
           </h2>
-          <p className="mt-4 text-lg text-slate-600">
-            One missed lead or one hour saved on quoting covers the monthly
-            cost. 14-day free trial, no card required. Pay annually and get 2
-            months free.
+          <p className="mt-4 text-[18px] leading-relaxed text-muted">
+            Start with a free trial. No card needed. You only pay the 2.9% when a
+            customer pays you.
           </p>
+
+          <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-line bg-paper p-1">
+            <button
+              onClick={() => setAnnual(false)}
+              className={cn(
+                "rounded-full px-4 py-1.5 text-[14px] font-medium transition-colors",
+                !annual ? "bg-ink text-white" : "text-muted hover:text-ink",
+              )}
+            >
+              Monthly
+            </button>
+            <button
+              onClick={() => setAnnual(true)}
+              className={cn(
+                "rounded-full px-4 py-1.5 text-[14px] font-medium transition-colors",
+                annual ? "bg-ink text-white" : "text-muted hover:text-ink",
+              )}
+            >
+              Yearly
+              <span className={cn("ml-1.5", annual ? "text-brand-300" : "text-brand-500")}>
+                2 months free
+              </span>
+            </button>
+          </div>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {tiers.map((tier) => (
+        <div className="mx-auto mt-14 grid max-w-3xl gap-6 sm:grid-cols-2">
+          {plans.map((p) => (
             <div
-              key={tier.name}
-              className={`rounded-2xl p-6 flex flex-col ${
-                tier.popular
-                  ? "bg-brand-600 text-white ring-2 ring-brand-600 shadow-xl relative"
-                  : "bg-white border border-slate-200"
-              }`}
-            >
-              {tier.popular && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-accent-400 text-slate-900 text-xs font-bold rounded-full uppercase">
-                  Most Popular
-                </div>
+              key={p.name}
+              className={cn(
+                "relative flex flex-col rounded-card border bg-paper p-8",
+                p.popular ? "border-ink shadow-lift" : "border-line",
               )}
+            >
+              {p.popular && (
+                <span className="absolute -top-3 right-7 rounded-full bg-brand-500 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
+                  Most popular
+                </span>
+              )}
+              <h3 className="font-display text-[22px] font-bold tracking-tight text-ink">
+                {p.name}
+              </h3>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
+                {p.tagline}
+              </p>
 
-              <div className="mb-6">
-                <h3
-                  className={`text-lg font-bold ${
-                    tier.popular ? "text-white" : "text-slate-900"
-                  }`}
-                >
-                  {tier.name}
-                </h3>
-                <p
-                  className={`text-sm mt-1 ${
-                    tier.popular ? "text-brand-200" : "text-slate-500"
-                  }`}
-                >
-                  {tier.users}
-                </p>
+              <div className="mt-6 flex items-baseline gap-1.5">
+                <span className="font-display text-[44px] font-bold tracking-tight text-ink">
+                  £{annual ? p.yearly : p.monthly}
+                </span>
+                <span className="text-[15px] text-muted">
+                  /{annual ? "year" : "month"}
+                </span>
               </div>
 
-              <div className="mb-6">
-                {tier.price === "Custom" ? (
-                  <div
-                    className={`text-3xl font-bold ${
-                      tier.popular ? "text-white" : "text-slate-900"
-                    }`}
-                  >
-                    Custom
-                  </div>
-                ) : (
-                  <div className="flex items-baseline gap-1">
-                    <span
-                      className={`text-4xl font-bold ${
-                        tier.popular ? "text-white" : "text-slate-900"
-                      }`}
-                    >
-                      &pound;{tier.price}
-                    </span>
-                    <span
-                      className={`text-sm ${
-                        tier.popular ? "text-brand-200" : "text-slate-500"
-                      }`}
-                    >
-                      /month{tier.priceNote ? ` ${tier.priceNote}` : ""}
-                    </span>
-                  </div>
+              <a
+                href="#get-started"
+                className={cn(
+                  "mt-7 inline-flex h-12 items-center justify-center rounded-full text-[15px] font-medium transition-all duration-200 hover:-translate-y-0.5",
+                  p.popular
+                    ? "bg-brand-500 text-white shadow-soft hover:bg-brand-600"
+                    : "border border-line bg-paper text-ink hover:bg-canvas",
                 )}
-                <p
-                  className={`text-sm mt-2 ${
-                    tier.popular ? "text-brand-200" : "text-slate-500"
-                  }`}
-                >
-                  {tier.description}
-                </p>
-              </div>
+              >
+                Start free trial
+              </a>
 
-              <ul className="space-y-3 mb-8 flex-1">
-                {tier.features.map((feature, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <svg
-                      className={`w-4 h-4 mt-0.5 shrink-0 ${
-                        tier.popular ? "text-brand-200" : "text-brand-600"
-                      }`}
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      strokeWidth={2.5}
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M4.5 12.75l6 6 9-13.5"
-                      />
-                    </svg>
-                    <span
-                      className={`text-sm ${
-                        tier.popular ? "text-brand-100" : "text-slate-600"
-                      }`}
-                    >
-                      {feature}
+              <ul className="mt-8 space-y-3.5">
+                {p.features.map((f) => (
+                  <li
+                    key={f}
+                    className="flex items-start gap-3 text-[15px] leading-relaxed text-ink"
+                  >
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+                      <Check className="h-3 w-3" strokeWidth={3} />
                     </span>
+                    {f}
                   </li>
                 ))}
               </ul>
-
-              <a
-                href="#waitlist"
-                className={`block w-full text-center py-3 rounded-lg text-sm font-semibold transition-colors ${
-                  tier.popular
-                    ? "bg-white text-brand-600 hover:bg-brand-50"
-                    : "bg-brand-600 text-white hover:bg-brand-700"
-                }`}
-              >
-                {tier.cta}
-              </a>
             </div>
           ))}
         </div>
-      </div>
+
+        <p className="mt-8 text-center text-[14px] text-faint">
+          Billed through the App Store in GBP. Cancel anytime.
+        </p>
+      </Container>
     </section>
   );
 }

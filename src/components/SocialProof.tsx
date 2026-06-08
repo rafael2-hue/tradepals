@@ -1,95 +1,72 @@
-const testimonials = [
+import { Quote } from "lucide-react";
+import { Container } from "./ui/Container";
+import { Eyebrow } from "./ui/Eyebrow";
+
+const quotes = [
   {
-    quote:
-      "I reckon I lose 2-3 jobs a week because I can't answer the phone. If something could handle that for me and actually book them in — that's a game changer.",
-    name: "Dave M.",
-    role: "Electrician, NICEIC Approved — Birmingham",
+    text: "I spend every evening writing quotes. By the time I send them, half the customers have gone with someone faster.",
+    who: "Electrician, Birmingham",
   },
   {
-    quote:
-      "I spend every evening writing quotes. By the time I send them the next day, half the customers have already gone with someone faster. Speed is everything.",
-    name: "Chris T.",
-    role: "Gas Engineer, Gas Safe Registered — Leeds",
+    text: "Chasing invoices is the worst part of the job. I just want it to send the reminders and take the payment for me.",
+    who: "Heating engineer, Leeds",
   },
   {
-    quote:
-      "Chasing invoices is the worst part of the job. I'd pay good money for something that sends reminders automatically and takes card payments on the spot.",
-    name: "Sarah K.",
-    role: "Plumber & Heating Engineer — Bristol",
+    text: "Certificates are the bit I dread. If I could fill them on site and be done, that would give me my Sundays back.",
+    who: "Electrician, Bristol",
   },
 ];
 
-const logos = [
-  "NICEIC",
-  "Gas Safe",
-  "MCS",
-  "NAPIT",
-  "OFTEC",
-  "ELECSA",
-  "FGAS",
-  "TrustMark",
+const trust = [
+  "Payments secured by Stripe",
+  "Sign in with Apple",
+  "Certificates to BS 7671",
+  "UK GDPR, your data stays yours",
 ];
 
 export default function SocialProof() {
   return (
-    <section className="py-20 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Accreditation logos */}
-        <div className="text-center mb-16">
-          <p className="text-sm text-slate-500 mb-6">
-            Built to work with every major trade accreditation body
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            {logos.map((logo) => (
-              <div
-                key={logo}
-                className="flex items-center justify-center px-6 py-3 bg-slate-100 rounded-lg"
-              >
-                <span className="text-sm font-semibold text-slate-500">
-                  {logo}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Testimonials */}
-        <div className="text-center max-w-3xl mx-auto mb-12">
-          <h2 className="text-3xl sm:text-4xl font-bold text-slate-900">
-            What tradespeople are saying
+    <section className="bg-paper py-24 sm:py-28">
+      <Container>
+        <div className="mx-auto max-w-2xl text-center">
+          <Eyebrow>Built with tradespeople</Eyebrow>
+          <h2 className="mt-5 font-display text-[clamp(2rem,4vw,2.9rem)] font-bold leading-[1.08] tracking-[-0.02em] text-ink">
+            We built it because they asked
           </h2>
-          <p className="mt-4 text-lg text-slate-600">
-            We spoke to hundreds of electricians, plumbers, and heating
-            engineers. Here&rsquo;s what they told us.
+          <p className="mt-4 text-[18px] leading-relaxed text-muted">
+            We sat with electricians and heating engineers while we built
+            TradePals. These are the things they kept telling us.
           </p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8">
-          {testimonials.map((t, i) => (
-            <div
-              key={i}
-              className="bg-slate-50 rounded-xl p-6 border border-slate-200"
+        <div className="mt-16 grid gap-6 md:grid-cols-3">
+          {quotes.map((q) => (
+            <figure
+              key={q.who}
+              className="flex flex-col rounded-card border border-line bg-canvas p-7"
             >
-              <svg
-                className="w-8 h-8 text-brand-300 mb-4"
-                fill="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z" />
-              </svg>
-              <p className="text-slate-700 leading-relaxed mb-6">
-                &ldquo;{t.quote}&rdquo;
-              </p>
-              <div>
-                <p className="font-semibold text-slate-900 text-sm">
-                  {t.name}
-                </p>
-                <p className="text-slate-500 text-xs">{t.role}</p>
-              </div>
-            </div>
+              <Quote className="h-7 w-7 text-brand-200" fill="currentColor" />
+              <blockquote className="mt-4 flex-1 text-[16px] leading-relaxed text-ink">
+                {q.text}
+              </blockquote>
+              <figcaption className="mt-5 text-[14px] font-medium text-muted">
+                {q.who}
+              </figcaption>
+            </figure>
           ))}
         </div>
-      </div>
+
+        <div className="mt-14 flex flex-wrap items-center justify-center gap-x-7 gap-y-3 text-[14px] font-medium text-faint">
+          {trust.map((t, i) => (
+            <span key={t} className="flex items-center gap-7">
+              {t}
+              {i < trust.length - 1 && (
+                <span className="h-1 w-1 rounded-full bg-line" />
+              )}
+            </span>
+          ))}
+        </div>
+      </Container>
     </section>
   );
 }

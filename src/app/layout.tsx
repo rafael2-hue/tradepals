@@ -1,16 +1,23 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
 
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-body",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "TradePals — AI-Powered Business Platform for Electricians & Plumbers",
+  title: "TradePals — The workflow tool for electricians",
   description:
-    "TradePals handles your calls, quotes, invoices, certificates, and scheduling — so you can focus on the job. Built for UK electricians, plumbers, and HVAC engineers.",
+    "Quote, invoice and certify from your phone. TradePals turns a voice note on site into a customer quote, a paid invoice, and a BS 7671 certificate. Built for UK electricians.",
   keywords:
-    "electrician software, plumber app, HVAC business management, trade business software, AI quotes, AI receptionist, UK trades",
+    "electrician app, trade business software, AI quotes, voice invoicing, BS 7671 certificate app, UK trades, customer quote link",
   openGraph: {
-    title: "TradePals — AI-Powered Business Platform for Trades",
+    title: "TradePals — The workflow tool for electricians",
     description:
-      "Stop losing leads. Stop chasing payments. TradePals runs your business while you're on the tools.",
+      "Quote, invoice and certify by voice, on site. The paperwork is done before you leave the driveway.",
     type: "website",
   },
 };
@@ -21,25 +28,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body
-        className="bg-white text-slate-900 antialiased"
-        style={{ fontFamily: "'Inter', sans-serif" }}
-      >
-        {children}
-      </body>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <body className="bg-paper font-sans text-ink antialiased">{children}</body>
     </html>
   );
 }

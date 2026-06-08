@@ -1,50 +1,53 @@
-import WaitlistForm from "./WaitlistForm";
+import { ArrowRight } from "lucide-react";
+import { Container } from "./ui/Container";
+import { Button } from "./ui/Button";
 
 export default function FinalCTA() {
   return (
-    <section className="py-20 bg-brand-600 relative overflow-hidden">
-      {/* Subtle pattern */}
-      <div className="absolute inset-0 opacity-10">
-        <div className="absolute inset-0" style={{
-          backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 1px)",
-          backgroundSize: "32px 32px"
-        }} />
-      </div>
-
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative">
-        <h2 className="text-3xl sm:text-4xl font-bold text-white">
-          Stop losing leads. Stop chasing payments.
-          <br />
-          Start running your business properly.
-        </h2>
-        <p className="mt-4 text-lg text-brand-200 max-w-2xl mx-auto">
-          Join the waitlist and be the first to get access when TradePals
-          launches. Early members get a founding discount.
-        </p>
-
-        <div className="mt-10">
-          <WaitlistForm />
+    <section id="get-started" className="bg-paper py-24 sm:py-28">
+      <Container>
+        <div className="relative overflow-hidden rounded-[32px] bg-ink px-6 py-20 text-center sm:px-12">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-[0.07]"
+            style={{
+              backgroundImage:
+                "radial-gradient(circle at 1px 1px, white 1px, transparent 0)",
+              backgroundSize: "28px 28px",
+            }}
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-24 left-1/2 h-[380px] w-[380px] -translate-x-1/2 rounded-full bg-brand-500/25 blur-3xl"
+          />
+          <div className="relative mx-auto max-w-2xl">
+            <h2 className="font-display text-[clamp(2.1rem,4.5vw,3.2rem)] font-bold leading-[1.05] tracking-[-0.02em] text-white">
+              Get your evenings back
+            </h2>
+            <p className="mt-5 text-[18px] leading-relaxed text-white/65">
+              Quote, invoice and certify from your phone. Start free and see it
+              on your next job.
+            </p>
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+              <Button variant="primary" size="lg" href="#">
+                Get TradePals
+                <ArrowRight className="h-[18px] w-[18px] transition-transform group-hover:translate-x-0.5" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="lg"
+                href="#pricing"
+                className="text-white hover:bg-white/10"
+              >
+                See pricing
+              </Button>
+            </div>
+            <p className="mt-6 text-[14px] text-white/45">
+              Free to start. Cancel anytime.
+            </p>
+          </div>
         </div>
-
-        <div className="mt-12 grid grid-cols-2 sm:grid-cols-4 gap-6 max-w-2xl mx-auto">
-          <div className="text-center">
-            <div className="text-2xl font-bold text-white">14 days</div>
-            <div className="text-sm text-brand-200">Free trial</div>
-          </div>
-          <div className="text-center">
-            <div className="text-2xl font-bold text-white">No card</div>
-            <div className="text-sm text-brand-200">Required</div>
-          </div>
-          <div className="text-center">
-            <div className="text-2xl font-bold text-white">2 months</div>
-            <div className="text-sm text-brand-200">Free (annual)</div>
-          </div>
-          <div className="text-center">
-            <div className="text-2xl font-bold text-white">Cancel</div>
-            <div className="text-sm text-brand-200">Anytime</div>
-          </div>
-        </div>
-      </div>
+      </Container>
     </section>
   );
 }

@@ -280,7 +280,7 @@ export function parseQuoteFromGeminiResponse(
 
       return {
         customer_name: args.customer_name || input.name || 'Customer',
-        customer_address: args.customer_address || undefined,
+        customer_address: args.customer_address || input.address || undefined,
         job_summary: args.job_summary || '',
         service_category: args.service_category || undefined,
         line_items: lineItems,

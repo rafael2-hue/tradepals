@@ -13,7 +13,7 @@ const AddressAutocomplete = dynamic(() => import('@/components/AddressAutocomple
       type="text"
       placeholder="Property address"
       disabled
-      className="w-full px-5 py-4 text-base text-slate-400 placeholder-slate-400 bg-transparent outline-none"
+      className="w-full px-5 py-4 text-base text-faint placeholder-faint bg-transparent outline-none"
     />
   ),
 });
@@ -183,16 +183,16 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
   if (step === 'booked') {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 py-12">
-        <div className="w-72 sm:w-80 aspect-square bg-brand-500 text-white rounded-2xl shadow-2xl shadow-brand-900/30 p-8 flex flex-col items-center justify-center text-center">
+        <div className="w-72 sm:w-80 aspect-square bg-brand-500 text-white rounded-[26px] shadow-lift p-8 flex flex-col items-center justify-center text-center">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M5 13l4 4L19 7" />
           </svg>
-          <h2 className="mt-6 text-lg font-semibold">Request sent</h2>
+          <h2 className="mt-6 text-[19px] font-medium">Request sent</h2>
           <p className="mt-2 text-sm text-white/80 leading-relaxed">
             You can safely close this tab. {contactFirstName || 'Your electrician'} will be in contact very soon.
           </p>
         </div>
-        <p className="mt-6 text-xs text-slate-400">
+        <p className="mt-6 text-[13px] text-faint">
           Powered by TradePals · tradepals.co
         </p>
       </div>
@@ -203,69 +203,34 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
   if (step === 'review' && quote) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-6 sm:py-10 pb-32">
-        <h2 className="text-2xl font-semibold text-slate-900">Your estimate</h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <h2 className="text-[26px] sm:text-[30px] font-medium tracking-[-0.02em] text-ink">Your estimate</h2>
+        <p className="mt-1.5 text-[15px] text-muted">
           AI-generated. Final price confirmed by {contactFirstName || 'your electrician'} after a site visit.
         </p>
 
-        <div className="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <p className="text-sm text-slate-500">Estimated total</p>
-          <p className="mt-1 text-3xl font-semibold text-slate-900">
+        <div className="mt-6 bg-paper rounded-[26px] border border-line shadow-soft p-6">
+          <p className="text-[14px] text-faint">Estimated total</p>
+          <p className="mt-1 text-[34px] font-medium tracking-[-0.02em] text-ink">
             {formatGBP(quote.total_estimate_low)} – {formatGBP(quote.total_estimate_high)}
           </p>
           {quote.service_category ? (
-            <span className="mt-3 inline-block text-xs font-medium text-brand-700 bg-brand-50 px-2 py-1 rounded">
+            <span className="mt-3 inline-block text-[12px] font-medium text-brand-700 bg-brand-50 px-2.5 py-1 rounded-full">
               {quote.service_category}
             </span>
           ) : null}
         </div>
 
-        <div className="mt-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">Job summary</h3>
-          <p className="mt-2 text-slate-800 leading-relaxed">{quote.job_summary}</p>
-        </div>
-
-        {quote.line_items?.length > 0 ? (
-          <div className="mt-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-            <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">Breakdown</h3>
-            <ul className="mt-3 divide-y divide-slate-100">
-              {quote.line_items.map((item, i) => (
-                <li key={i} className="py-3 flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-slate-800">{item.description}</p>
-                    {item.estimated_hours ? (
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        ~{item.estimated_hours} {item.estimated_hours === 1 ? 'hour' : 'hours'}
-                      </p>
-                    ) : null}
-                  </div>
-                  <p className="text-slate-900 font-medium tabular-nums whitespace-nowrap">
-                    {formatGBP(item.estimated_cost)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        {quote.notes ? (
-          <div className="mt-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-            <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">Notes</h3>
-            <p className="mt-2 text-slate-700 leading-relaxed">{quote.notes}</p>
-          </div>
-        ) : null}
-
         {error ? (
           <p className="mt-4 text-sm text-red-600">{error}</p>
         ) : null}
 
-        <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-slate-200 px-4 pt-3 sm:pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="fixed bottom-0 left-0 right-0 bg-paper/95 backdrop-blur border-t border-line px-4 pt-3 sm:pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="max-w-2xl mx-auto flex flex-col sm:flex-row gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setStep('form')}
               disabled={booking}
-              className="sm:w-1/3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-3.5 transition-colors disabled:opacity-50"
+              className="sm:w-1/3 rounded-full border border-line bg-paper text-ink hover:bg-canvas font-medium py-3.5 transition-colors disabled:opacity-50"
             >
               Edit details
             </button>
@@ -273,7 +238,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
               type="button"
               onClick={handleBook}
               disabled={booking}
-              className="flex-1 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium py-3.5 transition-colors disabled:opacity-50"
+              className="flex-1 rounded-full bg-brand-500 hover:bg-brand-600 text-white font-medium py-3.5 shadow-soft transition-colors disabled:opacity-50"
             >
               {booking ? 'Booking…' : 'Book this job'}
             </button>
@@ -288,16 +253,16 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
     <>
       {submitting ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-slate-900/30 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-ink/30 backdrop-blur-md"
           aria-live="polite"
           aria-busy="true"
         >
-          <div className="w-72 sm:w-80 aspect-square bg-brand-500 text-white rounded-2xl shadow-2xl shadow-brand-900/30 p-8 flex flex-col items-center justify-center text-center">
+          <div className="w-72 sm:w-80 aspect-square bg-brand-500 text-white rounded-[26px] shadow-lift p-8 flex flex-col items-center justify-center text-center">
             <svg className="animate-spin" width="48" height="48" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.35" strokeWidth="3" />
               <path d="M22 12a10 10 0 00-10-10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
             </svg>
-            <h3 className="mt-6 text-lg font-semibold">Generating your quote</h3>
+            <h3 className="mt-6 text-[19px] font-medium">Generating your quote</h3>
             <p className="mt-2 text-sm text-white/80 leading-relaxed">
               Our AI is reviewing the details. Usually 5–15 seconds.
             </p>
@@ -306,13 +271,13 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
       ) : null}
 
       <form onSubmit={handleSubmit} className="max-w-2xl mx-auto px-4 py-6 sm:py-10 pb-32">
-      <h2 className="text-2xl font-semibold text-slate-900">Describe your job</h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <h2 className="text-[26px] sm:text-[30px] font-medium tracking-[-0.02em] text-ink">Describe your job</h2>
+      <p className="mt-1.5 text-[15px] text-muted">
         We&rsquo;ll generate an instant estimate. Final price after a site visit.
       </p>
 
       {/* Contact card */}
-      <div className="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100">
+      <div className="mt-6 bg-paper rounded-[26px] border border-line shadow-soft divide-y divide-line">
         <input
           type="text"
           inputMode="text"
@@ -320,7 +285,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
           placeholder="Your name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="w-full px-5 py-4 text-base text-slate-900 placeholder-slate-400 bg-transparent outline-none"
+          className="w-full px-5 py-4 text-base text-ink placeholder-faint bg-transparent outline-none"
         />
         <input
           type="tel"
@@ -329,7 +294,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
           placeholder="Phone number"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          className="w-full px-5 py-4 text-base text-slate-900 placeholder-slate-400 bg-transparent outline-none"
+          className="w-full px-5 py-4 text-base text-ink placeholder-faint bg-transparent outline-none"
         />
         <input
           type="email"
@@ -338,12 +303,12 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
           placeholder="Email address"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full px-5 py-4 text-base text-slate-900 placeholder-slate-400 bg-transparent outline-none"
+          className="w-full px-5 py-4 text-base text-ink placeholder-faint bg-transparent outline-none"
         />
         <AddressAutocomplete
           value={address}
           placeholder="Property address — pick from the list"
-          className="w-full px-5 py-4 text-base text-slate-900 placeholder-slate-400 bg-transparent outline-none"
+          className="w-full px-5 py-4 text-base text-ink placeholder-faint bg-transparent outline-none"
           onChange={(v) => {
             setAddress(v);
             setAddressVerified(false);
@@ -360,7 +325,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
       </div>
 
       {/* Photos */}
-      <label className="mt-4 w-full bg-white rounded-2xl border border-slate-200 shadow-sm py-3.5 flex items-center justify-center gap-2 text-slate-700 font-medium cursor-pointer hover:bg-slate-50 transition-colors">
+      <label className="mt-4 w-full bg-paper rounded-full border border-line shadow-soft py-3.5 flex items-center justify-center gap-2 text-ink font-medium cursor-pointer hover:bg-canvas transition-colors">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" />
           <circle cx="12" cy="13" r="4" />
@@ -379,14 +344,14 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
       {photos.length > 0 ? (
         <div className="mt-3 flex gap-3 overflow-x-auto -mx-4 px-4 pb-2">
           {photos.map((p, i) => (
-            <div key={i} className="relative shrink-0 w-24 h-24 rounded-xl overflow-hidden bg-slate-100 shadow-sm">
+            <div key={i} className="relative shrink-0 w-24 h-24 rounded-2xl overflow-hidden bg-canvas border border-line">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.dataUrl} alt="" className="w-full h-full object-cover" />
               <button
                 type="button"
                 onClick={() => removePhoto(i)}
                 aria-label="Remove photo"
-                className="absolute top-1 right-1 w-6 h-6 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-slate-900"
+                className="absolute top-1 right-1 w-6 h-6 rounded-full bg-ink/80 text-white flex items-center justify-center hover:bg-ink"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M18 6L6 18M6 6l12 12" />
@@ -398,15 +363,15 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
       ) : null}
 
       {/* Description */}
-      <div className="mt-4 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="mt-4 bg-paper rounded-[26px] border border-line shadow-soft overflow-hidden">
         <textarea
           rows={6}
           placeholder="E.g. 3 new kitchen sockets, wiring looks old, maybe a new consumer unit…"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="w-full px-5 py-4 text-base text-slate-900 placeholder-slate-400 bg-transparent outline-none resize-none"
+          className="w-full px-5 py-4 text-base text-ink placeholder-faint bg-transparent outline-none resize-none"
         />
-        <p className="px-5 pb-3 text-xs text-slate-400 text-right">
+        <p className="px-5 pb-3 text-[12px] text-faint text-right">
           {description.length} characters
         </p>
       </div>
@@ -415,12 +380,12 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
         <p className="mt-4 text-sm text-red-600">{error}</p>
       ) : null}
 
-      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-slate-200 px-4 pt-3 sm:pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="fixed bottom-0 left-0 right-0 bg-paper/95 backdrop-blur border-t border-line px-4 pt-3 sm:pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="max-w-2xl mx-auto">
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium py-3.5 transition-colors disabled:opacity-60 inline-flex items-center justify-center gap-2"
+            className="w-full rounded-full bg-brand-500 hover:bg-brand-600 text-white font-medium py-3.5 shadow-soft transition-colors disabled:opacity-60 inline-flex items-center justify-center gap-2"
           >
             {submitting ? (
               <>
@@ -431,12 +396,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
                 Generating quote…
               </>
             ) : (
-              <>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 2l1.9 5.9H20l-4.95 3.6L17 17.4 12 13.8l-5 3.6 1.95-5.9L4 7.9h6.1z" />
-                </svg>
-                Get quote
-              </>
+              'Get quote'
             )}
           </button>
         </div>
