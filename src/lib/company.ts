@@ -1,16 +1,14 @@
 /**
  * Single source of truth for the legal-entity details shown in /privacy and /terms.
  *
- * ⚠️ PLACEHOLDERS — fill these from the business before publishing (same set the
- * UK Trader Declaration needs, WEB-3). Do NOT deploy these pages publicly while
- * any `[… — TODO]` value remains, and have a UK solicitor review the copy first.
+ * Sole-trader mode: TradePals is operated by an individual, so the legal pages
+ * identify the controller by name + contact email (no company number).
+ * If TradePals incorporates later, set `legalName` to the registered company
+ * name and reintroduce the company-number / registered-office wording.
  */
 export const COMPANY = {
   tradingName: "TradePals",
-  legalName: "[Legal entity name — TODO]",
-  address: "[Registered business address — TODO]",
-  companyNumber: "[Companies House number — TODO]",
-  icoNumber: "[ICO registration number — TODO]",
+  legalName: "Rafael Joao",
   contactEmail: "support@tradepals.co",
   governingLaw: "England and Wales",
   lastUpdated: "June 2026",

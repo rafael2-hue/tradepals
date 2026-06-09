@@ -1,6 +1,7 @@
 import { Container } from "./ui/Container";
 import { AppStoreBadge } from "./ui/AppStoreBadge";
 import CustomerQuoteEntry from "./CustomerQuoteEntry";
+import EnvironmentCards from "./EnvironmentCards";
 
 export default function Hero() {
   return (
@@ -24,8 +25,8 @@ export default function Hero() {
             </h1>
 
             <p className="mt-5 max-w-lg text-[18px] leading-relaxed text-muted">
-              A new generation of software, built for the real world. Quote,
-              invoice and certify from your phone.
+              Quote, invoice and certify straight from your phone. Spend less
+              time on admin and more time on the tools.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -37,14 +38,9 @@ export default function Hero() {
             </div>
           </div>
 
-          {/* Product, right side — angled device mockup (shadow baked in) */}
-          <div className="relative mx-auto w-full max-w-[360px] sm:max-w-[440px] lg:mx-0 lg:ml-auto lg:-translate-x-10">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/mockups/home-mockup.png"
-              alt="The TradePals app dashboard showing money in, awaiting payment and recent leads"
-              className="block w-full"
-            />
+          {/* Product, right side — phone with floating "where it's used" cards */}
+          <div className="relative">
+            <EnvironmentCards />
           </div>
         </div>
       </Container>

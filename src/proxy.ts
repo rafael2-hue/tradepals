@@ -30,6 +30,7 @@ const PUBLIC_PREFIXES = [
   "/coming-soon",
   "/privacy",
   "/terms",
+  "/support", // App Store support URL — reviewer must reach it behind the gate
   "/.well-known", // Apple AASA + Android assetlinks (deep links)
   "/invite", // invite-claim deep-link flow
   "/pay", // payment links (/pay/[id] re-mint)

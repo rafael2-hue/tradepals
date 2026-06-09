@@ -17,10 +17,9 @@ export default function Privacy() {
           <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Who we are</h2>
           <p>
             TradePals (&ldquo;TradePals&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;) is a workflow app for tradespeople.
-            TradePals is operated by {COMPANY.legalName}, a company registered in {COMPANY.governingLaw} (company
-            number {COMPANY.companyNumber}), registered office {COMPANY.address}. We are the data controller for the
-            personal data described in this policy and are registered with the UK Information Commissioner&rsquo;s Office
-            (registration {COMPANY.icoNumber}). For any privacy question or request, contact us at {COMPANY.contactEmail}.
+            TradePals is operated by {COMPANY.legalName}, a sole trader based in {COMPANY.governingLaw}. We are the data
+            controller for the personal data described in this policy. For any privacy question or request, contact us at{" "}
+            {COMPANY.contactEmail}.
           </p>
         </section>
 
@@ -117,7 +116,7 @@ export default function Privacy() {
           </ul>
           <p className="mt-3">
             To exercise any of these, email {COMPANY.contactEmail} or use the in-app account-deletion option. You also have
-            the right to complain to the Information Commissioner&rsquo;s Office (ico.org.uk).
+            the right to lodge a complaint with the data protection authority in the country where you live.
           </p>
         </section>
 

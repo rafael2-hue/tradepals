@@ -99,3 +99,34 @@ body {
     linear-gradient(to bottom, rgba(13, 13, 13, 0.035) 1px, transparent 1px);
   background-size: 60px 60px;
 }
+
+/* Subtle up-and-down float for the hero's "where it's used" cards. Staggered
+   durations/delays so the three cards drift independently, not in unison. */
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+.animate-float-a {
+  animation: float-y 5s ease-in-out infinite;
+}
+.animate-float-b {
+  animation: float-y 6.4s ease-in-out infinite;
+  animation-delay: -2.2s;
+}
+.animate-float-c {
+  animation: float-y 5.6s ease-in-out infinite;
+  animation-delay: -1.1s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-a,
+  .animate-float-b,
+  .animate-float-c {
+    animation: none;
+  }
+}

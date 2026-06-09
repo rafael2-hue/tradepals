@@ -4,7 +4,7 @@ import { AppStoreBadge } from "./ui/AppStoreBadge";
 
 export default function Navbar() {
   return (
-    <header className="border-b border-line">
+    <header>
       <Container>
         <div className="flex h-16 items-center justify-between">
           <a href="#" className="flex items-center gap-2.5">
