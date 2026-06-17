@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { updateSession } from "@/lib/supabase/middleware";
 
 /**
  * "Coming Soon" gate for the marketing site.
@@ -39,10 +40,28 @@ const PUBLIC_PREFIXES = [
   "/opengraph-image", // social card
 ];
 
-export function proxy(req: NextRequest) {
-  if (!GATE_ON) return NextResponse.next();
+// WEB-32 — Business Control Center. These live behind Supabase auth, not behind
+// the marketing "Coming Soon" gate: the proxy refreshes the session for them and
+// `/dashboard` is members-only (unauthenticated → /login).
+const AUTH_PREFIXES = ["/dashboard", "/login", "/auth"];
 
+export async function proxy(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl;
+
+  // Control-center surface: keep the auth session fresh, gate /dashboard on login.
+  if (AUTH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    const { response, user } = await updateSession(req);
+    if (pathname.startsWith("/dashboard") && !user) {
+      const url = req.nextUrl.clone();
+      url.pathname = "/login";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+    return response;
+  }
+
+  // Everything else: the marketing "Coming Soon" gate, unchanged.
+  if (!GATE_ON) return NextResponse.next();
 
   if (PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return NextResponse.next();
