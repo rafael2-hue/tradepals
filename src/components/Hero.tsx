@@ -2,6 +2,7 @@ import { Container } from "./ui/Container";
 import { AppStoreBadge } from "./ui/AppStoreBadge";
 import CustomerQuoteEntry from "./CustomerQuoteEntry";
 import EnvironmentCards from "./EnvironmentCards";
+import { APP_STORE_URL } from "@/lib/links";
 
 export default function Hero() {
   return (
@@ -30,7 +31,7 @@ export default function Hero() {
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <AppStoreBadge href="#" />
+              <AppStoreBadge href={APP_STORE_URL} />
             </div>
 
             <div className="mt-6 border-t border-line pt-5">

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { Container } from "./ui/Container";
 import { AppStoreBadge } from "./ui/AppStoreBadge";
+import { APP_STORE_URL } from "@/lib/links";
 
 export default function Navbar() {
   return (
@@ -21,7 +22,7 @@ export default function Navbar() {
               TradePals
             </span>
           </a>
-          <AppStoreBadge href="#" size="sm" />
+          <AppStoreBadge href={APP_STORE_URL} size="sm" />
         </div>
       </Container>
     </header>

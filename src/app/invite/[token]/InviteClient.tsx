@@ -1,13 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { APP_STORE_URL, PLAY_STORE_URL } from "@/lib/links";
 
 type Platform = "ios" | "android" | "desktop";
-
-// TODO: swap in the real App Store URL once the TradePals listing is live
-// (currently pre-launch — bundle id com.quotepilot.app, team 452KJ8UXA2).
-const APP_STORE_URL = "https://apps.apple.com/app/tradepals/id0000000000";
-const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.quotepilot.app";
 
 function detectPlatform(): Platform {
   if (typeof navigator === "undefined") return "desktop";

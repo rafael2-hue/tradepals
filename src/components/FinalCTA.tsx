@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { Container } from "./ui/Container";
 import { Button } from "./ui/Button";
+import { APP_STORE_URL } from "@/lib/links";
 
 export default function FinalCTA() {
   return (
@@ -29,7 +30,7 @@ export default function FinalCTA() {
               on your next job.
             </p>
             <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-              <Button variant="primary" size="lg" href="#">
+              <Button variant="primary" size="lg" href={APP_STORE_URL}>
                 Get TradePals
                 <ArrowRight className="h-[18px] w-[18px] transition-transform group-hover:translate-x-0.5" />
               </Button>
