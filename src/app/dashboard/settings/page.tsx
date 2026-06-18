@@ -1,13 +1,109 @@
-import ComingSoon from "@/components/dashboard/ComingSoon";
+import Link from "next/link";
+import { LogOut } from "lucide-react";
+import { getAuthContext } from "@/lib/auth";
+import { deriveAccess, TIER_LABEL, type SubscriptionTier } from "@/lib/access";
+import { createClient } from "@/lib/supabase/server";
+import SettingsForm from "@/components/dashboard/SettingsForm";
+import { signOut } from "@/app/dashboard/actions";
 
 export const dynamic = "force-dynamic";
 
-export default function SettingsPage() {
+function StatusRow({ label, value, ok }: { label: string; value: string; ok?: boolean }) {
   return (
-    <ComingSoon
-      title="Settings"
-      ticket="WEB-32"
-      blurb="Business profile, invoice branding, AI training and integrations — full account setup with the room a desktop affords."
-    />
+    <div className="flex items-center justify-between border-b border-line py-2.5 last:border-0">
+      <span className="text-[14px] text-muted">{label}</span>
+      <span
+        className={`text-[14px] font-medium ${
+          ok === true ? "text-green-700" : ok === false ? "text-amber-700" : "text-ink"
+        }`}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
+export default async function SettingsPage() {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return null;
+  const access = deriveAccess(ctx);
+
+  const supabase = await createClient();
+  const { data: row } = await supabase
+    .from("electricians")
+    .select(
+      "business_name, contact_name, phone, email, service_area, slug, invoice_brand_color, invoice_secondary_color, invoice_button_text, subscription_tier, quotes_used_this_period, stripe_charges_enabled, stripe_payouts_enabled, bank_last4, verification_status",
+    )
+    .eq("id", ctx.userId)
+    .maybeSingle();
+  if (!row) return null;
+
+  const tier = (row.subscription_tier as SubscriptionTier) ?? "free";
+  const canBank = access.can("bank_details");
+
+  return (
+    <div className="px-6 py-8 sm:px-10 sm:py-10">
+      <header className="mb-6">
+        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Settings</h1>
+        <p className="mt-1.5 text-[15px] text-muted">Your business setup and account.</p>
+      </header>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <SettingsForm
+            initial={{
+              business_name: row.business_name ?? "",
+              contact_name: row.contact_name ?? "",
+              phone: row.phone ?? "",
+              email: row.email ?? "",
+              service_area: row.service_area ?? "",
+              invoice_brand_color: row.invoice_brand_color ?? "",
+              invoice_secondary_color: row.invoice_secondary_color ?? "",
+              invoice_button_text: row.invoice_button_text ?? "",
+              slug: row.slug ?? "",
+            }}
+            canBranding={access.can("invoice_branding")}
+          />
+        </div>
+
+        {/* Right column — read-only status */}
+        <div className="space-y-5">
+          <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+            <h2 className="text-[15px] font-semibold text-ink">Plan</h2>
+            <p className="mt-2 text-[24px] font-medium tracking-[-0.02em] text-ink">{TIER_LABEL[tier]}</p>
+            <p className="mt-0.5 text-[13px] text-faint">{row.quotes_used_this_period ?? 0} quotes used this period</p>
+            <p className="mt-3 text-[12px] text-faint">
+              Upgrades + team seats are billed in the app for now — web billing is coming.
+            </p>
+          </div>
+
+          <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+            <h2 className="text-[15px] font-semibold text-ink">Payments &amp; payouts</h2>
+            <div className="mt-2">
+              <StatusRow label="Card payments" value={row.stripe_charges_enabled ? "Ready" : "Not set up"} ok={!!row.stripe_charges_enabled} />
+              <StatusRow label="Payouts" value={row.stripe_payouts_enabled ? "Enabled" : "Not set up"} ok={!!row.stripe_payouts_enabled} />
+              {canBank ? (
+                <StatusRow label="Bank account" value={row.bank_last4 ? `•••• ${row.bank_last4}` : "Not added"} />
+              ) : null}
+              <StatusRow label="Verification" value={row.verification_status === "verified" ? "Verified" : "Unverified"} ok={row.verification_status === "verified"} />
+            </div>
+            <p className="mt-3 text-[12px] text-faint">Set up payouts + Stripe Connect in the app — web onboarding is coming.</p>
+          </div>
+
+          <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+            <h2 className="text-[15px] font-semibold text-ink">Account</h2>
+            <div className="mt-3 flex flex-col gap-2 text-[14px]">
+              <Link href="/privacy" className="text-muted hover:text-ink">Privacy policy</Link>
+              <Link href="/terms" className="text-muted hover:text-ink">Terms of use</Link>
+            </div>
+            <form action={signOut} className="mt-4 border-t border-line pt-4">
+              <button type="submit" className="flex items-center gap-2 text-[14px] font-medium text-muted hover:text-ink">
+                <LogOut className="h-[18px] w-[18px]" strokeWidth={2} /> Sign out
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
