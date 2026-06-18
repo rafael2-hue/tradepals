@@ -83,7 +83,7 @@ const NAV: NavItem[] = [
     href: "/dashboard/ai-training",
     label: "AI training",
     icon: Sparkles,
-    ticket: "WEB-33",
+    ticket: "WEB-44",
     show: (a) => a.hasFeature("ai_training") && a.can("train_ai"),
   },
   {

@@ -1,0 +1,63 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { PRICING_ADJ_MIN, PRICING_ADJ_MAX, type AiTraining } from "@/lib/ai-training-types";
+
+/**
+ * AI Training write (WEB-44). Updates the signed-in electrician's own
+ * `ai_training` row (RLS: electrician_id = auth.uid()) — the same row the app's
+ * quote generator reads, so a change here changes app quotes immediately.
+ * Partial update leaves columns this editor doesn't own (callout_fee, deposit_*)
+ * untouched. Falls back to insert if the row doesn't exist yet.
+ */
+export async function saveAiTraining(input: AiTraining): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in" };
+
+  const rate = (s: string): number | null => {
+    const n = parseFloat(s);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  };
+  const certs = input.certifications
+    .split(",")
+    .map((c) => c.trim())
+    .filter(Boolean);
+  const adj = Math.max(
+    PRICING_ADJ_MIN,
+    Math.min(PRICING_ADJ_MAX, Math.round(Number(input.pricing_adjustment) || 0)),
+  );
+
+  const payload = {
+    hourly_rate: rate(input.hourly_rate),
+    out_of_hours_rate: rate(input.out_of_hours_rate),
+    weekend_rate: rate(input.weekend_rate),
+    service_area: input.service_area.trim() || null,
+    vat_registered: !!input.vat_registered,
+    certifications: certs,
+    services_offered: input.services_offered ?? {},
+    custom_instructions: input.custom_instructions.trim() || null,
+    pricing_adjustment: adj,
+    preferred_supplier: input.preferred_supplier.trim() || null,
+  };
+
+  const { data: updated, error } = await supabase
+    .from("ai_training")
+    .update(payload)
+    .eq("electrician_id", user.id)
+    .select("id");
+  if (error) return { error: error.message };
+
+  if (!updated || updated.length === 0) {
+    const { error: insErr } = await supabase
+      .from("ai_training")
+      .insert({ electrician_id: user.id, ...payload });
+    if (insErr) return { error: insErr.message };
+  }
+
+  revalidatePath("/dashboard/ai-training");
+  return { error: null };
+}
