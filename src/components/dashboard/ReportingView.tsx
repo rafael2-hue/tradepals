@@ -1,0 +1,161 @@
+"use client";
+
+import { Download } from "lucide-react";
+import { type ReportData } from "@/lib/reporting-types";
+
+function gbp(n: number, dp = 0): string {
+  return new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency: "GBP",
+    maximumFractionDigits: dp,
+    minimumFractionDigits: dp,
+  }).format(n);
+}
+
+function Tile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+      <p className="text-[13px] text-faint">{label}</p>
+      <p className="mt-1.5 text-[26px] font-medium tracking-[-0.02em] text-ink">{value}</p>
+    </div>
+  );
+}
+
+export default function ReportingView({ data }: { data: ReportData }) {
+  const { totals, monthly, funnel, certs, staff } = data;
+  const maxRevenue = Math.max(1, ...monthly.map((m) => m.revenue));
+  const topFunnel = Math.max(1, funnel[0]?.count ?? 1);
+  const conversion = funnel[0]?.count ? Math.round((funnel[2].count / funnel[0].count) * 100) : 0;
+
+  function exportCsv() {
+    const rows = [
+      ["Report", "Metric", "Value"],
+      ["Totals", "Money in (all time)", String(totals.moneyIn)],
+      ["Totals", "This month", String(totals.thisMonth)],
+      ["Totals", "Outstanding", String(totals.outstanding)],
+      ["Totals", "Paid jobs", String(totals.paidCount)],
+      ...monthly.map((m) => ["Revenue by month", m.label, String(m.revenue)]),
+      ...funnel.map((f) => ["Funnel", f.label, String(f.count)]),
+      ["Certificates", "Completed", String(certs.completed)],
+      ["Certificates", "Outstanding", String(certs.outstanding)],
+      ...staff.map((s) => [`Staff: ${s.name}`, "Revenue / completed", `${s.revenue} / ${s.completed}`]),
+    ];
+    const csv = rows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "report.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-end">
+        <button
+          onClick={exportCsv}
+          className="flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
+        >
+          <Download className="h-4 w-4" /> Export
+        </button>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Tile label="Money in (all time)" value={gbp(totals.moneyIn)} />
+        <Tile label="This month" value={gbp(totals.thisMonth)} />
+        <Tile label="Outstanding" value={gbp(totals.outstanding)} />
+        <Tile label="Paid jobs" value={String(totals.paidCount)} />
+      </div>
+
+      {/* Revenue over time */}
+      <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft sm:p-6">
+        <h2 className="text-[15px] font-semibold text-ink">Revenue — last 6 months</h2>
+        <div className="mt-5 flex h-44 items-end gap-3">
+          {monthly.map((m) => (
+            <div key={m.label} className="flex flex-1 flex-col items-center gap-2">
+              <span className="text-[12px] text-faint">{m.revenue ? gbp(m.revenue) : ""}</span>
+              <div className="flex w-full flex-1 items-end">
+                <div
+                  className="w-full rounded-t-lg bg-brand-500"
+                  style={{ height: `${Math.max(2, (m.revenue / maxRevenue) * 100)}%` }}
+                  title={`${m.label}: ${gbp(m.revenue)}`}
+                />
+              </div>
+              <span className="text-[12px] text-muted">{m.label}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Conversion funnel */}
+        <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft sm:p-6">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-[15px] font-semibold text-ink">Conversion funnel</h2>
+            <span className="text-[13px] text-muted">{conversion}% quote → paid</span>
+          </div>
+          <div className="mt-4 space-y-3">
+            {funnel.map((f) => (
+              <div key={f.key}>
+                <div className="flex justify-between text-[13px]">
+                  <span className="text-ink">{f.label}</span>
+                  <span className="text-muted">{f.count}</span>
+                </div>
+                <div className="mt-1 h-2.5 w-full overflow-hidden rounded-full bg-canvas">
+                  <div
+                    className="h-full rounded-full bg-brand-500"
+                    style={{ width: `${(f.count / topFunnel) * 100}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Cert throughput */}
+        <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft sm:p-6">
+          <h2 className="text-[15px] font-semibold text-ink">Certificates</h2>
+          <div className="mt-4 flex items-center gap-6">
+            <div>
+              <p className="text-[28px] font-medium text-ink">{certs.completed}</p>
+              <p className="text-[13px] text-faint">Completed</p>
+            </div>
+            <div>
+              <p className="text-[28px] font-medium text-ink">{certs.outstanding}</p>
+              <p className="text-[13px] text-faint">Outstanding</p>
+            </div>
+            <div>
+              <p className="text-[28px] font-medium text-ink">{certs.total}</p>
+              <p className="text-[13px] text-faint">Total</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Per-staff performance */}
+      {staff.length > 0 ? (
+        <section className="overflow-hidden rounded-[22px] border border-line bg-paper shadow-soft">
+          <h2 className="px-5 pt-5 text-[15px] font-semibold text-ink">Per-staff performance</h2>
+          <table className="mt-3 w-full text-left">
+            <thead>
+              <tr className="border-b border-line text-[12px] uppercase tracking-wide text-faint">
+                <th className="px-5 py-3 font-medium">Member</th>
+                <th className="px-5 py-3 text-right font-medium">Jobs completed</th>
+                <th className="px-5 py-3 text-right font-medium">Revenue</th>
+              </tr>
+            </thead>
+            <tbody>
+              {staff.map((s) => (
+                <tr key={s.id} className="border-b border-line last:border-0">
+                  <td className="px-5 py-3.5 text-[15px] text-ink">{s.name}</td>
+                  <td className="px-5 py-3.5 text-right text-[14px] text-muted">{s.completed}</td>
+                  <td className="px-5 py-3.5 text-right text-[15px] text-ink">{gbp(s.revenue)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
+    </div>
+  );
+}
