@@ -2,31 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  LayoutDashboard,
-  Briefcase,
-  Wallet,
-  Users,
-  Settings,
-  type LucideIcon,
-} from "lucide-react";
+import { visibleNav } from "@/lib/nav";
+import { useAuth } from "./AuthProvider";
 
-type NavItem = { href: string; label: string; icon: LucideIcon };
-
-const ITEMS: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/dashboard/jobs", label: "Jobs", icon: Briefcase },
-  { href: "/dashboard/money", label: "Money", icon: Wallet },
-  { href: "/dashboard/team", label: "Team", icon: Users },
-  { href: "/dashboard/settings", label: "Settings", icon: Settings },
-];
-
+/**
+ * The control-center sidebar nav. Renders only the tabs the signed-in account's
+ * tier + role can see (WEB-32) — gating logic lives in `lib/nav.ts`.
+ */
 export default function DashboardNav() {
   const pathname = usePathname();
+  const { ctx } = useAuth();
+  const items = visibleNav(ctx);
 
   return (
-    <nav className="flex flex-col gap-1 px-3">
-      {ITEMS.map(({ href, label, icon: Icon }) => {
+    <nav className="flex flex-col gap-0.5 px-3">
+      {items.map(({ href, label, icon: Icon }) => {
         const active =
           href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
         return (

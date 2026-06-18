@@ -1,13 +1,15 @@
 import ComingSoon from "@/components/dashboard/ComingSoon";
+import { requireTabAccess } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default function MoneyPage() {
+export default async function MoneyPage() {
+  await requireTabAccess("/dashboard/money");
   return (
     <ComingSoon
-      title="Money"
+      title="Money & payouts"
       ticket="WEB-36"
-      blurb="Invoices, the flat 2.9% commission, Stripe Connect payouts, and accounting exports — the owner's money oversight view."
+      blurb="Stripe Connect payouts, balances and accounting exports — the owner's money oversight view."
     />
   );
 }

@@ -43,15 +43,36 @@ const PUBLIC_PREFIXES = [
 // WEB-32 — Business Control Center. These live behind Supabase auth, not behind
 // the marketing "Coming Soon" gate: the proxy refreshes the session for them and
 // `/dashboard` is members-only (unauthenticated → /login).
-const AUTH_PREFIXES = ["/dashboard", "/login", "/auth"];
+const AUTH_PREFIXES = [
+  "/dashboard",
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/onboarding",
+  "/auth",
+];
+
+// Routes that require a signed-in user (everything else in the auth surface is
+// reachable signed-out: login, signup, reset, OAuth callback).
+const PROTECTED_PREFIXES = ["/dashboard", "/onboarding"];
 
 export async function proxy(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl;
 
-  // Control-center surface: keep the auth session fresh, gate /dashboard on login.
+  // app.tradepals.co is the control center — land its root on the dashboard
+  // (which then redirects to /login if signed out), keeping it separate from
+  // the marketing site on the apex.
+  const host = req.headers.get("host") ?? "";
+  if (host.startsWith("app.") && pathname === "/") {
+    const url = req.nextUrl.clone();
+    url.pathname = "/dashboard";
+    return NextResponse.redirect(url);
+  }
+
+  // Control-center surface: keep the auth session fresh, gate members-only routes.
   if (AUTH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     const { response, user } = await updateSession(req);
-    if (pathname.startsWith("/dashboard") && !user) {
+    if (PROTECTED_PREFIXES.some((p) => pathname.startsWith(p)) && !user) {
       const url = req.nextUrl.clone();
       url.pathname = "/login";
       url.search = "";

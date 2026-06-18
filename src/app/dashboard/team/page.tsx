@@ -1,8 +1,10 @@
 import ComingSoon from "@/components/dashboard/ComingSoon";
+import { requireTabAccess } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default function TeamPage() {
+export default async function TeamPage() {
+  await requireTabAccess("/dashboard/team");
   return (
     <ComingSoon
       title="Team"
