@@ -1,13 +1,25 @@
-import ComingSoon from "@/components/dashboard/ComingSoon";
+import { getAuthContext } from "@/lib/auth";
+import { deriveAccess } from "@/lib/access";
+import { listCustomers } from "@/lib/customers";
+import CustomersTable from "@/components/dashboard/CustomersTable";
 
 export const dynamic = "force-dynamic";
 
-export default function CustomersPage() {
+export default async function CustomersPage() {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return null;
+  const customers = await listCustomers(ctx);
+
   return (
-    <ComingSoon
-      title="Customers"
-      ticket="WEB-33"
-      blurb="Your customer book — history, contact details, and every job, quote and invoice tied to each one."
-    />
+    <div className="px-6 py-8 sm:px-10 sm:py-10">
+      <header className="mb-6">
+        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Customers</h1>
+        <p className="mt-1.5 text-[15px] text-muted">
+          Everyone you&apos;ve quoted, with their full history. Built from your jobs.
+        </p>
+      </header>
+
+      <CustomersTable customers={customers} canViewMoney={deriveAccess(ctx).can("view_financials")} />
+    </div>
   );
 }
