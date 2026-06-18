@@ -1,0 +1,37 @@
+import { createClient } from "@/lib/supabase/server";
+import { type StaffMember, type StaffInvite } from "@/lib/team-types";
+
+export type { StaffMember, StaffInvite, StaffRole, StaffCapability } from "@/lib/team-types";
+export { STAFF_CAPABILITIES, ROLE_META } from "@/lib/team-types";
+
+/**
+ * Team server layer (WEB-35). The roster is read via the `list_account_staff`
+ * RPC (NOT a direct select) — it returns only safe columns for the caller's
+ * account, scoped server-side by account_root. Mirrors the app's `staff.ts`.
+ */
+
+/** Everyone in the signed-in user's account (owner + admins + employees). */
+export async function listAccountStaff(): Promise<StaffMember[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("list_account_staff");
+  if (error) {
+    console.error("[team] listAccountStaff failed:", error.message);
+    return [];
+  }
+  return (data ?? []) as StaffMember[];
+}
+
+/** Pending (unclaimed) staff invites for the account. Admin-only via RLS. */
+export async function listStaffInvites(): Promise<StaffInvite[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("staff_invites")
+    .select("id, email, role, created_at, expires_at")
+    .is("claimed_at", null)
+    .order("created_at", { ascending: false });
+  if (error) {
+    console.error("[team] listStaffInvites failed:", error.message);
+    return [];
+  }
+  return (data ?? []) as StaffInvite[];
+}
