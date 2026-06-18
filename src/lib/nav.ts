@@ -90,7 +90,7 @@ const NAV: NavItem[] = [
     href: "/dashboard/integrations",
     label: "Integrations",
     icon: Plug,
-    ticket: "WEB-33",
+    ticket: "WEB-43",
     show: (a) => a.can("accounting"),
   },
 ];
