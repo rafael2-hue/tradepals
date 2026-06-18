@@ -11,6 +11,7 @@ import {
   Users,
   Sparkles,
   Plug,
+  Code2,
   type LucideIcon,
 } from "lucide-react";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
@@ -92,6 +93,13 @@ const NAV: NavItem[] = [
     icon: Plug,
     ticket: "WEB-43",
     show: (a) => a.can("accounting"),
+  },
+  {
+    href: "/dashboard/developers",
+    label: "Developers",
+    icon: Code2,
+    ticket: "SPT-406",
+    show: (a) => a.isAdmin,
   },
 ];
 
