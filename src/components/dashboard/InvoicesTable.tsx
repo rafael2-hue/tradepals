@@ -30,9 +30,9 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
     .reduce((s, r) => s + r.amount, 0);
 
   function exportCsv() {
-    const headers = ["Customer", "Status", "Amount", "Commission (2.9%)", "Date"];
+    const headers = ["Customer", "Status", "Amount", "Date"];
     const lines = filtered.map((r) =>
-      [r.customer, INVOICE_STATUS_META[r.status].label, r.amount, r.commission, r.date ? new Date(r.date).toLocaleDateString("en-GB") : ""]
+      [r.customer, INVOICE_STATUS_META[r.status].label, r.amount, r.date ? new Date(r.date).toLocaleDateString("en-GB") : ""]
         .map((v) => `"${String(v).replace(/"/g, '""')}"`)
         .join(","),
     );
@@ -90,14 +90,13 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
               <th className="px-5 py-3 font-medium">Customer</th>
               <th className="px-5 py-3 font-medium">Status</th>
               <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Amount</th>
-              <th className="hidden px-5 py-3 text-right font-medium md:table-cell">Commission</th>
               <th className="hidden px-5 py-3 text-right font-medium md:table-cell">Date</th>
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-5 py-12 text-center text-[14px] text-faint">
+                <td colSpan={4} className="px-5 py-12 text-center text-[14px] text-faint">
                   No invoices match these filters.
                 </td>
               </tr>
@@ -116,9 +115,6 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
                     </td>
                     <td className="hidden px-5 py-3.5 text-right text-[15px] text-ink sm:table-cell">
                       {r.amount ? gbp(r.amount) : "—"}
-                    </td>
-                    <td className="hidden px-5 py-3.5 text-right text-[14px] text-muted md:table-cell">
-                      {r.commission ? gbp(r.commission) : "—"}
                     </td>
                     <td className="hidden px-5 py-3.5 text-right text-[14px] text-faint md:table-cell">
                       {r.date ? new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}

@@ -15,7 +15,7 @@ export default async function InvoicesPage() {
       <header className="mb-6">
         <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Invoices</h1>
         <p className="mt-1.5 text-[15px] text-muted">
-          Track payment and the flat 2.9% commission. Send invoices from the app for now — web send
+          Track payment status across the account. Send invoices from the app for now — web send
           is coming next.
         </p>
       </header>

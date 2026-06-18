@@ -51,13 +51,8 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
             <p className="text-[13px] text-faint">Invoice amount</p>
             <p className="mt-1 text-[34px] font-medium tracking-[-0.02em] text-ink">{gbp(inv.amount)}</p>
-            <dl className="mt-4 grid grid-cols-1 gap-2.5 border-t border-line pt-4 sm:grid-cols-3">
-              <Field label="Platform fee (2.9%)" value={`− ${gbp(inv.commission, 2)}`} />
-              <Field label="Your payout" value={gbp(inv.net, 2)} />
-              <Field
-                label="Link clicks"
-                value={inv.payUrl ? "Pay link active" : "No link yet"}
-              />
+            <dl className="mt-4 grid grid-cols-1 gap-2.5 border-t border-line pt-4">
+              <Field label="Pay link" value={inv.payUrl ? "Pay link active" : "No link yet"} />
             </dl>
           </section>
 
