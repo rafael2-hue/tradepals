@@ -1,0 +1,163 @@
+import { createClient } from "@/lib/supabase/server";
+import { deriveAccess, type AuthCtx } from "@/lib/access";
+import {
+  deriveStatus,
+  type JobRow,
+  type JobDetail,
+  type JobEvent,
+  type LinkedCert,
+  type StaffLite,
+} from "@/lib/jobs-types";
+
+/**
+ * Jobs / leads server data layer for the control center (WEB-38).
+ *
+ * Scoping mirrors the app's `storage.loadJobs`: a user sees jobs they own
+ * (`electrician_id`) or are assigned (`assigned_to`), minus any they've passed
+ * away via a referral. RLS is the real boundary; this matches the app so the
+ * web shows the same rows. Employees (no admin) therefore see only their
+ * assigned work. Client-safe types/constants live in `lib/jobs-types.ts`.
+ */
+
+// Re-export the client-safe surface so server pages can import from one place.
+export {
+  JOB_STATUS_META,
+  deriveStatus,
+} from "@/lib/jobs-types";
+export type { JobStatus, JobRow, JobDetail, JobEvent, LinkedCert, StaffLite } from "@/lib/jobs-types";
+
+type Quote = {
+  customer_address?: string;
+  total_estimate_low?: number;
+  total_estimate_high?: number;
+} | null;
+
+type JobRowDb = {
+  id: string;
+  customer_name: string | null;
+  payment_status: string | null;
+  invoice_status: string | null;
+  invoice_amount: number | null;
+  amount_held: number | null;
+  quote: Quote;
+  official_quote: Quote;
+  quote_stage: string | null;
+  source: string | null;
+  assigned_to: string | null;
+  completed_at: string | null;
+  created_at: string | null;
+};
+
+function jobValue(j: JobRowDb): number {
+  return (
+    j.invoice_amount ??
+    j.official_quote?.total_estimate_high ??
+    j.quote?.total_estimate_high ??
+    j.quote?.total_estimate_low ??
+    j.amount_held ??
+    0
+  );
+}
+
+/** Staff in the account (admins only get a populated list), for assign + filter. */
+export async function listStaff(ctx: AuthCtx): Promise<StaffLite[]> {
+  if (!deriveAccess(ctx).isAdmin) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("list_account_staff");
+  return ((data ?? []) as { id: string; contact_name: string; is_self?: boolean }[]).map((m) => ({
+    id: m.id,
+    name: m.contact_name,
+    isSelf: Boolean(m.is_self),
+  }));
+}
+
+export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
+  const supabase = await createClient();
+  const uid = ctx.userId;
+
+  const [jobsRes, refsRes, staff] = await Promise.all([
+    supabase
+      .from("jobs")
+      .select(
+        "id, customer_name, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, source, assigned_to, completed_at, created_at",
+      )
+      .or(`electrician_id.eq.${uid},assigned_to.eq.${uid}`)
+      .order("created_at", { ascending: false }),
+    supabase.from("referrals").select("job_id").eq("referrer_id", uid).in("status", ["active", "paid"]),
+    listStaff(ctx),
+  ]);
+
+  const passedAway = new Set((refsRes.data ?? []).map((r: { job_id: string }) => r.job_id));
+  const nameById = new Map(staff.map((s) => [s.id, s.isSelf ? `${s.name} (you)` : s.name]));
+
+  return ((jobsRes.data ?? []) as JobRowDb[])
+    .filter((row) => !passedAway.has(row.id))
+    .map((j) => ({
+      id: j.id,
+      customer: j.customer_name || "Unnamed job",
+      address: j.quote?.customer_address || "",
+      status: deriveStatus(j),
+      paid: j.payment_status === "paid" || j.invoice_status === "paid",
+      value: jobValue(j),
+      assignedTo: j.assigned_to,
+      assignedName: j.assigned_to ? nameById.get(j.assigned_to) ?? "Assigned" : "Unassigned",
+      source: j.source || "—",
+      createdAt: j.created_at,
+    }));
+}
+
+export async function getJob(id: string): Promise<JobDetail | null> {
+  const supabase = await createClient();
+  const { data: j } = await supabase
+    .from("jobs")
+    .select(
+      "id, electrician_id, customer_name, customer_phone, customer_email, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, source, assigned_to, completed_at, created_at",
+    )
+    .eq("id", id)
+    .maybeSingle();
+  if (!j) return null;
+  const row = j as JobRowDb & {
+    electrician_id: string;
+    customer_phone: string | null;
+    customer_email: string | null;
+  };
+  return {
+    id: row.id,
+    customer: row.customer_name || "Unnamed job",
+    phone: row.customer_phone,
+    email: row.customer_email,
+    address: row.quote?.customer_address || "",
+    status: deriveStatus(row),
+    completed: Boolean(row.completed_at),
+    value: jobValue(row),
+    source: row.source || "—",
+    createdAt: row.created_at,
+    assignedTo: row.assigned_to,
+    electricianId: row.electrician_id,
+  };
+}
+
+export async function getJobEvents(id: string): Promise<JobEvent[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("job_events")
+    .select("id, type, title, body, occurred_at")
+    .eq("job_id", id)
+    .order("occurred_at", { ascending: false });
+  return ((data ?? []) as { id: string; type: string; title: string; body: string | null; occurred_at: string }[]).map(
+    (e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, occurredAt: e.occurred_at }),
+  );
+}
+
+export async function getLinkedCerts(jobId: string): Promise<LinkedCert[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("eicr_certificates")
+    .select("id, certificate_type, status")
+    .eq("job_id", jobId);
+  return ((data ?? []) as { id: string; certificate_type: string | null; status: string | null }[]).map((c) => ({
+    id: c.id,
+    type: (c.certificate_type ?? "cert").toUpperCase(),
+    status: c.status,
+  }));
+}
