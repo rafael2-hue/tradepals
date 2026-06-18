@@ -53,6 +53,20 @@ function formatGBP(n: number) {
   }).format(n);
 }
 
+// SPT-395 — static map preview of the picked address. Uses the same public
+// pk. Mapbox token as the autocomplete and mirrors the static-map pattern in
+// the referral email (supabase/functions/send-referral): streets-v12, zoom
+// 15, blue (#007aff) pin dropped on the address, retina.
+const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
+
+function staticMapUrl(lat: number, lng: number): string {
+  return (
+    `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/` +
+    `pin-s+007aff(${lng},${lat})/${lng},${lat},15,0/640x280@2x` +
+    `?access_token=${MAPBOX_TOKEN}`
+  );
+}
+
 export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
   const [step, setStep] = useState<Step>('form');
 
@@ -249,6 +263,12 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
   }
 
   // ───────────────────────────────────────── form
+  // SPT-395 — show the picked address on a map the moment it's selected.
+  const mapPreviewUrl =
+    addressVerified && addressLat != null && addressLng != null && MAPBOX_TOKEN
+      ? staticMapUrl(addressLat, addressLng)
+      : null;
+
   return (
     <>
       {submitting ? (
@@ -323,6 +343,21 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
           }}
         />
       </div>
+
+      {/* SPT-395 — map preview of the picked address */}
+      {mapPreviewUrl ? (
+        <div className="mt-4 bg-paper rounded-[26px] border border-line shadow-soft overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={mapPreviewUrl}
+            alt={`Map showing ${address}`}
+            className="w-full h-44 object-cover"
+          />
+          <p className="px-5 py-3 text-[13px] text-muted border-t border-line">
+            <span className="text-ink font-medium">{address}</span>
+          </p>
+        </div>
+      ) : null}
 
       {/* Photos */}
       <label className="mt-4 w-full bg-paper rounded-full border border-line shadow-soft py-3.5 flex items-center justify-center gap-2 text-ink font-medium cursor-pointer hover:bg-canvas transition-colors">
