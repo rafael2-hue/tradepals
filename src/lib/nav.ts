@@ -47,7 +47,7 @@ const NAV: NavItem[] = [
     href: "/dashboard/certificates",
     label: "Certificates",
     icon: ShieldCheck,
-    ticket: "WEB-33",
+    ticket: "WEB-41",
     show: (a) => a.hasFeature("certificates"),
   },
   { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33" },
