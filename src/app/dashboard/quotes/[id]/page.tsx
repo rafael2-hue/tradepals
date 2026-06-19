@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { getAuthContext } from "@/lib/auth";
 import { getQuote, QUOTE_STAGE_META } from "@/lib/quotes";
 import type { Quote } from "@/lib/types";
+import QuoteEditor from "@/components/dashboard/QuoteEditor";
 
 export const dynamic = "force-dynamic";
 
@@ -97,6 +98,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
 
       <div className="mt-7 grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-5">
+          <QuoteEditor jobId={detail.id} seed={detail.official ?? detail.estimate ?? null} />
           {detail.official ? <QuoteCard title="Official quote" q={detail.official} /> : null}
           {detail.estimate ? (
             <QuoteCard title={detail.official ? "Original estimate" : "Estimate"} q={detail.estimate} />
