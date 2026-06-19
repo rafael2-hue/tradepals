@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import SettingsForm from "@/components/dashboard/SettingsForm";
 import LogoUpload from "@/components/dashboard/LogoUpload";
 import AccountActions from "@/components/dashboard/AccountActions";
+import ConnectOnboarding from "@/components/dashboard/ConnectOnboarding";
 import { signOut } from "@/app/dashboard/actions";
 
 export const dynamic = "force-dynamic";
@@ -95,8 +96,12 @@ export default async function SettingsPage() {
               ) : null}
               <StatusRow label="Verification" value={row.verification_status === "verified" ? "Verified" : "Unverified"} ok={row.verification_status === "verified"} />
             </div>
-            <p className="mt-3 text-[12px] text-faint">Set up payouts + Stripe Connect in the app — web onboarding is coming.</p>
           </div>
+
+          <ConnectOnboarding
+            canSetup={canBank}
+            alreadyEnabled={!!row.stripe_charges_enabled && !!row.stripe_payouts_enabled}
+          />
 
           <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
             <h2 className="text-[15px] font-semibold text-ink">Account</h2>

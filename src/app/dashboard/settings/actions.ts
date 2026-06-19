@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthContext } from "@/lib/auth";
+import { deriveAccess } from "@/lib/access";
 
 /**
  * Settings writes (WEB-45). Both update the signed-in user's own `electricians`
@@ -109,6 +111,112 @@ export async function uploadLogo(formData: FormData): Promise<{ error: string | 
   revalidatePath("/dashboard/settings");
   revalidatePath("/dashboard");
   return { error: null, url };
+}
+
+export type ConnectPayload = {
+  firstName: string;
+  lastName: string;
+  dobDay: number;
+  dobMonth: number;
+  dobYear: number;
+  line1: string;
+  line2: string;
+  city: string;
+  postalCode: string;
+  phone: string;
+  email: string;
+  sortCode: string;
+  accountNumber: string;
+  accountHolderName: string;
+};
+
+export type ConnectResult = {
+  ok: boolean;
+  error?: string;
+  chargesEnabled?: boolean;
+  payoutsEnabled?: boolean;
+  requirementsDue?: string[];
+  bankLast4?: string;
+};
+
+/**
+ * Stripe Connect onboarding + bank setup from the web (WEB-55, live money).
+ * Reuses the app's `create-connect-account` edge fn with the user's session
+ * token (raw fetch so the structured error body survives). Gated by bank_details.
+ */
+export async function submitConnectOnboarding(p: ConnectPayload): Promise<ConnectResult> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "You're not signed in." };
+  if (!deriveAccess(ctx).can("bank_details"))
+    return { ok: false, error: "You don't have permission to set up payouts." };
+
+  const required = [
+    p.firstName,
+    p.lastName,
+    p.line1,
+    p.city,
+    p.postalCode,
+    p.phone,
+    p.email,
+    p.sortCode,
+    p.accountNumber,
+    p.accountHolderName,
+  ];
+  if (required.some((v) => !v?.trim()) || !p.dobDay || !p.dobMonth || !p.dobYear) {
+    return { ok: false, error: "Please fill in every field." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const token = session?.access_token;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY;
+  if (!token || !url || !anon) return { ok: false, error: "Your session has expired — sign in again." };
+
+  const body = JSON.stringify({
+    first_name: p.firstName.trim(),
+    last_name: p.lastName.trim(),
+    dob: { day: p.dobDay, month: p.dobMonth, year: p.dobYear },
+    address: { line1: p.line1.trim(), line2: p.line2.trim(), city: p.city.trim(), postal_code: p.postalCode.trim() },
+    phone: p.phone.trim(),
+    email: p.email.trim(),
+    sort_code: p.sortCode.replace(/\D/g, ""),
+    account_number: p.accountNumber.replace(/\D/g, ""),
+    account_holder_name: p.accountHolderName.trim(),
+  });
+
+  let res: Response;
+  try {
+    res = await fetch(`${url}/functions/v1/create-connect-account`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: anon, Authorization: `Bearer ${token}` },
+      body,
+    });
+  } catch {
+    return { ok: false, error: "Couldn't reach the server. Please try again." };
+  }
+  const raw = await res.text();
+  let parsed: Record<string, unknown> | null = null;
+  try {
+    parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+  } catch {
+    parsed = null;
+  }
+  if (!res.ok || !parsed?.ok) {
+    return { ok: false, error: (parsed?.error as string) ?? `Setup failed (${res.status})` };
+  }
+
+  revalidatePath("/dashboard/settings");
+  revalidatePath("/dashboard/money");
+  return {
+    ok: true,
+    chargesEnabled: !!parsed.charges_enabled,
+    payoutsEnabled: !!parsed.payouts_enabled,
+    requirementsDue: (parsed.requirements_due as string[]) ?? [],
+    bankLast4: (parsed.bank_last4 as string) ?? "",
+  };
 }
 
 /** Change the signed-in user's password (WEB-57). */
