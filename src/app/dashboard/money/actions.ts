@@ -4,23 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
-
-/** £10 minimum, mirrors the app's MIN_CASHOUT_PENCE. */
-export const MIN_CASHOUT_PENCE = 1000;
-
-export type CashoutResult =
-  | {
-      ok: true;
-      transferredPence: number;
-      rowsPaid: number;
-      rowsFailed: number;
-    }
-  | {
-      ok: false;
-      error: "connect_not_ready" | "no_eligible_balance" | "below_minimum" | "unauthorized" | "network" | string;
-      minPence?: number;
-      balancePence?: number;
-    };
+import type { CashoutResult } from "@/lib/money-types";
 
 /**
  * Cash out available balance (WEB-65, live money). Calls the same

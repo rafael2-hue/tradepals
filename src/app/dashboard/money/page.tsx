@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { getEarnings } from "@/lib/finances";
 import { getPayoutBalance, getPayoutHistory } from "@/lib/payouts";
-import { MIN_CASHOUT_PENCE } from "@/app/dashboard/money/actions";
+import { MIN_CASHOUT_PENCE } from "@/lib/money-types";
 import MoneyTools from "@/components/dashboard/MoneyTools";
 
 export const dynamic = "force-dynamic";

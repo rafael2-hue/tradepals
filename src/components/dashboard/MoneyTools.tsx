@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Download } from "lucide-react";
-import { requestPayout, type CashoutResult } from "@/app/dashboard/money/actions";
+import { requestPayout } from "@/app/dashboard/money/actions";
+import { type CashoutResult } from "@/lib/money-types";
 
 type HistoryRow = { source: string; amount: number; paidAt: string | null; transferId: string | null };
 type Earnings = { moneyIn: number; net: number; paidCount: number };
