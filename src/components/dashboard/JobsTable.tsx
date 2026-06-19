@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Download, ArrowUpDown } from "lucide-react";
+import { Search, Download, ArrowUpDown, X } from "lucide-react";
 import { JOB_STATUS_META, type JobRow, type JobStatus, type StaffLite } from "@/lib/jobs-types";
+import { markComplete, markPaid } from "@/app/dashboard/jobs/actions";
 
 const STATUS_ORDER: JobStatus[] = ["new", "quoted", "invoiced", "paid"];
 type SortKey = "date" | "customer" | "value";
@@ -35,6 +36,8 @@ export default function JobsTable({
   const [unpaidOnly, setUnpaidOnly] = useState(false);
   const [staffFilter, setStaffFilter] = useState<string>("all");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "date", dir: -1 });
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [pending, startBulk] = useTransition();
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -61,9 +64,9 @@ export default function JobsTable({
     setSort((s) => (s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: key === "customer" ? 1 : -1 }));
   }
 
-  function exportCsv() {
+  function exportRows(list: JobRow[], filename: string) {
     const headers = ["Customer", "Address", "Status", "Assigned to", "Value", "Date"];
-    const lines = filtered.map((r) =>
+    const lines = list.map((r) =>
       [
         r.customer,
         r.address,
@@ -79,9 +82,32 @@ export default function JobsTable({
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "jobs.csv";
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  // ── Selection + bulk actions (WEB-48) ──────────────────────────────────────
+  const allSelected = filtered.length > 0 && filtered.every((r) => selected.has(r.id));
+  const selectedRows = filtered.filter((r) => selected.has(r.id));
+  function toggleRow(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+  function toggleAll() {
+    setSelected(allSelected ? new Set() : new Set(filtered.map((r) => r.id)));
+  }
+  function runBulk(fn: (id: string) => Promise<{ error: string | null }>) {
+    const ids = [...selected];
+    startBulk(async () => {
+      await Promise.all(ids.map((id) => fn(id)));
+      setSelected(new Set());
+      router.refresh();
+    });
   }
 
   const chips: { key: JobStatus | "all"; label: string }[] = [
@@ -145,7 +171,7 @@ export default function JobsTable({
         ) : null}
 
         <button
-          onClick={exportCsv}
+          onClick={() => exportRows(filtered, "jobs.csv")}
           className="ml-auto flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
         >
           <Download className="h-4 w-4" />
@@ -153,11 +179,56 @@ export default function JobsTable({
         </button>
       </div>
 
+      {/* Bulk-action bar (WEB-48) */}
+      {selected.size > 0 ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-canvas px-4 py-2.5">
+          <span className="text-[13px] font-medium text-ink">{selected.size} selected</span>
+          <button
+            onClick={() => runBulk(markComplete)}
+            disabled={pending}
+            className="rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50"
+          >
+            Mark complete
+          </button>
+          {canViewMoney ? (
+            <button
+              onClick={() => runBulk(markPaid)}
+              disabled={pending}
+              className="rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50"
+            >
+              Mark as paid
+            </button>
+          ) : null}
+          <button
+            onClick={() => exportRows(selectedRows, "jobs-selection.csv")}
+            disabled={pending}
+            className="rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50"
+          >
+            Export selected
+          </button>
+          <button
+            onClick={() => setSelected(new Set())}
+            className="ml-auto flex items-center gap-1 text-[13px] text-muted hover:text-ink"
+          >
+            <X className="h-3.5 w-3.5" /> Clear
+          </button>
+        </div>
+      ) : null}
+
       {/* Table */}
       <div className="mt-4 overflow-hidden rounded-[26px] border border-line bg-paper shadow-soft">
         <table className="w-full text-left">
           <thead>
             <tr className="border-b border-line text-[12px] uppercase tracking-wide text-faint">
+              <th className="w-10 px-5 py-3">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleAll}
+                  aria-label="Select all"
+                  className="h-4 w-4 cursor-pointer align-middle accent-brand-500"
+                />
+              </th>
               <th className="px-5 py-3 font-medium">
                 <button onClick={() => toggleSort("customer")} className="flex items-center gap-1 hover:text-ink">
                   Customer <ArrowUpDown className="h-3 w-3" />
@@ -183,7 +254,7 @@ export default function JobsTable({
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5 py-12 text-center text-[14px] text-faint">
+                <td colSpan={7} className="px-5 py-12 text-center text-[14px] text-faint">
                   No jobs match these filters.
                 </td>
               </tr>
@@ -194,8 +265,19 @@ export default function JobsTable({
                   <tr
                     key={r.id}
                     onClick={() => router.push(`/dashboard/jobs/${r.id}`)}
-                    className="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas"
+                    className={`cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas ${
+                      selected.has(r.id) ? "bg-brand-50/40" : ""
+                    }`}
                   >
+                    <td className="w-10 px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selected.has(r.id)}
+                        onChange={() => toggleRow(r.id)}
+                        aria-label={`Select ${r.customer}`}
+                        className="h-4 w-4 cursor-pointer align-middle accent-brand-500"
+                      />
+                    </td>
                     <td className="px-5 py-3.5 text-[15px] text-ink">{r.customer}</td>
                     <td className="hidden px-5 py-3.5 text-[14px] text-muted lg:table-cell">
                       {r.address || "—"}
