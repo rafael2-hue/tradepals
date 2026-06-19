@@ -126,6 +126,14 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
             >
               {detail.invoiced ? "View invoice" : "Convert to invoice"}
             </Link>
+            <a
+              href={`/pdf/quote/${detail.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-[44px] items-center justify-center rounded-full border border-line text-[14px] font-medium text-ink hover:bg-canvas"
+            >
+              Download PDF
+            </a>
           </div>
         </div>
       </div>

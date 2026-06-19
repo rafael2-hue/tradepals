@@ -149,6 +149,15 @@ export default async function CertificateDetailPage({ params }: { params: Promis
             </dl>
           </section>
 
+          <a
+            href={`/pdf/certificate/${cert.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[14px] font-medium text-white hover:bg-brand-600"
+          >
+            Download PDF
+          </a>
+
           {cert.jobId ? (
             <Link
               href={`/dashboard/jobs/${cert.jobId}`}
