@@ -1,0 +1,271 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, Trash2, Loader2, Pencil } from "lucide-react";
+import { saveCertificate } from "@/app/dashboard/certificates/actions";
+import { OBSERVATION_CODES, type CertEditFields, type CertObservationInput } from "@/lib/certificates-types";
+
+const FIELD =
+  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+const LABEL = "text-[12px] text-faint";
+
+type TextField = { key: keyof CertEditFields; label: string; type?: string; full?: boolean };
+
+const TEXT_SECTIONS: { id: string; title: string; fields: TextField[] }[] = [
+  {
+    id: "client",
+    title: "Client & installation",
+    fields: [
+      { key: "client_name", label: "Client name" },
+      { key: "client_phone", label: "Client phone" },
+      { key: "client_email", label: "Client email", type: "email" },
+      { key: "client_address", label: "Client address", full: true },
+      { key: "installation_address", label: "Installation address", full: true },
+      { key: "installation_description", label: "Installation description", full: true },
+      { key: "installation_occupier", label: "Occupier" },
+    ],
+  },
+  {
+    id: "contractor",
+    title: "Contractor & inspector",
+    fields: [
+      { key: "contractor_name", label: "Contractor name" },
+      { key: "contractor_registration", label: "Registration / scheme no." },
+      { key: "contractor_phone", label: "Contractor phone" },
+      { key: "contractor_email", label: "Contractor email", type: "email" },
+      { key: "inspector_name", label: "Inspector name" },
+      { key: "inspector_position", label: "Inspector position" },
+    ],
+  },
+  {
+    id: "supply",
+    title: "Supply & dates",
+    fields: [
+      { key: "supply_type", label: "Supply type" },
+      { key: "earthing_type", label: "Earthing arrangement" },
+      { key: "reason_for_inspection", label: "Reason for inspection", full: true },
+      { key: "date_of_inspection", label: "Date of inspection", type: "date" },
+      { key: "date_of_next_inspection", label: "Next inspection due", type: "date" },
+    ],
+  },
+];
+
+const NAV = [
+  { id: "cert", label: "Certificate" },
+  { id: "client", label: "Client" },
+  { id: "contractor", label: "Contractor" },
+  { id: "supply", label: "Supply" },
+  { id: "observations", label: "Observations" },
+  { id: "comments", label: "Comments" },
+];
+
+function Card({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-24 rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+      <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * BS 7671 certificate editor (WEB-61) — editable header sections + observations,
+ * saved to eicr_certificates. Circuits/inspection-schedule table, scan import
+ * and PDF export are follow-ups. Collapsed by default behind an Edit button.
+ */
+export default function CertificateEditor({ id, seed }: { id: string; seed: CertEditFields }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState<CertEditFields>(seed);
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  function set<K extends keyof CertEditFields>(key: K, value: CertEditFields[K]) {
+    setF((prev) => ({ ...prev, [key]: value }));
+  }
+  function setObs(i: number, patch: Partial<CertObservationInput>) {
+    setF((prev) => ({
+      ...prev,
+      observations: prev.observations.map((o, x) => (x === i ? { ...o, ...patch } : o)),
+    }));
+  }
+
+  function save() {
+    setMsg(null);
+    start(async () => {
+      const { error } = await saveCertificate(id, f);
+      if (error) setMsg({ ok: false, text: error });
+      else {
+        setMsg({ ok: true, text: "Certificate saved." });
+        router.refresh();
+      }
+    });
+  }
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-line bg-paper py-3.5 text-[14px] font-medium text-ink hover:bg-canvas"
+      >
+        <Pencil className="h-4 w-4" /> Edit certificate
+      </button>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Section nav + save */}
+      <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-full border border-line bg-paper/90 px-3 py-2 shadow-soft backdrop-blur">
+        {NAV.map((n) => (
+          <a key={n.id} href={`#${n.id}`} className="rounded-full px-2.5 py-1 text-[12px] font-medium text-muted hover:bg-canvas hover:text-ink">
+            {n.label}
+          </a>
+        ))}
+        <button
+          onClick={save}
+          disabled={pending}
+          className="ml-auto flex h-[36px] items-center gap-2 rounded-full bg-brand-500 px-4 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+        >
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save
+        </button>
+      </div>
+      {msg ? <p className={`text-[13px] ${msg.ok ? "text-green-600" : "text-red-600"}`}>{msg.text}</p> : null}
+
+      {/* Certificate */}
+      <Card id="cert" title="Certificate">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5">
+            <span className={LABEL}>Certificate no.</span>
+            <input className={FIELD} value={f.certificate_number} onChange={(e) => set("certificate_number", e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={LABEL}>Certification body</span>
+            <input className={FIELD} value={f.certification_body} onChange={(e) => set("certification_body", e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={LABEL}>Overall condition</span>
+            <select className={FIELD} value={f.overall_condition} onChange={(e) => set("overall_condition", e.target.value)}>
+              <option value="">—</option>
+              <option value="satisfactory">Satisfactory</option>
+              <option value="unsatisfactory">Unsatisfactory</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={LABEL}>Status</span>
+            <select className={FIELD} value={f.status} onChange={(e) => set("status", e.target.value)}>
+              <option value="in_progress">In progress</option>
+              <option value="completed">Completed</option>
+            </select>
+          </label>
+        </div>
+      </Card>
+
+      {/* Config-driven text sections */}
+      {TEXT_SECTIONS.map((sec) => (
+        <Card key={sec.id} id={sec.id} title={sec.title}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {sec.fields.map((fl) => (
+              <label key={fl.key} className={`flex flex-col gap-1.5 ${fl.full ? "sm:col-span-2" : ""}`}>
+                <span className={LABEL}>{fl.label}</span>
+                <input
+                  className={FIELD}
+                  type={fl.type ?? "text"}
+                  value={f[fl.key] as string}
+                  onChange={(e) => set(fl.key, e.target.value as CertEditFields[typeof fl.key])}
+                />
+              </label>
+            ))}
+          </div>
+        </Card>
+      ))}
+
+      {/* Observations */}
+      <Card id="observations" title="Observations">
+        <div className="space-y-3">
+          {f.observations.map((o, i) => (
+            <div key={i} className="rounded-xl border border-line bg-canvas p-3">
+              <div className="flex items-start gap-2">
+                <select
+                  className="h-[42px] w-20 shrink-0 rounded-lg border border-line bg-paper px-2 text-[14px] text-ink outline-none focus:border-brand-400"
+                  value={o.code}
+                  onChange={(e) => setObs(i, { code: e.target.value })}
+                >
+                  <option value="">—</option>
+                  {OBSERVATION_CODES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[14px] text-ink outline-none focus:border-brand-400"
+                  placeholder="Observation"
+                  value={o.description}
+                  onChange={(e) => setObs(i, { description: e.target.value })}
+                />
+                <button
+                  onClick={() => setF((p) => ({ ...p, observations: p.observations.filter((_, x) => x !== i) }))}
+                  className="shrink-0 rounded-lg p-2.5 text-faint hover:bg-paper hover:text-red-600"
+                  aria-label="Remove observation"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <input
+                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[14px] text-ink outline-none focus:border-brand-400"
+                  placeholder="Location"
+                  value={o.location}
+                  onChange={(e) => setObs(i, { location: e.target.value })}
+                />
+                <input
+                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[14px] text-ink outline-none focus:border-brand-400"
+                  placeholder="Recommendation"
+                  value={o.recommendation}
+                  onChange={(e) => setObs(i, { recommendation: e.target.value })}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+        <button
+          onClick={() =>
+            setF((p) => ({
+              ...p,
+              observations: [...p.observations, { code: "", description: "", location: "", recommendation: "" }],
+            }))
+          }
+          className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline"
+        >
+          <Plus className="h-3.5 w-3.5" /> Add observation
+        </button>
+      </Card>
+
+      {/* Comments */}
+      <Card id="comments" title="Overall comments">
+        <textarea
+          className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+          rows={3}
+          value={f.overall_comments}
+          onChange={(e) => set("overall_comments", e.target.value)}
+        />
+      </Card>
+
+      <div className="flex items-center gap-3">
+        <button
+          onClick={save}
+          disabled={pending}
+          className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+        >
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save certificate
+        </button>
+        <button onClick={() => setOpen(false)} className="text-[14px] text-muted hover:text-ink">
+          Close editor
+        </button>
+        {msg ? <span className={`text-[13px] ${msg.ok ? "text-green-600" : "text-red-600"}`}>{msg.text}</span> : null}
+      </div>
+    </div>
+  );
+}

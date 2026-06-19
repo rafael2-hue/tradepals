@@ -39,3 +39,42 @@ export type CertRow = {
   inspectionDate: string | null;
   createdAt: string | null;
 };
+
+/** BS 7671 observation/defect codes (severity order). */
+export const OBSERVATION_CODES = ["C1", "C2", "C3", "FI"] as const;
+
+export type CertObservationInput = {
+  code: string;
+  description: string;
+  location: string;
+  recommendation: string;
+};
+
+/** The editable subset of a certificate the web editor writes (WEB-61). The
+ *  full circuit/inspection-schedule table + scan import + PDF stay as follow-ups. */
+export type CertEditFields = {
+  status: string;
+  certificate_number: string;
+  certification_body: string;
+  overall_condition: string;
+  client_name: string;
+  client_address: string;
+  client_phone: string;
+  client_email: string;
+  installation_address: string;
+  installation_description: string;
+  installation_occupier: string;
+  contractor_name: string;
+  contractor_registration: string;
+  contractor_phone: string;
+  contractor_email: string;
+  inspector_name: string;
+  inspector_position: string;
+  supply_type: string;
+  earthing_type: string;
+  reason_for_inspection: string;
+  date_of_inspection: string;
+  date_of_next_inspection: string;
+  overall_comments: string;
+  observations: CertObservationInput[];
+};

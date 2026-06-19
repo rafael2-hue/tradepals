@@ -3,12 +3,14 @@ import { ArrowLeft } from "lucide-react";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import {
   getCertificate,
+  getCertEditFields,
   CERT_TYPE_META,
   CERT_STATUS_META,
   CERT_OUTCOME_META,
   OBSERVATION_CODE_META,
   type CertObservation,
 } from "@/lib/certificates";
+import CertificateEditor from "@/components/dashboard/CertificateEditor";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +42,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 
-  const cert = await getCertificate(ctx, id);
+  const [cert, editFields] = await Promise.all([getCertificate(ctx, id), getCertEditFields(ctx, id)]);
   if (!cert) {
     return (
       <div className="px-6 py-10 sm:px-10">
@@ -80,6 +82,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
 
       <div className="mt-7 grid gap-6 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
+          {editFields ? <CertificateEditor id={cert.id} seed={editFields} /> : null}
           <Section title="Installation">
             <dl className="grid gap-3 sm:grid-cols-2">
               <Field label="Client" value={cert.clientName} />

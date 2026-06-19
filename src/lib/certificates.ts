@@ -5,9 +5,10 @@ import {
   type CertStatus,
   type CertOutcome,
   type CertRow,
+  type CertEditFields,
 } from "@/lib/certificates-types";
 
-export type { CertType, CertStatus, CertOutcome, CertRow } from "@/lib/certificates-types";
+export type { CertType, CertStatus, CertOutcome, CertRow, CertEditFields, CertObservationInput } from "@/lib/certificates-types";
 export { CERT_TYPE_META, CERT_STATUS_META, CERT_OUTCOME_META, OBSERVATION_CODE_META } from "@/lib/certificates-types";
 
 /**
@@ -107,6 +108,55 @@ export type CertDetail = {
   createdAt: string | null;
   completedAt: string | null;
 };
+
+const EDIT_COLUMNS =
+  "id, status, certificate_number, certification_body, overall_condition, client_name, client_address, client_phone, client_email, installation_address, installation_description, installation_occupier, contractor_name, contractor_registration, contractor_phone, contractor_email, inspector_name, inspector_position, supply_type, earthing_type, reason_for_inspection, date_of_inspection, date_of_next_inspection, overall_comments, observations";
+
+/** Editable field values for the cert editor (WEB-61), nulls coerced to "". */
+export async function getCertEditFields(ctx: AuthCtx, id: string): Promise<CertEditFields | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("eicr_certificates")
+    .select(EDIT_COLUMNS)
+    .eq("id", id)
+    .eq("electrician_id", ctx.userId)
+    .maybeSingle();
+  if (!data) return null;
+  const r = data as Record<string, unknown>;
+  const s = (k: string) => (r[k] == null ? "" : String(r[k]));
+  const obs = Array.isArray(r.observations) ? (r.observations as Record<string, unknown>[]) : [];
+  return {
+    status: s("status") || "in_progress",
+    certificate_number: s("certificate_number"),
+    certification_body: s("certification_body"),
+    overall_condition: s("overall_condition"),
+    client_name: s("client_name"),
+    client_address: s("client_address"),
+    client_phone: s("client_phone"),
+    client_email: s("client_email"),
+    installation_address: s("installation_address"),
+    installation_description: s("installation_description"),
+    installation_occupier: s("installation_occupier"),
+    contractor_name: s("contractor_name"),
+    contractor_registration: s("contractor_registration"),
+    contractor_phone: s("contractor_phone"),
+    contractor_email: s("contractor_email"),
+    inspector_name: s("inspector_name"),
+    inspector_position: s("inspector_position"),
+    supply_type: s("supply_type"),
+    earthing_type: s("earthing_type"),
+    reason_for_inspection: s("reason_for_inspection"),
+    date_of_inspection: s("date_of_inspection"),
+    date_of_next_inspection: s("date_of_next_inspection"),
+    overall_comments: s("overall_comments"),
+    observations: obs.map((o) => ({
+      code: String(o.code ?? ""),
+      description: String(o.description ?? ""),
+      location: String(o.location ?? ""),
+      recommendation: String(o.recommendation ?? ""),
+    })),
+  };
+}
 
 export async function getCertificate(ctx: AuthCtx, id: string): Promise<CertDetail | null> {
   const supabase = await createClient();
