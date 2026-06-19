@@ -12,6 +12,7 @@ import {
 import JobActions from "@/components/dashboard/JobActions";
 import JobActivity from "@/components/dashboard/JobActivity";
 import JobNotes from "@/components/dashboard/JobNotes";
+import PassLead from "@/components/dashboard/PassLead";
 
 export const dynamic = "force-dynamic";
 
@@ -226,6 +227,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             isPaid={job.status === "paid"}
             isCompleted={job.completed}
           />
+
+          {access.can("pass_leads") ? <PassLead jobId={job.id} /> : null}
         </div>
       </div>
     </div>

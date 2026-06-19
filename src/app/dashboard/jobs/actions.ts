@@ -2,6 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthContext } from "@/lib/auth";
+import { deriveAccess } from "@/lib/access";
+
+export type SendReferralResult =
+  | { ok: true; kind: "assigned"; referee_name: string; referral_id: string }
+  | { ok: true; kind: "invited"; email: string; invite_id: string }
+  | { ok: false; error: string };
 
 /**
  * Job actions for the control center (WEB-38). Reassignment goes through the
@@ -80,4 +87,38 @@ export async function markPaid(jobId: string): Promise<{ error: string | null }>
   });
   revalidate(jobId);
   return { error: null };
+}
+
+/**
+ * Pass a lead to another electrician (WEB-49). Reuses the app's `send-referral`
+ * edge fn (match → reassign + referrals row, or invite → pending_invites + email)
+ * via the user's session so the referrer is the signed-in electrician. The sender
+ * picks the commission rate (server clamps to [0.01, 0.30]). Gated by pass_leads.
+ */
+export async function passLead(
+  jobId: string,
+  refereeEmail: string,
+  note: string,
+  commissionRate: number,
+): Promise<SendReferralResult> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "You're not signed in." };
+  if (!deriveAccess(ctx).can("pass_leads"))
+    return { ok: false, error: "You don't have permission to pass leads." };
+
+  const email = refereeEmail.trim().toLowerCase();
+  if (!email) return { ok: false, error: "Enter the electrician's email." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.functions.invoke("send-referral", {
+    body: {
+      job_id: jobId,
+      referee_email: email,
+      note: note.trim() || null,
+      commission_rate: commissionRate,
+    },
+  });
+  if (error) return { ok: false, error: error.message || "Couldn't send the lead." };
+  revalidate(jobId);
+  return data as SendReferralResult;
 }
