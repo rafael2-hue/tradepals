@@ -1,7 +1,14 @@
 "use client";
 
 import { Download } from "lucide-react";
-import { type ReportData } from "@/lib/reporting-types";
+import { useRouter } from "next/navigation";
+import {
+  type ReportData,
+  type RangeKey,
+  type Granularity,
+  RANGE_LABEL,
+  GRANULARITIES,
+} from "@/lib/reporting-types";
 
 function gbp(n: number, dp = 0): string {
   return new Intl.NumberFormat("en-GB", {
@@ -22,10 +29,19 @@ function Tile({ label, value }: { label: string; value: string }) {
 }
 
 export default function ReportingView({ data }: { data: ReportData }) {
-  const { totals, monthly, funnel, certs, staff } = data;
-  const maxRevenue = Math.max(1, ...monthly.map((m) => m.revenue));
+  const { totals, series, funnel, certs, staff, range, granularity, avgTimeToPaidDays } = data;
+  const router = useRouter();
+  const maxRevenue = Math.max(1, ...series.map((m) => m.revenue));
   const topFunnel = Math.max(1, funnel[0]?.count ?? 1);
   const conversion = funnel[0]?.count ? Math.round((funnel[2].count / funnel[0].count) * 100) : 0;
+  const showBarValues = series.length <= 12;
+
+  function go(next: { range?: RangeKey; gran?: Granularity }) {
+    const params = new URLSearchParams();
+    params.set("range", next.range ?? range);
+    params.set("gran", next.gran ?? granularity);
+    router.push(`/dashboard/reporting?${params.toString()}`);
+  }
 
   function exportCsv() {
     const rows = [
@@ -34,7 +50,8 @@ export default function ReportingView({ data }: { data: ReportData }) {
       ["Totals", "This month", String(totals.thisMonth)],
       ["Totals", "Outstanding", String(totals.outstanding)],
       ["Totals", "Paid jobs", String(totals.paidCount)],
-      ...monthly.map((m) => ["Revenue by month", m.label, String(m.revenue)]),
+      ["Totals", "Avg time to paid (days)", avgTimeToPaidDays != null ? String(avgTimeToPaidDays) : ""],
+      ...series.map((m) => [`Revenue (${granularity})`, m.label, String(m.revenue)]),
       ...funnel.map((f) => ["Funnel", f.label, String(f.count)]),
       ["Certificates", "Completed", String(certs.completed)],
       ["Certificates", "Outstanding", String(certs.outstanding)],
@@ -51,7 +68,31 @@ export default function ReportingView({ data }: { data: ReportData }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2.5">
+        <select
+          value={range}
+          onChange={(e) => go({ range: e.target.value as RangeKey })}
+          className="rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] text-muted outline-none"
+        >
+          {(Object.keys(RANGE_LABEL) as RangeKey[]).map((r) => (
+            <option key={r} value={r}>
+              {RANGE_LABEL[r]}
+            </option>
+          ))}
+        </select>
+        <div className="flex items-center gap-1 rounded-full border border-line bg-paper p-0.5">
+          {GRANULARITIES.map((g) => (
+            <button
+              key={g}
+              onClick={() => go({ gran: g })}
+              className={`rounded-full px-3 py-1 text-[13px] font-medium capitalize transition-colors ${
+                granularity === g ? "bg-ink text-white" : "text-muted hover:text-ink"
+              }`}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
         <button
           onClick={exportCsv}
           className="flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
@@ -60,31 +101,39 @@ export default function ReportingView({ data }: { data: ReportData }) {
         </button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Tile label="Money in (all time)" value={gbp(totals.moneyIn)} />
         <Tile label="This month" value={gbp(totals.thisMonth)} />
         <Tile label="Outstanding" value={gbp(totals.outstanding)} />
         <Tile label="Paid jobs" value={String(totals.paidCount)} />
+        <Tile
+          label="Avg time to paid"
+          value={avgTimeToPaidDays != null ? `${avgTimeToPaidDays} day${avgTimeToPaidDays === 1 ? "" : "s"}` : "—"}
+        />
       </div>
 
       {/* Revenue over time */}
       <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft sm:p-6">
-        <h2 className="text-[15px] font-semibold text-ink">Revenue — last 6 months</h2>
-        <div className="mt-5 flex h-44 items-end gap-3">
-          {monthly.map((m) => (
-            <div key={m.label} className="flex flex-1 flex-col items-center gap-2">
-              <span className="text-[12px] text-faint">{m.revenue ? gbp(m.revenue) : ""}</span>
-              <div className="flex w-full flex-1 items-end">
-                <div
-                  className="w-full rounded-t-lg bg-brand-500"
-                  style={{ height: `${Math.max(2, (m.revenue / maxRevenue) * 100)}%` }}
-                  title={`${m.label}: ${gbp(m.revenue)}`}
-                />
+        <h2 className="text-[15px] font-semibold text-ink">Revenue — {RANGE_LABEL[range]}</h2>
+        {series.length === 0 ? (
+          <p className="mt-4 text-[14px] text-faint">No revenue in this range.</p>
+        ) : (
+          <div className="mt-5 flex h-44 items-end gap-2 overflow-x-auto pb-1">
+            {series.map((m, i) => (
+              <div key={`${m.label}-${i}`} className="flex min-w-[26px] flex-1 flex-col items-center gap-2">
+                <span className="h-4 text-[11px] text-faint">{showBarValues && m.revenue ? gbp(m.revenue) : ""}</span>
+                <div className="flex w-full flex-1 items-end">
+                  <div
+                    className="w-full rounded-t-lg bg-brand-500"
+                    style={{ height: `${Math.max(2, (m.revenue / maxRevenue) * 100)}%` }}
+                    title={`${m.label}: ${gbp(m.revenue)}`}
+                  />
+                </div>
+                <span className="max-w-full truncate text-[11px] text-muted">{m.label}</span>
               </div>
-              <span className="text-[12px] text-muted">{m.label}</span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
