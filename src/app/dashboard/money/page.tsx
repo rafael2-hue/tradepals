@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { getEarnings } from "@/lib/finances";
 import { getPayoutBalance, getPayoutHistory } from "@/lib/payouts";
+import { MIN_CASHOUT_PENCE } from "@/app/dashboard/money/actions";
+import MoneyTools from "@/components/dashboard/MoneyTools";
 
 export const dynamic = "force-dynamic";
 
@@ -48,11 +50,10 @@ export default async function MoneyPage() {
         </p>
       </header>
 
-      {/* Earnings — the receipts surface; commission is shown here only */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Earnings — money in, your share, available to pay out (no fee line — WEB-60) */}
+      <div className="grid gap-4 sm:grid-cols-3">
         <Tile label="Money in" value={gbp(earnings.moneyIn)} sub={`${earnings.paidCount} paid invoices`} />
-        <Tile label="Processing fee (2.9%)" value={`− ${gbp(earnings.commission)}`} />
-        <Tile label="Your earnings" value={gbp(earnings.net)} sub="after processing fee" />
+        <Tile label="Your earnings" value={gbp(earnings.net)} />
         <Tile label="Available to pay out" value={gbp(balance.availableNow)} />
       </div>
 
@@ -74,9 +75,17 @@ export default async function MoneyPage() {
               <dd className="text-[14px] text-ink">{gbp(balance.lifetimePaid)}</dd>
             </div>
           </dl>
-          <p className="mt-4 text-[12px] text-faint">
-            Cashing out from the web is coming next — payouts currently run nightly and from the app.
-          </p>
+          <MoneyTools
+            availableNow={balance.availableNow}
+            minPounds={MIN_CASHOUT_PENCE / 100}
+            history={history.map((h) => ({
+              source: h.source,
+              amount: h.amount,
+              paidAt: h.paidAt,
+              transferId: h.transferId,
+            }))}
+            earnings={{ moneyIn: earnings.moneyIn, net: earnings.net, paidCount: earnings.paidCount }}
+          />
         </section>
 
         {/* Payout history */}
