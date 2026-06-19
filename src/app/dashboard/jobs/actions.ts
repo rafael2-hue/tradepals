@@ -46,6 +46,24 @@ export async function markComplete(jobId: string): Promise<{ error: string | nul
   return { error: null };
 }
 
+export async function markInvoiced(jobId: string): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const sentAt = new Date().toISOString();
+  const { error } = await supabase
+    .from("jobs")
+    .update({ invoice_status: "sent", invoice_sent_at: sentAt })
+    .eq("id", jobId);
+  if (error) return { error: error.message };
+  await supabase.rpc("append_job_event", {
+    p_job_id: jobId,
+    p_type: "invoice_sent",
+    p_title: "Marked as invoiced",
+    p_occurred_at: sentAt,
+  });
+  revalidate(jobId);
+  return { error: null };
+}
+
 export async function markPaid(jobId: string): Promise<{ error: string | null }> {
   const supabase = await createClient();
   const paidAt = new Date().toISOString();

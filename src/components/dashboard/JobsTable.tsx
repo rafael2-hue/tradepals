@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Download, ArrowUpDown, X } from "lucide-react";
 import { JOB_STATUS_META, type JobRow, type JobStatus, type StaffLite } from "@/lib/jobs-types";
-import { markComplete, markPaid } from "@/app/dashboard/jobs/actions";
+import { markComplete, markInvoiced, markPaid } from "@/app/dashboard/jobs/actions";
 
 const STATUS_ORDER: JobStatus[] = ["new", "quoted", "invoiced", "paid"];
 type SortKey = "date" | "customer" | "value";
@@ -38,6 +38,8 @@ export default function JobsTable({
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "date", dir: -1 });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, startBulk] = useTransition();
+  const [view, setView] = useState<"list" | "board">("list");
+  const [dragId, setDragId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -110,6 +112,21 @@ export default function JobsTable({
     });
   }
 
+  // ── Board / kanban (WEB-47) ────────────────────────────────────────────────
+  // Only the forward money transitions write cleanly (status is derived), so a
+  // card can be dragged onto Invoiced or Paid; other columns are view-only.
+  function handleDrop(target: JobStatus) {
+    const id = dragId;
+    setDragId(null);
+    if (!id) return;
+    const fn = target === "paid" ? markPaid : target === "invoiced" ? markInvoiced : null;
+    if (!fn) return;
+    startBulk(async () => {
+      await fn(id);
+      router.refresh();
+    });
+  }
+
   const chips: { key: JobStatus | "all"; label: string }[] = [
     { key: "all", label: "All" },
     ...STATUS_ORDER.map((s) => ({ key: s, label: JOB_STATUS_META[s].label })),
@@ -170,9 +187,23 @@ export default function JobsTable({
           </select>
         ) : null}
 
+        <div className="ml-auto flex items-center gap-1.5 rounded-full border border-line bg-paper p-0.5">
+          {(["list", "board"] as const).map((v) => (
+            <button
+              key={v}
+              onClick={() => setView(v)}
+              className={`rounded-full px-3 py-1 text-[13px] font-medium capitalize transition-colors ${
+                view === v ? "bg-ink text-white" : "text-muted hover:text-ink"
+              }`}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+
         <button
           onClick={() => exportRows(filtered, "jobs.csv")}
-          className="ml-auto flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
+          className="flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
         >
           <Download className="h-4 w-4" />
           Export
@@ -180,7 +211,7 @@ export default function JobsTable({
       </div>
 
       {/* Bulk-action bar (WEB-48) */}
-      {selected.size > 0 ? (
+      {view === "list" && selected.size > 0 ? (
         <div className="mt-3 flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-canvas px-4 py-2.5">
           <span className="text-[13px] font-medium text-ink">{selected.size} selected</span>
           <button
@@ -215,6 +246,63 @@ export default function JobsTable({
         </div>
       ) : null}
 
+      {/* Board view (WEB-47) */}
+      {view === "board" ? (
+        <div className="mt-4 flex gap-4 overflow-x-auto pb-2">
+          {STATUS_ORDER.map((key) => {
+            const colRows = filtered.filter((r) => r.status === key);
+            const droppable = key === "invoiced" || key === "paid";
+            return (
+              <div
+                key={key}
+                onDragOver={(e) => {
+                  if (droppable) e.preventDefault();
+                }}
+                onDrop={() => handleDrop(key)}
+                className="flex w-72 shrink-0 flex-col rounded-2xl border border-line bg-canvas/60 p-3"
+              >
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <span className="text-[13px] font-semibold text-ink">{JOB_STATUS_META[key].label}</span>
+                  <span className="text-[12px] text-faint">{colRows.length}</span>
+                </div>
+                <div className="flex flex-col gap-2">
+                  {colRows.map((r) => (
+                    <div
+                      key={r.id}
+                      draggable
+                      onDragStart={() => setDragId(r.id)}
+                      onDragEnd={() => setDragId(null)}
+                      onClick={() => router.push(`/dashboard/jobs/${r.id}`)}
+                      className="cursor-pointer rounded-xl border border-line bg-paper p-3 shadow-soft transition-colors hover:border-ink/20"
+                    >
+                      <p className="truncate text-[14px] font-medium text-ink">{r.customer}</p>
+                      {r.address ? (
+                        <p className="mt-0.5 truncate text-[12px] text-muted">{r.address}</p>
+                      ) : null}
+                      <div className="mt-2 flex items-center justify-between">
+                        {canViewMoney ? (
+                          <span className="text-[13px] text-ink">{r.value ? gbp(r.value) : "—"}</span>
+                        ) : (
+                          <span />
+                        )}
+                        <span className="text-[11px] text-faint">
+                          {r.createdAt
+                            ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+                            : ""}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                  {colRows.length === 0 ? (
+                    <p className="px-1 py-6 text-center text-[12px] text-faint">—</p>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <>
       {/* Table */}
       <div className="mt-4 overflow-hidden rounded-[26px] border border-line bg-paper shadow-soft">
         <table className="w-full text-left">
@@ -313,6 +401,8 @@ export default function JobsTable({
       <p className="mt-3 text-[13px] text-faint">
         {filtered.length} of {rows.length} {rows.length === 1 ? "job" : "jobs"}
       </p>
+        </>
+      )}
     </div>
   );
 }
