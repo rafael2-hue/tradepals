@@ -10,6 +10,8 @@ export async function callGeminiJSON(args: {
   prompt: string;
   audioBase64?: string;
   audioMime?: string;
+  imageBase64?: string;
+  imageMime?: string;
 }): Promise<Record<string, unknown>> {
   const supabase = await createClient();
   const {
@@ -23,6 +25,9 @@ export async function callGeminiJSON(args: {
   const parts: unknown[] = [{ text: args.prompt }];
   if (args.audioBase64) {
     parts.push({ inlineData: { mimeType: args.audioMime || "audio/webm", data: args.audioBase64 } });
+  }
+  if (args.imageBase64) {
+    parts.push({ inlineData: { mimeType: args.imageMime || "image/jpeg", data: args.imageBase64 } });
   }
 
   const res = await fetch(`${url}/functions/v1/gemini-rest-proxy`, {

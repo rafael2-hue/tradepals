@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Loader2, Pencil } from "lucide-react";
-import { saveCertificate } from "@/app/dashboard/certificates/actions";
+import { Plus, Trash2, Loader2, Pencil, ScanLine } from "lucide-react";
+import { saveCertificate, extractCertFromImage } from "@/app/dashboard/certificates/actions";
 import {
   OBSERVATION_CODES,
   type CertEditFields,
@@ -109,6 +109,9 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
   const [f, setF] = useState<CertEditFields>(seed);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanMsg, setScanMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   function set<K extends keyof CertEditFields>(key: K, value: CertEditFields[K]) {
     setF((prev) => ({ ...prev, [key]: value }));
@@ -138,14 +141,71 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
     });
   }
 
+  async function fileToBase64(file: File): Promise<{ base64: string; mime: string }> {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return { base64: btoa(bin), mime: file.type || "image/jpeg" };
+  }
+  function applyScan(fields: Partial<CertEditFields>) {
+    setF((prev) => {
+      const next: CertEditFields = { ...prev };
+      for (const [k, v] of Object.entries(fields)) {
+        if (v == null) continue;
+        if (Array.isArray(v)) {
+          if (v.length) (next as Record<string, unknown>)[k] = v;
+        } else if (typeof v === "string") {
+          if (v.trim()) (next as Record<string, unknown>)[k] = v;
+        } else {
+          (next as Record<string, unknown>)[k] = v;
+        }
+      }
+      return next;
+    });
+  }
+  async function onScanFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setScanMsg(null);
+    setScanning(true);
+    setOpen(true);
+    try {
+      const { base64, mime } = await fileToBase64(file);
+      const res = await extractCertFromImage(base64, mime);
+      if (!res.ok) setScanMsg({ ok: false, text: res.error });
+      else {
+        applyScan(res.fields);
+        setScanMsg({ ok: true, text: "Scanned — review the fields and save." });
+      }
+    } catch {
+      setScanMsg({ ok: false, text: "Couldn't read that image." });
+    }
+    setScanning(false);
+  }
+
+  const scanInput = <input ref={fileRef} type="file" accept="image/*" onChange={onScanFile} className="hidden" />;
+
   if (!open) {
     return (
-      <button
-        onClick={() => setOpen(true)}
-        className="flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-line bg-paper py-3.5 text-[14px] font-medium text-ink hover:bg-canvas"
-      >
-        <Pencil className="h-4 w-4" /> Edit certificate
-      </button>
+      <div className="flex flex-wrap items-center gap-2.5">
+        {scanInput}
+        <button
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center justify-center gap-2 rounded-[22px] border border-dashed border-line bg-paper px-4 py-3.5 text-[14px] font-medium text-ink hover:bg-canvas"
+        >
+          <Pencil className="h-4 w-4" /> Edit certificate
+        </button>
+        <button
+          onClick={() => fileRef.current?.click()}
+          disabled={scanning}
+          className="inline-flex items-center justify-center gap-2 rounded-[22px] border border-dashed border-line bg-paper px-4 py-3.5 text-[14px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
+        >
+          {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />} Scan a cert
+        </button>
+        {scanMsg ? <span className={`text-[13px] ${scanMsg.ok ? "text-green-600" : "text-red-600"}`}>{scanMsg.text}</span> : null}
+      </div>
     );
   }
 
@@ -159,13 +219,22 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
           </a>
         ))}
         <button
+          onClick={() => fileRef.current?.click()}
+          disabled={scanning}
+          className="ml-auto inline-flex h-[36px] items-center gap-2 rounded-full border border-line bg-paper px-3 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
+        >
+          {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />} Scan
+        </button>
+        <button
           onClick={save}
           disabled={pending}
-          className="ml-auto flex h-[36px] items-center gap-2 rounded-full bg-brand-500 px-4 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+          className="flex h-[36px] items-center gap-2 rounded-full bg-brand-500 px-4 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
         >
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save
         </button>
       </div>
+      {scanInput}
+      {scanMsg ? <p className={`text-[13px] ${scanMsg.ok ? "text-green-600" : "text-red-600"}`}>{scanMsg.text}</p> : null}
       {msg ? <p className={`text-[13px] ${msg.ok ? "text-green-600" : "text-red-600"}`}>{msg.text}</p> : null}
 
       {/* Certificate */}

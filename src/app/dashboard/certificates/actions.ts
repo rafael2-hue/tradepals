@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { CertEditFields } from "@/lib/certificates-types";
+import { getAuthContext } from "@/lib/auth";
+import { callGeminiJSON } from "@/lib/gemini";
+import type { CertEditFields, CertObservationInput, CertCircuitInput } from "@/lib/certificates-types";
 
 /**
  * Save the editable header + observations of a certificate (WEB-61). Writes the
@@ -79,4 +81,88 @@ export async function saveCertificate(id: string, f: CertEditFields): Promise<{ 
   revalidatePath("/dashboard/certificates");
   revalidatePath("/dashboard");
   return { error: null };
+}
+
+/**
+ * Scan-import (WEB-61): extract certificate fields from an uploaded image via the
+ * Gemini proxy (multimodal) and return them to prefill the editor. Web-only — no
+ * dependency on the app's blueprint/template system; the electrician reviews +
+ * saves with saveCertificate.
+ */
+export async function extractCertFromImage(
+  imageBase64: string,
+  imageMime: string,
+): Promise<{ ok: true; fields: Partial<CertEditFields> } | { ok: false; error: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  if (!imageBase64) return { ok: false, error: "Choose an image to scan." };
+
+  const prompt = [
+    "Extract the fields from this UK electrical certificate (EICR/EIC/MEIWC) image.",
+    "Return ONLY a JSON object (no markdown) with any of these keys you can read; OMIT keys you can't:",
+    '{"certificate_number": string, "certification_body": string, "overall_condition": "satisfactory"|"unsatisfactory", "client_name": string, "client_address": string, "installation_address": string, "installation_description": string, "contractor_name": string, "contractor_registration": string, "inspector_name": string, "supply_type": string, "earthing_type": string, "date_of_inspection": "YYYY-MM-DD", "date_of_next_inspection": "YYYY-MM-DD", "overall_comments": string, "observations": [{"code": "C1"|"C2"|"C3"|"FI", "description": string, "location": string, "recommendation": string}], "circuits": [{"circuitNumber": number, "circuitDesignation": string, "typeOfWiring": string, "overcurrentDevice": string, "overcurrentRating": number, "zs": number, "insulationResistanceLN": number, "rcdTripTime": number, "polarity": boolean}]}',
+  ].join("\n");
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = await callGeminiJSON({ prompt, imageBase64, imageMime });
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Scan failed." };
+  }
+
+  const str = (k: string) => (typeof parsed[k] === "string" && (parsed[k] as string).trim() ? (parsed[k] as string).trim() : undefined);
+  const num = (v: unknown) => (v == null || v === "" ? undefined : Number(v));
+  const fields: Partial<CertEditFields> = {};
+  for (const k of [
+    "certificate_number",
+    "certification_body",
+    "overall_condition",
+    "client_name",
+    "client_address",
+    "installation_address",
+    "installation_description",
+    "contractor_name",
+    "contractor_registration",
+    "inspector_name",
+    "supply_type",
+    "earthing_type",
+    "date_of_inspection",
+    "date_of_next_inspection",
+    "overall_comments",
+  ] as const) {
+    const v = str(k);
+    if (v !== undefined) (fields as Record<string, unknown>)[k] = v;
+  }
+  if (Array.isArray(parsed.observations)) {
+    fields.observations = (parsed.observations as Record<string, unknown>[]).map((o): CertObservationInput => ({
+      code: String(o.code ?? ""),
+      description: String(o.description ?? ""),
+      location: String(o.location ?? ""),
+      recommendation: String(o.recommendation ?? ""),
+    }));
+  }
+  if (Array.isArray(parsed.circuits)) {
+    fields.circuits = (parsed.circuits as Record<string, unknown>[]).map((c): CertCircuitInput => ({
+      circuitNumber: num(c.circuitNumber),
+      circuitDesignation: String(c.circuitDesignation ?? ""),
+      typeOfWiring: String(c.typeOfWiring ?? ""),
+      referenceMethod: String(c.referenceMethod ?? ""),
+      overcurrentDevice: String(c.overcurrentDevice ?? ""),
+      overcurrentRating: num(c.overcurrentRating),
+      conductorSizeLive: String(c.conductorSizeLive ?? ""),
+      conductorSizeCpc: String(c.conductorSizeCpc ?? ""),
+      rcdPresent: Boolean(c.rcdPresent),
+      rcdRating: num(c.rcdRating),
+      rcdTripTime: num(c.rcdTripTime),
+      continuityR1R2: num(c.continuityR1R2),
+      continuityR2: num(c.continuityR2),
+      insulationResistanceLN: num(c.insulationResistanceLN),
+      insulationResistanceLPE: num(c.insulationResistanceLPE),
+      zs: num(c.zs),
+      ipf: num(c.ipf),
+      polarity: Boolean(c.polarity),
+      observations: String(c.observations ?? ""),
+    }));
+  }
+  return { ok: true, fields };
 }
