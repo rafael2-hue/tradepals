@@ -4,6 +4,8 @@ import { getAuthContext } from "@/lib/auth";
 import { deriveAccess, TIER_LABEL, type SubscriptionTier } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 import SettingsForm from "@/components/dashboard/SettingsForm";
+import LogoUpload from "@/components/dashboard/LogoUpload";
+import AccountActions from "@/components/dashboard/AccountActions";
 import { signOut } from "@/app/dashboard/actions";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +34,7 @@ export default async function SettingsPage() {
   const { data: row } = await supabase
     .from("electricians")
     .select(
-      "business_name, contact_name, phone, email, service_area, slug, invoice_brand_color, invoice_secondary_color, invoice_button_text, subscription_tier, quotes_used_this_period, stripe_charges_enabled, stripe_payouts_enabled, bank_last4, verification_status",
+      "business_name, contact_name, phone, email, service_area, slug, logo_url, invoice_logo_url, invoice_brand_color, invoice_secondary_color, invoice_button_text, subscription_tier, quotes_used_this_period, stripe_charges_enabled, stripe_payouts_enabled, bank_last4, verification_status",
     )
     .eq("id", ctx.userId)
     .maybeSingle();
@@ -64,6 +66,12 @@ export default async function SettingsPage() {
             }}
             canBranding={access.can("invoice_branding")}
           />
+          <div className="mt-5">
+            <LogoUpload
+              companyUrl={(row.logo_url as string) ?? null}
+              invoiceUrl={(row.invoice_logo_url as string) ?? null}
+            />
+          </div>
         </div>
 
         {/* Right column — read-only status */}
@@ -102,6 +110,8 @@ export default async function SettingsPage() {
               </button>
             </form>
           </div>
+
+          <AccountActions email={ctx.email} />
         </div>
       </div>
     </div>
