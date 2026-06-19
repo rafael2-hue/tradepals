@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { reassignJob, markComplete, markPaid } from "@/app/dashboard/jobs/actions";
+import { sendInvoice } from "@/app/dashboard/invoices/actions";
 import type { StaffLite } from "@/lib/jobs-types";
 
 /**
@@ -16,6 +17,8 @@ export default function JobActions({
   staff,
   isAdmin,
   canMarkPaid,
+  canSendInvoice,
+  invoiceSent,
   isPaid,
   isCompleted,
 }: {
@@ -24,6 +27,8 @@ export default function JobActions({
   staff: StaffLite[];
   isAdmin: boolean;
   canMarkPaid: boolean;
+  canSendInvoice: boolean;
+  invoiceSent: boolean;
   isPaid: boolean;
   isCompleted: boolean;
 }) {
@@ -66,6 +71,15 @@ export default function JobActions({
       ) : null}
 
       <div className="mt-4 flex flex-col gap-2.5">
+        {canSendInvoice ? (
+          <button
+            onClick={() => run(() => sendInvoice(jobId))}
+            disabled={pending}
+            className="h-[44px] rounded-full bg-brand-500 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+          >
+            {invoiceSent ? "Resend invoice" : "Send invoice"}
+          </button>
+        ) : null}
         {!isCompleted ? (
           <button
             onClick={() => run(() => markComplete(jobId))}

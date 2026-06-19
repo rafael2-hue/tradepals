@@ -224,6 +224,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             staff={staff}
             isAdmin={access.isAdmin}
             canMarkPaid={access.can("view_financials")}
+            canSendInvoice={access.can("view_financials") && job.value > 0 && job.status !== "paid"}
+            invoiceSent={job.status === "invoiced"}
             isPaid={job.status === "paid"}
             isCompleted={job.completed}
           />
