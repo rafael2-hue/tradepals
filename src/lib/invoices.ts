@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { type AuthCtx } from "@/lib/access";
 import { type InvoiceStatus, type InvoiceRow } from "@/lib/invoices-types";
+import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail } from "@/lib/job-customer";
 
 export type { InvoiceStatus, InvoiceRow } from "@/lib/invoices-types";
 export { INVOICE_STATUS_META } from "@/lib/invoices-types";
@@ -17,7 +18,13 @@ const COMMISSION_RATE = 0.029;
 // Branded pay link (next.config rewrites /p → pay-redirect edge fn).
 const PAY_BASE = "https://tradepals.co/p?token=";
 
-type Quote = { total_estimate_low?: number; total_estimate_high?: number } | null;
+type Quote = {
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  customer_email?: string | null;
+  total_estimate_low?: number;
+  total_estimate_high?: number;
+} | null;
 
 type JobRowDb = {
   id: string;
@@ -88,7 +95,7 @@ export async function listInvoices(ctx: AuthCtx): Promise<InvoiceRow[]> {
     const amount = amountOf(j);
     return {
       id: j.id,
-      customer: j.customer_name || "Unnamed",
+      customer: resolveCustomerName(j),
       amount,
       commission: commissionOf(amount),
       status: statusOf(j),
@@ -121,9 +128,9 @@ export async function getInvoice(ctx: AuthCtx, id: string): Promise<InvoiceDetai
   const commission = commissionOf(amount);
   return {
     id: j.id,
-    customer: j.customer_name || "Unnamed",
-    phone: j.customer_phone,
-    email: j.customer_email,
+    customer: resolveCustomerName(j),
+    phone: resolveCustomerPhone(j),
+    email: resolveCustomerEmail(j),
     amount,
     commission,
     net: Math.round((amount - commission) * 100) / 100,

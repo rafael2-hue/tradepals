@@ -2,6 +2,12 @@ import { createClient } from "@/lib/supabase/server";
 import { type AuthCtx } from "@/lib/access";
 import { deriveStatus, type JobStatus, type LinkedCert } from "@/lib/jobs-types";
 import type { Customer } from "@/lib/customers-types";
+import {
+  resolveCustomerName,
+  resolveCustomerPhone,
+  resolveCustomerEmail,
+  type JobCustomerFields,
+} from "@/lib/job-customer";
 
 export type { Customer } from "@/lib/customers-types";
 
@@ -14,6 +20,9 @@ export type { Customer } from "@/lib/customers-types";
  */
 
 type Quote = {
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  customer_email?: string | null;
   customer_address?: string;
   total_estimate_low?: number;
   total_estimate_high?: number;
@@ -52,16 +61,12 @@ function isPaid(j: JobRowDb): boolean {
   return j.payment_status === "paid" || j.invoice_status === "paid";
 }
 
-/** Stable grouping key for a job's customer. */
-export function customerKey(j: {
-  customer_email: string | null;
-  customer_phone: string | null;
-  customer_name: string | null;
-}): string {
+/** Stable grouping key for a job's customer (resolved like the app — WEB-59). */
+export function customerKey(j: JobCustomerFields): string {
   return (
-    j.customer_email?.trim().toLowerCase() ||
-    j.customer_phone?.trim() ||
-    j.customer_name?.trim().toLowerCase() ||
+    resolveCustomerEmail(j)?.toLowerCase() ||
+    resolveCustomerPhone(j) ||
+    resolveCustomerName(j, "").toLowerCase() ||
     "unknown"
   );
 }
@@ -91,18 +96,20 @@ export async function listCustomers(ctx: AuthCtx): Promise<Customer[]> {
     const key = customerKey(j);
     const existing = map.get(key);
     const value = isPaid(j) ? jobValue(j) : 0;
+    const email = resolveCustomerEmail(j);
+    const phone = resolveCustomerPhone(j);
     if (existing) {
       existing.jobCount += 1;
       existing.lifetimeValue += value;
       if (!existing.address && j.quote?.customer_address) existing.address = j.quote.customer_address;
-      if (!existing.email && j.customer_email) existing.email = j.customer_email;
-      if (!existing.phone && j.customer_phone) existing.phone = j.customer_phone;
+      if (!existing.email && email) existing.email = email;
+      if (!existing.phone && phone) existing.phone = phone;
     } else {
       map.set(key, {
         key,
-        name: j.customer_name?.trim() || "Unnamed customer",
-        email: j.customer_email,
-        phone: j.customer_phone,
+        name: resolveCustomerName(j, "Unnamed customer"),
+        email,
+        phone,
         address: j.quote?.customer_address || "",
         jobCount: 1,
         lifetimeValue: value,
@@ -138,9 +145,9 @@ export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDe
   const latest = mine[0];
   const customer: Customer = {
     key,
-    name: mine.find((j) => j.customer_name)?.customer_name?.trim() || "Unnamed customer",
-    email: mine.find((j) => j.customer_email)?.customer_email ?? null,
-    phone: mine.find((j) => j.customer_phone)?.customer_phone ?? null,
+    name: resolveCustomerName(mine.find((j) => resolveCustomerName(j, "") !== "") ?? latest, "Unnamed customer"),
+    email: mine.map((j) => resolveCustomerEmail(j)).find((v) => v) ?? null,
+    phone: mine.map((j) => resolveCustomerPhone(j)).find((v) => v) ?? null,
     address: mine.find((j) => j.quote?.customer_address)?.quote?.customer_address || "",
     jobCount: mine.length,
     lifetimeValue: mine.reduce((s, j) => s + (isPaid(j) ? jobValue(j) : 0), 0),

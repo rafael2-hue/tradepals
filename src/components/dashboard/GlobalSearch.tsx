@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { resolveCustomerName, type JobCustomerFields } from "@/lib/job-customer";
 
 type Result = {
   kind: "Job" | "Certificate";
@@ -36,12 +37,20 @@ export default function GlobalSearch() {
     setLoading(true);
     const handle = setTimeout(async () => {
       const supabase = createClient();
+      // Match the app: a job's name can live in the quote JSON, not just the
+      // top-level column (WEB-59) — so search both. Strip PostgREST or-filter
+      // metacharacters from the term so it can't break out of the filter string.
+      const safe = term.replace(/[%,()*\\:]/g, " ").trim();
+      const jobsQuery = supabase
+        .from("jobs")
+        .select("id, customer_name, source, quote, official_quote")
+        .limit(5);
       const [jobs, certs] = await Promise.all([
-        supabase
-          .from("jobs")
-          .select("id, customer_name, source")
-          .ilike("customer_name", `%${term}%`)
-          .limit(5),
+        safe
+          ? jobsQuery.or(
+              `customer_name.ilike.*${safe}*,quote->>customer_name.ilike.*${safe}*,official_quote->>customer_name.ilike.*${safe}*`,
+            )
+          : jobsQuery.ilike("customer_name", `%${term}%`),
         supabase
           .from("eicr_certificates")
           .select("id, client_name, certificate_type, installation_address")
@@ -53,7 +62,7 @@ export default function GlobalSearch() {
         ...(jobs.data ?? []).map((j) => ({
           kind: "Job" as const,
           id: j.id as string,
-          title: (j.customer_name as string) || "Unnamed job",
+          title: resolveCustomerName(j as unknown as JobCustomerFields, "Unnamed job"),
           subtitle: `${(j.source as string) ?? "job"} job`,
           href: "/dashboard/jobs",
         })),

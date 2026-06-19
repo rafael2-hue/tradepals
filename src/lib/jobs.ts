@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
+import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail } from "@/lib/job-customer";
 import {
   deriveStatus,
   type JobRow,
@@ -27,6 +28,9 @@ export {
 export type { JobStatus, JobRow, JobDetail, JobEvent, LinkedCert, StaffLite } from "@/lib/jobs-types";
 
 type Quote = {
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  customer_email?: string | null;
   customer_address?: string;
   total_estimate_low?: number;
   total_estimate_high?: number;
@@ -94,7 +98,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
     .filter((row) => !passedAway.has(row.id))
     .map((j) => ({
       id: j.id,
-      customer: j.customer_name || "Unnamed job",
+      customer: resolveCustomerName(j, "Unnamed job"),
       address: j.quote?.customer_address || "",
       status: deriveStatus(j),
       paid: j.payment_status === "paid" || j.invoice_status === "paid",
@@ -123,9 +127,9 @@ export async function getJob(id: string): Promise<JobDetail | null> {
   };
   return {
     id: row.id,
-    customer: row.customer_name || "Unnamed job",
-    phone: row.customer_phone,
-    email: row.customer_email,
+    customer: resolveCustomerName(row, "Unnamed job"),
+    phone: resolveCustomerPhone(row),
+    email: resolveCustomerEmail(row),
     address: row.quote?.customer_address || "",
     status: deriveStatus(row),
     completed: Boolean(row.completed_at),

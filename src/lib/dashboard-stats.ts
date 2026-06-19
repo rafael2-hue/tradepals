@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
+import { resolveCustomerName } from "@/lib/job-customer";
 
 /**
  * Dashboard figures (WEB-33) — a faithful port of the app's HomeScreen "My
@@ -24,7 +25,8 @@ type Job = {
   invoice_paid_at: string | null;
   invoice_sent_at: string | null;
   quote_stage: string | null;
-  official_quote: unknown | null;
+  quote: { customer_name?: string | null } | null;
+  official_quote: { customer_name?: string | null } | null;
   assigned_to: string | null;
   created_at: string | null;
   completed_at: string | null;
@@ -78,7 +80,7 @@ export async function getDashboardData(ctx: AuthCtx): Promise<DashboardData> {
     supabase
       .from("jobs")
       .select(
-        "id, customer_name, payment_status, invoice_status, invoice_amount, amount_held, invoice_paid_at, invoice_sent_at, quote_stage, official_quote, assigned_to, created_at, completed_at",
+        "id, customer_name, payment_status, invoice_status, invoice_amount, amount_held, invoice_paid_at, invoice_sent_at, quote_stage, quote, official_quote, assigned_to, created_at, completed_at",
       )
       .order("created_at", { ascending: false }),
     supabase.from("eicr_certificates").select("id, status"),
@@ -165,7 +167,7 @@ export async function getDashboardData(ctx: AuthCtx): Promise<DashboardData> {
     .slice(0, 6)
     .map((j) => ({
       id: j.id,
-      customer: j.customer_name || "Unnamed job",
+      customer: resolveCustomerName(j, "Unnamed job"),
       status: pipelineOf(j),
       value: amount(j) || (j.invoice_amount ?? 0),
       createdAt: j.created_at,

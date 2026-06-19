@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { type AuthCtx } from "@/lib/access";
 import { type QuoteStage, type QuoteRow } from "@/lib/quotes-types";
 import type { Quote } from "@/lib/types";
+import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail } from "@/lib/job-customer";
 
 export type { QuoteStage, QuoteRow } from "@/lib/quotes-types";
 export { QUOTE_STAGE_META } from "@/lib/quotes-types";
@@ -60,7 +61,7 @@ export async function listQuotes(ctx: AuthCtx): Promise<QuoteRow[]> {
   const jobs = (await fetchAccountJobs(ctx)).filter((j) => j.quote != null);
   return jobs.map((j) => ({
     id: j.id,
-    customer: j.customer_name || "Unnamed",
+    customer: resolveCustomerName(j),
     stage: stageOf(j),
     value: valueOf(j),
     invoiced: isInvoiced(j),
@@ -87,9 +88,9 @@ export async function getQuote(ctx: AuthCtx, id: string): Promise<QuoteDetail | 
   const j = data as JobRowDb;
   return {
     id: j.id,
-    customer: j.customer_name || "Unnamed",
-    phone: j.customer_phone,
-    email: j.customer_email,
+    customer: resolveCustomerName(j),
+    phone: resolveCustomerPhone(j),
+    email: resolveCustomerEmail(j),
     stage: stageOf(j),
     invoiced: isInvoiced(j),
     estimate: j.quote,
