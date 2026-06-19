@@ -11,7 +11,7 @@ import {
   type StaffInvite,
   type StaffCapability,
 } from "@/lib/team-types";
-import { inviteStaff, cancelStaffInvite, setStaffPermission } from "@/app/dashboard/team/actions";
+import { inviteStaff, cancelStaffInvite, setStaffPermission, setStaffRole } from "@/app/dashboard/team/actions";
 
 function initialsOf(name: string, email: string): string {
   const base = name?.trim() || email;
@@ -55,7 +55,20 @@ function MemberCard({ member, active }: { member: StaffMember; active: number })
   const [perms, setPerms] = useState<Record<string, boolean>>(member.permissions ?? {});
   const [busyKey, setBusyKey] = useState<StaffCapability | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [roleBusy, setRoleBusy] = useState(false);
   const [, startTransition] = useTransition();
+
+  function changeRole(next: "admin" | "employee") {
+    if (next === member.account_role) return;
+    setErr(null);
+    setRoleBusy(true);
+    startTransition(async () => {
+      const { error } = await setStaffRole(member.id, next);
+      setRoleBusy(false);
+      if (error) setErr("Couldn't change the role. Try again.");
+      else router.refresh();
+    });
+  }
 
   function toggle(key: StaffCapability) {
     const next = !perms[key];
@@ -87,7 +100,20 @@ function MemberCard({ member, active }: { member: StaffMember; active: number })
           </div>
           <p className="truncate text-[13px] text-muted">{member.email}</p>
         </div>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium ${role.tone}`}>{role.label}</span>
+        {member.account_role === "owner" || member.is_self ? (
+          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium ${role.tone}`}>{role.label}</span>
+        ) : (
+          <select
+            value={member.account_role}
+            disabled={roleBusy}
+            onChange={(e) => changeRole(e.target.value as "admin" | "employee")}
+            className="shrink-0 rounded-full border border-line bg-paper px-2.5 py-1 text-[12px] font-medium text-ink outline-none focus:border-brand-400 disabled:opacity-50"
+            aria-label="Change role"
+          >
+            <option value="employee">Employee</option>
+            <option value="admin">Admin</option>
+          </select>
+        )}
       </div>
 
       <Link

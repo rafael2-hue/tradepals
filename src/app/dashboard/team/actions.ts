@@ -61,3 +61,20 @@ export async function setStaffPermission(
   revalidatePath("/dashboard/team");
   return { error: null };
 }
+
+/**
+ * Promote/demote a member between admin and employee (WEB-62). Uses the
+ * server-guarded `set_staff_role` RPC (SPT-447) — it verifies the caller is an
+ * account owner/admin server-side, so we never touch `account_role` directly.
+ */
+export async function setStaffRole(
+  staffId: string,
+  role: "admin" | "employee",
+): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_staff_role", { p_staff_id: staffId, p_role: role });
+  if (error) return { error: error.message };
+
+  revalidatePath("/dashboard/team");
+  return { error: null };
+}
