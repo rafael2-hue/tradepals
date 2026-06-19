@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { UserPlus, X } from "lucide-react";
+import Link from "next/link";
+import { UserPlus, X, Briefcase } from "lucide-react";
 import {
   STAFF_CAPABILITIES,
   ROLE_META,
@@ -47,7 +48,7 @@ function Switch({
   );
 }
 
-function MemberCard({ member }: { member: StaffMember }) {
+function MemberCard({ member, active }: { member: StaffMember; active: number }) {
   const router = useRouter();
   const role = ROLE_META[member.account_role];
   const isEmployee = member.account_role === "employee";
@@ -89,6 +90,14 @@ function MemberCard({ member }: { member: StaffMember }) {
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium ${role.tone}`}>{role.label}</span>
       </div>
 
+      <Link
+        href={`/dashboard/jobs?assignee=${member.id}`}
+        className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
+      >
+        <Briefcase className="h-3.5 w-3.5" />
+        {active} active {active === 1 ? "job" : "jobs"} · View
+      </Link>
+
       {isEmployee ? (
         <div className="mt-4 border-t border-line pt-4">
           <p className="text-[12px] uppercase tracking-wide text-faint">Access</p>
@@ -115,9 +124,11 @@ function MemberCard({ member }: { member: StaffMember }) {
 export default function TeamManager({
   staff,
   invites,
+  activeCounts,
 }: {
   staff: StaffMember[];
   invites: StaffInvite[];
+  activeCounts: Record<string, number>;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -221,7 +232,7 @@ export default function TeamManager({
         </h2>
         <div className="space-y-4">
           {staff.map((m) => (
-            <MemberCard key={m.id} member={m} />
+            <MemberCard key={m.id} member={m} active={activeCounts[m.id] ?? 0} />
           ))}
         </div>
       </section>

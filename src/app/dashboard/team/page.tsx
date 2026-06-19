@@ -1,12 +1,16 @@
 import { requireTabAccess } from "@/lib/auth";
-import { listAccountStaff, listStaffInvites } from "@/lib/team";
+import { listAccountStaff, listStaffInvites, getStaffActiveCounts } from "@/lib/team";
 import TeamManager from "@/components/dashboard/TeamManager";
 
 export const dynamic = "force-dynamic";
 
 export default async function TeamPage() {
   await requireTabAccess("/dashboard/team");
-  const [staff, invites] = await Promise.all([listAccountStaff(), listStaffInvites()]);
+  const [staff, invites, activeCounts] = await Promise.all([
+    listAccountStaff(),
+    listStaffInvites(),
+    getStaffActiveCounts(),
+  ]);
 
   return (
     <div className="px-6 py-8 sm:px-10 sm:py-10">
@@ -18,7 +22,7 @@ export default async function TeamPage() {
         </p>
       </header>
 
-      <TeamManager staff={staff} invites={invites} />
+      <TeamManager staff={staff} invites={invites} activeCounts={activeCounts} />
     </div>
   );
 }

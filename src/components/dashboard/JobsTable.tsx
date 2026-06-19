@@ -23,18 +23,20 @@ export default function JobsTable({
   isAdmin,
   canViewMoney,
   initialStatus,
+  initialAssignee,
 }: {
   rows: JobRow[];
   staff: StaffLite[];
   isAdmin: boolean;
   canViewMoney: boolean;
   initialStatus?: JobStatus | "all";
+  initialAssignee?: string;
 }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<JobStatus | "all">(initialStatus ?? "all");
   const [unpaidOnly, setUnpaidOnly] = useState(false);
-  const [staffFilter, setStaffFilter] = useState<string>("all");
+  const [staffFilter, setStaffFilter] = useState<string>(initialAssignee ?? "all");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "date", dir: -1 });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, startBulk] = useTransition();

@@ -10,7 +10,7 @@ const VALID: JobStatus[] = ["new", "quoted", "invoiced", "paid"];
 export default async function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; assignee?: string }>;
 }) {
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
@@ -21,6 +21,7 @@ export default async function JobsPage({
   const initialStatus = VALID.includes(sp.status as JobStatus)
     ? (sp.status as JobStatus)
     : "all";
+  const initialAssignee = sp.assignee || "all";
 
   return (
     <div className="px-6 py-8 sm:px-10 sm:py-10">
@@ -39,6 +40,7 @@ export default async function JobsPage({
         isAdmin={access.isAdmin}
         canViewMoney={access.can("view_financials")}
         initialStatus={initialStatus}
+        initialAssignee={initialAssignee}
       />
     </div>
   );

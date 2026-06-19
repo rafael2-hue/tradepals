@@ -21,6 +21,18 @@ export async function listAccountStaff(): Promise<StaffMember[]> {
   return (data ?? []) as StaffMember[];
 }
 
+/** Active (not-completed) job count per staff member, keyed by member id (WEB-62).
+ *  RLS scopes the jobs to the account, same as dashboard-stats. */
+export async function getStaffActiveCounts(): Promise<Record<string, number>> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("jobs").select("assigned_to, completed_at");
+  const counts: Record<string, number> = {};
+  for (const j of (data ?? []) as { assigned_to: string | null; completed_at: string | null }[]) {
+    if (j.assigned_to && !j.completed_at) counts[j.assigned_to] = (counts[j.assigned_to] ?? 0) + 1;
+  }
+  return counts;
+}
+
 /** Pending (unclaimed) staff invites for the account. Admin-only via RLS. */
 export async function listStaffInvites(): Promise<StaffInvite[]> {
   const supabase = await createClient();
