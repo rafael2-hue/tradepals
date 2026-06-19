@@ -2,8 +2,9 @@ import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
-import { getCustomer } from "@/lib/customers";
+import { getCustomer, listContactsLite } from "@/lib/customers";
 import { JOB_STATUS_META } from "@/lib/jobs-types";
+import CustomerForm from "@/components/dashboard/CustomerForm";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,8 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     );
   }
 
-  const { customer: c, history, certs } = detail;
+  const { customer: c, history, certs, isContact } = detail;
+  const others = isContact && c.contactId ? await listContactsLite(ctx, c.contactId) : [];
 
   return (
     <div className="px-6 py-8 sm:px-10 sm:py-10">
@@ -49,15 +51,29 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
       <div className="mt-7 grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-5">
-          {/* Contact */}
-          <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
-            <h2 className="text-[15px] font-semibold text-ink">Contact</h2>
-            <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <Field label="Email" value={c.email || "—"} />
-              <Field label="Phone" value={c.phone || "—"} />
-              <Field label="Address" value={c.address || "—"} />
-            </dl>
-          </section>
+          {/* Contact — editable when it's a first-class contact, else read-only */}
+          {isContact && c.contactId ? (
+            <CustomerForm
+              contact={{
+                id: c.contactId,
+                name: c.name,
+                phone: c.phone ?? "",
+                email: c.email ?? "",
+                address: c.address,
+                notes: c.notes ?? "",
+              }}
+              others={others}
+            />
+          ) : (
+            <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+              <h2 className="text-[15px] font-semibold text-ink">Contact</h2>
+              <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <Field label="Email" value={c.email || "—"} />
+                <Field label="Phone" value={c.phone || "—"} />
+                <Field label="Address" value={c.address || "—"} />
+              </dl>
+            </section>
+          )}
 
           {/* History */}
           <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">

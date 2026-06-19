@@ -1,14 +1,19 @@
 /**
- * Client-safe customer types (WEB-42). Customers are derived from the jobs'
- * denormalized fields (there's no electrician-owned CRM table yet — see the
- * ticket), grouped by a stable key: email → phone → name.
+ * Client-safe customer types (WEB-42 / WEB-50). Customers come from two sources,
+ * unified into one list: the electrician-owned `contacts` table (first-class,
+ * created/edited on web — `contactId` set, `key` = "c:<id>") and customers
+ * derived from jobs' denormalized fields (no contact yet — grouped by
+ * email → phone → name). A contact that matches a job-derived customer absorbs
+ * its jobs + becomes editable.
  */
 export type Customer = {
   key: string;
+  contactId: string | null;
   name: string;
   email: string | null;
   phone: string | null;
   address: string;
+  notes: string | null;
   jobCount: number;
   lifetimeValue: number;
   lastActivity: string | null;

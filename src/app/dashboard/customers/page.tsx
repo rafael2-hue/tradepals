@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Plus } from "lucide-react";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { listCustomers } from "@/lib/customers";
@@ -12,11 +14,17 @@ export default async function CustomersPage() {
 
   return (
     <div className="px-6 py-8 sm:px-10 sm:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Customers</h1>
-        <p className="mt-1.5 text-[15px] text-muted">
-          Everyone you&apos;ve quoted, with their full history. Built from your jobs.
-        </p>
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Customers</h1>
+          <p className="mt-1.5 text-[15px] text-muted">Your CRM — added customers plus everyone you&apos;ve quoted, with full history.</p>
+        </div>
+        <Link
+          href="/dashboard/customers/new"
+          className="inline-flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600"
+        >
+          <Plus className="h-4 w-4" /> Add customer
+        </Link>
       </header>
 
       <CustomersTable customers={customers} canViewMoney={deriveAccess(ctx).can("view_financials")} />

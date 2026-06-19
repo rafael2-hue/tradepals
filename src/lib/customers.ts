@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { type AuthCtx } from "@/lib/access";
 import { deriveStatus, type JobStatus, type LinkedCert } from "@/lib/jobs-types";
+import { type AuthCtx } from "@/lib/access";
 import type { Customer } from "@/lib/customers-types";
 import {
   resolveCustomerName,
@@ -12,11 +12,11 @@ import {
 export type { Customer } from "@/lib/customers-types";
 
 /**
- * Customers (CRM) server layer for the control center (WEB-42).
- *
- * Derived from `jobs` — the account's jobs grouped by customer (email → phone →
- * name), so every customer the account has ever quoted appears with their full
- * history. Scoping matches the Jobs surface (own or assigned, minus passed-away).
+ * Customers (CRM) server layer (WEB-42, WEB-50). Unifies two sources: the
+ * electrician-owned `contacts` table (first-class, created/edited on web) and
+ * customers derived from `jobs`. A contact that matches a job-derived customer
+ * (same email/phone/name key, or linked via jobs.contact_id) absorbs its jobs
+ * and becomes editable. Scoping matches the Jobs surface.
  */
 
 type Quote = {
@@ -33,6 +33,7 @@ type JobRowDb = {
   customer_name: string | null;
   customer_phone: string | null;
   customer_email: string | null;
+  contact_id: string | null;
   payment_status: string | null;
   invoice_status: string | null;
   invoice_amount: number | null;
@@ -43,8 +44,18 @@ type JobRowDb = {
   created_at: string | null;
 };
 
+type ContactRow = {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  notes: string | null;
+  created_at: string | null;
+};
+
 const SELECT =
-  "id, customer_name, customer_phone, customer_email, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, created_at";
+  "id, customer_name, customer_phone, customer_email, contact_id, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, created_at";
 
 function jobValue(j: JobRowDb): number {
   return (
@@ -71,6 +82,11 @@ export function customerKey(j: JobCustomerFields): string {
   );
 }
 
+/** Key for a contact, using the same precedence as job-derived customers. */
+function contactKey(ct: ContactRow): string {
+  return customerKey({ customer_email: ct.email, customer_phone: ct.phone, customer_name: ct.name });
+}
+
 async function fetchAccountJobs(ctx: AuthCtx): Promise<JobRowDb[]> {
   const supabase = await createClient();
   const uid = ctx.userId;
@@ -86,34 +102,80 @@ async function fetchAccountJobs(ctx: AuthCtx): Promise<JobRowDb[]> {
   return ((jobsRes.data ?? []) as JobRowDb[]).filter((j) => !passedAway.has(j.id));
 }
 
+async function fetchContacts(ctx: AuthCtx): Promise<ContactRow[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("contacts")
+    .select("id, name, email, phone, address, notes, created_at")
+    .eq("electrician_id", ctx.userId)
+    .order("created_at", { ascending: false });
+  return (data ?? []) as ContactRow[];
+}
+
+/** Other contacts (id + name) for the merge picker. */
+export async function listContactsLite(ctx: AuthCtx, exceptId?: string): Promise<{ id: string; name: string }[]> {
+  const contacts = await fetchContacts(ctx);
+  return contacts
+    .filter((ct) => ct.id !== exceptId)
+    .map((ct) => ({ id: ct.id, name: ct.name?.trim() || "Unnamed customer" }));
+}
+
 export async function listCustomers(ctx: AuthCtx): Promise<Customer[]> {
-  const jobs = await fetchAccountJobs(ctx);
+  const [jobs, contacts] = await Promise.all([fetchAccountJobs(ctx), fetchContacts(ctx)]);
   const map = new Map<string, Customer>();
 
-  // Jobs arrive newest-first, so the first time we see a key carries the
-  // latest name/address.
+  // Job-derived customers first (newest-first, so first sighting carries latest).
   for (const j of jobs) {
     const key = customerKey(j);
-    const existing = map.get(key);
     const value = isPaid(j) ? jobValue(j) : 0;
-    const email = resolveCustomerEmail(j);
-    const phone = resolveCustomerPhone(j);
+    const existing = map.get(key);
     if (existing) {
       existing.jobCount += 1;
       existing.lifetimeValue += value;
       if (!existing.address && j.quote?.customer_address) existing.address = j.quote.customer_address;
-      if (!existing.email && email) existing.email = email;
-      if (!existing.phone && phone) existing.phone = phone;
+      if (!existing.email) existing.email = resolveCustomerEmail(j);
+      if (!existing.phone) existing.phone = resolveCustomerPhone(j);
     } else {
       map.set(key, {
         key,
+        contactId: null,
         name: resolveCustomerName(j, "Unnamed customer"),
-        email,
-        phone,
+        email: resolveCustomerEmail(j),
+        phone: resolveCustomerPhone(j),
         address: j.quote?.customer_address || "",
+        notes: null,
         jobCount: 1,
         lifetimeValue: value,
         lastActivity: j.created_at,
+      });
+    }
+  }
+
+  // Overlay first-class contacts: they're authoritative for identity + editable.
+  for (const ct of contacts) {
+    const key = contactKey(ct);
+    const existing = map.get(key);
+    const linked = jobs.filter((j) => j.contact_id === ct.id);
+    if (existing && !existing.contactId) {
+      existing.contactId = ct.id;
+      existing.key = `c:${ct.id}`;
+      existing.name = ct.name?.trim() || existing.name;
+      existing.email = ct.email ?? existing.email;
+      existing.phone = ct.phone ?? existing.phone;
+      existing.address = ct.address || existing.address;
+      existing.notes = ct.notes;
+    } else {
+      map.set(`c:${ct.id}`, {
+        key: `c:${ct.id}`,
+        contactId: ct.id,
+        name: ct.name?.trim() || "Unnamed customer",
+        email: ct.email,
+        phone: ct.phone,
+        address: ct.address || "",
+        notes: ct.notes,
+        jobCount: linked.length,
+        lifetimeValue: linked.filter(isPaid).reduce((s, j) => s + jobValue(j), 0),
+        lastActivity: linked[0]?.created_at ?? ct.created_at,
       });
     }
   }
@@ -133,27 +195,17 @@ export type CustomerHistoryRow = {
 
 export type CustomerDetail = {
   customer: Customer;
+  isContact: boolean;
   history: CustomerHistoryRow[];
   certs: LinkedCert[];
 };
 
-export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDetail | null> {
-  const jobs = await fetchAccountJobs(ctx);
-  const mine = jobs.filter((j) => customerKey(j) === key);
-  if (mine.length === 0) return null;
-
-  const latest = mine[0];
-  const customer: Customer = {
-    key,
-    name: resolveCustomerName(mine.find((j) => resolveCustomerName(j, "") !== "") ?? latest, "Unnamed customer"),
-    email: mine.map((j) => resolveCustomerEmail(j)).find((v) => v) ?? null,
-    phone: mine.map((j) => resolveCustomerPhone(j)).find((v) => v) ?? null,
-    address: mine.find((j) => j.quote?.customer_address)?.quote?.customer_address || "",
-    jobCount: mine.length,
-    lifetimeValue: mine.reduce((s, j) => s + (isPaid(j) ? jobValue(j) : 0), 0),
-    lastActivity: latest.created_at,
-  };
-
+async function buildDetail(
+  ctx: AuthCtx,
+  customer: Customer,
+  isContact: boolean,
+  mine: JobRowDb[],
+): Promise<CustomerDetail> {
   const history: CustomerHistoryRow[] = mine.map((j) => ({
     id: j.id,
     status: deriveStatus(j),
@@ -177,5 +229,57 @@ export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDe
     }));
   }
 
-  return { customer, history, certs };
+  return { customer, isContact, history, certs };
+}
+
+export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDetail | null> {
+  // First-class contact.
+  if (key.startsWith("c:")) {
+    const contactId = key.slice(2);
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("contacts")
+      .select("id, name, email, phone, address, notes, created_at")
+      .eq("id", contactId)
+      .eq("electrician_id", ctx.userId)
+      .maybeSingle();
+    if (!data) return null;
+    const ct = data as ContactRow;
+    const ckey = contactKey(ct);
+    const jobs = await fetchAccountJobs(ctx);
+    const mine = jobs.filter((j) => j.contact_id === contactId || customerKey(j) === ckey);
+    const customer: Customer = {
+      key,
+      contactId: ct.id,
+      name: ct.name?.trim() || "Unnamed customer",
+      email: ct.email,
+      phone: ct.phone,
+      address: ct.address || "",
+      notes: ct.notes,
+      jobCount: mine.length,
+      lifetimeValue: mine.filter(isPaid).reduce((s, j) => s + jobValue(j), 0),
+      lastActivity: mine[0]?.created_at ?? ct.created_at,
+    };
+    return buildDetail(ctx, customer, true, mine);
+  }
+
+  // Job-derived customer.
+  const jobs = await fetchAccountJobs(ctx);
+  const mine = jobs.filter((j) => customerKey(j) === key);
+  if (mine.length === 0) return null;
+  const latest = mine[0];
+  const named = mine.find((j) => resolveCustomerName(j, "") !== "");
+  const customer: Customer = {
+    key,
+    contactId: null,
+    name: resolveCustomerName(named ?? latest, "Unnamed customer"),
+    email: mine.map((j) => resolveCustomerEmail(j)).find((v) => v) ?? null,
+    phone: mine.map((j) => resolveCustomerPhone(j)).find((v) => v) ?? null,
+    address: mine.find((j) => j.quote?.customer_address)?.quote?.customer_address || "",
+    notes: null,
+    jobCount: mine.length,
+    lifetimeValue: mine.reduce((s, j) => s + (isPaid(j) ? jobValue(j) : 0), 0),
+    lastActivity: latest.created_at,
+  };
+  return buildDetail(ctx, customer, false, mine);
 }
