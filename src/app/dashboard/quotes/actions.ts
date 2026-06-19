@@ -152,3 +152,39 @@ export async function createQuote(input: {
   revalidatePath("/dashboard");
   return { error: null, jobId };
 }
+
+/**
+ * Email the customer the quote (WEB-58) via the new `send-quote` edge fn
+ * (SPT-446). Raw fetch with the user's session token so the structured error
+ * (e.g. "valid customer email required") survives; the fn's RLS enforces job
+ * ownership. Returns the customer-facing quote URL on success.
+ */
+export async function sendQuote(jobId: string): Promise<{ ok: boolean; error?: string; quoteUrl?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  const supabase = await createClient();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const token = session?.access_token;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY;
+  if (!token || !url || !anon) return { ok: false, error: "Your session has expired — sign in again." };
+
+  let res: Response;
+  try {
+    res = await fetch(`${url}/functions/v1/send-quote`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: anon, Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ job_id: jobId }),
+    });
+  } catch {
+    return { ok: false, error: "Couldn't reach the server. Please try again." };
+  }
+  const data = (await res.json().catch(() => ({}))) as { error?: string; quoteUrl?: string };
+  if (!res.ok || data.error) return { ok: false, error: data.error || `Send failed (${res.status})` };
+
+  revalidatePath(`/dashboard/quotes/${jobId}`);
+  revalidatePath(`/dashboard/jobs/${jobId}`);
+  return { ok: true, quoteUrl: data.quoteUrl };
+}

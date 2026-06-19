@@ -4,6 +4,7 @@ import { getAuthContext } from "@/lib/auth";
 import { getQuote, QUOTE_STAGE_META } from "@/lib/quotes";
 import type { Quote } from "@/lib/types";
 import QuoteEditor from "@/components/dashboard/QuoteEditor";
+import QuoteSend from "@/components/dashboard/QuoteSend";
 
 export const dynamic = "force-dynamic";
 
@@ -117,6 +118,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
             </dl>
           </section>
           <div className="flex flex-col gap-2">
+            <QuoteSend jobId={detail.id} hasEmail={!!detail.email} />
             <Link href={`/dashboard/jobs/${detail.id}`} className="flex h-[44px] items-center justify-center rounded-full border border-line text-[14px] font-medium text-ink hover:bg-canvas">
               View the job
             </Link>
