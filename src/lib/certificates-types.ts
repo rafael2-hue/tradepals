@@ -50,6 +50,30 @@ export type CertObservationInput = {
   recommendation: string;
 };
 
+/** Per-circuit inspection-schedule row (WEB-61). Mirrors the app's EICRCircuit
+ *  camelCase keys so the JSONB round-trips with the app. */
+export type CertCircuitInput = {
+  circuitNumber?: number;
+  circuitDesignation: string;
+  typeOfWiring: string;
+  referenceMethod: string;
+  overcurrentDevice: string;
+  overcurrentRating?: number;
+  conductorSizeLive: string;
+  conductorSizeCpc: string;
+  rcdPresent: boolean;
+  rcdRating?: number;
+  rcdTripTime?: number;
+  continuityR1R2?: number;
+  continuityR2?: number;
+  insulationResistanceLN?: number;
+  insulationResistanceLPE?: number;
+  zs?: number;
+  ipf?: number;
+  polarity: boolean;
+  observations: string;
+};
+
 /** The editable subset of a certificate the web editor writes (WEB-61). The
  *  full circuit/inspection-schedule table + scan import + PDF stay as follow-ups. */
 export type CertEditFields = {
@@ -77,4 +101,5 @@ export type CertEditFields = {
   date_of_next_inspection: string;
   overall_comments: string;
   observations: CertObservationInput[];
+  circuits: CertCircuitInput[];
 };

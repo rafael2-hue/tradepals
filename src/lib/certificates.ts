@@ -110,7 +110,7 @@ export type CertDetail = {
 };
 
 const EDIT_COLUMNS =
-  "id, status, certificate_number, certification_body, overall_condition, client_name, client_address, client_phone, client_email, installation_address, installation_description, installation_occupier, contractor_name, contractor_registration, contractor_phone, contractor_email, inspector_name, inspector_position, supply_type, earthing_type, reason_for_inspection, date_of_inspection, date_of_next_inspection, overall_comments, observations";
+  "id, status, certificate_number, certification_body, overall_condition, client_name, client_address, client_phone, client_email, installation_address, installation_description, installation_occupier, contractor_name, contractor_registration, contractor_phone, contractor_email, inspector_name, inspector_position, supply_type, earthing_type, reason_for_inspection, date_of_inspection, date_of_next_inspection, overall_comments, observations, circuits";
 
 /** Editable field values for the cert editor (WEB-61), nulls coerced to "". */
 export async function getCertEditFields(ctx: AuthCtx, id: string): Promise<CertEditFields | null> {
@@ -155,6 +155,30 @@ export async function getCertEditFields(ctx: AuthCtx, id: string): Promise<CertE
       location: String(o.location ?? ""),
       recommendation: String(o.recommendation ?? ""),
     })),
+    circuits: (Array.isArray(r.circuits) ? (r.circuits as Record<string, unknown>[]) : []).map((c) => {
+      const num = (k: string) => (c[k] == null || c[k] === "" ? undefined : Number(c[k]));
+      return {
+        circuitNumber: num("circuitNumber"),
+        circuitDesignation: String(c.circuitDesignation ?? ""),
+        typeOfWiring: String(c.typeOfWiring ?? ""),
+        referenceMethod: String(c.referenceMethod ?? ""),
+        overcurrentDevice: String(c.overcurrentDevice ?? ""),
+        overcurrentRating: num("overcurrentRating"),
+        conductorSizeLive: String(c.conductorSizeLive ?? ""),
+        conductorSizeCpc: String(c.conductorSizeCpc ?? ""),
+        rcdPresent: Boolean(c.rcdPresent),
+        rcdRating: num("rcdRating"),
+        rcdTripTime: num("rcdTripTime"),
+        continuityR1R2: num("continuityR1R2"),
+        continuityR2: num("continuityR2"),
+        insulationResistanceLN: num("insulationResistanceLN"),
+        insulationResistanceLPE: num("insulationResistanceLPE"),
+        zs: num("zs"),
+        ipf: num("ipf"),
+        polarity: Boolean(c.polarity),
+        observations: String(c.observations ?? ""),
+      };
+    }),
   };
 }
 

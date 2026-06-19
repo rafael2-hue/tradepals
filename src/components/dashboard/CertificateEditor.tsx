@@ -4,11 +4,39 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Loader2, Pencil } from "lucide-react";
 import { saveCertificate } from "@/app/dashboard/certificates/actions";
-import { OBSERVATION_CODES, type CertEditFields, type CertObservationInput } from "@/lib/certificates-types";
+import {
+  OBSERVATION_CODES,
+  type CertEditFields,
+  type CertObservationInput,
+  type CertCircuitInput,
+} from "@/lib/certificates-types";
 
 const FIELD =
   "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+const CFIELD =
+  "h-[38px] w-full rounded-lg border border-line bg-paper px-2.5 text-[13px] text-ink outline-none focus:border-brand-400";
 const LABEL = "text-[12px] text-faint";
+
+const CIRCUIT_TEXT: { key: keyof CertCircuitInput; label: string }[] = [
+  { key: "circuitDesignation", label: "Designation" },
+  { key: "typeOfWiring", label: "Wiring type" },
+  { key: "referenceMethod", label: "Ref. method" },
+  { key: "overcurrentDevice", label: "OCPD (BS / type)" },
+  { key: "conductorSizeLive", label: "Live csa" },
+  { key: "conductorSizeCpc", label: "CPC csa" },
+];
+const CIRCUIT_NUM: { key: keyof CertCircuitInput; label: string }[] = [
+  { key: "circuitNumber", label: "Circuit no." },
+  { key: "overcurrentRating", label: "Rating (A)" },
+  { key: "rcdRating", label: "RCD (mA)" },
+  { key: "rcdTripTime", label: "RCD trip (ms)" },
+  { key: "continuityR1R2", label: "R1+R2 (Ω)" },
+  { key: "continuityR2", label: "R2 (Ω)" },
+  { key: "insulationResistanceLN", label: "IR L-N (MΩ)" },
+  { key: "insulationResistanceLPE", label: "IR L-E (MΩ)" },
+  { key: "zs", label: "Zs (Ω)" },
+  { key: "ipf", label: "PFC (kA)" },
+];
 
 type TextField = { key: keyof CertEditFields; label: string; type?: string; full?: boolean };
 
@@ -56,6 +84,7 @@ const NAV = [
   { id: "client", label: "Client" },
   { id: "contractor", label: "Contractor" },
   { id: "supply", label: "Supply" },
+  { id: "circuits", label: "Circuits" },
   { id: "observations", label: "Observations" },
   { id: "comments", label: "Comments" },
 ];
@@ -88,6 +117,12 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
     setF((prev) => ({
       ...prev,
       observations: prev.observations.map((o, x) => (x === i ? { ...o, ...patch } : o)),
+    }));
+  }
+  function setCircuit(i: number, patch: Partial<CertCircuitInput>) {
+    setF((prev) => ({
+      ...prev,
+      circuits: prev.circuits.map((c, x) => (x === i ? { ...c, ...patch } : c)),
     }));
   }
 
@@ -180,6 +215,93 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
           </div>
         </Card>
       ))}
+
+      {/* Circuits / inspection schedule */}
+      <Card id="circuits" title={`Circuits (${f.circuits.length})`}>
+        <div className="space-y-3">
+          {f.circuits.map((c, i) => (
+            <div key={i} className="rounded-xl border border-line bg-canvas p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-medium text-muted">Circuit {c.circuitNumber ?? i + 1}</span>
+                <button
+                  onClick={() => setF((p) => ({ ...p, circuits: p.circuits.filter((_, x) => x !== i) }))}
+                  className="rounded-lg p-1.5 text-faint hover:bg-paper hover:text-red-600"
+                  aria-label="Remove circuit"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                {CIRCUIT_TEXT.map((fl) => (
+                  <label key={fl.key} className="flex flex-col gap-1">
+                    <span className={LABEL}>{fl.label}</span>
+                    <input
+                      className={CFIELD}
+                      value={(c[fl.key] as string) ?? ""}
+                      onChange={(e) => setCircuit(i, { [fl.key]: e.target.value } as Partial<CertCircuitInput>)}
+                    />
+                  </label>
+                ))}
+                {CIRCUIT_NUM.map((fl) => (
+                  <label key={fl.key} className="flex flex-col gap-1">
+                    <span className={LABEL}>{fl.label}</span>
+                    <input
+                      className={CFIELD}
+                      inputMode="decimal"
+                      value={c[fl.key] == null ? "" : String(c[fl.key])}
+                      onChange={(e) =>
+                        setCircuit(i, {
+                          [fl.key]: e.target.value === "" ? undefined : Number(e.target.value),
+                        } as Partial<CertCircuitInput>)
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-4">
+                <label className="flex items-center gap-2 text-[13px] text-ink">
+                  <input type="checkbox" checked={c.rcdPresent} onChange={(e) => setCircuit(i, { rcdPresent: e.target.checked })} className="h-4 w-4 accent-brand-500" />
+                  RCD present
+                </label>
+                <label className="flex items-center gap-2 text-[13px] text-ink">
+                  <input type="checkbox" checked={c.polarity} onChange={(e) => setCircuit(i, { polarity: e.target.checked })} className="h-4 w-4 accent-brand-500" />
+                  Polarity OK
+                </label>
+                <input
+                  className={`${CFIELD} min-w-[180px] flex-1`}
+                  placeholder="Remarks"
+                  value={c.observations}
+                  onChange={(e) => setCircuit(i, { observations: e.target.value })}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+        <button
+          onClick={() =>
+            setF((p) => ({
+              ...p,
+              circuits: [
+                ...p.circuits,
+                {
+                  circuitDesignation: "",
+                  typeOfWiring: "",
+                  referenceMethod: "",
+                  overcurrentDevice: "",
+                  conductorSizeLive: "",
+                  conductorSizeCpc: "",
+                  rcdPresent: false,
+                  polarity: true,
+                  observations: "",
+                },
+              ],
+            }))
+          }
+          className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline"
+        >
+          <Plus className="h-3.5 w-3.5" /> Add circuit
+        </button>
+      </Card>
 
       {/* Observations */}
       <Card id="observations" title="Observations">

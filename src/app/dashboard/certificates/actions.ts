@@ -28,6 +28,19 @@ export async function saveCertificate(id: string, f: CertEditFields): Promise<{ 
       recommendation: o.recommendation.trim() || null,
     }));
 
+  const circuits = f.circuits
+    .filter((c) => c.circuitDesignation.trim() || c.circuitNumber != null)
+    .map((c) => ({
+      ...c,
+      circuitDesignation: c.circuitDesignation.trim(),
+      typeOfWiring: c.typeOfWiring.trim(),
+      referenceMethod: c.referenceMethod.trim(),
+      overcurrentDevice: c.overcurrentDevice.trim(),
+      conductorSizeLive: c.conductorSizeLive.trim(),
+      conductorSizeCpc: c.conductorSizeCpc.trim(),
+      observations: c.observations.trim(),
+    }));
+
   const { error } = await supabase
     .from("eicr_certificates")
     .update({
@@ -56,6 +69,7 @@ export async function saveCertificate(id: string, f: CertEditFields): Promise<{ 
       date_of_next_inspection: t(f.date_of_next_inspection),
       overall_comments: t(f.overall_comments),
       observations,
+      circuits,
     })
     .eq("id", id)
     .eq("electrician_id", user.id);
