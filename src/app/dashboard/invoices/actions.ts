@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { resolveCustomerName, resolveCustomerEmail, resolveCustomerPhone } from "@/lib/job-customer";
+import { callGeminiJSON } from "@/lib/gemini";
 
 type QuoteAmt = {
   customer_name?: string | null;
@@ -123,4 +124,120 @@ export async function markInvoicePaid(jobId: string): Promise<{ error: string | 
   revalidatePath("/dashboard/invoices");
   revalidatePath("/dashboard");
   return { error: null };
+}
+
+export type GenerateInvoiceInput = {
+  name: string;
+  description: string;
+  audioBase64?: string;
+  audioMime?: string;
+};
+
+export type InvoiceDraft = {
+  amount: number;
+  summary: string;
+  lineItems: { description: string; estimated_cost: number }[];
+};
+
+/**
+ * Voice/AI autofill for invoice creation (WEB-72): extract amount + line items
+ * from a text description and/or browser-mic recording via the Gemini proxy.
+ */
+export async function generateInvoiceDraft(
+  input: GenerateInvoiceInput,
+): Promise<{ ok: true; draft: InvoiceDraft } | { ok: false; error: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  if (!input.description.trim() && !input.audioBase64) {
+    return { ok: false, error: "Describe the work or record a voice note first." };
+  }
+
+  const prompt = [
+    "You are helping a UK electrician raise an invoice for completed work.",
+    `Customer: ${input.name?.trim() || "(unknown)"}.`,
+    input.description.trim()
+      ? `Work done: ${input.description.trim()}`
+      : "The work is described in the attached audio — transcribe it.",
+    'Return ONLY JSON (no markdown): {"job_summary": string, "line_items": [{"description": string, "estimated_cost": number}], "amount": number}. amount = the total GBP to invoice.',
+  ].join("\n");
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = await callGeminiJSON({ prompt, audioBase64: input.audioBase64, audioMime: input.audioMime });
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "AI generation failed." };
+  }
+  const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
+  const lineItems = Array.isArray(parsed.line_items)
+    ? (parsed.line_items as Record<string, unknown>[]).map((li) => ({
+        description: String(li.description ?? ""),
+        estimated_cost: num(li.estimated_cost),
+      }))
+    : [];
+  return { ok: true, draft: { amount: num(parsed.amount), summary: String(parsed.job_summary ?? ""), lineItems } };
+}
+
+/**
+ * Create an invoice on the web (WEB-72) — create the job via the same
+ * create_guest_job RPC as the app, then set invoice_amount so it surfaces in
+ * Invoices ready to send (WEB-51) or mark paid. Gated by view_financials.
+ */
+export async function createInvoice(input: {
+  name: string;
+  phone: string;
+  email: string;
+  amount: number;
+  summary: string;
+  lineItems: { description: string; estimated_cost: number }[];
+}): Promise<{ error: string | null; jobId?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("view_financials"))
+    return { error: "You don't have permission to create invoices." };
+  if (!input.amount || input.amount <= 0) return { error: "Enter an invoice amount." };
+
+  const supabase = await createClient();
+  const jobId = crypto.randomUUID();
+  const quote = {
+    customer_name: input.name.trim() || "Customer",
+    job_summary: input.summary.trim(),
+    line_items: input.lineItems
+      .filter((l) => l.description.trim())
+      .map((l) => ({ description: l.description.trim(), estimated_hours: 0, estimated_cost: Number(l.estimated_cost) || 0 })),
+    total_estimate_low: input.amount,
+    total_estimate_high: input.amount,
+    notes: "",
+    urgency: "routine",
+    timestamp: new Date().toISOString(),
+    customer_description: "",
+  };
+  const { error: createErr } = await supabase.rpc("create_guest_job", {
+    p_id: jobId,
+    p_electrician_id: ctx.userId,
+    p_customer_name: input.name.trim() || null,
+    p_customer_phone: input.phone.trim() || null,
+    p_customer_email: input.email.trim() || null,
+    p_source: "web",
+    p_quote: quote,
+    p_equipment: [],
+    p_conversation: [],
+    p_payment_status: "requested",
+    p_amount_held: null,
+    p_urgency: null,
+    p_created_at: new Date().toISOString(),
+    p_completed_at: null,
+  });
+  if (createErr) return { error: createErr.message };
+
+  const { error: updErr } = await supabase
+    .from("jobs")
+    .update({ invoice_amount: input.amount })
+    .eq("id", jobId)
+    .eq("electrician_id", ctx.userId);
+  if (updErr) return { error: updErr.message };
+
+  revalidatePath("/dashboard/invoices");
+  revalidatePath("/dashboard/jobs");
+  revalidatePath("/dashboard");
+  return { error: null, jobId };
 }
