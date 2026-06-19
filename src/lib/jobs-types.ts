@@ -41,6 +41,12 @@ export type JobDetail = {
   createdAt: string | null;
   assignedTo: string | null;
   electricianId: string;
+  lat: number | null;
+  lng: number | null;
+  notes: string[];
+  description: string | null;
+  jobSummary: string | null;
+  photos: string[];
 };
 
 export type JobEvent = {

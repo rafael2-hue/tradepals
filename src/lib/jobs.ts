@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
 import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail } from "@/lib/job-customer";
+import { splitNotes } from "@/lib/notes";
 import {
   deriveStatus,
   type JobRow,
@@ -32,6 +33,9 @@ type Quote = {
   customer_phone?: string | null;
   customer_email?: string | null;
   customer_address?: string;
+  customer_description?: string | null;
+  job_summary?: string | null;
+  notes?: string | null;
   total_estimate_low?: number;
   total_estimate_high?: number;
 } | null;
@@ -115,7 +119,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
   const { data: j } = await supabase
     .from("jobs")
     .select(
-      "id, electrician_id, customer_name, customer_phone, customer_email, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, source, assigned_to, completed_at, created_at",
+      "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, source, assigned_to, completed_at, created_at",
     )
     .eq("id", id)
     .maybeSingle();
@@ -124,7 +128,11 @@ export async function getJob(id: string): Promise<JobDetail | null> {
     electrician_id: string;
     customer_phone: string | null;
     customer_email: string | null;
+    customer_lat: number | null;
+    customer_lng: number | null;
+    customer_photos: string[] | null;
   };
+  const active = row.official_quote ?? row.quote;
   return {
     id: row.id,
     customer: resolveCustomerName(row, "Unnamed job"),
@@ -138,6 +146,14 @@ export async function getJob(id: string): Promise<JobDetail | null> {
     createdAt: row.created_at,
     assignedTo: row.assigned_to,
     electricianId: row.electrician_id,
+    lat: row.customer_lat,
+    lng: row.customer_lng,
+    notes: splitNotes(active?.notes),
+    description: row.quote?.customer_description?.trim() || null,
+    jobSummary: active?.job_summary?.trim() || null,
+    photos: (row.customer_photos ?? []).filter(
+      (p): p is string => typeof p === "string" && p.startsWith("http"),
+    ),
   };
 }
 

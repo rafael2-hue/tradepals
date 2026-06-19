@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, FileText, Receipt, ShieldCheck } from "lucide-react";
+import { ArrowLeft, FileText, Receipt, ShieldCheck, MapPin } from "lucide-react";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import {
@@ -10,6 +10,8 @@ import {
   JOB_STATUS_META,
 } from "@/lib/jobs";
 import JobActions from "@/components/dashboard/JobActions";
+import JobActivity from "@/components/dashboard/JobActivity";
+import JobNotes from "@/components/dashboard/JobNotes";
 
 export const dynamic = "force-dynamic";
 
@@ -30,12 +32,15 @@ const PIPELINE_LABEL: Record<(typeof PIPELINE)[number], string> = {
   paid: "Paid",
 };
 
-// Green = money/done, blue = quote/invoice, neutral otherwise.
-function eventTone(type: string): string {
-  if (/(paid|payout|payment_succeeded|completed|accepted)/.test(type)) return "bg-green-500";
-  if (/(invoice|quote)/.test(type)) return "bg-brand-500";
-  if (/(failed|refund)/.test(type)) return "bg-red-500";
-  return "bg-faint";
+// Mapbox static map of the job location (mirrors the referral email +
+// QuoteFlow): streets-v12, zoom 14, blue pin, retina.
+const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || "";
+function staticMapUrl(lat: number, lng: number): string {
+  return (
+    `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/` +
+    `pin-s+007aff(${lng},${lat})/${lng},${lat},14,0/640x280@2x` +
+    `?access_token=${MAPBOX_TOKEN}`
+  );
 }
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -125,6 +130,56 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             </dl>
           </section>
 
+          {/* Location */}
+          {job.lat != null && job.lng != null && MAPBOX_TOKEN ? (
+            <section className="mt-5 overflow-hidden rounded-[22px] border border-line bg-paper shadow-soft">
+              <a
+                href={`https://www.google.com/maps?q=${job.lat},${job.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={staticMapUrl(job.lat, job.lng)}
+                  alt={`Map of ${job.address || "the job location"}`}
+                  className="h-[200px] w-full object-cover"
+                />
+              </a>
+              <div className="flex items-center gap-2 px-5 py-3">
+                <MapPin className="h-4 w-4 shrink-0 text-faint" />
+                <p className="text-[13px] text-muted">{job.address || "Pinned location"}</p>
+              </div>
+            </section>
+          ) : null}
+
+          {/* Original request */}
+          {job.description || job.jobSummary || job.photos.length > 0 ? (
+            <section className="mt-5 rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+              <h2 className="text-[15px] font-semibold text-ink">Original request</h2>
+              {job.description ? (
+                <p className="mt-3 text-[14px] italic text-muted">“{job.description}”</p>
+              ) : null}
+              {job.jobSummary ? (
+                <p className="mt-3 text-[14px] text-ink">{job.jobSummary}</p>
+              ) : null}
+              {job.photos.length > 0 ? (
+                <div className="mt-4 grid grid-cols-3 gap-2.5">
+                  {job.photos.map((src, i) => (
+                    <a key={i} href={src} target="_blank" rel="noopener noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={src}
+                        alt={`Job photo ${i + 1}`}
+                        className="h-24 w-full rounded-xl object-cover"
+                      />
+                    </a>
+                  ))}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
           {/* Linked documents */}
           <section className="mt-5 rounded-[22px] border border-line bg-paper p-5 shadow-soft">
             <h2 className="text-[15px] font-semibold text-ink">Linked</h2>
@@ -144,33 +199,11 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             </div>
           </section>
 
+          {/* Notes */}
+          <JobNotes jobId={job.id} notes={job.notes} />
+
           {/* Activity timeline */}
-          <section className="mt-5 rounded-[22px] border border-line bg-paper p-5 shadow-soft">
-            <h2 className="text-[15px] font-semibold text-ink">Activity</h2>
-            {events.length === 0 ? (
-              <p className="mt-3 text-[14px] text-faint">No activity yet.</p>
-            ) : (
-              <ol className="mt-4 space-y-4">
-                {events.map((e) => (
-                  <li key={e.id} className="flex gap-3">
-                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${eventTone(e.type)}`} />
-                    <div className="min-w-0">
-                      <p className="text-[14px] font-medium text-ink">{e.title}</p>
-                      {e.body ? <p className="text-[13px] text-muted">{e.body}</p> : null}
-                      <p className="mt-0.5 text-[12px] text-faint">
-                        {new Date(e.occurredAt).toLocaleString("en-GB", {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
+          <JobActivity events={events} />
         </div>
 
         {/* Sidebar */}
