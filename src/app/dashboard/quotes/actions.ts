@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { Quote } from "@/lib/types";
+import { getAuthContext } from "@/lib/auth";
+import { callGeminiJSON } from "@/lib/gemini";
+import type { Quote, LineItem, Material } from "@/lib/types";
 
 /**
  * Save the electrician's official quote (WEB-58) — mirrors the app's
@@ -38,4 +40,115 @@ export async function saveOfficialQuote(jobId: string, quote: Quote): Promise<{ 
   revalidatePath(`/dashboard/jobs/${jobId}`);
   revalidatePath("/dashboard/quotes");
   return { error: null };
+}
+
+export type GenerateQuoteInput = {
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  description: string;
+  audioBase64?: string;
+  audioMime?: string;
+};
+
+/**
+ * Generate a draft quote from a text description and/or a browser-mic recording
+ * (WEB-71) via the Gemini proxy. Returns a Quote to prefill the editor; the
+ * electrician reviews + saves with createQuote.
+ */
+export async function generateQuoteDraft(
+  input: GenerateQuoteInput,
+): Promise<{ ok: true; quote: Quote } | { ok: false; error: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  if (!input.description.trim() && !input.audioBase64) {
+    return { ok: false, error: "Describe the job or record a voice note first." };
+  }
+
+  const prompt = [
+    "You are an expert UK electrical estimator producing a quote for a professional electrician.",
+    `Customer: ${input.name?.trim() || "(unknown)"}${input.address?.trim() ? `, ${input.address.trim()}` : ""}.`,
+    input.description.trim()
+      ? `Job description: ${input.description.trim()}`
+      : "The job is described in the attached audio — transcribe it and base the quote on it.",
+    "Produce a realistic UK electrical quote; all costs in GBP.",
+    'Return ONLY a JSON object (no markdown) with exactly these keys: {"job_summary": string, "line_items": [{"description": string, "estimated_hours": number, "estimated_cost": number}], "materials": [{"name": string, "quantity": number, "estimated_cost": number}], "total_estimate_low": number, "total_estimate_high": number, "notes": string, "urgency": "routine" | "soon" | "urgent"}.',
+  ].join("\n");
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = await callGeminiJSON({ prompt, audioBase64: input.audioBase64, audioMime: input.audioMime });
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "AI generation failed." };
+  }
+
+  const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
+  const lineItems: LineItem[] = Array.isArray(parsed.line_items)
+    ? (parsed.line_items as Record<string, unknown>[]).map((li) => ({
+        description: String(li.description ?? ""),
+        estimated_hours: num(li.estimated_hours),
+        estimated_cost: num(li.estimated_cost),
+      }))
+    : [];
+  const materials: Material[] | undefined = Array.isArray(parsed.materials)
+    ? (parsed.materials as Record<string, unknown>[]).map((m) => ({
+        name: String(m.name ?? ""),
+        quantity: num(m.quantity),
+        estimated_cost: num(m.estimated_cost),
+      }))
+    : undefined;
+
+  const quote: Quote = {
+    customer_name: input.name?.trim() || "Customer",
+    customer_address: input.address?.trim() || undefined,
+    job_summary: String(parsed.job_summary ?? ""),
+    line_items: lineItems,
+    materials,
+    total_estimate_low: num(parsed.total_estimate_low),
+    total_estimate_high: num(parsed.total_estimate_high),
+    notes: String(parsed.notes ?? ""),
+    urgency: typeof parsed.urgency === "string" ? parsed.urgency : "routine",
+    timestamp: new Date().toISOString(),
+    customer_description: input.description || "",
+  };
+  return { ok: true, quote };
+}
+
+/**
+ * Create a new electrician-originated job + quote (WEB-71). Uses the same
+ * create_guest_job RPC as the app's saveJob, with the signed-in electrician as
+ * the owner. Returns the new job id so the UI can open it.
+ */
+export async function createQuote(input: {
+  name: string;
+  phone: string;
+  email: string;
+  quote: Quote;
+}): Promise<{ error: string | null; jobId?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const jobId = crypto.randomUUID();
+  const { error } = await supabase.rpc("create_guest_job", {
+    p_id: jobId,
+    p_electrician_id: ctx.userId,
+    p_customer_name: input.name.trim() || null,
+    p_customer_phone: input.phone.trim() || null,
+    p_customer_email: input.email.trim() || null,
+    p_source: "web",
+    p_quote: input.quote,
+    p_equipment: [],
+    p_conversation: [],
+    p_payment_status: "requested",
+    p_amount_held: null,
+    p_urgency: input.quote.urgency || null,
+    p_created_at: new Date().toISOString(),
+    p_completed_at: null,
+  });
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/quotes");
+  revalidatePath("/dashboard/jobs");
+  revalidatePath("/dashboard");
+  return { error: null, jobId };
 }
