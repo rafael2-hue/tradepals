@@ -129,9 +129,16 @@ export default function JobsTable({
     });
   }
 
+  // Pipeline stage labels (WEB-74): "new" reads as "Leads" in the stage filter.
+  const STAGE_LABELS: Record<JobStatus, string> = {
+    new: "Leads",
+    quoted: "Quoted",
+    invoiced: "Invoiced",
+    paid: "Paid",
+  };
   const chips: { key: JobStatus | "all"; label: string }[] = [
     { key: "all", label: "All" },
-    ...STATUS_ORDER.map((s) => ({ key: s, label: JOB_STATUS_META[s].label })),
+    ...STATUS_ORDER.map((s) => ({ key: s, label: STAGE_LABELS[s] })),
   ];
 
   return (

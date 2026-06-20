@@ -32,6 +32,9 @@ export type NavItem = {
   ticket: string;
   /** Sidebar grouping (WEB-74): day-to-day work vs. run-the-business depth. */
   section: "work" | "tools";
+  /** Kept in NAV for route gating (requireTabAccess) + ALL_NAV_HREFS, but not
+   *  rendered in the sidebar — folded into another tab's views (WEB-74 Pipeline). */
+  hidden?: boolean;
   /** Visible to this account? Defaults to always-on when omitted. */
   show?: (a: ReturnType<typeof deriveAccess>) => boolean;
 };
@@ -39,14 +42,19 @@ export type NavItem = {
 const NAV: NavItem[] = [
   // ── My Work: the day-to-day workflow ──────────────────────────────────────
   { href: "/dashboard", label: "Home", icon: LayoutDashboard, ticket: "WEB-33", section: "work" },
-  { href: "/dashboard/jobs", label: "Jobs", icon: Briefcase, ticket: "WEB-33", section: "work" },
-  { href: "/dashboard/quotes", label: "Quotes", icon: FileText, ticket: "WEB-33", section: "work" },
+  // Jobs/Quotes/Invoices are one record at different stages — surfaced as the
+  // Pipeline tab with stage views (WEB-74). Quotes + Invoices stay in NAV
+  // (hidden) so their detail/new routes keep their gating; their list routes
+  // redirect into the matching Pipeline stage.
+  { href: "/dashboard/jobs", label: "Pipeline", icon: Briefcase, ticket: "WEB-33", section: "work" },
+  { href: "/dashboard/quotes", label: "Quotes", icon: FileText, ticket: "WEB-33", section: "work", hidden: true },
   {
     href: "/dashboard/invoices",
     label: "Invoices",
     icon: Receipt,
     ticket: "WEB-36",
     section: "work",
+    hidden: true,
     show: (a) => a.can("view_financials"),
   },
   {
@@ -136,7 +144,7 @@ export function visibleNavSections(
 ): { key: "work" | "tools"; label: string; items: NavItem[] }[] {
   const visible = visibleNav(ctx);
   return (["work", "tools"] as const)
-    .map((key) => ({ key, label: SECTION_LABELS[key], items: visible.filter((i) => i.section === key) }))
+    .map((key) => ({ key, label: SECTION_LABELS[key], items: visible.filter((i) => i.section === key && !i.hidden) }))
     .filter((s) => s.items.length > 0);
 }
 
