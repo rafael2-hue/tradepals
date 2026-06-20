@@ -46,7 +46,7 @@ export default function JobActions({
   }
 
   return (
-    <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+    <div>
       <h3 className="text-[15px] font-semibold text-ink">Actions</h3>
 
       {isAdmin && staff.length > 0 ? (

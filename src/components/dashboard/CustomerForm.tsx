@@ -15,9 +15,11 @@ const LABEL = "text-[12px] text-faint";
 export default function CustomerForm({
   contact,
   others = [],
+  flat = false,
 }: {
   contact?: Contact;
   others?: { id: string; name: string }[];
+  flat?: boolean;
 }) {
   const router = useRouter();
   const editing = !!contact;
@@ -81,7 +83,7 @@ export default function CustomerForm({
   }
 
   return (
-    <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+    <section className={flat ? "" : "rounded-[22px] border border-line bg-paper p-5 shadow-soft"}>
       <h2 className="text-[15px] font-semibold text-ink">{editing ? "Customer details" : "New customer"}</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1"><span className={LABEL}>Name</span><input className={FIELD} value={f.name} onChange={(e) => set("name", e.target.value)} /></label>

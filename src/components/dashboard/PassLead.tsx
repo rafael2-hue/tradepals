@@ -32,7 +32,7 @@ export default function PassLead({ jobId }: { jobId: string }) {
   }
 
   return (
-    <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+    <div>
       <div className="flex items-center gap-2">
         <Share2 className="h-4 w-4 text-faint" />
         <h3 className="text-[15px] font-semibold text-ink">Pass this lead</h3>
