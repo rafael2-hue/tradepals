@@ -40,7 +40,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const others = isContact && c.contactId ? await listContactsLite(ctx, c.contactId) : [];
 
   return (
-    <div className="flex flex-col px-6 py-8 sm:px-10 sm:py-10 lg:h-full">
+    <div className="flex flex-col px-6 py-8 sm:px-10 sm:py-10 lg:h-full lg:overflow-hidden">
       <Link
         href="/dashboard/customers"
         className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink"

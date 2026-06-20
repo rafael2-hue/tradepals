@@ -88,7 +88,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   const hasOriginal = !!(job.description || job.jobSummary);
 
   return (
-    <div className="flex flex-col px-6 py-8 sm:px-10 sm:py-10 lg:h-full">
+    <div className="flex flex-col px-6 py-8 sm:px-10 sm:py-10 lg:h-full lg:overflow-hidden">
       <Link
         href="/dashboard/jobs"
         className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink"
