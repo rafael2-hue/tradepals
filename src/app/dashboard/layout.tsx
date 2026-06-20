@@ -3,7 +3,7 @@ import { getAuthContext } from "@/lib/auth";
 import { AuthProvider } from "@/components/dashboard/AuthProvider";
 import DashboardNav from "@/components/dashboard/DashboardNav";
 import ProfileMenu from "@/components/dashboard/ProfileMenu";
-import TopBar from "@/components/dashboard/TopBar";
+import GlobalSearch from "@/components/dashboard/GlobalSearch";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +24,11 @@ export default async function DashboardLayout({
       <div className="flex h-screen overflow-hidden bg-canvas">
         {/* Desktop sidebar — the control center is a wide-screen, desk-first hub. */}
         <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col lg:flex">
-          <div className="px-3 pt-4">
-            <ProfileMenu />
+          <div className="flex items-center gap-1 px-3 pt-4">
+            <div className="min-w-0 flex-1">
+              <ProfileMenu />
+            </div>
+            <GlobalSearch />
           </div>
           <div className="mt-1 flex-1 overflow-y-auto pb-4">
             <DashboardNav />
@@ -33,7 +36,6 @@ export default async function DashboardLayout({
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:pl-5">
-          <TopBar />
           <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</main>
         </div>
       </div>

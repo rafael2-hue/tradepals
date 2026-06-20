@@ -42,7 +42,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
   return (
     // Tinted canvas — fixed; never scrolls. Panels float on it.
-    <div className="flex flex-col gap-4 p-4 sm:p-5 lg:h-[calc(100dvh_-_4rem)] lg:gap-5 lg:overflow-hidden lg:p-6">
+    <div className="flex flex-col gap-4 p-4 sm:p-5 lg:h-[100dvh] lg:gap-5 lg:overflow-hidden lg:p-6">
       {/* Header — sits on the canvas */}
       <div className="shrink-0">
         <Link

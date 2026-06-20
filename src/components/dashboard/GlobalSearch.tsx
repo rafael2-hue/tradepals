@@ -15,17 +15,40 @@ type Result = {
 };
 
 /**
- * Global search across the account's own data (WEB-32 scaffold). Queries jobs +
- * certificates under the user's session (RLS scopes to their account). Detail
- * routes land on the section list for now; deep links arrive with WEB-33.
+ * Global search (WEB-91) — a compact icon button (next to the profile menu) that
+ * opens a command-palette overlay. ⌘K / Ctrl-K opens it too. Queries the
+ * account's jobs + certificates under the user's session (RLS-scoped).
  */
 export default function GlobalSearch() {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Result[]>([]);
   const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
-  const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // ⌘K / Ctrl-K to open, Esc to close.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((o) => !o);
+      } else if (e.key === "Escape") {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      const t = setTimeout(() => inputRef.current?.focus(), 30);
+      return () => clearTimeout(t);
+    }
+    setQ("");
+    setResults([]);
+  }, [open]);
 
   useEffect(() => {
     const term = q.trim();
@@ -37,14 +60,8 @@ export default function GlobalSearch() {
     setLoading(true);
     const handle = setTimeout(async () => {
       const supabase = createClient();
-      // Match the app: a job's name can live in the quote JSON, not just the
-      // top-level column (WEB-59) — so search both. Strip PostgREST or-filter
-      // metacharacters from the term so it can't break out of the filter string.
       const safe = term.replace(/[%,()*\\:]/g, " ").trim();
-      const jobsQuery = supabase
-        .from("jobs")
-        .select("id, customer_name, source, quote, official_quote")
-        .limit(5);
+      const jobsQuery = supabase.from("jobs").select("id, customer_name, source, quote, official_quote").limit(5);
       const [jobs, certs] = await Promise.all([
         safe
           ? jobsQuery.or(
@@ -64,7 +81,7 @@ export default function GlobalSearch() {
           id: j.id as string,
           title: resolveCustomerName(j as unknown as JobCustomerFields, "Unnamed job"),
           subtitle: `${(j.source as string) ?? "job"} job`,
-          href: "/dashboard/jobs",
+          href: `/dashboard/jobs/${j.id as string}`,
         })),
         ...(certs.data ?? []).map((c) => ({
           kind: "Certificate" as const,
@@ -78,62 +95,77 @@ export default function GlobalSearch() {
       ];
       setResults(out);
       setLoading(false);
-      setOpen(true);
     }, 250);
     return () => clearTimeout(handle);
   }, [q]);
 
-  useEffect(() => {
-    function onClick(e: MouseEvent) {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
-  }, []);
-
   return (
-    <div ref={boxRef} className="relative w-full max-w-md">
-      <div className="flex items-center gap-2 rounded-full border border-line bg-canvas px-3.5 py-2 focus-within:border-brand-400 focus-within:bg-paper">
-        {loading ? (
-          <Loader2 className="h-4 w-4 animate-spin text-faint" />
-        ) : (
-          <Search className="h-4 w-4 text-faint" />
-        )}
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onFocus={() => results.length && setOpen(true)}
-          placeholder="Search jobs, certificates…"
-          className="w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-faint"
-        />
-      </div>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="Search"
+        title="Search (⌘K)"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-paper hover:text-ink"
+      >
+        <Search className="h-[18px] w-[18px]" strokeWidth={2} />
+      </button>
 
-      {open && q.trim().length >= 2 ? (
-        <div className="absolute z-50 mt-2 w-full overflow-hidden rounded-2xl border border-line bg-paper shadow-lift">
-          {results.length === 0 && !loading ? (
-            <p className="px-4 py-3 text-[14px] text-faint">No matches for “{q.trim()}”.</p>
-          ) : (
-            results.map((r) => (
-              <button
-                key={`${r.kind}-${r.id}`}
-                onClick={() => {
-                  setOpen(false);
-                  router.push(r.href);
-                }}
-                className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-canvas"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate text-[14px] text-ink">{r.title}</span>
-                  <span className="block truncate text-[12px] text-faint">{r.subtitle}</span>
-                </span>
-                <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-faint">
-                  {r.kind}
-                </span>
-              </button>
-            ))
-          )}
+      {open ? (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-ink/20 px-4 pt-[14vh] backdrop-blur-sm"
+          onClick={() => setOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-paper shadow-lift"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin text-faint" />
+              ) : (
+                <Search className="h-4 w-4 text-faint" />
+              )}
+              <input
+                ref={inputRef}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search jobs, certificates…"
+                className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-faint"
+              />
+            </div>
+
+            {q.trim().length >= 2 ? (
+              <div className="max-h-[50vh] overflow-y-auto">
+                {results.length === 0 && !loading ? (
+                  <p className="px-4 py-4 text-[14px] text-faint">No matches for “{q.trim()}”.</p>
+                ) : (
+                  results.map((r) => (
+                    <button
+                      key={`${r.kind}-${r.id}`}
+                      onClick={() => {
+                        setOpen(false);
+                        router.push(r.href);
+                      }}
+                      className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-canvas"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-[14px] text-ink">{r.title}</span>
+                        <span className="block truncate text-[12px] text-faint">{r.subtitle}</span>
+                      </span>
+                      <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-faint">
+                        {r.kind}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : (
+              <p className="px-4 py-4 text-[13px] text-faint">Type to search jobs and certificates.</p>
+            )}
+          </div>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
