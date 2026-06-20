@@ -23,7 +23,7 @@ export default async function DashboardLayout({
     <AuthProvider ctx={ctx}>
       <div className="flex h-screen overflow-hidden bg-canvas">
         {/* Desktop sidebar — the control center is a wide-screen, desk-first hub. */}
-        <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-line bg-paper lg:flex">
+        <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col lg:flex">
           <div className="px-3 pt-4">
             <ProfileMenu />
           </div>

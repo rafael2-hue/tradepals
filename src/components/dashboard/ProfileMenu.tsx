@@ -19,7 +19,7 @@ export default function ProfileMenu() {
 
   return (
     <details className="group relative">
-      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-2 py-2 hover:bg-canvas">
+      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-2 py-2 hover:bg-paper">
         {ctx.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={ctx.logoUrl} alt="" className="h-9 w-9 rounded-full bg-canvas object-cover" />

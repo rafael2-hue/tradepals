@@ -27,7 +27,7 @@ export default function DashboardNav() {
                 key={href}
                 href={href}
                 className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[15px] transition-colors ${
-                  active ? "bg-brand-50 font-medium text-brand-700" : "text-muted hover:bg-canvas hover:text-ink"
+                  active ? "bg-brand-50 font-medium text-brand-700" : "text-muted hover:bg-paper hover:text-ink"
                 }`}
               >
                 <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
