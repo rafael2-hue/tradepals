@@ -32,9 +32,9 @@ export default async function DashboardLayout({
           </div>
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:pl-3">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:pl-5">
           <TopBar />
-          <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
+          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</main>
         </div>
       </div>
     </AuthProvider>

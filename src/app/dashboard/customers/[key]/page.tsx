@@ -50,7 +50,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
       <h1 className="mt-4 text-[26px] font-medium tracking-[-0.02em] text-ink">{c.name}</h1>
 
-      <div className="mt-7 lg:flex lg:min-h-0 lg:flex-1 lg:gap-6">
+      <div className="mt-7 lg:flex lg:min-h-0 lg:flex-1 lg:gap-8">
         {/* Main column — the record + its actions */}
         <div className="min-w-0 flex-1 space-y-5 lg:min-h-0 lg:overflow-y-auto lg:pr-2">
           <div className="grid gap-4 sm:grid-cols-2">
