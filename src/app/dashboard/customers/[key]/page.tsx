@@ -40,7 +40,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const others = isContact && c.contactId ? await listContactsLite(ctx, c.contactId) : [];
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
+    <div className="flex flex-col px-6 py-8 sm:px-10 sm:py-10 lg:h-full">
       <Link
         href="/dashboard/customers"
         className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink"
@@ -50,9 +50,9 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
       <h1 className="mt-4 text-[26px] font-medium tracking-[-0.02em] text-ink">{c.name}</h1>
 
-      <div className="mt-7 lg:flex lg:gap-6">
+      <div className="mt-7 lg:flex lg:min-h-0 lg:flex-1 lg:gap-6">
         {/* Main column — the record + its actions */}
-        <div className="min-w-0 flex-1 space-y-5">
+        <div className="min-w-0 flex-1 space-y-5 lg:min-h-0 lg:overflow-y-auto lg:pr-2">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
               <p className="text-[13px] text-faint">Jobs</p>
@@ -99,7 +99,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
         </div>
 
         {/* Right panel — context cards (WEB-77) */}
-        <aside className="mt-6 space-y-4 lg:mt-0 lg:w-[380px] lg:shrink-0">
+        <aside className="mt-6 space-y-4 lg:mt-0 lg:min-h-0 lg:w-[380px] lg:shrink-0 lg:overflow-y-auto">
           <CollapsibleCard title="Job history" count={history.length}>
             {history.length === 0 ? (
               <p className="text-[14px] text-faint">No jobs yet.</p>

@@ -88,7 +88,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   const hasOriginal = !!(job.description || job.jobSummary);
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
+    <div className="flex flex-col px-6 py-8 sm:px-10 sm:py-10 lg:h-full">
       <Link
         href="/dashboard/jobs"
         className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink"
@@ -114,9 +114,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         ))}
       </div>
 
-      <div className="mt-7 lg:flex lg:gap-6">
+      <div className="mt-7 lg:flex lg:min-h-0 lg:flex-1 lg:gap-6">
         {/* Main column — the record + its actions */}
-        <div className="min-w-0 flex-1 space-y-5">
+        <div className="min-w-0 flex-1 space-y-5 lg:min-h-0 lg:overflow-y-auto lg:pr-2">
           {access.can("view_financials") ? (
             <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
               <p className="text-[13px] text-faint">Value</p>
@@ -176,7 +176,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         </div>
 
         {/* Right panel — context cards (WEB-77) */}
-        <aside className="mt-6 space-y-4 lg:mt-0 lg:w-[380px] lg:shrink-0">
+        <aside className="mt-6 space-y-4 lg:mt-0 lg:min-h-0 lg:w-[380px] lg:shrink-0 lg:overflow-y-auto">
           {hasOriginal ? (
             <CollapsibleCard title="Original request">
               {job.description ? <p className="text-[14px] italic text-muted">“{job.description}”</p> : null}
