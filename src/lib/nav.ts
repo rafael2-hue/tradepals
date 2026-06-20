@@ -29,19 +29,23 @@ export type NavItem = {
   label: string;
   icon: LucideIcon;
   ticket: string;
+  /** Sidebar grouping (WEB-74): day-to-day work vs. run-the-business depth. */
+  section: "work" | "tools";
   /** Visible to this account? Defaults to always-on when omitted. */
   show?: (a: ReturnType<typeof deriveAccess>) => boolean;
 };
 
 const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, ticket: "WEB-33" },
-  { href: "/dashboard/jobs", label: "Jobs", icon: Briefcase, ticket: "WEB-33" },
-  { href: "/dashboard/quotes", label: "Quotes", icon: FileText, ticket: "WEB-33" },
+  // ── My Work: the day-to-day workflow ──────────────────────────────────────
+  { href: "/dashboard", label: "Home", icon: LayoutDashboard, ticket: "WEB-33", section: "work" },
+  { href: "/dashboard/jobs", label: "Jobs", icon: Briefcase, ticket: "WEB-33", section: "work" },
+  { href: "/dashboard/quotes", label: "Quotes", icon: FileText, ticket: "WEB-33", section: "work" },
   {
     href: "/dashboard/invoices",
     label: "Invoices",
     icon: Receipt,
     ticket: "WEB-36",
+    section: "work",
     show: (a) => a.can("view_financials"),
   },
   {
@@ -49,14 +53,18 @@ const NAV: NavItem[] = [
     label: "Certificates",
     icon: ShieldCheck,
     ticket: "WEB-41",
+    section: "work",
     show: (a) => a.hasFeature("certificates"),
   },
-  { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33" },
+  { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "work" },
+
+  // ── More Tools: run-the-business depth ────────────────────────────────────
   {
     href: "/dashboard/network",
     label: "Network",
     icon: Share2,
     ticket: "WEB-33",
+    section: "tools",
     show: (a) => a.can("pass_leads"),
   },
   {
@@ -64,6 +72,7 @@ const NAV: NavItem[] = [
     label: "Money & payouts",
     icon: Wallet,
     ticket: "WEB-36",
+    section: "tools",
     show: (a) => a.can("view_payouts"),
   },
   {
@@ -71,6 +80,7 @@ const NAV: NavItem[] = [
     label: "Reporting",
     icon: BarChart3,
     ticket: "WEB-34",
+    section: "tools",
     show: (a) => a.isAdmin,
   },
   {
@@ -78,6 +88,7 @@ const NAV: NavItem[] = [
     label: "Team",
     icon: Users,
     ticket: "WEB-35",
+    section: "tools",
     show: (a) => a.isAdmin,
   },
   {
@@ -85,6 +96,7 @@ const NAV: NavItem[] = [
     label: "AI training",
     icon: Sparkles,
     ticket: "WEB-44",
+    section: "tools",
     show: (a) => a.hasFeature("ai_training") && a.can("train_ai"),
   },
   {
@@ -92,6 +104,7 @@ const NAV: NavItem[] = [
     label: "Integrations",
     icon: Plug,
     ticket: "WEB-43",
+    section: "tools",
     show: (a) => a.can("accounting"),
   },
   {
@@ -99,6 +112,7 @@ const NAV: NavItem[] = [
     label: "Developers",
     icon: Code2,
     ticket: "SPT-406",
+    section: "tools",
     show: (a) => a.isAdmin,
   },
 ];
@@ -107,6 +121,21 @@ const NAV: NavItem[] = [
 export function visibleNav(ctx: AuthCtx): NavItem[] {
   const access = deriveAccess(ctx);
   return NAV.filter((item) => (item.show ? item.show(access) : true));
+}
+
+export const SECTION_LABELS: Record<"work" | "tools", string> = {
+  work: "My Work",
+  tools: "More Tools",
+};
+
+/** Visible nav grouped into the WEB-74 sidebar sections (empty groups dropped). */
+export function visibleNavSections(
+  ctx: AuthCtx,
+): { key: "work" | "tools"; label: string; items: NavItem[] }[] {
+  const visible = visibleNav(ctx);
+  return (["work", "tools"] as const)
+    .map((key) => ({ key, label: SECTION_LABELS[key], items: visible.filter((i) => i.section === key) }))
+    .filter((s) => s.items.length > 0);
 }
 
 /** All tab hrefs (used to gate stub routes from being reached when hidden). */
