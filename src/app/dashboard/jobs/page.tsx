@@ -27,15 +27,7 @@ export default async function JobsPage({
 
   return (
     <div className="flex flex-col gap-4 p-4 sm:p-5 lg:h-[100dvh] lg:gap-5 lg:overflow-hidden lg:p-6">
-      <header className="flex shrink-0 flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Pipeline</h1>
-          <p className="mt-1.5 text-[15px] text-muted">
-            {access.isAdmin
-              ? "Every lead, quote and invoice in one place — filter by stage."
-              : "Your jobs, from lead to paid — filter by stage."}
-          </p>
-        </div>
+      <header className="flex shrink-0 items-center justify-end gap-2">
         <div className="flex items-center gap-2">
           <Link
             href="/dashboard/quotes/new"

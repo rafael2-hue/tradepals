@@ -14,11 +14,7 @@ export default async function CustomersPage() {
 
   return (
     <div className="flex flex-col gap-4 p-4 sm:p-5 lg:h-[100dvh] lg:gap-5 lg:overflow-hidden lg:p-6">
-      <header className="flex shrink-0 flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Customers</h1>
-          <p className="mt-1.5 text-[15px] text-muted">Your CRM — added customers plus everyone you&apos;ve quoted, with full history.</p>
-        </div>
+      <header className="flex shrink-0 items-center justify-end gap-2">
         <Link
           href="/dashboard/customers/new"
           className="inline-flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600"

@@ -96,10 +96,6 @@ export default async function DashboardHome() {
         <h1 className="text-[28px] font-medium tracking-[-0.02em] text-ink">
           {greeting(now.getHours())}{firstName ? `, ${firstName}` : ""}
         </h1>
-        <p className="mt-1.5 text-[15px] text-muted">
-          <span className="font-medium text-ink">{ctx.businessName}</span> — at a glance, in lockstep
-          with the app.
-        </p>
       </header>
 
       <div className="min-h-0 flex-1 lg:overflow-y-auto">
