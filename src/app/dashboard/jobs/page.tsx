@@ -26,8 +26,8 @@ export default async function JobsPage({
   const initialAssignee = sp.assignee || "all";
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div className="flex flex-col gap-4 p-4 sm:p-5 lg:h-[100dvh] lg:gap-5 lg:overflow-hidden lg:p-6">
+      <header className="flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Pipeline</h1>
           <p className="mt-1.5 text-[15px] text-muted">
@@ -54,14 +54,16 @@ export default async function JobsPage({
         </div>
       </header>
 
-      <JobsTable
-        rows={rows}
-        staff={staff}
-        isAdmin={access.isAdmin}
-        canViewMoney={access.can("view_financials")}
-        initialStatus={initialStatus}
-        initialAssignee={initialAssignee}
-      />
+      <div className="min-h-0 flex-1 lg:overflow-y-auto">
+        <JobsTable
+          rows={rows}
+          staff={staff}
+          isAdmin={access.isAdmin}
+          canViewMoney={access.can("view_financials")}
+          initialStatus={initialStatus}
+          initialAssignee={initialAssignee}
+        />
+      </div>
     </div>
   );
 }
