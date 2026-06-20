@@ -91,8 +91,8 @@ export default async function DashboardHome() {
     });
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
-      <header>
+    <div className="flex flex-col gap-4 p-4 sm:p-5 lg:h-[100dvh] lg:gap-5 lg:overflow-hidden lg:p-6">
+      <header className="shrink-0">
         <h1 className="text-[28px] font-medium tracking-[-0.02em] text-ink">
           {greeting(now.getHours())}{firstName ? `, ${firstName}` : ""}
         </h1>
@@ -102,6 +102,7 @@ export default async function DashboardHome() {
         </p>
       </header>
 
+      <div className="min-h-0 flex-1 lg:overflow-y-auto">
       {/* Money tiles — gated to view_financials */}
       {d.canViewMoney ? (
         <section className="mt-7 grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
@@ -268,6 +269,7 @@ export default async function DashboardHome() {
           </div>
         )}
       </section>
+      </div>
     </div>
   );
 }

@@ -13,8 +13,8 @@ export default async function CertificatesPage() {
   const rows = await listCertificates(ctx);
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div className="flex flex-col gap-4 p-4 sm:p-5 lg:h-[100dvh] lg:gap-5 lg:overflow-hidden lg:p-6">
+      <header className="flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Certificates</h1>
           <p className="mt-1.5 text-[15px] text-muted">EICR, EIC and MEIWC across the account — open one to edit, scan or export.</p>
@@ -27,7 +27,9 @@ export default async function CertificatesPage() {
         </Link>
       </header>
 
-      <CertificatesTable rows={rows} />
+      <div className="min-h-0 flex-1 lg:overflow-y-auto">
+        <CertificatesTable rows={rows} />
+      </div>
     </div>
   );
 }
