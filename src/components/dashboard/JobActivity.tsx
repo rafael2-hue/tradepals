@@ -14,6 +14,25 @@ function eventTone(type: string): string {
 const PREVIEW = 3;
 
 /**
+ * Format an event timestamp deterministically so SSR and the client produce
+ * byte-identical text (no hydration mismatch). toLocaleString varies by ICU
+ * version ("17:24" vs "at 17:24") and by runtime timezone, so we pin the tz to
+ * Europe/London and assemble the parts ourselves.
+ */
+function formatEventTime(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/London",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date(iso));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("day")} ${get("month")} at ${get("hour")}:${get("minute")}`;
+}
+
+/**
  * Activity timeline body (WEB-67) — rendered inside a CollapsibleCard (WEB-77).
  * Collapsed to the latest few events with a show-more toggle.
  */
@@ -34,14 +53,7 @@ export default function JobActivity({ events }: { events: JobEvent[] }) {
             <div className="min-w-0">
               <p className="text-[14px] font-medium text-ink">{e.title}</p>
               {e.body ? <p className="text-[13px] text-muted">{e.body}</p> : null}
-              <p className="mt-0.5 text-[12px] text-faint">
-                {new Date(e.occurredAt).toLocaleString("en-GB", {
-                  day: "numeric",
-                  month: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </p>
+              <p className="mt-0.5 text-[12px] text-faint">{formatEventTime(e.occurredAt)}</p>
             </div>
           </li>
         ))}
