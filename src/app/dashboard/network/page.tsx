@@ -32,14 +32,8 @@ export default async function NetworkPage() {
   ]);
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Network</h1>
-        <p className="mt-1.5 text-[15px] text-muted">
-          Pass leads to other tradespeople for a cut, receive their leads, and track what converts. Pass a lead from any job&apos;s detail page.
-        </p>
-      </header>
-
+    <div className="flex flex-col gap-4 p-4 sm:p-5 lg:h-[100dvh] lg:gap-5 lg:overflow-hidden lg:p-6">
+      <div className="min-h-0 flex-1 lg:overflow-y-auto">
       <div className="grid gap-4 sm:grid-cols-3">
         <Tile label="Referral earnings" value={gbp(earnings.paid)} sub="paid out to you" />
         <Tile label="Pending" value={gbp(earnings.pending)} sub="awaiting the job being paid" />
@@ -80,6 +74,7 @@ export default async function NetworkPage() {
           <h2 className="px-5 pt-5 text-[15px] font-semibold text-ink">Leads you&apos;ve passed</h2>
           <OutgoingReferrals rows={outgoing} />
         </section>
+      </div>
       </div>
     </div>
   );
