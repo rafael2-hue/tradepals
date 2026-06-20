@@ -166,3 +166,92 @@ export async function extractCertFromImage(
   }
   return { ok: true, fields };
 }
+
+/**
+ * "My Templates" (WEB-61) — manage the app's cert_templates blueprints. Create a
+ * blueprint by scanning a blank form (upload to the cert-templates bucket +
+ * insert the blueprint row + best-effort extract-cert-fields to build the
+ * fillable schema), rename, and delete. Compatible with the app's SPT-343 model;
+ * filling an instance stays in the app for now.
+ */
+export async function createBlueprintFromImage(
+  base64: string,
+  mime: string,
+  name: string,
+): Promise<{ error: string | null; id?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!base64) return { error: "Choose an image to scan." };
+  const supabase = await createClient();
+  const id = crypto.randomUUID();
+  const ext = mime.includes("png") ? "png" : "jpg";
+  const path = `${ctx.userId}/${id}/page_000.${ext}`;
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+
+  const { error: upErr } = await supabase.storage
+    .from("cert-templates")
+    .upload(path, bytes, { contentType: mime || "image/jpeg", upsert: false });
+  if (upErr) return { error: upErr.message };
+
+  const { error: insErr } = await supabase.from("cert_templates").insert({
+    id,
+    electrician_id: ctx.userId,
+    name: name.trim() || "Untitled template",
+    source_path: path,
+    source_paths: [path],
+    source_kind: "image",
+    fields: { fields: [], tables: [] },
+  });
+  if (insErr) return { error: insErr.message };
+
+  // Best-effort: build the fillable-field schema from the scan (retryable later).
+  try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
+    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY;
+    if (session?.access_token && url && anon) {
+      await fetch(`${url}/functions/v1/extract-cert-fields`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: anon, Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ electrician_id: ctx.userId, template_id: id, source_path: path }),
+      });
+    }
+  } catch {
+    /* schema can be rebuilt later; the blueprint row is already saved */
+  }
+
+  revalidatePath("/dashboard/certificates/templates");
+  return { error: null, id };
+}
+
+export async function renameBlueprint(id: string, name: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!name.trim()) return { error: "Name is required." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("cert_templates")
+    .update({ name: name.trim() })
+    .eq("id", id)
+    .eq("electrician_id", ctx.userId);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/certificates/templates");
+  return { error: null };
+}
+
+export async function deleteBlueprint(id: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("cert_templates")
+    .delete()
+    .eq("id", id)
+    .eq("electrician_id", ctx.userId)
+    .is("template_id", null);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/certificates/templates");
+  return { error: null };
+}
