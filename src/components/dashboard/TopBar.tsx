@@ -8,7 +8,7 @@ import GlobalSearch from "./GlobalSearch";
  */
 export default function TopBar() {
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-paper/90 px-4 py-3 backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-paper/90 px-4 backdrop-blur sm:px-6">
       <div className="flex-1">
         <GlobalSearch />
       </div>
