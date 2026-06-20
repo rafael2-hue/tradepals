@@ -29,6 +29,14 @@ export async function getAiTraining(ctx: AuthCtx): Promise<AiTraining> {
     vat_registered: (d.vat_registered as boolean) ?? false,
     certifications: Array.isArray(d.certifications) ? (d.certifications as string[]).join(", ") : "",
     services_offered: (d.services_offered as Record<string, boolean>) ?? {},
+    services: Array.isArray(d.services)
+      ? (d.services as Record<string, unknown>[]).map((s) => ({
+          name: String(s.name ?? ""),
+          price_low: Number(s.price_low) || 0,
+          price_high: Number(s.price_high) || 0,
+          duration_hours: Number(s.duration_hours) || 0,
+        }))
+      : [],
     custom_instructions: (d.custom_instructions as string) ?? "",
     pricing_adjustment: typeof d.pricing_adjustment === "number" ? d.pricing_adjustment : 0,
     preferred_supplier: (d.preferred_supplier as string) ?? "",

@@ -39,6 +39,14 @@ export async function saveAiTraining(input: AiTraining): Promise<{ error: string
     vat_registered: !!input.vat_registered,
     certifications: certs,
     services_offered: input.services_offered ?? {},
+    services: (input.services ?? [])
+      .filter((s) => s.name.trim())
+      .map((s) => ({
+        name: s.name.trim(),
+        price_low: Number(s.price_low) || 0,
+        price_high: Number(s.price_high) || 0,
+        duration_hours: Number(s.duration_hours) || 0,
+      })),
     custom_instructions: input.custom_instructions.trim() || null,
     pricing_adjustment: adj,
     preferred_supplier: input.preferred_supplier.trim() || null,

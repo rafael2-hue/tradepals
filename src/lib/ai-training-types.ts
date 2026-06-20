@@ -19,6 +19,15 @@ export const SERVICE_CATEGORIES = [
 export const PRICING_ADJ_MIN = -20;
 export const PRICING_ADJ_MAX = 20;
 
+/** Structured per-service pricing the app's quote AI consumes directly
+ *  (gemini-config buildPricingSection loops `services`) — WEB-63. */
+export type TrainingService = {
+  name: string;
+  price_low: number;
+  price_high: number;
+  duration_hours: number;
+};
+
 export type AiTraining = {
   hourly_rate: string;
   out_of_hours_rate: string;
@@ -28,6 +37,8 @@ export type AiTraining = {
   /** Comma-separated in the form; stored as a jsonb string[]. */
   certifications: string;
   services_offered: Record<string, boolean>;
+  /** Structured per-service price ranges + durations (jsonb `services`). */
+  services: TrainingService[];
   /** Freeform IF/THEN pricing rules + anything the AI should always do. */
   custom_instructions: string;
   pricing_adjustment: number;

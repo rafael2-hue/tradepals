@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import {
   SERVICE_CATEGORIES,
   PRICING_ADJ_MIN,
@@ -60,6 +60,18 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
   }
   function toggleService(s: string) {
     setT((p) => ({ ...p, services_offered: { ...p.services_offered, [s]: !p.services_offered[s] } }));
+    setState("idle");
+  }
+  function setServicePrice(i: number, patch: Partial<AiTraining["services"][number]>) {
+    setT((p) => ({ ...p, services: p.services.map((s, x) => (x === i ? { ...s, ...patch } : s)) }));
+    setState("idle");
+  }
+  function addServicePrice() {
+    setT((p) => ({ ...p, services: [...p.services, { name: "", price_low: 0, price_high: 0, duration_hours: 0 }] }));
+    setState("idle");
+  }
+  function removeServicePrice(i: number) {
+    setT((p) => ({ ...p, services: p.services.filter((_, x) => x !== i) }));
     setState("idle");
   }
 
@@ -150,6 +162,67 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
             );
           })}
         </div>
+      </Section>
+
+      <Section title="Set your prices per service">
+        <p className="text-[13px] text-faint">
+          Your real prices — the AI uses these ranges + typical durations directly when it quotes.
+        </p>
+        <div className="mt-3 space-y-2">
+          {t.services.map((s, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <input
+                value={s.name}
+                onChange={(e) => setServicePrice(i, { name: e.target.value })}
+                placeholder="Service (e.g. Consumer unit swap)"
+                className="h-[42px] min-w-[180px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+              />
+              <span className="flex items-center gap-1 text-[13px] text-faint">
+                £
+                <input
+                  inputMode="decimal"
+                  value={s.price_low || ""}
+                  onChange={(e) => setServicePrice(i, { price_low: Number(e.target.value) || 0 })}
+                  placeholder="low"
+                  className="h-[42px] w-20 rounded-lg border border-line bg-canvas px-2 text-right text-[14px] text-ink outline-none focus:border-brand-400"
+                />
+                –£
+                <input
+                  inputMode="decimal"
+                  value={s.price_high || ""}
+                  onChange={(e) => setServicePrice(i, { price_high: Number(e.target.value) || 0 })}
+                  placeholder="high"
+                  className="h-[42px] w-20 rounded-lg border border-line bg-canvas px-2 text-right text-[14px] text-ink outline-none focus:border-brand-400"
+                />
+              </span>
+              <span className="flex items-center gap-1 text-[13px] text-faint">
+                <input
+                  inputMode="decimal"
+                  value={s.duration_hours || ""}
+                  onChange={(e) => setServicePrice(i, { duration_hours: Number(e.target.value) || 0 })}
+                  placeholder="hrs"
+                  className="h-[42px] w-16 rounded-lg border border-line bg-canvas px-2 text-right text-[14px] text-ink outline-none focus:border-brand-400"
+                />
+                h
+              </span>
+              <button
+                type="button"
+                onClick={() => removeServicePrice(i)}
+                className="rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600"
+                aria-label="Remove service"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={addServicePrice}
+          className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline"
+        >
+          <Plus className="h-3.5 w-3.5" /> Add a service price
+        </button>
       </Section>
 
       <Section title="Where you work">
