@@ -13,6 +13,7 @@ import JobActions from "@/components/dashboard/JobActions";
 import JobActivity from "@/components/dashboard/JobActivity";
 import JobNotes from "@/components/dashboard/JobNotes";
 import PassLead from "@/components/dashboard/PassLead";
+import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 
 export const dynamic = "force-dynamic";
 
@@ -84,131 +85,38 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     }
   };
 
+  const hasOriginal = !!(job.description || job.jobSummary);
+
   return (
     <div className="px-6 py-8 sm:px-10 sm:py-10">
       <Link
         href="/dashboard/jobs"
         className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink"
       >
-        <ArrowLeft className="h-4 w-4" /> Jobs
+        <ArrowLeft className="h-4 w-4" /> Pipeline
       </Link>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">{job.customer}</h1>
-        <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>
-          {chip.label}
-        </span>
+        <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
         <span className="text-[13px] capitalize text-faint">{job.source} job</span>
       </div>
 
-      <div className="mt-7 grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          {/* Pipeline */}
-          <div className="flex items-center gap-1.5">
-            {PIPELINE.map((stage, i) => (
-              <div key={stage} className="flex flex-1 items-center gap-1.5">
-                <div className="flex-1">
-                  <div
-                    className={`h-1.5 rounded-full ${reached(stage) ? "bg-brand-500" : "bg-line"}`}
-                  />
-                  <p className={`mt-1.5 text-[11px] ${reached(stage) ? "text-ink" : "text-faint"}`}>
-                    {PIPELINE_LABEL[stage]}
-                  </p>
-                </div>
-                {i < PIPELINE.length - 1 ? <span className="sr-only">→</span> : null}
-              </div>
-            ))}
+      {/* Pipeline */}
+      <div className="mt-6 flex items-center gap-1.5">
+        {PIPELINE.map((stage) => (
+          <div key={stage} className="flex-1">
+            <div className={`h-1.5 rounded-full ${reached(stage) ? "bg-brand-500" : "bg-line"}`} />
+            <p className={`mt-1.5 text-[11px] ${reached(stage) ? "text-ink" : "text-faint"}`}>
+              {PIPELINE_LABEL[stage]}
+            </p>
           </div>
+        ))}
+      </div>
 
-          {/* Customer */}
-          <section className="mt-7 rounded-[22px] border border-line bg-paper p-5 shadow-soft">
-            <h2 className="text-[15px] font-semibold text-ink">Customer</h2>
-            <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <Field label="Name" value={job.customer} />
-              <Field label="Phone" value={job.phone || "—"} />
-              <Field label="Email" value={job.email || "—"} />
-              <Field label="Address" value={job.address || "—"} />
-            </dl>
-          </section>
-
-          {/* Location */}
-          {job.lat != null && job.lng != null && MAPBOX_TOKEN ? (
-            <section className="mt-5 overflow-hidden rounded-[22px] border border-line bg-paper shadow-soft">
-              <a
-                href={`https://www.google.com/maps?q=${job.lat},${job.lng}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={staticMapUrl(job.lat, job.lng)}
-                  alt={`Map of ${job.address || "the job location"}`}
-                  className="h-[200px] w-full object-cover"
-                />
-              </a>
-              <div className="flex items-center gap-2 px-5 py-3">
-                <MapPin className="h-4 w-4 shrink-0 text-faint" />
-                <p className="text-[13px] text-muted">{job.address || "Pinned location"}</p>
-              </div>
-            </section>
-          ) : null}
-
-          {/* Original request */}
-          {job.description || job.jobSummary || job.photos.length > 0 ? (
-            <section className="mt-5 rounded-[22px] border border-line bg-paper p-5 shadow-soft">
-              <h2 className="text-[15px] font-semibold text-ink">Original request</h2>
-              {job.description ? (
-                <p className="mt-3 text-[14px] italic text-muted">“{job.description}”</p>
-              ) : null}
-              {job.jobSummary ? (
-                <p className="mt-3 text-[14px] text-ink">{job.jobSummary}</p>
-              ) : null}
-              {job.photos.length > 0 ? (
-                <div className="mt-4 grid grid-cols-3 gap-2.5">
-                  {job.photos.map((src, i) => (
-                    <a key={i} href={src} target="_blank" rel="noopener noreferrer">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={src}
-                        alt={`Job photo ${i + 1}`}
-                        className="h-24 w-full rounded-xl object-cover"
-                      />
-                    </a>
-                  ))}
-                </div>
-              ) : null}
-            </section>
-          ) : null}
-
-          {/* Linked documents */}
-          <section className="mt-5 rounded-[22px] border border-line bg-paper p-5 shadow-soft">
-            <h2 className="text-[15px] font-semibold text-ink">Linked</h2>
-            <div className="mt-3 flex flex-wrap gap-2.5">
-              <LinkChip href="/dashboard/quotes" icon={FileText} label="Quote" />
-              {job.status === "invoiced" || job.status === "paid" ? (
-                <LinkChip href="/dashboard/invoices" icon={Receipt} label="Invoice" />
-              ) : null}
-              {certs.map((c) => (
-                <LinkChip
-                  key={c.id}
-                  href="/dashboard/certificates"
-                  icon={ShieldCheck}
-                  label={`${c.type}${c.status === "completed" ? " ✓" : ""}`}
-                />
-              ))}
-            </div>
-          </section>
-
-          {/* Notes */}
-          <JobNotes jobId={job.id} notes={job.notes} />
-
-          {/* Activity timeline */}
-          <JobActivity events={events} />
-        </div>
-
-        {/* Sidebar */}
-        <div className="space-y-5">
+      <div className="mt-7 lg:flex lg:gap-6">
+        {/* Main column — the record + its actions */}
+        <div className="min-w-0 flex-1 space-y-5">
           {access.can("view_financials") ? (
             <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
               <p className="text-[13px] text-faint">Value</p>
@@ -231,7 +139,89 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           />
 
           {access.can("pass_leads") ? <PassLead jobId={job.id} /> : null}
+
+          {/* Customer */}
+          <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+            <h2 className="text-[15px] font-semibold text-ink">Customer</h2>
+            <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <Field label="Name" value={job.customer} />
+              <Field label="Phone" value={job.phone || "—"} />
+              <Field label="Email" value={job.email || "—"} />
+              <Field label="Address" value={job.address || "—"} />
+            </dl>
+          </section>
+
+          {/* Location */}
+          {job.lat != null && job.lng != null && MAPBOX_TOKEN ? (
+            <section className="overflow-hidden rounded-[22px] border border-line bg-paper shadow-soft">
+              <a
+                href={`https://www.google.com/maps?q=${job.lat},${job.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={staticMapUrl(job.lat, job.lng)}
+                  alt={`Map of ${job.address || "the job location"}`}
+                  className="h-[200px] w-full object-cover"
+                />
+              </a>
+              <div className="flex items-center gap-2 px-5 py-3">
+                <MapPin className="h-4 w-4 shrink-0 text-faint" />
+                <p className="text-[13px] text-muted">{job.address || "Pinned location"}</p>
+              </div>
+            </section>
+          ) : null}
         </div>
+
+        {/* Right panel — context cards (WEB-77) */}
+        <aside className="mt-6 space-y-4 lg:mt-0 lg:w-[380px] lg:shrink-0">
+          {hasOriginal ? (
+            <CollapsibleCard title="Original request">
+              {job.description ? <p className="text-[14px] italic text-muted">“{job.description}”</p> : null}
+              {job.jobSummary ? <p className="mt-3 text-[14px] text-ink">{job.jobSummary}</p> : null}
+            </CollapsibleCard>
+          ) : null}
+
+          {job.photos.length > 0 ? (
+            <CollapsibleCard title="Project photos" count={job.photos.length}>
+              <div className="grid grid-cols-3 gap-2.5">
+                {job.photos.map((src, i) => (
+                  <a key={i} href={src} target="_blank" rel="noopener noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt={`Job photo ${i + 1}`} className="h-24 w-full rounded-xl object-cover" />
+                  </a>
+                ))}
+              </div>
+            </CollapsibleCard>
+          ) : null}
+
+          <CollapsibleCard title="Linked">
+            <div className="flex flex-wrap gap-2.5">
+              <LinkChip href="/dashboard/quotes" icon={FileText} label="Quote" />
+              {job.status === "invoiced" || job.status === "paid" ? (
+                <LinkChip href="/dashboard/invoices" icon={Receipt} label="Invoice" />
+              ) : null}
+              {certs.map((c) => (
+                <LinkChip
+                  key={c.id}
+                  href="/dashboard/certificates"
+                  icon={ShieldCheck}
+                  label={`${c.type}${c.status === "completed" ? " ✓" : ""}`}
+                />
+              ))}
+            </div>
+          </CollapsibleCard>
+
+          <CollapsibleCard title="Notes" count={job.notes.length}>
+            <JobNotes jobId={job.id} notes={job.notes} />
+          </CollapsibleCard>
+
+          <CollapsibleCard title="Activity" count={events.length}>
+            <JobActivity events={events} />
+          </CollapsibleCard>
+        </aside>
       </div>
     </div>
   );

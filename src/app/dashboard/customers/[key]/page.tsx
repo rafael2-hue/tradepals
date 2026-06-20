@@ -5,6 +5,7 @@ import { deriveAccess } from "@/lib/access";
 import { getCustomer, listContactsLite } from "@/lib/customers";
 import { JOB_STATUS_META } from "@/lib/jobs-types";
 import CustomerForm from "@/components/dashboard/CustomerForm";
+import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 
 export const dynamic = "force-dynamic";
 
@@ -49,8 +50,22 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
       <h1 className="mt-4 text-[26px] font-medium tracking-[-0.02em] text-ink">{c.name}</h1>
 
-      <div className="mt-7 grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-5">
+      <div className="mt-7 lg:flex lg:gap-6">
+        {/* Main column — the record + its actions */}
+        <div className="min-w-0 flex-1 space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+              <p className="text-[13px] text-faint">Jobs</p>
+              <p className="mt-1 text-[26px] font-medium tracking-[-0.02em] text-ink">{c.jobCount}</p>
+            </div>
+            {canViewMoney ? (
+              <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+                <p className="text-[13px] text-faint">Lifetime value</p>
+                <p className="mt-1 text-[26px] font-medium tracking-[-0.02em] text-ink">{gbp(c.lifetimeValue)}</p>
+              </div>
+            ) : null}
+          </div>
+
           {/* Contact — editable when it's a first-class contact, else read-only */}
           {isContact && c.contactId ? (
             <CustomerForm
@@ -75,52 +90,63 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
             </section>
           )}
 
-          {/* History */}
-          <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-[15px] font-semibold text-ink">Job history</h2>
-              <span className="text-[13px] text-faint">{history.length}</span>
-            </div>
-            <div className="mt-3 overflow-hidden rounded-2xl border border-line">
-              <table className="w-full text-left">
-                <tbody>
-                  {history.map((j) => {
-                    const chip = JOB_STATUS_META[j.status];
-                    return (
-                      <tr key={j.id} className="border-b border-line last:border-0">
-                        <td className="px-4 py-3">
-                          <Link
-                            href={`/dashboard/jobs/${j.id}`}
-                            className="text-[14px] text-brand-700 hover:underline"
-                          >
-                            {j.createdAt
-                              ? new Date(j.createdAt).toLocaleDateString("en-GB", {
-                                  day: "numeric",
-                                  month: "short",
-                                  year: "numeric",
-                                })
-                              : "Job"}
-                          </Link>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>
-                            {chip.label}
-                          </span>
-                        </td>
-                        {canViewMoney ? (
-                          <td className="px-4 py-3 text-right text-[14px] text-ink">
-                            {j.value ? gbp(j.value) : "—"}
-                          </td>
-                        ) : null}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+          <Link
+            href="/dashboard/quotes/new"
+            className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[14px] font-medium text-white hover:bg-brand-600"
+          >
+            New quote
+          </Link>
+        </div>
 
-            {certs.length > 0 ? (
-              <div className="mt-4 flex flex-wrap gap-2.5">
+        {/* Right panel — context cards (WEB-77) */}
+        <aside className="mt-6 space-y-4 lg:mt-0 lg:w-[380px] lg:shrink-0">
+          <CollapsibleCard title="Job history" count={history.length}>
+            {history.length === 0 ? (
+              <p className="text-[14px] text-faint">No jobs yet.</p>
+            ) : (
+              <div className="overflow-hidden rounded-2xl border border-line">
+                <table className="w-full text-left">
+                  <tbody>
+                    {history.map((j) => {
+                      const chip = JOB_STATUS_META[j.status];
+                      return (
+                        <tr key={j.id} className="border-b border-line last:border-0">
+                          <td className="px-4 py-3">
+                            <Link
+                              href={`/dashboard/jobs/${j.id}`}
+                              className="text-[14px] text-brand-700 hover:underline"
+                            >
+                              {j.createdAt
+                                ? new Date(j.createdAt).toLocaleDateString("en-GB", {
+                                    day: "numeric",
+                                    month: "short",
+                                    year: "numeric",
+                                  })
+                                : "Job"}
+                            </Link>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>
+                              {chip.label}
+                            </span>
+                          </td>
+                          {canViewMoney ? (
+                            <td className="px-4 py-3 text-right text-[14px] text-ink">
+                              {j.value ? gbp(j.value) : "—"}
+                            </td>
+                          ) : null}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CollapsibleCard>
+
+          {certs.length > 0 ? (
+            <CollapsibleCard title="Certificates" count={certs.length}>
+              <div className="flex flex-wrap gap-2.5">
                 {certs.map((cert) => (
                   <span
                     key={cert.id}
@@ -132,31 +158,9 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                   </span>
                 ))}
               </div>
-            ) : null}
-          </section>
-        </div>
-
-        {/* Sidebar */}
-        <div className="space-y-5">
-          <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
-            <p className="text-[13px] text-faint">Jobs</p>
-            <p className="mt-1 text-[26px] font-medium tracking-[-0.02em] text-ink">{c.jobCount}</p>
-          </div>
-          {canViewMoney ? (
-            <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
-              <p className="text-[13px] text-faint">Lifetime value</p>
-              <p className="mt-1 text-[26px] font-medium tracking-[-0.02em] text-ink">
-                {gbp(c.lifetimeValue)}
-              </p>
-            </div>
+            </CollapsibleCard>
           ) : null}
-          <Link
-            href="/dashboard/quotes"
-            className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[14px] font-medium text-white hover:bg-brand-600"
-          >
-            New quote
-          </Link>
-        </div>
+        </aside>
       </div>
     </div>
   );
