@@ -30,8 +30,9 @@ export type NavItem = {
   label: string;
   icon: LucideIcon;
   ticket: string;
-  /** Sidebar grouping (WEB-74): day-to-day work vs. run-the-business depth. */
-  section: "work" | "tools";
+  /** Grouping: "work"/"tools" render in the sidebar (WEB-74); "account" renders
+   *  in the top-left profile menu instead of the sidebar (WEB-78). */
+  section: "work" | "tools" | "account";
   /** Kept in NAV for route gating (requireTabAccess) + ALL_NAV_HREFS, but not
    *  rendered in the sidebar — folded into another tab's views (WEB-74 Pipeline). */
   hidden?: boolean;
@@ -82,7 +83,7 @@ const NAV: NavItem[] = [
     label: "Money & payouts",
     icon: Wallet,
     ticket: "WEB-36",
-    section: "tools",
+    section: "account",
     show: (a) => a.can("view_payouts"),
   },
   {
@@ -98,7 +99,7 @@ const NAV: NavItem[] = [
     label: "Team",
     icon: Users,
     ticket: "WEB-35",
-    section: "tools",
+    section: "account",
     show: (a) => a.isAdmin,
   },
   {
@@ -114,7 +115,7 @@ const NAV: NavItem[] = [
     label: "Integrations",
     icon: Plug,
     ticket: "WEB-43",
-    section: "tools",
+    section: "account",
     show: (a) => a.can("accounting"),
   },
   {
@@ -122,7 +123,7 @@ const NAV: NavItem[] = [
     label: "Developers",
     icon: Code2,
     ticket: "SPT-406",
-    section: "tools",
+    section: "account",
     show: (a) => a.isAdmin,
   },
 ];
@@ -146,6 +147,11 @@ export function visibleNavSections(
   return (["work", "tools"] as const)
     .map((key) => ({ key, label: SECTION_LABELS[key], items: visible.filter((i) => i.section === key && !i.hidden) }))
     .filter((s) => s.items.length > 0);
+}
+
+/** Account-area tabs shown in the top-left profile menu, not the sidebar (WEB-78). */
+export function accountNav(ctx: AuthCtx): NavItem[] {
+  return visibleNav(ctx).filter((i) => i.section === "account");
 }
 
 /** All tab hrefs (used to gate stub routes from being reached when hidden). */
