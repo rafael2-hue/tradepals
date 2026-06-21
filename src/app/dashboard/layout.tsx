@@ -5,6 +5,7 @@ import DashboardNav from "@/components/dashboard/DashboardNav";
 import ProfileMenu from "@/components/dashboard/ProfileMenu";
 import GlobalSearch from "@/components/dashboard/GlobalSearch";
 import AssistantFab from "@/components/dashboard/AssistantFab";
+import HelpMenu from "@/components/dashboard/HelpMenu";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +32,11 @@ export default async function DashboardLayout({
             </div>
             <GlobalSearch />
           </div>
-          <div className="mt-1 flex-1 overflow-y-auto pb-4">
+          <div className="mt-1 flex-1 overflow-y-auto pb-2">
             <DashboardNav />
+          </div>
+          <div className="shrink-0 border-t border-line px-3 py-2">
+            <HelpMenu />
           </div>
         </aside>
 

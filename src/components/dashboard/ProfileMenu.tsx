@@ -2,27 +2,25 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { Settings, LogOut, ChevronDown } from "lucide-react";
+import { Settings, LogOut, ChevronDown, Users, ArrowLeftRight } from "lucide-react";
 import { TIER_LABEL } from "@/lib/access";
 import { useAuth } from "./AuthProvider";
-import { accountNav } from "@/lib/nav";
 import { signOut } from "@/app/dashboard/actions";
 
 /**
- * Single top-left profile menu (WEB-78). The one place for account/settings:
- * Settings + the account-area tabs (Money & Payouts, Team, Integrations,
- * Developers — gated) + sign out. Replaces the old top-right TopBar dropdown.
+ * Top-left profile menu (WEB-82) — profile management only: Settings, invite &
+ * manage members, switch workspace, log out. The admin/run-the-business tools
+ * live inside the Settings page, not here. Closes on pick (WEB-96).
  */
 export default function ProfileMenu() {
   const { ctx, isAdmin } = useAuth();
   const initial = (ctx.businessName[0] || "T").toUpperCase();
-  const items = accountNav(ctx);
   const detailsRef = useRef<HTMLDetailsElement>(null);
-  // Close the dropdown after picking an option (it would otherwise stay open on
-  // soft navigation) — WEB-96.
   const close = () => {
     if (detailsRef.current) detailsRef.current.open = false;
   };
+
+  const itemCls = "flex items-center gap-3 px-4 py-2.5 text-[14px] text-muted hover:bg-canvas hover:text-ink";
 
   return (
     <details ref={detailsRef} className="group relative">
@@ -60,29 +58,27 @@ export default function ProfileMenu() {
         </div>
 
         <div className="py-1">
-          <Link
-            href="/dashboard/settings"
-            className="flex items-center gap-3 px-4 py-2.5 text-[14px] text-muted hover:bg-canvas hover:text-ink"
-          >
+          <Link href="/dashboard/settings" className={itemCls}>
             <Settings className="h-[18px] w-[18px]" strokeWidth={2} /> Settings
           </Link>
-          {items.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className="flex items-center gap-3 px-4 py-2.5 text-[14px] text-muted hover:bg-canvas hover:text-ink"
-            >
-              <Icon className="h-[18px] w-[18px]" strokeWidth={2} /> {label}
+          {isAdmin ? (
+            <Link href="/dashboard/team" className={itemCls}>
+              <Users className="h-[18px] w-[18px]" strokeWidth={2} /> Invite &amp; manage members
             </Link>
-          ))}
+          ) : null}
+          <button
+            type="button"
+            disabled
+            title="Single workspace"
+            className="flex w-full cursor-default items-center gap-3 px-4 py-2.5 text-[14px] text-faint"
+          >
+            <ArrowLeftRight className="h-[18px] w-[18px]" strokeWidth={2} /> Switch workspace
+          </button>
         </div>
 
         <form action={signOut} className="border-t border-line">
-          <button
-            type="submit"
-            className="flex w-full items-center gap-3 px-4 py-2.5 text-[14px] text-muted hover:bg-canvas hover:text-ink"
-          >
-            <LogOut className="h-[18px] w-[18px]" strokeWidth={2} /> Sign out
+          <button type="submit" className="flex w-full items-center gap-3 px-4 py-2.5 text-[14px] text-muted hover:bg-canvas hover:text-ink">
+            <LogOut className="h-[18px] w-[18px]" strokeWidth={2} /> Log out
           </button>
         </form>
       </div>

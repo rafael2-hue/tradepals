@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { getAuthContext } from "@/lib/auth";
+import { settingsNav } from "@/lib/nav";
 import { deriveAccess, TIER_LABEL, type SubscriptionTier } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 import SettingsForm from "@/components/dashboard/SettingsForm";
@@ -46,7 +47,22 @@ export default async function SettingsPage() {
 
   return (
     <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
-<div className="grid gap-5 lg:grid-cols-3">
+      <section className="mb-5 rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+        <h2 className="text-[15px] font-semibold text-ink">Admin &amp; tools</h2>
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {settingsNav(ctx).map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="flex items-center gap-3 rounded-xl border border-line bg-canvas px-3.5 py-3 text-[14px] text-ink hover:border-brand-200 hover:bg-paper"
+            >
+              <Icon className="h-[18px] w-[18px] text-faint" strokeWidth={2} /> {label}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <SettingsForm
             initial={{
