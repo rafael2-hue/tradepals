@@ -88,7 +88,7 @@ function MemberCard({ member, active }: { member: StaffMember; active: number })
   }
 
   return (
-    <div className="rounded-[22px] border border-line bg-paper p-5">
+    <div className="rounded-[18px] border border-line bg-paper p-5">
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-canvas text-[14px] font-medium text-ink">
           {initialsOf(member.contact_name, member.email)}
@@ -191,7 +191,7 @@ export default function TeamManager({
   return (
     <div className="space-y-6">
       {/* Invite */}
-      <section className="rounded-[22px] border border-line bg-paper p-5">
+      <section className="rounded-[18px] border border-line bg-paper p-5">
         <h2 className="text-[15px] font-semibold text-ink">Invite a team member</h2>
         <form onSubmit={submitInvite} className="mt-3 flex flex-wrap items-center gap-2.5">
           <input
@@ -227,7 +227,7 @@ export default function TeamManager({
 
       {/* Pending invites */}
       {invites.length > 0 ? (
-        <section className="rounded-[22px] border border-line bg-paper p-5">
+        <section className="rounded-[18px] border border-line bg-paper p-5">
           <h2 className="text-[15px] font-semibold text-ink">Pending invites</h2>
           <ul className="mt-3 divide-y divide-line">
             {invites.map((inv) => (

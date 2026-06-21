@@ -43,7 +43,7 @@ export default function IntegrationsManager({
         const chip = STATUS_META[status] ?? STATUS_META.disconnected;
         const isConnected = status === "connected" || status === "broken";
         return (
-          <section key={p.id} className="rounded-[22px] border border-line bg-paper p-5">
+          <section key={p.id} className="rounded-[18px] border border-line bg-paper p-5">
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2.5">

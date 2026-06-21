@@ -92,7 +92,7 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
     return (
       <button
         onClick={() => setOpen(true)}
-        className="flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-line bg-paper py-3.5 text-[14px] font-medium text-ink hover:bg-canvas"
+        className="flex w-full items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper py-3.5 text-[14px] font-medium text-ink hover:bg-canvas"
       >
         <Pencil className="h-4 w-4" /> {seed?.line_items?.length ? "Edit official quote" : "Build official quote"}
       </button>
@@ -100,7 +100,7 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
   }
 
   return (
-    <section className="rounded-[22px] border border-line bg-paper p-5">
+    <section className="rounded-[18px] border border-line bg-paper p-5">
       <h2 className="text-[15px] font-semibold text-ink">Official quote</h2>
 
       <label className="mt-3 block">

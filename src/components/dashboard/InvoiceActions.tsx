@@ -50,7 +50,7 @@ export default function InvoiceActions({
   const settled = status === "paid" || status === "refunded";
 
   return (
-    <div className="rounded-[22px] border border-line bg-paper p-5">
+    <div className="rounded-[18px] border border-line bg-paper p-5">
       <h3 className="text-[15px] font-semibold text-ink">Actions</h3>
       <div className="mt-4 flex flex-col gap-2.5">
         {!settled ? (

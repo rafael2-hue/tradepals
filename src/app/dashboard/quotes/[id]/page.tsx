@@ -22,7 +22,7 @@ function QuoteCard({ title, q }: { title: string; q: Quote }) {
   const lineItems = q.line_items ?? [];
   const materials = q.materials ?? [];
   return (
-    <section className="rounded-[22px] border border-line bg-paper p-5">
+    <section className="rounded-[18px] border border-line bg-paper p-5">
       <div className="flex items-baseline justify-between">
         <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
         <span className="text-[15px] font-medium text-ink">{totalLabel(q)}</span>
@@ -110,7 +110,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
         </div>
 
         <div className="space-y-5">
-          <section className="rounded-[22px] border border-line bg-paper p-5">
+          <section className="rounded-[18px] border border-line bg-paper p-5">
             <h2 className="text-[15px] font-semibold text-ink">Customer</h2>
             <dl className="mt-3 space-y-2">
               <div><dt className="text-[12px] text-faint">Email</dt><dd className="text-[14px] text-ink">{detail.email || "—"}</dd></div>

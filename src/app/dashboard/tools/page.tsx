@@ -60,12 +60,12 @@ export default async function ToolsPage() {
             <Link
               key={t.name}
               href={t.href}
-              className="rounded-[22px] border border-line bg-paper p-5 transition-colors hover:border-brand-200"
+              className="rounded-[18px] border border-line bg-paper p-5 transition-colors hover:border-brand-200"
             >
               {inner}
             </Link>
           ) : (
-            <div key={t.name} className="rounded-[22px] border border-line bg-paper p-5 opacity-70">
+            <div key={t.name} className="rounded-[18px] border border-line bg-paper p-5 opacity-70">
               {inner}
             </div>
           );

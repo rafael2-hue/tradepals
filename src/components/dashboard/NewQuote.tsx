@@ -112,7 +112,7 @@ export default function NewQuote() {
   return (
     <div className="space-y-5">
       {/* Customer */}
-      <section className="rounded-[22px] border border-line bg-paper p-5">
+      <section className="rounded-[18px] border border-line bg-paper p-5">
         <h2 className="text-[15px] font-semibold text-ink">Customer</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1"><span className={LABEL}>Name</span><input className={FIELD} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} /></label>
@@ -123,7 +123,7 @@ export default function NewQuote() {
       </section>
 
       {/* Describe + AI/voice */}
-      <section className="rounded-[22px] border border-line bg-paper p-5">
+      <section className="rounded-[18px] border border-line bg-paper p-5">
         <h2 className="text-[15px] font-semibold text-ink">Describe the job</h2>
         <p className="mt-0.5 text-[13px] text-faint">Type it or record a voice note — AI drafts the line items, then edit below.</p>
         <textarea
@@ -160,7 +160,7 @@ export default function NewQuote() {
       </section>
 
       {/* Line-item editor */}
-      <section className="rounded-[22px] border border-line bg-paper p-5">
+      <section className="rounded-[18px] border border-line bg-paper p-5">
         <h2 className="text-[15px] font-semibold text-ink">Quote</h2>
         <label className="mt-3 block">
           <span className={LABEL}>Summary</span>

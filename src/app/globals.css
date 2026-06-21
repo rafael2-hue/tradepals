@@ -45,8 +45,15 @@
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-body), ui-sans-serif, system-ui, sans-serif;
 
-  /* One generous radius for every panel; pills for controls. */
-  --radius-card: 26px;
+  /* Radii — engineer-grade, ~20% tighter than Tailwind's defaults (WEB-105).
+     Reduced at the token level so every rounded-* utility shrinks together. */
+  --radius-sm: 0.2rem; /* 3.2px */
+  --radius-md: 0.3rem; /* 4.8px */
+  --radius-lg: 0.4rem; /* 6.4px */
+  --radius-xl: 0.6rem; /* 9.6px */
+  --radius-2xl: 0.8rem; /* 12.8px */
+  --radius-3xl: 1.2rem; /* 19.2px */
+  --radius-card: 21px; /* one panel radius; was 26px */
 
   --shadow-soft: 0 1px 2px rgba(13, 13, 13, 0.04), 0 10px 30px -16px rgba(13, 13, 13, 0.16);
   --shadow-lift: 0 2px 4px rgba(13, 13, 13, 0.05), 0 40px 70px -32px rgba(13, 13, 13, 0.22);

@@ -131,7 +131,7 @@ export default function DeveloperPortal({
     <div className="space-y-8">
       {/* Reveal-once box */}
       {newKey ? (
-        <section className="rounded-[22px] border border-brand-500/30 bg-brand-500/[0.04] p-5">
+        <section className="rounded-[18px] border border-brand-500/30 bg-brand-500/[0.04] p-5">
           <div className="flex items-center gap-2">
             <KeyRound size={16} className="text-brand-600" />
             <h2 className="text-[15px] font-semibold text-ink">Your new API key</h2>
@@ -149,7 +149,7 @@ export default function DeveloperPortal({
       ) : null}
 
       {/* Create */}
-      <section className="rounded-[22px] border border-line bg-paper p-5">
+      <section className="rounded-[18px] border border-line bg-paper p-5">
         <h2 className="text-[15px] font-semibold text-ink">Create an API key</h2>
         <p className="mt-1 text-[14px] text-muted">
           Keys are scoped and can be revoked any time. Choose only what the integration needs.
@@ -202,7 +202,7 @@ export default function DeveloperPortal({
       <section>
         <h2 className="mb-3 text-[15px] font-semibold text-ink">Your keys</h2>
         {active.length === 0 && revoked.length === 0 ? (
-          <p className="rounded-[22px] border border-dashed border-line bg-paper px-5 py-8 text-center text-[14px] text-faint">
+          <p className="rounded-[18px] border border-dashed border-line bg-paper px-5 py-8 text-center text-[14px] text-faint">
             No keys yet. Create one above to start building.
           </p>
         ) : (
@@ -210,7 +210,7 @@ export default function DeveloperPortal({
             {[...active, ...revoked].map((k) => (
               <div
                 key={k.id}
-                className="flex items-center justify-between gap-4 rounded-[22px] border border-line bg-paper p-5"
+                className="flex items-center justify-between gap-4 rounded-[18px] border border-line bg-paper p-5"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5">
@@ -266,7 +266,7 @@ export default function DeveloperPortal({
       <section className="space-y-5">
         <h2 className="text-[15px] font-semibold text-ink">Documentation</h2>
 
-        <div className="rounded-[22px] border border-line bg-paper p-5">
+        <div className="rounded-[18px] border border-line bg-paper p-5">
           <h3 className="text-[14px] font-semibold text-ink">Quickstart</h3>
           <p className="mt-1 mb-3 text-[14px] text-muted">
             Authenticate with your key as a bearer token. All reads are scoped to your account.
@@ -275,7 +275,7 @@ export default function DeveloperPortal({
   -H "Authorization: Bearer YOUR_KEY"`}</Code>
         </div>
 
-        <div className="rounded-[22px] border border-line bg-paper p-5">
+        <div className="rounded-[18px] border border-line bg-paper p-5">
           <h3 className="text-[14px] font-semibold text-ink">Resources</h3>
           <div className="mt-3 overflow-hidden rounded-xl border border-line">
             <table className="w-full text-left text-[13px]">
@@ -302,7 +302,7 @@ export default function DeveloperPortal({
           </p>
         </div>
 
-        <div className="rounded-[22px] border border-line bg-paper p-5">
+        <div className="rounded-[18px] border border-line bg-paper p-5">
           <h3 className="text-[14px] font-semibold text-ink">Webhooks</h3>
           <p className="mt-1 mb-3 text-[14px] text-muted">
             Register an HTTPS endpoint (needs a <code className="font-mono">webhooks:write</code> key) and
@@ -322,7 +322,7 @@ export default function DeveloperPortal({
           </p>
         </div>
 
-        <div className="rounded-[22px] border border-line bg-paper p-5">
+        <div className="rounded-[18px] border border-line bg-paper p-5">
           <h3 className="text-[14px] font-semibold text-ink">MCP server (AI assistants)</h3>
           <p className="mt-1 mb-3 text-[14px] text-muted">
             Connect Claude, ChatGPT or Gemini to your account. Add this remote MCP server with your key:

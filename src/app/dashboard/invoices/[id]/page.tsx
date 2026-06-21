@@ -48,7 +48,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
 
       <div className="mt-7 grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-5">
-          <section className="rounded-[22px] border border-line bg-paper p-5">
+          <section className="rounded-[18px] border border-line bg-paper p-5">
             <p className="text-[13px] text-faint">Invoice amount</p>
             <p className="mt-1 text-[34px] font-medium tracking-[-0.02em] text-ink">{gbp(inv.amount)}</p>
             <dl className="mt-4 grid grid-cols-1 gap-2.5 border-t border-line pt-4">
@@ -56,7 +56,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             </dl>
           </section>
 
-          <section className="rounded-[22px] border border-line bg-paper p-5">
+          <section className="rounded-[18px] border border-line bg-paper p-5">
             <h2 className="text-[15px] font-semibold text-ink">Customer</h2>
             <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <Field label="Name" value={inv.customer} />

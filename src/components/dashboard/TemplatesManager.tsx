@@ -66,7 +66,7 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
 
   return (
     <div className="space-y-5">
-      <section className="rounded-[22px] border border-dashed border-line bg-paper p-5">
+      <section className="rounded-[18px] border border-dashed border-line bg-paper p-5">
         <h2 className="text-[15px] font-semibold text-ink">Create a template</h2>
         <p className="mt-0.5 text-[13px] text-faint">
           Upload a blank certificate / form — we detect its fillable fields so you can reuse the layout. Fill it in on the app.
@@ -82,7 +82,7 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
         {error ? <p className="mt-3 text-[13px] text-red-600">{error}</p> : null}
       </section>
 
-      <section className="overflow-hidden rounded-[22px] border border-line bg-paper">
+      <section className="overflow-hidden rounded-[18px] border border-line bg-paper">
         <h2 className="px-5 pt-5 text-[15px] font-semibold text-ink">
           My templates <span className="text-faint">· {blueprints.length}</span>
         </h2>

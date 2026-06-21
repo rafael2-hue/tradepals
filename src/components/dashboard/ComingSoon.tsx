@@ -26,7 +26,7 @@ export default function ComingSoon({
       </div>
       <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted">{blurb}</p>
 
-      <div className="mt-8 flex min-h-[220px] flex-col items-center justify-center rounded-[26px] border border-dashed border-line bg-paper/60 px-6 text-center">
+      <div className="mt-8 flex min-h-[220px] flex-col items-center justify-center rounded-[21px] border border-dashed border-line bg-paper/60 px-6 text-center">
         <p className="text-[15px] font-medium text-ink">Coming soon</p>
         <p className="mt-1 text-[14px] text-faint">
           This section is part of the Business Control Center build ({ticket}).

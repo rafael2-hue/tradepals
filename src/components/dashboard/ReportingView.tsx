@@ -21,7 +21,7 @@ function gbp(n: number, dp = 0): string {
 
 function Tile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[22px] border border-line bg-paper p-5">
+    <div className="rounded-[18px] border border-line bg-paper p-5">
       <p className="text-[13px] text-faint">{label}</p>
       <p className="mt-1.5 text-[26px] font-medium tracking-[-0.02em] text-ink">{value}</p>
     </div>
@@ -113,7 +113,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
       </div>
 
       {/* Revenue over time */}
-      <section className="rounded-[22px] border border-line bg-paper p-5 sm:p-6">
+      <section className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
         <h2 className="text-[15px] font-semibold text-ink">Revenue — {RANGE_LABEL[range]}</h2>
         {series.length === 0 ? (
           <p className="mt-4 text-[14px] text-faint">No revenue in this range.</p>
@@ -138,7 +138,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Conversion funnel */}
-        <section className="rounded-[22px] border border-line bg-paper p-5 sm:p-6">
+        <section className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-semibold text-ink">Conversion funnel</h2>
             <span className="text-[13px] text-muted">{conversion}% quote → paid</span>
@@ -162,7 +162,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
         </section>
 
         {/* Cert throughput */}
-        <section className="rounded-[22px] border border-line bg-paper p-5 sm:p-6">
+        <section className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
           <h2 className="text-[15px] font-semibold text-ink">Certificates</h2>
           <div className="mt-4 flex items-center gap-6">
             <div>
@@ -183,7 +183,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
 
       {/* Per-staff performance */}
       {staff.length > 0 ? (
-        <section className="overflow-hidden rounded-[22px] border border-line bg-paper">
+        <section className="overflow-hidden rounded-[18px] border border-line bg-paper">
           <h2 className="px-5 pt-5 text-[15px] font-semibold text-ink">Per-staff performance</h2>
           <table className="mt-3 w-full text-left">
             <thead>

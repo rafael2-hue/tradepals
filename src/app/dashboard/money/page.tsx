@@ -18,7 +18,7 @@ function gbp(n: number, dp = 2): string {
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-[22px] border border-line bg-paper p-5">
+    <div className="rounded-[18px] border border-line bg-paper p-5">
       <p className="text-[13px] text-faint">{label}</p>
       <p className="mt-1.5 text-[24px] font-medium tracking-[-0.02em] text-ink">{value}</p>
       {sub ? <p className="mt-0.5 text-[12px] text-faint">{sub}</p> : null}
@@ -48,7 +48,7 @@ export default async function MoneyPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {/* Payout balance */}
-        <section className="rounded-[22px] border border-line bg-paper p-5">
+        <section className="rounded-[18px] border border-line bg-paper p-5">
           <h2 className="text-[15px] font-semibold text-ink">Payout balance</h2>
           <dl className="mt-3 space-y-2.5">
             <div className="flex justify-between">
@@ -78,7 +78,7 @@ export default async function MoneyPage() {
         </section>
 
         {/* Payout history */}
-        <section className="overflow-hidden rounded-[22px] border border-line bg-paper lg:col-span-2">
+        <section className="overflow-hidden rounded-[18px] border border-line bg-paper lg:col-span-2">
           <div className="flex items-baseline justify-between px-5 pt-5">
             <h2 className="text-[15px] font-semibold text-ink">Payout history</h2>
             <Link href="/dashboard/invoices" className="text-[13px] text-brand-600 hover:underline">

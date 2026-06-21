@@ -68,7 +68,7 @@ export default function CustomersTable({
         </button>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-[26px] border border-line bg-paper">
+      <div className="mt-4 overflow-hidden rounded-[21px] border border-line bg-paper">
         <table className="w-full text-left">
           <thead>
             <tr className="border-b border-line text-[12px] uppercase tracking-wide text-faint">

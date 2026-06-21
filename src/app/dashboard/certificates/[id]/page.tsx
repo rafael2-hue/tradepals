@@ -29,7 +29,7 @@ function Field({ label, value }: { label: string; value: string | null }) {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-[22px] border border-line bg-paper p-5">
+    <section className="rounded-[18px] border border-line bg-paper p-5">
       <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
       <div className="mt-3">{children}</div>
     </section>
@@ -138,7 +138,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
         </div>
 
         <div className="space-y-5">
-          <section className="rounded-[22px] border border-line bg-paper p-5">
+          <section className="rounded-[18px] border border-line bg-paper p-5">
             <h2 className="text-[15px] font-semibold text-ink">Details</h2>
             <dl className="mt-3 space-y-2.5">
               <Field label="Certificate no." value={cert.certificateNumber} />

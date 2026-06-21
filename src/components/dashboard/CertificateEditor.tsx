@@ -91,7 +91,7 @@ const NAV = [
 
 function Card({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-24 rounded-[22px] border border-line bg-paper p-5">
+    <section id={id} className="scroll-mt-24 rounded-[18px] border border-line bg-paper p-5">
       <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
       <div className="mt-3">{children}</div>
     </section>
@@ -193,14 +193,14 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
         {scanInput}
         <button
           onClick={() => setOpen(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-[22px] border border-dashed border-line bg-paper px-4 py-3.5 text-[14px] font-medium text-ink hover:bg-canvas"
+          className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper px-4 py-3.5 text-[14px] font-medium text-ink hover:bg-canvas"
         >
           <Pencil className="h-4 w-4" /> Edit certificate
         </button>
         <button
           onClick={() => fileRef.current?.click()}
           disabled={scanning}
-          className="inline-flex items-center justify-center gap-2 rounded-[22px] border border-dashed border-line bg-paper px-4 py-3.5 text-[14px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper px-4 py-3.5 text-[14px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
         >
           {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />} Scan a cert
         </button>
