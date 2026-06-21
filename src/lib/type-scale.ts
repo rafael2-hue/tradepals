@@ -5,8 +5,8 @@
  * labels are a smaller muted caps; only the page heading is larger.
  */
 export const TYPE = {
-  /** Company / workspace name — the top-left profile trigger. */
-  trigger: "text-[14px] font-semibold",
+  /** Company / workspace name — the top-left profile trigger (slim, not bold). */
+  trigger: "text-[13px] font-medium",
   /** Every nav item + dropdown menu item — one size, medium. */
   item: "text-[13px] font-medium",
   /** Section group labels (WORKSPACE etc.) — smaller, muted, uppercase. */

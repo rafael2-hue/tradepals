@@ -106,9 +106,9 @@ export default function GlobalSearch() {
         onClick={() => setOpen(true)}
         aria-label="Search"
         title="Search (⌘K)"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-paper hover:text-ink"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-paper hover:text-ink"
       >
-        <Search className="h-[18px] w-[18px]" strokeWidth={2} />
+        <Search className="h-4 w-4" strokeWidth={2} />
       </button>
 
       {open ? (

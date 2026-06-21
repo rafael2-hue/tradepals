@@ -25,20 +25,17 @@ export default function ProfileMenu() {
 
   return (
     <details ref={detailsRef} className="group relative">
-      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-2 py-2 hover:bg-paper">
+      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-paper">
         {ctx.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={ctx.logoUrl} alt="" className="h-9 w-9 rounded-full bg-canvas object-cover" />
+          <img src={ctx.logoUrl} alt="" className="h-7 w-7 rounded-full bg-canvas object-cover" />
         ) : (
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-500 text-[15px] font-medium text-white">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-500 text-[12px] font-medium text-white">
             {initial}
           </span>
         )}
-        <div className="min-w-0 flex-1 text-left">
-          <p className={`truncate ${TYPE.trigger} text-ink`}>{ctx.businessName}</p>
-          <p className="text-[12px] text-faint">Control center</p>
-        </div>
-        <ChevronDown className="h-4 w-4 shrink-0 text-faint transition-transform group-open:rotate-180" />
+        <p className={`min-w-0 flex-1 truncate text-left ${TYPE.trigger} text-ink`}>{ctx.businessName}</p>
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-faint transition-transform group-open:rotate-180" />
       </summary>
 
       <div
