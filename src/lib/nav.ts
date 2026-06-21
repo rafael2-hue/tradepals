@@ -12,6 +12,7 @@ import {
   Sparkles,
   Plug,
   Code2,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
@@ -66,6 +67,7 @@ const NAV: NavItem[] = [
     show: (a) => a.hasFeature("certificates"),
   },
   { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "work" },
+  { href: "/dashboard/tools", label: "Tools", icon: Wrench, ticket: "WEB-99", section: "work" },
 
   // ── More Tools: run-the-business depth ────────────────────────────────────
   // Assistant is a floating button (bottom-right), not a nav item — WEB-94.
