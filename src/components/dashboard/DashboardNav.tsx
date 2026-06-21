@@ -30,7 +30,7 @@ export default function DashboardNav() {
                   active ? "bg-brand-50 font-medium text-brand-700" : "text-muted hover:bg-paper hover:text-ink"
                 }`}
               >
-                <Icon className="h-[14px] w-[14px]" strokeWidth={2} />
+                <Icon size={14} strokeWidth={2} className="shrink-0" />
                 <span>{label}</span>
               </Link>
             );
