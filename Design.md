@@ -1,0 +1,46 @@
+# TradePals Web — Design System
+
+The control center follows one visual philosophy, established in the WEB-84 redesign.
+
+## Panels on a canvas
+
+- **Canvas** — a still, tinted background (`bg-canvas`) that fills the viewport and **never scrolls**. The sidebar nav, profile menu and search icon sit directly on the canvas (no panel frame behind them).
+- **Panels** — content lives in white rounded surfaces (`bg-paper`, `rounded-3xl`, `border-line`, `shadow-soft`) that float on the canvas. **Scrolling happens inside panels, never on the canvas.**
+- Reference: Linear's project view, Google NotebookLM.
+
+## Shell (`src/app/dashboard/layout.tsx`)
+
+- Root is a fixed-height frame: `flex h-screen overflow-hidden bg-canvas`.
+- Left: `<aside>` — `ProfileMenu` (top-left, opens the account dropdown) + `GlobalSearch` (icon, ⌘K) + `DashboardNav`. No background — sits on the canvas.
+- Right: `<main className="flex-1 overflow-y-auto">` — owns the scroll for simple pages.
+- **No top bar.** Search is the icon by the profile menu (WEB-91).
+
+## Page pattern
+
+Every dashboard page is a canvas that holds panels. Two equivalent shapes:
+
+- **Fixed canvas + scroll region** (lists, record views):
+  `<div className="flex flex-col gap-4 p-4 sm:p-5 lg:h-[100dvh] lg:gap-5 lg:overflow-hidden lg:p-6">` → optional action header (`shrink-0`) on the canvas → `min-h-0 flex-1 lg:overflow-y-auto` scroll region holding the panel(s).
+- **Scrolling canvas** (tools, forms): `<div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">` → content scrolls within the fixed-height canvas.
+
+Record views (Job/Lead, Customer) = a header on the canvas + **two `Panel`s** (main + context) that scroll independently (`lg:flex` + each `lg:min-h-0 lg:overflow-y-auto`).
+
+`100dvh` is correct now that there is no top bar; if a bar returns, subtract its height.
+
+## No page titles
+
+This is an app, not a marketing site. **No H1 page title or descriptive subheadline** on nav surfaces — the sidebar already names the page. Keep only action buttons and, on detail views, the **record identity** (customer/job name). (WEB-92)
+
+## Components
+
+- `Panel` (`components/dashboard/Panel.tsx`) — the white surface. Pass sizing/scroll via `className`.
+- `CollapsibleCard` — a flat titled section (no card chrome); used inside the record-view context panel, separated by `divide-y divide-line`.
+- Content components (`JobActions`, `PassLead`, `JobNotes`, `CustomerForm` with `flat`) render flat so they sit cleanly inside a panel — no nested card chrome (no white-on-white).
+
+## Colour
+
+White / **Onyx `#0D0D0D`** / **Blue `#007AFF`**. Blue (`brand-500`) is reserved for money-moving / payment actions (Send invoice, Mark as paid, primary CTAs). Tokens: `canvas` (tinted bg), `paper` (panel white), `ink` (text), `muted`/`faint` (secondary text), `line` (borders).
+
+## Responsive
+
+Below `lg` the fixed-canvas behaviour is dropped (`lg:` prefixes): pages flow normally and `<main>` scrolls; record-view panels stack into one scroll. The sidebar is desktop-only (`lg:flex`) — mobile nav is a separate, not-yet-built concern.
