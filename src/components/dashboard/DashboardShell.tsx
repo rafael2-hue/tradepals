@@ -1,0 +1,174 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PanelLeft } from "lucide-react";
+import ProfileMenu from "./ProfileMenu";
+import GlobalSearch from "./GlobalSearch";
+import DashboardNav from "./DashboardNav";
+import HelpMenu from "./HelpMenu";
+
+/**
+ * App shell (WEB-103 + WEB-100): the gray canvas frame + a resizable/collapsible
+ * sidebar, Linear-style.
+ *  • The resize handle IS the canvas's left edge — drag to resize, click to collapse.
+ *  • `[` toggles collapse; width + collapsed state persist in localStorage.
+ *  • When collapsed: a panel-toggle button shows top-left inside the canvas, and
+ *    hovering the far-left screen edge peeks the sidebar as an auto-hiding overlay.
+ */
+const MIN = 180;
+const MAX = 400;
+const DEFAULT = 248;
+
+function SidebarInner({ width }: { width: number }) {
+  return (
+    <div className="flex h-full flex-col" style={{ width }}>
+      <div className="flex items-center gap-1 px-3 pt-4">
+        <div className="min-w-0 flex-1">
+          <ProfileMenu />
+        </div>
+        <GlobalSearch />
+      </div>
+      <div className="mt-1 flex-1 overflow-y-auto pb-2">
+        <DashboardNav />
+      </div>
+      <div className="shrink-0 border-t border-line px-3 py-2">
+        <HelpMenu />
+      </div>
+    </div>
+  );
+}
+
+export default function DashboardShell({ children }: { children: React.ReactNode }) {
+  const [width, setWidth] = useState(DEFAULT);
+  const [collapsed, setCollapsed] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [transitioning, setTransitioning] = useState(false);
+  const [peek, setPeek] = useState(false);
+  const widthRef = useRef(DEFAULT);
+
+  useEffect(() => {
+    const w = parseInt(localStorage.getItem("tp.sidebar.width") || "", 10);
+    if (!Number.isNaN(w)) {
+      const cw = Math.min(MAX, Math.max(MIN, w));
+      widthRef.current = cw;
+      setWidth(cw);
+    }
+    setCollapsed(localStorage.getItem("tp.sidebar.collapsed") === "1");
+  }, []);
+
+  const toggle = useCallback(() => {
+    setPeek(false);
+    setTransitioning(true);
+    setCollapsed((c) => {
+      const next = !c;
+      localStorage.setItem("tp.sidebar.collapsed", next ? "1" : "0");
+      return next;
+    });
+    window.setTimeout(() => setTransitioning(false), 220);
+  }, []);
+
+  // `[` toggles collapse (ignore while typing).
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const t = e.target as HTMLElement | null;
+      if (e.key !== "[" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      e.preventDefault();
+      toggle();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggle]);
+
+  function onHandleMouseDown(e: React.MouseEvent) {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = widthRef.current;
+    let moved = false;
+    setDragging(true);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    function move(ev: MouseEvent) {
+      const dx = ev.clientX - startX;
+      if (Math.abs(dx) > 3) moved = true;
+      const next = Math.min(MAX, Math.max(MIN, startW + dx));
+      widthRef.current = next;
+      setWidth(next);
+    }
+    function up() {
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      setDragging(false);
+      if (moved) localStorage.setItem("tp.sidebar.width", String(widthRef.current));
+      else toggle(); // a click (no drag) collapses
+    }
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
+  }
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-canvas">
+      {/* In-flow sidebar (desktop). Width 0 when collapsed. */}
+      <div
+        style={{ width: collapsed ? 0 : width }}
+        className={`relative hidden shrink-0 lg:block ${
+          collapsed || transitioning || dragging ? "overflow-hidden" : ""
+        } ${dragging ? "" : "transition-[width] duration-200 ease-out"}`}
+      >
+        <SidebarInner width={width} />
+      </div>
+
+      {/* Canvas area */}
+      <div className="relative min-w-0 flex-1 overflow-hidden p-2 sm:p-3">
+        {/* Resize handle = the canvas's left edge (drag to resize · click to collapse) */}
+        {!collapsed ? (
+          <div
+            onMouseDown={onHandleMouseDown}
+            title="Drag to resize · Click to collapse  ["
+            className="absolute inset-y-0 left-0 z-30 hidden w-2.5 cursor-col-resize lg:block"
+          />
+        ) : null}
+
+        <main className="h-full overflow-hidden rounded-2xl border border-line bg-paper shadow-soft">
+          {children}
+        </main>
+
+        {/* Toggle button inside the canvas, top-left, when collapsed */}
+        {collapsed ? (
+          <button
+            type="button"
+            onClick={toggle}
+            title="Open sidebar  ["
+            aria-label="Open sidebar"
+            className="absolute left-5 top-5 z-40 hidden h-9 w-9 items-center justify-center rounded-lg border border-line bg-paper text-muted hover:text-ink lg:flex"
+          >
+            <PanelLeft className="h-4 w-4" />
+          </button>
+        ) : null}
+      </div>
+
+      {/* Hover-to-peek when collapsed: far-left trigger + sliding overlay (auto-hides) */}
+      {collapsed ? (
+        <>
+          <div
+            onMouseEnter={() => setPeek(true)}
+            className="fixed inset-y-0 left-0 z-40 hidden w-3 lg:block"
+            aria-hidden
+          />
+          <div
+            onMouseLeave={() => setPeek(false)}
+            style={{ width }}
+            className={`fixed inset-y-0 left-0 z-50 hidden border-r border-line bg-canvas shadow-lift transition-transform duration-200 ease-out lg:block ${
+              peek ? "translate-x-0" : "-translate-x-full"
+            }`}
+          >
+            <SidebarInner width={width} />
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}

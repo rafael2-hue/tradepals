@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getAuthContext } from "@/lib/auth";
 import { AuthProvider } from "@/components/dashboard/AuthProvider";
-import Sidebar from "@/components/dashboard/Sidebar";
+import DashboardShell from "@/components/dashboard/DashboardShell";
 import AssistantFab from "@/components/dashboard/AssistantFab";
 
 export const dynamic = "force-dynamic";
@@ -20,17 +20,7 @@ export default async function DashboardLayout({
 
   return (
     <AuthProvider ctx={ctx}>
-      <div className="flex h-screen overflow-hidden bg-canvas">
-        {/* Desktop sidebar — resizable + collapsible (WEB-103). */}
-        <Sidebar />
-
-        {/* One persistent white canvas on the gray, constant on every page (WEB-100) */}
-        <div className="min-w-0 flex-1 overflow-hidden p-2 sm:p-3">
-          <main className="h-full overflow-hidden rounded-2xl border border-line bg-paper shadow-soft">
-            {children}
-          </main>
-        </div>
-      </div>
+      <DashboardShell>{children}</DashboardShell>
 
       <AssistantFab />
     </AuthProvider>
