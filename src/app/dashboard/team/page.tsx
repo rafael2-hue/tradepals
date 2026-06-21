@@ -13,16 +13,8 @@ export default async function TeamPage() {
   ]);
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Team</h1>
-        <p className="mt-1.5 text-[15px] text-muted">
-          Invite staff, set what each member can access, and manage your roster. Job dispatch and live location are
-          coming next.
-        </p>
-      </header>
-
-      <TeamManager staff={staff} invites={invites} activeCounts={activeCounts} />
+    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
+<TeamManager staff={staff} invites={invites} activeCounts={activeCounts} />
     </div>
   );
 }

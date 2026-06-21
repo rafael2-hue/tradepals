@@ -11,15 +11,8 @@ export default async function IntegrationsPage() {
   const connections = await listIntegrations(ctx);
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Integrations</h1>
-        <p className="mt-1.5 text-[15px] text-muted">
-          Connect your accounting software so paid invoices flow straight into your books.
-        </p>
-      </header>
-
-      <IntegrationsManager connections={connections} />
+    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
+<IntegrationsManager connections={connections} />
     </div>
   );
 }

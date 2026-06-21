@@ -24,16 +24,8 @@ export default async function DevelopersPage() {
   const mcpUrl = `${supaUrl}/functions/v1/mcp`;
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Developers</h1>
-        <p className="mt-1.5 text-[15px] text-muted">
-          Build on TradePals — a REST API, webhooks, and an MCP server for AI assistants.
-          Create a key, then read your jobs, quotes, invoices, certificates and customers.
-        </p>
-      </header>
-
-      <DeveloperPortal
+    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
+<DeveloperPortal
         initialKeys={(data ?? []) as ApiKeyRow[]}
         apiBase={apiBase}
         mcpUrl={mcpUrl}

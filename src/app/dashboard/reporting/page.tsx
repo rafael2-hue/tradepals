@@ -22,15 +22,8 @@ export default async function ReportingPage({
   const data = await getReportData(ctx, { range, granularity });
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Reports</h1>
-        <p className="mt-1.5 text-[15px] text-muted">
-          Revenue, conversion and team performance across the account. Numbers reconcile with the dashboard.
-        </p>
-      </header>
-
-      <ReportingView data={data} />
+    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
+<ReportingView data={data} />
     </div>
   );
 }
