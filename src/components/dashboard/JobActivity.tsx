@@ -41,7 +41,7 @@ export default function JobActivity({ events }: { events: JobEvent[] }) {
   const shown = expanded ? events : events.slice(0, PREVIEW);
 
   if (events.length === 0) {
-    return <p className="text-[14px] text-faint">No activity yet.</p>;
+    return <p className="text-[13px] text-faint">No activity yet.</p>;
   }
 
   return (
@@ -51,7 +51,7 @@ export default function JobActivity({ events }: { events: JobEvent[] }) {
           <li key={e.id} className="flex gap-3">
             <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${eventTone(e.type)}`} />
             <div className="min-w-0">
-              <p className="text-[14px] font-medium text-ink">{e.title}</p>
+              <p className="text-[13px] font-medium text-ink">{e.title}</p>
               {e.body ? <p className="text-[13px] text-muted">{e.body}</p> : null}
               <p className="mt-0.5 text-[12px] text-faint">{formatEventTime(e.occurredAt)}</p>
             </div>

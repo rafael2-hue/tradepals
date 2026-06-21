@@ -27,7 +27,7 @@ export default function CollapsibleCard({
         onClick={() => setOpen((o) => !o)}
         className="flex w-full items-center justify-between gap-2 py-3.5 text-left"
       >
-        <span className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+        <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
           {title}
           {typeof count === "number" ? <span className="text-[13px] font-normal text-faint">{count}</span> : null}
         </span>

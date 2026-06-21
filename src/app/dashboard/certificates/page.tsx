@@ -17,7 +17,7 @@ export default async function CertificatesPage() {
       <header className="flex shrink-0 items-center justify-end gap-2">
         <Link
           href="/dashboard/certificates/templates"
-          className="inline-flex h-[44px] items-center gap-2 rounded-full border border-line bg-paper px-5 text-[14px] font-medium text-ink hover:bg-canvas"
+          className="inline-flex h-[44px] items-center gap-2 rounded-full border border-line bg-paper px-5 text-[13px] font-medium text-ink hover:bg-canvas"
         >
           <LayoutTemplate className="h-4 w-4" /> My templates
         </Link>

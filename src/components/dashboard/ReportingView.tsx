@@ -23,7 +23,7 @@ function Tile({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-[18px] border border-line bg-paper p-5">
       <p className="text-[13px] text-faint">{label}</p>
-      <p className="mt-1.5 text-[26px] font-medium tracking-[-0.02em] text-ink">{value}</p>
+      <p className="mt-1.5 text-[20px] font-medium tracking-[-0.02em] text-ink">{value}</p>
     </div>
   );
 }
@@ -114,9 +114,9 @@ export default function ReportingView({ data }: { data: ReportData }) {
 
       {/* Revenue over time */}
       <section className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-        <h2 className="text-[15px] font-semibold text-ink">Revenue — {RANGE_LABEL[range]}</h2>
+        <h2 className="text-[13px] font-semibold text-ink">Revenue — {RANGE_LABEL[range]}</h2>
         {series.length === 0 ? (
-          <p className="mt-4 text-[14px] text-faint">No revenue in this range.</p>
+          <p className="mt-4 text-[13px] text-faint">No revenue in this range.</p>
         ) : (
           <div className="mt-5 flex h-44 items-end gap-2 overflow-x-auto pb-1">
             {series.map((m, i) => (
@@ -140,7 +140,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
         {/* Conversion funnel */}
         <section className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-[15px] font-semibold text-ink">Conversion funnel</h2>
+            <h2 className="text-[13px] font-semibold text-ink">Conversion funnel</h2>
             <span className="text-[13px] text-muted">{conversion}% quote → paid</span>
           </div>
           <div className="mt-4 space-y-3">
@@ -163,18 +163,18 @@ export default function ReportingView({ data }: { data: ReportData }) {
 
         {/* Cert throughput */}
         <section className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-          <h2 className="text-[15px] font-semibold text-ink">Certificates</h2>
+          <h2 className="text-[13px] font-semibold text-ink">Certificates</h2>
           <div className="mt-4 flex items-center gap-6">
             <div>
-              <p className="text-[28px] font-medium text-ink">{certs.completed}</p>
+              <p className="text-[22px] font-medium text-ink">{certs.completed}</p>
               <p className="text-[13px] text-faint">Completed</p>
             </div>
             <div>
-              <p className="text-[28px] font-medium text-ink">{certs.outstanding}</p>
+              <p className="text-[22px] font-medium text-ink">{certs.outstanding}</p>
               <p className="text-[13px] text-faint">Outstanding</p>
             </div>
             <div>
-              <p className="text-[28px] font-medium text-ink">{certs.total}</p>
+              <p className="text-[22px] font-medium text-ink">{certs.total}</p>
               <p className="text-[13px] text-faint">Total</p>
             </div>
           </div>
@@ -184,7 +184,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
       {/* Per-staff performance */}
       {staff.length > 0 ? (
         <section className="overflow-hidden rounded-[18px] border border-line bg-paper">
-          <h2 className="px-5 pt-5 text-[15px] font-semibold text-ink">Per-staff performance</h2>
+          <h2 className="px-5 pt-5 text-[13px] font-semibold text-ink">Per-staff performance</h2>
           <table className="mt-3 w-full text-left">
             <thead>
               <tr className="border-b border-line text-[12px] uppercase tracking-wide text-faint">
@@ -196,9 +196,9 @@ export default function ReportingView({ data }: { data: ReportData }) {
             <tbody>
               {staff.map((s) => (
                 <tr key={s.id} className="border-b border-line last:border-0">
-                  <td className="px-5 py-3.5 text-[15px] text-ink">{s.name}</td>
-                  <td className="px-5 py-3.5 text-right text-[14px] text-muted">{s.completed}</td>
-                  <td className="px-5 py-3.5 text-right text-[15px] text-ink">{gbp(s.revenue)}</td>
+                  <td className="px-5 py-3.5 text-[13px] text-ink">{s.name}</td>
+                  <td className="px-5 py-3.5 text-right text-[13px] text-muted">{s.completed}</td>
+                  <td className="px-5 py-3.5 text-right text-[13px] text-ink">{gbp(s.revenue)}</td>
                 </tr>
               ))}
             </tbody>

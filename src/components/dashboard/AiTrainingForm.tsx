@@ -12,13 +12,13 @@ import {
 import { saveAiTraining } from "@/app/dashboard/ai-training/actions";
 
 const FIELD =
-  "h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[15px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+  "h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
 const LABEL = "text-[13px] font-medium text-muted";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-      <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+      <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -95,7 +95,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
             <label key={f.k} className="block">
               <span className={LABEL}>{f.label}</span>
               <div className="relative mt-1.5">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px] text-faint">£</span>
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] text-faint">£</span>
                 <input
                   inputMode="decimal"
                   value={t[f.k] as string}
@@ -108,7 +108,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
           ))}
         </div>
         <div className="mt-4 flex items-center justify-between gap-3">
-          <span className="text-[14px] text-ink">I charge VAT</span>
+          <span className="text-[13px] text-ink">I charge VAT</span>
           <Toggle on={t.vat_registered} onClick={() => set("vat_registered", !t.vat_registered)} />
         </div>
       </Section>
@@ -116,7 +116,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
       <Section title="Tweak the quotes">
         <div className="flex items-center justify-between">
           <span className={LABEL}>Bump quotes up or down</span>
-          <span className="text-[15px] font-medium text-ink">
+          <span className="text-[13px] font-medium text-ink">
             {t.pricing_adjustment > 0 ? "+" : ""}
             {t.pricing_adjustment}%
           </span>
@@ -148,7 +148,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                 key={s}
                 type="button"
                 onClick={() => toggleService(s)}
-                className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-[14px] transition-colors ${
+                className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-[13px] transition-colors ${
                   on ? "border-brand-500 bg-brand-50 text-brand-700" : "border-line bg-canvas text-ink hover:bg-paper"
                 }`}
               >
@@ -175,7 +175,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                 value={s.name}
                 onChange={(e) => setServicePrice(i, { name: e.target.value })}
                 placeholder="Service (e.g. Consumer unit swap)"
-                className="h-[42px] min-w-[180px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+                className="h-[42px] min-w-[180px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
               />
               <span className="flex items-center gap-1 text-[13px] text-faint">
                 £
@@ -184,7 +184,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                   value={s.price_low || ""}
                   onChange={(e) => setServicePrice(i, { price_low: Number(e.target.value) || 0 })}
                   placeholder="low"
-                  className="h-[42px] w-20 rounded-lg border border-line bg-canvas px-2 text-right text-[14px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-20 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400"
                 />
                 –£
                 <input
@@ -192,7 +192,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                   value={s.price_high || ""}
                   onChange={(e) => setServicePrice(i, { price_high: Number(e.target.value) || 0 })}
                   placeholder="high"
-                  className="h-[42px] w-20 rounded-lg border border-line bg-canvas px-2 text-right text-[14px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-20 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400"
                 />
               </span>
               <span className="flex items-center gap-1 text-[13px] text-faint">
@@ -201,7 +201,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                   value={s.duration_hours || ""}
                   onChange={(e) => setServicePrice(i, { duration_hours: Number(e.target.value) || 0 })}
                   placeholder="hrs"
-                  className="h-[42px] w-16 rounded-lg border border-line bg-canvas px-2 text-right text-[14px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-16 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400"
                 />
                 h
               </span>
@@ -267,7 +267,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
             onChange={(e) => set("custom_instructions", e.target.value)}
             rows={5}
             placeholder="e.g. If the job needs scaffolding, add £400. Always allow 2 hours minimum for a call-out."
-            className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3.5 py-3 text-[15px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3.5 py-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
           />
         </label>
       </Section>
@@ -276,7 +276,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
         <button
           onClick={save}
           disabled={pending || !dirty}
-          className="inline-flex h-[46px] items-center justify-center rounded-full bg-brand-500 px-6 text-[15px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+          className="inline-flex h-[46px] items-center justify-center rounded-full bg-brand-500 px-6 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
         >
           {pending ? "Saving…" : "Save changes"}
         </button>

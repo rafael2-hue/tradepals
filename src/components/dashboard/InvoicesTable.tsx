@@ -59,7 +59,7 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search customer"
-            className="w-52 bg-transparent text-[14px] text-ink outline-none placeholder:text-faint"
+            className="w-52 bg-transparent text-[13px] text-ink outline-none placeholder:text-faint"
           />
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -96,7 +96,7 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-5 py-12 text-center text-[14px] text-faint">
+                <td colSpan={4} className="px-5 py-12 text-center text-[13px] text-faint">
                   No invoices match these filters.
                 </td>
               </tr>
@@ -109,14 +109,14 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
                     onClick={() => router.push(`/dashboard/invoices/${r.id}`)}
                     className="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas"
                   >
-                    <td className="px-5 py-3.5 text-[15px] text-ink">{r.customer}</td>
+                    <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
                     <td className="px-5 py-3.5">
                       <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
                     </td>
-                    <td className="hidden px-5 py-3.5 text-right text-[15px] text-ink sm:table-cell">
+                    <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">
                       {r.amount ? gbp(r.amount) : "—"}
                     </td>
-                    <td className="hidden px-5 py-3.5 text-right text-[14px] text-faint md:table-cell">
+                    <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">
                       {r.date ? new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}
                     </td>
                   </tr>

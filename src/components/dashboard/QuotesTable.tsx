@@ -51,7 +51,7 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 focus-within:border-brand-400">
           <Search className="h-4 w-4 text-faint" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customer" className="w-52 bg-transparent text-[14px] text-ink outline-none placeholder:text-faint" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customer" className="w-52 bg-transparent text-[13px] text-ink outline-none placeholder:text-faint" />
         </div>
         <div className="flex flex-wrap gap-1.5">
           {chips.map((c) => (
@@ -83,19 +83,19 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
           </thead>
           <tbody>
             {filtered.length === 0 ? (
-              <tr><td colSpan={4} className="px-5 py-12 text-center text-[14px] text-faint">No quotes match these filters.</td></tr>
+              <tr><td colSpan={4} className="px-5 py-12 text-center text-[13px] text-faint">No quotes match these filters.</td></tr>
             ) : (
               filtered.map((r) => {
                 const chip = QUOTE_STAGE_META[r.stage];
                 return (
                   <tr key={r.id} onClick={() => router.push(`/dashboard/quotes/${r.id}`)} className="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas">
-                    <td className="px-5 py-3.5 text-[15px] text-ink">{r.customer}</td>
+                    <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
                     <td className="px-5 py-3.5">
                       <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
                       {r.invoiced ? <span className="ml-2 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700">invoiced</span> : null}
                     </td>
-                    <td className="hidden px-5 py-3.5 text-right text-[15px] text-ink sm:table-cell">{r.value ? gbp(r.value) : "—"}</td>
-                    <td className="hidden px-5 py-3.5 text-right text-[14px] text-faint md:table-cell">{r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}</td>
+                    <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">{r.value ? gbp(r.value) : "—"}</td>
+                    <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">{r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}</td>
                   </tr>
                 );
               })

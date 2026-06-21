@@ -24,11 +24,11 @@ export default function ComingSoon({
           {ticket}
         </span>
       </div>
-      <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted">{blurb}</p>
+      <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-muted">{blurb}</p>
 
       <div className="mt-8 flex min-h-[220px] flex-col items-center justify-center rounded-[21px] border border-dashed border-line bg-paper/60 px-6 text-center">
-        <p className="text-[15px] font-medium text-ink">Coming soon</p>
-        <p className="mt-1 text-[14px] text-faint">
+        <p className="text-[13px] font-medium text-ink">Coming soon</p>
+        <p className="mt-1 text-[13px] text-faint">
           This section is part of the Business Control Center build ({ticket}).
         </p>
         {children}

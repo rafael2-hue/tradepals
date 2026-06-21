@@ -12,7 +12,7 @@ function gbp(n: number): string {
 }
 
 const FIELD =
-  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
 const LABEL = "text-[12px] text-faint";
 
 /** Originate a quote on the web (WEB-71): customer + AI/voice generate + manual
@@ -113,7 +113,7 @@ export default function NewQuote() {
     <div className="space-y-5">
       {/* Customer */}
       <section className="rounded-[18px] border border-line bg-paper p-5">
-        <h2 className="text-[15px] font-semibold text-ink">Customer</h2>
+        <h2 className="text-[13px] font-semibold text-ink">Customer</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1"><span className={LABEL}>Name</span><input className={FIELD} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} /></label>
           <label className="flex flex-col gap-1"><span className={LABEL}>Phone</span><input className={FIELD} value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} /></label>
@@ -124,7 +124,7 @@ export default function NewQuote() {
 
       {/* Describe + AI/voice */}
       <section className="rounded-[18px] border border-line bg-paper p-5">
-        <h2 className="text-[15px] font-semibold text-ink">Describe the job</h2>
+        <h2 className="text-[13px] font-semibold text-ink">Describe the job</h2>
         <p className="mt-0.5 text-[13px] text-faint">Type it or record a voice note — AI drafts the line items, then edit below.</p>
         <textarea
           className={`${FIELD} mt-3 h-auto py-2.5`}
@@ -137,7 +137,7 @@ export default function NewQuote() {
           <button
             onClick={() => generate()}
             disabled={generating || mic.recording}
-            className="inline-flex h-[42px] items-center gap-2 rounded-full bg-brand-500 px-4 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+            className="inline-flex h-[42px] items-center gap-2 rounded-full bg-brand-500 px-4 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
           >
             {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             Generate with AI
@@ -146,7 +146,7 @@ export default function NewQuote() {
             <button
               onClick={micToggle}
               disabled={generating}
-              className={`inline-flex h-[42px] items-center gap-2 rounded-full border px-4 text-[14px] font-medium disabled:opacity-60 ${
+              className={`inline-flex h-[42px] items-center gap-2 rounded-full border px-4 text-[13px] font-medium disabled:opacity-60 ${
                 mic.recording ? "border-red-300 bg-red-50 text-red-700" : "border-line bg-paper text-ink hover:bg-canvas"
               }`}
             >
@@ -161,7 +161,7 @@ export default function NewQuote() {
 
       {/* Line-item editor */}
       <section className="rounded-[18px] border border-line bg-paper p-5">
-        <h2 className="text-[15px] font-semibold text-ink">Quote</h2>
+        <h2 className="text-[13px] font-semibold text-ink">Quote</h2>
         <label className="mt-3 block">
           <span className={LABEL}>Summary</span>
           <textarea className={`${FIELD} mt-1 h-auto py-2`} rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} />
@@ -172,8 +172,8 @@ export default function NewQuote() {
           {items.map((it, i) => (
             <div key={i} className="flex items-center gap-2">
               <input className={FIELD} placeholder="Description" value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />
-              <input className="h-[42px] w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[14px] text-ink outline-none focus:border-brand-400" placeholder="hrs" inputMode="decimal" value={it.estimated_hours || ""} onChange={(e) => setItem(i, { estimated_hours: Number(e.target.value) })} />
-              <input className="h-[42px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[14px] text-ink outline-none focus:border-brand-400" placeholder="£" inputMode="decimal" value={it.estimated_cost || ""} onChange={(e) => setItem(i, { estimated_cost: Number(e.target.value) })} />
+              <input className="h-[42px] w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" placeholder="hrs" inputMode="decimal" value={it.estimated_hours || ""} onChange={(e) => setItem(i, { estimated_hours: Number(e.target.value) })} />
+              <input className="h-[42px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" placeholder="£" inputMode="decimal" value={it.estimated_cost || ""} onChange={(e) => setItem(i, { estimated_cost: Number(e.target.value) })} />
               <button onClick={() => setItems((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove line"><Trash2 className="h-4 w-4" /></button>
             </div>
           ))}
@@ -185,8 +185,8 @@ export default function NewQuote() {
           {materials.map((m, i) => (
             <div key={i} className="flex items-center gap-2">
               <input className={FIELD} placeholder="Material" value={m.name} onChange={(e) => setMat(i, { name: e.target.value })} />
-              <input className="h-[42px] w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[14px] text-ink outline-none focus:border-brand-400" placeholder="qty" inputMode="numeric" value={m.quantity || ""} onChange={(e) => setMat(i, { quantity: Number(e.target.value) })} />
-              <input className="h-[42px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[14px] text-ink outline-none focus:border-brand-400" placeholder="£" inputMode="decimal" value={m.estimated_cost || ""} onChange={(e) => setMat(i, { estimated_cost: Number(e.target.value) })} />
+              <input className="h-[42px] w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" placeholder="qty" inputMode="numeric" value={m.quantity || ""} onChange={(e) => setMat(i, { quantity: Number(e.target.value) })} />
+              <input className="h-[42px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" placeholder="£" inputMode="decimal" value={m.estimated_cost || ""} onChange={(e) => setMat(i, { estimated_cost: Number(e.target.value) })} />
               <button onClick={() => setMaterials((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove material"><Trash2 className="h-4 w-4" /></button>
             </div>
           ))}
@@ -196,8 +196,8 @@ export default function NewQuote() {
         <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
           <span className={LABEL}>Quote total</span>
           <span className="flex items-center gap-1">
-            <span className="text-[15px] text-ink">£</span>
-            <input className="h-[42px] w-28 rounded-lg border border-line bg-canvas px-2.5 text-right text-[15px] font-medium text-ink outline-none focus:border-brand-400" inputMode="decimal" value={total || ""} onChange={(e) => setTotal(Number(e.target.value))} />
+            <span className="text-[13px] text-ink">£</span>
+            <input className="h-[42px] w-28 rounded-lg border border-line bg-canvas px-2.5 text-right text-[13px] font-medium text-ink outline-none focus:border-brand-400" inputMode="decimal" value={total || ""} onChange={(e) => setTotal(Number(e.target.value))} />
           </span>
         </div>
       </section>
@@ -206,7 +206,7 @@ export default function NewQuote() {
         <button
           onClick={save}
           disabled={saving || !canSave}
-          className="flex h-[46px] items-center gap-2 rounded-full bg-brand-500 px-6 text-[15px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+          className="flex h-[46px] items-center gap-2 rounded-full bg-brand-500 px-6 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Create quote
         </button>

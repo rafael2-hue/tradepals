@@ -44,7 +44,7 @@ export default function JobNotes({ jobId, notes: initial }: { jobId: string; not
               key={`${i}-${n}`}
               className="group flex items-start justify-between gap-3 rounded-xl border border-line bg-canvas px-3.5 py-2.5"
             >
-              <span className="whitespace-pre-wrap text-[14px] text-ink">{n}</span>
+              <span className="whitespace-pre-wrap text-[13px] text-ink">{n}</span>
               <button
                 onClick={() => persist(notes.filter((_, idx) => idx !== i))}
                 disabled={pending}
@@ -57,7 +57,7 @@ export default function JobNotes({ jobId, notes: initial }: { jobId: string; not
           ))}
         </ul>
       ) : (
-        <p className="text-[14px] text-faint">No notes yet.</p>
+        <p className="text-[13px] text-faint">No notes yet.</p>
       )}
 
       <div className="mt-3 flex flex-col gap-2.5">
@@ -69,13 +69,13 @@ export default function JobNotes({ jobId, notes: initial }: { jobId: string; not
           }}
           rows={2}
           placeholder="Add a note about this job…"
-          className="w-full resize-y rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[14px] text-ink outline-none placeholder:text-faint focus:border-brand-400"
+          className="w-full resize-y rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400"
         />
         <div className="flex items-center gap-3">
           <button
             onClick={add}
             disabled={pending || !text.trim()}
-            className="h-[44px] rounded-full border border-line bg-paper px-5 text-[14px] font-medium text-ink hover:bg-canvas disabled:opacity-50"
+            className="h-[44px] rounded-full border border-line bg-paper px-5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50"
           >
             Add note
           </button>

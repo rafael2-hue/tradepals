@@ -8,7 +8,7 @@ import { createContact, updateContact, deleteContact, mergeContacts } from "@/ap
 type Contact = { id: string; name: string; phone: string; email: string; address: string; notes: string };
 
 const FIELD =
-  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
 const LABEL = "text-[12px] text-faint";
 
 /** Create / edit / delete / merge a customer contact (WEB-50). */
@@ -84,7 +84,7 @@ export default function CustomerForm({
 
   return (
     <section className={flat ? "" : "rounded-[18px] border border-line bg-paper p-5"}>
-      <h2 className="text-[15px] font-semibold text-ink">{editing ? "Customer details" : "New customer"}</h2>
+      <h2 className="text-[13px] font-semibold text-ink">{editing ? "Customer details" : "New customer"}</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1"><span className={LABEL}>Name</span><input className={FIELD} value={f.name} onChange={(e) => set("name", e.target.value)} /></label>
         <label className="flex flex-col gap-1"><span className={LABEL}>Phone</span><input className={FIELD} value={f.phone} onChange={(e) => set("phone", e.target.value)} /></label>
@@ -97,7 +97,7 @@ export default function CustomerForm({
         <button
           onClick={save}
           disabled={pending || !f.name.trim()}
-          className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+          className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
         >
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {editing ? "Save" : "Create customer"}
         </button>

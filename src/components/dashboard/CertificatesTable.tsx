@@ -82,7 +82,7 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search client, address or cert no."
-            className="w-60 bg-transparent text-[14px] text-ink outline-none placeholder:text-faint"
+            className="w-60 bg-transparent text-[13px] text-ink outline-none placeholder:text-faint"
           />
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -132,7 +132,7 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-5 py-12 text-center text-[14px] text-faint">
+                <td colSpan={4} className="px-5 py-12 text-center text-[13px] text-faint">
                   No certificates match these filters.
                 </td>
               </tr>
@@ -148,7 +148,7 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
                     className="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas"
                   >
                     <td className="px-5 py-3.5">
-                      <div className="text-[15px] text-ink">{r.client}</div>
+                      <div className="text-[13px] text-ink">{r.client}</div>
                       {r.address && r.address !== r.client ? (
                         <div className="text-[13px] text-faint">{r.address}</div>
                       ) : null}
@@ -168,7 +168,7 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
                         </span>
                       ) : null}
                     </td>
-                    <td className="hidden px-5 py-3.5 text-right text-[14px] text-faint md:table-cell">
+                    <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">
                       {shortDate(r.inspectionDate)}
                     </td>
                   </tr>

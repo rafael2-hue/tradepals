@@ -18,7 +18,7 @@ type Initial = {
 };
 
 const FIELD =
-  "h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[15px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+  "h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
 const LABEL = "text-[13px] font-medium text-muted";
 
 function Saved() {
@@ -87,7 +87,7 @@ export default function SettingsForm({
     <div className="space-y-5">
       {/* Business profile */}
       <form onSubmit={saveProfile} className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-        <h2 className="text-[16px] font-semibold text-ink">Business profile</h2>
+        <h2 className="text-[14px] font-semibold text-ink">Business profile</h2>
         <p className="mt-0.5 text-[13px] text-faint">Shown on your quotes, invoices and customer portal.</p>
         <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5">
@@ -112,7 +112,7 @@ export default function SettingsForm({
           </label>
         </div>
         <div className="mt-4 flex items-center gap-3">
-          <button type="submit" disabled={pPending} className="h-[44px] rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60">
+          <button type="submit" disabled={pPending} className="h-[44px] rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60">
             {pPending ? "Saving…" : "Save profile"}
           </button>
           {pState === "saved" ? <Saved /> : pState !== "idle" ? <span className="text-[13px] text-red-600">{pState}</span> : null}
@@ -121,10 +121,10 @@ export default function SettingsForm({
 
       {/* Your quote link */}
       <div className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-        <h2 className="text-[16px] font-semibold text-ink">Your quote link</h2>
+        <h2 className="text-[14px] font-semibold text-ink">Your quote link</h2>
         <p className="mt-0.5 text-[13px] text-faint">Share this so customers can self-quote.</p>
         <div className="mt-3 flex items-center gap-2">
-          <code className="flex-1 truncate rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[14px] text-ink">{quoteUrl}</code>
+          <code className="flex-1 truncate rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-ink">{quoteUrl}</code>
           <button
             onClick={() => {
               navigator.clipboard.writeText(`https://${quoteUrl}`).then(() => {
@@ -132,7 +132,7 @@ export default function SettingsForm({
                 setTimeout(() => setCopied(false), 1800);
               });
             }}
-            className="flex h-[42px] items-center gap-2 rounded-full border border-line px-3.5 text-[14px] font-medium text-muted hover:bg-canvas hover:text-ink"
+            className="flex h-[42px] items-center gap-2 rounded-full border border-line px-3.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
           >
             {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
             {copied ? "Copied" : "Copy"}
@@ -142,7 +142,7 @@ export default function SettingsForm({
 
       {/* Invoice branding */}
       <form onSubmit={saveBranding} className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-        <h2 className="text-[16px] font-semibold text-ink">Invoice branding</h2>
+        <h2 className="text-[14px] font-semibold text-ink">Invoice branding</h2>
         <p className="mt-0.5 text-[13px] text-faint">
           How your invoices + pay page look.{canBranding ? "" : " Ask an admin to change these."}
         </p>
@@ -168,7 +168,7 @@ export default function SettingsForm({
         </div>
         {canBranding ? (
           <div className="mt-4 flex items-center gap-3">
-            <button type="submit" disabled={bPending} className="h-[44px] rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60">
+            <button type="submit" disabled={bPending} className="h-[44px] rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60">
               {bPending ? "Saving…" : "Save branding"}
             </button>
             {bState === "saved" ? <Saved /> : bState !== "idle" ? <span className="text-[13px] text-red-600">{bState}</span> : null}

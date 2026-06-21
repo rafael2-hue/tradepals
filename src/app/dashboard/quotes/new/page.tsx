@@ -11,12 +11,12 @@ export default async function NewQuotePage() {
 
   return (
     <div className="h-full overflow-y-auto p-4 sm:p-6">
-      <Link href="/dashboard/quotes" className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink">
+      <Link href="/dashboard/quotes" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> Quotes
       </Link>
       <header className="mb-6 mt-4">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">New quote</h1>
-        <p className="mt-1.5 text-[15px] text-muted">Create a quote — describe the job or record a voice note, then review.</p>
+        <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">New quote</h1>
+        <p className="mt-1.5 text-[13px] text-muted">Create a quote — describe the job or record a voice note, then review.</p>
       </header>
 
       <div className="max-w-3xl">

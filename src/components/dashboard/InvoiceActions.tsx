@@ -51,13 +51,13 @@ export default function InvoiceActions({
 
   return (
     <div className="rounded-[18px] border border-line bg-paper p-5">
-      <h3 className="text-[15px] font-semibold text-ink">Actions</h3>
+      <h3 className="text-[13px] font-semibold text-ink">Actions</h3>
       <div className="mt-4 flex flex-col gap-2.5">
         {!settled ? (
           <button
             onClick={send}
             disabled={pending}
-            className="h-[44px] rounded-full bg-brand-500 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+            className="h-[44px] rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
           >
             {pending ? "Working…" : payUrl ? "Resend invoice" : "Send invoice"}
           </button>
@@ -66,7 +66,7 @@ export default function InvoiceActions({
         {payUrl ? (
           <button
             onClick={copy}
-            className="flex h-[44px] items-center justify-center gap-2 rounded-full border border-line bg-paper text-[14px] font-medium text-ink hover:bg-canvas"
+            className="flex h-[44px] items-center justify-center gap-2 rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas"
           >
             {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
             {copied ? "Copied" : "Copy pay link"}
@@ -77,7 +77,7 @@ export default function InvoiceActions({
           <button
             onClick={markPaid}
             disabled={pending}
-            className="h-[44px] rounded-full border border-line bg-paper text-[14px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
+            className="h-[44px] rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
           >
             Mark as paid
           </button>

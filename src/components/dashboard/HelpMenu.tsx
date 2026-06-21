@@ -54,7 +54,7 @@ export default function HelpMenu() {
             href={href}
             className={`flex items-center gap-3 whitespace-nowrap px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}
           >
-            <Icon className="h-[18px] w-[18px]" strokeWidth={2} /> {label}
+            <Icon className="h-4 w-4" strokeWidth={2} /> {label}
           </Link>
         ))}
       </div>

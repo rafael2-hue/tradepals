@@ -30,10 +30,10 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   if (!detail) {
     return (
       <div className="px-6 py-10 sm:px-10">
-        <Link href="/dashboard/customers" className="text-[14px] text-brand-600 hover:underline">
+        <Link href="/dashboard/customers" className="text-[13px] text-brand-600 hover:underline">
           ← Back to customers
         </Link>
-        <p className="mt-6 text-[15px] text-muted">Customer not found.</p>
+        <p className="mt-6 text-[13px] text-muted">Customer not found.</p>
       </div>
     );
   }
@@ -48,7 +48,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
       <div className="shrink-0">
         <Link
           href="/dashboard/customers"
-          className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink"
+          className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink"
         >
           <ArrowLeft className="h-4 w-4" /> Customers
         </Link>
@@ -63,12 +63,12 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
             <div className="grid gap-6 sm:grid-cols-2">
               <div>
                 <p className="text-[13px] text-faint">Jobs</p>
-                <p className="mt-1 text-[26px] font-medium tracking-[-0.02em] text-ink">{c.jobCount}</p>
+                <p className="mt-1 text-[20px] font-medium tracking-[-0.02em] text-ink">{c.jobCount}</p>
               </div>
               {canViewMoney ? (
                 <div>
                   <p className="text-[13px] text-faint">Lifetime value</p>
-                  <p className="mt-1 text-[26px] font-medium tracking-[-0.02em] text-ink">{gbp(c.lifetimeValue)}</p>
+                  <p className="mt-1 text-[20px] font-medium tracking-[-0.02em] text-ink">{gbp(c.lifetimeValue)}</p>
                 </div>
               ) : null}
             </div>
@@ -88,7 +88,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
               />
             ) : (
               <section>
-                <h2 className="text-[15px] font-semibold text-ink">Contact</h2>
+                <h2 className="text-[13px] font-semibold text-ink">Contact</h2>
                 <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <Field label="Email" value={c.email || "—"} />
                   <Field label="Phone" value={c.phone || "—"} />
@@ -99,7 +99,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
             <Link
               href="/dashboard/quotes/new"
-              className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[14px] font-medium text-white hover:bg-brand-600"
+              className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600"
             >
               New quote
             </Link>
@@ -111,7 +111,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           <div className="divide-y divide-line px-5">
             <CollapsibleCard title="Job history" count={history.length}>
               {history.length === 0 ? (
-                <p className="text-[14px] text-faint">No jobs yet.</p>
+                <p className="text-[13px] text-faint">No jobs yet.</p>
               ) : (
                 <div className="overflow-hidden rounded-2xl border border-line">
                   <table className="w-full text-left">
@@ -123,7 +123,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                             <td className="px-4 py-3">
                               <Link
                                 href={`/dashboard/jobs/${j.id}`}
-                                className="text-[14px] text-brand-700 hover:underline"
+                                className="text-[13px] text-brand-700 hover:underline"
                               >
                                 {j.createdAt
                                   ? new Date(j.createdAt).toLocaleDateString("en-GB", {
@@ -140,7 +140,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                               </span>
                             </td>
                             {canViewMoney ? (
-                              <td className="px-4 py-3 text-right text-[14px] text-ink">
+                              <td className="px-4 py-3 text-right text-[13px] text-ink">
                                 {j.value ? gbp(j.value) : "—"}
                               </td>
                             ) : null}
@@ -180,7 +180,7 @@ function Field({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-[12px] text-faint">{label}</dt>
-      <dd className="text-[14px] text-ink">{value}</dd>
+      <dd className="text-[13px] text-ink">{value}</dd>
     </div>
   );
 }

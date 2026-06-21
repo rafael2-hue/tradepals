@@ -6,7 +6,7 @@ import { Loader2 } from "lucide-react";
 import { submitConnectOnboarding, type ConnectPayload, type ConnectResult } from "@/app/dashboard/settings/actions";
 
 const FIELD =
-  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
 const LABEL = "text-[12px] text-faint";
 
 const EMPTY: ConnectPayload = {
@@ -66,7 +66,7 @@ export default function ConnectOnboarding({
 
   return (
     <div className="rounded-[18px] border border-line bg-paper p-5">
-      <h2 className="text-[15px] font-semibold text-ink">{alreadyEnabled ? "Payouts" : "Set up payouts"}</h2>
+      <h2 className="text-[13px] font-semibold text-ink">{alreadyEnabled ? "Payouts" : "Set up payouts"}</h2>
       <p className="mt-1 text-[13px] text-faint">
         {alreadyEnabled
           ? "Your Stripe Connect account is set up. Re-submit to update your details."
@@ -76,7 +76,7 @@ export default function ConnectOnboarding({
       {!open ? (
         <button
           onClick={() => setOpen(true)}
-          className="mt-3 h-[44px] rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600"
+          className="mt-3 h-[44px] rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600"
         >
           {alreadyEnabled ? "Update bank details" : "Set up payouts"}
         </button>
@@ -112,10 +112,10 @@ export default function ConnectOnboarding({
           </div>
 
           <div className="flex items-center gap-3 pt-1">
-            <button onClick={submit} disabled={pending} className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60">
+            <button onClick={submit} disabled={pending} className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60">
               {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Submit
             </button>
-            <button onClick={() => setOpen(false)} className="text-[14px] text-muted hover:text-ink">Cancel</button>
+            <button onClick={() => setOpen(false)} className="text-[13px] text-muted hover:text-ink">Cancel</button>
           </div>
         </div>
       )}

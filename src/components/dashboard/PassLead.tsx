@@ -35,13 +35,13 @@ export default function PassLead({ jobId }: { jobId: string }) {
     <div>
       <div className="flex items-center gap-2">
         <Share2 className="h-4 w-4 text-faint" />
-        <h3 className="text-[15px] font-semibold text-ink">Pass this lead</h3>
+        <h3 className="text-[13px] font-semibold text-ink">Pass this lead</h3>
       </div>
 
       {!open ? (
         <button
           onClick={() => setOpen(true)}
-          className="mt-4 h-[44px] w-full rounded-full border border-line bg-paper text-[14px] font-medium text-ink hover:bg-canvas"
+          className="mt-4 h-[44px] w-full rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas"
         >
           Refer to another electrician
         </button>
@@ -52,14 +52,14 @@ export default function PassLead({ jobId }: { jobId: string }) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Electrician's email"
-            className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[14px] text-ink outline-none placeholder:text-faint focus:border-brand-400"
+            className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400"
           />
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={2}
             placeholder="Add a note (optional)"
-            className="w-full resize-y rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[14px] text-ink outline-none placeholder:text-faint focus:border-brand-400"
+            className="w-full resize-y rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400"
           />
           <label className="flex items-center justify-between gap-3 text-[13px] text-muted">
             <span>Your cut</span>
@@ -70,7 +70,7 @@ export default function PassLead({ jobId }: { jobId: string }) {
                 max={30}
                 value={pct}
                 onChange={(e) => setPct(Number(e.target.value))}
-                className="w-16 rounded-lg border border-line bg-canvas px-2 py-1.5 text-right text-[14px] text-ink outline-none focus:border-brand-400"
+                className="w-16 rounded-lg border border-line bg-canvas px-2 py-1.5 text-right text-[13px] text-ink outline-none focus:border-brand-400"
               />
               <span className="text-ink">%</span>
             </span>
@@ -78,7 +78,7 @@ export default function PassLead({ jobId }: { jobId: string }) {
           <button
             onClick={send}
             disabled={pending || !email.trim()}
-            className="flex h-[44px] items-center justify-center gap-2 rounded-full border border-line bg-paper text-[14px] font-medium text-ink hover:bg-canvas disabled:opacity-50"
+            className="flex h-[44px] items-center justify-center gap-2 rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50"
           >
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Send lead

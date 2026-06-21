@@ -17,7 +17,7 @@ export default async function CustomersPage() {
       <header className="flex shrink-0 items-center justify-end gap-2">
         <Link
           href="/dashboard/customers/new"
-          className="inline-flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600"
+          className="inline-flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600"
         >
           <Plus className="h-4 w-4" /> Add customer
         </Link>

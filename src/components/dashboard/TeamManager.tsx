@@ -90,12 +90,12 @@ function MemberCard({ member, active }: { member: StaffMember; active: number })
   return (
     <div className="rounded-[18px] border border-line bg-paper p-5">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-canvas text-[14px] font-medium text-ink">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-canvas text-[13px] font-medium text-ink">
           {initialsOf(member.contact_name, member.email)}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="truncate text-[15px] font-semibold text-ink">{member.contact_name || member.email}</p>
+            <p className="truncate text-[13px] font-semibold text-ink">{member.contact_name || member.email}</p>
             {member.is_self ? <span className="text-[12px] text-faint">you</span> : null}
           </div>
           <p className="truncate text-[13px] text-muted">{member.email}</p>
@@ -131,7 +131,7 @@ function MemberCard({ member, active }: { member: StaffMember; active: number })
             {STAFF_CAPABILITIES.map((cap) => (
               <div key={cap.key} className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[14px] text-ink">{cap.label}</p>
+                  <p className="text-[13px] text-ink">{cap.label}</p>
                   <p className="text-[12px] text-faint">{cap.description}</p>
                 </div>
                 <Switch on={!!perms[cap.key]} busy={busyKey === cap.key} onToggle={() => toggle(cap.key)} />
@@ -192,19 +192,19 @@ export default function TeamManager({
     <div className="space-y-6">
       {/* Invite */}
       <section className="rounded-[18px] border border-line bg-paper p-5">
-        <h2 className="text-[15px] font-semibold text-ink">Invite a team member</h2>
+        <h2 className="text-[13px] font-semibold text-ink">Invite a team member</h2>
         <form onSubmit={submitInvite} className="mt-3 flex flex-wrap items-center gap-2.5">
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@business.co.uk"
-            className="h-[46px] min-w-[240px] flex-1 rounded-xl border border-line bg-canvas px-3.5 text-[15px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            className="h-[46px] min-w-[240px] flex-1 rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
           />
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as "employee" | "admin")}
-            className="h-[46px] rounded-xl border border-line bg-canvas px-3.5 text-[15px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            className="h-[46px] rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
           >
             <option value="employee">Employee</option>
             <option value="admin">Admin</option>
@@ -212,7 +212,7 @@ export default function TeamManager({
           <button
             type="submit"
             disabled={invitePending || !email.trim()}
-            className="inline-flex h-[46px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+            className="inline-flex h-[46px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
           >
             <UserPlus className="h-4 w-4" /> {invitePending ? "Sending…" : "Send invite"}
           </button>
@@ -228,12 +228,12 @@ export default function TeamManager({
       {/* Pending invites */}
       {invites.length > 0 ? (
         <section className="rounded-[18px] border border-line bg-paper p-5">
-          <h2 className="text-[15px] font-semibold text-ink">Pending invites</h2>
+          <h2 className="text-[13px] font-semibold text-ink">Pending invites</h2>
           <ul className="mt-3 divide-y divide-line">
             {invites.map((inv) => (
               <li key={inv.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                 <div className="min-w-0">
-                  <p className="truncate text-[14px] text-ink">{inv.email}</p>
+                  <p className="truncate text-[13px] text-ink">{inv.email}</p>
                   <p className="text-[12px] text-faint">
                     {ROLE_META[inv.role].label} · expires {new Date(inv.expires_at).toLocaleDateString("en-GB")}
                   </p>
@@ -253,7 +253,7 @@ export default function TeamManager({
 
       {/* Roster */}
       <section>
-        <h2 className="mb-3 text-[15px] font-semibold text-ink">
+        <h2 className="mb-3 text-[13px] font-semibold text-ink">
           Team <span className="text-faint">· {staff.length}</span>
         </h2>
         <div className="space-y-4">

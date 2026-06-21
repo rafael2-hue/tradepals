@@ -52,7 +52,7 @@ export default function InboxList({
     return (
       <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-line text-center">
         <Mail className="h-8 w-8 text-faint" strokeWidth={1.5} />
-        <p className="mt-3 text-[15px] font-medium text-ink">You&apos;re all caught up</p>
+        <p className="mt-3 text-[13px] font-medium text-ink">You&apos;re all caught up</p>
         <p className="mt-1 max-w-sm text-[13px] text-faint">
           Customer emails and staff job-notes show up here to triage and reply to.
         </p>
@@ -88,7 +88,7 @@ export default function InboxList({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="truncate text-[14px] font-medium text-ink">
+                      <p className="truncate text-[13px] font-medium text-ink">
                         {m.senderType === "electrician" ? "You" : m.customer}
                         <span className="ml-2 text-[12px] font-normal text-faint">
                           {m.senderType === "electrician" ? "replied" : "messaged"}
@@ -96,7 +96,7 @@ export default function InboxList({
                       </p>
                       <span className="shrink-0 text-[12px] text-faint">{m.createdAtLabel}</span>
                     </div>
-                    <p className="mt-0.5 whitespace-pre-wrap text-[14px] text-muted">{m.body}</p>
+                    <p className="mt-0.5 whitespace-pre-wrap text-[13px] text-muted">{m.body}</p>
                     <div className="mt-2 flex items-center gap-3 text-[12px]">
                       <button onClick={() => openReply(m)} className="font-medium text-brand-600 hover:underline">
                         Reply
@@ -124,7 +124,7 @@ export default function InboxList({
                           onChange={(e) => setDraft(e.target.value)}
                           onKeyDown={(e) => e.key === "Enter" && send(m.jobId)}
                           placeholder="Write a reply…"
-                          className="h-[40px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+                          className="h-[40px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
                         />
                         <button
                           onClick={() => send(m.jobId)}
@@ -157,7 +157,7 @@ export default function InboxList({
                   <StickyNote className="mt-0.5 h-4 w-4 shrink-0 text-faint" strokeWidth={2} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="truncate text-[14px] font-medium text-ink">
+                      <p className="truncate text-[13px] font-medium text-ink">
                         {n.customer}
                         <span className="ml-2 text-[12px] font-normal text-faint">
                           {n.notes.length} note{n.notes.length > 1 ? "s" : ""}
@@ -165,7 +165,7 @@ export default function InboxList({
                       </p>
                       <span className="shrink-0 text-[12px] text-faint">{n.createdAtLabel}</span>
                     </div>
-                    <p className="mt-0.5 line-clamp-2 text-[14px] text-muted">{n.notes[n.notes.length - 1]}</p>
+                    <p className="mt-0.5 line-clamp-2 text-[13px] text-muted">{n.notes[n.notes.length - 1]}</p>
                   </div>
                 </div>
               </Link>

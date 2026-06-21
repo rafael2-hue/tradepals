@@ -48,7 +48,7 @@ export default async function ToolsPage() {
                 <Icon className="h-5 w-5" strokeWidth={2} />
               </div>
               <div className="mt-3 flex items-center gap-2">
-                <p className="text-[15px] font-semibold text-ink">{t.name}</p>
+                <p className="text-[13px] font-semibold text-ink">{t.name}</p>
                 {t.soon ? (
                   <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-faint">Coming soon</span>
                 ) : null}

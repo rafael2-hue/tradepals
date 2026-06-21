@@ -20,7 +20,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
   return (
     <div className="rounded-[18px] border border-line bg-paper p-5">
       <p className="text-[13px] text-faint">{label}</p>
-      <p className="mt-1.5 text-[24px] font-medium tracking-[-0.02em] text-ink">{value}</p>
+      <p className="mt-1.5 text-[20px] font-medium tracking-[-0.02em] text-ink">{value}</p>
       {sub ? <p className="mt-0.5 text-[12px] text-faint">{sub}</p> : null}
     </div>
   );
@@ -49,19 +49,19 @@ export default async function MoneyPage() {
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {/* Payout balance */}
         <section className="rounded-[18px] border border-line bg-paper p-5">
-          <h2 className="text-[15px] font-semibold text-ink">Payout balance</h2>
+          <h2 className="text-[13px] font-semibold text-ink">Payout balance</h2>
           <dl className="mt-3 space-y-2.5">
             <div className="flex justify-between">
-              <dt className="text-[14px] text-muted">Available now</dt>
-              <dd className="text-[14px] font-medium text-ink">{gbp(balance.availableNow)}</dd>
+              <dt className="text-[13px] text-muted">Available now</dt>
+              <dd className="text-[13px] font-medium text-ink">{gbp(balance.availableNow)}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-[14px] text-muted">Pending / held</dt>
-              <dd className="text-[14px] text-ink">{gbp(balance.pendingHeld)}</dd>
+              <dt className="text-[13px] text-muted">Pending / held</dt>
+              <dd className="text-[13px] text-ink">{gbp(balance.pendingHeld)}</dd>
             </div>
             <div className="flex justify-between border-t border-line pt-2.5">
-              <dt className="text-[14px] text-muted">Lifetime paid out</dt>
-              <dd className="text-[14px] text-ink">{gbp(balance.lifetimePaid)}</dd>
+              <dt className="text-[13px] text-muted">Lifetime paid out</dt>
+              <dd className="text-[13px] text-ink">{gbp(balance.lifetimePaid)}</dd>
             </div>
           </dl>
           <MoneyTools
@@ -80,13 +80,13 @@ export default async function MoneyPage() {
         {/* Payout history */}
         <section className="overflow-hidden rounded-[18px] border border-line bg-paper lg:col-span-2">
           <div className="flex items-baseline justify-between px-5 pt-5">
-            <h2 className="text-[15px] font-semibold text-ink">Payout history</h2>
+            <h2 className="text-[13px] font-semibold text-ink">Payout history</h2>
             <Link href="/dashboard/invoices" className="text-[13px] text-brand-600 hover:underline">
               Invoice ledger →
             </Link>
           </div>
           {history.length === 0 ? (
-            <p className="px-5 py-10 text-center text-[14px] text-faint">No payouts yet.</p>
+            <p className="px-5 py-10 text-center text-[13px] text-faint">No payouts yet.</p>
           ) : (
             <table className="mt-3 w-full text-left">
               <thead>
@@ -99,9 +99,9 @@ export default async function MoneyPage() {
               <tbody>
                 {history.map((h) => (
                   <tr key={`${h.source}-${h.rowId}`} className="border-b border-line last:border-0">
-                    <td className="px-5 py-3 text-[14px] capitalize text-ink">{h.source}</td>
-                    <td className="px-5 py-3 text-right text-[15px] text-ink">{gbp(h.amount)}</td>
-                    <td className="hidden px-5 py-3 text-right text-[14px] text-faint sm:table-cell">
+                    <td className="px-5 py-3 text-[13px] capitalize text-ink">{h.source}</td>
+                    <td className="px-5 py-3 text-right text-[13px] text-ink">{gbp(h.amount)}</td>
+                    <td className="hidden px-5 py-3 text-right text-[13px] text-faint sm:table-cell">
                       {h.paidAt ? new Date(h.paidAt).toLocaleDateString("en-GB") : "—"}
                     </td>
                   </tr>

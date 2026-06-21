@@ -43,7 +43,7 @@ export default function ProfileMenu() {
         className="absolute left-0 z-50 mt-1 w-64 overflow-hidden rounded-2xl bg-paper shadow-lift"
       >
         <div className="px-4 pb-2.5 pt-3">
-          <p className="truncate text-[14px] font-semibold text-ink">{ctx.businessName}</p>
+          <p className="truncate text-[13px] font-semibold text-ink">{ctx.businessName}</p>
           <p className="truncate text-[12px] text-faint">{ctx.email}</p>
           <div className="mt-2 flex gap-1.5">
             <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700">

@@ -11,7 +11,7 @@ function gbp(n: number): string {
 }
 
 const FIELD =
-  "w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[14px] text-ink outline-none focus:border-brand-400";
+  "w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand-400";
 
 /**
  * Build / edit the official quote on web (WEB-58). Line-item + materials editor
@@ -92,7 +92,7 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
     return (
       <button
         onClick={() => setOpen(true)}
-        className="flex w-full items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper py-3.5 text-[14px] font-medium text-ink hover:bg-canvas"
+        className="flex w-full items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper py-3.5 text-[13px] font-medium text-ink hover:bg-canvas"
       >
         <Pencil className="h-4 w-4" /> {seed?.line_items?.length ? "Edit official quote" : "Build official quote"}
       </button>
@@ -101,7 +101,7 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
 
   return (
     <section className="rounded-[18px] border border-line bg-paper p-5">
-      <h2 className="text-[15px] font-semibold text-ink">Official quote</h2>
+      <h2 className="text-[13px] font-semibold text-ink">Official quote</h2>
 
       <label className="mt-3 block">
         <span className="text-[12px] text-faint">Summary</span>
@@ -114,8 +114,8 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
         {items.map((it, i) => (
           <div key={i} className="flex items-center gap-2">
             <input className={FIELD} placeholder="Description" value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />
-            <input className="w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[14px] text-ink outline-none focus:border-brand-400" placeholder="hrs" inputMode="decimal" value={it.estimated_hours || ""} onChange={(e) => setItem(i, { estimated_hours: Number(e.target.value) })} />
-            <input className="w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[14px] text-ink outline-none focus:border-brand-400" placeholder="£" inputMode="decimal" value={it.estimated_cost || ""} onChange={(e) => setItem(i, { estimated_cost: Number(e.target.value) })} />
+            <input className="w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" placeholder="hrs" inputMode="decimal" value={it.estimated_hours || ""} onChange={(e) => setItem(i, { estimated_hours: Number(e.target.value) })} />
+            <input className="w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" placeholder="£" inputMode="decimal" value={it.estimated_cost || ""} onChange={(e) => setItem(i, { estimated_cost: Number(e.target.value) })} />
             <button onClick={() => setItems((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove line">
               <Trash2 className="h-4 w-4" />
             </button>
@@ -132,8 +132,8 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
         {materials.map((m, i) => (
           <div key={i} className="flex items-center gap-2">
             <input className={FIELD} placeholder="Material" value={m.name} onChange={(e) => setMat(i, { name: e.target.value })} />
-            <input className="w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[14px] text-ink outline-none focus:border-brand-400" placeholder="qty" inputMode="numeric" value={m.quantity || ""} onChange={(e) => setMat(i, { quantity: Number(e.target.value) })} />
-            <input className="w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[14px] text-ink outline-none focus:border-brand-400" placeholder="£" inputMode="decimal" value={m.estimated_cost || ""} onChange={(e) => setMat(i, { estimated_cost: Number(e.target.value) })} />
+            <input className="w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" placeholder="qty" inputMode="numeric" value={m.quantity || ""} onChange={(e) => setMat(i, { quantity: Number(e.target.value) })} />
+            <input className="w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" placeholder="£" inputMode="decimal" value={m.estimated_cost || ""} onChange={(e) => setMat(i, { estimated_cost: Number(e.target.value) })} />
             <button onClick={() => setMaterials((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove material">
               <Trash2 className="h-4 w-4" />
             </button>
@@ -160,16 +160,16 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
           ) : null}
         </div>
         <div className="flex items-center gap-1">
-          <span className="text-[15px] text-ink">£</span>
-          <input className="w-28 rounded-lg border border-line bg-canvas px-2.5 py-2 text-right text-[15px] font-medium text-ink outline-none focus:border-brand-400" inputMode="decimal" value={total || ""} onChange={(e) => setTotal(Number(e.target.value))} />
+          <span className="text-[13px] text-ink">£</span>
+          <input className="w-28 rounded-lg border border-line bg-canvas px-2.5 py-2 text-right text-[13px] font-medium text-ink outline-none focus:border-brand-400" inputMode="decimal" value={total || ""} onChange={(e) => setTotal(Number(e.target.value))} />
         </div>
       </div>
 
       <div className="mt-4 flex items-center gap-3">
-        <button onClick={save} disabled={pending} className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60">
+        <button onClick={save} disabled={pending} className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60">
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save official quote
         </button>
-        <button onClick={() => setOpen(false)} className="text-[14px] text-muted hover:text-ink">Cancel</button>
+        <button onClick={() => setOpen(false)} className="text-[13px] text-muted hover:text-ink">Cancel</button>
         {msg ? <span className={`text-[13px] ${msg.ok ? "text-green-600" : "text-red-600"}`}>{msg.text}</span> : null}
       </div>
     </section>

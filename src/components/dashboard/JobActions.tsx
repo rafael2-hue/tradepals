@@ -47,7 +47,7 @@ export default function JobActions({
 
   return (
     <div>
-      <h3 className="text-[15px] font-semibold text-ink">Actions</h3>
+      <h3 className="text-[13px] font-semibold text-ink">Actions</h3>
 
       {isAdmin && staff.length > 0 ? (
         <label className="mt-4 block">
@@ -56,7 +56,7 @@ export default function JobActions({
             defaultValue={assignedTo ?? ""}
             disabled={pending}
             onChange={(e) => e.target.value && run(() => reassignJob(jobId, e.target.value))}
-            className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-[14px] text-ink outline-none focus:border-brand-400"
+            className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-[13px] text-ink outline-none focus:border-brand-400"
           >
             <option value="" disabled>
               Choose a team member…
@@ -75,7 +75,7 @@ export default function JobActions({
           <button
             onClick={() => run(() => sendInvoice(jobId))}
             disabled={pending}
-            className="h-[44px] rounded-full bg-brand-500 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+            className="h-[44px] rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
           >
             {invoiceSent ? "Resend invoice" : "Send invoice"}
           </button>
@@ -84,7 +84,7 @@ export default function JobActions({
           <button
             onClick={() => run(() => markComplete(jobId))}
             disabled={pending}
-            className="h-[44px] rounded-full border border-line bg-paper text-[14px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
+            className="h-[44px] rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
           >
             Mark complete
           </button>
@@ -93,7 +93,7 @@ export default function JobActions({
           <button
             onClick={() => run(() => markPaid(jobId))}
             disabled={pending}
-            className="h-[44px] rounded-full bg-brand-500 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+            className="h-[44px] rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
           >
             Mark as paid
           </button>

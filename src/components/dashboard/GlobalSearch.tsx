@@ -131,14 +131,14 @@ export default function GlobalSearch() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search jobs, certificates…"
-                className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-faint"
+                className="w-full bg-transparent text-[13px] text-ink outline-none placeholder:text-faint"
               />
             </div>
 
             {q.trim().length >= 2 ? (
               <div className="max-h-[50vh] overflow-y-auto">
                 {results.length === 0 && !loading ? (
-                  <p className="px-4 py-4 text-[14px] text-faint">No matches for “{q.trim()}”.</p>
+                  <p className="px-4 py-4 text-[13px] text-faint">No matches for “{q.trim()}”.</p>
                 ) : (
                   results.map((r) => (
                     <button
@@ -150,7 +150,7 @@ export default function GlobalSearch() {
                       className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-canvas"
                     >
                       <span className="min-w-0">
-                        <span className="block truncate text-[14px] text-ink">{r.title}</span>
+                        <span className="block truncate text-[13px] text-ink">{r.title}</span>
                         <span className="block truncate text-[12px] text-faint">{r.subtitle}</span>
                       </span>
                       <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-faint">

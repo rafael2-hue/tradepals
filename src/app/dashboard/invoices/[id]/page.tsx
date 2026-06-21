@@ -25,10 +25,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   if (!inv) {
     return (
       <div className="px-6 py-10 sm:px-10">
-        <Link href="/dashboard/invoices" className="text-[14px] text-brand-600 hover:underline">
+        <Link href="/dashboard/invoices" className="text-[13px] text-brand-600 hover:underline">
           ← Back to invoices
         </Link>
-        <p className="mt-6 text-[15px] text-muted">Invoice not found.</p>
+        <p className="mt-6 text-[13px] text-muted">Invoice not found.</p>
       </div>
     );
   }
@@ -37,12 +37,12 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div className="h-full overflow-y-auto p-4 sm:p-6">
-      <Link href="/dashboard/invoices" className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink">
+      <Link href="/dashboard/invoices" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> Invoices
       </Link>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">{inv.customer}</h1>
+        <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">{inv.customer}</h1>
         <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
       </div>
 
@@ -50,14 +50,14 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         <div className="lg:col-span-2 space-y-5">
           <section className="rounded-[18px] border border-line bg-paper p-5">
             <p className="text-[13px] text-faint">Invoice amount</p>
-            <p className="mt-1 text-[34px] font-medium tracking-[-0.02em] text-ink">{gbp(inv.amount)}</p>
+            <p className="mt-1 text-[24px] font-medium tracking-[-0.02em] text-ink">{gbp(inv.amount)}</p>
             <dl className="mt-4 grid grid-cols-1 gap-2.5 border-t border-line pt-4">
               <Field label="Pay link" value={inv.payUrl ? "Pay link active" : "No link yet"} />
             </dl>
           </section>
 
           <section className="rounded-[18px] border border-line bg-paper p-5">
-            <h2 className="text-[15px] font-semibold text-ink">Customer</h2>
+            <h2 className="text-[13px] font-semibold text-ink">Customer</h2>
             <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <Field label="Name" value={inv.customer} />
               <Field label="Email" value={inv.email || "—"} />
@@ -88,7 +88,7 @@ function Field({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-[12px] text-faint">{label}</dt>
-      <dd className="text-[14px] text-ink">{value}</dd>
+      <dd className="text-[13px] text-ink">{value}</dd>
     </div>
   );
 }

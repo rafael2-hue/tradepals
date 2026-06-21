@@ -45,7 +45,7 @@ export default function AssistantChat() {
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600">
               <Bot className="h-6 w-6" />
             </div>
-            <p className="mt-3 text-[15px] font-medium text-ink">Ask about your business</p>
+            <p className="mt-3 text-[13px] font-medium text-ink">Ask about your business</p>
             <p className="mt-1 text-[13px] text-faint">Outstanding work, money owed, what to chase next.</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {STARTERS.map((s) => (
@@ -63,7 +63,7 @@ export default function AssistantChat() {
           messages.map((m, i) => (
             <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
-                className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14px] ${
+                className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[13px] ${
                   m.role === "user" ? "bg-brand-500 text-white" : "border border-line bg-canvas text-ink"
                 }`}
               >
@@ -74,7 +74,7 @@ export default function AssistantChat() {
         )}
         {pending ? (
           <div className="flex justify-start">
-            <div className="flex items-center gap-2 rounded-2xl border border-line bg-canvas px-3.5 py-2.5 text-[14px] text-faint">
+            <div className="flex items-center gap-2 rounded-2xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-faint">
               <Loader2 className="h-4 w-4 animate-spin" /> Thinking…
             </div>
           </div>
@@ -89,7 +89,7 @@ export default function AssistantChat() {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && ask(input)}
           placeholder="Ask anything about your business…"
-          className="h-[44px] flex-1 rounded-full border border-line bg-canvas px-4 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+          className="h-[44px] flex-1 rounded-full border border-line bg-canvas px-4 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
         />
         <button
           onClick={() => ask(input)}

@@ -14,12 +14,12 @@ export default async function CertTemplatesPage() {
 
   return (
     <div className="h-full overflow-y-auto p-4 sm:p-6">
-      <Link href="/dashboard/certificates" className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink">
+      <Link href="/dashboard/certificates" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> Certificates
       </Link>
       <header className="mb-6 mt-4">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">My templates</h1>
-        <p className="mt-1.5 text-[15px] text-muted">
+        <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">My templates</h1>
+        <p className="mt-1.5 text-[13px] text-muted">
           Reusable certificate + form layouts. Create one by scanning a blank form here; fill them in on the app.
         </p>
       </header>

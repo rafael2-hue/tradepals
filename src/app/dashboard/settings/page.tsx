@@ -15,9 +15,9 @@ export const dynamic = "force-dynamic";
 function StatusRow({ label, value, ok }: { label: string; value: string; ok?: boolean }) {
   return (
     <div className="flex items-center justify-between border-b border-line py-2.5 last:border-0">
-      <span className="text-[14px] text-muted">{label}</span>
+      <span className="text-[13px] text-muted">{label}</span>
       <span
-        className={`text-[14px] font-medium ${
+        className={`text-[13px] font-medium ${
           ok === true ? "text-green-700" : ok === false ? "text-amber-700" : "text-ink"
         }`}
       >
@@ -48,13 +48,13 @@ export default async function SettingsPage() {
   return (
     <div className="h-full overflow-y-auto p-4 sm:p-6">
       <section className="mb-5 rounded-[18px] border border-line bg-paper p-5">
-        <h2 className="text-[15px] font-semibold text-ink">Admin &amp; tools</h2>
+        <h2 className="text-[13px] font-semibold text-ink">Admin &amp; tools</h2>
         <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {settingsNav(ctx).map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
-              className="flex items-center gap-3 rounded-xl border border-line bg-canvas px-3.5 py-3 text-[14px] text-ink hover:border-brand-200 hover:bg-paper"
+              className="flex items-center gap-3 rounded-xl border border-line bg-canvas px-3.5 py-3 text-[13px] text-ink hover:border-brand-200 hover:bg-paper"
             >
               <Icon className="h-[18px] w-[18px] text-faint" strokeWidth={2} /> {label}
             </Link>
@@ -89,8 +89,8 @@ export default async function SettingsPage() {
         {/* Right column — read-only status */}
         <div className="space-y-5">
           <div className="rounded-[18px] border border-line bg-paper p-5">
-            <h2 className="text-[15px] font-semibold text-ink">Plan</h2>
-            <p className="mt-2 text-[24px] font-medium tracking-[-0.02em] text-ink">{TIER_LABEL[tier]}</p>
+            <h2 className="text-[13px] font-semibold text-ink">Plan</h2>
+            <p className="mt-2 text-[20px] font-medium tracking-[-0.02em] text-ink">{TIER_LABEL[tier]}</p>
             <p className="mt-0.5 text-[13px] text-faint">{row.quotes_used_this_period ?? 0} quotes used this period</p>
             <p className="mt-3 text-[12px] text-faint">
               Upgrades + team seats are billed in the app for now — web billing is coming.
@@ -98,7 +98,7 @@ export default async function SettingsPage() {
           </div>
 
           <div className="rounded-[18px] border border-line bg-paper p-5">
-            <h2 className="text-[15px] font-semibold text-ink">Payments &amp; payouts</h2>
+            <h2 className="text-[13px] font-semibold text-ink">Payments &amp; payouts</h2>
             <div className="mt-2">
               <StatusRow label="Card payments" value={row.stripe_charges_enabled ? "Ready" : "Not set up"} ok={!!row.stripe_charges_enabled} />
               <StatusRow label="Payouts" value={row.stripe_payouts_enabled ? "Enabled" : "Not set up"} ok={!!row.stripe_payouts_enabled} />
@@ -115,13 +115,13 @@ export default async function SettingsPage() {
           />
 
           <div className="rounded-[18px] border border-line bg-paper p-5">
-            <h2 className="text-[15px] font-semibold text-ink">Account</h2>
-            <div className="mt-3 flex flex-col gap-2 text-[14px]">
+            <h2 className="text-[13px] font-semibold text-ink">Account</h2>
+            <div className="mt-3 flex flex-col gap-2 text-[13px]">
               <Link href="/privacy" className="text-muted hover:text-ink">Privacy policy</Link>
               <Link href="/terms" className="text-muted hover:text-ink">Terms of use</Link>
             </div>
             <form action={signOut} className="mt-4 border-t border-line pt-4">
-              <button type="submit" className="flex items-center gap-2 text-[14px] font-medium text-muted hover:text-ink">
+              <button type="submit" className="flex items-center gap-2 text-[13px] font-medium text-muted hover:text-ink">
                 <LogOut className="h-[18px] w-[18px]" strokeWidth={2} /> Sign out
               </button>
             </form>

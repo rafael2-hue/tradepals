@@ -12,7 +12,7 @@ import {
 } from "@/lib/certificates-types";
 
 const FIELD =
-  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
 const CFIELD =
   "h-[38px] w-full rounded-lg border border-line bg-paper px-2.5 text-[13px] text-ink outline-none focus:border-brand-400";
 const LABEL = "text-[12px] text-faint";
@@ -92,7 +92,7 @@ const NAV = [
 function Card({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section id={id} className="scroll-mt-24 rounded-[18px] border border-line bg-paper p-5">
-      <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
+      <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -193,14 +193,14 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
         {scanInput}
         <button
           onClick={() => setOpen(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper px-4 py-3.5 text-[14px] font-medium text-ink hover:bg-canvas"
+          className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper px-4 py-3.5 text-[13px] font-medium text-ink hover:bg-canvas"
         >
           <Pencil className="h-4 w-4" /> Edit certificate
         </button>
         <button
           onClick={() => fileRef.current?.click()}
           disabled={scanning}
-          className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper px-4 py-3.5 text-[14px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper px-4 py-3.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
         >
           {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />} Scan a cert
         </button>
@@ -379,7 +379,7 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
             <div key={i} className="rounded-xl border border-line bg-canvas p-3">
               <div className="flex items-start gap-2">
                 <select
-                  className="h-[42px] w-20 shrink-0 rounded-lg border border-line bg-paper px-2 text-[14px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-20 shrink-0 rounded-lg border border-line bg-paper px-2 text-[13px] text-ink outline-none focus:border-brand-400"
                   value={o.code}
                   onChange={(e) => setObs(i, { code: e.target.value })}
                 >
@@ -391,7 +391,7 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
                   ))}
                 </select>
                 <input
-                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[14px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-brand-400"
                   placeholder="Observation"
                   value={o.description}
                   onChange={(e) => setObs(i, { description: e.target.value })}
@@ -406,13 +406,13 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
               </div>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 <input
-                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[14px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-brand-400"
                   placeholder="Location"
                   value={o.location}
                   onChange={(e) => setObs(i, { location: e.target.value })}
                 />
                 <input
-                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[14px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-brand-400"
                   placeholder="Recommendation"
                   value={o.recommendation}
                   onChange={(e) => setObs(i, { recommendation: e.target.value })}
@@ -437,7 +437,7 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
       {/* Comments */}
       <Card id="comments" title="Overall comments">
         <textarea
-          className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+          className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
           rows={3}
           value={f.overall_comments}
           onChange={(e) => set("overall_comments", e.target.value)}
@@ -448,11 +448,11 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
         <button
           onClick={save}
           disabled={pending}
-          className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+          className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
         >
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save certificate
         </button>
-        <button onClick={() => setOpen(false)} className="text-[14px] text-muted hover:text-ink">
+        <button onClick={() => setOpen(false)} className="text-[13px] text-muted hover:text-ink">
           Close editor
         </button>
         {msg ? <span className={`text-[13px] ${msg.ok ? "text-green-600" : "text-red-600"}`}>{msg.text}</span> : null}

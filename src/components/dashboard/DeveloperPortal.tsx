@@ -134,7 +134,7 @@ export default function DeveloperPortal({
         <section className="rounded-[18px] border border-brand-500/30 bg-brand-500/[0.04] p-5">
           <div className="flex items-center gap-2">
             <KeyRound size={16} className="text-brand-600" />
-            <h2 className="text-[15px] font-semibold text-ink">Your new API key</h2>
+            <h2 className="text-[13px] font-semibold text-ink">Your new API key</h2>
           </div>
           <p className="mt-1 text-[13px] text-muted">
             Copy it now — for your security it won&apos;t be shown again.
@@ -150,8 +150,8 @@ export default function DeveloperPortal({
 
       {/* Create */}
       <section className="rounded-[18px] border border-line bg-paper p-5">
-        <h2 className="text-[15px] font-semibold text-ink">Create an API key</h2>
-        <p className="mt-1 text-[14px] text-muted">
+        <h2 className="text-[13px] font-semibold text-ink">Create an API key</h2>
+        <p className="mt-1 text-[13px] text-muted">
           Keys are scoped and can be revoked any time. Choose only what the integration needs.
         </p>
 
@@ -161,7 +161,7 @@ export default function DeveloperPortal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Zapier, Bookkeeping sync"
-            className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-[14px] text-ink outline-none placeholder:text-faint focus:border-ink/25"
+            className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-[13px] text-ink outline-none placeholder:text-faint focus:border-ink/25"
           />
         </div>
 
@@ -191,7 +191,7 @@ export default function DeveloperPortal({
         <button
           onClick={create}
           disabled={pending}
-          className="mt-5 inline-flex h-11 items-center rounded-full bg-brand-500 px-5 text-[15px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+          className="mt-5 inline-flex h-11 items-center rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
         >
           {pending ? "Creating…" : "Create key"}
         </button>
@@ -200,9 +200,9 @@ export default function DeveloperPortal({
 
       {/* Keys list */}
       <section>
-        <h2 className="mb-3 text-[15px] font-semibold text-ink">Your keys</h2>
+        <h2 className="mb-3 text-[13px] font-semibold text-ink">Your keys</h2>
         {active.length === 0 && revoked.length === 0 ? (
-          <p className="rounded-[18px] border border-dashed border-line bg-paper px-5 py-8 text-center text-[14px] text-faint">
+          <p className="rounded-[18px] border border-dashed border-line bg-paper px-5 py-8 text-center text-[13px] text-faint">
             No keys yet. Create one above to start building.
           </p>
         ) : (
@@ -214,7 +214,7 @@ export default function DeveloperPortal({
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5">
-                    <h3 className="truncate text-[15px] font-semibold text-ink">{k.name}</h3>
+                    <h3 className="truncate text-[13px] font-semibold text-ink">{k.name}</h3>
                     {k.revoked_at ? (
                       <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[12px] font-medium text-faint">
                         Revoked
@@ -264,11 +264,11 @@ export default function DeveloperPortal({
 
       {/* Docs */}
       <section className="space-y-5">
-        <h2 className="text-[15px] font-semibold text-ink">Documentation</h2>
+        <h2 className="text-[13px] font-semibold text-ink">Documentation</h2>
 
         <div className="rounded-[18px] border border-line bg-paper p-5">
-          <h3 className="text-[14px] font-semibold text-ink">Quickstart</h3>
-          <p className="mt-1 mb-3 text-[14px] text-muted">
+          <h3 className="text-[13px] font-semibold text-ink">Quickstart</h3>
+          <p className="mt-1 mb-3 text-[13px] text-muted">
             Authenticate with your key as a bearer token. All reads are scoped to your account.
           </p>
           <Code>{`curl ${apiBase}/invoices \\
@@ -276,7 +276,7 @@ export default function DeveloperPortal({
         </div>
 
         <div className="rounded-[18px] border border-line bg-paper p-5">
-          <h3 className="text-[14px] font-semibold text-ink">Resources</h3>
+          <h3 className="text-[13px] font-semibold text-ink">Resources</h3>
           <div className="mt-3 overflow-hidden rounded-xl border border-line">
             <table className="w-full text-left text-[13px]">
               <tbody className="divide-y divide-line">
@@ -303,8 +303,8 @@ export default function DeveloperPortal({
         </div>
 
         <div className="rounded-[18px] border border-line bg-paper p-5">
-          <h3 className="text-[14px] font-semibold text-ink">Webhooks</h3>
-          <p className="mt-1 mb-3 text-[14px] text-muted">
+          <h3 className="text-[13px] font-semibold text-ink">Webhooks</h3>
+          <p className="mt-1 mb-3 text-[13px] text-muted">
             Register an HTTPS endpoint (needs a <code className="font-mono">webhooks:write</code> key) and
             we POST a signed JSON body on each subscribed event. The secret is returned once.
           </p>
@@ -323,8 +323,8 @@ export default function DeveloperPortal({
         </div>
 
         <div className="rounded-[18px] border border-line bg-paper p-5">
-          <h3 className="text-[14px] font-semibold text-ink">MCP server (AI assistants)</h3>
-          <p className="mt-1 mb-3 text-[14px] text-muted">
+          <h3 className="text-[13px] font-semibold text-ink">MCP server (AI assistants)</h3>
+          <p className="mt-1 mb-3 text-[13px] text-muted">
             Connect Claude, ChatGPT or Gemini to your account. Add this remote MCP server with your key:
           </p>
           <Code>{`{

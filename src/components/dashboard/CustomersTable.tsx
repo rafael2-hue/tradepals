@@ -56,7 +56,7 @@ export default function CustomersTable({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search name, email, phone, address"
-            className="w-64 bg-transparent text-[14px] text-ink outline-none placeholder:text-faint"
+            className="w-64 bg-transparent text-[13px] text-ink outline-none placeholder:text-faint"
           />
         </div>
         <button
@@ -84,7 +84,7 @@ export default function CustomersTable({
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-5 py-12 text-center text-[14px] text-faint">
+                <td colSpan={5} className="px-5 py-12 text-center text-[13px] text-faint">
                   No customers yet.
                 </td>
               </tr>
@@ -95,16 +95,16 @@ export default function CustomersTable({
                   onClick={() => router.push(`/dashboard/customers/${encodeURIComponent(c.key)}`)}
                   className="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas"
                 >
-                  <td className="px-5 py-3.5 text-[15px] text-ink">{c.name}</td>
-                  <td className="hidden px-5 py-3.5 text-[14px] text-muted md:table-cell">
+                  <td className="px-5 py-3.5 text-[13px] text-ink">{c.name}</td>
+                  <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">
                     {c.email || c.phone || "—"}
                   </td>
-                  <td className="hidden px-5 py-3.5 text-[14px] text-muted lg:table-cell">
+                  <td className="hidden px-5 py-3.5 text-[13px] text-muted lg:table-cell">
                     {c.address || "—"}
                   </td>
-                  <td className="px-5 py-3.5 text-right text-[15px] text-ink">{c.jobCount}</td>
+                  <td className="px-5 py-3.5 text-right text-[13px] text-ink">{c.jobCount}</td>
                   {canViewMoney ? (
-                    <td className="hidden px-5 py-3.5 text-right text-[15px] text-ink sm:table-cell">
+                    <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">
                       {c.lifetimeValue ? gbp(c.lifetimeValue) : "—"}
                     </td>
                   ) : null}

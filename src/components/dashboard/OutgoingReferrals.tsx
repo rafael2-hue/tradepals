@@ -33,7 +33,7 @@ export default function OutgoingReferrals({ rows }: { rows: OutgoingReferral[] }
   }
 
   if (rows.length === 0) {
-    return <p className="px-5 py-8 text-center text-[14px] text-faint">You haven&apos;t passed any leads yet.</p>;
+    return <p className="px-5 py-8 text-center text-[13px] text-faint">You haven&apos;t passed any leads yet.</p>;
   }
 
   return (
@@ -52,9 +52,9 @@ export default function OutgoingReferrals({ rows }: { rows: OutgoingReferral[] }
           const canCancel = r.status === "pending" || r.status === "active";
           return (
             <tr key={r.id} className="border-b border-line last:border-0">
-              <td className="px-5 py-3 text-[14px] text-ink">{r.refereeEmail || "—"}</td>
-              <td className="px-5 py-3 text-right text-[14px] text-muted">{Math.round(r.cut * 100)}%</td>
-              <td className="hidden px-5 py-3 text-right text-[14px] text-ink sm:table-cell">
+              <td className="px-5 py-3 text-[13px] text-ink">{r.refereeEmail || "—"}</td>
+              <td className="px-5 py-3 text-right text-[13px] text-muted">{Math.round(r.cut * 100)}%</td>
+              <td className="hidden px-5 py-3 text-right text-[13px] text-ink sm:table-cell">
                 {r.payout ? gbp(r.payout) : "—"}
               </td>
               <td className="px-5 py-3">

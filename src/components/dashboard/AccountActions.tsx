@@ -43,13 +43,13 @@ export default function AccountActions({ email }: { email: string }) {
   }
 
   const FIELD =
-    "h-[44px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[14px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+    "h-[44px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
 
   return (
     <div className="space-y-5">
       {/* Change password */}
       <div className="rounded-[18px] border border-line bg-paper p-5">
-        <h2 className="text-[15px] font-semibold text-ink">Change password</h2>
+        <h2 className="text-[13px] font-semibold text-ink">Change password</h2>
         <div className="mt-3 flex flex-col gap-2.5">
           <input
             type="password"
@@ -70,7 +70,7 @@ export default function AccountActions({ email }: { email: string }) {
           <button
             onClick={savePassword}
             disabled={pwPending || !pw || !pw2}
-            className="h-[44px] self-start rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+            className="h-[44px] self-start rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
           >
             {pwPending ? "Saving…" : "Update password"}
           </button>
@@ -82,7 +82,7 @@ export default function AccountActions({ email }: { email: string }) {
 
       {/* Delete account */}
       <div className="rounded-[18px] border border-red-200 bg-paper p-5">
-        <h2 className="text-[15px] font-semibold text-red-700">Delete account</h2>
+        <h2 className="text-[13px] font-semibold text-red-700">Delete account</h2>
         <p className="mt-1 text-[13px] text-muted">
           Permanently deletes your account and data. This can&apos;t be undone. Type{" "}
           <span className="font-medium text-ink">{email}</span> to confirm.
@@ -99,7 +99,7 @@ export default function AccountActions({ email }: { email: string }) {
           <button
             onClick={removeAccount}
             disabled={delPending || confirmEmail.trim().toLowerCase() !== email.toLowerCase()}
-            className="h-[44px] self-start rounded-full bg-red-600 px-5 text-[14px] font-medium text-white hover:bg-red-700 disabled:opacity-50"
+            className="h-[44px] self-start rounded-full bg-red-600 px-5 text-[13px] font-medium text-white hover:bg-red-700 disabled:opacity-50"
           >
             {delPending ? "Deleting…" : "Delete my account"}
           </button>

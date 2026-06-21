@@ -31,14 +31,14 @@ export default async function JobsPage({
         <div className="flex items-center gap-2">
           <Link
             href="/dashboard/quotes/new"
-            className="inline-flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600"
+            className="inline-flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600"
           >
             <Plus className="h-4 w-4" /> New quote
           </Link>
           {access.can("view_financials") ? (
             <Link
               href="/dashboard/invoices/new"
-              className="inline-flex h-[44px] items-center gap-2 rounded-full border border-line bg-paper px-5 text-[14px] font-medium text-ink hover:bg-canvas"
+              className="inline-flex h-[44px] items-center gap-2 rounded-full border border-line bg-paper px-5 text-[13px] font-medium text-ink hover:bg-canvas"
             >
               <Plus className="h-4 w-4" /> New invoice
             </Link>

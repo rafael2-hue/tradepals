@@ -37,7 +37,7 @@ function Slot({ label, kind, url }: { label: string; kind: "company" | "invoice"
         )}
       </div>
       <div className="min-w-0">
-        <p className="text-[14px] font-medium text-ink">{label}</p>
+        <p className="text-[13px] font-medium text-ink">{label}</p>
         <button
           onClick={() => inputRef.current?.click()}
           disabled={pending}
@@ -63,7 +63,7 @@ export default function LogoUpload({
 }) {
   return (
     <div className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-      <h2 className="text-[16px] font-semibold text-ink">Logos</h2>
+      <h2 className="text-[14px] font-semibold text-ink">Logos</h2>
       <p className="mt-0.5 text-[13px] text-faint">PNG, JPG or WebP, up to 5MB. Shown on your invoices + quotes.</p>
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:gap-8">
         <Slot label="Company logo" kind="company" url={companyUrl} />

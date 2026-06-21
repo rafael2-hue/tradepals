@@ -61,10 +61,10 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   if (!job) {
     return (
       <div className="px-6 py-10 sm:px-10">
-        <Link href="/dashboard/jobs" className="text-[14px] text-brand-600 hover:underline">
+        <Link href="/dashboard/jobs" className="text-[13px] text-brand-600 hover:underline">
           ← Back to jobs
         </Link>
-        <p className="mt-6 text-[15px] text-muted">Job not found, or you don&apos;t have access to it.</p>
+        <p className="mt-6 text-[13px] text-muted">Job not found, or you don&apos;t have access to it.</p>
       </div>
     );
   }
@@ -95,7 +95,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       <div className="shrink-0">
         <Link
           href="/dashboard/jobs"
-          className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink"
+          className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink"
         >
           <ArrowLeft className="h-4 w-4" /> Pipeline
         </Link>
@@ -124,7 +124,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             {access.can("view_financials") ? (
               <div>
                 <p className="text-[13px] text-faint">Value</p>
-                <p className="mt-1 text-[30px] font-medium tracking-[-0.02em] text-ink">
+                <p className="mt-1 text-[22px] font-medium tracking-[-0.02em] text-ink">
                   {job.value ? gbp(job.value) : "—"}
                 </p>
               </div>
@@ -145,7 +145,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             {access.can("pass_leads") ? <PassLead jobId={job.id} /> : null}
 
             <section>
-              <h2 className="text-[15px] font-semibold text-ink">Customer</h2>
+              <h2 className="text-[13px] font-semibold text-ink">Customer</h2>
               <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <Field label="Name" value={job.customer} />
                 <Field label="Phone" value={job.phone || "—"} />
@@ -156,7 +156,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
             {job.lat != null && job.lng != null && MAPBOX_TOKEN ? (
               <section>
-                <h2 className="mb-3 text-[15px] font-semibold text-ink">Location</h2>
+                <h2 className="mb-3 text-[13px] font-semibold text-ink">Location</h2>
                 <div className="overflow-hidden rounded-2xl border border-line">
                   <a
                     href={`https://www.google.com/maps?q=${job.lat},${job.lng}`}
@@ -208,8 +208,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             </CollapsibleCard>
             {hasOriginal ? (
               <CollapsibleCard title="Original request">
-                {job.description ? <p className="text-[14px] italic text-muted">“{job.description}”</p> : null}
-                {job.jobSummary ? <p className="mt-3 text-[14px] text-ink">{job.jobSummary}</p> : null}
+                {job.description ? <p className="text-[13px] italic text-muted">“{job.description}”</p> : null}
+                {job.jobSummary ? <p className="mt-3 text-[13px] text-ink">{job.jobSummary}</p> : null}
               </CollapsibleCard>
             ) : null}
 
@@ -261,7 +261,7 @@ function Field({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-[12px] text-faint">{label}</dt>
-      <dd className="text-[14px] text-ink">{value}</dd>
+      <dd className="text-[13px] text-ink">{value}</dd>
     </div>
   );
 }

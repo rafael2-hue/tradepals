@@ -67,7 +67,7 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
   return (
     <div className="space-y-5">
       <section className="rounded-[18px] border border-dashed border-line bg-paper p-5">
-        <h2 className="text-[15px] font-semibold text-ink">Create a template</h2>
+        <h2 className="text-[13px] font-semibold text-ink">Create a template</h2>
         <p className="mt-0.5 text-[13px] text-faint">
           Upload a blank certificate / form — we detect its fillable fields so you can reuse the layout. Fill it in on the app.
         </p>
@@ -75,7 +75,7 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
         <button
           onClick={() => fileRef.current?.click()}
           disabled={busy}
-          className="mt-3 inline-flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+          className="mt-3 inline-flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload a blank form
         </button>
@@ -83,11 +83,11 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
       </section>
 
       <section className="overflow-hidden rounded-[18px] border border-line bg-paper">
-        <h2 className="px-5 pt-5 text-[15px] font-semibold text-ink">
+        <h2 className="px-5 pt-5 text-[13px] font-semibold text-ink">
           My templates <span className="text-faint">· {blueprints.length}</span>
         </h2>
         {blueprints.length === 0 ? (
-          <p className="px-5 py-8 text-center text-[14px] text-faint">No templates yet. Upload a blank form to create one.</p>
+          <p className="px-5 py-8 text-center text-[13px] text-faint">No templates yet. Upload a blank form to create one.</p>
         ) : (
           <ul className="mt-3 divide-y divide-line">
             {blueprints.map((b) => (
@@ -100,14 +100,14 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && saveRename(b.id)}
-                        className="h-[36px] w-full max-w-xs rounded-lg border border-line bg-canvas px-2.5 text-[14px] text-ink outline-none focus:border-brand-400"
+                        className="h-[36px] w-full max-w-xs rounded-lg border border-line bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-brand-400"
                       />
                       <button onClick={() => saveRename(b.id)} className="rounded-lg p-2 text-green-600 hover:bg-canvas" aria-label="Save name">
                         <Check className="h-4 w-4" />
                       </button>
                     </div>
                   ) : (
-                    <p className="truncate text-[15px] text-ink">{b.name}</p>
+                    <p className="truncate text-[13px] text-ink">{b.name}</p>
                   )}
                   <p className="text-[12px] text-faint">
                     {b.fieldCount} field{b.fieldCount === 1 ? "" : "s"}

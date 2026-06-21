@@ -151,7 +151,7 @@ export default function JobsTable({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search customer or address"
-            className="w-56 bg-transparent text-[14px] text-ink outline-none placeholder:text-faint"
+            className="w-56 bg-transparent text-[13px] text-ink outline-none placeholder:text-faint"
           />
         </div>
 
@@ -284,7 +284,7 @@ export default function JobsTable({
                       onClick={() => router.push(`/dashboard/jobs/${r.id}`)}
                       className="cursor-pointer rounded-xl border border-line bg-paper p-3 transition-colors hover:border-ink/20"
                     >
-                      <p className="truncate text-[14px] font-medium text-ink">{r.customer}</p>
+                      <p className="truncate text-[13px] font-medium text-ink">{r.customer}</p>
                       {r.address ? (
                         <p className="mt-0.5 truncate text-[12px] text-muted">{r.address}</p>
                       ) : null}
@@ -351,7 +351,7 @@ export default function JobsTable({
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-5 py-12 text-center text-[14px] text-faint">
+                <td colSpan={7} className="px-5 py-12 text-center text-[13px] text-faint">
                   No jobs match these filters.
                 </td>
               </tr>
@@ -375,8 +375,8 @@ export default function JobsTable({
                         className="h-4 w-4 cursor-pointer align-middle accent-brand-500"
                       />
                     </td>
-                    <td className="px-5 py-3.5 text-[15px] text-ink">{r.customer}</td>
-                    <td className="hidden px-5 py-3.5 text-[14px] text-muted lg:table-cell">
+                    <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
+                    <td className="hidden px-5 py-3.5 text-[13px] text-muted lg:table-cell">
                       {r.address || "—"}
                     </td>
                     <td className="px-5 py-3.5">
@@ -385,16 +385,16 @@ export default function JobsTable({
                       </span>
                     </td>
                     {isAdmin ? (
-                      <td className="hidden px-5 py-3.5 text-[14px] text-muted md:table-cell">
+                      <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">
                         {r.assignedName}
                       </td>
                     ) : null}
                     {canViewMoney ? (
-                      <td className="hidden px-5 py-3.5 text-right text-[15px] text-ink sm:table-cell">
+                      <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">
                         {r.value ? gbp(r.value) : "—"}
                       </td>
                     ) : null}
-                    <td className="hidden px-5 py-3.5 text-right text-[14px] text-faint md:table-cell">
+                    <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">
                       {r.createdAt
                         ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
                         : "—"}

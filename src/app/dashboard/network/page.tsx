@@ -14,7 +14,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
   return (
     <div className="rounded-[18px] border border-line bg-paper p-5">
       <p className="text-[13px] text-faint">{label}</p>
-      <p className="mt-1.5 text-[26px] font-medium tracking-[-0.02em] text-ink">{value}</p>
+      <p className="mt-1.5 text-[20px] font-medium tracking-[-0.02em] text-ink">{value}</p>
       {sub ? <p className="mt-0.5 text-[12px] text-faint">{sub}</p> : null}
     </div>
   );
@@ -43,9 +43,9 @@ export default async function NetworkPage() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         {/* Leads passed to me */}
         <section className="overflow-hidden rounded-[18px] border border-line bg-paper">
-          <h2 className="px-5 pt-5 text-[15px] font-semibold text-ink">Leads passed to you</h2>
+          <h2 className="px-5 pt-5 text-[13px] font-semibold text-ink">Leads passed to you</h2>
           {incoming.length === 0 ? (
-            <p className="px-5 py-8 text-center text-[14px] text-faint">No incoming leads yet.</p>
+            <p className="px-5 py-8 text-center text-[13px] text-faint">No incoming leads yet.</p>
           ) : (
             <ul className="mt-3 divide-y divide-line">
               {incoming.map((r) => (
@@ -55,7 +55,7 @@ export default async function NetworkPage() {
                     className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-canvas"
                   >
                     <div className="min-w-0">
-                      <p className="text-[14px] text-ink">Lead received</p>
+                      <p className="text-[13px] text-ink">Lead received</p>
                       <p className="text-[12px] text-faint">
                         <span className="capitalize">{r.status}</span>
                         {r.createdAt ? ` · ${new Date(r.createdAt).toLocaleDateString("en-GB")}` : ""}
@@ -71,7 +71,7 @@ export default async function NetworkPage() {
 
         {/* Leads I've passed */}
         <section className="overflow-hidden rounded-[18px] border border-line bg-paper">
-          <h2 className="px-5 pt-5 text-[15px] font-semibold text-ink">Leads you&apos;ve passed</h2>
+          <h2 className="px-5 pt-5 text-[13px] font-semibold text-ink">Leads you&apos;ve passed</h2>
           <OutgoingReferrals rows={outgoing} />
         </section>
       </div>

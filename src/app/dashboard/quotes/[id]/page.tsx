@@ -24,10 +24,10 @@ function QuoteCard({ title, q }: { title: string; q: Quote }) {
   return (
     <section className="rounded-[18px] border border-line bg-paper p-5">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
-        <span className="text-[15px] font-medium text-ink">{totalLabel(q)}</span>
+        <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
+        <span className="text-[13px] font-medium text-ink">{totalLabel(q)}</span>
       </div>
-      {q.job_summary ? <p className="mt-2 text-[14px] text-muted">{q.job_summary}</p> : null}
+      {q.job_summary ? <p className="mt-2 text-[13px] text-muted">{q.job_summary}</p> : null}
 
       {lineItems.length > 0 ? (
         <div className="mt-4">
@@ -36,9 +36,9 @@ function QuoteCard({ title, q }: { title: string; q: Quote }) {
             <tbody>
               {lineItems.map((li, i) => (
                 <tr key={i} className="border-b border-line last:border-0">
-                  <td className="py-2 text-[14px] text-ink">{li.description}</td>
+                  <td className="py-2 text-[13px] text-ink">{li.description}</td>
                   <td className="py-2 text-right text-[13px] text-faint">{li.estimated_hours ? `${li.estimated_hours}h` : ""}</td>
-                  <td className="py-2 pl-3 text-right text-[14px] text-ink">{li.estimated_cost ? gbp(li.estimated_cost) : "—"}</td>
+                  <td className="py-2 pl-3 text-right text-[13px] text-ink">{li.estimated_cost ? gbp(li.estimated_cost) : "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -53,9 +53,9 @@ function QuoteCard({ title, q }: { title: string; q: Quote }) {
             <tbody>
               {materials.map((m, i) => (
                 <tr key={i} className="border-b border-line last:border-0">
-                  <td className="py-2 text-[14px] text-ink">{m.name}</td>
+                  <td className="py-2 text-[13px] text-ink">{m.name}</td>
                   <td className="py-2 text-right text-[13px] text-faint">{m.quantity ? `×${m.quantity}` : ""}</td>
-                  <td className="py-2 pl-3 text-right text-[14px] text-ink">{m.estimated_cost ? gbp(m.estimated_cost) : "—"}</td>
+                  <td className="py-2 pl-3 text-right text-[13px] text-ink">{m.estimated_cost ? gbp(m.estimated_cost) : "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -77,8 +77,8 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
   if (!detail) {
     return (
       <div className="px-6 py-10 sm:px-10">
-        <Link href="/dashboard/quotes" className="text-[14px] text-brand-600 hover:underline">← Back to quotes</Link>
-        <p className="mt-6 text-[15px] text-muted">Quote not found.</p>
+        <Link href="/dashboard/quotes" className="text-[13px] text-brand-600 hover:underline">← Back to quotes</Link>
+        <p className="mt-6 text-[13px] text-muted">Quote not found.</p>
       </div>
     );
   }
@@ -87,12 +87,12 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
 
   return (
     <div className="h-full overflow-y-auto p-4 sm:p-6">
-      <Link href="/dashboard/quotes" className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink">
+      <Link href="/dashboard/quotes" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> Quotes
       </Link>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">{detail.customer}</h1>
+        <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">{detail.customer}</h1>
         <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
         {detail.invoiced ? <span className="rounded-full bg-green-50 px-2.5 py-1 text-[12px] font-medium text-green-700">Invoiced</span> : null}
       </div>
@@ -105,26 +105,26 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
             <QuoteCard title={detail.official ? "Original estimate" : "Estimate"} q={detail.estimate} />
           ) : null}
           {!detail.official && !detail.estimate ? (
-            <p className="text-[15px] text-muted">No quote details on this job.</p>
+            <p className="text-[13px] text-muted">No quote details on this job.</p>
           ) : null}
         </div>
 
         <div className="space-y-5">
           <section className="rounded-[18px] border border-line bg-paper p-5">
-            <h2 className="text-[15px] font-semibold text-ink">Customer</h2>
+            <h2 className="text-[13px] font-semibold text-ink">Customer</h2>
             <dl className="mt-3 space-y-2">
-              <div><dt className="text-[12px] text-faint">Email</dt><dd className="text-[14px] text-ink">{detail.email || "—"}</dd></div>
-              <div><dt className="text-[12px] text-faint">Phone</dt><dd className="text-[14px] text-ink">{detail.phone || "—"}</dd></div>
+              <div><dt className="text-[12px] text-faint">Email</dt><dd className="text-[13px] text-ink">{detail.email || "—"}</dd></div>
+              <div><dt className="text-[12px] text-faint">Phone</dt><dd className="text-[13px] text-ink">{detail.phone || "—"}</dd></div>
             </dl>
           </section>
           <div className="flex flex-col gap-2">
             <QuoteSend jobId={detail.id} hasEmail={!!detail.email} />
-            <Link href={`/dashboard/jobs/${detail.id}`} className="flex h-[44px] items-center justify-center rounded-full border border-line text-[14px] font-medium text-ink hover:bg-canvas">
+            <Link href={`/dashboard/jobs/${detail.id}`} className="flex h-[44px] items-center justify-center rounded-full border border-line text-[13px] font-medium text-ink hover:bg-canvas">
               View the job
             </Link>
             <Link
               href={detail.invoiced ? `/dashboard/invoices/${detail.id}` : "/dashboard/invoices"}
-              className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[14px] font-medium text-white hover:bg-brand-600"
+              className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600"
             >
               {detail.invoiced ? "View invoice" : "Convert to invoice"}
             </Link>
@@ -132,7 +132,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
               href={`/pdf/quote/${detail.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-[44px] items-center justify-center rounded-full border border-line text-[14px] font-medium text-ink hover:bg-canvas"
+              className="flex h-[44px] items-center justify-center rounded-full border border-line text-[13px] font-medium text-ink hover:bg-canvas"
             >
               Download PDF
             </a>

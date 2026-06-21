@@ -22,7 +22,7 @@ function Field({ label, value }: { label: string; value: string | null }) {
   return (
     <div>
       <dt className="text-[12px] text-faint">{label}</dt>
-      <dd className="text-[14px] text-ink">{value || "—"}</dd>
+      <dd className="text-[13px] text-ink">{value || "—"}</dd>
     </div>
   );
 }
@@ -30,7 +30,7 @@ function Field({ label, value }: { label: string; value: string | null }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-[18px] border border-line bg-paper p-5">
-      <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+      <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -46,10 +46,10 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   if (!cert) {
     return (
       <div className="px-6 py-10 sm:px-10">
-        <Link href="/dashboard/certificates" className="text-[14px] text-brand-600 hover:underline">
+        <Link href="/dashboard/certificates" className="text-[13px] text-brand-600 hover:underline">
           ← Back to certificates
         </Link>
-        <p className="mt-6 text-[15px] text-muted">Certificate not found.</p>
+        <p className="mt-6 text-[13px] text-muted">Certificate not found.</p>
       </div>
     );
   }
@@ -63,13 +63,13 @@ export default async function CertificateDetailPage({ params }: { params: Promis
     <div className="h-full overflow-y-auto p-4 sm:p-6">
       <Link
         href="/dashboard/certificates"
-        className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink"
+        className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" /> Certificates
       </Link>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">{title}</h1>
+        <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">{title}</h1>
         <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${typeChip.tone}`}>{typeChip.label}</span>
         <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${statusChip.tone}`}>{statusChip.label}</span>
         {outcomeChip ? (
@@ -78,7 +78,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
           </span>
         ) : null}
       </div>
-      <p className="mt-1.5 text-[14px] text-muted">{typeChip.full}</p>
+      <p className="mt-1.5 text-[13px] text-muted">{typeChip.full}</p>
 
       <div className="mt-7 grid gap-6 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
@@ -103,7 +103,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
 
           <Section title={`Observations (${cert.observations.length})`}>
             {cert.observations.length === 0 ? (
-              <p className="text-[14px] text-muted">No observations recorded.</p>
+              <p className="text-[13px] text-muted">No observations recorded.</p>
             ) : (
               <ul className="space-y-2.5">
                 {cert.observations.map((o: CertObservation, i: number) => {
@@ -120,7 +120,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
                         </span>
                       ) : null}
                       <div className="min-w-0">
-                        <p className="text-[14px] text-ink">{o.description || "—"}</p>
+                        <p className="text-[13px] text-ink">{o.description || "—"}</p>
                         {o.location ? <p className="text-[13px] text-faint">{o.location}</p> : null}
                       </div>
                     </li>
@@ -132,14 +132,14 @@ export default async function CertificateDetailPage({ params }: { params: Promis
 
           {cert.overallComments ? (
             <Section title="Overall comments">
-              <p className="text-[14px] text-muted">{cert.overallComments}</p>
+              <p className="text-[13px] text-muted">{cert.overallComments}</p>
             </Section>
           ) : null}
         </div>
 
         <div className="space-y-5">
           <section className="rounded-[18px] border border-line bg-paper p-5">
-            <h2 className="text-[15px] font-semibold text-ink">Details</h2>
+            <h2 className="text-[13px] font-semibold text-ink">Details</h2>
             <dl className="mt-3 space-y-2.5">
               <Field label="Certificate no." value={cert.certificateNumber} />
               <Field label="Certification body" value={cert.certificationBody} />
@@ -153,7 +153,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
             href={`/pdf/certificate/${cert.id}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[14px] font-medium text-white hover:bg-brand-600"
+            className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600"
           >
             Download PDF
           </a>
@@ -161,7 +161,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
           {cert.jobId ? (
             <Link
               href={`/dashboard/jobs/${cert.jobId}`}
-              className="flex h-[44px] items-center justify-center rounded-full border border-line text-[14px] font-medium text-ink hover:bg-canvas"
+              className="flex h-[44px] items-center justify-center rounded-full border border-line text-[13px] font-medium text-ink hover:bg-canvas"
             >
               View the linked job
             </Link>

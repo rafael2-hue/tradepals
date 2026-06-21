@@ -47,10 +47,10 @@ export default function IntegrationsManager({
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2.5">
-                  <h2 className="text-[15px] font-semibold text-ink">{p.name}</h2>
+                  <h2 className="text-[13px] font-semibold text-ink">{p.name}</h2>
                   <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
                 </div>
-                <p className="mt-1 text-[14px] text-muted">{p.blurb}</p>
+                <p className="mt-1 text-[13px] text-muted">{p.blurb}</p>
                 {isConnected && row?.updatedAt ? (
                   <p className="mt-1 text-[12px] text-faint">
                     {row.accountId ? `Account ${row.accountId} · ` : ""}updated{" "}
