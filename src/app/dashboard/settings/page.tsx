@@ -45,13 +45,8 @@ export default async function SettingsPage() {
   const canBank = access.can("bank_details");
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Settings</h1>
-        <p className="mt-1.5 text-[15px] text-muted">Your business setup and account.</p>
-      </header>
-
-      <div className="grid gap-5 lg:grid-cols-3">
+    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
+<div className="grid gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <SettingsForm
             initial={{

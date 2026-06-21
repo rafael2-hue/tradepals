@@ -8,15 +8,8 @@ export default async function AssistantPage() {
   if (!ctx) return null;
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Assistant</h1>
-        <p className="mt-1.5 text-[15px] text-muted">
-          Ask about your jobs, money and certificates — it reads your account. Taking actions is coming soon.
-        </p>
-      </header>
-
-      <div className="max-w-3xl">
+    <div className="flex flex-col p-4 sm:p-5 lg:h-[100dvh] lg:overflow-hidden lg:p-6">
+      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1">
         <AssistantChat />
       </div>
     </div>

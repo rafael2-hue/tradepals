@@ -38,7 +38,7 @@ export default function AssistantChat() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-220px)] min-h-[420px] flex-col rounded-[22px] border border-line bg-paper shadow-soft">
+    <div className="flex h-full min-h-[420px] w-full flex-col rounded-[22px] border border-line bg-paper shadow-soft">
       <div className="flex-1 space-y-4 overflow-y-auto p-5">
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">

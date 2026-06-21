@@ -38,19 +38,8 @@ export default async function MoneyPage() {
   ]);
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">Money &amp; payouts</h1>
-        <p className="mt-1.5 text-[15px] text-muted">
-          Your earnings and Stripe payouts. Bank details live in{" "}
-          <Link href="/dashboard/settings" className="text-brand-600 hover:underline">
-            Settings
-          </Link>
-          .
-        </p>
-      </header>
-
-      {/* Earnings — money in, your share, available to pay out (no fee line — WEB-60) */}
+    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
+{/* Earnings — money in, your share, available to pay out (no fee line — WEB-60) */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Tile label="Money in" value={gbp(earnings.moneyIn)} sub={`${earnings.paidCount} paid invoices`} />
         <Tile label="Your earnings" value={gbp(earnings.net)} />
