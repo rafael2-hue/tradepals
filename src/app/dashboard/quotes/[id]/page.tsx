@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { getAuthContext } from "@/lib/auth";
 import { getQuote, QUOTE_STAGE_META } from "@/lib/quotes";
 import type { Quote } from "@/lib/types";
 import QuoteEditor from "@/components/dashboard/QuoteEditor";
 import QuoteSend from "@/components/dashboard/QuoteSend";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -76,22 +76,17 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
   const detail = await getQuote(ctx, id);
   if (!detail) {
     return (
-      <div className="px-6 py-10 sm:px-10">
-        <Link href="/dashboard/quotes" className="text-[13px] text-brand-600 hover:underline">← Back to quotes</Link>
-        <p className="mt-6 text-[13px] text-muted">Quote not found.</p>
-      </div>
+      <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "Quote" }]} title="Quote">
+        <p className="text-[13px] text-muted">Quote not found.</p>
+      </Page>
     );
   }
 
   const chip = QUOTE_STAGE_META[detail.stage];
 
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6">
-      <Link href="/dashboard/quotes" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
-        <ArrowLeft className="h-4 w-4" /> Quotes
-      </Link>
-
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+    <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "Quote" }]} title="Quote">
+      <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">{detail.customer}</h1>
         <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
         {detail.invoiced ? <span className="rounded-full bg-green-50 px-2.5 py-1 text-[12px] font-medium text-green-700">Invoiced</span> : null}
@@ -139,6 +134,6 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
           </div>
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

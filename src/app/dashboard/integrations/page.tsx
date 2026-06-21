@@ -1,6 +1,7 @@
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { listIntegrations } from "@/lib/integrations";
 import IntegrationsManager from "@/components/dashboard/IntegrationsManager";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +12,11 @@ export default async function IntegrationsPage() {
   const connections = await listIntegrations(ctx);
 
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6">
-<IntegrationsManager connections={connections} />
-    </div>
+    <Page
+      breadcrumb={[{ label: "Settings", href: "/dashboard/settings" }, { label: "Integrations" }]}
+      title="Integrations"
+    >
+      <IntegrationsManager connections={connections} />
+    </Page>
   );
 }

@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { listOutgoingReferrals, listIncomingReferrals, getReferralEarnings } from "@/lib/referrals";
 import OutgoingReferrals from "@/components/dashboard/OutgoingReferrals";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +33,10 @@ export default async function NetworkPage() {
   ]);
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-hidden p-4 sm:gap-5 sm:p-6">
-      <div className="min-h-0 flex-1 lg:overflow-y-auto">
+    <Page
+      breadcrumb={[{ label: "Settings", href: "/dashboard/settings" }, { label: "Referrals" }]}
+      title="Network"
+    >
       <div className="grid gap-4 sm:grid-cols-3">
         <Tile label="Referral earnings" value={gbp(earnings.paid)} sub="paid out to you" />
         <Tile label="Pending" value={gbp(earnings.pending)} sub="awaiting the job being paid" />
@@ -75,7 +78,6 @@ export default async function NetworkPage() {
           <OutgoingReferrals rows={outgoing} />
         </section>
       </div>
-      </div>
-    </div>
+    </Page>
   );
 }

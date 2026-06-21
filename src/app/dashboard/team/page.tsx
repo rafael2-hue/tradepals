@@ -1,6 +1,7 @@
 import { requireTabAccess } from "@/lib/auth";
 import { listAccountStaff, listStaffInvites, getStaffActiveCounts } from "@/lib/team";
 import TeamManager from "@/components/dashboard/TeamManager";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,11 @@ export default async function TeamPage() {
   ]);
 
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6">
-<TeamManager staff={staff} invites={invites} activeCounts={activeCounts} />
-    </div>
+    <Page
+      breadcrumb={[{ label: "Settings", href: "/dashboard/settings" }, { label: "Team" }]}
+      title="Team"
+    >
+      <TeamManager staff={staff} invites={invites} activeCounts={activeCounts} />
+    </Page>
   );
 }

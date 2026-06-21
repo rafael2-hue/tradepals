@@ -1,7 +1,6 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import NewInvoice from "@/components/dashboard/NewInvoice";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -11,18 +10,13 @@ export default async function NewInvoicePage() {
   if (!ctx) return null;
 
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6">
-      <Link href="/dashboard/invoices" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
-        <ArrowLeft className="h-4 w-4" /> Invoices
-      </Link>
-      <header className="mb-6 mt-4">
-        <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">New invoice</h1>
-        <p className="mt-1.5 text-[13px] text-muted">Raise an invoice — describe the work or record a voice note, then send.</p>
-      </header>
-
+    <Page
+      breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "New invoice" }]}
+      title="New invoice"
+    >
       <div className="max-w-3xl">
         <NewInvoice />
       </div>
-    </div>
+    </Page>
   );
 }

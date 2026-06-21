@@ -4,6 +4,7 @@ import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { listJobs, listStaff, type JobStatus } from "@/lib/jobs";
 import JobsTable from "@/components/dashboard/JobsTable";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -26,36 +27,29 @@ export default async function JobsPage({
   const initialAssignee = sp.assignee || "all";
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-hidden p-4 sm:gap-5 sm:p-6">
-      <header className="flex shrink-0 items-center justify-end gap-2">
-        <div className="flex items-center gap-2">
+    <Page
+      breadcrumb={[{ label: "Workspace" }, { label: "Jobs" }]}
+      title="Jobs"
+      create={{ href: "/dashboard/quotes/new", label: "New quote" }}
+      actions={
+        access.can("view_financials") ? (
           <Link
-            href="/dashboard/quotes/new"
-            className="inline-flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600"
+            href="/dashboard/invoices/new"
+            className="inline-flex h-[44px] items-center gap-2 rounded-full border border-line bg-paper px-5 text-[13px] font-medium text-ink hover:bg-canvas"
           >
-            <Plus className="h-4 w-4" /> New quote
+            <Plus className="h-4 w-4" /> New invoice
           </Link>
-          {access.can("view_financials") ? (
-            <Link
-              href="/dashboard/invoices/new"
-              className="inline-flex h-[44px] items-center gap-2 rounded-full border border-line bg-paper px-5 text-[13px] font-medium text-ink hover:bg-canvas"
-            >
-              <Plus className="h-4 w-4" /> New invoice
-            </Link>
-          ) : null}
-        </div>
-      </header>
-
-      <div className="min-h-0 flex-1 lg:overflow-y-auto">
-        <JobsTable
-          rows={rows}
-          staff={staff}
-          isAdmin={access.isAdmin}
-          canViewMoney={access.can("view_financials")}
-          initialStatus={initialStatus}
-          initialAssignee={initialAssignee}
-        />
-      </div>
-    </div>
+        ) : null
+      }
+    >
+      <JobsTable
+        rows={rows}
+        staff={staff}
+        isAdmin={access.isAdmin}
+        canViewMoney={access.can("view_financials")}
+        initialStatus={initialStatus}
+        initialAssignee={initialAssignee}
+      />
+    </Page>
   );
 }

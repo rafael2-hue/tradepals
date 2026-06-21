@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, FileText, Receipt, ShieldCheck, MapPin } from "lucide-react";
+import { FileText, Receipt, ShieldCheck, MapPin } from "lucide-react";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import {
@@ -15,7 +15,7 @@ import JobNotes from "@/components/dashboard/JobNotes";
 import PassLead from "@/components/dashboard/PassLead";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import Panel from "@/components/dashboard/Panel";
-import { TYPE } from "@/lib/type-scale";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -89,22 +89,24 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   const assigneeName = staff.find((s) => s.id === job.assignedTo)?.name ?? "Unassigned";
 
   return (
-    // Tinted canvas — fixed; never scrolls. Panels float on it.
-    <div className="flex h-full flex-col gap-4 overflow-hidden p-4 sm:gap-5 sm:p-6">
-      {/* Header — sits on the canvas */}
-      <div className="shrink-0">
-        <Link
-          href="/dashboard/jobs"
-          className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink"
-        >
-          <ArrowLeft className="h-4 w-4" /> Pipeline
-        </Link>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className={`${TYPE.pageTitle} text-ink`}>{job.customer}</h1>
-          <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
-          <span className="text-[13px] capitalize text-faint">{job.source} job</span>
-        </div>
-        <div className="mt-4 flex items-center gap-1.5">
+    <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+      <PageHeader
+        breadcrumb={[
+          { label: "Workspace" },
+          { label: "Jobs", href: "/dashboard/jobs" },
+          { label: job.customer },
+        ]}
+        title={job.customer}
+        titleAccessory={
+          <>
+            <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
+            <span className="text-[13px] capitalize text-faint">{job.source} job</span>
+          </>
+        }
+      />
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 sm:gap-5">
+        {/* Pipeline progress */}
+        <div className="flex shrink-0 items-center gap-1.5">
           {PIPELINE.map((stage) => (
             <div key={stage} className="flex-1">
               <div className={`h-1.5 rounded-full ${reached(stage) ? "bg-brand-500" : "bg-line"}`} />
@@ -114,10 +116,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             </div>
           ))}
         </div>
-      </div>
 
-      {/* Two panels — each scrolls independently */}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-5">
+        {/* Two panels — each scrolls independently */}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-5">
         {/* Main panel */}
         <Panel className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto">
           <div className="space-y-6 p-5 sm:p-6">
@@ -252,6 +253,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             </CollapsibleCard>
           </div>
         </Panel>
+        </div>
       </div>
     </div>
   );

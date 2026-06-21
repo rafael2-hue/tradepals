@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { getInvoice, INVOICE_STATUS_META } from "@/lib/invoices";
 import InvoiceActions from "@/components/dashboard/InvoiceActions";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -24,24 +24,17 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const inv = await getInvoice(ctx, id);
   if (!inv) {
     return (
-      <div className="px-6 py-10 sm:px-10">
-        <Link href="/dashboard/invoices" className="text-[13px] text-brand-600 hover:underline">
-          ← Back to invoices
-        </Link>
-        <p className="mt-6 text-[13px] text-muted">Invoice not found.</p>
-      </div>
+      <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "Invoice" }]} title="Invoice">
+        <p className="text-[13px] text-muted">Invoice not found.</p>
+      </Page>
     );
   }
 
   const chip = INVOICE_STATUS_META[inv.status];
 
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6">
-      <Link href="/dashboard/invoices" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
-        <ArrowLeft className="h-4 w-4" /> Invoices
-      </Link>
-
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+    <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "Invoice" }]} title="Invoice">
+      <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">{inv.customer}</h1>
         <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
       </div>
@@ -80,7 +73,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           </Link>
         </div>
       </div>
-    </div>
+    </Page>
   );
 }
 

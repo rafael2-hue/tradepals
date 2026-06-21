@@ -1,13 +1,16 @@
-import ComingSoon from "@/components/dashboard/ComingSoon";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
 export default function ProjectsPage() {
   return (
-    <ComingSoon
-      title="Projects"
-      ticket="WEB-98"
-      blurb="Multi-staff, multi-contractor engagements — a bigger version of a job that groups people, jobs and documents under one project. Coming soon."
-    />
+    <Page breadcrumb={[{ label: "Workspace" }, { label: "Projects" }]} title="Projects">
+      <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-line text-center">
+        <p className="text-[15px] font-medium text-ink">Coming soon</p>
+        <p className="mt-1 max-w-sm text-[13px] text-faint">
+          Multi-party projects — staff + external contractors, linked jobs and a shared snaglist (WEB-98).
+        </p>
+      </div>
+    </Page>
   );
 }

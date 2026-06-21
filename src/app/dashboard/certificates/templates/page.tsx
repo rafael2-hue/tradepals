@@ -1,8 +1,7 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { listBlueprints } from "@/lib/cert-templates";
 import TemplatesManager from "@/components/dashboard/TemplatesManager";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -13,20 +12,13 @@ export default async function CertTemplatesPage() {
   const blueprints = await listBlueprints(ctx);
 
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6">
-      <Link href="/dashboard/certificates" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
-        <ArrowLeft className="h-4 w-4" /> Certificates
-      </Link>
-      <header className="mb-6 mt-4">
-        <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">My templates</h1>
-        <p className="mt-1.5 text-[13px] text-muted">
-          Reusable certificate + form layouts. Create one by scanning a blank form here; fill them in on the app.
-        </p>
-      </header>
-
+    <Page
+      breadcrumb={[{ label: "Workspace" }, { label: "Certificates", href: "/dashboard/certificates" }, { label: "Templates" }]}
+      title="Certificate templates"
+    >
       <div className="max-w-3xl">
         <TemplatesManager blueprints={blueprints} />
       </div>
-    </div>
+    </Page>
   );
 }

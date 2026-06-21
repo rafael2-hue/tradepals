@@ -1,6 +1,7 @@
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import DeveloperPortal, { type ApiKeyRow } from "@/components/dashboard/DeveloperPortal";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -24,12 +25,15 @@ export default async function DevelopersPage() {
   const mcpUrl = `${supaUrl}/functions/v1/mcp`;
 
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6">
-<DeveloperPortal
+    <Page
+      breadcrumb={[{ label: "Settings", href: "/dashboard/settings" }, { label: "Developers" }]}
+      title="Developers"
+    >
+      <DeveloperPortal
         initialKeys={(data ?? []) as ApiKeyRow[]}
         apiBase={apiBase}
         mcpUrl={mcpUrl}
       />
-    </div>
+    </Page>
   );
 }

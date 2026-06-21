@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getCustomer, listContactsLite } from "@/lib/customers";
@@ -7,7 +7,7 @@ import { JOB_STATUS_META } from "@/lib/jobs-types";
 import CustomerForm from "@/components/dashboard/CustomerForm";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import Panel from "@/components/dashboard/Panel";
-import { TYPE } from "@/lib/type-scale";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -42,21 +42,17 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const others = isContact && c.contactId ? await listContactsLite(ctx, c.contactId) : [];
 
   return (
-    // Tinted canvas — fixed; never scrolls. Panels float on it.
-    <div className="flex h-full flex-col gap-4 overflow-hidden p-4 sm:gap-5 sm:p-6">
-      {/* Header — sits on the canvas */}
-      <div className="shrink-0">
-        <Link
-          href="/dashboard/customers"
-          className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink"
-        >
-          <ArrowLeft className="h-4 w-4" /> Customers
-        </Link>
-        <h1 className={`mt-3 ${TYPE.pageTitle} text-ink`}>{c.name}</h1>
-      </div>
-
+    <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+      <PageHeader
+        breadcrumb={[
+          { label: "Workspace" },
+          { label: "Customers", href: "/dashboard/customers" },
+          { label: c.name },
+        ]}
+        title={c.name}
+      />
       {/* Two panels — each scrolls independently */}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-5">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 pt-4 lg:flex-row lg:gap-5">
         {/* Main panel */}
         <Panel className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto">
           <div className="space-y-6 p-5 sm:p-6">

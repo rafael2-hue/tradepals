@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FileText, Receipt, ShieldCheck, FlaskConical, type LucideIcon } from "lucide-react";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export default async function ToolsPage() {
   });
 
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6">
+    <Page breadcrumb={[{ label: "Workspace" }, { label: "Tools" }]} title="Tools">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {tools.map((t) => {
           const Icon = t.icon;
@@ -71,6 +72,6 @@ export default async function ToolsPage() {
           );
         })}
       </div>
-    </div>
+    </Page>
   );
 }

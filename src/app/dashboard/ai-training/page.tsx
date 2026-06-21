@@ -1,6 +1,7 @@
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { getAiTraining } from "@/lib/ai-training";
 import AiTrainingForm from "@/components/dashboard/AiTrainingForm";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +12,11 @@ export default async function AiTrainingPage() {
   const initial = await getAiTraining(ctx);
 
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6">
-<AiTrainingForm initial={initial} />
-    </div>
+    <Page
+      breadcrumb={[{ label: "Settings", href: "/dashboard/settings" }, { label: "AI training" }]}
+      title="AI training"
+    >
+      <AiTrainingForm initial={initial} />
+    </Page>
   );
 }

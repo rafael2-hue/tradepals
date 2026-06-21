@@ -2,6 +2,7 @@ import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { getReportData } from "@/lib/reporting";
 import { type RangeKey, type Granularity } from "@/lib/reporting-types";
 import ReportingView from "@/components/dashboard/ReportingView";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +23,11 @@ export default async function ReportingPage({
   const data = await getReportData(ctx, { range, granularity });
 
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6">
-<ReportingView data={data} />
-    </div>
+    <Page
+      breadcrumb={[{ label: "Settings", href: "/dashboard/settings" }, { label: "Reporting" }]}
+      title="Reporting"
+    >
+      <ReportingView data={data} />
+    </Page>
   );
 }

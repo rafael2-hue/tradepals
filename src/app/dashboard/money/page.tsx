@@ -4,6 +4,7 @@ import { getEarnings } from "@/lib/finances";
 import { getPayoutBalance, getPayoutHistory } from "@/lib/payouts";
 import { MIN_CASHOUT_PENCE } from "@/lib/money-types";
 import MoneyTools from "@/components/dashboard/MoneyTools";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +39,11 @@ export default async function MoneyPage() {
   ]);
 
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6">
-{/* Earnings — money in, your share, available to pay out (no fee line — WEB-60) */}
+    <Page
+      breadcrumb={[{ label: "Settings", href: "/dashboard/settings" }, { label: "Money" }]}
+      title="Money"
+    >
+      {/* Earnings — money in, your share, available to pay out (no fee line — WEB-60) */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Tile label="Money in" value={gbp(earnings.moneyIn)} sub={`${earnings.paidCount} paid invoices`} />
         <Tile label="Your earnings" value={gbp(earnings.net)} />
@@ -111,6 +115,6 @@ export default async function MoneyPage() {
           )}
         </section>
       </div>
-    </div>
+    </Page>
   );
 }
