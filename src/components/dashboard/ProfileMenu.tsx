@@ -43,9 +43,9 @@ export default function ProfileMenu() {
 
       <div
         onClick={close}
-        className="absolute left-0 z-50 mt-1 w-64 overflow-hidden rounded-2xl border border-line bg-paper shadow-lift"
+        className="absolute left-0 z-50 mt-1 w-64 overflow-hidden rounded-2xl bg-paper shadow-lift"
       >
-        <div className="border-b border-line px-4 py-3">
+        <div className="px-4 pb-2.5 pt-3">
           <p className="truncate text-[14px] font-semibold text-ink">{ctx.businessName}</p>
           <p className="truncate text-[12px] text-faint">{ctx.email}</p>
           <div className="mt-2 flex gap-1.5">
@@ -77,7 +77,7 @@ export default function ProfileMenu() {
           </button>
         </div>
 
-        <form action={signOut} className="border-t border-line">
+        <form action={signOut} className="mt-1">
           <button type="submit" className={`flex w-full items-center whitespace-nowrap px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}>
             Log out
           </button>

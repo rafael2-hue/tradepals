@@ -31,7 +31,7 @@ function SidebarInner({ width }: { width: number }) {
       <div className="mt-1 flex-1 overflow-y-auto pb-2">
         <DashboardNav />
       </div>
-      <div className="shrink-0 border-t border-line px-3 py-2">
+      <div className="shrink-0 px-3 py-2">
         <HelpMenu />
       </div>
     </div>
@@ -132,7 +132,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           />
         ) : null}
 
-        <main className="h-full overflow-hidden rounded-2xl border border-line bg-paper shadow-soft">
+        <main className="h-full overflow-hidden rounded-2xl bg-paper shadow-soft">
           {children}
         </main>
 
@@ -161,7 +161,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           <div
             onMouseLeave={() => setPeek(false)}
             style={{ width }}
-            className={`fixed inset-y-0 left-0 z-50 hidden border-r border-line bg-canvas shadow-lift transition-transform duration-200 ease-out lg:block ${
+            className={`fixed inset-y-0 left-0 z-50 hidden bg-canvas shadow-lift transition-transform duration-200 ease-out lg:block ${
               peek ? "translate-x-0" : "-translate-x-full"
             }`}
           >
