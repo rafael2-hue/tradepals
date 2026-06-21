@@ -1,47 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
 import { ChevronDown } from "lucide-react";
 import { TIER_LABEL } from "@/lib/access";
 import { TYPE } from "@/lib/type-scale";
 import { useAuth } from "./AuthProvider";
 import { signOut } from "@/app/dashboard/actions";
+import { Menu, MenuButton, MenuItems } from "./Menu";
 
 /**
- * Top-left profile menu (WEB-82) — profile management only: Settings, invite &
- * manage members, switch workspace, log out. The admin/run-the-business tools
- * live inside the Settings page, not here. Closes on pick (WEB-96).
+ * Top-left profile menu (WEB-82) — profile management only. Built on the Menu
+ * primitive (CLAUDE.md #10): dismissible, exclusive, closes on select.
  */
 export default function ProfileMenu() {
   const { ctx, isAdmin } = useAuth();
   const initial = (ctx.businessName[0] || "T").toUpperCase();
-  const detailsRef = useRef<HTMLDetailsElement>(null);
-  const close = () => {
-    if (detailsRef.current) detailsRef.current.open = false;
-  };
-
   const itemCls = `flex items-center whitespace-nowrap px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`;
 
   return (
-    <details ref={detailsRef} className="group relative">
-      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-paper">
-        {ctx.logoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={ctx.logoUrl} alt="" className="h-7 w-7 rounded-full bg-canvas object-cover" />
-        ) : (
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-500 text-[12px] font-medium text-white">
-            {initial}
-          </span>
+    <Menu>
+      <MenuButton className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-paper">
+        {(open) => (
+          <>
+            {ctx.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={ctx.logoUrl} alt="" className="h-7 w-7 rounded-full bg-canvas object-cover" />
+            ) : (
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-500 text-[12px] font-medium text-white">
+                {initial}
+              </span>
+            )}
+            <span className={`min-w-0 flex-1 truncate text-left ${TYPE.trigger} text-ink`}>
+              {ctx.businessName}
+            </span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 shrink-0 text-faint transition-transform ${open ? "rotate-180" : ""}`}
+            />
+          </>
         )}
-        <p className={`min-w-0 flex-1 truncate text-left ${TYPE.trigger} text-ink`}>{ctx.businessName}</p>
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-faint transition-transform group-open:rotate-180" />
-      </summary>
+      </MenuButton>
 
-      <div
-        onClick={close}
-        className="absolute left-0 z-50 mt-1 w-64 overflow-hidden rounded-2xl bg-paper shadow-lift"
-      >
+      <MenuItems side="bottom" align="start" width={256}>
         <div className="px-4 pb-2.5 pt-3">
           <p className="truncate text-[13px] font-semibold text-ink">{ctx.businessName}</p>
           <p className="truncate text-[12px] text-faint">{ctx.email}</p>
@@ -75,11 +74,14 @@ export default function ProfileMenu() {
         </div>
 
         <form action={signOut} className="mt-1">
-          <button type="submit" className={`flex w-full items-center whitespace-nowrap px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}>
+          <button
+            type="submit"
+            className={`flex w-full items-center whitespace-nowrap px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}
+          >
             Log out
           </button>
         </form>
-      </div>
-    </details>
+      </MenuItems>
+    </Menu>
   );
 }

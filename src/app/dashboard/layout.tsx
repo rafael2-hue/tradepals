@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getAuthContext } from "@/lib/auth";
 import { AuthProvider } from "@/components/dashboard/AuthProvider";
-import DashboardShell from "@/components/dashboard/DashboardShell";
+import AppShell from "@/components/dashboard/AppShell";
 import AssistantFab from "@/components/dashboard/AssistantFab";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ export default async function DashboardLayout({
 
   return (
     <AuthProvider ctx={ctx}>
-      <DashboardShell>{children}</DashboardShell>
+      <AppShell>{children}</AppShell>
 
       <AssistantFab />
     </AuthProvider>

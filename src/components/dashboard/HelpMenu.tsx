@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
 import {
   HelpCircle,
   Search,
@@ -14,10 +13,11 @@ import {
   ChevronUp,
 } from "lucide-react";
 import { TYPE } from "@/lib/type-scale";
+import { Menu, MenuButton, MenuItems } from "./Menu";
 
 /**
- * Bottom-left help & resources menu (WEB-82) — the second corner menu. Opens
- * upward. External/help links are placeholders until their destinations exist.
+ * Bottom-left help & resources menu (WEB-82). Built on the Menu primitive
+ * (CLAUDE.md #10) — opens upward, dismissible, exclusive, closes on select.
  */
 const ITEMS = [
   { label: "Search help", icon: Search, href: "#" },
@@ -30,24 +30,23 @@ const ITEMS = [
 ];
 
 export default function HelpMenu() {
-  const ref = useRef<HTMLDetailsElement>(null);
-  const close = () => {
-    if (ref.current) ref.current.open = false;
-  };
-
   return (
-    <details ref={ref} className="group relative">
-      <summary className={`flex cursor-pointer list-none items-center gap-2.5 rounded-xl px-3 py-2 ${TYPE.item} text-muted hover:bg-paper hover:text-ink`}>
-        <HelpCircle size={14} strokeWidth={2} className="shrink-0" />
-        Help &amp; resources
-        <ChevronUp className="ml-auto h-3.5 w-3.5 text-faint transition-transform group-open:rotate-180" />
-      </summary>
-
-      <div
-        onClick={close}
-        style={{ bottom: "calc(100% + 4px)", maxHeight: "70vh" }}
-        className="absolute left-0 z-50 w-64 overflow-y-auto rounded-2xl bg-paper shadow-lift"
+    <Menu>
+      <MenuButton
+        className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 ${TYPE.item} text-muted hover:bg-paper hover:text-ink`}
       >
+        {(open) => (
+          <>
+            <HelpCircle size={14} strokeWidth={2} className="shrink-0" />
+            <span className="flex-1 text-left">Help &amp; resources</span>
+            <ChevronUp
+              className={`h-3.5 w-3.5 text-faint transition-transform ${open ? "rotate-180" : ""}`}
+            />
+          </>
+        )}
+      </MenuButton>
+
+      <MenuItems side="top" align="start" width={256}>
         {ITEMS.map(({ label, icon: Icon, href }) => (
           <Link
             key={label}
@@ -57,7 +56,7 @@ export default function HelpMenu() {
             <Icon className="h-4 w-4" strokeWidth={2} /> {label}
           </Link>
         ))}
-      </div>
-    </details>
+      </MenuItems>
+    </Menu>
   );
 }

@@ -38,7 +38,7 @@ function SidebarInner({ width }: { width: number }) {
   );
 }
 
-export default function DashboardShell({ children }: { children: React.ReactNode }) {
+export default function AppShell({ children }: { children: React.ReactNode }) {
   const [width, setWidth] = useState(DEFAULT);
   const [collapsed, setCollapsed] = useState(false);
   const [dragging, setDragging] = useState(false);

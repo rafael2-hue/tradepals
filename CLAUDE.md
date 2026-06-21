@@ -1,0 +1,52 @@
+# TradePals — Web Control Center (app.tradepals.co)
+
+The electrician-facing **desktop hub**. A different frontend over the **same Supabase backend** as the phone app — one product across surfaces, **never a parallel schema**. Built here in `~/sitepilot` (Next.js + TypeScript + Tailwind, `@supabase/ssr`). Same prod Supabase project as the app (`rlvypiebdocvcqitdcmf`).
+
+---
+
+## Source of truth — read before building
+
+- **Product structure, navigation, features & field-level specs:** Notion → *Company HQ → 2 · Product & Technology → **Product & Workflow*** (the product map). It defines every page, what's inside it, and what you can do. Read the relevant section before building a page.
+- **Tasks:** Linear → **Web App (Business Control Center)** project. Every ticket carries its build spec + links back to the product map. Move a ticket to **In Review** when done (the founder verifies before Done).
+
+---
+
+## Design principles — non-negotiable
+
+> **Build shared layout primitives (AppShell · Canvas · PageHeader · Menu) and compose EVERY page from them — never re-implement layout per page. Bespoke per-page layout is the #1 cause of inconsistency.**
+
+1. **One persistent canvas (like the Linear app).** The whole app is a **gray background + a single fixed, rounded white canvas** (≈80% of the screen, to the right of the sidebar, with a consistent gray gutter on all sides). It **never moves or resizes between pages — only its contents change.**
+   - Every route renders **into the one canvas**. No page renders its own top-level white card on the gray.
+   - Page components (tables, the Tools catalog cards, charts, the record view's right-hand panel) sit **inside** the canvas, tailored per page.
+   - Inner groupings separate with **subtle borders / very-light-gray fills**, NOT white-cards-floating-on-gray. Gray appears **only** as the gutter + the sidebar background.
+   - The sidebar stays on the gray, outside the canvas. Content scrolls inside the canvas; the frame stays put. (Build ref: **WEB-100**.)
+2. **Palette: White / Onyx `#0D0D0D` / Blue `#007AFF`.** Blue is reserved for **money-moving / primary actions only**.
+3. **Mirror the phone app's design language** (cards, type scale, spacing) — this is one product, not a cousin.
+4. **Create/edit happen in modals** over a blurred background — thin list pages, no multi-page journeys. Certificates are the one full-page editor.
+5. **One consistent type scale (like Linear).** Define it ONCE as shared tokens and use it everywhere — all sibling items share a size, section labels are a *smaller* muted caps, and nothing is dramatically bigger than its neighbours. Guide: nav + menu items ~13px medium · section labels (WORKSPACE/MORE TOOLS) ~11–12px uppercase muted · page titles ~20–24px semibold. Never set ad-hoc font sizes per component.
+6. **Icons sparingly.** The main nav uses icons; the **account/profile dropdown does not** (text only). Don't put icons on everything.
+7. **No subtle divider lines outside the canvas.** Hairline/divider lines belong **only inside the white canvas** (table rows, record sections). The sidebar, gray areas, section headers and dropdown menus separate with **spacing + gray/white contrast**, never lines.
+8. **Restrained roundness.** Keep corner radii **tight** (engineer-grade, not playful). Use the shared radius tokens; never inflate them per component.
+9. **Consistent in-canvas page header.** Every page uses the same header stack inside the canvas:
+   - **breadcrumb** (where you are) →
+   - **header row** — left: **page title** + **sub-page tabs**; right: an action cluster of **round icon buttons (our style — white circle, soft shadow, NOT a literal Linear copy)** = **`+` create** (context-aware to the page), **filter**, **view/display**, and **open-details** (toggles the right panel / 3rd column: properties · original request · linked · notes · activity — shown only where a right panel exists) →
+   - a **subtle divider line** (allowed — inside the canvas, see #7) →
+   - the **content**.
+10. **Menus & popovers are dismissible and exclusive.** Every dropdown/menu/popover closes on **outside-click** and **Escape**, only **one is open at a time**, and closes **on select**. Build on a popover primitive (Radix / Headless UI / Floating UI), never hand-rolled — and never allow click-through to the app while a menu is open.
+
+---
+
+## Navigation (canonical — see Linear WEB-82)
+
+`📥 Inbox` (landing) · `⭐ Favorites` · **Workspace** (`Jobs` · `Projects` · `Customers` · `Tools` → a catalog page of Quote/Invoice/Certificate/Test) · two corner menus (top-left = profile management, bottom-left = help & resources).
+
+**No money/Home dashboard** — TradePals is a *workflow* tool, not a money tool, so the landing is the Inbox. Admin settings (Money, Integrations, Developers, AI Training, Referrals) live inside the Settings page.
+
+---
+
+## Build & verify
+
+- One tab/feature per pass → **In Review**. Stacked on the `rafaeljvj22/web-32-...` branch.
+- Gates before pushing: `tsc --noEmit` + `npx next build`. `next dev` on :3000 for live check (auth-gated — log in with a real account).
+- Gating/access: `src/lib/access.ts` (tiers free / starter=Core / pro=Grow + team tiers) + the SPT-387 role/permission model; route gating via `src/lib/nav.ts`.
+- Reuse the app's edge functions (`send-invoice`, `stripe-webhook`, `extract-*`, etc.) — don't build parallel backends.
