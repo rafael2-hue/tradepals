@@ -46,13 +46,13 @@ export default function HelpMenu() {
       <div
         onClick={close}
         style={{ bottom: "calc(100% + 4px)", maxHeight: "70vh" }}
-        className="absolute left-0 right-0 z-50 overflow-y-auto rounded-2xl border border-line bg-paper shadow-lift"
+        className="absolute left-0 z-50 w-64 overflow-y-auto rounded-2xl border border-line bg-paper shadow-lift"
       >
         {ITEMS.map(({ label, icon: Icon, href }) => (
           <Link
             key={label}
             href={href}
-            className={`flex items-center gap-3 px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}
+            className={`flex items-center gap-3 whitespace-nowrap px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}
           >
             <Icon className="h-[18px] w-[18px]" strokeWidth={2} /> {label}
           </Link>

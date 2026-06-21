@@ -21,7 +21,7 @@ export default function ProfileMenu() {
     if (detailsRef.current) detailsRef.current.open = false;
   };
 
-  const itemCls = `flex items-center px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`;
+  const itemCls = `flex items-center whitespace-nowrap px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`;
 
   return (
     <details ref={detailsRef} className="group relative">
@@ -43,7 +43,7 @@ export default function ProfileMenu() {
 
       <div
         onClick={close}
-        className="absolute left-0 right-0 z-50 mt-1 overflow-hidden rounded-2xl border border-line bg-paper shadow-lift"
+        className="absolute left-0 z-50 mt-1 w-64 overflow-hidden rounded-2xl border border-line bg-paper shadow-lift"
       >
         <div className="border-b border-line px-4 py-3">
           <p className="truncate text-[14px] font-semibold text-ink">{ctx.businessName}</p>
@@ -71,14 +71,14 @@ export default function ProfileMenu() {
             type="button"
             disabled
             title="Single workspace"
-            className={`flex w-full cursor-default items-center px-4 py-2.5 ${TYPE.item} text-faint`}
+            className={`flex w-full cursor-default items-center whitespace-nowrap px-4 py-2.5 ${TYPE.item} text-faint`}
           >
             Switch workspace
           </button>
         </div>
 
         <form action={signOut} className="border-t border-line">
-          <button type="submit" className={`flex w-full items-center px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}>
+          <button type="submit" className={`flex w-full items-center whitespace-nowrap px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}>
             Log out
           </button>
         </form>
