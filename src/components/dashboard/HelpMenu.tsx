@@ -44,7 +44,8 @@ export default function HelpMenu() {
 
       <div
         onClick={close}
-        className="absolute bottom-full left-0 right-0 z-50 mb-1 overflow-hidden rounded-2xl border border-line bg-paper shadow-lift"
+        style={{ bottom: "calc(100% + 4px)", maxHeight: "70vh" }}
+        className="absolute left-0 right-0 z-50 overflow-y-auto rounded-2xl border border-line bg-paper shadow-lift"
       >
         {ITEMS.map(({ label, icon: Icon, href }) => (
           <Link
