@@ -12,7 +12,6 @@ import {
   Sparkles,
   Plug,
   Code2,
-  Bot,
   type LucideIcon,
 } from "lucide-react";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
@@ -69,7 +68,7 @@ const NAV: NavItem[] = [
   { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "work" },
 
   // ── More Tools: run-the-business depth ────────────────────────────────────
-  { href: "/dashboard/assistant", label: "Assistant", icon: Bot, ticket: "WEB-46", section: "tools" },
+  // Assistant is a floating button (bottom-right), not a nav item — WEB-94.
   {
     href: "/dashboard/network",
     label: "Network",

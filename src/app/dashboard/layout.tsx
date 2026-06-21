@@ -4,6 +4,7 @@ import { AuthProvider } from "@/components/dashboard/AuthProvider";
 import DashboardNav from "@/components/dashboard/DashboardNav";
 import ProfileMenu from "@/components/dashboard/ProfileMenu";
 import GlobalSearch from "@/components/dashboard/GlobalSearch";
+import AssistantFab from "@/components/dashboard/AssistantFab";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,8 @@ export default async function DashboardLayout({
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:pl-5">
           <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</main>
         </div>
+
+        <AssistantFab />
       </div>
     </AuthProvider>
   );

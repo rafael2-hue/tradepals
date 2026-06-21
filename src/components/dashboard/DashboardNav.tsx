@@ -19,18 +19,18 @@ export default function DashboardNav() {
     <nav className="flex flex-col gap-5 px-3">
       {sections.map((section) => (
         <div key={section.key} className="flex flex-col gap-0.5">
-          <p className="px-3.5 pb-1 text-[11px] font-medium uppercase tracking-wide text-faint">{section.label}</p>
+          <p className="px-3 pb-1 text-[10px] font-medium uppercase tracking-wide text-faint">{section.label}</p>
           {section.items.map(({ href, label, icon: Icon }) => {
             const active = href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
             return (
               <Link
                 key={href}
                 href={href}
-                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[15px] transition-colors ${
+                className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12px] transition-colors ${
                   active ? "bg-brand-50 font-medium text-brand-700" : "text-muted hover:bg-paper hover:text-ink"
                 }`}
               >
-                <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+                <Icon className="h-[14px] w-[14px]" strokeWidth={2} />
                 <span>{label}</span>
               </Link>
             );

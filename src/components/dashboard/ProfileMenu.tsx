@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRef } from "react";
 import { Settings, LogOut, ChevronDown } from "lucide-react";
 import { TIER_LABEL } from "@/lib/access";
 import { useAuth } from "./AuthProvider";
@@ -16,9 +17,15 @@ export default function ProfileMenu() {
   const { ctx, isAdmin } = useAuth();
   const initial = (ctx.businessName[0] || "T").toUpperCase();
   const items = accountNav(ctx);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  // Close the dropdown after picking an option (it would otherwise stay open on
+  // soft navigation) — WEB-96.
+  const close = () => {
+    if (detailsRef.current) detailsRef.current.open = false;
+  };
 
   return (
-    <details className="group relative">
+    <details ref={detailsRef} className="group relative">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-2 py-2 hover:bg-paper">
         {ctx.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -35,7 +42,10 @@ export default function ProfileMenu() {
         <ChevronDown className="h-4 w-4 shrink-0 text-faint transition-transform group-open:rotate-180" />
       </summary>
 
-      <div className="absolute left-0 right-0 z-50 mt-1 overflow-hidden rounded-2xl border border-line bg-paper shadow-lift">
+      <div
+        onClick={close}
+        className="absolute left-0 right-0 z-50 mt-1 overflow-hidden rounded-2xl border border-line bg-paper shadow-lift"
+      >
         <div className="border-b border-line px-4 py-3">
           <p className="truncate text-[14px] font-semibold text-ink">{ctx.businessName}</p>
           <p className="truncate text-[12px] text-faint">{ctx.email}</p>
