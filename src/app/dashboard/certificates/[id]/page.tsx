@@ -60,7 +60,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   const title = cert.clientName || cert.installationAddress || "Certificate";
 
   return (
-    <div className="px-6 py-8 sm:px-10 sm:py-10">
+    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
       <Link
         href="/dashboard/certificates"
         className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink"
