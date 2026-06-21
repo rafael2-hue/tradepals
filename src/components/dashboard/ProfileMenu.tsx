@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { Settings, LogOut, ChevronDown, Users, ArrowLeftRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { TIER_LABEL } from "@/lib/access";
 import { TYPE } from "@/lib/type-scale";
 import { useAuth } from "./AuthProvider";
@@ -21,7 +21,7 @@ export default function ProfileMenu() {
     if (detailsRef.current) detailsRef.current.open = false;
   };
 
-  const itemCls = `flex items-center gap-3 px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`;
+  const itemCls = `flex items-center px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`;
 
   return (
     <details ref={detailsRef} className="group relative">
@@ -60,26 +60,26 @@ export default function ProfileMenu() {
 
         <div className="py-1">
           <Link href="/dashboard/settings" className={itemCls}>
-            <Settings className="h-[18px] w-[18px]" strokeWidth={2} /> Settings
+            Settings
           </Link>
           {isAdmin ? (
             <Link href="/dashboard/team" className={itemCls}>
-              <Users className="h-[18px] w-[18px]" strokeWidth={2} /> Invite &amp; manage members
+              Invite &amp; manage members
             </Link>
           ) : null}
           <button
             type="button"
             disabled
             title="Single workspace"
-            className={`flex w-full cursor-default items-center gap-3 px-4 py-2.5 ${TYPE.item} text-faint`}
+            className={`flex w-full cursor-default items-center px-4 py-2.5 ${TYPE.item} text-faint`}
           >
-            <ArrowLeftRight className="h-[18px] w-[18px]" strokeWidth={2} /> Switch workspace
+            Switch workspace
           </button>
         </div>
 
         <form action={signOut} className="border-t border-line">
-          <button type="submit" className={`flex w-full items-center gap-3 px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}>
-            <LogOut className="h-[18px] w-[18px]" strokeWidth={2} /> Log out
+          <button type="submit" className={`flex w-full items-center px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}>
+            Log out
           </button>
         </form>
       </div>
