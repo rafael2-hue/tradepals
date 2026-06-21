@@ -85,6 +85,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   };
 
   const hasOriginal = !!(job.description || job.jobSummary);
+  const assigneeName = staff.find((s) => s.id === job.assignedTo)?.name ?? "Unassigned";
 
   return (
     // Tinted canvas — fixed; never scrolls. Panels float on it.
@@ -182,6 +183,28 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         {/* Context panel */}
         <Panel className="shrink-0 lg:w-[360px] lg:min-h-0 lg:overflow-y-auto">
           <div className="divide-y divide-line px-5">
+            <CollapsibleCard title="Properties">
+              <dl className="space-y-2.5">
+                <PropRow label="Status">
+                  <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
+                </PropRow>
+                <PropRow label="Priority">
+                  <span className="text-[13px] text-faint">—</span>
+                </PropRow>
+                <PropRow label="Target date">
+                  <span className="text-[13px] text-faint">—</span>
+                </PropRow>
+                <PropRow label="Assignee">
+                  <span className="text-[13px] text-ink">{assigneeName}</span>
+                </PropRow>
+                <PropRow label="Customer">
+                  <span className="text-[13px] text-ink">{job.customer}</span>
+                </PropRow>
+                <PropRow label="Labels">
+                  <span className="text-[13px] text-faint">—</span>
+                </PropRow>
+              </dl>
+            </CollapsibleCard>
             {hasOriginal ? (
               <CollapsibleCard title="Original request">
                 {job.description ? <p className="text-[14px] italic text-muted">“{job.description}”</p> : null}
@@ -238,6 +261,15 @@ function Field({ label, value }: { label: string; value: string }) {
     <div>
       <dt className="text-[12px] text-faint">{label}</dt>
       <dd className="text-[14px] text-ink">{value}</dd>
+    </div>
+  );
+}
+
+function PropRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-[13px] text-faint">{label}</dt>
+      <dd className="text-right">{children}</dd>
     </div>
   );
 }
