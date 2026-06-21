@@ -9,6 +9,7 @@ import LogoUpload from "@/components/dashboard/LogoUpload";
 import AccountActions from "@/components/dashboard/AccountActions";
 import ConnectOnboarding from "@/components/dashboard/ConnectOnboarding";
 import { signOut } from "@/app/dashboard/actions";
+import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export default async function SettingsPage() {
   const canBank = access.can("bank_details");
 
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6">
+    <Page breadcrumb={[{ label: "Settings" }]} title="Settings">
       <section className="mb-5 rounded-[18px] border border-line bg-paper p-5">
         <h2 className="text-[13px] font-semibold text-ink">Admin &amp; tools</h2>
         <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -130,6 +131,6 @@ export default async function SettingsPage() {
           <AccountActions email={ctx.email} />
         </div>
       </div>
-    </div>
+    </Page>
   );
 }
