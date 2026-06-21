@@ -16,6 +16,7 @@ import PassLead from "@/components/dashboard/PassLead";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import Panel from "@/components/dashboard/Panel";
 import PageHeader from "@/components/dashboard/PageHeader";
+import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +91,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+      <RecordDetailsProvider>
       <PageHeader
         breadcrumb={[
           { label: "Workspace" },
@@ -103,6 +105,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             <span className="text-[13px] capitalize text-faint">{job.source} job</span>
           </>
         }
+        actions={<OpenDetailsToggle />}
       />
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 sm:gap-5">
         {/* Pipeline progress */}
@@ -183,6 +186,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         </Panel>
 
         {/* Context panel */}
+        <RecordAside>
         <Panel className="shrink-0 lg:w-[360px] lg:min-h-0 lg:overflow-y-auto">
           <div className="divide-y divide-line px-5">
             <CollapsibleCard title="Properties">
@@ -253,8 +257,10 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             </CollapsibleCard>
           </div>
         </Panel>
+        </RecordAside>
         </div>
       </div>
+      </RecordDetailsProvider>
     </div>
   );
 }

@@ -32,6 +32,7 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
    - a **full-width subtle divider line spanning the entire canvas width, edge to edge** (allowed — inside the canvas, see #7) →
    - the **content**.
 10. **Menus & popovers are dismissible and exclusive.** Every dropdown/menu/popover closes on **outside-click** and **Escape**, only **one is open at a time**, and closes **on select**. Build on a popover primitive (Radix / Headless UI / Floating UI), never hand-rolled — and never allow click-through to the app while a menu is open.
+11. **One search, minimal chrome.** A single **global search** (by the account) — **no per-page search bars**. Collapse list controls (status filters, staff, view toggle, export) into the header's **round action-cluster buttons**, not inline chips/dropdowns in the content.
 
 ---
 

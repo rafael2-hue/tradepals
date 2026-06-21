@@ -8,6 +8,7 @@ import CustomerForm from "@/components/dashboard/CustomerForm";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import Panel from "@/components/dashboard/Panel";
 import PageHeader from "@/components/dashboard/PageHeader";
+import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+      <RecordDetailsProvider>
       <PageHeader
         breadcrumb={[
           { label: "Workspace" },
@@ -50,6 +52,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           { label: c.name },
         ]}
         title={c.name}
+        actions={<OpenDetailsToggle />}
       />
       {/* Two panels — each scrolls independently */}
       <div className="flex min-h-0 flex-1 flex-col gap-4 pt-4 lg:flex-row lg:gap-5">
@@ -103,6 +106,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
         </Panel>
 
         {/* Context panel */}
+        <RecordAside>
         <Panel className="shrink-0 lg:w-[360px] lg:min-h-0 lg:overflow-y-auto">
           <div className="divide-y divide-line px-5">
             <CollapsibleCard title="Job history" count={history.length}>
@@ -167,7 +171,9 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
             ) : null}
           </div>
         </Panel>
+        </RecordAside>
       </div>
+      </RecordDetailsProvider>
     </div>
   );
 }
