@@ -122,3 +122,8 @@ export function settingsNav(ctx: AuthCtx): NavItem[] {
 
 /** All tab hrefs (used to gate stub routes from being reached when hidden). */
 export const ALL_NAV_HREFS = NAV.map((n) => n.href);
+
+/** href → nav icon (static, no access needed) — for breadcrumbs etc. */
+export const NAV_ICON: Record<string, LucideIcon> = Object.fromEntries(
+  NAV.map((n) => [n.href, n.icon]),
+);

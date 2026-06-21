@@ -28,9 +28,8 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
 7. **No subtle divider lines outside the canvas.** Hairline/divider lines belong **only inside the white canvas** (table rows, record sections). The sidebar, gray areas, section headers and dropdown menus separate with **spacing + gray/white contrast**, never lines.
 8. **Restrained roundness.** Keep corner radii **tight** (engineer-grade, not playful). Use the shared radius tokens; never inflate them per component.
 9. **Consistent in-canvas page header.** Every page uses the same header stack inside the canvas:
-   - **breadcrumb** (where you are) →
-   - **header row** — left: **page title** + **sub-page tabs**; right: an action cluster of **round icon buttons (our style — white circle, soft shadow, NOT a literal Linear copy)** = **`+` create** (context-aware to the page), **filter**, **view/display**, and **open-details** (toggles the right panel / 3rd column: properties · original request · linked · notes · activity — shown only where a right panel exists) →
-   - a **subtle divider line** (allowed — inside the canvas, see #7) →
+   - **header row** — left: the **breadcrumb** (`Workspace › Jobs`), **clickable at every level**, with the nav **icon** beside any segment that has one. **No large page-title H1 — the breadcrumb is the page identifier.** Sub-page tabs sit here where a page has them. Right: an action cluster of **round icon buttons (our style — white circle, soft shadow, NOT a literal Linear copy)** = **`+` create** (context-aware to the page), **filter**, **view/display**, and **open-details** (toggles the right panel / 3rd column: properties · original request · linked · notes · activity — shown only where a right panel exists) →
+   - a **full-width subtle divider line spanning the entire canvas width, edge to edge** (allowed — inside the canvas, see #7) →
    - the **content**.
 10. **Menus & popovers are dismissible and exclusive.** Every dropdown/menu/popover closes on **outside-click** and **Escape**, only **one is open at a time**, and closes **on select**. Build on a popover primitive (Radix / Headless UI / Floating UI), never hand-rolled — and never allow click-through to the app while a menu is open.
 

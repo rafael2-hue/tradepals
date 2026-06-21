@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import Breadcrumb, { type Crumb } from "./Breadcrumb";
-import { TYPE } from "@/lib/type-scale";
 
 /**
  * The consistent in-canvas page header (WEB-110 + CLAUDE.md #9):
- *   breadcrumb → [ title + sub-page tabs | action cluster ] → divider → content.
- * Action buttons are our round white style; `create` and the rest are per-page
- * (context-aware). `actions` lets a page slot in filter / view / open-details.
+ *   [ breadcrumb (the page identifier) + sub-page tabs | action cluster ]
+ *   → full-width divider (edge to edge) → content.
+ * No large page-title H1 — the breadcrumb is the header. The title is kept only as
+ * an sr-only heading for accessibility. Action buttons are our round white style.
  */
 export default function PageHeader({
   breadcrumb,
@@ -26,10 +26,9 @@ export default function PageHeader({
 }) {
   return (
     <header className="shrink-0">
-      <Breadcrumb items={breadcrumb} />
-      <div className="mt-2 flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <h1 className={`${TYPE.pageTitle} truncate text-ink`}>{title}</h1>
+          <Breadcrumb items={breadcrumb} />
           {titleAccessory}
           {tabs}
         </div>
@@ -47,7 +46,9 @@ export default function PageHeader({
           ) : null}
         </div>
       </div>
-      <div className="mt-3 border-b border-line" />
+      <h1 className="sr-only">{title}</h1>
+      {/* Full-width divider — breaks out of the canvas padding, edge to edge. */}
+      <div className="-mx-4 mt-3 border-b border-line sm:-mx-6" />
     </header>
   );
 }
