@@ -1,6 +1,6 @@
+import Link from "next/link";
 import { Plus } from "lucide-react";
 import Breadcrumb, { type Crumb } from "./Breadcrumb";
-import RoundIconButton from "./RoundIconButton";
 import { TYPE } from "@/lib/type-scale";
 
 /**
@@ -35,7 +35,16 @@ export default function PageHeader({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {actions}
-          {create ? <RoundIconButton icon={Plus} label={create.label} href={create.href} /> : null}
+          {create ? (
+            <Link
+              href={create.href}
+              title={create.label}
+              aria-label={create.label}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-soft transition-colors hover:text-ink"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2} />
+            </Link>
+          ) : null}
         </div>
       </div>
       <div className="mt-3 border-b border-line" />
