@@ -1,9 +1,8 @@
-import Link from "next/link";
-import { Plus } from "lucide-react";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { listCustomers } from "@/lib/customers";
 import CustomersTable from "@/components/dashboard/CustomersTable";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -14,15 +13,11 @@ export default async function CustomersPage() {
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-hidden p-4 sm:gap-5 sm:p-6">
-      <header className="flex shrink-0 items-center justify-end gap-2">
-        <Link
-          href="/dashboard/customers/new"
-          className="inline-flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600"
-        >
-          <Plus className="h-4 w-4" /> Add customer
-        </Link>
-      </header>
-
+      <PageHeader
+        breadcrumb={[{ label: "Workspace" }, { label: "Customers" }]}
+        title="Customers"
+        create={{ href: "/dashboard/customers/new", label: "New customer" }}
+      />
       <div className="min-h-0 flex-1 lg:overflow-y-auto">
         <CustomersTable customers={customers} canViewMoney={deriveAccess(ctx).can("view_financials")} />
       </div>
