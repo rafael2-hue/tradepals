@@ -91,7 +91,7 @@ const NAV = [
 
 function Card({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-24 rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+    <section id={id} className="scroll-mt-24 rounded-[22px] border border-line bg-paper p-5">
       <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
       <div className="mt-3">{children}</div>
     </section>
@@ -212,7 +212,7 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
   return (
     <div className="space-y-5">
       {/* Section nav + save */}
-      <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-full border border-line bg-paper/90 px-3 py-2 shadow-soft backdrop-blur">
+      <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-full border border-line bg-paper/90 px-3 py-2 backdrop-blur">
         {NAV.map((n) => (
           <a key={n.id} href={`#${n.id}`} className="rounded-full px-2.5 py-1 text-[12px] font-medium text-muted hover:bg-canvas hover:text-ink">
             {n.label}

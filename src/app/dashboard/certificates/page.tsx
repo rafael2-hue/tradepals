@@ -13,7 +13,7 @@ export default async function CertificatesPage() {
   const rows = await listCertificates(ctx);
 
   return (
-    <div className="flex flex-col gap-4 p-4 sm:p-5 lg:h-[100dvh] lg:gap-5 lg:overflow-hidden lg:p-6">
+    <div className="flex h-full flex-col gap-4 overflow-hidden p-4 sm:gap-5 sm:p-6">
       <header className="flex shrink-0 items-center justify-end gap-2">
         <Link
           href="/dashboard/certificates/templates"

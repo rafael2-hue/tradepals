@@ -80,7 +80,7 @@ export default function NewInvoice() {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+      <section className="rounded-[22px] border border-line bg-paper p-5">
         <h2 className="text-[15px] font-semibold text-ink">Customer</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1"><span className={LABEL}>Name</span><input className={FIELD} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} /></label>
@@ -89,7 +89,7 @@ export default function NewInvoice() {
         </div>
       </section>
 
-      <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+      <section className="rounded-[22px] border border-line bg-paper p-5">
         <h2 className="text-[15px] font-semibold text-ink">What's the invoice for?</h2>
         <p className="mt-0.5 text-[13px] text-faint">Type it or record a voice note — AI fills the amount + line items, then edit.</p>
         <textarea
@@ -115,7 +115,7 @@ export default function NewInvoice() {
         {mic.error ? <p className="mt-2 text-[13px] text-red-600">{mic.error}</p> : null}
       </section>
 
-      <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+      <section className="rounded-[22px] border border-line bg-paper p-5">
         <h2 className="text-[15px] font-semibold text-ink">Invoice</h2>
         <label className="mt-3 block">
           <span className={LABEL}>Summary</span>

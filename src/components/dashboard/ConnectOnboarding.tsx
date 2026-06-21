@@ -65,7 +65,7 @@ export default function ConnectOnboarding({
   const num = (v: string) => (v === "" ? 0 : Number(v));
 
   return (
-    <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+    <div className="rounded-[22px] border border-line bg-paper p-5">
       <h2 className="text-[15px] font-semibold text-ink">{alreadyEnabled ? "Payouts" : "Set up payouts"}</h2>
       <p className="mt-1 text-[13px] text-faint">
         {alreadyEnabled

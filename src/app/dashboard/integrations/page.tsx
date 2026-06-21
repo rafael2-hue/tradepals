@@ -11,7 +11,7 @@ export default async function IntegrationsPage() {
   const connections = await listIntegrations(ctx);
 
   return (
-    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
+    <div className="h-full overflow-y-auto p-4 sm:p-6">
 <IntegrationsManager connections={connections} />
     </div>
   );

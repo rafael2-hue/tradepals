@@ -100,7 +100,7 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
   }
 
   return (
-    <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+    <section className="rounded-[22px] border border-line bg-paper p-5">
       <h2 className="text-[15px] font-semibold text-ink">Official quote</h2>
 
       <label className="mt-3 block">

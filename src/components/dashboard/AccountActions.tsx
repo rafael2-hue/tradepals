@@ -48,7 +48,7 @@ export default function AccountActions({ email }: { email: string }) {
   return (
     <div className="space-y-5">
       {/* Change password */}
-      <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+      <div className="rounded-[22px] border border-line bg-paper p-5">
         <h2 className="text-[15px] font-semibold text-ink">Change password</h2>
         <div className="mt-3 flex flex-col gap-2.5">
           <input
@@ -81,7 +81,7 @@ export default function AccountActions({ email }: { email: string }) {
       </div>
 
       {/* Delete account */}
-      <div className="rounded-[22px] border border-red-200 bg-paper p-5 shadow-soft">
+      <div className="rounded-[22px] border border-red-200 bg-paper p-5">
         <h2 className="text-[15px] font-semibold text-red-700">Delete account</h2>
         <p className="mt-1 text-[13px] text-muted">
           Permanently deletes your account and data. This can&apos;t be undone. Type{" "}

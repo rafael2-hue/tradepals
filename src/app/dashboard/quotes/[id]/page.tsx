@@ -22,7 +22,7 @@ function QuoteCard({ title, q }: { title: string; q: Quote }) {
   const lineItems = q.line_items ?? [];
   const materials = q.materials ?? [];
   return (
-    <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+    <section className="rounded-[22px] border border-line bg-paper p-5">
       <div className="flex items-baseline justify-between">
         <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
         <span className="text-[15px] font-medium text-ink">{totalLabel(q)}</span>
@@ -86,7 +86,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
   const chip = QUOTE_STAGE_META[detail.stage];
 
   return (
-    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
+    <div className="h-full overflow-y-auto p-4 sm:p-6">
       <Link href="/dashboard/quotes" className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> Quotes
       </Link>
@@ -110,7 +110,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
         </div>
 
         <div className="space-y-5">
-          <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+          <section className="rounded-[22px] border border-line bg-paper p-5">
             <h2 className="text-[15px] font-semibold text-ink">Customer</h2>
             <dl className="mt-3 space-y-2">
               <div><dt className="text-[12px] text-faint">Email</dt><dd className="text-[14px] text-ink">{detail.email || "—"}</dd></div>

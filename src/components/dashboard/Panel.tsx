@@ -11,6 +11,6 @@ export default function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <div className={`rounded-3xl border border-line bg-paper shadow-soft ${className}`}>{children}</div>
+    <div className={`rounded-3xl border border-line bg-paper ${className}`}>{children}</div>
   );
 }

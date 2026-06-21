@@ -282,7 +282,7 @@ export default function JobsTable({
                       onDragStart={() => setDragId(r.id)}
                       onDragEnd={() => setDragId(null)}
                       onClick={() => router.push(`/dashboard/jobs/${r.id}`)}
-                      className="cursor-pointer rounded-xl border border-line bg-paper p-3 shadow-soft transition-colors hover:border-ink/20"
+                      className="cursor-pointer rounded-xl border border-line bg-paper p-3 transition-colors hover:border-ink/20"
                     >
                       <p className="truncate text-[14px] font-medium text-ink">{r.customer}</p>
                       {r.address ? (
@@ -313,7 +313,7 @@ export default function JobsTable({
       ) : (
         <>
       {/* Table */}
-      <div className="mt-4 overflow-hidden rounded-[26px] border border-line bg-paper shadow-soft">
+      <div className="mt-4 overflow-hidden rounded-[26px] border border-line bg-paper">
         <table className="w-full text-left">
           <thead>
             <tr className="border-b border-line text-[12px] uppercase tracking-wide text-faint">

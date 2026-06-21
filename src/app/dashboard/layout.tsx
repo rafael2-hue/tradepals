@@ -40,8 +40,11 @@ export default async function DashboardLayout({
           </div>
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:pl-5">
-          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</main>
+        {/* One persistent white canvas on the gray, constant on every page (WEB-100) */}
+        <div className="min-w-0 flex-1 overflow-hidden p-2 sm:p-3">
+          <main className="h-full overflow-hidden rounded-2xl border border-line bg-paper shadow-soft">
+            {children}
+          </main>
         </div>
       </div>
 

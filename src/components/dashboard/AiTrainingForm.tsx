@@ -17,7 +17,7 @@ const LABEL = "text-[13px] font-medium text-muted";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft sm:p-6">
+    <section className="rounded-[22px] border border-line bg-paper p-5 sm:p-6">
       <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
@@ -34,7 +34,7 @@ function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
       className={`relative h-[24px] w-[42px] shrink-0 rounded-full transition-colors ${on ? "bg-brand-500" : "bg-line"}`}
     >
       <span
-        className={`absolute top-[2px] h-[20px] w-[20px] rounded-full bg-white shadow-soft transition-transform ${on ? "translate-x-[20px]" : "translate-x-[2px]"}`}
+        className={`absolute top-[2px] h-[20px] w-[20px] rounded-full bg-white transition-transform ${on ? "translate-x-[20px]" : "translate-x-[2px]"}`}
       />
     </button>
   );

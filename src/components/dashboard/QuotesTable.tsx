@@ -71,7 +71,7 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
         </button>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-[26px] border border-line bg-paper shadow-soft">
+      <div className="mt-4 overflow-hidden rounded-[26px] border border-line bg-paper">
         <table className="w-full text-left">
           <thead>
             <tr className="border-b border-line text-[12px] uppercase tracking-wide text-faint">

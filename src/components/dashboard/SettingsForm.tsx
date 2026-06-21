@@ -86,7 +86,7 @@ export default function SettingsForm({
   return (
     <div className="space-y-5">
       {/* Business profile */}
-      <form onSubmit={saveProfile} className="rounded-[22px] border border-line bg-paper p-5 shadow-soft sm:p-6">
+      <form onSubmit={saveProfile} className="rounded-[22px] border border-line bg-paper p-5 sm:p-6">
         <h2 className="text-[16px] font-semibold text-ink">Business profile</h2>
         <p className="mt-0.5 text-[13px] text-faint">Shown on your quotes, invoices and customer portal.</p>
         <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -120,7 +120,7 @@ export default function SettingsForm({
       </form>
 
       {/* Your quote link */}
-      <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft sm:p-6">
+      <div className="rounded-[22px] border border-line bg-paper p-5 sm:p-6">
         <h2 className="text-[16px] font-semibold text-ink">Your quote link</h2>
         <p className="mt-0.5 text-[13px] text-faint">Share this so customers can self-quote.</p>
         <div className="mt-3 flex items-center gap-2">
@@ -141,7 +141,7 @@ export default function SettingsForm({
       </div>
 
       {/* Invoice branding */}
-      <form onSubmit={saveBranding} className="rounded-[22px] border border-line bg-paper p-5 shadow-soft sm:p-6">
+      <form onSubmit={saveBranding} className="rounded-[22px] border border-line bg-paper p-5 sm:p-6">
         <h2 className="text-[16px] font-semibold text-ink">Invoice branding</h2>
         <p className="mt-0.5 text-[13px] text-faint">
           How your invoices + pay page look.{canBranding ? "" : " Ask an admin to change these."}

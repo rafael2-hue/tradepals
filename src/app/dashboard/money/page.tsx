@@ -18,7 +18,7 @@ function gbp(n: number, dp = 2): string {
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+    <div className="rounded-[22px] border border-line bg-paper p-5">
       <p className="text-[13px] text-faint">{label}</p>
       <p className="mt-1.5 text-[24px] font-medium tracking-[-0.02em] text-ink">{value}</p>
       {sub ? <p className="mt-0.5 text-[12px] text-faint">{sub}</p> : null}
@@ -38,7 +38,7 @@ export default async function MoneyPage() {
   ]);
 
   return (
-    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
+    <div className="h-full overflow-y-auto p-4 sm:p-6">
 {/* Earnings — money in, your share, available to pay out (no fee line — WEB-60) */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Tile label="Money in" value={gbp(earnings.moneyIn)} sub={`${earnings.paidCount} paid invoices`} />
@@ -48,7 +48,7 @@ export default async function MoneyPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {/* Payout balance */}
-        <section className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+        <section className="rounded-[22px] border border-line bg-paper p-5">
           <h2 className="text-[15px] font-semibold text-ink">Payout balance</h2>
           <dl className="mt-3 space-y-2.5">
             <div className="flex justify-between">
@@ -78,7 +78,7 @@ export default async function MoneyPage() {
         </section>
 
         {/* Payout history */}
-        <section className="overflow-hidden rounded-[22px] border border-line bg-paper shadow-soft lg:col-span-2">
+        <section className="overflow-hidden rounded-[22px] border border-line bg-paper lg:col-span-2">
           <div className="flex items-baseline justify-between px-5 pt-5">
             <h2 className="text-[15px] font-semibold text-ink">Payout history</h2>
             <Link href="/dashboard/invoices" className="text-[13px] text-brand-600 hover:underline">

@@ -22,7 +22,7 @@ export default async function ReportingPage({
   const data = await getReportData(ctx, { range, granularity });
 
   return (
-    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
+    <div className="h-full overflow-y-auto p-4 sm:p-6">
 <ReportingView data={data} />
     </div>
   );

@@ -46,8 +46,8 @@ export default async function SettingsPage() {
   const canBank = access.can("bank_details");
 
   return (
-    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
-      <section className="mb-5 rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+    <div className="h-full overflow-y-auto p-4 sm:p-6">
+      <section className="mb-5 rounded-[22px] border border-line bg-paper p-5">
         <h2 className="text-[15px] font-semibold text-ink">Admin &amp; tools</h2>
         <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {settingsNav(ctx).map(({ href, label, icon: Icon }) => (
@@ -88,7 +88,7 @@ export default async function SettingsPage() {
 
         {/* Right column — read-only status */}
         <div className="space-y-5">
-          <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+          <div className="rounded-[22px] border border-line bg-paper p-5">
             <h2 className="text-[15px] font-semibold text-ink">Plan</h2>
             <p className="mt-2 text-[24px] font-medium tracking-[-0.02em] text-ink">{TIER_LABEL[tier]}</p>
             <p className="mt-0.5 text-[13px] text-faint">{row.quotes_used_this_period ?? 0} quotes used this period</p>
@@ -97,7 +97,7 @@ export default async function SettingsPage() {
             </p>
           </div>
 
-          <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+          <div className="rounded-[22px] border border-line bg-paper p-5">
             <h2 className="text-[15px] font-semibold text-ink">Payments &amp; payouts</h2>
             <div className="mt-2">
               <StatusRow label="Card payments" value={row.stripe_charges_enabled ? "Ready" : "Not set up"} ok={!!row.stripe_charges_enabled} />
@@ -114,7 +114,7 @@ export default async function SettingsPage() {
             alreadyEnabled={!!row.stripe_charges_enabled && !!row.stripe_payouts_enabled}
           />
 
-          <div className="rounded-[22px] border border-line bg-paper p-5 shadow-soft">
+          <div className="rounded-[22px] border border-line bg-paper p-5">
             <h2 className="text-[15px] font-semibold text-ink">Account</h2>
             <div className="mt-3 flex flex-col gap-2 text-[14px]">
               <Link href="/privacy" className="text-muted hover:text-ink">Privacy policy</Link>

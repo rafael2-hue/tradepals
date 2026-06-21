@@ -38,7 +38,7 @@ export default async function ToolsPage() {
   });
 
   return (
-    <div className="px-4 py-5 sm:px-6 lg:h-[100dvh] lg:overflow-y-auto lg:p-6">
+    <div className="h-full overflow-y-auto p-4 sm:p-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {tools.map((t) => {
           const Icon = t.icon;
@@ -60,7 +60,7 @@ export default async function ToolsPage() {
             <Link
               key={t.name}
               href={t.href}
-              className="rounded-[22px] border border-line bg-paper p-5 shadow-soft transition-colors hover:border-brand-200"
+              className="rounded-[22px] border border-line bg-paper p-5 transition-colors hover:border-brand-200"
             >
               {inner}
             </Link>
