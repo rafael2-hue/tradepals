@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TYPE } from "@/lib/type-scale";
 
 /**
  * Placeholder panel for control-center sections that later WEB tickets fill in.
@@ -18,7 +19,7 @@ export default function ComingSoon({
   return (
     <div className="px-6 py-8 sm:px-10 sm:py-10">
       <div className="flex items-center gap-3">
-        <h1 className="text-[26px] font-medium tracking-[-0.02em] text-ink">{title}</h1>
+        <h1 className={`${TYPE.pageTitle} text-ink`}>{title}</h1>
         <span className="rounded-full bg-canvas px-2.5 py-1 text-[12px] font-medium text-faint">
           {ticket}
         </span>

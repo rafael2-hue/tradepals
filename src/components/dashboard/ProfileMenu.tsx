@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef } from "react";
 import { Settings, LogOut, ChevronDown, Users, ArrowLeftRight } from "lucide-react";
 import { TIER_LABEL } from "@/lib/access";
+import { TYPE } from "@/lib/type-scale";
 import { useAuth } from "./AuthProvider";
 import { signOut } from "@/app/dashboard/actions";
 
@@ -20,7 +21,7 @@ export default function ProfileMenu() {
     if (detailsRef.current) detailsRef.current.open = false;
   };
 
-  const itemCls = "flex items-center gap-3 px-4 py-2.5 text-[14px] text-muted hover:bg-canvas hover:text-ink";
+  const itemCls = `flex items-center gap-3 px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`;
 
   return (
     <details ref={detailsRef} className="group relative">
@@ -34,7 +35,7 @@ export default function ProfileMenu() {
           </span>
         )}
         <div className="min-w-0 flex-1 text-left">
-          <p className="truncate text-[15px] font-semibold text-ink">{ctx.businessName}</p>
+          <p className={`truncate ${TYPE.trigger} text-ink`}>{ctx.businessName}</p>
           <p className="text-[12px] text-faint">Control center</p>
         </div>
         <ChevronDown className="h-4 w-4 shrink-0 text-faint transition-transform group-open:rotate-180" />
@@ -70,14 +71,14 @@ export default function ProfileMenu() {
             type="button"
             disabled
             title="Single workspace"
-            className="flex w-full cursor-default items-center gap-3 px-4 py-2.5 text-[14px] text-faint"
+            className={`flex w-full cursor-default items-center gap-3 px-4 py-2.5 ${TYPE.item} text-faint`}
           >
             <ArrowLeftRight className="h-[18px] w-[18px]" strokeWidth={2} /> Switch workspace
           </button>
         </div>
 
         <form action={signOut} className="border-t border-line">
-          <button type="submit" className="flex w-full items-center gap-3 px-4 py-2.5 text-[14px] text-muted hover:bg-canvas hover:text-ink">
+          <button type="submit" className={`flex w-full items-center gap-3 px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}>
             <LogOut className="h-[18px] w-[18px]" strokeWidth={2} /> Log out
           </button>
         </form>

@@ -7,6 +7,7 @@ import { JOB_STATUS_META } from "@/lib/jobs-types";
 import CustomerForm from "@/components/dashboard/CustomerForm";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import Panel from "@/components/dashboard/Panel";
+import { TYPE } from "@/lib/type-scale";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
         >
           <ArrowLeft className="h-4 w-4" /> Customers
         </Link>
-        <h1 className="mt-3 text-[24px] font-medium tracking-[-0.02em] text-ink">{c.name}</h1>
+        <h1 className={`mt-3 ${TYPE.pageTitle} text-ink`}>{c.name}</h1>
       </div>
 
       {/* Two panels — each scrolls independently */}

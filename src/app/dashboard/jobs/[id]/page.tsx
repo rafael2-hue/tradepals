@@ -15,6 +15,7 @@ import JobNotes from "@/components/dashboard/JobNotes";
 import PassLead from "@/components/dashboard/PassLead";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import Panel from "@/components/dashboard/Panel";
+import { TYPE } from "@/lib/type-scale";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +100,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           <ArrowLeft className="h-4 w-4" /> Pipeline
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="text-[24px] font-medium tracking-[-0.02em] text-ink">{job.customer}</h1>
+          <h1 className={`${TYPE.pageTitle} text-ink`}>{job.customer}</h1>
           <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
           <span className="text-[13px] capitalize text-faint">{job.source} job</span>
         </div>
