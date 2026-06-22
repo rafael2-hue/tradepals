@@ -60,7 +60,7 @@
   /* Utility buttons — a barely-there grey border + a light shadow, so they
      delineate on the canvas like the cards (#12) but don't shout (WEB-133, #13).
      First layer = a faint 1px ring (the "border"); then a slightly bumped shadow. */
-  --shadow-button: 0 0 0 1px rgba(13, 13, 13, 0.05), 0 1px 2px rgba(13, 13, 13, 0.09), 0 1px 1px rgba(13, 13, 13, 0.04);
+  --shadow-button: 0 0 0 1px rgba(13, 13, 13, 0.03), 0 1px 2px rgba(13, 13, 13, 0.12), 0 1px 2px rgba(13, 13, 13, 0.05);
 }
 
 html {
