@@ -45,8 +45,8 @@ export default async function ToolsPage() {
           const Icon = t.icon;
           const inner = (
             <>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-                <Icon className="h-5 w-5" strokeWidth={2} />
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-canvas text-ink">
+                <Icon className="h-5 w-5" />
               </div>
               <div className="mt-3 flex items-center gap-2">
                 <p className="text-[13px] font-semibold text-ink">{t.name}</p>
@@ -61,7 +61,7 @@ export default async function ToolsPage() {
             <Link
               key={t.name}
               href={t.href}
-              className="rounded-[18px] border border-line bg-paper p-5 transition-colors hover:border-brand-200"
+              className="rounded-[18px] border border-line bg-paper p-5 transition-colors hover:border-ink/20"
             >
               {inner}
             </Link>

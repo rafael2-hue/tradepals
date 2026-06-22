@@ -42,6 +42,15 @@ export type NavItem = {
 
 const NAV: NavItem[] = [
   { href: "/dashboard/inbox", label: "Inbox", icon: Inbox, ticket: "WEB-97", section: "primary" },
+  // Schedule sits directly under Inbox, above Workspace (WEB-129). Team-tier, admins.
+  {
+    href: "/dashboard/schedule",
+    label: "Schedule",
+    icon: Calendar,
+    ticket: "WEB-129",
+    section: "primary",
+    show: (a) => a.isAdmin,
+  },
 
   // ── Workspace ─────────────────────────────────────────────────────────────
   { href: "/dashboard/jobs", label: "Jobs", icon: Briefcase, ticket: "WEB-33", section: "workspace" },
@@ -49,14 +58,6 @@ const NAV: NavItem[] = [
   { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace" },
   { href: "/dashboard/tools", label: "Tools", icon: Wrench, ticket: "WEB-99", section: "workspace" },
   { href: "/dashboard/documents", label: "Documents", icon: Folder, ticket: "WEB-128", section: "workspace" },
-  {
-    href: "/dashboard/schedule",
-    label: "Schedule",
-    icon: Calendar,
-    ticket: "WEB-129",
-    section: "workspace",
-    show: (a) => a.isAdmin,
-  },
 
   // ── Admin / run-the-business tools — live in the Settings page (WEB-82) ─────
   {

@@ -24,7 +24,7 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
 3. **Mirror the phone app's design language** (cards, type scale, spacing) — this is one product, not a cousin.
 4. **Create/edit happen in modals** over a blurred background — thin list pages, no multi-page journeys. The **full-page editors** (the exceptions) are **Certificates** and the **PDF editor**.
 5. **One consistent type scale (like Linear).** Define it ONCE as shared tokens and use it everywhere — all sibling items share a size, section labels are a *smaller* muted label, and nothing is dramatically bigger than its neighbours. Guide: nav + menu items ~13px medium · section labels (e.g. "Workspace") ~11–12px muted, **normal case — NOT uppercase** · page titles ~20–24px semibold. **Weight: body ~450 (Inter reads thin at 400 on white — Linear's body sits heavier); nav / table / UI text 500; emphasis & headings 600. Never 300/400 as the default. Font is Inter (variable) + `-webkit-font-smoothing: antialiased` — don't swap it, it's what Linear uses.** Never set ad-hoc font sizes per component.
-6. **Icons sparingly.** The main nav uses icons; the **account/profile dropdown does not** (text only). Don't put icons on everything.
+6. **Icons sparingly + neutral.** The main nav uses icons; the **account/profile dropdown does not** (text only). Don't put icons on everything. Icon colour and any icon tile/background are **neutral (onyx / grey), never blue** — blue is money-only (#2).
 7. **Minimal lines; borderless tables.** No hairline/divider lines in the sidebar, gray areas, section headers or dropdown menus — separate with **spacing + gray/white contrast**. **Tables are borderless too** — no row dividers, no underline under the column header; rows separate by **subtle hover-highlight + spacing** (like Linear). The only intentional line in the app is the **full-width page-header divider** (see #9).
 8. **Restrained roundness.** Keep corner radii **tight** (engineer-grade, not playful). Use the shared radius tokens; never inflate them per component.
 9. **Consistent in-canvas page header.** Every page uses the same header stack inside the canvas:
@@ -44,7 +44,9 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
 
 ## Navigation (canonical — see Linear WEB-82)
 
-`📥 Inbox` (landing) · `⭐ Favorites` · **Workspace** (`Jobs` · `Projects` · `Customers` · `Tools` → a catalog page of Quote/Invoice/Certificate/Test) · two corner menus (top-left = profile management, bottom-left = help & resources).
+`📥 Inbox` (landing) · `📅 Schedule` · `⭐ Favorites` · **Workspace** (`Jobs` · `Projects` · `Customers` · `Document Folder` · `Tools` → a catalog page of Quote/Invoice/Certificate/Test) · two corner menus (top-left = profile management, bottom-left = help & resources). **Schedule** sits directly under Inbox, above Workspace (WEB-129); **Document Folder** lives in Workspace (WEB-128).
+
+**AI assistant:** a small **"Ask …" pill beneath the canvas** (on the gray, like Linear's *Ask Linear*) + a history icon; clicking opens the assistant panel **above** it, dockable to a right column (WEB-139). Our Orb identity + palette, neutral styling — close to Linear's layout, not a copy.
 
 **No money/Home dashboard** — TradePals is a *workflow* tool, not a money tool, so the landing is the Inbox. Admin settings (Money, Integrations, Developers, AI Training, Referrals) live inside the Settings page.
 
