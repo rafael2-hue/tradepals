@@ -72,6 +72,7 @@ export default function JobsTable() {
 
   // ── Selection + bulk actions (WEB-48) ──────────────────────────────────────
   const allSelected = sorted.length > 0 && sorted.every((r) => selected.has(r.id));
+  const hasSelection = selected.size > 0;
   const selectedRows = sorted.filter((r) => selected.has(r.id));
   function toggleRow(id: string) {
     setSelected((prev) => {
@@ -202,14 +203,16 @@ export default function JobsTable() {
           <div className="">
             <table className="w-full text-left">
               <thead>
-                <tr className="text-[12px] uppercase tracking-wide text-faint">
+                <tr className="group text-[12px] uppercase tracking-wide text-faint">
                   <th className="w-10 px-5 py-3">
                     <input
                       type="checkbox"
                       checked={allSelected}
                       onChange={toggleAll}
                       aria-label="Select all"
-                      className="h-4 w-4 cursor-pointer align-middle accent-brand-500"
+                      className={`h-4 w-4 cursor-pointer align-middle accent-brand-500 transition-opacity ${
+                        hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                      }`}
                     />
                   </th>
                   <th className="px-5 py-3 font-medium">
@@ -248,7 +251,7 @@ export default function JobsTable() {
                       <tr
                         key={r.id}
                         onClick={() => router.push(`/dashboard/jobs/${r.id}`)}
-                        className={`cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg ${
+                        className={`group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg ${
                           selected.has(r.id) ? "bg-brand-50" : ""
                         }`}
                       >
@@ -258,7 +261,9 @@ export default function JobsTable() {
                             checked={selected.has(r.id)}
                             onChange={() => toggleRow(r.id)}
                             aria-label={`Select ${r.customer}`}
-                            className="h-4 w-4 cursor-pointer align-middle accent-brand-500"
+                            className={`h-4 w-4 cursor-pointer align-middle accent-brand-500 transition-opacity ${
+                              selected.has(r.id) || hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                            }`}
                           />
                         </td>
                         <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
