@@ -15,6 +15,7 @@ import {
   Code2,
   Share2,
   Calendar,
+  Folder,
   type LucideIcon,
 } from "@/lib/icons";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
@@ -47,6 +48,7 @@ const NAV: NavItem[] = [
   { href: "/dashboard/projects", label: "Projects", icon: FolderKanban, ticket: "WEB-98", section: "workspace" },
   { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace" },
   { href: "/dashboard/tools", label: "Tools", icon: Wrench, ticket: "WEB-99", section: "workspace" },
+  { href: "/dashboard/documents", label: "Documents", icon: Folder, ticket: "WEB-128", section: "workspace" },
   {
     href: "/dashboard/schedule",
     label: "Schedule",
