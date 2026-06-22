@@ -105,10 +105,9 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           </div>
         </Panel>
 
-        {/* Context panel */}
+        {/* Context — separate collapsible cards (WEB-116) */}
         <RecordAside>
-        <Panel className="shrink-0 lg:w-[360px] lg:min-h-0 lg:overflow-y-auto">
-          <div className="divide-y divide-line px-5">
+        <div className="flex shrink-0 flex-col gap-4 lg:w-[360px] lg:min-h-0 lg:overflow-y-auto">
             <CollapsibleCard title="Job history" count={history.length}>
               {history.length === 0 ? (
                 <p className="text-[13px] text-faint">No jobs yet.</p>
@@ -169,8 +168,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                 </div>
               </CollapsibleCard>
             ) : null}
-          </div>
-        </Panel>
+        </div>
         </RecordAside>
       </div>
       </RecordDetailsProvider>
