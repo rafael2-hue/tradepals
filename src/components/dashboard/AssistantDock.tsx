@@ -1,0 +1,116 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Clock, Plus, X, PanelRight } from "@/lib/icons";
+import AssistantChat from "./AssistantChat";
+
+/**
+ * Assistant launcher + panel (WEB-139). A small "Ask" pill sits on the gray
+ * beneath the canvas (à la Linear's "Ask Linear") with a history icon; clicking
+ * opens the chat panel in place, above the pill. A dock toggle pins it as a
+ * persistent right-side column. Our Orb + neutral palette — adapted, not a copy.
+ */
+function OrbMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <circle cx="10.5" cy="13.5" r="6.4" />
+      <circle cx="18.2" cy="6.4" r="2.6" />
+    </svg>
+  );
+}
+
+export default function AssistantDock() {
+  const [open, setOpen] = useState(false);
+  const [docked, setDocked] = useState(false);
+  const [chatKey, setChatKey] = useState(0); // bump to start a fresh conversation
+
+  // Escape closes the floating panel (docked column stays — rule #10).
+  useEffect(() => {
+    if (!open || docked) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, docked]);
+
+  const iconBtn =
+    "flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-canvas hover:text-ink";
+
+  const header = (
+    <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
+      <OrbMark className="h-4 w-4 text-ink" />
+      <span className="text-[13px] font-medium text-ink">New conversation</span>
+      <div className="ml-auto flex items-center gap-0.5">
+        <button onClick={() => setChatKey((k) => k + 1)} title="New chat" className={iconBtn}>
+          <Plus className="h-4 w-4" />
+        </button>
+        <button
+          onClick={() => setDocked((d) => !d)}
+          title={docked ? "Float" : "Dock to side"}
+          className={`${iconBtn} ${docked ? "bg-canvas text-ink" : ""}`}
+        >
+          <PanelRight className="h-4 w-4" />
+        </button>
+        <button
+          onClick={() => {
+            setOpen(false);
+            setDocked(false);
+          }}
+          title="Close"
+          className={iconBtn}
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+
+  // Docked: a persistent right-side column (no backdrop).
+  if (docked) {
+    return (
+      <aside className="fixed right-0 top-0 z-40 flex h-full w-[380px] flex-col border-l border-line bg-paper shadow-soft">
+        {header}
+        <div className="min-h-0 flex-1">
+          <AssistantChat key={chatKey} />
+        </div>
+      </aside>
+    );
+  }
+
+  return (
+    <>
+      {open ? (
+        <>
+          {/* dismiss on outside-click (#10) */}
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="fixed bottom-16 left-3 z-50 flex h-[560px] max-h-[calc(100vh-6rem)] w-[380px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-lift">
+            {header}
+            <div className="min-h-0 flex-1">
+              <AssistantChat key={chatKey} />
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      {/* Trigger pill on the gray, beneath the canvas (bottom-left). */}
+      <div className="fixed bottom-3 left-3 z-30 flex items-center gap-1.5">
+        <button
+          onClick={() => setOpen((o) => !o)}
+          className="flex h-9 items-center gap-2 rounded-full bg-paper px-3.5 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
+        >
+          <OrbMark className="h-4 w-4 text-ink" />
+          Ask
+        </button>
+        <button
+          onClick={() => setOpen(true)}
+          title="History"
+          aria-label="Conversation history"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink"
+        >
+          <Clock className="h-4 w-4" />
+        </button>
+      </div>
+    </>
+  );
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Send, Loader2, Bot } from "@/lib/icons";
+import { Send, Loader2 } from "@/lib/icons";
 import { askAssistant, type ChatMsg } from "@/app/dashboard/assistant/actions";
 
 const STARTERS = [
@@ -11,7 +11,21 @@ const STARTERS = [
   "How many certs are outstanding?",
 ];
 
-/** Read-only AI assistant chat (WEB-46). */
+/** Our assistant mark — a sphere + a small orbiting one (the Orb), not a robot. */
+function OrbMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <circle cx="10.5" cy="13.5" r="6.4" />
+      <circle cx="18.2" cy="6.4" r="2.6" />
+    </svg>
+  );
+}
+
+/**
+ * Read-only AI assistant chat (WEB-46 / WEB-139). Chrome-less: the parent (the
+ * dock panel or the standalone page) provides the bordered frame. Neutral palette
+ * — no decorative blue (#2/#6); the Orb is our identity, not a robot avatar.
+ */
 export default function AssistantChat() {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
@@ -38,14 +52,14 @@ export default function AssistantChat() {
   }
 
   return (
-    <div className="flex h-full min-h-[420px] w-full flex-col rounded-[18px] border border-line bg-paper">
+    <div className="flex h-full w-full flex-col bg-paper">
       <div className="flex-1 space-y-4 overflow-y-auto p-5">
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600">
-              <Bot className="h-6 w-6" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-canvas text-ink">
+              <OrbMark className="h-6 w-6" />
             </div>
-            <p className="mt-3 text-[13px] font-medium text-ink">Ask about your business</p>
+            <p className="mt-3 text-[13px] font-medium text-ink">How can I help?</p>
             <p className="mt-1 text-[13px] text-faint">Outstanding work, money owed, what to chase next.</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {STARTERS.map((s) => (
@@ -64,7 +78,7 @@ export default function AssistantChat() {
             <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
                 className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[13px] ${
-                  m.role === "user" ? "bg-brand-500 text-white" : "border border-line bg-canvas text-ink"
+                  m.role === "user" ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
                 }`}
               >
                 {m.text}
@@ -88,13 +102,13 @@ export default function AssistantChat() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && ask(input)}
-          placeholder="Ask anything about your business…"
-          className="h-[44px] flex-1 rounded-full border border-line bg-canvas px-4 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+          placeholder="Ask anything…"
+          className="h-[44px] flex-1 rounded-full border border-line bg-canvas px-4 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
         />
         <button
           onClick={() => ask(input)}
           disabled={pending || !input.trim()}
-          className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-brand-500 text-white hover:bg-brand-600 disabled:opacity-50"
+          className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-ink text-white hover:bg-ink-700 disabled:opacity-50"
           aria-label="Send"
         >
           <Send className="h-4 w-4" />

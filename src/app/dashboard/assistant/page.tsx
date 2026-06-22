@@ -10,7 +10,7 @@ export default async function AssistantPage() {
 
   return (
     <Page breadcrumb={[{ label: "Assistant" }]} title="Assistant" scroll={false}>
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl overflow-hidden rounded-[18px] border border-line bg-paper">
         <AssistantChat />
       </div>
     </Page>
