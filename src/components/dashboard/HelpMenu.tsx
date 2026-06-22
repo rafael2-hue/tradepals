@@ -45,7 +45,7 @@ export default function HelpMenu() {
         )}
       </MenuButton>
 
-      <MenuItems side="top" align="start" width={256}>
+      <MenuItems side="top" align="start" width={300}>
         {ITEMS.map(({ label, icon: Icon, href }) => (
           <Link
             key={label}
@@ -56,17 +56,24 @@ export default function HelpMenu() {
           </Link>
         ))}
 
-        {/* What's new — 3 latest updates inline under a splitter (WEB-122) */}
-        <div className="mt-1 border-t border-line px-4 pb-3 pt-2.5">
-          <p className="pb-1.5 text-[12px] font-medium text-faint">What&apos;s new</p>
-          <div className="space-y-2">
-            {CHANGELOG.slice(0, 3).map((e) => (
-              <div key={e.date}>
-                <p className="text-[11px] text-faint">{e.date}</p>
-                <p className="text-[13px] leading-snug text-ink">{e.title}</p>
+        {/* What's new — 3 latest updates as a timeline under a splitter (WEB-122/126) */}
+        <div className="mt-1 border-t border-line px-4 pb-3 pt-3">
+          <p className="pb-2 text-[12px] font-medium text-faint">What&apos;s new</p>
+          {CHANGELOG.slice(0, 3).map((e, i, arr) => (
+            <div key={e.date} className="flex gap-2.5">
+              {/* dotted timeline rail + filled marker */}
+              <div className="flex flex-col items-center">
+                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
+                {i < arr.length - 1 ? (
+                  <span className="my-0.5 w-px flex-1 border-l border-dashed border-line" />
+                ) : null}
               </div>
-            ))}
-          </div>
+              <div className="pb-3 last:pb-0">
+                <p className="truncate text-[13px] leading-snug text-ink">{e.title}</p>
+                <p className="mt-0.5 text-[11px] text-faint">{e.date}</p>
+              </div>
+            </div>
+          ))}
         </div>
       </MenuItems>
     </Menu>

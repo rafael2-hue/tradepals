@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check } from "@/lib/icons";
+import { Check, Plus } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import {
   reassignJob,
@@ -14,15 +14,16 @@ import {
 import type { JobStatus, StaffLite } from "@/lib/jobs-types";
 
 /**
- * Editable record Properties (WEB-115). Linear-style inline edit: click a value →
- * dismissible popover → it persists. Assignee → assign_job RPC; Status → the
- * existing forward transitions; Priority / Target date / Labels → the job's quote
- * JSONB (updateJobMeta, no schema change). Customer stays a link for now.
+ * Editable record Properties (WEB-115 / WEB-127). Linear-style inline edit: every
+ * field is hover + click to pick; empty fields show an "＋ Add X" control; the
+ * value/control is left-aligned next to its label. Assignee → assign_job RPC;
+ * Status → existing forward transitions; Priority / Target date / Labels → the job
+ * quote JSONB (updateJobMeta, no schema change).
  */
 const PRIORITIES = ["Urgent", "High", "Medium", "Low"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const VALUE_BTN =
-  "rounded-md px-1.5 py-0.5 text-[13px] text-ink transition-colors hover:bg-canvas data-[open]:bg-canvas disabled:opacity-50";
+const TRIGGER =
+  "flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[13px] text-ink transition-colors hover:bg-canvas data-[open]:bg-canvas disabled:opacity-50";
 const ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 
 function fmtDate(d: string): string {
@@ -33,10 +34,19 @@ function fmtDate(d: string): string {
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-[28px] items-center justify-between gap-3">
-      <dt className="text-[13px] text-faint">{label}</dt>
-      <dd className="min-w-0 text-right">{children}</dd>
+    <div className="flex min-h-[30px] items-center gap-2">
+      <dt className="w-24 shrink-0 text-[13px] text-faint">{label}</dt>
+      <dd className="min-w-0 flex-1 text-left">{children}</dd>
     </div>
+  );
+}
+
+function Add({ label }: { label: string }) {
+  return (
+    <span className="flex items-center gap-1.5 text-faint">
+      <Plus className="h-3.5 w-3.5 shrink-0" />
+      {label}
+    </span>
   );
 }
 
@@ -109,7 +119,7 @@ export default function JobProperties({
   if (canViewMoney && status !== "paid") statusOptions.push({ label: "Mark as paid", fn: markPaid });
 
   return (
-    <dl className="space-y-1.5">
+    <dl className="space-y-1">
       {/* Status */}
       <Row label="Status">
         <Menu>
@@ -120,7 +130,7 @@ export default function JobProperties({
             <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${statusTone}`}>{statusLabel}</span>
           </MenuButton>
           {statusOptions.length > 0 ? (
-            <MenuItems align="end" width={190}>
+            <MenuItems align="start" width={190}>
               {statusOptions.map((o) => (
                 <button key={o.label} onClick={() => run(() => o.fn(jobId))} className={ITEM}>
                   {o.label}
@@ -134,10 +144,10 @@ export default function JobProperties({
       {/* Priority */}
       <Row label="Priority">
         <Menu>
-          <MenuButton className={VALUE_BTN} disabled={pending}>
-            {priority ?? <span className="text-faint">—</span>}
+          <MenuButton className={TRIGGER} disabled={pending}>
+            {priority ? <span>{priority}</span> : <Add label="Add priority" />}
           </MenuButton>
-          <MenuItems align="end" width={170}>
+          <MenuItems align="start" width={170}>
             {PRIORITIES.map((p) => (
               <button key={p} onClick={() => setMeta({ priority: p })} className={ITEM}>
                 <span>{p}</span>
@@ -154,10 +164,10 @@ export default function JobProperties({
       {/* Target date */}
       <Row label="Target date">
         <Menu>
-          <MenuButton className={VALUE_BTN} disabled={pending}>
-            {targetDate ? fmtDate(targetDate) : <span className="text-faint">—</span>}
+          <MenuButton className={TRIGGER} disabled={pending}>
+            {targetDate ? <span>{fmtDate(targetDate)}</span> : <Add label="Add date" />}
           </MenuButton>
-          <MenuItems align="end" width={230} closeOnClick={false} className="p-2">
+          <MenuItems align="start" width={230} closeOnClick={false} className="p-2">
             <input
               type="date"
               defaultValue={targetDate ?? ""}
@@ -165,7 +175,10 @@ export default function JobProperties({
               className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand-400"
             />
             {targetDate ? (
-              <button onClick={() => setMeta({ targetDate: null })} className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink">
+              <button
+                onClick={() => setMeta({ targetDate: null })}
+                className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"
+              >
                 Clear date
               </button>
             ) : null}
@@ -177,16 +190,12 @@ export default function JobProperties({
       <Row label="Assignee">
         {staff.length > 0 ? (
           <Menu>
-            <MenuButton className={VALUE_BTN} disabled={pending}>
-              {assigneeName}
+            <MenuButton className={TRIGGER} disabled={pending}>
+              {assignedTo ? <span>{assigneeName}</span> : <Add label="Add assignee" />}
             </MenuButton>
-            <MenuItems align="end" width={220}>
+            <MenuItems align="start" width={220}>
               {staff.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => run(() => reassignJob(jobId, s.id))}
-                  className={ITEM}
-                >
+                <button key={s.id} onClick={() => run(() => reassignJob(jobId, s.id))} className={ITEM}>
                   <span>{s.isSelf ? `${s.name} (you)` : s.name}</span>
                   {assignedTo === s.id ? <Check className="h-3.5 w-3.5 text-brand-600" /> : null}
                 </button>
@@ -206,14 +215,20 @@ export default function JobProperties({
       {/* Labels */}
       <Row label="Labels">
         <Menu>
-          <MenuButton className={VALUE_BTN} disabled={pending}>
+          <MenuButton className={TRIGGER} disabled={pending}>
             {labels.length > 0 ? (
-              `${labels.length} label${labels.length > 1 ? "s" : ""}`
+              <span className="flex flex-wrap items-center gap-1">
+                {labels.map((l) => (
+                  <span key={l} className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted">
+                    {l}
+                  </span>
+                ))}
+              </span>
             ) : (
-              <span className="text-faint">—</span>
+              <Add label="Add label" />
             )}
           </MenuButton>
-          <MenuItems align="end" width={240} closeOnClick={false} className="p-2">
+          <MenuItems align="start" width={240} closeOnClick={false} className="p-2">
             {labels.length > 0 ? (
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {labels.map((l) => (
