@@ -37,6 +37,36 @@ export async function reassignJob(
   return { error: null };
 }
 
+/**
+ * Persist editable Properties (priority / target date / labels) into the job's
+ * quote JSONB (WEB-115) — additive keys, no schema migration. Writes to the
+ * active quote (official_quote if present, else quote), preserving other keys.
+ */
+export async function updateJobMeta(
+  jobId: string,
+  patch: { priority?: string | null; targetDate?: string | null; labels?: string[] },
+): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { data, error: readErr } = await supabase
+    .from("jobs")
+    .select("official_quote, quote")
+    .eq("id", jobId)
+    .maybeSingle();
+  if (readErr) return { error: readErr.message };
+
+  const which = data?.official_quote ? "official_quote" : "quote";
+  const current = (data?.[which] ?? {}) as Record<string, unknown>;
+  const next: Record<string, unknown> = { ...current };
+  if (patch.priority !== undefined) next.priority = patch.priority;
+  if (patch.targetDate !== undefined) next.target_date = patch.targetDate;
+  if (patch.labels !== undefined) next.labels = patch.labels;
+
+  const { error } = await supabase.from("jobs").update({ [which]: next }).eq("id", jobId);
+  if (error) return { error: error.message };
+  revalidate(jobId);
+  return { error: null };
+}
+
 export async function markComplete(jobId: string): Promise<{ error: string | null }> {
   const supabase = await createClient();
   const { error } = await supabase

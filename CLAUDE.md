@@ -33,6 +33,7 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
    - the **content**.
 10. **Menus & popovers are dismissible and exclusive.** Every dropdown/menu/popover closes on **outside-click** and **Escape**, only **one is open at a time**, and closes **on select**. Build on a popover primitive (Radix / Headless UI / Floating UI), never hand-rolled — and never allow click-through to the app while a menu is open.
 11. **One search, minimal chrome.** A single **global search** (by the account) — **no per-page search bars**. Collapse list controls (status filters, staff, view toggle, export) into the header's **round action-cluster buttons**, not inline chips/dropdowns in the content.
+12. **Card components on the white canvas.** Cards (record-panel cards, content cards) are **white surfaces delineated by a very subtle border** (Linear-style) — a soft shadow alone doesn't read white-on-white, so don't let them blend into the canvas. Their **titles are medium weight + dark-grey, not bold/black**. (Tables stay borderless — #7.)
 
 ---
 

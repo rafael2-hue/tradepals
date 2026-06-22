@@ -197,7 +197,14 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 assigneeName={assigneeName}
                 statusLabel={chip.label}
                 statusTone={chip.tone}
+                status={job.status}
+                completed={job.completed}
+                value={job.value}
+                canViewMoney={access.can("view_financials")}
                 customer={job.customer}
+                priority={job.priority}
+                targetDate={job.targetDate}
+                labels={job.labels}
               />
             </CollapsibleCard>
             {hasOriginal ? (

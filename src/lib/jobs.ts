@@ -38,6 +38,9 @@ type Quote = {
   notes?: string | null;
   total_estimate_low?: number;
   total_estimate_high?: number;
+  priority?: string | null;
+  target_date?: string | null;
+  labels?: string[] | null;
 } | null;
 
 type JobRowDb = {
@@ -149,6 +152,9 @@ export async function getJob(id: string): Promise<JobDetail | null> {
     lat: row.customer_lat,
     lng: row.customer_lng,
     notes: splitNotes(active?.notes),
+    priority: active?.priority ?? null,
+    targetDate: active?.target_date ?? null,
+    labels: Array.isArray(active?.labels) ? active.labels : [],
     description: row.quote?.customer_description?.trim() || null,
     jobSummary: active?.job_summary?.trim() || null,
     photos: (row.customer_photos ?? []).filter(

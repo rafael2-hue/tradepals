@@ -46,6 +46,9 @@ export type JobDetail = {
   notes: string[];
   description: string | null;
   jobSummary: string | null;
+  priority: string | null;
+  targetDate: string | null;
+  labels: string[];
   photos: string[];
 };
 
