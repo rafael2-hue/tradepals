@@ -20,7 +20,7 @@ export default function RoundIconButton({
   onClick?: () => void;
   active?: boolean;
 }) {
-  const cls = `relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper shadow-button transition-colors hover:text-ink ${
+  const cls = `relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper shadow-button transition-colors hover:text-ink ${
     active ? "text-brand-600" : "text-muted"
   }`;
   const inner = <Icon className="h-4 w-4" strokeWidth={2} />;

@@ -39,7 +39,7 @@ export default function ScheduleView({ jobs, todayISO }: { jobs: JobRow[]; today
   const end = days[6];
   const rangeLabel = `${monday.getUTCDate()} ${MONTHS[monday.getUTCMonth()]} – ${end.getUTCDate()} ${MONTHS[end.getUTCMonth()]} ${end.getUTCFullYear()}`;
 
-  const arrow = "flex h-8 w-8 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink";
+  const arrow = "flex h-7 w-7 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink";
 
   return (
     <div className="flex h-full flex-col">
