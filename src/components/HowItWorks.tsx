@@ -1,4 +1,4 @@
-import { Mic, Sparkles, CreditCard, ShieldCheck } from "lucide-react";
+import { Mic, Sparkles, CreditCard, ShieldCheck } from "@/lib/icons";
 import { Container } from "./ui/Container";
 import { Eyebrow } from "./ui/Eyebrow";
 

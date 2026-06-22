@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Download } from "lucide-react";
+import { Search, Download } from "@/lib/icons";
 import {
   CERT_TYPE_META,
   CERT_STATUS_META,

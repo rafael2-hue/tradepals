@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getCustomer, listContactsLite } from "@/lib/customers";

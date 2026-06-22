@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, StickyNote, Loader2 } from "lucide-react";
+import { Mail, StickyNote, Loader2 } from "@/lib/icons";
 import { markMessageRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
 import { TYPE } from "@/lib/type-scale";
 import type { InboxMessage, InboxNote } from "@/lib/inbox";

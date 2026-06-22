@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Plus, X } from "lucide-react";
+import { Check, Plus, X } from "@/lib/icons";
 import {
   SERVICE_CATEGORIES,
   PRICING_ADJ_MIN,

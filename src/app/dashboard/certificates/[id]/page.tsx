@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/lib/icons";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import {
   getCertificate,

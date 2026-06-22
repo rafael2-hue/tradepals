@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/lib/icons";
 
 /**
  * Collapsible right-panel card (WEB-77) — the shared kit for the Linear-style

@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/lib/icons";
 import { Container } from "./ui/Container";
 import { Button } from "./ui/Button";
 import { APP_STORE_URL } from "@/lib/links";

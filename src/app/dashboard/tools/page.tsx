@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, Receipt, ShieldCheck, FlaskConical, type LucideIcon } from "lucide-react";
+import { FileText, Receipt, ShieldCheck, FlaskConical, type LucideIcon } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import Page from "@/components/dashboard/Page";

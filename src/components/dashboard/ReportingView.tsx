@@ -1,6 +1,6 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { Download } from "@/lib/icons";
 import { useRouter } from "next/navigation";
 import {
   type ReportData,

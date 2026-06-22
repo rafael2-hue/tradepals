@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutTemplate } from "lucide-react";
+import { LayoutTemplate } from "@/lib/icons";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { listCertificates } from "@/lib/certificates";
 import CertificatesTable from "@/components/dashboard/CertificatesTable";

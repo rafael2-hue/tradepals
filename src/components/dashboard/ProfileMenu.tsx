@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/lib/icons";
 import { TIER_LABEL } from "@/lib/access";
 import { TYPE } from "@/lib/type-scale";
 import { useAuth } from "./AuthProvider";

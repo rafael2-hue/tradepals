@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/lib/icons";
 
 /** Accepts a bare code, a slug, or a full pasted link and returns the slug. */
 function normalizeCode(raw: string): string {

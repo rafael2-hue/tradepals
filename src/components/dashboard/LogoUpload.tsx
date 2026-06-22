@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Upload, Loader2 } from "lucide-react";
+import { Upload, Loader2 } from "@/lib/icons";
 import { uploadLogo } from "@/app/dashboard/settings/actions";
 
 function Slot({ label, kind, url }: { label: string; kind: "company" | "invoice"; url: string | null }) {

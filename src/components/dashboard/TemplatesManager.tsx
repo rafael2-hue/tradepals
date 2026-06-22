@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Upload, Loader2, Trash2, Pencil, Check } from "lucide-react";
+import { Upload, Loader2, Trash2, Pencil, Check } from "@/lib/icons";
 import { createBlueprintFromImage, renameBlueprint, deleteBlueprint } from "@/app/dashboard/certificates/actions";
 import type { Blueprint } from "@/lib/cert-templates";
 

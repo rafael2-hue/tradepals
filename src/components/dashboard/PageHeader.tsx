@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus } from "@/lib/icons";
 import Breadcrumb, { type Crumb } from "./Breadcrumb";
 
 /**

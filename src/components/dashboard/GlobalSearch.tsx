@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Loader2 } from "lucide-react";
+import { Search, Loader2 } from "@/lib/icons";
 import { createClient } from "@/lib/supabase/client";
 import { resolveCustomerName, type JobCustomerFields } from "@/lib/job-customer";
 

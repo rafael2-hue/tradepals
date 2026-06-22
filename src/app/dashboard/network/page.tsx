@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/lib/icons";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { listOutgoingReferrals, listIncomingReferrals, getReferralEarnings } from "@/lib/referrals";
 import OutgoingReferrals from "@/components/dashboard/OutgoingReferrals";

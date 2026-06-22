@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Download } from "lucide-react";
+import { Search, Download } from "@/lib/icons";
 import { INVOICE_STATUS_META, type InvoiceRow, type InvoiceStatus } from "@/lib/invoices-types";
 
 const STATUSES: InvoiceStatus[] = ["unpaid", "invoiced", "paid", "refunded"];

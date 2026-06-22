@@ -1,4 +1,4 @@
-import { Calculator, CreditCard, Fingerprint } from "lucide-react";
+import { Calculator, CreditCard, Fingerprint } from "@/lib/icons";
 import { Container } from "./ui/Container";
 import { Eyebrow } from "./ui/Eyebrow";
 

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { X } from "@/lib/icons";
 import { cancelReferral } from "@/app/dashboard/network/actions";
 import type { OutgoingReferral } from "@/lib/referrals";
 

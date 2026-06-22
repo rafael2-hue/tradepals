@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Check } from "lucide-react";
+import { Copy, Check } from "@/lib/icons";
 import { markInvoicePaid, sendInvoice } from "@/app/dashboard/invoices/actions";
 import type { InvoiceStatus } from "@/lib/invoices-types";
 

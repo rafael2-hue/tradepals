@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { UserPlus, X, Briefcase } from "lucide-react";
+import { UserPlus, X, Briefcase } from "@/lib/icons";
 import {
   STAFF_CAPABILITIES,
   ROLE_META,

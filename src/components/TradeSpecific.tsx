@@ -1,4 +1,4 @@
-import { ShieldCheck, Mic, ScanLine, PenLine } from "lucide-react";
+import { ShieldCheck, Mic, ScanLine, PenLine } from "@/lib/icons";
 import { Container } from "./ui/Container";
 import { Eyebrow } from "./ui/Eyebrow";
 

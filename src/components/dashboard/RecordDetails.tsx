@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { PanelRight } from "lucide-react";
+import { PanelRight } from "@/lib/icons";
 
 /**
  * Open-details state for record views (WEB-110 #9). The header's open-details

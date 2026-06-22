@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, Receipt, ShieldCheck, MapPin } from "lucide-react";
+import { FileText, Receipt, ShieldCheck, MapPin } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import {

@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Loader2, Pencil, ScanLine } from "lucide-react";
+import { Plus, Trash2, Loader2, Pencil, ScanLine } from "@/lib/icons";
 import { saveCertificate, extractCertFromImage } from "@/app/dashboard/certificates/actions";
 import {
   OBSERVATION_CODES,

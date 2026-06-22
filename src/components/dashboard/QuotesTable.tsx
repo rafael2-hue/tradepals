@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Download } from "lucide-react";
+import { Search, Download } from "@/lib/icons";
 import { QUOTE_STAGE_META, type QuoteRow, type QuoteStage } from "@/lib/quotes-types";
 
 const STAGES: QuoteStage[] = ["estimate", "official"];

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check } from "@/lib/icons";
 import { cn } from "@/lib/cn";
 import { Container } from "./ui/Container";
 import { Eyebrow } from "./ui/Eyebrow";

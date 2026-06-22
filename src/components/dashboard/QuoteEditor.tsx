@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Loader2, Pencil } from "lucide-react";
+import { Plus, Trash2, Loader2, Pencil } from "@/lib/icons";
 import { saveOfficialQuote } from "@/app/dashboard/quotes/actions";
 import type { Quote, LineItem, Material } from "@/lib/types";
 

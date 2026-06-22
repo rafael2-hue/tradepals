@@ -10,7 +10,7 @@ import {
   Settings,
   Users2,
   ChevronUp,
-} from "lucide-react";
+} from "@/lib/icons";
 import { TYPE } from "@/lib/type-scale";
 import { CHANGELOG } from "@/lib/changelog";
 import { Menu, MenuButton, MenuItems } from "./Menu";

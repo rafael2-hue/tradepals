@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { X, Loader2 } from "lucide-react";
+import { X, Loader2 } from "@/lib/icons";
 import { saveJobNotes } from "@/lib/job-notes-actions";
 
 /**

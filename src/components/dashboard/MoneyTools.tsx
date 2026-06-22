@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Download } from "lucide-react";
+import { Loader2, Download } from "@/lib/icons";
 import { requestPayout } from "@/app/dashboard/money/actions";
 import { type CashoutResult } from "@/lib/money-types";
 

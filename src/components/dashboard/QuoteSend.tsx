@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Send, Loader2 } from "lucide-react";
+import { Send, Loader2 } from "@/lib/icons";
 import { sendQuote } from "@/app/dashboard/quotes/actions";
 
 /** Email the quote to the customer (WEB-58) via the send-quote edge fn. */

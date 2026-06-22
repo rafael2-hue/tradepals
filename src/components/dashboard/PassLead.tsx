@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Share2, Loader2 } from "lucide-react";
+import { Share2, Loader2 } from "@/lib/icons";
 import { passLead, type SendReferralResult } from "@/app/dashboard/jobs/actions";
 
 /**

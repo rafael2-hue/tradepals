@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Download, ArrowUpDown, X } from "lucide-react";
+import { Download, ArrowUpDown, X } from "@/lib/icons";
 import { JOB_STATUS_META, type JobRow, type JobStatus } from "@/lib/jobs-types";
 import { markComplete, markInvoiced, markPaid } from "@/app/dashboard/jobs/actions";
 import { useJobsFilter } from "./JobsFilter";

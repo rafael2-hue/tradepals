@@ -1,6 +1,6 @@
 "use client";
 
-import { SlidersHorizontal, Download } from "lucide-react";
+import { SlidersHorizontal, Download } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import type { Customer } from "@/lib/customers-types";
 

@@ -1,4 +1,4 @@
-import { Clock, Wallet, FileText, Hourglass, Layers, LineChart } from "lucide-react";
+import { Clock, Wallet, FileText, Hourglass, Layers, LineChart } from "@/lib/icons";
 import { Container } from "./ui/Container";
 import { Eyebrow } from "./ui/Eyebrow";
 

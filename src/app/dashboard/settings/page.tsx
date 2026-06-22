@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut } from "lucide-react";
+import { LogOut } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { settingsNav } from "@/lib/nav";
 import { deriveAccess, TIER_LABEL, type SubscriptionTier } from "@/lib/access";

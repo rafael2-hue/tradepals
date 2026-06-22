@@ -15,7 +15,7 @@ import {
   Code2,
   Share2,
   type LucideIcon,
-} from "lucide-react";
+} from "@/lib/icons";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
 
 /**

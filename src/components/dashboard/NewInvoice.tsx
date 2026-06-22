@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Mic, Square, Sparkles, Plus, Trash2, Loader2 } from "lucide-react";
+import { Mic, Square, Sparkles, Plus, Trash2, Loader2 } from "@/lib/icons";
 import { useMicRecorder, type AudioCapture } from "@/lib/useMicRecorder";
 import { generateInvoiceDraft, createInvoice } from "@/app/dashboard/invoices/actions";
 

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Check, KeyRound, Trash2 } from "lucide-react";
+import { Copy, Check, KeyRound, Trash2 } from "@/lib/icons";
 import { createApiKey, revokeApiKey, deleteApiKey } from "@/app/dashboard/developers/actions";
 
 export type ApiKeyRow = {

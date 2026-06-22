@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Trash2, Merge } from "lucide-react";
+import { Loader2, Trash2, Merge } from "@/lib/icons";
 import { createContact, updateContact, deleteContact, mergeContacts } from "@/app/dashboard/customers/actions";
 
 type Contact = { id: string; name: string; phone: string; email: string; address: string; notes: string };

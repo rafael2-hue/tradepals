@@ -6,7 +6,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Check,
-} from "lucide-react";
+} from "@/lib/icons";
 import { Container } from "./ui/Container";
 import { Eyebrow } from "./ui/Eyebrow";
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, ChevronLeft } from "lucide-react";
+import { ChevronDown, ChevronLeft } from "@/lib/icons";
 import { primaryNav, workspaceNav, settingsNav, type NavItem } from "@/lib/nav";
 import { TYPE } from "@/lib/type-scale";
 import { useAuth } from "./AuthProvider";

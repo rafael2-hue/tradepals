@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Send, Loader2, Bot } from "lucide-react";
+import { Send, Loader2, Bot } from "@/lib/icons";
 import { askAssistant, type ChatMsg } from "@/app/dashboard/assistant/actions";
 
 const STARTERS = [

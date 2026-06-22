@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check } from "lucide-react";
+import { Check } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { reassignJob } from "@/app/dashboard/jobs/actions";
 import type { StaffLite } from "@/lib/jobs-types";
