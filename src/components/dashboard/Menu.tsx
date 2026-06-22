@@ -69,12 +69,15 @@ export function MenuItems({
   align = "start",
   width,
   className = "",
+  closeOnClick = true,
 }: {
   children: ReactNode;
   side?: "top" | "bottom";
   align?: "start" | "end";
   width?: number | string;
   className?: string;
+  /** Menus close on select; set false for filter/view panels that stay open while adjusting. */
+  closeOnClick?: boolean;
 }) {
   const { open, setOpen } = useMenuCtx();
   const ref = useRef<HTMLDivElement>(null);
@@ -101,7 +104,7 @@ export function MenuItems({
       <div
         ref={ref}
         role="menu"
-        onClick={() => setOpen(false)}
+        onClick={closeOnClick ? () => setOpen(false) : undefined}
         style={style}
         className={`absolute z-50 overflow-hidden rounded-2xl bg-paper shadow-lift ${
           align === "end" ? "right-0" : "left-0"
