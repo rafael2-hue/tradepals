@@ -17,6 +17,7 @@ import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import Panel from "@/components/dashboard/Panel";
 import PageHeader from "@/components/dashboard/PageHeader";
 import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
+import JobProperties from "@/components/dashboard/JobProperties";
 
 export const dynamic = "force-dynamic";
 
@@ -189,26 +190,15 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         <RecordAside>
         <div className="flex shrink-0 flex-col gap-4 lg:w-[360px] lg:min-h-0 lg:overflow-y-auto">
             <CollapsibleCard title="Properties">
-              <dl className="space-y-2.5">
-                <PropRow label="Status">
-                  <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
-                </PropRow>
-                <PropRow label="Priority">
-                  <span className="text-[13px] text-faint">—</span>
-                </PropRow>
-                <PropRow label="Target date">
-                  <span className="text-[13px] text-faint">—</span>
-                </PropRow>
-                <PropRow label="Assignee">
-                  <span className="text-[13px] text-ink">{assigneeName}</span>
-                </PropRow>
-                <PropRow label="Customer">
-                  <span className="text-[13px] text-ink">{job.customer}</span>
-                </PropRow>
-                <PropRow label="Labels">
-                  <span className="text-[13px] text-faint">—</span>
-                </PropRow>
-              </dl>
+              <JobProperties
+                jobId={job.id}
+                staff={staff}
+                assignedTo={job.assignedTo}
+                assigneeName={assigneeName}
+                statusLabel={chip.label}
+                statusTone={chip.tone}
+                customer={job.customer}
+              />
             </CollapsibleCard>
             {hasOriginal ? (
               <CollapsibleCard title="Original request">
@@ -268,15 +258,6 @@ function Field({ label, value }: { label: string; value: string }) {
     <div>
       <dt className="text-[12px] text-faint">{label}</dt>
       <dd className="text-[13px] text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function PropRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="text-[13px] text-faint">{label}</dt>
-      <dd className="text-right">{children}</dd>
     </div>
   );
 }
