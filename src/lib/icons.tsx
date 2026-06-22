@@ -69,6 +69,8 @@ import {
   Pulse as _Activity,
   CalendarBlank as _Calendar,
   Folder as _Folder,
+  At as _At,
+  Paperclip as _Paperclip,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -153,3 +155,5 @@ export const Users2 = reg(_Users2);
 export const Activity = reg(_Activity);
 export const Calendar = reg(_Calendar);
 export const Folder = reg(_Folder);
+export const At = reg(_At);
+export const Paperclip = reg(_Paperclip);

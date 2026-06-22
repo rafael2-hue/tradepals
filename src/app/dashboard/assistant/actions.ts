@@ -3,7 +3,7 @@
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getDashboardData } from "@/lib/dashboard-stats";
-import { callGeminiChat } from "@/lib/gemini";
+import { callGeminiChat, callGeminiJSON } from "@/lib/gemini";
 
 export type ChatMsg = { role: "user" | "assistant"; text: string };
 
@@ -45,5 +45,26 @@ export async function askAssistant(messages: ChatMsg[]): Promise<{ ok: boolean; 
     return { ok: true, reply: reply || "Sorry, I couldn't answer that — try rephrasing." };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "The assistant is unavailable right now." };
+  }
+}
+
+/** Voice-chat: transcribe a recorded clip to plain text for the composer (WEB-139). */
+export async function transcribeAudio(
+  audioBase64: string,
+  audioMime: string,
+): Promise<{ ok: boolean; text?: string; error?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  try {
+    const parsed = await callGeminiJSON({
+      prompt:
+        'Transcribe the attached audio to plain text. Return JSON {"text":"..."} containing only the spoken words, no commentary.',
+      audioBase64,
+      audioMime,
+    });
+    const text = parsed && typeof (parsed as { text?: unknown }).text === "string" ? (parsed as { text: string }).text : "";
+    return { ok: true, text };
+  } catch {
+    return { ok: false, error: "Couldn't transcribe — try again or type it." };
   }
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock, Plus, X, PanelRight } from "@/lib/icons";
+import { Clock, Plus, X, PanelRight, ChevronDown } from "@/lib/icons";
+import { Menu, MenuButton, MenuItems } from "./Menu";
 import AssistantChat from "./AssistantChat";
 
 /**
@@ -39,8 +40,22 @@ export default function AssistantDock() {
 
   const header = (
     <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
-      <OrbMark className="h-4 w-4 text-ink" />
-      <span className="text-[13px] font-medium text-ink">New conversation</span>
+      <OrbMark className="h-4 w-4 shrink-0 text-ink" />
+      <Menu>
+        <MenuButton className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] font-medium text-ink transition-colors hover:bg-canvas">
+          New conversation
+          <ChevronDown className="h-3.5 w-3.5 text-faint" />
+        </MenuButton>
+        <MenuItems align="start" width={220}>
+          <button
+            onClick={() => setChatKey((k) => k + 1)}
+            className="flex w-full items-center gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink"
+          >
+            <Plus className="h-4 w-4" /> New conversation
+          </button>
+          <p className="px-4 py-2 text-[12px] text-faint">Past conversations appear here.</p>
+        </MenuItems>
+      </Menu>
       <div className="ml-auto flex items-center gap-0.5">
         <button onClick={() => setChatKey((k) => k + 1)} title="New chat" className={iconBtn}>
           <Plus className="h-4 w-4" />
