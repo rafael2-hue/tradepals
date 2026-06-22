@@ -62,7 +62,7 @@ export default function JobsToolbar() {
           </span>
         </MenuButton>
         <MenuItems align="end" width={250} closeOnClick={false} className="p-3">
-          <p className="px-1 pb-1.5 text-[11px] font-medium uppercase tracking-wide text-faint">Stage</p>
+          <p className="px-1 pb-1.5 text-[11px] font-medium text-faint">Stage</p>
           <div className="flex flex-wrap gap-1.5">
             {chips.map((c) => (
               <button
@@ -87,7 +87,7 @@ export default function JobsToolbar() {
           </label>
           {f.isAdmin && f.staff.length > 0 ? (
             <div className="mt-3">
-              <p className="px-1 pb-1.5 text-[11px] font-medium uppercase tracking-wide text-faint">Staff</p>
+              <p className="px-1 pb-1.5 text-[11px] font-medium text-faint">Staff</p>
               <select
                 value={f.staffFilter}
                 onChange={(e) => f.setStaffFilter(e.target.value)}
@@ -111,7 +111,7 @@ export default function JobsToolbar() {
           <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />
         </MenuButton>
         <MenuItems align="end" width={210} closeOnClick={false} className="p-2">
-          <p className="px-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-faint">Layout</p>
+          <p className="px-2 pb-1 text-[11px] font-medium text-faint">Layout</p>
           <div className="flex gap-1.5 px-1 pb-2">
             {(["list", "board"] as JobsView[]).map((v) => (
               <button
