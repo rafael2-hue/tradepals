@@ -99,7 +99,7 @@ export default function AssistantDock() {
         <>
           {/* dismiss on outside-click (#10) */}
           <div className="absolute inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="absolute bottom-16 left-4 z-40 flex h-[560px] max-h-[calc(100%-5rem)] w-[380px] max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-lift">
+          <div className="absolute bottom-20 right-6 z-40 flex h-[560px] max-h-[calc(100%-6rem)] w-[380px] max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-lift">
             {header}
             <div className="min-h-0 flex-1">
               <AssistantChat key={chatKey} />
@@ -108,22 +108,22 @@ export default function AssistantDock() {
         </>
       ) : null}
 
-      {/* Trigger pill — bottom-left of the canvas area, clear of the sidebar. */}
-      <div className="absolute bottom-4 left-4 z-30 flex items-center gap-1.5">
+      {/* Trigger pill — bottom-right of the canvas area, padded off the edge. */}
+      <div className="absolute bottom-6 right-6 z-30 flex items-center gap-1.5">
         <button
           onClick={() => setOpen((o) => !o)}
-          className="flex h-9 items-center gap-2 rounded-full bg-paper px-3.5 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
+          className="flex h-8 items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
         >
-          <OrbMark className="h-4 w-4 text-ink" />
+          <OrbMark className="h-3.5 w-3.5 text-ink" />
           Ask
         </button>
         <button
           onClick={() => setOpen(true)}
           title="History"
           aria-label="Conversation history"
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink"
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink"
         >
-          <Clock className="h-4 w-4" />
+          <Clock className="h-3.5 w-3.5" />
         </button>
       </div>
     </>
