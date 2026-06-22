@@ -38,7 +38,8 @@ export async function updateSession(request: NextRequest) {
   // auth server, which is what keeps the cookie fresh.
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
 
-  return { response, user };
+  return { response, user, error };
 }

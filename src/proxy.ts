@@ -71,12 +71,25 @@ export async function proxy(req: NextRequest) {
 
   // Control-center surface: keep the auth session fresh, gate members-only routes.
   if (AUTH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
-    const { response, user } = await updateSession(req);
+    const { response, user, error } = await updateSession(req);
     if (PROTECTED_PREFIXES.some((p) => pathname.startsWith(p)) && !user) {
-      const url = req.nextUrl.clone();
-      url.pathname = "/login";
-      url.search = "";
-      return NextResponse.redirect(url);
+      // Only bounce to /login on a genuinely missing session — NOT when the auth
+      // server was briefly unreachable. A transient network blip in getUser()
+      // returns no user; without this guard it would log a valid user out. If a
+      // session cookie is present and the failure was a network error, let the
+      // request through — RLS still protects the data on the page itself.
+      const hasSessionCookie = req.cookies
+        .getAll()
+        .some((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"));
+      const networkBlip =
+        !!error &&
+        (error.status === undefined || error.status === 0 || error.name === "AuthRetryableFetchError");
+      if (!(hasSessionCookie && networkBlip)) {
+        const url = req.nextUrl.clone();
+        url.pathname = "/login";
+        url.search = "";
+        return NextResponse.redirect(url);
+      }
     }
     return response;
   }
