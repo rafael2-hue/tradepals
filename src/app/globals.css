@@ -68,10 +68,16 @@ html {
 body {
   background: var(--color-paper);
   color: var(--color-ink);
-  font-weight: 400; /* base weight = regular; medium only for emphasis (WEB-119) */
+  font-weight: 450; /* Inter reads thin at 400 on white; body sits heavier (WEB-119) */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+/* Functional UI text sits at medium (500) — tables read heavier than body (WEB-119).
+   Explicit weight utilities (font-medium / font-semibold) on cells still win. */
+table {
+  font-weight: 500;
 }
 
 ::selection {
