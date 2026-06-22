@@ -71,16 +71,16 @@ import {
 
 /**
  * Shared icon layer (WEB-117). Every icon is Phosphor (SSR entry — server-safe,
- * no client context) pinned to **regular** weight via this one wrapper, exported
+ * no client context) pinned to **bold** weight via this one wrapper, exported
  * under the names the app already uses. Swap the library / weight here, never per
- * file. (`weight="regular"` is overridable per call.)
+ * file. (`weight` is overridable per call.)
  */
 export type IconProps = SVGProps<SVGSVGElement> & { size?: number | string; weight?: string };
 export type LucideIcon = ComponentType<IconProps>;
 
 // Phosphor's strict IconWeight vs our loose `weight` — accept the raw icon loosely.
 const reg = (C: ComponentType<Record<string, unknown>>): LucideIcon => {
-  const Icon = (props: IconProps) => <C weight="regular" {...(props as Record<string, unknown>)} />;
+  const Icon = (props: IconProps) => <C weight="bold" {...(props as Record<string, unknown>)} />;
   return Icon;
 };
 
