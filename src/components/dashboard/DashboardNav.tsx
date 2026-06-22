@@ -46,7 +46,7 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
     <Link
       href={href}
       className={`flex items-center gap-2.5 rounded-xl px-3 py-2 ${TYPE.item} transition-colors ${
-        active ? "bg-brand-50 text-brand-700" : "text-muted hover:bg-paper hover:text-ink"
+        active ? "bg-line text-ink" : "text-muted hover:bg-line hover:text-ink"
       }`}
     >
       <Icon size={14} strokeWidth={2} className="shrink-0" />

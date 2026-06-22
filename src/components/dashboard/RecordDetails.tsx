@@ -43,7 +43,7 @@ export function OpenDetailsToggle() {
       title={ctx.open ? "Hide details" : "Show details"}
       aria-label="Toggle details panel"
       aria-pressed={ctx.open}
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper shadow-soft transition-colors hover:text-ink ${
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper shadow-button transition-colors hover:text-ink ${
         ctx.open ? "text-brand-600" : "text-muted"
       }`}
     >

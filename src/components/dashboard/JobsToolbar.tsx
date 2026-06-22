@@ -23,7 +23,7 @@ const chips: { key: JobStatus | "all"; label: string }[] = [
   ...STATUS_ORDER.map((s) => ({ key: s, label: STAGE_LABELS[s] })),
 ];
 const ROUND =
-  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-soft transition-colors hover:text-ink data-[open]:text-brand-600";
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink data-[open]:text-brand-600";
 
 function exportRows(list: JobRow[], canViewMoney: boolean) {
   const headers = ["Customer", "Address", "Status", "Assigned to", "Value", "Date"];

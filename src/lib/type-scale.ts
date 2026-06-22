@@ -9,8 +9,8 @@ export const TYPE = {
   trigger: "text-[13px] font-medium",
   /** Every nav item + dropdown menu item — one size, medium. */
   item: "text-[13px] font-medium",
-  /** Section group labels (WORKSPACE etc.) — smaller, muted, uppercase. */
-  sectionLabel: "text-[11px] font-medium uppercase tracking-wide",
+  /** Section group labels (e.g. "Workspace") — smaller, muted, normal case (WEB-121). */
+  sectionLabel: "text-[12px] font-medium",
   /** The one larger size — a page heading inside the canvas. */
   pageTitle: "text-[22px] font-semibold tracking-[-0.01em]",
 } as const;

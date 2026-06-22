@@ -57,6 +57,8 @@
 
   --shadow-soft: 0 1px 2px rgba(13, 13, 13, 0.04), 0 10px 30px -16px rgba(13, 13, 13, 0.16);
   --shadow-lift: 0 2px 4px rgba(13, 13, 13, 0.05), 0 40px 70px -32px rgba(13, 13, 13, 0.22);
+  /* Header action buttons — darker than shadow-soft so they read as buttons (WEB-123). */
+  --shadow-button: 0 1px 2px rgba(13, 13, 13, 0.12), 0 4px 10px -3px rgba(13, 13, 13, 0.22);
 }
 
 html {
@@ -66,6 +68,7 @@ html {
 body {
   background: var(--color-paper);
   color: var(--color-ink);
+  font-weight: 400; /* base weight = regular; medium only for emphasis (WEB-119) */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;

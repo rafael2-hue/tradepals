@@ -33,7 +33,7 @@ export default function CustomersActions({
       <MenuButton
         title="View options"
         aria-label="View options"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-soft transition-colors hover:text-ink data-[open]:text-brand-600"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink data-[open]:text-brand-600"
       >
         <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />
       </MenuButton>
