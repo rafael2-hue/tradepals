@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { resolveCustomerName, type JobCustomerFields } from "@/lib/job-customer";
 
 type Result = {
-  kind: "Job" | "Certificate";
+  kind: "Job" | "Customer" | "Certificate";
   id: string;
   title: string;
   subtitle: string;
@@ -62,12 +62,16 @@ export default function GlobalSearch() {
       const supabase = createClient();
       const safe = term.replace(/[%,()*\\:]/g, " ").trim();
       const jobsQuery = supabase.from("jobs").select("id, customer_name, source, quote, official_quote").limit(5);
-      const [jobs, certs] = await Promise.all([
+      const contactsQuery = supabase.from("contacts").select("id, name, email, phone").limit(5);
+      const [jobs, contacts, certs] = await Promise.all([
         safe
           ? jobsQuery.or(
               `customer_name.ilike.*${safe}*,quote->>customer_name.ilike.*${safe}*,official_quote->>customer_name.ilike.*${safe}*`,
             )
           : jobsQuery.ilike("customer_name", `%${term}%`),
+        safe
+          ? contactsQuery.or(`name.ilike.*${safe}*,email.ilike.*${safe}*,phone.ilike.*${safe}*`)
+          : contactsQuery.ilike("name", `%${term}%`),
         supabase
           .from("eicr_certificates")
           .select("id, client_name, certificate_type, installation_address")
@@ -82,6 +86,13 @@ export default function GlobalSearch() {
           title: resolveCustomerName(j as unknown as JobCustomerFields, "Unnamed job"),
           subtitle: `${(j.source as string) ?? "job"} job`,
           href: `/dashboard/jobs/${j.id as string}`,
+        })),
+        ...(contacts.data ?? []).map((c) => ({
+          kind: "Customer" as const,
+          id: c.id as string,
+          title: (c.name as string) || "Customer",
+          subtitle: (c.email as string) || (c.phone as string) || "Customer",
+          href: `/dashboard/customers/${encodeURIComponent("c:" + (c.id as string))}`,
         })),
         ...(certs.data ?? []).map((c) => ({
           kind: "Certificate" as const,
@@ -130,7 +141,7 @@ export default function GlobalSearch() {
                 ref={inputRef}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search jobs, certificates…"
+                placeholder="Search jobs, customers, certificates…"
                 className="w-full bg-transparent text-[13px] text-ink outline-none placeholder:text-faint"
               />
             </div>
