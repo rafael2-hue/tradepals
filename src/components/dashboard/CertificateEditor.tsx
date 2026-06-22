@@ -228,7 +228,7 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
         <button
           onClick={save}
           disabled={pending}
-          className="flex h-[36px] items-center gap-2 rounded-full bg-brand-500 px-4 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+          className="flex h-[36px] items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-60"
         >
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save
         </button>
@@ -448,7 +448,7 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
         <button
           onClick={save}
           disabled={pending}
-          className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+          className="flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-60"
         >
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save certificate
         </button>

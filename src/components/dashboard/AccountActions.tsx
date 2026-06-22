@@ -70,7 +70,7 @@ export default function AccountActions({ email }: { email: string }) {
           <button
             onClick={savePassword}
             disabled={pwPending || !pw || !pw2}
-            className="h-[44px] self-start rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+            className="h-[44px] self-start rounded-full bg-ink px-5 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
           >
             {pwPending ? "Saving…" : "Update password"}
           </button>

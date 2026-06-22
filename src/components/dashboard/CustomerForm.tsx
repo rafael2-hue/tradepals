@@ -97,7 +97,7 @@ export default function CustomerForm({
         <button
           onClick={save}
           disabled={pending || !f.name.trim()}
-          className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+          className="flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
         >
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {editing ? "Save" : "Create customer"}
         </button>

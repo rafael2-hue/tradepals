@@ -100,7 +100,7 @@ export default function NewInvoice() {
           placeholder="e.g. Supplied and fitted a new consumer unit, half a day's labour — £480"
         />
         <div className="mt-3 flex flex-wrap items-center gap-2.5">
-          <button onClick={() => generate()} disabled={generating || mic.recording} className="inline-flex h-[42px] items-center gap-2 rounded-full bg-brand-500 px-4 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60">
+          <button onClick={() => generate()} disabled={generating || mic.recording} className="inline-flex h-[42px] items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-60">
             {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             Autofill with AI
           </button>
@@ -144,7 +144,7 @@ export default function NewInvoice() {
       </section>
 
       <div className="flex items-center gap-3">
-        <button onClick={save} disabled={saving || !canSave} className="flex h-[46px] items-center gap-2 rounded-full bg-brand-500 px-6 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50">
+        <button onClick={save} disabled={saving || !canSave} className="flex h-[46px] items-center gap-2 rounded-full bg-ink px-6 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Create invoice
         </button>
         <span className="text-[13px] text-faint">Then send or mark paid from the invoice.</span>

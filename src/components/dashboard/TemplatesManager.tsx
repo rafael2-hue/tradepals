@@ -75,7 +75,7 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
         <button
           onClick={() => fileRef.current?.click()}
           disabled={busy}
-          className="mt-3 inline-flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+          className="mt-3 inline-flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload a blank form
         </button>

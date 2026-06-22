@@ -129,7 +129,7 @@ export default function InboxList({
                         <button
                           onClick={() => send(m.jobId)}
                           disabled={pending || !draft.trim()}
-                          className="flex h-[40px] items-center gap-1.5 rounded-full bg-brand-500 px-4 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                          className="flex h-[40px] items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
                         >
                           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send
                         </button>

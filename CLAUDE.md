@@ -20,7 +20,7 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
    - Page components (tables, the Tools catalog cards, charts, the record view's right-hand panel) sit **inside** the canvas, tailored per page.
    - Inner groupings separate with **subtle borders / very-light-gray fills**, NOT white-cards-floating-on-gray. Gray appears **only** as the gutter + the sidebar background.
    - The sidebar stays on the gray, outside the canvas. Content scrolls inside the canvas; the frame stays put. (Build ref: **WEB-100**.)
-2. **Palette: White / Onyx `#0D0D0D` / Blue `#007AFF`.** Blue is reserved for **money-moving / primary actions only**. **Selected/active states (nav items, tabs) use a subtle grey highlight, NOT blue.**
+2. **Palette: White / Onyx `#0D0D0D` / Blue `#007AFF`.** Blue is reserved for **money-moving / payment actions only** (primary non-money actions use **Onyx** — see the button hierarchy #13). **Selected/active states (nav items, tabs) use a subtle grey highlight, NOT blue.**
 3. **Mirror the phone app's design language** (cards, type scale, spacing) — this is one product, not a cousin.
 4. **Create/edit happen in modals** over a blurred background — thin list pages, no multi-page journeys. The **full-page editors** (the exceptions) are **Certificates** and the **PDF editor**.
 5. **One consistent type scale (like Linear).** Define it ONCE as shared tokens and use it everywhere — all sibling items share a size, section labels are a *smaller* muted label, and nothing is dramatically bigger than its neighbours. Guide: nav + menu items ~13px medium · section labels (e.g. "Workspace") ~11–12px muted, **normal case — NOT uppercase** · page titles ~20–24px semibold. **Weight: body ~450 (Inter reads thin at 400 on white — Linear's body sits heavier); nav / table / UI text 500; emphasis & headings 600. Never 300/400 as the default. Font is Inter (variable) + `-webkit-font-smoothing: antialiased` — don't swap it, it's what Linear uses.** Never set ad-hoc font sizes per component.
@@ -34,7 +34,11 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
 10. **Menus & popovers are dismissible and exclusive.** Every dropdown/menu/popover closes on **outside-click** and **Escape**, only **one is open at a time**, and closes **on select**. Build on a popover primitive (Radix / Headless UI / Floating UI), never hand-rolled — and never allow click-through to the app while a menu is open.
 11. **One search, minimal chrome.** A single **global search** (by the account) — **no per-page search bars**. Collapse list controls (status filters, staff, view toggle, export) into the header's **round action-cluster buttons**, not inline chips/dropdowns in the content.
 12. **Card components on the white canvas.** Cards (record-panel cards, content cards) are **white surfaces delineated by a very subtle border** (Linear-style) — a soft shadow alone doesn't read white-on-white, so don't let them blend into the canvas. Their **titles are medium weight + dark-grey, not bold/black**. (Tables stay borderless — #7.)
-13. **Buttons: white + subtle shadow.** Standard / utility buttons are a **white surface with a light, restrained shadow** (never heavy / intense). **Blue fill is reserved for money-moving / primary actions only** (e.g. an invoice's Pay) — not Upload or generic actions. The header's round icon buttons follow this too: **small + subtle shadow**.
+13. **Button hierarchy — three styles only.**
+   - **Money / payment** → **blue (`#007AFF`)** fill (e.g. an invoice's Pay). Blue NEVER appears outside money.
+   - **Primary (non-money)** → **Onyx (`#0D0D0D`)** fill, white text (e.g. Sign in · Save · Create).
+   - **Utility / secondary** → **white** surface + a **faint, barely-there grey border + a light shadow** (delineates on the canvas, like the cards #12).
+   All shadows light / restrained, never heavy. The header's round icon buttons = the **utility** style, small.
 
 ---
 

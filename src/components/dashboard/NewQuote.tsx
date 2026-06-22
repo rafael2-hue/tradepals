@@ -137,7 +137,7 @@ export default function NewQuote() {
           <button
             onClick={() => generate()}
             disabled={generating || mic.recording}
-            className="inline-flex h-[42px] items-center gap-2 rounded-full bg-brand-500 px-4 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+            className="inline-flex h-[42px] items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-60"
           >
             {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             Generate with AI
@@ -206,7 +206,7 @@ export default function NewQuote() {
         <button
           onClick={save}
           disabled={saving || !canSave}
-          className="flex h-[46px] items-center gap-2 rounded-full bg-brand-500 px-6 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+          className="flex h-[46px] items-center gap-2 rounded-full bg-ink px-6 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Create quote
         </button>
