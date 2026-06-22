@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { getAuthContext } from "@/lib/auth";
 import { AuthProvider } from "@/components/dashboard/AuthProvider";
 import AppShell from "@/components/dashboard/AppShell";
-import AssistantDock from "@/components/dashboard/AssistantDock";
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +20,6 @@ export default async function DashboardLayout({
   return (
     <AuthProvider ctx={ctx}>
       <AppShell>{children}</AppShell>
-
-      <AssistantDock />
     </AuthProvider>
   );
 }

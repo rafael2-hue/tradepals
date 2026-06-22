@@ -6,6 +6,7 @@ import ProfileMenu from "./ProfileMenu";
 import GlobalSearch from "./GlobalSearch";
 import DashboardNav from "./DashboardNav";
 import HelpMenu from "./HelpMenu";
+import AssistantDock from "./AssistantDock";
 
 /**
  * App shell (WEB-103 + WEB-100): the gray canvas frame + a resizable/collapsible
@@ -135,6 +136,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <main className="h-full overflow-hidden rounded-2xl bg-paper shadow-soft">
           {children}
         </main>
+
+        {/* Assistant launcher — anchored to the canvas area, bottom-left (WEB-139). */}
+        <AssistantDock />
 
         {/* Toggle button inside the canvas, top-left, when collapsed */}
         {collapsed ? (

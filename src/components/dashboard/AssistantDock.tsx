@@ -98,8 +98,8 @@ export default function AssistantDock() {
       {open ? (
         <>
           {/* dismiss on outside-click (#10) */}
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="fixed bottom-16 left-3 z-50 flex h-[560px] max-h-[calc(100vh-6rem)] w-[380px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-lift">
+          <div className="absolute inset-0 z-30" onClick={() => setOpen(false)} />
+          <div className="absolute bottom-16 left-4 z-40 flex h-[560px] max-h-[calc(100%-5rem)] w-[380px] max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-lift">
             {header}
             <div className="min-h-0 flex-1">
               <AssistantChat key={chatKey} />
@@ -108,8 +108,8 @@ export default function AssistantDock() {
         </>
       ) : null}
 
-      {/* Trigger pill on the gray, beneath the canvas (bottom-left). */}
-      <div className="fixed bottom-3 left-3 z-40 flex items-center gap-1.5">
+      {/* Trigger pill — bottom-left of the canvas area, clear of the sidebar. */}
+      <div className="absolute bottom-4 left-4 z-30 flex items-center gap-1.5">
         <button
           onClick={() => setOpen((o) => !o)}
           className="flex h-9 items-center gap-2 rounded-full bg-paper px-3.5 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
