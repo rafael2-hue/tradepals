@@ -97,7 +97,12 @@ export default function JobProperties({
       router.refresh();
     });
 
-  const setMeta = (patch: { priority?: string | null; targetDate?: string | null; labels?: string[] }) =>
+  const setMeta = (patch: {
+    priority?: string | null;
+    targetDate?: string | null;
+    scheduledAt?: string | null;
+    labels?: string[];
+  }) =>
     run(() => updateJobMeta(jobId, patch));
 
   function addLabel() {
