@@ -67,6 +67,30 @@ export async function updateJobMeta(
   return { error: null };
 }
 
+/**
+ * Relink a job to a different customer/contact (WEB-115/127). Sets contact_id and
+ * syncs the displayed name (customer_name + the active quote's customer_name, which
+ * resolveCustomerName reads first) so the record reflects the new customer.
+ */
+export async function setJobContact(
+  jobId: string,
+  contactId: string,
+  name: string,
+): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("jobs").select("official_quote, quote").eq("id", jobId).maybeSingle();
+  const which = data?.official_quote ? "official_quote" : "quote";
+  const current = (data?.[which] ?? {}) as Record<string, unknown>;
+  const next = { ...current, customer_name: name };
+  const { error } = await supabase
+    .from("jobs")
+    .update({ contact_id: contactId, customer_name: name, [which]: next })
+    .eq("id", jobId);
+  if (error) return { error: error.message };
+  revalidate(jobId);
+  return { error: null };
+}
+
 export async function markComplete(jobId: string): Promise<{ error: string | null }> {
   const supabase = await createClient();
   const { error } = await supabase

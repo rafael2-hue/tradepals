@@ -9,6 +9,7 @@ import {
   listStaff,
   JOB_STATUS_META,
 } from "@/lib/jobs";
+import { listContactsLite } from "@/lib/customers";
 import JobActions from "@/components/dashboard/JobActions";
 import JobActivity from "@/components/dashboard/JobActivity";
 import JobNotes from "@/components/dashboard/JobNotes";
@@ -53,11 +54,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   if (!ctx) return null;
   const access = deriveAccess(ctx);
 
-  const [job, events, certs, staff] = await Promise.all([
+  const [job, events, certs, staff, contacts] = await Promise.all([
     getJob(id),
     getJobEvents(id),
     getLinkedCerts(id),
     listStaff(ctx),
+    listContactsLite(ctx),
   ]);
 
   if (!job) {
@@ -202,6 +204,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 value={job.value}
                 canViewMoney={access.can("view_financials")}
                 customer={job.customer}
+                contacts={contacts}
                 priority={job.priority}
                 targetDate={job.targetDate}
                 labels={job.labels}

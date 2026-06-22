@@ -7,6 +7,7 @@ import { Menu, MenuButton, MenuItems } from "./Menu";
 import {
   reassignJob,
   updateJobMeta,
+  setJobContact,
   markComplete,
   markInvoiced,
   markPaid,
@@ -62,6 +63,7 @@ export default function JobProperties({
   value,
   canViewMoney,
   customer,
+  contacts,
   priority,
   targetDate,
   labels: initialLabels,
@@ -77,6 +79,7 @@ export default function JobProperties({
   value: number;
   canViewMoney: boolean;
   customer: string;
+  contacts: { id: string; name: string }[];
   priority: string | null;
   targetDate: string | null;
   labels: string[];
@@ -209,7 +212,22 @@ export default function JobProperties({
 
       {/* Customer */}
       <Row label="Customer">
-        <span className="px-1.5 text-[13px] text-ink">{customer}</span>
+        {contacts.length > 0 ? (
+          <Menu>
+            <MenuButton className={TRIGGER} disabled={pending}>
+              <span className="truncate">{customer}</span>
+            </MenuButton>
+            <MenuItems align="start" width={220} className="max-h-64 overflow-y-auto">
+              {contacts.map((c) => (
+                <button key={c.id} onClick={() => run(() => setJobContact(jobId, c.id, c.name))} className={ITEM}>
+                  <span className="truncate">{c.name}</span>
+                </button>
+              ))}
+            </MenuItems>
+          </Menu>
+        ) : (
+          <span className="px-1.5 text-[13px] text-ink">{customer}</span>
+        )}
       </Row>
 
       {/* Labels */}
