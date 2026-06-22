@@ -71,10 +71,10 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
         </button>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-[21px] border border-line bg-paper">
+      <div className="mt-4">
         <table className="w-full text-left">
           <thead>
-            <tr className="border-b border-line text-[12px] uppercase tracking-wide text-faint">
+            <tr className="text-[12px] uppercase tracking-wide text-faint">
               <th className="px-5 py-3 font-medium">Customer</th>
               <th className="px-5 py-3 font-medium">Stage</th>
               <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Value</th>
@@ -88,7 +88,7 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
               filtered.map((r) => {
                 const chip = QUOTE_STAGE_META[r.stage];
                 return (
-                  <tr key={r.id} onClick={() => router.push(`/dashboard/quotes/${r.id}`)} className="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas">
+                  <tr key={r.id} onClick={() => router.push(`/dashboard/quotes/${r.id}`)} className="cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
                     <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
                     <td className="px-5 py-3.5">
                       <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>

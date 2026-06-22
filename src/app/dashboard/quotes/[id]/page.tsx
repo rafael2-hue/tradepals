@@ -35,7 +35,7 @@ function QuoteCard({ title, q }: { title: string; q: Quote }) {
           <table className="mt-1.5 w-full text-left">
             <tbody>
               {lineItems.map((li, i) => (
-                <tr key={i} className="border-b border-line last:border-0">
+                <tr key={i} className="transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
                   <td className="py-2 text-[13px] text-ink">{li.description}</td>
                   <td className="py-2 text-right text-[13px] text-faint">{li.estimated_hours ? `${li.estimated_hours}h` : ""}</td>
                   <td className="py-2 pl-3 text-right text-[13px] text-ink">{li.estimated_cost ? gbp(li.estimated_cost) : "—"}</td>
@@ -52,7 +52,7 @@ function QuoteCard({ title, q }: { title: string; q: Quote }) {
           <table className="mt-1.5 w-full text-left">
             <tbody>
               {materials.map((m, i) => (
-                <tr key={i} className="border-b border-line last:border-0">
+                <tr key={i} className="transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
                   <td className="py-2 text-[13px] text-ink">{m.name}</td>
                   <td className="py-2 text-right text-[13px] text-faint">{m.quantity ? `×${m.quantity}` : ""}</td>
                   <td className="py-2 pl-3 text-right text-[13px] text-ink">{m.estimated_cost ? gbp(m.estimated_cost) : "—"}</td>

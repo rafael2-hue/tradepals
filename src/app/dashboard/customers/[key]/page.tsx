@@ -113,13 +113,13 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
               {history.length === 0 ? (
                 <p className="text-[13px] text-faint">No jobs yet.</p>
               ) : (
-                <div className="overflow-hidden rounded-2xl border border-line">
+                <div className="">
                   <table className="w-full text-left">
                     <tbody>
                       {history.map((j) => {
                         const chip = JOB_STATUS_META[j.status];
                         return (
-                          <tr key={j.id} className="border-b border-line last:border-0">
+                          <tr key={j.id} className="transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
                             <td className="px-4 py-3">
                               <Link
                                 href={`/dashboard/jobs/${j.id}`}

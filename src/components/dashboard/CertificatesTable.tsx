@@ -119,10 +119,10 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
         </button>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-[21px] border border-line bg-paper">
+      <div className="mt-4">
         <table className="w-full text-left">
           <thead>
-            <tr className="border-b border-line text-[12px] uppercase tracking-wide text-faint">
+            <tr className="text-[12px] uppercase tracking-wide text-faint">
               <th className="px-5 py-3 font-medium">Client</th>
               <th className="px-5 py-3 font-medium">Type</th>
               <th className="px-5 py-3 font-medium">Status</th>
@@ -145,7 +145,7 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
                   <tr
                     key={r.id}
                     onClick={() => router.push(`/dashboard/certificates/${r.id}`)}
-                    className="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas"
+                    className="cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
                   >
                     <td className="px-5 py-3.5">
                       <div className="text-[13px] text-ink">{r.client}</div>

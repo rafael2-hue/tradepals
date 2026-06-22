@@ -187,7 +187,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
           <h2 className="px-5 pt-5 text-[13px] font-semibold text-ink">Per-staff performance</h2>
           <table className="mt-3 w-full text-left">
             <thead>
-              <tr className="border-b border-line text-[12px] uppercase tracking-wide text-faint">
+              <tr className="text-[12px] uppercase tracking-wide text-faint">
                 <th className="px-5 py-3 font-medium">Member</th>
                 <th className="px-5 py-3 text-right font-medium">Jobs completed</th>
                 <th className="px-5 py-3 text-right font-medium">Revenue</th>
@@ -195,7 +195,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
             </thead>
             <tbody>
               {staff.map((s) => (
-                <tr key={s.id} className="border-b border-line last:border-0">
+                <tr key={s.id} className="transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
                   <td className="px-5 py-3.5 text-[13px] text-ink">{s.name}</td>
                   <td className="px-5 py-3.5 text-right text-[13px] text-muted">{s.completed}</td>
                   <td className="px-5 py-3.5 text-right text-[13px] text-ink">{gbp(s.revenue)}</td>

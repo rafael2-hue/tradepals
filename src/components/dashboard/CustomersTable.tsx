@@ -25,10 +25,10 @@ export default function CustomersTable({
   const router = useRouter();
 
   return (
-    <div className="overflow-hidden rounded-[21px] border border-line bg-paper">
+    <div className="">
       <table className="w-full text-left">
         <thead>
-          <tr className="border-b border-line text-[12px] uppercase tracking-wide text-faint">
+          <tr className="text-[12px] uppercase tracking-wide text-faint">
             <th className="px-5 py-3 font-medium">Customer</th>
             <th className="hidden px-5 py-3 font-medium md:table-cell">Contact</th>
             <th className="hidden px-5 py-3 font-medium lg:table-cell">Address</th>
@@ -50,7 +50,7 @@ export default function CustomersTable({
               <tr
                 key={c.key}
                 onClick={() => router.push(`/dashboard/customers/${encodeURIComponent(c.key)}`)}
-                className="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas"
+                className="cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
               >
                 <td className="px-5 py-3.5 text-[13px] text-ink">{c.name}</td>
                 <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">

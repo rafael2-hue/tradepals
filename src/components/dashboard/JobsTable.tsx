@@ -199,10 +199,10 @@ export default function JobsTable() {
         </div>
       ) : (
         <>
-          <div className="overflow-hidden rounded-[21px] border border-line bg-paper">
+          <div className="">
             <table className="w-full text-left">
               <thead>
-                <tr className="border-b border-line text-[12px] uppercase tracking-wide text-faint">
+                <tr className="text-[12px] uppercase tracking-wide text-faint">
                   <th className="w-10 px-5 py-3">
                     <input
                       type="checkbox"
@@ -248,7 +248,7 @@ export default function JobsTable() {
                       <tr
                         key={r.id}
                         onClick={() => router.push(`/dashboard/jobs/${r.id}`)}
-                        className={`cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas ${
+                        className={`cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg ${
                           selected.has(r.id) ? "bg-brand-50" : ""
                         }`}
                       >
