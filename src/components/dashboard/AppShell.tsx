@@ -32,7 +32,7 @@ function SidebarInner({ width }: { width: number }) {
       <div className="mt-1 flex-1 overflow-y-auto pb-2">
         <DashboardNav />
       </div>
-      <div className="shrink-0 px-3 py-2">
+      <div className="shrink-0 px-3 pt-2 pb-[var(--footer-y)]">
         <HelpMenu />
       </div>
     </div>

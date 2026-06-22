@@ -32,7 +32,7 @@ export default function HelpMenu() {
   return (
     <Menu>
       <MenuButton
-        className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 ${TYPE.item} text-muted hover:bg-paper hover:text-ink`}
+        className={`flex h-[var(--footer-row)] w-full items-center gap-2.5 rounded-xl px-3 ${TYPE.item} text-muted hover:bg-paper hover:text-ink`}
       >
         {(open) => (
           <>

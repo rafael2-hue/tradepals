@@ -109,12 +109,13 @@ export default function AssistantDock() {
         </>
       ) : null}
 
-      {/* Trigger pill — bottom-right, lowered to vertically align with the
-          sidebar's "Help & resources" tab on the left (WEB-139). */}
-      <div className="fixed bottom-2.5 right-6 z-50 flex items-center gap-1.5">
+      {/* Trigger pill — bottom-right, tied to the SAME --footer-y / --footer-row
+          tokens as the sidebar "Help & resources" tab so their centres line up
+          on one bottom line and stay aligned (WEB-139). */}
+      <div className="fixed bottom-0 right-6 z-50 flex items-center gap-1.5 pb-[var(--footer-y)]">
         <button
           onClick={() => setOpen((o) => !o)}
-          className="flex h-8 items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
+          className="flex h-[var(--footer-row)] items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
         >
           <OrbMark className="h-3.5 w-3.5 text-ink" />
           Ask AI
@@ -123,7 +124,7 @@ export default function AssistantDock() {
           onClick={() => setOpen(true)}
           title="History"
           aria-label="Conversation history"
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink"
+          className="flex h-[var(--footer-row)] w-[var(--footer-row)] items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink"
         >
           <Clock className="h-3.5 w-3.5" />
         </button>

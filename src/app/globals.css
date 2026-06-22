@@ -70,7 +70,10 @@
    intentionally NOT overridden — blue stays blue. Active states use the
    grey `line` highlight, which darkens here too (not blue).
    ───────────────────────────────────────────────────────────── */
-.dark {
+:root.dark {
+  /* :root.dark (not plain .dark) — a plain .dark ties with @theme's :root
+     vars (both specificity 0,1,0) and silently loses in Tailwind v4, so the
+     theme never swaps. :root.dark (0,2,0) wins the cascade. */
   --color-paper: #161719; /* canvas + card surface */
   --color-canvas: #0b0b0d; /* page / gutter (darkest) */
   --color-elevated: #1f1f23;
@@ -105,6 +108,14 @@
   color-scheme: light;
   background: var(--color-paper);
   color: var(--color-ink);
+}
+
+/* Shared footer rhythm — the sidebar "Help & resources" tab and the bottom-right
+   Ask-AI dock both derive from these, so they sit on one bottom line and stay
+   aligned if either value changes (WEB-139). */
+:root {
+  --footer-y: 0.5rem; /* gap from the viewport bottom */
+  --footer-row: 2.25rem; /* row height shared by the Help tab + the Ask pill */
 }
 
 html {
