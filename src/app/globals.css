@@ -63,6 +63,50 @@
   --shadow-button: 0 0 0 1px rgba(13, 13, 13, 0.03), 0 1px 2px rgba(13, 13, 13, 0.12), 0 1px 2px rgba(13, 13, 13, 0.05);
 }
 
+/* ─────────────────────────────────────────────────────────────
+   Dark theme (WEB-144, rule #14). Swap the SEMANTIC tokens only —
+   every utility built on bg-paper / bg-canvas / text-ink / text-muted /
+   text-faint / border-line flips automatically. Brand (money blue) is
+   intentionally NOT overridden — blue stays blue. Active states use the
+   grey `line` highlight, which darkens here too (not blue).
+   ───────────────────────────────────────────────────────────── */
+.dark {
+  --color-paper: #161719; /* canvas + card surface */
+  --color-canvas: #0b0b0d; /* page / gutter (darkest) */
+  --color-elevated: #1f1f23;
+  --color-ink: #f2f2f3; /* primary text */
+  --color-ink-700: #c7c9ce;
+  --color-muted: #9a9ea7; /* secondary text */
+  --color-faint: #6a6e77; /* tertiary / captions */
+  --color-line: #292a2e; /* hairline border */
+
+  /* On dark, shadows read via a faint light ring + a deeper drop. */
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px -16px rgba(0, 0, 0, 0.6);
+  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.45), 0 40px 70px -32px rgba(0, 0, 0, 0.7);
+  --shadow-button: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.4);
+
+  color-scheme: dark; /* native form controls, scrollbars, date pickers */
+}
+
+/* Force-light island — generated documents (invoices · certificates · PDFs) stay
+   light in any theme; they're print artifacts (#14). Wrap a print surface in
+   `.force-light`. */
+.force-light {
+  --color-paper: #ffffff;
+  --color-canvas: #f6f7f9;
+  --color-elevated: #ffffff;
+  --color-ink: #0d0d0d;
+  --color-ink-700: #2a2c31;
+  --color-muted: #57606b;
+  --color-faint: #8b929c;
+  --color-line: #e8eaee;
+  --shadow-soft: 0 1px 2px rgba(13, 13, 13, 0.04), 0 10px 30px -16px rgba(13, 13, 13, 0.16);
+  --shadow-button: 0 0 0 1px rgba(13, 13, 13, 0.03), 0 1px 2px rgba(13, 13, 13, 0.1);
+  color-scheme: light;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
 html {
   scroll-behavior: smooth;
 }

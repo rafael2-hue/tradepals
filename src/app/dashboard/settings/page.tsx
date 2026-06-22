@@ -10,6 +10,7 @@ import AccountActions from "@/components/dashboard/AccountActions";
 import ConnectOnboarding from "@/components/dashboard/ConnectOnboarding";
 import { signOut } from "@/app/dashboard/actions";
 import Page from "@/components/dashboard/Page";
+import ThemeToggle from "@/components/dashboard/ThemeToggle";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +90,14 @@ export default async function SettingsPage() {
 
         {/* Right column — read-only status */}
         <div className="space-y-5">
+          <div className="rounded-[18px] border border-line bg-paper p-5">
+            <h2 className="text-[13px] font-semibold text-ink">Appearance</h2>
+            <p className="mt-0.5 text-[13px] text-faint">Theme for this browser.</p>
+            <div className="mt-3">
+              <ThemeToggle />
+            </div>
+          </div>
+
           <div className="rounded-[18px] border border-line bg-paper p-5">
             <h2 className="text-[13px] font-semibold text-ink">Plan</h2>
             <p className="mt-2 text-[20px] font-medium tracking-[-0.02em] text-ink">{TIER_LABEL[tier]}</p>

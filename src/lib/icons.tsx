@@ -71,6 +71,9 @@ import {
   Folder as _Folder,
   At as _At,
   Paperclip as _Paperclip,
+  Sun as _Sun,
+  Moon as _Moon,
+  Desktop as _Desktop,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -157,3 +160,6 @@ export const Calendar = reg(_Calendar);
 export const Folder = reg(_Folder);
 export const At = reg(_At);
 export const Paperclip = reg(_Paperclip);
+export const Sun = reg(_Sun);
+export const Moon = reg(_Moon);
+export const Desktop = reg(_Desktop);
