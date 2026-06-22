@@ -39,6 +39,7 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
    - **Primary (non-money)** → **Onyx (`#0D0D0D`)** fill, white text (e.g. Sign in · Save · Create).
    - **Utility / secondary** → **white** surface + a **faint, barely-there grey border + a light shadow** (delineates on the canvas, like the cards #12).
    All shadows light / restrained, never heavy. The header's round icon buttons = the **utility** style, small.
+14. **Theme-aware tokens — light + dark.** All colours / shadows / borders come from **semantic tokens** that swap by theme; **never hardcode a colour**. Both **light and dark** must work (dark mode: WEB-144). Generated documents (invoices · certificates · PDFs) stay **light** — they're print artifacts.
 
 ---
 
@@ -46,7 +47,7 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
 
 `📥 Inbox` (landing) · `📅 Schedule` · `⭐ Favorites` · **Workspace** (`Jobs` · `Projects` · `Customers` · `Document Folder` · `Tools` → a catalog page of Quote/Invoice/Certificate/Test) · two corner menus (top-left = profile management, bottom-left = help & resources). **Schedule** sits directly under Inbox, above Workspace (WEB-129); **Document Folder** lives in Workspace (WEB-128).
 
-**AI assistant:** a small **"Ask …" pill beneath the canvas** (on the gray, like Linear's *Ask Linear*) + a history icon; clicking opens the assistant panel **above** it, dockable to a right column (WEB-139). Our Orb identity + palette, neutral styling — close to Linear's layout, not a copy.
+**AI assistant:** a small **"Ask …" pill at the bottom-right, beneath the canvas** (on the gray, with bottom padding so it's not flush to the edge) + a history icon; clicking opens the assistant panel **above** it, dockable to a right column (WEB-139). Our Orb identity + palette, neutral styling — adapted from Linear, not a copy.
 
 **No money/Home dashboard** — TradePals is a *workflow* tool, not a money tool, so the landing is the Inbox. Admin settings (Money, Integrations, Developers, AI Training, Referrals) live inside the Settings page.
 

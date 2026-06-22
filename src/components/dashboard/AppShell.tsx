@@ -122,8 +122,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <SidebarInner width={width} />
       </div>
 
-      {/* Canvas area */}
-      <div className="relative min-w-0 flex-1 overflow-hidden p-2 sm:p-3">
+      {/* Canvas area — extra bottom gutter houses the Ask widget (WEB-139, rule #1). */}
+      <div className="relative min-w-0 flex-1 overflow-hidden p-2 pb-16 sm:p-3 sm:pb-16">
         {/* Resize handle = the canvas's left edge (drag to resize · click to collapse) */}
         {!collapsed ? (
           <div
@@ -137,7 +137,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
 
-        {/* Assistant launcher — anchored to the canvas area, bottom-left (WEB-139). */}
+        {/* Assistant launcher — pinned bottom-right in the canvas bottom gutter (WEB-139). */}
         <AssistantDock />
 
         {/* Toggle button inside the canvas, top-left, when collapsed */}
