@@ -109,7 +109,7 @@ export default function AssistantDock() {
       ) : null}
 
       {/* Trigger pill on the gray, beneath the canvas (bottom-left). */}
-      <div className="fixed bottom-3 left-3 z-30 flex items-center gap-1.5">
+      <div className="fixed bottom-3 left-3 z-40 flex items-center gap-1.5">
         <button
           onClick={() => setOpen((o) => !o)}
           className="flex h-9 items-center gap-2 rounded-full bg-paper px-3.5 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
