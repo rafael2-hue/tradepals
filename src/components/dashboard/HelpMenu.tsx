@@ -9,10 +9,10 @@ import {
   Activity,
   Settings,
   Users2,
-  Megaphone,
   ChevronUp,
 } from "lucide-react";
 import { TYPE } from "@/lib/type-scale";
+import { CHANGELOG } from "@/lib/changelog";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 
 /**
@@ -26,7 +26,6 @@ const ITEMS = [
   { label: "TradePals status", icon: Activity, href: "#" },
   { label: "Settings", icon: Settings, href: "/dashboard/settings" },
   { label: "Community", icon: Users2, href: "#" },
-  { label: "What's new", icon: Megaphone, href: "#" },
 ];
 
 export default function HelpMenu() {
@@ -56,6 +55,19 @@ export default function HelpMenu() {
             <Icon className="h-4 w-4" strokeWidth={2} /> {label}
           </Link>
         ))}
+
+        {/* What's new — 3 latest updates inline under a splitter (WEB-122) */}
+        <div className="mt-1 border-t border-line px-4 pb-3 pt-2.5">
+          <p className="pb-1.5 text-[12px] font-medium text-faint">What&apos;s new</p>
+          <div className="space-y-2">
+            {CHANGELOG.slice(0, 3).map((e) => (
+              <div key={e.date}>
+                <p className="text-[11px] text-faint">{e.date}</p>
+                <p className="text-[13px] leading-snug text-ink">{e.title}</p>
+              </div>
+            ))}
+          </div>
+        </div>
       </MenuItems>
     </Menu>
   );
