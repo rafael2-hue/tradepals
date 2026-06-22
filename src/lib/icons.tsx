@@ -67,6 +67,7 @@ import {
   UploadSimple as _Upload,
   UsersThree as _Users2,
   Pulse as _Activity,
+  CalendarBlank as _Calendar,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -149,3 +150,4 @@ export const Trash2 = reg(_Trash2);
 export const Upload = reg(_Upload);
 export const Users2 = reg(_Users2);
 export const Activity = reg(_Activity);
+export const Calendar = reg(_Calendar);

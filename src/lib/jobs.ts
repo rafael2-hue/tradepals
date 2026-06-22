@@ -40,6 +40,7 @@ type Quote = {
   total_estimate_high?: number;
   priority?: string | null;
   target_date?: string | null;
+  scheduled_at?: string | null;
   labels?: string[] | null;
 } | null;
 
@@ -114,6 +115,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
       assignedName: j.assigned_to ? nameById.get(j.assigned_to) ?? "Assigned" : "Unassigned",
       source: j.source || "—",
       createdAt: j.created_at,
+      scheduledAt: (j.official_quote ?? j.quote)?.scheduled_at ?? null,
     }));
 }
 
@@ -154,6 +156,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
     notes: splitNotes(active?.notes),
     priority: active?.priority ?? null,
     targetDate: active?.target_date ?? null,
+    scheduledAt: active?.scheduled_at ?? null,
     labels: Array.isArray(active?.labels) ? active.labels : [],
     description: row.quote?.customer_description?.trim() || null,
     jobSummary: active?.job_summary?.trim() || null,

@@ -44,7 +44,7 @@ export async function reassignJob(
  */
 export async function updateJobMeta(
   jobId: string,
-  patch: { priority?: string | null; targetDate?: string | null; labels?: string[] },
+  patch: { priority?: string | null; targetDate?: string | null; scheduledAt?: string | null; labels?: string[] },
 ): Promise<{ error: string | null }> {
   const supabase = await createClient();
   const { data, error: readErr } = await supabase
@@ -59,6 +59,7 @@ export async function updateJobMeta(
   const next: Record<string, unknown> = { ...current };
   if (patch.priority !== undefined) next.priority = patch.priority;
   if (patch.targetDate !== undefined) next.target_date = patch.targetDate;
+  if (patch.scheduledAt !== undefined) next.scheduled_at = patch.scheduledAt;
   if (patch.labels !== undefined) next.labels = patch.labels;
 
   const { error } = await supabase.from("jobs").update({ [which]: next }).eq("id", jobId);

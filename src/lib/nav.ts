@@ -14,6 +14,7 @@ import {
   Plug,
   Code2,
   Share2,
+  Calendar,
   type LucideIcon,
 } from "@/lib/icons";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
@@ -46,6 +47,14 @@ const NAV: NavItem[] = [
   { href: "/dashboard/projects", label: "Projects", icon: FolderKanban, ticket: "WEB-98", section: "workspace" },
   { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace" },
   { href: "/dashboard/tools", label: "Tools", icon: Wrench, ticket: "WEB-99", section: "workspace" },
+  {
+    href: "/dashboard/schedule",
+    label: "Schedule",
+    icon: Calendar,
+    ticket: "WEB-129",
+    section: "workspace",
+    show: (a) => a.isAdmin,
+  },
 
   // ── Admin / run-the-business tools — live in the Settings page (WEB-82) ─────
   {

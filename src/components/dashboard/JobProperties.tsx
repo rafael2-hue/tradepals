@@ -66,6 +66,7 @@ export default function JobProperties({
   contacts,
   priority,
   targetDate,
+  scheduledAt,
   labels: initialLabels,
 }: {
   jobId: string;
@@ -82,6 +83,7 @@ export default function JobProperties({
   contacts: { id: string; name: string }[];
   priority: string | null;
   targetDate: string | null;
+  scheduledAt: string | null;
   labels: string[];
 }) {
   const router = useRouter();
@@ -180,6 +182,31 @@ export default function JobProperties({
             {targetDate ? (
               <button
                 onClick={() => setMeta({ targetDate: null })}
+                className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"
+              >
+                Clear date
+              </button>
+            ) : null}
+          </MenuItems>
+        </Menu>
+      </Row>
+
+      {/* Scheduled */}
+      <Row label="Scheduled">
+        <Menu>
+          <MenuButton className={TRIGGER} disabled={pending}>
+            {scheduledAt ? <span>{fmtDate(scheduledAt)}</span> : <Add label="Add date" />}
+          </MenuButton>
+          <MenuItems align="start" width={230} closeOnClick={false} className="p-2">
+            <input
+              type="date"
+              defaultValue={scheduledAt ?? ""}
+              onChange={(e) => setMeta({ scheduledAt: e.target.value || null })}
+              className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand-400"
+            />
+            {scheduledAt ? (
+              <button
+                onClick={() => setMeta({ scheduledAt: null })}
                 className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"
               >
                 Clear date

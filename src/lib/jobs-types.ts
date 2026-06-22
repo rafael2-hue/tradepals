@@ -24,6 +24,7 @@ export type JobRow = {
   assignedName: string;
   source: string;
   createdAt: string | null;
+  scheduledAt: string | null;
 };
 
 export type StaffLite = { id: string; name: string; isSelf: boolean };
@@ -48,6 +49,7 @@ export type JobDetail = {
   jobSummary: string | null;
   priority: string | null;
   targetDate: string | null;
+  scheduledAt: string | null;
   labels: string[];
   photos: string[];
 };
