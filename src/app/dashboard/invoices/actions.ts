@@ -177,36 +177,70 @@ export async function generateInvoiceDraft(
   return { ok: true, draft: { amount: num(parsed.amount), summary: String(parsed.job_summary ?? ""), lineItems } };
 }
 
+export type InvoiceLine = { description: string; quantity: number; unitPrice: number };
+
 /**
- * Create an invoice on the web (WEB-72) — create the job via the same
- * create_guest_job RPC as the app, then set invoice_amount so it surfaces in
- * Invoices ready to send (WEB-51) or mark paid. Gated by view_financials.
+ * Create a full invoice on the web (WEB-72 / WEB-136) — create the job via the
+ * same create_guest_job RPC as the app, storing all invoice fields (number,
+ * dates, tax, per-line qty/unit-price, footer note) additively in the quote
+ * JSONB so the app + send-invoice pipeline still read the core fields. Totals are
+ * derived SERVER-SIDE (never trust a client amount, WEB-15). Gated by
+ * view_financials. Returns the new job id (the invoice).
  */
 export async function createInvoice(input: {
   name: string;
   phone: string;
   email: string;
-  amount: number;
-  summary: string;
-  lineItems: { description: string; estimated_cost: number }[];
+  address?: string;
+  lineItems: InvoiceLine[];
+  taxRate?: number;
+  invoiceNumber?: string;
+  issuedDate?: string;
+  dueDate?: string;
+  footerNote?: string;
+  sectionHeading?: string;
 }): Promise<{ error: string | null; jobId?: string }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   if (!deriveAccess(ctx).can("view_financials"))
     return { error: "You don't have permission to create invoices." };
-  if (!input.amount || input.amount <= 0) return { error: "Enter an invoice amount." };
+
+  const items = input.lineItems.filter((l) => l.description.trim());
+  if (items.length === 0) return { error: "Add at least one line item." };
+
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const lineTotal = (l: InvoiceLine) => round((Number(l.quantity) || 0) * (Number(l.unitPrice) || 0));
+  const subtotal = round(items.reduce((s, l) => s + lineTotal(l), 0));
+  const taxRate = Number(input.taxRate) || 0;
+  const taxAmount = round((subtotal * taxRate) / 100);
+  const total = round(subtotal + taxAmount);
+  if (total <= 0) return { error: "Enter line item amounts." };
 
   const supabase = await createClient();
   const jobId = crypto.randomUUID();
+  const section = input.sectionHeading?.trim() || "For services rendered";
   const quote = {
     customer_name: input.name.trim() || "Customer",
-    job_summary: input.summary.trim(),
-    line_items: input.lineItems
-      .filter((l) => l.description.trim())
-      .map((l) => ({ description: l.description.trim(), estimated_hours: 0, estimated_cost: Number(l.estimated_cost) || 0 })),
-    total_estimate_low: input.amount,
-    total_estimate_high: input.amount,
-    notes: "",
+    customer_address: input.address?.trim() || "",
+    job_summary: section,
+    line_items: items.map((l) => ({
+      description: l.description.trim(),
+      estimated_hours: Number(l.quantity) || 0,
+      estimated_cost: lineTotal(l), // app/PDF reads this as the line total
+      quantity: Number(l.quantity) || 0,
+      unit_price: Number(l.unitPrice) || 0,
+    })),
+    subtotal,
+    tax_rate: taxRate,
+    tax_amount: taxAmount,
+    total_estimate_low: total,
+    total_estimate_high: total,
+    invoice_number: input.invoiceNumber?.trim() || "",
+    issued_date: input.issuedDate || "",
+    due_date: input.dueDate || "",
+    section_heading: section,
+    footer_note: input.footerNote?.trim() || "",
+    notes: input.footerNote?.trim() || "",
     urgency: "routine",
     timestamp: new Date().toISOString(),
     customer_description: "",
@@ -231,7 +265,7 @@ export async function createInvoice(input: {
 
   const { error: updErr } = await supabase
     .from("jobs")
-    .update({ invoice_amount: input.amount })
+    .update({ invoice_amount: total })
     .eq("id", jobId)
     .eq("electrician_id", ctx.userId);
   if (updErr) return { error: updErr.message };
