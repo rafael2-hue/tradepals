@@ -78,6 +78,14 @@ import {
   Toolbox as _Toolbox,
   CraneTower as _CraneTower,
   Screwdriver as _Screwdriver,
+  Minus as _Minus,
+  Image as _Image,
+  Link as _Link,
+  Circle as _Circle,
+  Eraser as _Eraser,
+  TextT as _TextT,
+  ListChecks as _ListChecks,
+  ArrowCounterClockwise as _ArrowCounterClockwise,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -171,3 +179,11 @@ export const List = reg(_List);
 export const Toolbox = reg(_Toolbox);
 export const CraneTower = reg(_CraneTower);
 export const Screwdriver = reg(_Screwdriver);
+export const Minus = reg(_Minus);
+export const Image = reg(_Image);
+export const Link = reg(_Link);
+export const Circle = reg(_Circle);
+export const Eraser = reg(_Eraser);
+export const TextT = reg(_TextT);
+export const ListChecks = reg(_ListChecks);
+export const ArrowCounterClockwise = reg(_ArrowCounterClockwise);
