@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { Loader2 } from "@/lib/icons";
+import type { DocItem } from "@/lib/documents";
 
 // react-pdf is browser-only (pdf.js worker) — load the editor client-side only.
 const PdfEditor = dynamic(() => import("@/components/dashboard/PdfEditor"), {
@@ -13,6 +14,6 @@ const PdfEditor = dynamic(() => import("@/components/dashboard/PdfEditor"), {
   ),
 });
 
-export default function PdfEditorClient() {
-  return <PdfEditor />;
+export default function PdfEditorClient({ userId, docs }: { userId: string; docs: DocItem[] }) {
+  return <PdfEditor userId={userId} docs={docs} />;
 }

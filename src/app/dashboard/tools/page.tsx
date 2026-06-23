@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, Receipt, ShieldCheck, FlaskConical, type LucideIcon } from "@/lib/icons";
+import { FileText, Receipt, ShieldCheck, FlaskConical, Pencil, type LucideIcon } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import Page from "@/components/dashboard/Page";
@@ -25,6 +25,7 @@ const TOOLS: Tool[] = [
   { name: "Invoice", desc: "Create and send an invoice for payment.", icon: Receipt, href: "/dashboard/invoices/new", need: "view_financials" },
   { name: "Certificate", desc: "Issue an EICR, EIC or MEIWC — edit, scan or template.", icon: ShieldCheck, href: "/dashboard/certificates", need: "certificates" },
   { name: "Test", desc: "Fill a test form (e.g. Fire Exit) by voice, then export to Excel.", icon: FlaskConical, href: "/dashboard/tools/tests" },
+  { name: "PDF editor", desc: "Open any PDF, fill it in, date + sign it, then save or export.", icon: Pencil, href: "/dashboard/pdf-editor" },
 ];
 
 export default async function ToolsPage() {

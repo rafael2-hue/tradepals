@@ -1,21 +1,36 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import { Rnd } from "react-rnd";
 import SignatureCanvas from "react-signature-canvas";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { Upload, Download, Trash2, Plus, X, Loader2, ChevronLeft, ChevronRight } from "@/lib/icons";
+import {
+  Upload,
+  Download,
+  Plus,
+  X,
+  Loader2,
+  ChevronLeft,
+  ChevronRight,
+  Calendar,
+  Folder,
+  Check,
+} from "@/lib/icons";
+import { createClient } from "@/lib/supabase/client";
+import { addDocument } from "@/app/dashboard/documents/actions";
+import type { DocItem } from "@/lib/documents";
 
 /**
- * PDF editor spike (WEB-132, foundation for WEB-131). Validates the OSS stack —
- * react-pdf (render) + react-rnd (movable/resizable overlay) + react-signature-canvas
- * (sign) + pdf-lib (flatten + export). Import a PDF → drop text boxes / a signature →
- * export a flattened PDF, all client-side (file never leaves the browser until saved).
- * Headless + skinned to our canvas.
+ * PDF editor (WEB-131). Import a PDF (device or the Document Folder) → place text,
+ * a date stamp, and a drawn signature → flatten & export, or save a flattened copy
+ * back to the Document Folder (the original is kept). react-pdf renders, react-rnd
+ * is the overlay, pdf-lib bakes the edits. Self-hosted pdf.js worker.
+ * Stage B (next): page ops (merge/split/reorder/rotate) + AcroForm fill.
  */
-// pdf.js worker — CDN for the spike (self-host under /public for prod).
-pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+
+const XLSX = "application/pdf";
 
 type Ann = {
   id: string;
@@ -29,35 +44,68 @@ type Ann = {
   dataUrl?: string;
 };
 
-const PAGE_W = 720; // rendered page width (px)
+const PAGE_W = 720;
 let counter = 0;
 const uid = () => `a${++counter}`;
 
-export default function PdfEditor() {
+function todayUK(): string {
+  return new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+export default function PdfEditor({ userId, docs }: { userId: string; docs: DocItem[] }) {
   const [mounted, setMounted] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [numPages, setNumPages] = useState(0);
   const [page, setPage] = useState(1);
   const [anns, setAnns] = useState<Ann[]>([]);
-  const [origin, setOrigin] = useState<{ w: number; h: number } | null>(null); // page pts at scale 1
-  const [renderW, setRenderW] = useState(PAGE_W);
+  const [origin, setOrigin] = useState<{ w: number; h: number } | null>(null);
   const [signing, setSigning] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [busy, startBusy] = useTransition();
+  const [loadingDoc, setLoadingDoc] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [pickOpen, setPickOpen] = useState(false);
   const sigRef = useRef<SignatureCanvas | null>(null);
 
   useEffect(() => setMounted(true), []);
 
-  function reset(f: File | null) {
+  const pdfDocs = useMemo(
+    () => docs.filter((d) => d.mime === "application/pdf" || /\.pdf$/i.test(d.name)),
+    [docs],
+  );
+
+  function loadFile(f: File | null) {
     setFile(f);
     setAnns([]);
     setPage(1);
     setNumPages(0);
     setError(null);
+    setSavedMsg(null);
+  }
+
+  async function openFromDocuments(doc: DocItem) {
+    setPickOpen(false);
+    setLoadingDoc(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const { data, error: sErr } = await supabase.storage.from("documents").createSignedUrl(doc.path, 600);
+      if (sErr || !data?.signedUrl) throw new Error("Couldn't open that document.");
+      const res = await fetch(data.signedUrl);
+      const buf = await res.arrayBuffer();
+      loadFile(new File([buf], doc.name, { type: XLSX }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't open that document.");
+    } finally {
+      setLoadingDoc(false);
+    }
   }
 
   function addText() {
     setAnns((a) => [...a, { id: uid(), type: "text", page, x: 40, y: 40, w: 220, h: 36, text: "Text" }]);
+  }
+  function addDate() {
+    setAnns((a) => [...a, { id: uid(), type: "text", page, x: 40, y: 40, w: 200, h: 32, text: todayUK() }]);
   }
   function addSig(dataUrl: string) {
     setAnns((a) => [...a, { id: uid(), type: "sig", page, x: 60, y: 80, w: 200, h: 90, dataUrl }]);
@@ -70,48 +118,78 @@ export default function PdfEditor() {
     setAnns((a) => a.filter((x) => x.id !== id));
   }
 
-  async function exportPdf() {
-    if (!file || !origin) return;
-    setExporting(true);
-    setError(null);
-    try {
-      const bytes = await file.arrayBuffer();
-      const doc = await PDFDocument.load(bytes);
-      const font = await doc.embedFont(StandardFonts.Helvetica);
-      const pages = doc.getPages();
-      const scale = renderW / origin.w; // px per pt
-
-      for (const ann of anns) {
-        const p = pages[ann.page - 1];
-        if (!p) continue;
-        const ph = p.getSize().height;
-        const xpt = ann.x / scale;
-        if (ann.type === "text" && ann.text) {
-          const sizePt = 16; // overlay font ~ 16px box text
-          const yTopPt = ph - ann.y / scale;
-          p.drawText(ann.text, { x: xpt, y: yTopPt - sizePt, size: sizePt, font, color: rgb(0.05, 0.05, 0.05) });
-        } else if (ann.type === "sig" && ann.dataUrl) {
-          const png = await doc.embedPng(ann.dataUrl);
-          const wpt = ann.w / scale;
-          const hpt = ann.h / scale;
-          const ybotPt = ph - ann.y / scale - hpt;
-          p.drawImage(png, { x: xpt, y: ybotPt, width: wpt, height: hpt });
-        }
+  /** Flatten the overlay into the PDF bytes via pdf-lib. */
+  async function bakeBytes(): Promise<Uint8Array | null> {
+    if (!file) return null;
+    const bytes = await file.arrayBuffer();
+    const doc = await PDFDocument.load(bytes);
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const pages = doc.getPages();
+    const scale = origin ? PAGE_W / origin.w : 1;
+    for (const ann of anns) {
+      const p = pages[ann.page - 1];
+      if (!p) continue;
+      const ph = p.getSize().height;
+      const xpt = ann.x / scale;
+      if (ann.type === "text" && ann.text) {
+        const sizePt = 16;
+        p.drawText(ann.text, { x: xpt, y: ph - ann.y / scale - sizePt, size: sizePt, font, color: rgb(0.05, 0.05, 0.05) });
+      } else if (ann.type === "sig" && ann.dataUrl) {
+        const png = await doc.embedPng(ann.dataUrl);
+        p.drawImage(png, { x: xpt, y: ph - ann.y / scale - ann.h / scale, width: ann.w / scale, height: ann.h / scale });
       }
-
-      const out = await doc.save();
-      const blob = new Blob([out as BlobPart], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = (file.name.replace(/\.pdf$/i, "") || "document") + "-edited.pdf";
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Export failed.");
-    } finally {
-      setExporting(false);
     }
+    return new Uint8Array(await doc.save());
+  }
+
+  function baseName(): string {
+    return (file?.name || "document").replace(/\.pdf$/i, "");
+  }
+
+  function exportPdf() {
+    setError(null);
+    startBusy(async () => {
+      try {
+        const out = await bakeBytes();
+        if (!out) return;
+        const url = URL.createObjectURL(new Blob([out as BlobPart], { type: XLSX }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${baseName()}-edited.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Export failed.");
+      }
+    });
+  }
+
+  function saveToDocuments() {
+    setError(null);
+    setSavedMsg(null);
+    startBusy(async () => {
+      try {
+        const out = await bakeBytes();
+        if (!out) return;
+        const blob = new Blob([out as BlobPart], { type: XLSX });
+        const name = `${baseName()} (edited).pdf`;
+        const supabase = createClient();
+        const path = `${userId}/edited/${baseName()}-${Date.now()}.pdf`;
+        const { error: upErr } = await supabase.storage.from("documents").upload(path, blob, { upsert: true });
+        if (upErr) {
+          setError("Couldn't save to Documents.");
+          return;
+        }
+        const res = await addDocument({ name, path, size: blob.size, mime: XLSX });
+        if (res.error) {
+          setError(res.error);
+          return;
+        }
+        setSavedMsg("Saved a flattened copy to the Document Folder (original kept).");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Save failed.");
+      }
+    });
   }
 
   if (!mounted) {
@@ -124,17 +202,33 @@ export default function PdfEditor() {
 
   if (!file) {
     return (
-      <label className="flex min-h-[320px] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line bg-canvas text-center">
-        <Upload className="h-8 w-8 text-faint" />
-        <span className="text-[14px] font-medium text-ink">Import a PDF to edit</span>
-        <span className="text-[13px] text-faint">Add text + a signature, then export a flattened PDF.</span>
-        <input
-          type="file"
-          accept="application/pdf"
-          className="hidden"
-          onChange={(e) => reset(e.target.files?.[0] ?? null)}
-        />
-      </label>
+      <>
+        <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line bg-canvas text-center">
+          {loadingDoc ? (
+            <Loader2 className="h-6 w-6 animate-spin text-faint" />
+          ) : (
+            <>
+              <Upload className="h-8 w-8 text-faint" />
+              <span className="text-[14px] font-medium text-ink">Import a PDF to edit</span>
+              <span className="text-[13px] text-faint">Add text, a date and a signature, then export or save.</span>
+              <div className="mt-1 flex items-center gap-2.5">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700">
+                  <Upload className="h-4 w-4" /> Upload
+                  <input type="file" accept="application/pdf" className="hidden" onChange={(e) => loadFile(e.target.files?.[0] ?? null)} />
+                </label>
+                <button
+                  onClick={() => setPickOpen(true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-paper px-4 text-[13px] font-medium text-ink shadow-button hover:bg-canvas"
+                >
+                  <Folder className="h-4 w-4" /> Open from Documents
+                </button>
+              </div>
+              {error ? <p className="mt-1 text-[13px] text-red-600">{error}</p> : null}
+            </>
+          )}
+        </div>
+        {pickOpen ? <DocPicker docs={pdfDocs} onPick={openFromDocuments} onClose={() => setPickOpen(false)} /> : null}
+      </>
     );
   }
 
@@ -147,12 +241,15 @@ export default function PdfEditor() {
         <button onClick={addText} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-paper px-3 text-[13px] font-medium text-ink shadow-button hover:bg-canvas">
           <Plus className="h-4 w-4" /> Text
         </button>
+        <button onClick={addDate} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-paper px-3 text-[13px] font-medium text-ink shadow-button hover:bg-canvas">
+          <Calendar className="h-4 w-4" /> Date
+        </button>
         <button onClick={() => setSigning(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-paper px-3 text-[13px] font-medium text-ink shadow-button hover:bg-canvas">
           <Plus className="h-4 w-4" /> Signature
         </button>
         <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-paper px-3 text-[13px] font-medium text-ink shadow-button hover:bg-canvas">
           <Upload className="h-4 w-4" /> Replace
-          <input type="file" accept="application/pdf" className="hidden" onChange={(e) => reset(e.target.files?.[0] ?? null)} />
+          <input type="file" accept="application/pdf" className="hidden" onChange={(e) => loadFile(e.target.files?.[0] ?? null)} />
         </label>
 
         {numPages > 1 ? (
@@ -167,15 +264,29 @@ export default function PdfEditor() {
           </div>
         ) : null}
 
-        <button
-          onClick={exportPdf}
-          disabled={exporting}
-          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
-        >
-          {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export PDF
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            onClick={saveToDocuments}
+            disabled={busy}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-paper px-4 text-[13px] font-medium text-ink shadow-button hover:bg-canvas disabled:opacity-50"
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Folder className="h-4 w-4" />} Save to Documents
+          </button>
+          <button
+            onClick={exportPdf}
+            disabled={busy}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
+          </button>
+        </div>
       </div>
       {error ? <p className="mb-2 text-[13px] text-red-600">{error}</p> : null}
+      {savedMsg ? (
+        <p className="mb-2 inline-flex items-center gap-1 text-[13px] text-green-600">
+          <Check className="h-4 w-4" /> {savedMsg}
+        </p>
+      ) : null}
 
       {/* Page + overlay */}
       <div className="overflow-auto rounded-2xl border border-line bg-canvas p-4">
@@ -183,13 +294,10 @@ export default function PdfEditor() {
           <div className="relative mx-auto w-fit shadow-soft">
             <Page
               pageNumber={page}
-              width={renderW}
+              width={PAGE_W}
               renderTextLayer={false}
               renderAnnotationLayer={false}
-              onLoadSuccess={(p) => {
-                setOrigin({ w: p.originalWidth, h: p.originalHeight });
-                setRenderW(PAGE_W);
-              }}
+              onLoadSuccess={(p) => setOrigin({ w: p.originalWidth, h: p.originalHeight })}
             />
             {pageAnns.map((ann) => (
               <Rnd
@@ -251,6 +359,41 @@ export default function PdfEditor() {
           </div>
         </div>
       ) : null}
+
+      {pickOpen ? <DocPicker docs={pdfDocs} onPick={openFromDocuments} onClose={() => setPickOpen(false)} /> : null}
+    </div>
+  );
+}
+
+function DocPicker({ docs, onPick, onClose }: { docs: DocItem[]; onPick: (d: DocItem) => void; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-2xl border border-line bg-paper p-5 shadow-lift" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <p className="text-[14px] font-medium text-ink">Open from Documents</p>
+          <button onClick={onClose} className="rounded-md p-1 text-faint hover:text-ink"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="mt-3 max-h-80 overflow-y-auto">
+          {docs.length === 0 ? (
+            <p className="py-8 text-center text-[13px] text-faint">No PDFs in the Document Folder yet.</p>
+          ) : (
+            <ul className="space-y-1">
+              {docs.map((d) => (
+                <li key={d.id}>
+                  <button
+                    onClick={() => onPick(d)}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-[13px] text-ink hover:bg-canvas"
+                  >
+                    <Folder className="h-4 w-4 shrink-0 text-faint" />
+                    <span className="min-w-0 flex-1 truncate">{d.name}</span>
+                    <span className="shrink-0 text-[12px] text-faint">{d.createdAtLabel}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
