@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import { Rnd } from "react-rnd";
 import SignatureCanvas from "react-signature-canvas";
-import { PDFDocument, StandardFonts, rgb, degrees } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, degrees, PDFTextField } from "pdf-lib";
 import {
   Upload,
   Download,
@@ -70,9 +70,36 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
+  const [formFields, setFormFields] = useState<{ name: string; value: string }[]>([]);
   const sigRef = useRef<SignatureCanvas | null>(null);
 
   useEffect(() => setMounted(true), []);
+
+  // Detect existing AcroForm text fields whenever the document changes (WEB-131 form-fill).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!file) {
+        setFormFields([]);
+        return;
+      }
+      try {
+        const buf = await file.arrayBuffer();
+        const doc = await PDFDocument.load(buf);
+        const text = doc
+          .getForm()
+          .getFields()
+          .filter((f): f is PDFTextField => f instanceof PDFTextField)
+          .map((f) => ({ name: f.getName(), value: f.getText() ?? "" }));
+        if (!cancelled) setFormFields(text);
+      } catch {
+        if (!cancelled) setFormFields([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [file]);
 
   const pdfDocs = useMemo(
     () => docs.filter((d) => d.mime === "application/pdf" || /\.pdf$/i.test(d.name)),
@@ -129,6 +156,16 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
     const bytes = await file.arrayBuffer();
     const doc = await PDFDocument.load(bytes);
     const font = await doc.embedFont(StandardFonts.Helvetica);
+    const form = formFields.length ? doc.getForm() : null;
+    if (form) {
+      for (const f of formFields) {
+        try {
+          form.getTextField(f.name).setText(f.value);
+        } catch {
+          /* field vanished or isn't a text field */
+        }
+      }
+    }
     const pages = doc.getPages();
     const scale = origin ? PAGE_W / origin.w : 1;
     for (const ann of anns) {
@@ -142,6 +179,13 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
       } else if (ann.type === "sig" && ann.dataUrl) {
         const png = await doc.embedPng(ann.dataUrl);
         p.drawImage(png, { x: xpt, y: ph - ann.y / scale - ann.h / scale, width: ann.w / scale, height: ann.h / scale });
+      }
+    }
+    if (form) {
+      try {
+        form.flatten();
+      } catch {
+        /* leave the form interactive if flatten fails */
       }
     }
     return new Uint8Array(await doc.save());
@@ -365,6 +409,30 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
         <p className="mb-2 inline-flex items-center gap-1 text-[13px] text-green-600">
           <Check className="h-4 w-4" /> {savedMsg}
         </p>
+      ) : null}
+
+      {/* AcroForm fields detected in the PDF (WEB-131 form-fill) */}
+      {formFields.length > 0 ? (
+        <section className="mb-3 rounded-2xl border border-line bg-paper p-4">
+          <p className="text-[13px] font-medium text-ink-700">
+            Form fields <span className="font-normal text-faint">{formFields.length}</span>
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {formFields.map((f, i) => (
+              <label key={`${f.name}-${i}`} className="flex flex-col gap-1">
+                <span className="truncate text-[12px] text-faint">{f.name}</span>
+                <input
+                  value={f.value}
+                  onChange={(e) =>
+                    setFormFields((prev) => prev.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))
+                  }
+                  className="h-[36px] rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
+                />
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-[12px] text-faint">Filled values are baked into the PDF on export / save.</p>
+        </section>
       ) : null}
 
       {/* Page + overlay */}
