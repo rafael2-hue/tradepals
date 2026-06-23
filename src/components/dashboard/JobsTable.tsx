@@ -211,7 +211,8 @@ export default function JobsTable() {
         </div>
       ) : (
         <>
-          <div className="">
+          {/* -mx-5 offsets the cells' px-5 so content aligns to the shared gutter (#15). */}
+          <div className="-mx-5">
             <table className="w-full text-left">
               <thead>
                 <tr className="group text-[12px] uppercase tracking-wide text-faint">

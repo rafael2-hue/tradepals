@@ -1,4 +1,5 @@
 import PageHeader from "./PageHeader";
+import PageBody from "./PageBody";
 import type { Crumb } from "./Breadcrumb";
 
 /**
@@ -38,9 +39,9 @@ export default function Page({
         actions={actions}
         create={create}
       />
-      <div className={`min-h-0 flex-1 ${scroll ? "overflow-y-auto" : "overflow-hidden"} pt-4 ${contentClassName}`}>
+      <PageBody scroll={scroll} className={contentClassName}>
         {children}
-      </div>
+      </PageBody>
     </div>
   );
 }

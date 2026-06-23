@@ -16,15 +16,13 @@ export default async function InboxPage() {
       title="Inbox"
       titleAccessory={
         inbox.unreadCount > 0 ? (
-          <span className="rounded-full bg-brand-500 px-2 py-0.5 text-[12px] font-medium text-white">
+          <span className="rounded-full bg-ink px-2 py-0.5 text-[12px] font-medium text-white">
             {inbox.unreadCount}
           </span>
         ) : null
       }
     >
-      <div className="mx-auto max-w-3xl">
-        <InboxList messages={inbox.messages} notes={inbox.notes} />
-      </div>
+      <InboxList messages={inbox.messages} notes={inbox.notes} />
     </Page>
   );
 }
