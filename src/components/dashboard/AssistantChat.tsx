@@ -1,16 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Send, Loader2, Mic, At, Paperclip, X } from "@/lib/icons";
+import { useRouter } from "next/navigation";
+import { Send, Loader2, Mic, At, Paperclip, X, Check, ArrowRight } from "@/lib/icons";
 import { useMicRecorder } from "@/lib/useMicRecorder";
-import { askAssistant, transcribeAudio, type ChatMsg } from "@/app/dashboard/assistant/actions";
+import { askAssistant, runAssistantTool, transcribeAudio, type ChatMsg } from "@/app/dashboard/assistant/actions";
 
 const STARTERS = [
   "What's outstanding right now?",
   "How much am I owed?",
-  "Which jobs need quoting?",
-  "How many certs are outstanding?",
+  "Draft an invoice for 2 double sockets at £140 for Jane Doe",
+  "Start a project for the Co-op refit",
 ];
+
+const TOOL_LABEL: Record<string, string> = {
+  create_invoice: "Draft invoice",
+  create_project: "New project",
+  add_customer: "Add customer",
+};
+
+type Action = { tool: string; args: Record<string, unknown>; say: string };
+type Status = "proposed" | "running" | "done" | "failed" | "cancelled";
+type UIMsg = { role: "user" | "assistant"; text: string; action?: Action; status?: Status };
 
 /** Our assistant mark — a sphere + a small orbiting one (the Orb), not a robot. */
 function OrbMark({ className }: { className?: string }) {
@@ -22,14 +33,31 @@ function OrbMark({ className }: { className?: string }) {
   );
 }
 
+function argLines(action: Action): string[] {
+  const a = action.args;
+  const s = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
+  if (action.tool === "create_invoice") {
+    const items = Array.isArray(a.lineItems) ? (a.lineItems as Record<string, unknown>[]) : [];
+    const total = items.reduce((t, l) => t + (Number(l.quantity) || 1) * (Number(l.unitPrice) || 0), 0);
+    return [
+      `Customer: ${s(a.name) || "—"}`,
+      ...items.map((l) => `• ${s(l.description) || "Item"} — ${Number(l.quantity) || 1} × £${Number(l.unitPrice) || 0}`),
+      `Total: £${total.toFixed(2)}${a.taxRate ? ` (+${Number(a.taxRate)}% tax)` : ""}`,
+    ];
+  }
+  if (action.tool === "create_project") return [`Name: ${s(a.name) || "—"}`, ...(a.clientCompany ? [`Client: ${s(a.clientCompany)}`] : [])];
+  if (action.tool === "add_customer") return [`Name: ${s(a.name) || "—"}`, ...(a.phone ? [`Phone: ${s(a.phone)}`] : []), ...(a.email ? [`Email: ${s(a.email)}`] : [])];
+  return [];
+}
+
 /**
- * AI assistant chat (WEB-46 / WEB-139). Chrome-less: the parent (dock panel or
- * standalone page) provides the bordered frame. Composer matches the reference —
- * "Ask anything…" box with @ mention, attach, voice and send — in OUR palette
- * (neutral / onyx, no decorative blue #2/#6) with the Orb identity.
+ * AI assistant + agent chat (WEB-46 v2). Answers questions over the account, opens
+ * pages, and proposes actions (draft invoice / project / customer) that run only on
+ * an explicit Confirm — bounded by the signed-in user's permissions. Chrome-less.
  */
 export default function AssistantChat() {
-  const [messages, setMessages] = useState<ChatMsg[]>([]);
+  const router = useRouter();
+  const [messages, setMessages] = useState<UIMsg[]>([]);
   const [input, setInput] = useState("");
   const [files, setFiles] = useState<string[]>([]);
   const [pending, start] = useTransition();
@@ -47,16 +75,39 @@ export default function AssistantChat() {
     const q = text.trim();
     if ((!q && files.length === 0) || pending) return;
     const full = files.length ? `${q}\n\n[Attached: ${files.join(", ")}]` : q;
-    const next: ChatMsg[] = [...messages, { role: "user", text: full }];
-    setMessages(next);
+    const history: ChatMsg[] = [...messages.map((m) => ({ role: m.role, text: m.text })), { role: "user", text: full }];
+    setMessages((m) => [...m, { role: "user", text: full }]);
     setInput("");
     setFiles([]);
     setError(null);
     start(async () => {
-      const res = await askAssistant(next);
-      if (res.ok && res.reply) setMessages((m) => [...m, { role: "assistant", text: res.reply! }]);
-      else setError(res.error || "Couldn't get an answer.");
+      const res = await askAssistant(history);
+      if (!res.ok || !res.intent) {
+        setError(res.error || "Couldn't get an answer.");
+        return;
+      }
+      const it = res.intent;
+      if (it.type === "answer") {
+        setMessages((m) => [...m, { role: "assistant", text: it.text }]);
+      } else if (it.type === "navigate") {
+        setMessages((m) => [...m, { role: "assistant", text: it.say }]);
+        router.push(it.path);
+      } else {
+        setMessages((m) => [...m, { role: "assistant", text: it.say, action: { tool: it.tool, args: it.args, say: it.say }, status: "proposed" }]);
+      }
     });
+  }
+
+  function runAction(idx: number, action: Action) {
+    setMessages((arr) => arr.map((x, i) => (i === idx ? { ...x, status: "running" } : x)));
+    start(async () => {
+      const res = await runAssistantTool(action.tool, action.args);
+      setMessages((arr) => arr.map((x, i) => (i === idx ? { ...x, status: res.ok ? "done" : "failed", text: res.message } : x)));
+      if (res.ok && res.gotoPath) router.push(res.gotoPath);
+    });
+  }
+  function cancelAction(idx: number) {
+    setMessages((arr) => arr.map((x, i) => (i === idx ? { ...x, status: "cancelled", text: "Okay, I won't do that." } : x)));
   }
 
   async function micToggle() {
@@ -92,14 +143,10 @@ export default function AssistantChat() {
               <OrbMark className="h-6 w-6" />
             </div>
             <p className="mt-3 text-[13px] font-medium text-ink">How can I help?</p>
-            <p className="mt-1 text-[13px] text-faint">Outstanding work, money owed, what to chase next.</p>
+            <p className="mt-1 text-[13px] text-faint">Ask about your business, or tell me to draft something.</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {STARTERS.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => ask(s)}
-                  className="rounded-full border border-line bg-canvas px-3 py-1.5 text-[13px] text-muted hover:bg-paper hover:text-ink"
-                >
+                <button key={s} onClick={() => ask(s)} className="rounded-full border border-line bg-canvas px-3 py-1.5 text-[13px] text-muted hover:bg-paper hover:text-ink">
                   {s}
                 </button>
               ))}
@@ -108,17 +155,41 @@ export default function AssistantChat() {
         ) : (
           messages.map((m, i) => (
             <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[13px] ${
-                  m.role === "user" ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
-                }`}
-              >
-                {m.text}
+              <div className={`max-w-[85%] ${m.role === "user" ? "" : "w-full"}`}>
+                <div
+                  className={`inline-block whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[13px] ${
+                    m.role === "user" ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
+                  }`}
+                >
+                  {m.text}
+                </div>
+
+                {/* Action proposal card — runs only on Confirm */}
+                {m.action && m.status === "proposed" ? (
+                  <div className="mt-2 rounded-xl border border-line bg-paper p-3 shadow-soft">
+                    <p className="text-[12px] font-medium text-ink-700">{TOOL_LABEL[m.action.tool] ?? "Action"}</p>
+                    <ul className="mt-1 space-y-0.5 text-[12px] text-muted">
+                      {argLines(m.action).map((l, k) => <li key={k}>{l}</li>)}
+                    </ul>
+                    <div className="mt-2.5 flex gap-2">
+                      <button onClick={() => runAction(i, m.action!)} className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-ink-700">
+                        Confirm <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                      <button onClick={() => cancelAction(i)} className="rounded-full px-3 py-1.5 text-[12px] text-muted hover:text-ink">Cancel</button>
+                    </div>
+                  </div>
+                ) : null}
+                {m.status === "running" ? (
+                  <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-faint"><Loader2 className="h-3 w-3 animate-spin" /> Working…</p>
+                ) : null}
+                {m.status === "done" ? (
+                  <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-green-600"><Check className="h-3.5 w-3.5" /> Done</p>
+                ) : null}
               </div>
             </div>
           ))
         )}
-        {pending ? (
+        {pending && messages[messages.length - 1]?.role === "user" ? (
           <div className="flex justify-start">
             <div className="flex items-center gap-2 rounded-2xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-faint">
               <Loader2 className="h-4 w-4 animate-spin" /> Thinking…
@@ -154,7 +225,7 @@ export default function AssistantChat() {
               }
             }}
             rows={1}
-            placeholder="Ask anything…"
+            placeholder="Ask anything, or tell me to do something…"
             className="block max-h-32 w-full resize-none bg-transparent px-3.5 pt-3 pb-1.5 text-[13px] text-ink outline-none placeholder:text-faint"
           />
           <div className="flex items-center gap-0.5 px-2 pb-2">
@@ -170,11 +241,7 @@ export default function AssistantChat() {
                 <button
                   onClick={micToggle}
                   title={mic.recording ? "Stop" : "Voice"}
-                  className={
-                    mic.recording
-                      ? "flex h-8 w-8 items-center justify-center rounded-full border border-red-300 bg-red-50 text-red-600"
-                      : ghost
-                  }
+                  className={mic.recording ? "flex h-8 w-8 items-center justify-center rounded-full border border-red-300 bg-red-50 text-red-600" : ghost}
                 >
                   {transcribing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
                 </button>
