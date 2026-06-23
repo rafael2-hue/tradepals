@@ -103,7 +103,7 @@ export default function ConnectOnboarding({
             <label className="flex flex-col gap-1"><span className={LABEL}>Email</span><input className={FIELD} type="email" value={p.email} onChange={(e) => set("email", e.target.value)} /></label>
           </div>
           <div className="border-t border-line pt-3">
-            <p className="text-[12px] uppercase tracking-wide text-faint">Bank account</p>
+            <p className="text-[12px] text-faint">Bank account</p>
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1"><span className={LABEL}>Sort code</span><input className={FIELD} inputMode="numeric" placeholder="00-00-00" value={p.sortCode} onChange={(e) => set("sortCode", e.target.value)} /></label>
               <label className="flex flex-col gap-1"><span className={LABEL}>Account number</span><input className={FIELD} inputMode="numeric" value={p.accountNumber} onChange={(e) => set("accountNumber", e.target.value)} /></label>

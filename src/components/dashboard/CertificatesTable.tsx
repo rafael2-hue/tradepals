@@ -122,7 +122,7 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
       <div className="mt-4">
         <table className="w-full text-left">
           <thead>
-            <tr className="text-[12px] uppercase tracking-wide text-faint">
+            <tr className="text-[12px] text-faint">
               <th className="px-5 py-3 font-medium">Client</th>
               <th className="px-5 py-3 font-medium">Type</th>
               <th className="px-5 py-3 font-medium">Status</th>

@@ -167,7 +167,7 @@ export default function NewQuote() {
           <textarea className={`${FIELD} mt-1 h-auto py-2`} rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} />
         </label>
 
-        <p className="mt-4 text-[12px] uppercase tracking-wide text-faint">Labour</p>
+        <p className="mt-4 text-[12px] text-faint">Labour</p>
         <div className="mt-1.5 space-y-2">
           {items.map((it, i) => (
             <div key={i} className="flex items-center gap-2">
@@ -180,7 +180,7 @@ export default function NewQuote() {
         </div>
         <button onClick={() => setItems((a) => [...a, { description: "", estimated_hours: 0, estimated_cost: 0 }])} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline"><Plus className="h-3.5 w-3.5" /> Add labour line</button>
 
-        <p className="mt-4 text-[12px] uppercase tracking-wide text-faint">Materials</p>
+        <p className="mt-4 text-[12px] text-faint">Materials</p>
         <div className="mt-1.5 space-y-2">
           {materials.map((m, i) => (
             <div key={i} className="flex items-center gap-2">

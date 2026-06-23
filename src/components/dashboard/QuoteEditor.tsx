@@ -109,7 +109,7 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
       </label>
 
       {/* Labour */}
-      <p className="mt-4 text-[12px] uppercase tracking-wide text-faint">Labour</p>
+      <p className="mt-4 text-[12px] text-faint">Labour</p>
       <div className="mt-1.5 space-y-2">
         {items.map((it, i) => (
           <div key={i} className="flex items-center gap-2">
@@ -127,7 +127,7 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
       </button>
 
       {/* Materials */}
-      <p className="mt-4 text-[12px] uppercase tracking-wide text-faint">Materials</p>
+      <p className="mt-4 text-[12px] text-faint">Materials</p>
       <div className="mt-1.5 space-y-2">
         {materials.map((m, i) => (
           <div key={i} className="flex items-center gap-2">

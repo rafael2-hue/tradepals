@@ -73,7 +73,7 @@ function DayCell({
   return (
     <div className={`flex ${minH} flex-col overflow-hidden rounded-2xl border border-line bg-paper`}>
       <div className="flex items-center gap-2 px-3 py-2">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-faint">{weekday}</p>
+        <p className="text-[11px] font-medium text-faint">{weekday}</p>
         {isToday ? (
           <span className="ml-auto flex h-6 w-6 items-center justify-center rounded-full bg-ink text-[12px] font-semibold text-white">
             {d.getUTCDate()}

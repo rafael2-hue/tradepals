@@ -39,7 +39,7 @@ export default function OutgoingReferrals({ rows }: { rows: OutgoingReferral[] }
   return (
     <table className="mt-3 w-full text-left">
       <thead>
-        <tr className="text-[12px] uppercase tracking-wide text-faint">
+        <tr className="text-[12px] text-faint">
           <th className="px-5 py-3 font-medium">Sent to</th>
           <th className="px-5 py-3 text-right font-medium">Your cut</th>
           <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Earned</th>

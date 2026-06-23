@@ -126,7 +126,7 @@ function MemberCard({ member, active }: { member: StaffMember; active: number })
 
       {isEmployee ? (
         <div className="mt-4 border-t border-line pt-4">
-          <p className="text-[12px] uppercase tracking-wide text-faint">Access</p>
+          <p className="text-[12px] text-faint">Access</p>
           <div className="mt-2.5 grid gap-x-6 gap-y-3 sm:grid-cols-2">
             {STAFF_CAPABILITIES.map((cap) => (
               <div key={cap.key} className="flex items-center justify-between gap-3">

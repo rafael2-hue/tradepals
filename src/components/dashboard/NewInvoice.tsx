@@ -122,7 +122,7 @@ export default function NewInvoice() {
           <textarea className={`${FIELD} mt-1 h-auto py-2`} rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} />
         </label>
 
-        <p className="mt-4 text-[12px] uppercase tracking-wide text-faint">Line items</p>
+        <p className="mt-4 text-[12px] text-faint">Line items</p>
         <div className="mt-1.5 space-y-2">
           {lines.map((l, i) => (
             <div key={i} className="flex items-center gap-2">

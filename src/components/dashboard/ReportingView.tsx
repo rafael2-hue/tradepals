@@ -187,7 +187,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
           <h2 className="px-5 pt-5 text-[13px] font-semibold text-ink">Per-staff performance</h2>
           <table className="mt-3 w-full text-left">
             <thead>
-              <tr className="text-[12px] uppercase tracking-wide text-faint">
+              <tr className="text-[12px] text-faint">
                 <th className="px-5 py-3 font-medium">Member</th>
                 <th className="px-5 py-3 text-right font-medium">Jobs completed</th>
                 <th className="px-5 py-3 text-right font-medium">Revenue</th>

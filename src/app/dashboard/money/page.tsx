@@ -94,7 +94,7 @@ export default async function MoneyPage() {
           ) : (
             <table className="mt-3 w-full text-left">
               <thead>
-                <tr className="text-[12px] uppercase tracking-wide text-faint">
+                <tr className="text-[12px] text-faint">
                   <th className="px-5 py-3 font-medium">Source</th>
                   <th className="px-5 py-3 text-right font-medium">Amount</th>
                   <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Paid</th>

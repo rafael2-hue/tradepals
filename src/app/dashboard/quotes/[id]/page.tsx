@@ -31,7 +31,7 @@ function QuoteCard({ title, q }: { title: string; q: Quote }) {
 
       {lineItems.length > 0 ? (
         <div className="mt-4">
-          <p className="text-[12px] uppercase tracking-wide text-faint">Labour</p>
+          <p className="text-[12px] text-faint">Labour</p>
           <table className="mt-1.5 w-full text-left">
             <tbody>
               {lineItems.map((li, i) => (
@@ -48,7 +48,7 @@ function QuoteCard({ title, q }: { title: string; q: Quote }) {
 
       {materials.length > 0 ? (
         <div className="mt-4">
-          <p className="text-[12px] uppercase tracking-wide text-faint">Materials</p>
+          <p className="text-[12px] text-faint">Materials</p>
           <table className="mt-1.5 w-full text-left">
             <tbody>
               {materials.map((m, i) => (

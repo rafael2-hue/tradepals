@@ -29,7 +29,7 @@ export default function CustomersTable({
       {/* -mx-5 offsets the px-5 cells so content aligns to the shared gutter (#15). */}
       <table className="w-full text-left">
         <thead>
-          <tr className="text-[12px] uppercase tracking-wide text-faint">
+          <tr className="text-[12px] text-faint">
             <th className="px-5 py-3 font-medium">Customer</th>
             <th className="hidden px-5 py-3 font-medium md:table-cell">Contact</th>
             <th className="hidden px-5 py-3 font-medium lg:table-cell">Address</th>

@@ -74,7 +74,7 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
       <div className="mt-4">
         <table className="w-full text-left">
           <thead>
-            <tr className="text-[12px] uppercase tracking-wide text-faint">
+            <tr className="text-[12px] text-faint">
               <th className="px-5 py-3 font-medium">Customer</th>
               <th className="px-5 py-3 font-medium">Stage</th>
               <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Value</th>

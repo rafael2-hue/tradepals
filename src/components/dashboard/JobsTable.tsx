@@ -215,7 +215,7 @@ export default function JobsTable() {
           <div className="-mx-5">
             <table className="w-full text-left">
               <thead>
-                <tr className="group text-[12px] uppercase tracking-wide text-faint">
+                <tr className="group text-[12px] text-faint">
                   {/* Customer is the first column (no separate checkbox column) so it aligns
                       to the gutter; the select-all sits in the gutter bleed, hover-revealed. */}
                   <th className="relative px-5 py-3 font-medium">
