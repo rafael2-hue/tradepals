@@ -76,6 +76,8 @@ import {
   Desktop as _Desktop,
   List as _List,
   Toolbox as _Toolbox,
+  CraneTower as _CraneTower,
+  Screwdriver as _Screwdriver,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -167,3 +169,5 @@ export const Moon = reg(_Moon);
 export const Desktop = reg(_Desktop);
 export const List = reg(_List);
 export const Toolbox = reg(_Toolbox);
+export const CraneTower = reg(_CraneTower);
+export const Screwdriver = reg(_Screwdriver);
