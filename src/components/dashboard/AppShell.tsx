@@ -140,12 +140,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Canvas area — extra bottom gutter houses the Ask widget (WEB-139, rule #1). */}
       <div className="relative min-w-0 flex-1 overflow-hidden p-2 pb-16 sm:p-3 sm:pb-16">
-        {/* Resize handle = the canvas's left edge (drag to resize · click to collapse) */}
+        {/* Resize handle aligned to the white square's left edge + height (WEB-156).
+            Anchored at the container's left padding (= the square's edge): w-4/w-6 with
+            mx-auto centres the hover line on the edge (8px / 12px); top-2/3 → bottom-16
+            matches the square (above the Ask-pill gutter). Half the hit area sits in the
+            gutter so the drag stays grabbable; z-30 keeps it over the square. */}
         {!collapsed ? (
           <div
             onMouseDown={onHandleMouseDown}
             title="Drag to resize · Click to collapse  ["
-            className="group absolute inset-y-0 left-0 z-30 hidden w-2.5 cursor-col-resize lg:block"
+            className="group absolute bottom-16 left-0 top-2 z-30 hidden w-4 cursor-col-resize sm:top-3 sm:w-6 lg:block"
           >
             {/* Hover hint: a subtle neutral line so the drag/collapse edge is discoverable (WEB-143). */}
             <div
