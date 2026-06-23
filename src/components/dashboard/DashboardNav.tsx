@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, ChevronLeft } from "@/lib/icons";
 import { primaryNav, workspaceNav, settingsNav, type NavItem } from "@/lib/nav";
 import { TYPE } from "@/lib/type-scale";
+import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "./AuthProvider";
 
 /**
@@ -29,6 +30,24 @@ export default function DashboardNav() {
   const pathname = usePathname();
   const { ctx } = useAuth();
   const [open, setOpen] = useState(true);
+
+  // Unread-messages badge on Inbox (WEB-147). Refetch on navigation so it clears
+  // after the inbox is read.
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const supabase = createClient();
+      const { count } = await supabase
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("read", false);
+      if (alive) setUnread(count ?? 0);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [pathname]);
 
   // WEB-118 — Settings swaps the sidebar to the admin/run-the-business tools.
   if (SETTINGS_PREFIXES.some((p) => pathname.startsWith(p))) {
@@ -54,7 +73,12 @@ export default function DashboardNav() {
   return (
     <nav className="flex flex-col gap-0.5 px-3">
       {primary.map((item) => (
-        <NavLink key={item.href} item={item} pathname={pathname} />
+        <NavLink
+          key={item.href}
+          item={item}
+          pathname={pathname}
+          badge={item.href === "/dashboard/inbox" ? unread : 0}
+        />
       ))}
 
       <button
@@ -70,7 +94,7 @@ export default function DashboardNav() {
   );
 }
 
-function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
+function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: string; badge?: number }) {
   const { href, label, icon: Icon } = item;
   const active = href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
   return (
@@ -82,6 +106,11 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
     >
       <Icon size={14} strokeWidth={2} className="shrink-0" />
       <span>{label}</span>
+      {badge > 0 ? (
+        <span className="ml-auto rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-medium leading-none text-white">
+          {badge > 99 ? "99+" : badge}
+        </span>
+      ) : null}
     </Link>
   );
 }
