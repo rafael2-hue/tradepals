@@ -16,6 +16,16 @@ function revalidate(id?: string) {
   revalidatePath("/dashboard");
 }
 
+/** Append a project activity event (best-effort; never blocks the write). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function logEvent(supabase: any, projectId: string, userId: string, type: string, title: string) {
+  try {
+    await supabase.from("project_events").insert({ project_id: projectId, type, title, created_by: userId });
+  } catch {
+    /* activity logging is non-critical */
+  }
+}
+
 export async function createProject(input: {
   name: string;
   clientCompany?: string;
@@ -46,8 +56,10 @@ export async function createProject(input: {
     .select("id")
     .single();
   if (error) return { error: error.message };
+  const newId = (data as { id: string }).id;
+  await logEvent(supabase, newId, ctx.userId, "created", "Project created");
   revalidate();
-  return { error: null, id: (data as { id: string }).id };
+  return { error: null, id: newId };
 }
 
 export async function updateProject(
@@ -90,6 +102,7 @@ export async function updateProjectStatus(id: string, status: ProjectStatus): Pr
     .update({ status, updated_at: new Date().toISOString() })
     .eq("id", id);
   if (error) return { error: error.message };
+  await logEvent(supabase, id, ctx.userId, "status", `Marked ${status.replace(/_/g, " ")}`);
   revalidate(id);
   return { error: null };
 }
@@ -132,6 +145,7 @@ export async function addProjectMember(
     added_by: ctx.userId,
   });
   if (error) return { error: error.message };
+  await logEvent(supabase, projectId, ctx.userId, "member_added", "Member added");
   revalidate(projectId);
   return { error: null };
 }
@@ -152,6 +166,7 @@ export async function linkJobToProject(projectId: string, jobId: string): Promis
   const supabase = await createClient();
   const { error } = await supabase.from("jobs").update({ project_id: projectId }).eq("id", jobId);
   if (error) return { error: error.message };
+  await logEvent(supabase, projectId, ctx.userId, "job_linked", "Job linked");
   revalidate(projectId);
   revalidatePath("/dashboard/jobs");
   return { error: null };

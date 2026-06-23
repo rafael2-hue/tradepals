@@ -3,6 +3,7 @@ import { getAuthContext } from "@/lib/auth";
 import { listStaff } from "@/lib/jobs";
 import {
   getProject,
+  getProjectEvents,
   listProjectJobs,
   listLinkableJobs,
   listProjectContacts,
@@ -24,17 +25,23 @@ function fmt(d: string | null): string {
   return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+function fmtEvent(d: string): string {
+  if (!d) return "";
+  return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 
-  const [project, jobs, linkable, contacts, staff] = await Promise.all([
+  const [project, jobs, linkable, contacts, staff, events] = await Promise.all([
     getProject(id),
     listProjectJobs(id),
     listLinkableJobs(ctx),
     listProjectContacts(ctx),
     listStaff(ctx),
+    getProjectEvents(id),
   ]);
 
   if (!project) {
@@ -121,6 +128,21 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
                 <CollapsibleCard title="Snaglist" count={project.snags.length}>
                   <SnagList projectId={project.id} snags={project.snags} />
+                </CollapsibleCard>
+
+                <CollapsibleCard title="Activity" count={events.length}>
+                  {events.length ? (
+                    <ul className="space-y-2.5">
+                      {events.map((e) => (
+                        <li key={e.id} className="flex items-baseline justify-between gap-3">
+                          <span className="text-[13px] text-ink">{e.title}</span>
+                          <span className="shrink-0 text-[12px] text-faint">{fmtEvent(e.occurredAt)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-[13px] text-faint">No activity yet.</p>
+                  )}
                 </CollapsibleCard>
               </div>
             </RecordAside>

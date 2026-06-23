@@ -150,3 +150,21 @@ export async function listProjectContacts(ctx: AuthCtx): Promise<{ id: string; n
     .limit(500);
   return ((data ?? []) as any[]).map((c) => ({ id: c.id, name: c.name || "Customer" }));
 }
+
+export type ProjectEvent = { id: string; type: string; title: string; occurredAt: string };
+
+export async function getProjectEvents(id: string): Promise<ProjectEvent[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("project_events")
+    .select("id, type, title, occurred_at")
+    .eq("project_id", id)
+    .order("occurred_at", { ascending: false })
+    .limit(50);
+  return ((data ?? []) as any[]).map((e) => ({
+    id: e.id,
+    type: e.type,
+    title: e.title || e.type,
+    occurredAt: e.occurred_at,
+  }));
+}
