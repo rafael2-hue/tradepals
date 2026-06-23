@@ -40,6 +40,7 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
    - **Utility / secondary** → **white** surface + a **faint, barely-there grey border + a light shadow** (delineates on the canvas, like the cards #12).
    All shadows light / restrained, never heavy. The header's round icon buttons = the **utility** style, small.
 14. **Theme-aware tokens — light + dark.** All colours / shadows / borders come from **semantic tokens** that swap by theme; **never hardcode a colour**. Both **light and dark** must work (dark mode: WEB-144). Generated documents (invoices · certificates · PDFs) stay **light** — they're print artifacts.
+15. **Consistent content gutter.** Every page's content uses **one shared horizontal padding** (equal left + right inset) and one top padding below the divider — the **same edges as the breadcrumb/header**. Content is **left-aligned and stretches to the right inset** (equal gap on both sides). **No per-page centering (`mx-auto` / `max-w`) or ad-hoc padding** — render every page through one shared content wrapper so the left/right edges always match. Reference: Documents / Tools / Schedule.
 
 ---
 

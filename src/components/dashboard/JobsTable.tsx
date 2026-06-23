@@ -2,10 +2,13 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Download, ArrowUpDown, X } from "@/lib/icons";
+import { Download, ArrowUpDown, X, Check } from "@/lib/icons";
 import { JOB_STATUS_META, type JobRow, type JobStatus } from "@/lib/jobs-types";
-import { markComplete, markInvoiced, markPaid } from "@/app/dashboard/jobs/actions";
+import { markComplete, markInvoiced, markPaid, reassignJob } from "@/app/dashboard/jobs/actions";
+import { Menu, MenuButton, MenuItems } from "./Menu";
 import { useJobsFilter } from "./JobsFilter";
+
+const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 
 const STATUS_ORDER: JobStatus[] = ["new", "quoted", "invoiced", "paid"];
 type SortKey = "date" | "customer" | "value";
@@ -25,7 +28,7 @@ function gbp(n: number): string {
  */
 export default function JobsTable() {
   const router = useRouter();
-  const { rows, filtered, view, isAdmin, canViewMoney } = useJobsFilter();
+  const { rows, filtered, staff, view, isAdmin, canViewMoney } = useJobsFilter();
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "date", dir: -1 });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, startBulk] = useTransition();
@@ -85,6 +88,14 @@ export default function JobsTable() {
   function toggleAll() {
     setSelected(allSelected ? new Set() : new Set(sorted.map((r) => r.id)));
   }
+  // Inline cell edits (WEB-141) — persist immediately, refresh the row.
+  function run(fn: () => Promise<{ error: string | null }>) {
+    startBulk(async () => {
+      await fn();
+      router.refresh();
+    });
+  }
+
   function runBulk(fn: (id: string) => Promise<{ error: string | null }>) {
     const ids = [...selected];
     startBulk(async () => {
@@ -268,13 +279,46 @@ export default function JobsTable() {
                         </td>
                         <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
                         <td className="hidden px-5 py-3.5 text-[13px] text-muted lg:table-cell">{r.address || "—"}</td>
-                        <td className="px-5 py-3.5">
-                          <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>
-                            {chip.label}
-                          </span>
+                        <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
+                          <Menu>
+                            <MenuButton className="rounded-full p-0.5 transition-colors hover:bg-paper data-[open]:bg-paper">
+                              <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>
+                                {chip.label}
+                              </span>
+                            </MenuButton>
+                            <MenuItems align="start" width={190}>
+                              <button onClick={() => run(() => markComplete(r.id))} className={PICK_ITEM}>
+                                Mark complete
+                              </button>
+                              {canViewMoney && r.value > 0 && r.status !== "invoiced" && r.status !== "paid" ? (
+                                <button onClick={() => run(() => markInvoiced(r.id))} className={PICK_ITEM}>
+                                  Mark invoiced
+                                </button>
+                              ) : null}
+                              {canViewMoney && r.status !== "paid" ? (
+                                <button onClick={() => run(() => markPaid(r.id))} className={PICK_ITEM}>
+                                  Mark as paid
+                                </button>
+                              ) : null}
+                            </MenuItems>
+                          </Menu>
                         </td>
                         {isAdmin ? (
-                          <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">{r.assignedName}</td>
+                          <td className="hidden px-5 py-3.5 md:table-cell" onClick={(e) => e.stopPropagation()}>
+                            <Menu>
+                              <MenuButton className="rounded-md px-1.5 py-1 text-[13px] text-muted transition-colors hover:bg-paper hover:text-ink data-[open]:bg-paper">
+                                {r.assignedName}
+                              </MenuButton>
+                              <MenuItems align="start" width={220} className="max-h-64 overflow-y-auto">
+                                {staff.map((s) => (
+                                  <button key={s.id} onClick={() => run(() => reassignJob(r.id, s.id))} className={PICK_ITEM}>
+                                    <span>{s.isSelf ? `${s.name} (you)` : s.name}</span>
+                                    {r.assignedTo === s.id ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                                  </button>
+                                ))}
+                              </MenuItems>
+                            </Menu>
+                          </td>
                         ) : null}
                         {canViewMoney ? (
                           <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">
