@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { resolveCustomerName, type JobCustomerFields } from "@/lib/job-customer";
 
 type Result = {
-  kind: "Job" | "Customer" | "Certificate";
+  kind: "Job" | "Customer" | "Certificate" | "Page";
   id: string;
   title: string;
   subtitle: string;
@@ -15,10 +15,27 @@ type Result = {
 };
 
 /**
- * Global search (WEB-91) — a compact icon button (next to the profile menu) that
- * opens a command-palette overlay. ⌘K / Ctrl-K opens it too. Queries the
- * account's jobs + certificates under the user's session (RLS-scoped).
+ * Global command palette (WEB-91 / WEB-149) — ⌘K / Ctrl-K or the search button.
+ * Centered overlay, dark scrim, live as-you-type. Searches the account's jobs,
+ * customers (name · email · phone · address · notes), certificates + addresses,
+ * and offers navigation commands (Settings, Integrations, Money, …). RLS-scoped.
  */
+const COMMANDS: { label: string; href: string; keywords: string }[] = [
+  { label: "Inbox", href: "/dashboard/inbox", keywords: "inbox messages" },
+  { label: "Schedule", href: "/dashboard/schedule", keywords: "schedule calendar dispatch" },
+  { label: "Jobs", href: "/dashboard/jobs", keywords: "jobs leads pipeline" },
+  { label: "Customers", href: "/dashboard/customers", keywords: "customers contacts clients people" },
+  { label: "Tools", href: "/dashboard/tools", keywords: "tools quote invoice certificate test" },
+  { label: "Documents", href: "/dashboard/documents", keywords: "documents files folder storage" },
+  { label: "Money & payouts", href: "/dashboard/money", keywords: "money payouts cash out bank stripe payments" },
+  { label: "Reporting", href: "/dashboard/reporting", keywords: "reporting reports analytics revenue stats" },
+  { label: "Team", href: "/dashboard/team", keywords: "team staff members seats roles" },
+  { label: "AI training", href: "/dashboard/ai-training", keywords: "ai training pricing rules assistant" },
+  { label: "Integrations", href: "/dashboard/integrations", keywords: "integrations xero quickbooks freeagent connections accounting" },
+  { label: "Network / Referrals", href: "/dashboard/network", keywords: "network referrals pass leads" },
+  { label: "Settings", href: "/dashboard/settings", keywords: "settings preferences account appearance theme dark light logo branding" },
+];
+
 export default function GlobalSearch() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -57,29 +74,49 @@ export default function GlobalSearch() {
       setLoading(false);
       return;
     }
+    const lc = term.toLowerCase();
+    const pages: Result[] = COMMANDS.filter(
+      (c) => c.label.toLowerCase().includes(lc) || c.keywords.includes(lc),
+    ).map((c) => ({ kind: "Page" as const, id: c.href, title: c.label, subtitle: "Go to page", href: c.href }));
+
     setLoading(true);
     const handle = setTimeout(async () => {
       const supabase = createClient();
       const safe = term.replace(/[%,()*\\:]/g, " ").trim();
-      const jobsQuery = supabase.from("jobs").select("id, customer_name, source, quote, official_quote").limit(5);
-      const contactsQuery = supabase.from("contacts").select("id, name, email, phone").limit(5);
+      const like = `*${safe}*`;
+      const jobsQuery = supabase.from("jobs").select("id, customer_name, source, quote, official_quote").limit(6);
+      const contactsQuery = supabase.from("contacts").select("id, name, email, phone, address").limit(6);
       const [jobs, contacts, certs] = await Promise.all([
         safe
           ? jobsQuery.or(
-              `customer_name.ilike.*${safe}*,quote->>customer_name.ilike.*${safe}*,official_quote->>customer_name.ilike.*${safe}*`,
+              [
+                `customer_name.ilike.${like}`,
+                `quote->>customer_name.ilike.${like}`,
+                `official_quote->>customer_name.ilike.${like}`,
+                `quote->>customer_address.ilike.${like}`,
+                `official_quote->>customer_address.ilike.${like}`,
+              ].join(","),
             )
           : jobsQuery.ilike("customer_name", `%${term}%`),
         safe
-          ? contactsQuery.or(`name.ilike.*${safe}*,email.ilike.*${safe}*,phone.ilike.*${safe}*`)
+          ? contactsQuery.or(
+              [`name.ilike.${like}`, `email.ilike.${like}`, `phone.ilike.${like}`, `address.ilike.${like}`, `notes.ilike.${like}`].join(","),
+            )
           : contactsQuery.ilike("name", `%${term}%`),
-        supabase
-          .from("eicr_certificates")
-          .select("id, client_name, certificate_type, installation_address")
-          .ilike("client_name", `%${term}%`)
-          .limit(5),
+        safe
+          ? supabase
+              .from("eicr_certificates")
+              .select("id, client_name, certificate_type, installation_address")
+              .or([`client_name.ilike.${like}`, `installation_address.ilike.${like}`].join(","))
+              .limit(6)
+          : supabase
+              .from("eicr_certificates")
+              .select("id, client_name, certificate_type, installation_address")
+              .ilike("client_name", `%${term}%`)
+              .limit(6),
       ]);
 
-      const out: Result[] = [
+      const data: Result[] = [
         ...(jobs.data ?? []).map((j) => ({
           kind: "Job" as const,
           id: j.id as string,
@@ -91,7 +128,7 @@ export default function GlobalSearch() {
           kind: "Customer" as const,
           id: c.id as string,
           title: (c.name as string) || "Customer",
-          subtitle: (c.email as string) || (c.phone as string) || "Customer",
+          subtitle: (c.email as string) || (c.phone as string) || (c.address as string) || "Customer",
           href: `/dashboard/customers/${encodeURIComponent("c:" + (c.id as string))}`,
         })),
         ...(certs.data ?? []).map((c) => ({
@@ -104,9 +141,10 @@ export default function GlobalSearch() {
           href: "/dashboard/certificates",
         })),
       ];
-      setResults(out);
+
+      setResults([...data, ...pages]);
       setLoading(false);
-    }, 250);
+    }, 220);
     return () => clearTimeout(handle);
   }, [q]);
 
@@ -124,7 +162,7 @@ export default function GlobalSearch() {
 
       {open ? (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-ink/20 px-4 pt-[14vh] backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 backdrop-blur-sm"
           onClick={() => setOpen(false)}
         >
           <div
@@ -141,13 +179,13 @@ export default function GlobalSearch() {
                 ref={inputRef}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search jobs, customers, certificates…"
+                placeholder="Search jobs, customers, certs, addresses, pages…"
                 className="w-full bg-transparent text-[13px] text-ink outline-none placeholder:text-faint"
               />
             </div>
 
             {q.trim().length >= 2 ? (
-              <div className="max-h-[50vh] overflow-y-auto">
+              <div className="max-h-[55vh] overflow-y-auto">
                 {results.length === 0 && !loading ? (
                   <p className="px-4 py-4 text-[13px] text-faint">No matches for “{q.trim()}”.</p>
                 ) : (
@@ -172,7 +210,9 @@ export default function GlobalSearch() {
                 )}
               </div>
             ) : (
-              <p className="px-4 py-4 text-[13px] text-faint">Type to search jobs and certificates.</p>
+              <p className="px-4 py-4 text-[13px] text-faint">
+                Search everything — jobs, customers, certificates, addresses, and pages.
+              </p>
             )}
           </div>
         </div>
