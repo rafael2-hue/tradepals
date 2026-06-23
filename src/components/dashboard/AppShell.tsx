@@ -151,9 +151,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             title="Drag to resize · Click to collapse  ["
             className="group absolute bottom-16 left-0 top-2 z-30 hidden w-4 cursor-col-resize sm:top-3 sm:w-6 lg:block"
           >
-            {/* Hover hint: a subtle neutral line so the drag/collapse edge is discoverable (WEB-143). */}
+            {/* Hover hint (WEB-143/156): a thin line in the standard `line` grey, inset
+                from top/bottom so it stays clear of the square's rounded corners. The
+                wrapper keeps full height so the whole edge stays grabbable. */}
             <div
-              className={`mx-auto h-full w-px transition-colors ${dragging ? "bg-ink/40" : "bg-ink/15 group-hover:bg-ink/40"}`}
+              className={`absolute inset-y-4 left-1/2 w-px -translate-x-1/2 transition-colors ${
+                dragging ? "bg-ink/30" : "bg-line group-hover:bg-ink/30"
+              }`}
             />
           </div>
         ) : null}
