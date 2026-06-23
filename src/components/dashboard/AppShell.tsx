@@ -153,7 +153,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           >
             {/* Hover hint: a subtle neutral line so the drag/collapse edge is discoverable (WEB-143). */}
             <div
-              className={`mx-auto h-full w-px transition-colors ${dragging ? "bg-ink/25" : "bg-transparent group-hover:bg-ink/20"}`}
+              className={`mx-auto h-full w-px transition-colors ${dragging ? "bg-ink/40" : "bg-ink/15 group-hover:bg-ink/40"}`}
             />
           </div>
         ) : null}
