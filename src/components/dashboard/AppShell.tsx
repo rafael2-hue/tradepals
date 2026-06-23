@@ -145,8 +145,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div
             onMouseDown={onHandleMouseDown}
             title="Drag to resize · Click to collapse  ["
-            className="absolute inset-y-0 left-0 z-30 hidden w-2.5 cursor-col-resize lg:block"
-          />
+            className="group absolute inset-y-0 left-0 z-30 hidden w-2.5 cursor-col-resize lg:block"
+          >
+            {/* Hover hint: a subtle neutral line so the drag/collapse edge is discoverable (WEB-143). */}
+            <div
+              className={`mx-auto h-full w-px transition-colors ${dragging ? "bg-ink/25" : "bg-transparent group-hover:bg-ink/20"}`}
+            />
+          </div>
         ) : null}
 
         <main className="h-full overflow-hidden rounded-2xl bg-paper shadow-soft">
