@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import { Rnd } from "react-rnd";
 import SignatureCanvas from "react-signature-canvas";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, degrees } from "pdf-lib";
 import {
   Upload,
   Download,
@@ -13,13 +13,18 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Calendar,
   Folder,
   Check,
 } from "@/lib/icons";
 import { createClient } from "@/lib/supabase/client";
 import { addDocument } from "@/app/dashboard/documents/actions";
+import { Menu, MenuButton, MenuItems } from "./Menu";
 import type { DocItem } from "@/lib/documents";
+
+const PAGE_ITEM =
+  "flex w-full items-center px-4 py-2 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink disabled:opacity-40";
 
 /**
  * PDF editor (WEB-131). Import a PDF (device or the Document Folder) → place text,
@@ -142,6 +147,55 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
     return new Uint8Array(await doc.save());
   }
 
+  /** Bake current edits, apply a pdf-lib page transform, reload as the new doc. */
+  function applyPageOp(op: (src: PDFDocument) => Promise<PDFDocument | void>) {
+    if (!file) return;
+    setError(null);
+    startBusy(async () => {
+      try {
+        const baked = await bakeBytes();
+        if (!baked) return;
+        const src = await PDFDocument.load(baked);
+        const result = (await op(src)) || src;
+        const out = await result.save();
+        loadFile(new File([out as BlobPart], file.name, { type: XLSX }));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Page operation failed.");
+      }
+    });
+  }
+
+  const rotatePage = () =>
+    applyPageOp(async (src) => {
+      const p = src.getPage(page - 1);
+      p.setRotation(degrees((p.getRotation().angle + 90) % 360));
+    });
+  const deletePage = () =>
+    applyPageOp(async (src) => {
+      if (src.getPageCount() > 1) src.removePage(page - 1);
+    });
+  const insertBlank = () => applyPageOp(async (src) => void src.insertPage(page));
+  const movePage = (dir: -1 | 1) =>
+    applyPageOp(async (src) => {
+      const n = src.getPageCount();
+      const i = page - 1;
+      const j = i + dir;
+      if (j < 0 || j >= n) return src;
+      const out = await PDFDocument.create();
+      const order = [...Array(n).keys()];
+      [order[i], order[j]] = [order[j], order[i]];
+      const copied = await out.copyPages(src, order);
+      copied.forEach((p) => out.addPage(p));
+      return out;
+    });
+  const mergePdf = (other: File) =>
+    applyPageOp(async (src) => {
+      const ob = await other.arrayBuffer();
+      const odoc = await PDFDocument.load(ob);
+      const copied = await src.copyPages(odoc, odoc.getPageIndices());
+      copied.forEach((p) => src.addPage(p));
+    });
+
   function baseName(): string {
     return (file?.name || "document").replace(/\.pdf$/i, "");
   }
@@ -251,6 +305,31 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
           <Upload className="h-4 w-4" /> Replace
           <input type="file" accept="application/pdf" className="hidden" onChange={(e) => loadFile(e.target.files?.[0] ?? null)} />
         </label>
+
+        <Menu>
+          <MenuButton className="inline-flex h-9 items-center gap-1.5 rounded-full bg-paper px-3 text-[13px] font-medium text-ink shadow-button hover:bg-canvas data-[open]:bg-canvas">
+            Pages <ChevronDown className="h-3.5 w-3.5" />
+          </MenuButton>
+          <MenuItems align="start" width={210}>
+            <button onClick={rotatePage} className={PAGE_ITEM}>Rotate page 90°</button>
+            <button onClick={() => movePage(-1)} disabled={page <= 1} className={PAGE_ITEM}>Move page up</button>
+            <button onClick={() => movePage(1)} disabled={page >= numPages} className={PAGE_ITEM}>Move page down</button>
+            <button onClick={insertBlank} className={PAGE_ITEM}>Insert blank page after</button>
+            <button onClick={deletePage} disabled={numPages <= 1} className={PAGE_ITEM}>Delete this page</button>
+            <label className={`${PAGE_ITEM} cursor-pointer`}>
+              Merge a PDF…
+              <input
+                type="file"
+                accept="application/pdf"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) mergePdf(f);
+                }}
+              />
+            </label>
+          </MenuItems>
+        </Menu>
 
         {numPages > 1 ? (
           <div className="ml-2 flex items-center gap-1 text-[13px] text-muted">
