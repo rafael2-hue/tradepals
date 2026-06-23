@@ -216,18 +216,18 @@ export default function JobsTable() {
             <table className="w-full text-left">
               <thead>
                 <tr className="group text-[12px] uppercase tracking-wide text-faint">
-                  <th className="w-10 px-5 py-3">
+                  {/* Customer is the first column (no separate checkbox column) so it aligns
+                      to the gutter; the select-all sits in the gutter bleed, hover-revealed. */}
+                  <th className="relative px-5 py-3 font-medium">
                     <input
                       type="checkbox"
                       checked={allSelected}
                       onChange={toggleAll}
                       aria-label="Select all"
-                      className={`h-4 w-4 cursor-pointer align-middle accent-brand-500 transition-opacity ${
+                      className={`absolute left-0.5 top-1/2 h-4 w-4 -translate-y-1/2 cursor-pointer accent-ink transition-opacity ${
                         hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                       }`}
                     />
-                  </th>
-                  <th className="px-5 py-3 font-medium">
                     <button onClick={() => toggleSort("customer")} className="flex items-center gap-1 hover:text-ink">
                       Customer <ArrowUpDown className="h-3 w-3" />
                     </button>
@@ -252,7 +252,7 @@ export default function JobsTable() {
               <tbody>
                 {sorted.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-5 py-12 text-center text-[13px] text-faint">
+                    <td colSpan={6} className="px-5 py-12 text-center text-[13px] text-faint">
                       No jobs match these filters.
                     </td>
                   </tr>
@@ -267,18 +267,19 @@ export default function JobsTable() {
                           selected.has(r.id) ? "bg-brand-50" : ""
                         }`}
                       >
-                        <td className="w-10 px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
+                        <td className="relative px-5 py-3.5 text-[13px] text-ink">
                           <input
                             type="checkbox"
                             checked={selected.has(r.id)}
                             onChange={() => toggleRow(r.id)}
+                            onClick={(e) => e.stopPropagation()}
                             aria-label={`Select ${r.customer}`}
-                            className={`h-4 w-4 cursor-pointer align-middle accent-brand-500 transition-opacity ${
+                            className={`absolute left-0.5 top-1/2 h-4 w-4 -translate-y-1/2 cursor-pointer accent-ink transition-opacity ${
                               selected.has(r.id) || hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                             }`}
                           />
+                          {r.customer}
                         </td>
-                        <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
                         <td className="hidden px-5 py-3.5 text-[13px] text-muted lg:table-cell">{r.address || "—"}</td>
                         <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
                           <Menu>
