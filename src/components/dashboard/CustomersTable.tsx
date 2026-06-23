@@ -25,9 +25,8 @@ export default function CustomersTable({
   const router = useRouter();
 
   return (
-    {/* -mx-5 offsets the cells' px-5 so the first/last column content aligns to the
-        shared gutter (CLAUDE.md #15); hover rows bleed to the canvas edge. */}
     <div className="-mx-5">
+      {/* -mx-5 offsets the px-5 cells so content aligns to the shared gutter (#15). */}
       <table className="w-full text-left">
         <thead>
           <tr className="text-[12px] uppercase tracking-wide text-faint">
