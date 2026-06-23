@@ -55,13 +55,13 @@ export default function SignupPage() {
   if (checkEmail) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-canvas px-5 py-12">
-        <section className="w-full max-w-sm rounded-[26px] border border-line bg-paper p-8 text-center shadow-soft sm:p-10">
+        <section className="w-full max-w-sm rounded-2xl border border-line bg-paper p-8 text-center shadow-soft sm:p-10">
           <h1 className="text-[24px] font-medium tracking-[-0.02em] text-ink">Check your email</h1>
           <p className="mt-2 text-[15px] text-muted">
             We sent a confirmation link to <span className="font-medium text-ink">{email}</span>.
             Click it to finish setting up your account.
           </p>
-          <Link href="/login" className="mt-6 inline-block text-[14px] text-brand-600 hover:underline">
+          <Link href="/login" className="mt-6 inline-block text-[14px] font-medium text-ink hover:underline">
             Back to sign in
           </Link>
         </section>
@@ -71,7 +71,7 @@ export default function SignupPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas px-5 py-12">
-      <section className="w-full max-w-sm rounded-[26px] border border-line bg-paper p-8 shadow-soft sm:p-10">
+      <section className="w-full max-w-sm rounded-2xl border border-line bg-paper p-8 shadow-soft sm:p-10">
         <div className="flex flex-col items-center text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.svg" alt="TradePals" className="h-9 w-auto" />
@@ -97,14 +97,14 @@ export default function SignupPage() {
             value={businessName}
             onChange={(e) => setBusinessName(e.target.value)}
             placeholder="Business name"
-            className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
           />
           <input
             required
             value={contactName}
             onChange={(e) => setContactName(e.target.value)}
             placeholder="Your name"
-            className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
           />
           <input
             type="email"
@@ -113,7 +113,7 @@ export default function SignupPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@business.co.uk"
-            className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
           />
           <input
             type="password"
@@ -122,7 +122,7 @@ export default function SignupPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Password (min 6 characters)"
-            className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
           />
 
           {error ? (
@@ -132,7 +132,7 @@ export default function SignupPage() {
           <button
             type="submit"
             disabled={loading}
-            className="mt-1 inline-flex h-[52px] items-center justify-center rounded-full bg-brand-500 text-[16px] font-medium text-white shadow-soft transition-colors hover:bg-brand-600 disabled:opacity-60"
+            className="mt-1 inline-flex h-[52px] items-center justify-center rounded-full bg-ink text-[16px] font-medium text-white transition-colors hover:bg-ink-700 disabled:opacity-60"
           >
             {loading ? "Creating…" : "Create account"}
           </button>
@@ -140,7 +140,7 @@ export default function SignupPage() {
 
         <p className="mt-5 text-center text-[13px] text-faint">
           Already have an account?{" "}
-          <Link href="/login" className="text-brand-600 hover:underline">
+          <Link href="/login" className="font-medium text-ink hover:underline">
             Sign in
           </Link>
         </p>

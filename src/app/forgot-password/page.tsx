@@ -31,7 +31,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas px-5 py-12">
-      <section className="w-full max-w-sm rounded-[26px] border border-line bg-paper p-8 shadow-soft sm:p-10">
+      <section className="w-full max-w-sm rounded-2xl border border-line bg-paper p-8 shadow-soft sm:p-10">
         <h1 className="text-[24px] font-medium tracking-[-0.02em] text-ink">Reset password</h1>
 
         {sent ? (
@@ -52,7 +52,7 @@ export default function ForgotPasswordPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@business.co.uk"
-                className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+                className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
               />
               {error ? (
                 <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[13px] text-red-600">{error}</p>
@@ -60,7 +60,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="mt-1 inline-flex h-[52px] items-center justify-center rounded-full bg-brand-500 text-[16px] font-medium text-white shadow-soft transition-colors hover:bg-brand-600 disabled:opacity-60"
+                className="mt-1 inline-flex h-[52px] items-center justify-center rounded-full bg-ink text-[16px] font-medium text-white transition-colors hover:bg-ink-700 disabled:opacity-60"
               >
                 {loading ? "Sending…" : "Send reset link"}
               </button>
@@ -68,7 +68,7 @@ export default function ForgotPasswordPage() {
           </>
         )}
 
-        <Link href="/login" className="mt-6 inline-block text-[14px] text-brand-600 hover:underline">
+        <Link href="/login" className="mt-6 inline-block text-[14px] font-medium text-ink hover:underline">
           Back to sign in
         </Link>
       </section>
