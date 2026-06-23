@@ -6,6 +6,7 @@ import { Download, ArrowUpDown, X, Check } from "@/lib/icons";
 import { JOB_STATUS_META, type JobRow, type JobStatus } from "@/lib/jobs-types";
 import { markComplete, markInvoiced, markPaid, reassignJob } from "@/app/dashboard/jobs/actions";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import Avatar from "./Avatar";
 import { useJobsFilter } from "./JobsFilter";
 
 const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
@@ -308,13 +309,17 @@ export default function JobsTable() {
                         {isAdmin ? (
                           <td className="hidden px-5 py-3.5 md:table-cell" onClick={(e) => e.stopPropagation()}>
                             <Menu>
-                              <MenuButton className="rounded-md px-1.5 py-1 text-[13px] text-muted transition-colors hover:bg-paper hover:text-ink data-[open]:bg-paper">
+                              <MenuButton className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-muted transition-colors hover:bg-paper hover:text-ink data-[open]:bg-paper">
+                                <Avatar name={r.assignedName} size="xs" />
                                 {r.assignedName}
                               </MenuButton>
                               <MenuItems align="start" width={220} className="max-h-64 overflow-y-auto">
                                 {staff.map((s) => (
                                   <button key={s.id} onClick={() => run(() => reassignJob(r.id, s.id))} className={PICK_ITEM}>
-                                    <span>{s.isSelf ? `${s.name} (you)` : s.name}</span>
+                                    <span className="flex items-center gap-2">
+                                      <Avatar name={s.name} size="xs" />
+                                      {s.isSelf ? `${s.name} (you)` : s.name}
+                                    </span>
                                     {r.assignedTo === s.id ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
                                   </button>
                                 ))}

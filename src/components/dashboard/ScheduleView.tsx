@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "@/lib/icons";
 import { JOB_STATUS_META, type JobRow } from "@/lib/jobs-types";
+import Avatar from "./Avatar";
 
 /**
  * Schedule / dispatch view (WEB-129 / WEB-146). Defaults to a roomy GRID of day
@@ -21,25 +22,6 @@ function parseISO(s: string): Date {
 function isoOf(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
-function initials(name: string): string {
-  const p = name.trim().split(/\s+/);
-  return ((p[0]?.[0] ?? "") + (p[1]?.[0] ?? "")).toUpperCase();
-}
-
-function Avatar({ name }: { name: string }) {
-  if (!name || name === "—" || /unassigned/i.test(name)) {
-    return <span className="h-5 w-5 shrink-0 rounded-full border border-dashed border-line" title="Unassigned" />;
-  }
-  return (
-    <span
-      title={name}
-      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-line text-[9px] font-semibold text-muted"
-    >
-      {initials(name)}
-    </span>
-  );
-}
-
 function JobCard({ j }: { j: JobRow }) {
   const chip = JOB_STATUS_META[j.status];
   return (
@@ -50,7 +32,7 @@ function JobCard({ j }: { j: JobRow }) {
       <p className="truncate text-[12px] font-medium text-ink">{j.customer}</p>
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${chip.tone}`}>{chip.label}</span>
-        <Avatar name={j.assignedName} />
+        <Avatar name={j.assignedName} size="xs" />
       </div>
     </Link>
   );

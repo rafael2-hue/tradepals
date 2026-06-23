@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Plus } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import Avatar from "./Avatar";
 import {
   reassignJob,
   updateJobMeta,
@@ -161,7 +162,7 @@ export default function JobProperties({
             {PRIORITIES.map((p) => (
               <button key={p} onClick={() => setMeta({ priority: p })} className={ITEM}>
                 <span>{p}</span>
-                {priority === p ? <Check className="h-3.5 w-3.5 text-brand-600" /> : null}
+                {priority === p ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
               </button>
             ))}
             <button onClick={() => setMeta({ priority: null })} className={`${ITEM} text-faint`}>
@@ -226,19 +227,32 @@ export default function JobProperties({
         {staff.length > 0 ? (
           <Menu>
             <MenuButton className={TRIGGER} disabled={pending}>
-              {assignedTo ? <span>{assigneeName}</span> : <Add label="Add assignee" />}
+              {assignedTo ? (
+                <span className="flex items-center gap-1.5">
+                  <Avatar name={assigneeName} size="xs" />
+                  {assigneeName}
+                </span>
+              ) : (
+                <Add label="Add assignee" />
+              )}
             </MenuButton>
             <MenuItems align="start" width={220}>
               {staff.map((s) => (
                 <button key={s.id} onClick={() => run(() => reassignJob(jobId, s.id))} className={ITEM}>
-                  <span>{s.isSelf ? `${s.name} (you)` : s.name}</span>
-                  {assignedTo === s.id ? <Check className="h-3.5 w-3.5 text-brand-600" /> : null}
+                  <span className="flex items-center gap-2">
+                    <Avatar name={s.name} size="xs" />
+                    {s.isSelf ? `${s.name} (you)` : s.name}
+                  </span>
+                  {assignedTo === s.id ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
                 </button>
               ))}
             </MenuItems>
           </Menu>
         ) : (
-          <span className="px-1.5 text-[13px] text-ink">{assigneeName}</span>
+          <span className="flex items-center gap-1.5 px-1.5 text-[13px] text-ink">
+            <Avatar name={assigneeName} size="xs" />
+            {assigneeName}
+          </span>
         )}
       </Row>
 
