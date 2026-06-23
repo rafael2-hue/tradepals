@@ -1,6 +1,6 @@
 import {
   Inbox,
-  Briefcase,
+  Toolbox,
   FolderKanban,
   Contact,
   Wrench,
@@ -53,7 +53,7 @@ const NAV: NavItem[] = [
   },
 
   // ── Workspace ─────────────────────────────────────────────────────────────
-  { href: "/dashboard/jobs", label: "Jobs", icon: Briefcase, ticket: "WEB-33", section: "workspace" },
+  { href: "/dashboard/jobs", label: "Jobs", icon: Toolbox, ticket: "WEB-33", section: "workspace" },
   { href: "/dashboard/projects", label: "Projects", icon: FolderKanban, ticket: "WEB-98", section: "workspace" },
   { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace" },
   { href: "/dashboard/tools", label: "Tools", icon: Wrench, ticket: "WEB-99", section: "workspace" },
