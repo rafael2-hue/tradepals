@@ -3,7 +3,7 @@
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getDashboardData } from "@/lib/dashboard-stats";
-import { callGeminiJSON } from "@/lib/gemini";
+import { callGeminiJSON, AIError } from "@/lib/gemini";
 import { createInvoice } from "@/app/dashboard/invoices/actions";
 import { createProject } from "@/app/dashboard/projects/actions";
 import { createContact } from "@/app/dashboard/customers/actions";
@@ -92,7 +92,15 @@ export async function askAssistant(
     const parsed = await callGeminiJSON({ prompt });
     return { ok: true, intent: normalizeIntent(parsed) };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "The assistant is unavailable right now." };
+    // Never surface the raw provider error — map the classified AIError to copy.
+    const kind = e instanceof AIError ? e.kind : "unavailable";
+    const error =
+      kind === "quota"
+        ? "Hit today's AI limit — try again later."
+        : kind === "overloaded"
+          ? "The assistant's busy right now — give it a moment and try again."
+          : "The assistant's having trouble right now — please try again.";
+    return { ok: false, error };
   }
 }
 
