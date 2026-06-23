@@ -95,14 +95,27 @@ export async function getProject(id: string): Promise<ProjectDetail | null> {
     createdAt: pr.created_at,
     updatedAt: pr.updated_at,
     members,
-    snags: (Array.isArray(pr.snags) ? pr.snags : []).map(
-      (s: any): Snag => ({
-        id: String(s.id ?? ""),
-        title: String(s.title ?? ""),
-        note: String(s.note ?? ""),
-        location: String(s.location ?? ""),
-        status: s.status === "fixed" ? "fixed" : "open",
-        createdAt: String(s.createdAt ?? ""),
+    snags: await Promise.all(
+      (Array.isArray(pr.snags) ? pr.snags : []).map(async (s: any): Promise<Snag> => {
+        const beforePath = s.beforePath || null;
+        const afterPath = s.afterPath || null;
+        const sign = async (p: string | null) => {
+          if (!p) return null;
+          const { data } = await supabase.storage.from("project-media").createSignedUrl(p, 3600);
+          return data?.signedUrl ?? null;
+        };
+        return {
+          id: String(s.id ?? ""),
+          title: String(s.title ?? ""),
+          note: String(s.note ?? ""),
+          location: String(s.location ?? ""),
+          status: s.status === "fixed" ? "fixed" : "open",
+          createdAt: String(s.createdAt ?? ""),
+          beforePath,
+          afterPath,
+          beforeUrl: await sign(beforePath),
+          afterUrl: await sign(afterPath),
+        };
       }),
     ),
     meta: (pr.meta as Record<string, unknown>) ?? {},

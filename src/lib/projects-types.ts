@@ -50,6 +50,10 @@ export type Snag = {
   location: string;
   status: SnagStatus;
   createdAt: string;
+  beforePath: string | null;
+  afterPath: string | null;
+  beforeUrl: string | null; // signed for display (server-generated)
+  afterUrl: string | null;
 };
 
 export type ProjectDetail = ProjectRow & {

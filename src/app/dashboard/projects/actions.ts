@@ -192,6 +192,8 @@ type SnagItem = {
   location: string;
   status: "open" | "fixed";
   createdAt: string;
+  beforePath?: string | null;
+  afterPath?: string | null;
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -234,7 +236,14 @@ export async function addSnag(
 export async function updateSnag(
   projectId: string,
   snagId: string,
-  patch: Partial<{ title: string; note: string; location: string; status: "open" | "fixed" }>,
+  patch: Partial<{
+    title: string;
+    note: string;
+    location: string;
+    status: "open" | "fixed";
+    beforePath: string | null;
+    afterPath: string | null;
+  }>,
 ): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
@@ -248,6 +257,8 @@ export async function updateSnag(
           ...(patch.note !== undefined ? { note: patch.note.trim() } : {}),
           ...(patch.location !== undefined ? { location: patch.location.trim() } : {}),
           ...(patch.status !== undefined ? { status: patch.status } : {}),
+          ...(patch.beforePath !== undefined ? { beforePath: patch.beforePath } : {}),
+          ...(patch.afterPath !== undefined ? { afterPath: patch.afterPath } : {}),
         }
       : s,
   );
