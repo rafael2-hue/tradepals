@@ -109,6 +109,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 <CollapsibleCard title="Properties">
                   <ProjectProperties
                     projectId={project.id}
+                    name={project.name}
                     status={project.status}
                     statusLabel={chip.label}
                     statusTone={chip.tone}

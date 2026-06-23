@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
@@ -18,13 +18,58 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function fmt(d: string | null): string {
-  if (!d) return "—";
-  return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+/** Click-to-edit text: shows the value, becomes an input on click, saves on blur/Enter. */
+function EditableText({
+  value,
+  placeholder,
+  disabled,
+  onSave,
+}: {
+  value: string;
+  placeholder: string;
+  disabled?: boolean;
+  onSave: (v: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [v, setV] = useState(value);
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+        onBlur={() => {
+          setEditing(false);
+          if (v.trim() !== value) onSave(v.trim());
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            setV(value);
+            setEditing(false);
+          }
+        }}
+        className="w-full rounded-md border border-line bg-canvas px-1.5 py-0.5 text-[13px] text-ink outline-none focus:border-ink/40"
+      />
+    );
+  }
+  return (
+    <button
+      disabled={disabled}
+      onClick={() => {
+        setV(value);
+        setEditing(true);
+      }}
+      className="w-full truncate rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-canvas disabled:opacity-50"
+    >
+      <span className={`text-[13px] ${value ? "text-ink" : "text-faint"}`}>{value || placeholder}</span>
+    </button>
+  );
 }
 
 export default function ProjectProperties({
   projectId,
+  name,
   status,
   statusLabel,
   statusTone,
@@ -37,6 +82,7 @@ export default function ProjectProperties({
   contacts,
 }: {
   projectId: string;
+  name: string;
   status: ProjectStatus;
   statusLabel: string;
   statusTone: string;
@@ -58,6 +104,10 @@ export default function ProjectProperties({
 
   return (
     <dl className="space-y-1">
+      <Row label="Name">
+        <EditableText value={name} placeholder="Project name" onSave={(v) => v && run(() => updateProject(projectId, { name: v }))} />
+      </Row>
+
       <Row label="Status">
         <Menu>
           <MenuButton disabled={pending} className="rounded-md p-0.5 transition-colors hover:bg-canvas data-[open]:bg-canvas disabled:opacity-50">
@@ -103,16 +153,28 @@ export default function ProjectProperties({
       </Row>
 
       <Row label="Client">
-        <span className="px-1.5 text-[13px] text-ink">{clientCompany || "—"}</span>
+        <EditableText value={clientCompany ?? ""} placeholder="Add client / contractor" onSave={(v) => run(() => updateProject(projectId, { clientCompany: v }))} />
       </Row>
       <Row label="Site">
-        <span className="px-1.5 text-[13px] text-ink">{siteAddress || "—"}</span>
+        <EditableText value={siteAddress ?? ""} placeholder="Add site address" onSave={(v) => run(() => updateProject(projectId, { siteAddress: v }))} />
       </Row>
       <Row label="Starts">
-        <span className="px-1.5 text-[13px] text-ink">{fmt(startsOn)}</span>
+        <input
+          type="date"
+          value={startsOn ?? ""}
+          disabled={pending}
+          onChange={(e) => run(() => updateProject(projectId, { startsOn: e.target.value || null }))}
+          className="rounded-md border border-line bg-canvas px-1.5 py-0.5 text-[13px] text-ink outline-none focus:border-ink/40"
+        />
       </Row>
       <Row label="Due">
-        <span className="px-1.5 text-[13px] text-ink">{fmt(dueOn)}</span>
+        <input
+          type="date"
+          value={dueOn ?? ""}
+          disabled={pending}
+          onChange={(e) => run(() => updateProject(projectId, { dueOn: e.target.value || null }))}
+          className="rounded-md border border-line bg-canvas px-1.5 py-0.5 text-[13px] text-ink outline-none focus:border-ink/40"
+        />
       </Row>
     </dl>
   );
