@@ -179,23 +179,6 @@ export async function runAssistantTool(
   }
 }
 
-/** Voice-chat: transcribe a recorded clip to plain text for the composer (WEB-139). */
-export async function transcribeAudio(
-  audioBase64: string,
-  audioMime: string,
-): Promise<{ ok: boolean; text?: string; error?: string }> {
-  const { ctx } = await getAuthContext();
-  if (!ctx) return { ok: false, error: "Not signed in" };
-  try {
-    const parsed = await callGeminiJSON({
-      prompt:
-        'Transcribe the attached audio to plain text. Return JSON {"text":"..."} containing only the spoken words, no commentary.',
-      audioBase64,
-      audioMime,
-    });
-    const text = parsed && typeof (parsed as { text?: unknown }).text === "string" ? (parsed as { text: string }).text : "";
-    return { ok: true, text };
-  } catch {
-    return { ok: false, error: "Couldn't transcribe — try again or type it." };
-  }
-}
+// Voice is now real-time in-browser transcription (Web Speech API) in AssistantChat
+// — no audio is uploaded, so the old transcribeAudio server action was removed
+// (it hit Next's 1 MB Server Action body limit and added a full round-trip).

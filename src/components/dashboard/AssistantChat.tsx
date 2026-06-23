@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import SpeechRecognition, { useSpeechRecognition } from "react-speech-recognition";
 import { Send, Loader2, Mic, At, Paperclip, X, Check, ArrowRight } from "@/lib/icons";
-import { useMicRecorder } from "@/lib/useMicRecorder";
-import { askAssistant, runAssistantTool, transcribeAudio, type ChatMsg } from "@/app/dashboard/assistant/actions";
+import { askAssistant, runAssistantTool, type ChatMsg } from "@/app/dashboard/assistant/actions";
 
 const STARTERS = [
   "What's outstanding right now?",
@@ -61,15 +61,26 @@ export default function AssistantChat() {
   const [input, setInput] = useState("");
   const [files, setFiles] = useState<string[]>([]);
   const [pending, start] = useTransition();
-  const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const mic = useMicRecorder();
+  const baseRef = useRef("");
+  const { transcript, listening, resetTranscript, browserSupportsSpeechRecognition, isMicrophoneAvailable } =
+    useSpeechRecognition();
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, pending]);
+
+  // Real-time voice: stream the live transcript into the composer while listening.
+  useEffect(() => {
+    if (listening) setInput((baseRef.current ? `${baseRef.current} ` : "") + transcript);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transcript, listening]);
+
+  useEffect(() => {
+    if (isMicrophoneAvailable === false) setError("Microphone access is blocked — allow it in your browser, then try again.");
+  }, [isMicrophoneAvailable]);
 
   function ask(text: string) {
     const q = text.trim();
@@ -110,20 +121,28 @@ export default function AssistantChat() {
     setMessages((arr) => arr.map((x, i) => (i === idx ? { ...x, status: "cancelled", text: "Okay, I won't do that." } : x)));
   }
 
-  async function micToggle() {
-    if (mic.recording) {
-      setTranscribing(true);
-      const audio = await mic.stop();
-      if (audio) {
-        const res = await transcribeAudio(audio.base64, audio.mime);
-        if (res.ok && res.text) setInput((v) => (v ? `${v} ${res.text}` : res.text!));
-        else setError(res.error || "Couldn't transcribe.");
-      }
-      setTranscribing(false);
-    } else {
-      setError(null);
-      mic.start();
+  /** Strip obvious fillers + tidy whitespace; Gemini handles the rest. */
+  function cleanupTranscript(s: string): string {
+    return s
+      .replace(/\b(?:u+m+|u+h+|e+r+m+|hm+)\b/gi, "")
+      .replace(/\s+([.,!?])/g, "$1")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+  function voiceClick() {
+    if (!browserSupportsSpeechRecognition) {
+      setError("Voice isn't supported in this browser — try Chrome, Edge or Safari.");
+      return;
     }
+    if (listening) {
+      SpeechRecognition.stopListening();
+      setInput((v) => cleanupTranscript(v)); // leave the final text editable, don't auto-send
+      return;
+    }
+    setError(null);
+    baseRef.current = input.trim();
+    resetTranscript();
+    void SpeechRecognition.startListening({ continuous: true, language: "en-GB" });
   }
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
@@ -237,15 +256,18 @@ export default function AssistantChat() {
             </button>
             <input ref={fileRef} type="file" multiple className="hidden" onChange={onPick} />
             <div className="ml-auto flex items-center gap-1">
-              {mic.supported ? (
-                <button
-                  onClick={micToggle}
-                  title={mic.recording ? "Stop" : "Voice"}
-                  className={mic.recording ? "flex h-8 w-8 items-center justify-center rounded-full border border-red-300 bg-red-50 text-red-600" : ghost}
-                >
-                  {transcribing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
-                </button>
-              ) : null}
+              <button
+                onClick={voiceClick}
+                disabled={!browserSupportsSpeechRecognition}
+                title={!browserSupportsSpeechRecognition ? "Voice isn't supported in this browser" : listening ? "Stop" : "Voice"}
+                className={`${
+                  listening
+                    ? "flex h-8 w-8 items-center justify-center rounded-full border border-red-300 bg-red-50 text-red-600"
+                    : ghost
+                } ${!browserSupportsSpeechRecognition ? "opacity-40" : ""}`}
+              >
+                <Mic className="h-4 w-4" />
+              </button>
               <button
                 onClick={() => ask(input)}
                 disabled={pending || (!input.trim() && files.length === 0)}

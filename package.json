@@ -14,6 +14,7 @@
     "@phosphor-icons/react": "^2.1.10",
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.108.2",
+    "@types/react-speech-recognition": "^3.9.6",
     "clsx": "^2.1.1",
     "exceljs": "^4.4.0",
     "next": "latest",
@@ -22,7 +23,8 @@
     "react-dom": "latest",
     "react-pdf": "^10.4.1",
     "react-rnd": "^10.5.3",
-    "react-signature-canvas": "^1.1.0-alpha.2"
+    "react-signature-canvas": "^1.1.0-alpha.2",
+    "react-speech-recognition": "^4.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "latest",
