@@ -167,3 +167,82 @@ export async function unlinkJobFromProject(projectId: string, jobId: string): Pr
   revalidatePath("/dashboard/jobs");
   return { error: null };
 }
+
+/* ── Snaglist (stored in projects.snags jsonb; WEB-98) ──────────────────────── */
+
+type SnagItem = {
+  id: string;
+  title: string;
+  note: string;
+  location: string;
+  status: "open" | "fixed";
+  createdAt: string;
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function readSnags(supabase: any, projectId: string): Promise<SnagItem[]> {
+  const { data } = await supabase.from("projects").select("snags").eq("id", projectId).maybeSingle();
+  return Array.isArray(data?.snags) ? (data.snags as SnagItem[]) : [];
+}
+
+async function writeSnags(projectId: string, snags: SnagItem[]): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("projects")
+    .update({ snags, updated_at: new Date().toISOString() })
+    .eq("id", projectId);
+  if (error) return { error: error.message };
+  revalidate(projectId);
+  return { error: null };
+}
+
+export async function addSnag(
+  projectId: string,
+  input: { title: string; note?: string; location?: string },
+): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!input.title.trim()) return { error: "Add a title." };
+  const supabase = await createClient();
+  const snags = await readSnags(supabase, projectId);
+  const snag: SnagItem = {
+    id: crypto.randomUUID(),
+    title: input.title.trim(),
+    note: input.note?.trim() || "",
+    location: input.location?.trim() || "",
+    status: "open",
+    createdAt: new Date().toISOString(),
+  };
+  return writeSnags(projectId, [...snags, snag]);
+}
+
+export async function updateSnag(
+  projectId: string,
+  snagId: string,
+  patch: Partial<{ title: string; note: string; location: string; status: "open" | "fixed" }>,
+): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const snags = await readSnags(supabase, projectId);
+  const next = snags.map((s) =>
+    s.id === snagId
+      ? {
+          ...s,
+          ...(patch.title !== undefined ? { title: patch.title.trim() } : {}),
+          ...(patch.note !== undefined ? { note: patch.note.trim() } : {}),
+          ...(patch.location !== undefined ? { location: patch.location.trim() } : {}),
+          ...(patch.status !== undefined ? { status: patch.status } : {}),
+        }
+      : s,
+  );
+  return writeSnags(projectId, next);
+}
+
+export async function removeSnag(projectId: string, snagId: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const snags = await readSnags(supabase, projectId);
+  return writeSnags(projectId, snags.filter((s) => s.id !== snagId));
+}

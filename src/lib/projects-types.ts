@@ -41,8 +41,19 @@ export type ProjectRow = {
   updatedAt: string;
 };
 
+export type SnagStatus = "open" | "fixed";
+
+export type Snag = {
+  id: string;
+  title: string;
+  note: string;
+  location: string;
+  status: SnagStatus;
+  createdAt: string;
+};
+
 export type ProjectDetail = ProjectRow & {
   members: ProjectMember[];
-  snags: unknown[];
+  snags: Snag[];
   meta: Record<string, unknown>;
 };

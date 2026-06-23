@@ -15,6 +15,7 @@ import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/compone
 import ProjectProperties from "@/components/dashboard/ProjectProperties";
 import ProjectMembers from "@/components/dashboard/ProjectMembers";
 import ProjectLinkedJobs from "@/components/dashboard/ProjectLinkedJobs";
+import SnagList from "@/components/dashboard/SnagList";
 
 export const dynamic = "force-dynamic";
 
@@ -119,11 +120,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 </CollapsibleCard>
 
                 <CollapsibleCard title="Snaglist" count={project.snags.length}>
-                  {project.snags.length ? (
-                    <p className="text-[13px] text-muted">{project.snags.length} item(s) logged.</p>
-                  ) : (
-                    <p className="text-[13px] text-faint">No snags yet. The annotate/draw snaglist editor is a shared follow-on (WEB-98).</p>
-                  )}
+                  <SnagList projectId={project.id} snags={project.snags} />
                 </CollapsibleCard>
               </div>
             </RecordAside>

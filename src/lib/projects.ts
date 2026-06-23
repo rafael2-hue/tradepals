@@ -1,9 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { type AuthCtx } from "@/lib/access";
-import { type ProjectRow, type ProjectDetail, type ProjectMember, type ProjectStatus } from "@/lib/projects-types";
+import { type ProjectRow, type ProjectDetail, type ProjectMember, type ProjectStatus, type Snag } from "@/lib/projects-types";
 
 export { PROJECT_STATUS_META, PROJECT_STATUSES } from "@/lib/projects-types";
-export type { ProjectStatus, ProjectRow, ProjectDetail, ProjectMember } from "@/lib/projects-types";
+export type { ProjectStatus, ProjectRow, ProjectDetail, ProjectMember, Snag, SnagStatus } from "@/lib/projects-types";
 
 /**
  * Projects server data layer (WEB-98). RLS scopes rows to the org (creator +
@@ -95,7 +95,16 @@ export async function getProject(id: string): Promise<ProjectDetail | null> {
     createdAt: pr.created_at,
     updatedAt: pr.updated_at,
     members,
-    snags: Array.isArray(pr.snags) ? pr.snags : [],
+    snags: (Array.isArray(pr.snags) ? pr.snags : []).map(
+      (s: any): Snag => ({
+        id: String(s.id ?? ""),
+        title: String(s.title ?? ""),
+        note: String(s.note ?? ""),
+        location: String(s.location ?? ""),
+        status: s.status === "fixed" ? "fixed" : "open",
+        createdAt: String(s.createdAt ?? ""),
+      }),
+    ),
     meta: (pr.meta as Record<string, unknown>) ?? {},
   };
 }
