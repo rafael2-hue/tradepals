@@ -114,7 +114,7 @@
    Ask-AI dock both derive from these, so they sit on one bottom line and stay
    aligned if either value changes (WEB-139). */
 :root {
-  --footer-y: 0.5rem; /* gap from the viewport bottom */
+  --footer-y: 0.85rem; /* gap from the viewport bottom — lifted so the footer sits off the edge (WEB-139) */
   --footer-row: 2.25rem; /* row height shared by the Help tab + the Ask pill */
 }
 

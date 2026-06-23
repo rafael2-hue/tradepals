@@ -115,9 +115,9 @@ export default function AssistantDock() {
       <div className="fixed bottom-0 right-6 z-50 flex items-center gap-1.5 pb-[var(--footer-y)]">
         <button
           onClick={() => setOpen((o) => !o)}
-          className="flex h-[var(--footer-row)] items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
+          className="flex h-[var(--footer-row)] items-center gap-1.5 rounded-full bg-paper px-3.5 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
         >
-          <OrbMark className="h-3.5 w-3.5 text-ink" />
+          <OrbMark className="h-4 w-4 text-ink" />
           Ask AI
         </button>
         <button

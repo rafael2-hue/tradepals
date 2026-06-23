@@ -27,7 +27,8 @@ export default function PageHeader({
   return (
     <header className="shrink-0">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
+        {/* pl on mobile clears the fixed nav hamburger (WEB-145); none on lg. */}
+        <div className="flex min-w-0 items-center gap-3 pl-9 lg:pl-0">
           <Breadcrumb items={breadcrumb} />
           {titleAccessory}
           {tabs}

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PanelLeft } from "@/lib/icons";
+import { usePathname } from "next/navigation";
+import { PanelLeft, List } from "@/lib/icons";
 import ProfileMenu from "./ProfileMenu";
 import GlobalSearch from "./GlobalSearch";
 import DashboardNav from "./DashboardNav";
@@ -45,7 +46,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [dragging, setDragging] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
   const [peek, setPeek] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false); // narrow / mobile drawer (WEB-145)
   const widthRef = useRef(DEFAULT);
+  const pathname = usePathname();
+
+  // Close the mobile drawer on navigation + on Escape (rule #10).
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
 
   useEffect(() => {
     const w = parseInt(localStorage.getItem("tp.sidebar.width") || "", 10);
@@ -152,6 +168,35 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <PanelLeft className="h-4 w-4" />
           </button>
         ) : null}
+      </div>
+
+      {/* Narrow / mobile (below lg): a persistent hamburger + overlay drawer, so the
+          nav is openable at ANY width (WEB-145). Desktop path is unchanged. */}
+      <button
+        type="button"
+        onClick={() => setMobileOpen(true)}
+        aria-label="Open navigation"
+        title="Open navigation"
+        className="fixed left-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-lg bg-paper text-muted shadow-button hover:text-ink lg:hidden"
+      >
+        <List className="h-5 w-5" />
+      </button>
+      {mobileOpen ? (
+        <div
+          className="fixed inset-0 z-40 bg-ink/40 lg:hidden"
+          onClick={() => setMobileOpen(false)}
+          aria-hidden
+        />
+      ) : null}
+      <div
+        style={{ width }}
+        role="dialog"
+        aria-modal="true"
+        className={`fixed inset-y-0 left-0 z-50 bg-canvas shadow-lift transition-transform duration-200 ease-out lg:hidden ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <SidebarInner width={width} />
       </div>
 
       {/* Hover-to-peek when collapsed: far-left trigger + sliding overlay (auto-hides) */}

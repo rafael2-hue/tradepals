@@ -74,6 +74,7 @@ import {
   Sun as _Sun,
   Moon as _Moon,
   Desktop as _Desktop,
+  List as _List,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -163,3 +164,4 @@ export const Paperclip = reg(_Paperclip);
 export const Sun = reg(_Sun);
 export const Moon = reg(_Moon);
 export const Desktop = reg(_Desktop);
+export const List = reg(_List);
