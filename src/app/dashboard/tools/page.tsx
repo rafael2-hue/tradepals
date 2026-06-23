@@ -24,7 +24,7 @@ const TOOLS: Tool[] = [
   { name: "Quote", desc: "Build and send a customer quote — manually or by voice.", icon: FileText, href: "/dashboard/quotes/new" },
   { name: "Invoice", desc: "Create and send an invoice for payment.", icon: Receipt, href: "/dashboard/invoices/new", need: "view_financials" },
   { name: "Certificate", desc: "Issue an EICR, EIC or MEIWC — edit, scan or template.", icon: ShieldCheck, href: "/dashboard/certificates", need: "certificates" },
-  { name: "Test", desc: "Fill a test form (e.g. Fire Exit), then export and send.", icon: FlaskConical, href: null, soon: true },
+  { name: "Test", desc: "Fill a test form (e.g. Fire Exit) by voice, then export to Excel.", icon: FlaskConical, href: "/dashboard/tools/tests" },
 ];
 
 export default async function ToolsPage() {
