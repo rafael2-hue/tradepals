@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import SpeechRecognition, { useSpeechRecognition } from "react-speech-recognition";
 import { Send, Loader2, Mic, At, Paperclip, X, Check, ArrowRight } from "@/lib/icons";
 import { askAssistant, runAssistantTool, type ChatMsg } from "@/app/dashboard/assistant/actions";
+import { useAuth } from "./AuthProvider";
+import { loadConversation, saveConversation, type StoredMsg } from "@/lib/assistant-history";
 
 const STARTERS = [
   "What's outstanding right now?",
@@ -72,8 +74,16 @@ function argLines(action: Action): string[] {
  * pages, and proposes actions (draft invoice / project / customer) that run only on
  * an explicit Confirm — bounded by the signed-in user's permissions. Chrome-less.
  */
-export default function AssistantChat() {
+export default function AssistantChat({
+  conversationId,
+  onPersist,
+}: {
+  conversationId: string;
+  onPersist?: () => void;
+}) {
   const router = useRouter();
+  const { ctx } = useAuth();
+  const userId = ctx.userId;
   const [messages, setMessages] = useState<UIMsg[]>([]);
   const [input, setInput] = useState("");
   const [files, setFiles] = useState<string[]>([]);
@@ -82,12 +92,34 @@ export default function AssistantChat() {
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const baseRef = useRef("");
+  const hydrated = useRef(false);
   const { transcript, listening, resetTranscript, browserSupportsSpeechRecognition, isMicrophoneAvailable } =
     useSpeechRecognition();
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, pending]);
+
+  // Hydrate this thread from local history on mount. The parent keys AssistantChat
+  // by conversationId, so each mount owns exactly one thread — no cross-id races. (WEB-161)
+  useEffect(() => {
+    const conv = loadConversation(userId, conversationId);
+    if (conv && conv.messages.length) {
+      setMessages(conv.messages.map((m) => ({ role: m.role, text: m.text })));
+    }
+    hydrated.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persist after every change. Store role+text only — transient UI fields (the
+  // proposed-action card, running/done status) aren't part of the saved transcript.
+  useEffect(() => {
+    if (!hydrated.current) return;
+    const plain: StoredMsg[] = messages.map((m) => ({ role: m.role, text: m.text }));
+    saveConversation(userId, conversationId, plain);
+    onPersist?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages]);
 
   // Real-time voice: stream the live transcript into the composer while listening.
   useEffect(() => {
