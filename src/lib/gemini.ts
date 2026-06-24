@@ -20,10 +20,23 @@ const BACKOFFS = [0, 800, 2400];
 const RETRYABLE = /UNAVAILABLE|503|overloaded|timed out|high demand/i;
 const QUOTA = /quota|RESOURCE_EXHAUSTED|429/i;
 
+// Try the primary model, then fall back to a lighter, separately-provisioned model
+// when the primary is overloaded or quota'd. gemini-2.5-flash spikes to 503
+// ("high demand") under load; flash-lite has its own capacity and stays up, so the
+// assistant keeps working instead of surfacing "the assistant's having trouble".
+const MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+
+function classifyAIError(lastError: string): AIError {
+  if (QUOTA.test(lastError)) return new AIError("quota", "AI limit reached for today. Please try again later.");
+  if (RETRYABLE.test(lastError)) return new AIError("overloaded", "The AI service is busy right now. Please try again in a moment.");
+  return new AIError("unavailable", "The AI service is unavailable right now. Please try again.");
+}
+
 /**
- * POST to the `gemini-rest-proxy` edge fn with retry-and-backoff on transient
- * overloads (503 "model overloaded" / high demand). Centralised here so every
- * caller — the assistant and future tools — gets the same resilience. On final
+ * POST to the `gemini-rest-proxy` edge fn. Each model gets retry-and-backoff on
+ * transient overloads (503 / high demand); if a model stays overloaded or hits its
+ * quota we fall back to the next model in MODELS. Centralised here so every caller —
+ * the assistant, quote/invoice AI, future tools — gets the same resilience. On final
  * failure throws an AIError with a friendly message + kind; never the raw text.
  */
 async function geminiPost(body: Record<string, unknown>): Promise<GeminiResponse> {
@@ -37,32 +50,34 @@ async function geminiPost(body: Record<string, unknown>): Promise<GeminiResponse
   if (!url || !anon) throw new AIError("unavailable", "The AI service isn't configured right now.");
 
   let lastError = "";
-  for (let attempt = 0; attempt < BACKOFFS.length; attempt++) {
-    if (BACKOFFS[attempt] > 0) await new Promise((r) => setTimeout(r, BACKOFFS[attempt]));
+  for (const model of MODELS) {
+    for (let attempt = 0; attempt < BACKOFFS.length; attempt++) {
+      if (BACKOFFS[attempt] > 0) await new Promise((r) => setTimeout(r, BACKOFFS[attempt]));
 
-    let res: Response;
-    try {
-      res = await fetch(`${url}/functions/v1/gemini-rest-proxy`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", apikey: anon, Authorization: `Bearer ${token ?? anon}` },
-        body: JSON.stringify(body),
-      });
-    } catch (e) {
-      lastError = e instanceof Error ? e.message : "network error";
-      continue; // network blip → retry
+      let res: Response;
+      try {
+        res = await fetch(`${url}/functions/v1/gemini-rest-proxy`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", apikey: anon, Authorization: `Bearer ${token ?? anon}` },
+          body: JSON.stringify({ ...body, model }),
+        });
+      } catch (e) {
+        lastError = e instanceof Error ? e.message : "network error";
+        continue; // network blip → retry the same model
+      }
+
+      if (res.ok) return (await res.json()) as GeminiResponse;
+
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      lastError = err.error || `status ${res.status}`;
+      if (res.status >= 500 || RETRYABLE.test(lastError)) continue; // transient → retry same model
+      if (QUOTA.test(lastError)) break; // this model is quota'd → fall back to the next model
+      throw classifyAIError(lastError); // genuine bad request → don't waste a fallback
     }
-
-    if (res.ok) return (await res.json()) as GeminiResponse;
-
-    const err = (await res.json().catch(() => ({}))) as { error?: string };
-    lastError = err.error || `status ${res.status}`;
-    const retryable = res.status >= 500 || RETRYABLE.test(lastError);
-    if (!retryable) break;
+    // model exhausted its retries (overloaded / network) → fall back to the next model
   }
 
-  if (QUOTA.test(lastError)) throw new AIError("quota", "AI limit reached for today. Please try again later.");
-  if (RETRYABLE.test(lastError)) throw new AIError("overloaded", "The AI service is busy right now. Please try again in a moment.");
-  throw new AIError("unavailable", "The AI service is unavailable right now. Please try again.");
+  throw classifyAIError(lastError);
 }
 
 function extractText(data: GeminiResponse): string {
