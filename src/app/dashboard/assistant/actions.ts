@@ -465,3 +465,40 @@ export async function runAssistantTool(
 
 // Voice is real-time in-browser transcription (Web Speech API) in AssistantChat
 // — no audio is uploaded, so the old transcribeAudio server action was removed.
+
+/**
+ * A short, human title summarising a conversation, for the history switcher
+ * (WEB-168). Generated once after the first exchange of a new thread. Best-effort:
+ * any failure (overload / quota / parse) returns ok:false and the caller keeps the
+ * first-message placeholder — a title is never worth surfacing an error for.
+ */
+export async function generateChatTitle(messages: ChatMsg[]): Promise<{ ok: boolean; title?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false };
+  const convo = messages
+    .slice(0, 6)
+    .map((m) => `${m.role.toUpperCase()}: ${m.text}`)
+    .join("\n")
+    .slice(0, 1500);
+  if (!convo.trim()) return { ok: false };
+  try {
+    const prompt = [
+      "Write a SHORT title (3–5 words, max ~40 characters) summarising what this chat is about, for a conversation-history list.",
+      "Plain and specific — e.g. 'Invoice for Jane Doe', 'Overdue payments', 'New Co-op refit'. No surrounding quotes, no trailing punctuation, no emoji.",
+      'Reply with EXACTLY one JSON object: {"title":"..."}',
+      "",
+      "CONVERSATION:",
+      convo,
+    ].join("\n");
+    const parsed = await callGeminiJSON({ prompt });
+    let title = String(parsed.title ?? "")
+      .replace(/^["'\s]+|["'\s]+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!title) return { ok: false };
+    if (title.length > 48) title = `${title.slice(0, 47).trimEnd()}…`;
+    return { ok: true, title };
+  } catch {
+    return { ok: false };
+  }
+}

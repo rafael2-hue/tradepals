@@ -115,10 +115,23 @@ export async function dbSaveConversation(id: string, messages: DbMsg[]): Promise
       return { ok: true };
     }
 
-    const { error: upErr } = await s.supabase
+    // Bump the existing row's timestamp, or insert it. Title is set ONCE at
+    // creation so an AI / explicit title (WEB-168) is never clobbered by a later
+    // per-turn save — renames go through dbRenameConversation.
+    const now = new Date().toISOString();
+    const { data: existing, error: updErr } = await s.supabase
       .from("assistant_conversations")
-      .upsert({ id, user_id: s.userId, title: deriveTitle(clean), updated_at: new Date().toISOString() }, { onConflict: "id" });
-    if (upErr) return { ok: false };
+      .update({ updated_at: now })
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
+    if (updErr) return { ok: false };
+    if (!existing) {
+      const { error: insConvErr } = await s.supabase
+        .from("assistant_conversations")
+        .insert({ id, user_id: s.userId, title: deriveTitle(clean), updated_at: now });
+      if (insConvErr) return { ok: false };
+    }
 
     // Replace the message set for this thread.
     await s.supabase.from("assistant_messages").delete().eq("conversation_id", id);
@@ -136,6 +149,21 @@ export async function dbDeleteConversation(id: string): Promise<{ ok: boolean }>
     const s = await session();
     if (!s || !id) return { ok: false };
     const { error } = await s.supabase.from("assistant_conversations").delete().eq("id", id);
+    return { ok: !error };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** Set a conversation's title (the AI/explicit title — WEB-168). Doesn't touch
+ *  updated_at, so a rename never reorders the history list. */
+export async function dbRenameConversation(id: string, title: string): Promise<{ ok: boolean }> {
+  try {
+    const s = await session();
+    if (!s || !id) return { ok: false };
+    const clean = title.replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!clean) return { ok: false };
+    const { error } = await s.supabase.from("assistant_conversations").update({ title: clean }).eq("id", id);
     return { ok: !error };
   } catch {
     return { ok: false };

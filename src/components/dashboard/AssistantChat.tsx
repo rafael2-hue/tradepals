@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import SpeechRecognition, { useSpeechRecognition } from "react-speech-recognition";
 import { Send, Loader2, Mic, At, Paperclip, X, Check, ArrowRight } from "@/lib/icons";
-import { askAssistant, runAssistantTool, type ChatMsg } from "@/app/dashboard/assistant/actions";
+import { askAssistant, runAssistantTool, generateChatTitle, type ChatMsg } from "@/app/dashboard/assistant/actions";
 import { useAuth } from "./AuthProvider";
-import { loadConversation, saveConversation, type StoredMsg } from "@/lib/assistant-store";
+import { loadConversation, saveConversation, renameConversation, type StoredMsg } from "@/lib/assistant-store";
 
 const STARTERS = [
   "What's outstanding right now?",
@@ -93,6 +93,8 @@ export default function AssistantChat({
   const fileRef = useRef<HTMLInputElement>(null);
   const baseRef = useRef("");
   const hydrated = useRef(false);
+  const wasFresh = useRef(false); // this thread had no messages when mounted
+  const titledRef = useRef(false); // AI title generated once per fresh thread
   const { transcript, listening, resetTranscript, browserSupportsSpeechRecognition, isMicrophoneAvailable } =
     useSpeechRecognition();
 
@@ -107,9 +109,11 @@ export default function AssistantChat({
     let cancelled = false;
     void (async () => {
       const conv = await loadConversation(userId, conversationId);
-      if (!cancelled && conv && conv.messages.length) {
-        setMessages(conv.messages.map((m) => ({ role: m.role, text: m.text })));
+      const hasMessages = !!(conv && conv.messages.length);
+      if (!cancelled && hasMessages) {
+        setMessages(conv!.messages.map((m) => ({ role: m.role, text: m.text })));
       }
+      wasFresh.current = !hasMessages; // a brand-new thread → eligible for an AI title
       hydrated.current = true;
     })();
     return () => {
@@ -125,6 +129,25 @@ export default function AssistantChat({
     const plain: StoredMsg[] = messages.map((m) => ({ role: m.role, text: m.text }));
     saveConversation(userId, conversationId, plain);
     onPersist?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages]);
+
+  // After the first complete exchange of a freshly-started thread, generate a
+  // concise AI title and apply it once (WEB-168). Reopened threads keep their
+  // title; failures keep the first-message placeholder. Never blocks the reply.
+  useEffect(() => {
+    if (!hydrated.current || titledRef.current || !wasFresh.current) return;
+    const hasUser = messages.some((m) => m.role === "user" && m.text.trim());
+    const hasAssistant = messages.some((m) => m.role === "assistant" && m.text.trim());
+    if (!hasUser || !hasAssistant) return;
+    titledRef.current = true;
+    void (async () => {
+      const res = await generateChatTitle(messages.map((m) => ({ role: m.role, text: m.text })));
+      if (res.ok && res.title) {
+        renameConversation(userId, conversationId, res.title);
+        onPersist?.();
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages]);
 

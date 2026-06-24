@@ -19,6 +19,7 @@ import {
   loadConversation as localLoad,
   saveConversation as localSave,
   deleteConversation as localDelete,
+  setTitle as localSetTitle,
   newConversationId,
   type Conversation,
   type ConversationMeta,
@@ -29,6 +30,7 @@ import {
   dbLoadConversation,
   dbSaveConversation,
   dbDeleteConversation,
+  dbRenameConversation,
 } from "@/app/dashboard/assistant/history-actions";
 
 export { newConversationId };
@@ -51,6 +53,14 @@ export function saveConversation(userId: string, id: string, messages: StoredMsg
 export function deleteConversation(userId: string, id: string): ConversationMeta[] {
   const metas = localDelete(userId, id);
   void dbDeleteConversation(id).catch(ignore);
+  return metas;
+}
+
+/** Set a conversation's title (the AI title, WEB-168) — local now, server mirror
+ *  in the background. Returns the refreshed local meta list. */
+export function renameConversation(userId: string, id: string, title: string): ConversationMeta[] {
+  const metas = localSetTitle(userId, id, title);
+  void dbRenameConversation(id, title).catch(ignore);
   return metas;
 }
 
