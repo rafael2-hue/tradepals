@@ -1,12 +1,14 @@
 /** Projects — multi-party engagement container (WEB-98). Mirrors the Jobs types. */
 
+import type { StatusKind } from "@/lib/status";
+
 export type ProjectStatus = "active" | "on_hold" | "completed" | "archived";
 
-export const PROJECT_STATUS_META: Record<ProjectStatus, { label: string; tone: string }> = {
-  active: { label: "Active", tone: "bg-ink/5 text-ink-700" },
-  on_hold: { label: "On hold", tone: "bg-amber-50 text-amber-700" },
-  completed: { label: "Completed", tone: "bg-green-50 text-green-700" },
-  archived: { label: "Archived", tone: "bg-canvas text-faint" },
+export const PROJECT_STATUS_META: Record<ProjectStatus, { label: string; kind: StatusKind }> = {
+  active: { label: "Active", kind: "in_progress" },
+  on_hold: { label: "On hold", kind: "backlog" },
+  completed: { label: "Completed", kind: "done" },
+  archived: { label: "Archived", kind: "cancelled" },
 };
 
 export const PROJECT_STATUSES = Object.keys(PROJECT_STATUS_META) as ProjectStatus[];

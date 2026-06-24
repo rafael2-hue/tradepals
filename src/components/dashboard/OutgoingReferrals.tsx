@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "@/lib/icons";
+import { StatusBadge } from "./StatusBadge";
 import { cancelReferral } from "@/app/dashboard/network/actions";
 import type { OutgoingReferral } from "@/lib/referrals";
 
@@ -10,11 +11,11 @@ function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n);
 }
 
-const TONE: Record<string, string> = {
-  paid: "bg-green-50 text-green-700",
-  active: "bg-brand-50 text-brand-700",
-  pending: "bg-amber-50 text-amber-700",
-  cancelled: "bg-canvas text-faint",
+const REF_KIND: Record<string, "done" | "in_progress" | "todo" | "cancelled"> = {
+  paid: "done",
+  active: "in_progress",
+  pending: "todo",
+  cancelled: "cancelled",
 };
 
 /** Leads you've passed (WEB-69) — with cancel for ones not yet paid. */
@@ -58,9 +59,11 @@ export default function OutgoingReferrals({ rows }: { rows: OutgoingReferral[] }
                 {r.payout ? gbp(r.payout) : "—"}
               </td>
               <td className="px-5 py-3">
-                <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium capitalize ${TONE[r.status] ?? "bg-canvas text-faint"}`}>
-                  {r.status}
-                </span>
+                <StatusBadge
+                  kind={REF_KIND[r.status] ?? "todo"}
+                  label={r.status.charAt(0).toUpperCase() + r.status.slice(1)}
+                  size="sm"
+                />
               </td>
               <td className="px-5 py-3 text-right">
                 {canCancel ? (

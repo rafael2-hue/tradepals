@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "@/lib/icons";
 import { JOB_STATUS_META, type JobRow } from "@/lib/jobs-types";
+import { StatusBadge } from "./StatusBadge";
 import Avatar from "./Avatar";
 
 /**
@@ -31,7 +32,7 @@ function JobCard({ j }: { j: JobRow }) {
     >
       <p className="truncate text-[12px] font-medium text-ink">{j.customer}</p>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${chip.tone}`}>{chip.label}</span>
+        <StatusBadge {...chip} size="sm" />
         <Avatar name={j.assignedName} size="xs" />
       </div>
     </Link>

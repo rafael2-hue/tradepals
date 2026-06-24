@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Download } from "@/lib/icons";
+import { Search, Download, FileText } from "@/lib/icons";
+import { StatusBadge } from "./StatusBadge";
 import {
   CERT_TYPE_META,
   CERT_STATUS_META,
@@ -154,19 +155,14 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
                       ) : null}
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${typeChip.tone}`}>
+                      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink">
+                        <FileText className="h-3.5 w-3.5 shrink-0 text-faint" />
                         {typeChip.label}
                       </span>
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${statusChip.tone}`}>
-                        {statusChip.label}
-                      </span>
-                      {outcomeChip ? (
-                        <span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-medium ${outcomeChip.tone}`}>
-                          {outcomeChip.label}
-                        </span>
-                      ) : null}
+                      <StatusBadge {...statusChip} />
+                      {outcomeChip ? <StatusBadge {...outcomeChip} size="sm" className="ml-2" /> : null}
                     </td>
                     <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">
                       {shortDate(r.inspectionDate)}

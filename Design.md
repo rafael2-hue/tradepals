@@ -43,7 +43,20 @@ The Ask-AI chat (`AssistantDock` → `AssistantChat`) is a **non-modal companion
 
 ## Colour
 
-White / **Onyx `#0D0D0D`** / **Blue `#007AFF`**. Blue (`brand-500`) is reserved for money-moving / payment actions (Send invoice, Mark as paid, primary CTAs). Tokens: `canvas` (tinted bg), `paper` (panel white), `ink` (text), `muted`/`faint` (secondary text), `line` (borders).
+White / **Onyx `#0D0D0D`** / **Blue `#007AFF`**. Blue (`brand-500`) is reserved for money-moving / payment actions (Send invoice, Mark as paid, primary CTAs). Tokens: `canvas` (tinted bg), `paper` (panel white), `ink` (text), `muted`/`faint` (secondary text), `line` (borders). **Statuses no longer use tinted pills** — the only place an icon carries colour is a semantic status/property (see *Status & property icons*); blue is never used for a status.
+
+## Status & property icons (WEB-176)
+
+Statuses and properties render as a **small semantic icon + plain text** — the old coloured-text-on-tinted-pill chips are **retired**. Shared component: `StatusBadge` (`components/dashboard/StatusBadge.tsx`); the `StatusKind` vocabulary lives in `lib/status.ts`. Each entity's `*_STATUS_META` tags its values with a `kind`, and the component maps kind → icon, so a status is one source of truth, rendered the same in tables, property panels and pickers.
+
+- **Status / property icons MAY be coloured** — the colour is the meaning. This is the one exception to the neutral-icon rule: **nav / UI / action icons stay neutral** (onyx/grey).
+- **Blue is never a status colour.** Blue (`brand-500`) stays money-only — Done / Paid / Complete use a **green** filled check (or onyx), never blue.
+
+Vocabulary (`StatusKind`): `backlog` = dotted grey circle · `todo` = empty grey circle · `in_progress` = half-filled amber · `in_review` = half-filled green · `done` = green filled check · `cancelled` = grey ⊗ · `failed` = red ⊗.
+
+Properties: **Priority** is a 3-bar set (`PriorityBadge`) — no-priority = faint bars, low/medium/high fill 1/2/3 onyx bars, urgent = 3 amber bars. **Labels** are a coloured dot + name (`LabelChip`), the dot hashed from the label name (never blue). **Every property shows its icon even when unset** (e.g. "No priority" dashes) for at-a-glance scanning.
+
+Entity mappings live in `lib/{jobs,invoices,projects,certificates,quotes}-types.ts`. Exception: BS 7671 observation codes (C1/C2/C3/FI) keep their domain severity colours — they're codes, not statuses.
 
 ## Responsive
 

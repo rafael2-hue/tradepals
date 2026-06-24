@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Download, ArrowUpDown, X, Check } from "@/lib/icons";
 import { JOB_STATUS_META, type JobRow, type JobStatus } from "@/lib/jobs-types";
+import { StatusBadge } from "./StatusBadge";
 import { markComplete, markInvoiced, markPaid, reassignJob } from "@/app/dashboard/jobs/actions";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import Avatar from "./Avatar";
@@ -285,9 +286,7 @@ export default function JobsTable() {
                         <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
                           <Menu>
                             <MenuButton className="rounded-full p-0.5 transition-colors hover:bg-paper data-[open]:bg-paper">
-                              <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>
-                                {chip.label}
-                              </span>
+                              <StatusBadge {...chip} />
                             </MenuButton>
                             <MenuItems align="start" width={190}>
                               <button onClick={() => run(() => markComplete(r.id))} className={PICK_ITEM}>

@@ -11,6 +11,7 @@ import {
 } from "@/lib/projects";
 import Panel from "@/components/dashboard/Panel";
 import PageHeader from "@/components/dashboard/PageHeader";
+import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
 import ProjectProperties from "@/components/dashboard/ProjectProperties";
@@ -71,7 +72,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           title={project.name}
           titleAccessory={
             <>
-              <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
+              <StatusBadge {...chip} />
               {project.clientCompany ? <span className="text-[13px] text-faint">for {project.clientCompany}</span> : null}
             </>
           }
@@ -111,8 +112,6 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     projectId={project.id}
                     name={project.name}
                     status={project.status}
-                    statusLabel={chip.label}
-                    statusTone={chip.tone}
                     clientCompany={project.clientCompany}
                     contactId={project.contactId}
                     customerName={project.customerName}

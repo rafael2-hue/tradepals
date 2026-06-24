@@ -3,12 +3,14 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { PROVIDERS, type IntegrationRow } from "@/lib/integrations-types";
+import { StatusBadge } from "./StatusBadge";
+import type { StatusKind } from "@/lib/status";
 import { disconnectIntegration } from "@/app/dashboard/integrations/actions";
 
-const STATUS_META: Record<string, { label: string; tone: string }> = {
-  connected: { label: "Connected", tone: "bg-green-50 text-green-700" },
-  broken: { label: "Needs reconnect", tone: "bg-amber-50 text-amber-700" },
-  disconnected: { label: "Not connected", tone: "bg-canvas text-muted" },
+const STATUS_META: Record<string, { label: string; kind: StatusKind }> = {
+  connected: { label: "Connected", kind: "done" },
+  broken: { label: "Needs reconnect", kind: "failed" },
+  disconnected: { label: "Not connected", kind: "todo" },
 };
 
 export default function IntegrationsManager({
@@ -48,7 +50,7 @@ export default function IntegrationsManager({
               <div className="min-w-0">
                 <div className="flex items-center gap-2.5">
                   <h2 className="text-[13px] font-semibold text-ink">{p.name}</h2>
-                  <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
+                  <StatusBadge {...chip} size="sm" />
                 </div>
                 <p className="mt-1 text-[13px] text-muted">{p.blurb}</p>
                 {isConnected && row?.updatedAt ? (

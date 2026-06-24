@@ -4,6 +4,7 @@ import { getQuote, QUOTE_STAGE_META } from "@/lib/quotes";
 import type { Quote } from "@/lib/types";
 import QuoteEditor from "@/components/dashboard/QuoteEditor";
 import QuoteSend from "@/components/dashboard/QuoteSend";
+import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
@@ -88,8 +89,8 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
     <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "Quote" }]} title="Quote">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">{detail.customer}</h1>
-        <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
-        {detail.invoiced ? <span className="rounded-full bg-green-50 px-2.5 py-1 text-[12px] font-medium text-green-700">Invoiced</span> : null}
+        <StatusBadge {...chip} />
+        {detail.invoiced ? <StatusBadge kind="done" label="Invoiced" /> : null}
       </div>
 
       <div className="mt-7 grid gap-6 lg:grid-cols-3">

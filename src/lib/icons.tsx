@@ -82,6 +82,10 @@ import {
   Image as _Image,
   Link as _Link,
   Circle as _Circle,
+  CircleDashed as _CircleDashed,
+  CircleHalf as _CircleHalf,
+  CheckCircle as _CheckCircle,
+  XCircle as _XCircle,
   Eraser as _Eraser,
   TextT as _TextT,
   ListChecks as _ListChecks,
@@ -183,6 +187,10 @@ export const Minus = reg(_Minus);
 export const Image = reg(_Image);
 export const Link = reg(_Link);
 export const Circle = reg(_Circle);
+export const CircleDashed = reg(_CircleDashed);
+export const CircleHalf = reg(_CircleHalf);
+export const CheckCircle = reg(_CheckCircle);
+export const XCircle = reg(_XCircle);
 export const Eraser = reg(_Eraser);
 export const TextT = reg(_TextT);
 export const ListChecks = reg(_ListChecks);

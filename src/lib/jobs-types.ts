@@ -4,13 +4,15 @@
  * the server-only Supabase client into the browser bundle.
  */
 
+import type { StatusKind } from "@/lib/status";
+
 export type JobStatus = "new" | "quoted" | "invoiced" | "paid";
 
-export const JOB_STATUS_META: Record<JobStatus, { label: string; tone: string }> = {
-  new: { label: "New", tone: "bg-amber-50 text-amber-700" },
-  quoted: { label: "Quoted", tone: "bg-amber-50 text-amber-700" },
-  invoiced: { label: "Invoiced", tone: "bg-brand-50 text-brand-700" },
-  paid: { label: "Paid", tone: "bg-green-50 text-green-700" },
+export const JOB_STATUS_META: Record<JobStatus, { label: string; kind: StatusKind }> = {
+  new: { label: "New", kind: "todo" },
+  quoted: { label: "Quoted", kind: "in_progress" },
+  invoiced: { label: "Invoiced", kind: "in_progress" },
+  paid: { label: "Paid", kind: "done" },
 };
 
 export type JobRow = {

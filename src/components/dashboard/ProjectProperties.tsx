@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import { StatusBadge } from "./StatusBadge";
 import { updateProjectStatus, updateProject } from "@/app/dashboard/projects/actions";
 import { PROJECT_STATUS_META, PROJECT_STATUSES, type ProjectStatus } from "@/lib/projects-types";
 
@@ -71,8 +72,6 @@ export default function ProjectProperties({
   projectId,
   name,
   status,
-  statusLabel,
-  statusTone,
   clientCompany,
   contactId,
   customerName,
@@ -84,8 +83,6 @@ export default function ProjectProperties({
   projectId: string;
   name: string;
   status: ProjectStatus;
-  statusLabel: string;
-  statusTone: string;
   clientCompany: string | null;
   contactId: string | null;
   customerName: string | null;
@@ -96,6 +93,7 @@ export default function ProjectProperties({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const statusMeta = PROJECT_STATUS_META[status];
   const run = (fn: () => Promise<{ error: string | null }>) =>
     start(async () => {
       await fn();
@@ -111,7 +109,7 @@ export default function ProjectProperties({
       <Row label="Status">
         <Menu>
           <MenuButton disabled={pending} className="rounded-md p-0.5 transition-colors hover:bg-canvas data-[open]:bg-canvas disabled:opacity-50">
-            <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${statusTone}`}>{statusLabel}</span>
+            <StatusBadge {...statusMeta} size="sm" />
           </MenuButton>
           <MenuItems align="start" width={190}>
             {PROJECT_STATUSES.map((s) => (

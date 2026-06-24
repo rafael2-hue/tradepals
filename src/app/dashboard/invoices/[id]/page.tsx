@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { getInvoice, INVOICE_STATUS_META } from "@/lib/invoices";
 import InvoiceActions from "@/components/dashboard/InvoiceActions";
+import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "Invoice" }]} title="Invoice">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">{inv.customer}</h1>
-        <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
+        <StatusBadge {...chip} />
       </div>
 
       <div className="mt-7 grid gap-6 lg:grid-cols-3">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft } from "@/lib/icons";
+import { ArrowLeft, FileText } from "@/lib/icons";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import {
   getCertificate,
@@ -11,6 +11,7 @@ import {
   type CertObservation,
 } from "@/lib/certificates";
 import CertificateEditor from "@/components/dashboard/CertificateEditor";
+import { StatusBadge } from "@/components/dashboard/StatusBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -70,13 +71,12 @@ export default async function CertificateDetailPage({ params }: { params: Promis
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">{title}</h1>
-        <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${typeChip.tone}`}>{typeChip.label}</span>
-        <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${statusChip.tone}`}>{statusChip.label}</span>
-        {outcomeChip ? (
-          <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${outcomeChip.tone}`}>
-            {outcomeChip.label}
-          </span>
-        ) : null}
+        <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink">
+          <FileText className="h-3.5 w-3.5 shrink-0 text-faint" />
+          {typeChip.label}
+        </span>
+        <StatusBadge {...statusChip} />
+        {outcomeChip ? <StatusBadge {...outcomeChip} /> : null}
       </div>
       <p className="mt-1.5 text-[13px] text-muted">{typeChip.full}</p>
 

@@ -5,6 +5,7 @@ import { deriveAccess } from "@/lib/access";
 import { getCustomer, listContactsLite } from "@/lib/customers";
 import { JOB_STATUS_META } from "@/lib/jobs-types";
 import CustomerForm from "@/components/dashboard/CustomerForm";
+import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import Panel from "@/components/dashboard/Panel";
 import PageHeader from "@/components/dashboard/PageHeader";
@@ -134,9 +135,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                               </Link>
                             </td>
                             <td className="px-4 py-3">
-                              <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>
-                                {chip.label}
-                              </span>
+                              <StatusBadge {...chip} />
                             </td>
                             {canViewMoney ? (
                               <td className="px-4 py-3 text-right text-[13px] text-ink">

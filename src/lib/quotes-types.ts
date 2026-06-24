@@ -1,9 +1,11 @@
 /** Client-safe quote types (WEB-39). */
+import type { StatusKind } from "@/lib/status";
+
 export type QuoteStage = "estimate" | "official";
 
-export const QUOTE_STAGE_META: Record<QuoteStage, { label: string; tone: string }> = {
-  estimate: { label: "Estimate", tone: "bg-amber-50 text-amber-700" },
-  official: { label: "Official quote", tone: "bg-brand-50 text-brand-700" },
+export const QUOTE_STAGE_META: Record<QuoteStage, { label: string; kind: StatusKind }> = {
+  estimate: { label: "Estimate", kind: "todo" },
+  official: { label: "Official quote", kind: "in_progress" },
 };
 
 export type QuoteRow = {

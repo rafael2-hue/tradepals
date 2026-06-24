@@ -13,7 +13,8 @@ import {
   markInvoiced,
   markPaid,
 } from "@/app/dashboard/jobs/actions";
-import type { JobStatus, StaffLite } from "@/lib/jobs-types";
+import { JOB_STATUS_META, type JobStatus, type StaffLite } from "@/lib/jobs-types";
+import { StatusBadge, PriorityBadge, LabelChip, type PriorityLevel } from "./StatusBadge";
 
 /**
  * Editable record Properties (WEB-115 / WEB-127). Linear-style inline edit: every
@@ -33,6 +34,11 @@ function fmtDate(d: string): string {
   if (!y || !m || !day) return d;
   return `${Number(day)} ${MONTHS[Number(m) - 1] ?? ""} ${y}`;
 }
+
+const toLevel = (p: string | null): PriorityLevel => {
+  const v = (p ?? "").toLowerCase();
+  return v === "urgent" || v === "high" || v === "medium" || v === "low" ? v : "none";
+};
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -57,8 +63,6 @@ export default function JobProperties({
   staff,
   assignedTo,
   assigneeName,
-  statusLabel,
-  statusTone,
   status,
   completed,
   value,
@@ -74,8 +78,6 @@ export default function JobProperties({
   staff: StaffLite[];
   assignedTo: string | null;
   assigneeName: string;
-  statusLabel: string;
-  statusTone: string;
   status: JobStatus;
   completed: boolean;
   value: number;
@@ -138,7 +140,7 @@ export default function JobProperties({
             disabled={pending || statusOptions.length === 0}
             className="rounded-md p-0.5 transition-colors hover:bg-canvas data-[open]:bg-canvas disabled:cursor-default"
           >
-            <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${statusTone}`}>{statusLabel}</span>
+            <StatusBadge {...JOB_STATUS_META[status]} size="sm" />
           </MenuButton>
           {statusOptions.length > 0 ? (
             <MenuItems align="start" width={190}>
@@ -156,17 +158,18 @@ export default function JobProperties({
       <Row label="Priority">
         <Menu>
           <MenuButton className={TRIGGER} disabled={pending}>
-            {priority ? <span>{priority}</span> : <Add label="Add priority" />}
+            <PriorityBadge level={toLevel(priority)} size="sm" />
           </MenuButton>
           <MenuItems align="start" width={170}>
             {PRIORITIES.map((p) => (
               <button key={p} onClick={() => setMeta({ priority: p })} className={ITEM}>
-                <span>{p}</span>
+                <PriorityBadge level={toLevel(p)} size="sm" />
                 {priority === p ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
               </button>
             ))}
-            <button onClick={() => setMeta({ priority: null })} className={`${ITEM} text-faint`}>
-              None
+            <button onClick={() => setMeta({ priority: null })} className={ITEM}>
+              <PriorityBadge level="none" size="sm" />
+              {!priority ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
             </button>
           </MenuItems>
         </Menu>
@@ -281,11 +284,9 @@ export default function JobProperties({
         <Menu>
           <MenuButton className={TRIGGER} disabled={pending}>
             {labels.length > 0 ? (
-              <span className="flex flex-wrap items-center gap-1">
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {labels.map((l) => (
-                  <span key={l} className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted">
-                    {l}
-                  </span>
+                  <LabelChip key={l} name={l} size="sm" />
                 ))}
               </span>
             ) : (
@@ -299,10 +300,10 @@ export default function JobProperties({
                   <button
                     key={l}
                     onClick={() => removeLabel(l)}
-                    className="flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[12px] text-muted hover:text-ink"
+                    className="flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-[12px] text-muted hover:text-ink"
                     title="Remove"
                   >
-                    {l} ✕
+                    <LabelChip name={l} size="sm" /> ✕
                   </button>
                 ))}
               </div>

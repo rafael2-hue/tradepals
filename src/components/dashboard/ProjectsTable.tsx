@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpDown } from "@/lib/icons";
 import { PROJECT_STATUS_META, type ProjectRow } from "@/lib/projects-types";
+import { StatusBadge } from "./StatusBadge";
 
 /** Projects list (WEB-98). Borderless table (#7), mirrors JobsTable. */
 export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
@@ -70,7 +71,7 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                     </td>
                     <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">{r.customerName || "—"}</td>
                     <td className="px-5 py-3.5">
-                      <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
+                      <StatusBadge {...chip} />
                     </td>
                     <td className="hidden px-5 py-3.5 text-right text-[13px] text-muted sm:table-cell">{r.jobCount}</td>
                     <td className="hidden px-5 py-3.5 text-right text-[13px] text-muted sm:table-cell">{r.memberCount}</td>

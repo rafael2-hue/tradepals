@@ -1,11 +1,13 @@
 /** Client-safe invoice types (WEB-40). */
+import type { StatusKind } from "@/lib/status";
+
 export type InvoiceStatus = "unpaid" | "invoiced" | "paid" | "refunded";
 
-export const INVOICE_STATUS_META: Record<InvoiceStatus, { label: string; tone: string }> = {
-  unpaid: { label: "Unpaid", tone: "bg-amber-50 text-amber-700" },
-  invoiced: { label: "Invoiced", tone: "bg-brand-50 text-brand-700" },
-  paid: { label: "Paid", tone: "bg-green-50 text-green-700" },
-  refunded: { label: "Refunded", tone: "bg-canvas text-faint" },
+export const INVOICE_STATUS_META: Record<InvoiceStatus, { label: string; kind: StatusKind }> = {
+  unpaid: { label: "Unpaid", kind: "todo" },
+  invoiced: { label: "Invoiced", kind: "in_progress" },
+  paid: { label: "Paid", kind: "done" },
+  refunded: { label: "Refunded", kind: "cancelled" },
 };
 
 export type InvoiceRow = {

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Download } from "@/lib/icons";
 import { INVOICE_STATUS_META, type InvoiceRow, type InvoiceStatus } from "@/lib/invoices-types";
+import { StatusBadge } from "./StatusBadge";
 
 const STATUSES: InvoiceStatus[] = ["unpaid", "invoiced", "paid", "refunded"];
 
@@ -111,7 +112,7 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
                   >
                     <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
                     <td className="px-5 py-3.5">
-                      <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
+                      <StatusBadge {...chip} />
                     </td>
                     <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">
                       {r.amount ? gbp(r.amount) : "—"}

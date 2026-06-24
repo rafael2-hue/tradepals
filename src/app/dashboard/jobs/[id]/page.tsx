@@ -19,6 +19,7 @@ import Panel from "@/components/dashboard/Panel";
 import PageHeader from "@/components/dashboard/PageHeader";
 import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
 import JobProperties from "@/components/dashboard/JobProperties";
+import { StatusBadge } from "@/components/dashboard/StatusBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -104,7 +105,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         title={job.customer}
         titleAccessory={
           <>
-            <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
+            <StatusBadge {...chip} />
             <span className="text-[13px] capitalize text-faint">{job.source} job</span>
           </>
         }
@@ -197,8 +198,6 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 staff={staff}
                 assignedTo={job.assignedTo}
                 assigneeName={assigneeName}
-                statusLabel={chip.label}
-                statusTone={chip.tone}
                 status={job.status}
                 completed={job.completed}
                 value={job.value}

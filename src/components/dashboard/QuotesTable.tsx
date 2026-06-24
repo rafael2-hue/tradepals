@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Download } from "@/lib/icons";
 import { QUOTE_STAGE_META, type QuoteRow, type QuoteStage } from "@/lib/quotes-types";
+import { StatusBadge } from "./StatusBadge";
 
 const STAGES: QuoteStage[] = ["estimate", "official"];
 
@@ -91,8 +92,8 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
                   <tr key={r.id} onClick={() => router.push(`/dashboard/quotes/${r.id}`)} className="cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
                     <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
                     <td className="px-5 py-3.5">
-                      <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${chip.tone}`}>{chip.label}</span>
-                      {r.invoiced ? <span className="ml-2 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700">invoiced</span> : null}
+                      <StatusBadge {...chip} />
+                      {r.invoiced ? <StatusBadge kind="done" label="Invoiced" size="sm" className="ml-3" /> : null}
                     </td>
                     <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">{r.value ? gbp(r.value) : "—"}</td>
                     <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">{r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}</td>

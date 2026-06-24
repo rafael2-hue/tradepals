@@ -3,20 +3,22 @@ export type CertType = "eicr" | "eic" | "meiwc";
 export type CertStatus = "in_progress" | "completed";
 export type CertOutcome = "satisfactory" | "unsatisfactory";
 
-export const CERT_TYPE_META: Record<CertType, { label: string; full: string; tone: string }> = {
-  eicr: { label: "EICR", full: "Electrical Installation Condition Report", tone: "bg-brand-50 text-brand-700" },
-  eic: { label: "EIC", full: "Electrical Installation Certificate", tone: "bg-violet-50 text-violet-700" },
-  meiwc: { label: "MEIWC", full: "Minor Electrical Installation Works Certificate", tone: "bg-sky-50 text-sky-700" },
+import type { StatusKind } from "@/lib/status";
+
+export const CERT_TYPE_META: Record<CertType, { label: string; full: string }> = {
+  eicr: { label: "EICR", full: "Electrical Installation Condition Report" },
+  eic: { label: "EIC", full: "Electrical Installation Certificate" },
+  meiwc: { label: "MEIWC", full: "Minor Electrical Installation Works Certificate" },
 };
 
-export const CERT_STATUS_META: Record<CertStatus, { label: string; tone: string }> = {
-  in_progress: { label: "In progress", tone: "bg-amber-50 text-amber-700" },
-  completed: { label: "Completed", tone: "bg-green-50 text-green-700" },
+export const CERT_STATUS_META: Record<CertStatus, { label: string; kind: StatusKind }> = {
+  in_progress: { label: "In progress", kind: "in_progress" },
+  completed: { label: "Completed", kind: "done" },
 };
 
-export const CERT_OUTCOME_META: Record<CertOutcome, { label: string; tone: string }> = {
-  satisfactory: { label: "Satisfactory", tone: "bg-green-50 text-green-700" },
-  unsatisfactory: { label: "Unsatisfactory", tone: "bg-red-50 text-red-700" },
+export const CERT_OUTCOME_META: Record<CertOutcome, { label: string; kind: StatusKind }> = {
+  satisfactory: { label: "Satisfactory", kind: "done" },
+  unsatisfactory: { label: "Unsatisfactory", kind: "failed" },
 };
 
 /** EICR observation/defect codes (BS 7671) and their severity tone. */

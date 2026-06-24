@@ -101,7 +101,7 @@ function MemberCard({ member, active }: { member: StaffMember; active: number })
           <p className="truncate text-[13px] text-muted">{member.email}</p>
         </div>
         {member.account_role === "owner" || member.is_self ? (
-          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium ${role.tone}`}>{role.label}</span>
+          <span className="shrink-0 text-[12px] font-medium text-muted">{role.label}</span>
         ) : (
           <select
             value={member.account_role}
