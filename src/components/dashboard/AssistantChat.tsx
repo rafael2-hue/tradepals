@@ -6,7 +6,7 @@ import SpeechRecognition, { useSpeechRecognition } from "react-speech-recognitio
 import { Send, Loader2, Mic, At, Paperclip, X, Check, ArrowRight } from "@/lib/icons";
 import { askAssistant, runAssistantTool, type ChatMsg } from "@/app/dashboard/assistant/actions";
 import { useAuth } from "./AuthProvider";
-import { loadConversation, saveConversation, type StoredMsg } from "@/lib/assistant-history";
+import { loadConversation, saveConversation, type StoredMsg } from "@/lib/assistant-store";
 
 const STARTERS = [
   "What's outstanding right now?",
@@ -100,14 +100,21 @@ export default function AssistantChat({
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, pending]);
 
-  // Hydrate this thread from local history on mount. The parent keys AssistantChat
-  // by conversationId, so each mount owns exactly one thread — no cross-id races. (WEB-161)
+  // Hydrate this thread on mount — server-first, local cache fallback (WEB-161/167).
+  // The parent keys AssistantChat by conversationId, so each mount owns exactly one
+  // thread — no cross-id races.
   useEffect(() => {
-    const conv = loadConversation(userId, conversationId);
-    if (conv && conv.messages.length) {
-      setMessages(conv.messages.map((m) => ({ role: m.role, text: m.text })));
-    }
-    hydrated.current = true;
+    let cancelled = false;
+    void (async () => {
+      const conv = await loadConversation(userId, conversationId);
+      if (!cancelled && conv && conv.messages.length) {
+        setMessages(conv.messages.map((m) => ({ role: m.role, text: m.text })));
+      }
+      hydrated.current = true;
+    })();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { listConversations, newConversationId } from "@/lib/assistant-history";
+import { listConversations, newConversationId } from "@/lib/assistant-store";
 import { useAuth } from "./AuthProvider";
 import AssistantChat from "./AssistantChat";
 
@@ -16,7 +16,10 @@ export default function AssistantPageChat() {
   const [id, setId] = useState("");
 
   useEffect(() => {
-    setId(listConversations(ctx.userId)[0]?.id ?? newConversationId());
+    void (async () => {
+      const list = await listConversations(ctx.userId);
+      setId(list[0]?.id ?? newConversationId());
+    })();
   }, [ctx.userId]);
 
   return id ? <AssistantChat key={id} conversationId={id} /> : null;

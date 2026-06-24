@@ -6,10 +6,11 @@ import { Menu, MenuButton, MenuItems } from "./Menu";
 import { useAuth } from "./AuthProvider";
 import {
   listConversations,
+  listLocalConversations,
   deleteConversation,
   newConversationId,
   type ConversationMeta,
-} from "@/lib/assistant-history";
+} from "@/lib/assistant-store";
 import AssistantChat from "./AssistantChat";
 
 /**
@@ -51,17 +52,29 @@ export default function AssistantDock() {
   const [convos, setConvos] = useState<ConversationMeta[]>([]);
   const [activeId, setActiveId] = useState(""); // set on mount (avoids SSR/hydration mismatch)
 
-  const refresh = useCallback(() => setConvos(listConversations(userId)), [userId]);
-
-  // On mount, resume the most recent thread (so a reload lands back in it); else fresh.
-  useEffect(() => {
-    const list = listConversations(userId);
-    setConvos(list);
-    setActiveId(list[0]?.id ?? newConversationId());
+  // Frequent + cheap: re-read the local cache (after each saved turn).
+  const refreshLocal = useCallback(() => setConvos(listLocalConversations(userId)), [userId]);
+  // Occasional + async: fold in cross-device threads from the server.
+  const syncFromServer = useCallback(async () => {
+    setConvos(await listConversations(userId));
   }, [userId]);
 
+  // On mount, resume the most recent thread (so a reload lands back in it); else
+  // fresh. Seed instantly from the local cache, then sync the server in.
+  useEffect(() => {
+    const local = listLocalConversations(userId);
+    setConvos(local);
+    setActiveId(local[0]?.id ?? newConversationId());
+    void syncFromServer();
+  }, [userId, syncFromServer]);
+
+  // Opening the panel re-syncs so threads from another device show up.
+  useEffect(() => {
+    if (open) void syncFromServer();
+  }, [open, syncFromServer]);
+
   function startNew() {
-    refresh(); // the current thread is already saved by the chat's persist effect
+    refreshLocal(); // the current thread is already saved by the chat's persist effect
     setActiveId(newConversationId());
   }
   function openConvo(id: string) {
@@ -160,7 +173,7 @@ export default function AssistantDock() {
       <aside className="fixed right-0 top-0 z-40 flex h-full w-[380px] flex-col border-l border-line bg-paper shadow-soft">
         {header}
         <div className="min-h-0 flex-1">
-          {activeId ? <AssistantChat key={activeId} conversationId={activeId} onPersist={refresh} /> : null}
+          {activeId ? <AssistantChat key={activeId} conversationId={activeId} onPersist={refreshLocal} /> : null}
         </div>
       </aside>
     );
@@ -176,7 +189,7 @@ export default function AssistantDock() {
         <div className="fixed bottom-12 right-6 z-50 flex h-[560px] max-h-[calc(100vh-7rem)] w-[380px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-lift">
           {header}
           <div className="min-h-0 flex-1">
-            {activeId ? <AssistantChat key={activeId} conversationId={activeId} onPersist={refresh} /> : null}
+            {activeId ? <AssistantChat key={activeId} conversationId={activeId} onPersist={refreshLocal} /> : null}
           </div>
         </div>
       ) : null}
