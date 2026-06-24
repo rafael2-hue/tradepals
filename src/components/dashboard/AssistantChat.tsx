@@ -17,9 +17,16 @@ const TOOL_LABEL: Record<string, string> = {
   create_invoice: "Draft invoice",
   create_project: "New project",
   add_customer: "Add customer",
+  send_invoice: "Send invoice",
+  mark_invoice_paid: "Mark invoice paid",
+  send_quote: "Send quote",
+  reassign_job: "Reassign job",
+  update_project_status: "Update project",
 };
 
-type Action = { tool: string; args: Record<string, unknown>; say: string };
+const MAX_CONTINUE = 3; // bound the chained-action loop (WEB-160)
+
+type Action = { tool: string; args: Record<string, unknown>; say: string; cont?: boolean; depth?: number };
 type Status = "proposed" | "running" | "done" | "failed" | "cancelled";
 type UIMsg = { role: "user" | "assistant"; text: string; action?: Action; status?: Status };
 
@@ -82,15 +89,9 @@ export default function AssistantChat() {
     if (isMicrophoneAvailable === false) setError("Microphone access is blocked — allow it in your browser, then try again.");
   }, [isMicrophoneAvailable]);
 
-  function ask(text: string) {
-    const q = text.trim();
-    if ((!q && files.length === 0) || pending) return;
-    const full = files.length ? `${q}\n\n[Attached: ${files.join(", ")}]` : q;
-    const history: ChatMsg[] = [...messages.map((m) => ({ role: m.role, text: m.text })), { role: "user", text: full }];
-    setMessages((m) => [...m, { role: "user", text: full }]);
-    setInput("");
-    setFiles([]);
-    setError(null);
+  // One agent turn over the given history. The agent may have already run lookups
+  // server-side; we just render its terminal step (answer / navigate / proposed action).
+  function runTurn(history: ChatMsg[], depth: number) {
     start(async () => {
       const res = await askAssistant(history);
       if (!res.ok || !res.intent) {
@@ -104,9 +105,24 @@ export default function AssistantChat() {
         setMessages((m) => [...m, { role: "assistant", text: it.say }]);
         router.push(it.path);
       } else {
-        setMessages((m) => [...m, { role: "assistant", text: it.say, action: { tool: it.tool, args: it.args, say: it.say }, status: "proposed" }]);
+        setMessages((m) => [
+          ...m,
+          { role: "assistant", text: it.say, action: { tool: it.tool, args: it.args, say: it.say, cont: it.continue === true, depth }, status: "proposed" },
+        ]);
       }
     });
+  }
+
+  function ask(text: string) {
+    const q = text.trim();
+    if ((!q && files.length === 0) || pending) return;
+    const full = files.length ? `${q}\n\n[Attached: ${files.join(", ")}]` : q;
+    const history: ChatMsg[] = [...messages.map((m) => ({ role: m.role, text: m.text })), { role: "user", text: full }];
+    setMessages((m) => [...m, { role: "user", text: full }]);
+    setInput("");
+    setFiles([]);
+    setError(null);
+    runTurn(history, 0);
   }
 
   function runAction(idx: number, action: Action) {
@@ -115,6 +131,13 @@ export default function AssistantChat() {
       const res = await runAssistantTool(action.tool, action.args);
       setMessages((arr) => arr.map((x, i) => (i === idx ? { ...x, status: res.ok ? "done" : "failed", text: res.message } : x)));
       if (res.ok && res.gotoPath) router.push(res.gotoPath);
+      // Chained actions: if the agent flagged more to do, continue the plan with the
+      // result folded into history. Bounded by MAX_CONTINUE; each step still confirms.
+      const depth = action.depth ?? 0;
+      if (res.ok && action.cont && depth < MAX_CONTINUE) {
+        const history: ChatMsg[] = messages.map((m, i) => ({ role: m.role, text: i === idx ? res.message : m.text }));
+        runTurn(history, depth + 1);
+      }
     });
   }
   function cancelAction(idx: number) {

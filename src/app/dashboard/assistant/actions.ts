@@ -1,46 +1,93 @@
 "use server";
 
 import { getAuthContext } from "@/lib/auth";
-import { deriveAccess } from "@/lib/access";
+import { deriveAccess, type AuthCtx } from "@/lib/access";
 import { getDashboardData } from "@/lib/dashboard-stats";
 import { callGeminiJSON, AIError } from "@/lib/gemini";
-import { createInvoice } from "@/app/dashboard/invoices/actions";
-import { createProject } from "@/app/dashboard/projects/actions";
+import { listJobs, getJob, listStaff } from "@/lib/jobs";
+import { listInvoices, getInvoice } from "@/lib/invoices";
+import { listQuotes, getQuote } from "@/lib/quotes";
+import { listCustomers, getCustomer } from "@/lib/customers";
+import { listProjects, getProject } from "@/lib/projects";
+import { listCertificates } from "@/lib/certificates";
+import { createInvoice, sendInvoice, markInvoicePaid } from "@/app/dashboard/invoices/actions";
+import { sendQuote } from "@/app/dashboard/quotes/actions";
+import { createProject, updateProjectStatus } from "@/app/dashboard/projects/actions";
 import { createContact } from "@/app/dashboard/customers/actions";
+import { reassignJob } from "@/app/dashboard/jobs/actions";
+import type { ProjectStatus } from "@/lib/projects-types";
 
 export type ChatMsg = { role: "user" | "assistant"; text: string };
 
 export type AssistantIntent =
   | { type: "answer"; text: string }
   | { type: "navigate"; path: string; say: string }
-  | { type: "action"; tool: string; args: Record<string, unknown>; say: string };
+  | { type: "action"; tool: string; args: Record<string, unknown>; say: string; continue?: boolean };
 
+// Pages the agent may open. Specific records use a detail path validated below.
 const NAV_PATHS = [
+  "/dashboard",
   "/dashboard/inbox",
   "/dashboard/schedule",
   "/dashboard/jobs",
+  "/dashboard/quotes",
+  "/dashboard/quotes/new",
+  "/dashboard/invoices",
+  "/dashboard/invoices/new",
   "/dashboard/projects",
   "/dashboard/customers",
+  "/dashboard/customers/new",
+  "/dashboard/certificates",
+  "/dashboard/certificates/templates",
+  "/dashboard/documents",
   "/dashboard/tools",
   "/dashboard/tools/tests",
   "/dashboard/pdf-editor",
-  "/dashboard/quotes/new",
-  "/dashboard/invoices/new",
-  "/dashboard/documents",
   "/dashboard/reporting",
   "/dashboard/team",
   "/dashboard/money",
   "/dashboard/network",
+  "/dashboard/settings",
+  "/dashboard/integrations",
+  "/dashboard/developers",
+  "/dashboard/ai-training",
+];
+const RECORD_ROUTE = /^\/dashboard\/(jobs|invoices|quotes|projects|certificates|customers)\/[\w%@.+-]+$/;
+const validNavPath = (p: string) => NAV_PATHS.includes(p) || RECORD_ROUTE.test(p);
+
+const READ_TOOLS = ["search", "get_record"];
+const ACTION_TOOLS = [
+  "create_invoice",
+  "create_project",
+  "add_customer",
+  "send_invoice",
+  "mark_invoice_paid",
+  "send_quote",
+  "reassign_job",
+  "update_project_status",
 ];
 
-const ACTION_TOOLS = ["create_invoice", "create_project", "add_customer"];
+const MAX_STEPS = 5; // up to 4 lookups + a terminal step per turn
+
+const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
+const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
+function asLines(v: unknown): { description: string; quantity: number; unitPrice: number }[] {
+  if (!Array.isArray(v)) return [];
+  return v.map((l) => {
+    const o = (l && typeof l === "object" ? l : {}) as Record<string, unknown>;
+    return { description: str(o.description), quantity: num(o.quantity) || 1, unitPrice: num(o.unitPrice) };
+  });
+}
 
 /**
- * AI Assistant + agent (WEB-46 v2). Turns the user's message into ONE intent:
- * answer (read over the account snapshot), navigate (open a page/tool), or action
- * (create an invoice/project/customer). Actions are proposed here and only run on
- * explicit confirm via `runAssistantTool`, which re-checks auth — so the assistant
- * can only do what the signed-in user could do by hand (RLS + can() still apply).
+ * AI Assistant agent (WEB-46 / WEB-160). A real multi-step agent: it can call READ
+ * tools (search / get_record) to observe the account, loop on the results, then end
+ * the turn with an answer, a navigation, or a PROPOSED action. The model emits one
+ * JSON step at a time; reads run server-side (bounded by RLS + the permission model)
+ * and feed back in; mutations are never run here — they're proposed and only execute
+ * on the user's explicit Confirm via `runAssistantTool`. Because the proxy has no
+ * native function-calling, the loop is driven by JSON steps rather than Gemini tool
+ * calls — same act → observe → act → reply behaviour.
  */
 export async function askAssistant(
   messages: ChatMsg[],
@@ -63,34 +110,25 @@ export async function askAssistant(
     /* best-effort snapshot */
   }
 
-  const prompt = [
-    "You are the TradePals assistant AND agent for a UK electrician's business control center.",
-    "Read the user's latest message and reply with EXACTLY ONE JSON object (no markdown), one of:",
-    '{"type":"answer","text":"a concise, practical answer"}',
-    '{"type":"navigate","path":"<one allowed path>","say":"Opening X"}',
-    '{"type":"action","tool":"<tool>","args":{...},"say":"one sentence describing what you will create"}',
-    "",
-    "Allowed navigate paths: " + NAV_PATHS.join(", "),
-    "Action tools:",
-    "- create_invoice — args { name, email?, phone?, address?, lineItems:[{description,quantity,unitPrice}], taxRate? }",
-    "- create_project — args { name, clientCompany?, siteAddress?, description? }",
-    "- add_customer — args { name, phone?, email?, address?, notes? }",
-    "",
-    "Rules:",
-    "- 'answer' for questions about the business; take figures ONLY from ACCOUNT DATA, never invent them (say you don't have it if missing). Money is GBP (£).",
-    "- 'navigate' when the user wants to open a page or use a tool with no create action here (quotes, certificates, tests, PDF editor, schedule, reporting).",
-    "- 'action' to create an invoice, project or customer. Fill args from the request. If a REQUIRED detail is missing (an invoice needs at least one line item with a price; everything needs a name), return an 'answer' asking for it instead.",
-    "- Keep 'say' short and specific.",
-    "",
-    "CONVERSATION (oldest first):",
-    ...messages.slice(-8).map((m) => `${m.role.toUpperCase()}: ${m.text}`),
-    "",
-    `ACCOUNT DATA: ${JSON.stringify(summary)}`,
-  ].join("\n");
-
+  const observations: { tool: string; args: Record<string, unknown>; result: unknown }[] = [];
   try {
-    const parsed = await callGeminiJSON({ prompt });
-    return { ok: true, intent: normalizeIntent(parsed) };
+    for (let i = 0; i < MAX_STEPS; i++) {
+      const last = i === MAX_STEPS - 1; // final pass: force a terminal step
+      const parsed = await callGeminiJSON({ prompt: buildPrompt(messages, summary, observations, last) });
+      const step = normalizeStep(parsed);
+      if (step.kind === "read" && !last) {
+        const result = await runReadTool(ctx, access, step.tool, step.args);
+        observations.push({ tool: step.tool, args: step.args, result });
+        continue;
+      }
+      if (step.kind === "intent") return { ok: true, intent: step.intent };
+      // a read on the final pass → fall through to the generic answer below
+      break;
+    }
+    return {
+      ok: true,
+      intent: { type: "answer", text: "I couldn't pull that together just now — try asking a simpler way." },
+    };
   } catch (e) {
     // Never surface the raw provider error — map the classified AIError to copy.
     const kind = e instanceof AIError ? e.kind : "unavailable";
@@ -104,34 +142,167 @@ export async function askAssistant(
   }
 }
 
-function normalizeIntent(p: Record<string, unknown>): AssistantIntent {
-  const t = String(p.type ?? "");
-  if (t === "navigate") {
-    const path = String(p.path ?? "");
-    if (NAV_PATHS.includes(path)) return { type: "navigate", path, say: String(p.say ?? "Opening…") };
-    return { type: "answer", text: typeof p.say === "string" ? p.say : "I can't open that page." };
-  }
-  if (t === "action") {
-    const tool = String(p.tool ?? "");
-    const args = (p.args && typeof p.args === "object" ? p.args : {}) as Record<string, unknown>;
-    if (ACTION_TOOLS.includes(tool)) return { type: "action", tool, args, say: String(p.say ?? "I'll do that.") };
-  }
-  return { type: "answer", text: typeof p.text === "string" ? p.text : "Sorry, I couldn't work that out — try rephrasing." };
+function buildPrompt(
+  messages: ChatMsg[],
+  summary: Record<string, unknown>,
+  observations: { tool: string; args: Record<string, unknown>; result: unknown }[],
+  forceTerminal: boolean,
+): string {
+  return [
+    "You are the TradePals assistant and agent for a UK electrician's business control center.",
+    "You work in steps. Reply with EXACTLY ONE JSON object (no markdown) per step.",
+    "",
+    forceTerminal
+      ? "This is your FINAL step — you must finish now with answer / navigate / action (no more lookups)."
+      : "LOOKUP step (use as many as you need, in sequence, to gather real data before you answer or act):",
+    !forceTerminal
+      ? '- {"step":"read","tool":"search","args":{"kind":"jobs|invoices|quotes|customers|projects|certificates|staff","query":"optional text to filter by name/customer"}}'
+      : "",
+    !forceTerminal
+      ? '- {"step":"read","tool":"get_record","args":{"kind":"job|invoice|quote|customer|project","id":"an id from a prior search"}}'
+      : "",
+    "",
+    "FINISH the turn with EXACTLY ONE of:",
+    '- {"step":"answer","text":"a concise, practical reply"}',
+    '- {"step":"navigate","path":"an allowed page or record path","say":"Opening X"}',
+    '- {"step":"action","tool":"<action tool>","args":{...},"say":"one sentence describing what you\'ll do","continue":false}',
+    "",
+    "ACTION tools change data. They are PROPOSED to the user and only run after they tap Confirm — describe them in `say`, never say they're already done:",
+    "- create_invoice — { name, email?, phone?, address?, lineItems:[{description,quantity,unitPrice}], taxRate? }",
+    "- create_project — { name, clientCompany?, siteAddress?, description? }",
+    "- add_customer — { name, phone?, email?, address?, notes? }",
+    "- send_invoice — { jobId } (emails the customer a payment link)",
+    "- mark_invoice_paid — { jobId }",
+    "- send_quote — { jobId } (emails the customer the quote)",
+    "- reassign_job — { jobId, assigneeId } (get assigneeId from search kind:staff)",
+    "- update_project_status — { id, status:'active'|'on_hold'|'completed'|'archived' }",
+    "",
+    "Rules:",
+    "- Use READ tools before answering questions about specific jobs/customers/money, and before acting on an existing record. NEVER invent ids, figures, names or statuses.",
+    "- To send / mark-paid / reassign / change status you MUST first find the record's id via search (then get_record if you need detail).",
+    "- If a genuinely required detail is missing (an invoice needs at least one line item with a price, and a name), use 'answer' to ask for it instead of acting.",
+    "- 'navigate' opens a page or a specific record. Allowed pages: " + NAV_PATHS.join(", ") + ". Record paths: /dashboard/{jobs|invoices|quotes|projects|certificates}/<id> or /dashboard/customers/<key>.",
+    "- To create a QUOTE, navigate to /dashboard/quotes/new (the quote builder) — there's no create-quote action here.",
+    "- Money is GBP (£). Keep replies short and practical — a tool for a busy tradesperson, not a chatbot.",
+    "- Set continue:true on an action ONLY when the user's message clearly asked for more after it (e.g. 'add Jack then invoice him'); otherwise false.",
+    "- The conversation may show actions you've ALREADY completed (assistant lines like 'Draft invoice created…'). Do not repeat them — move to the next step or give a brief final confirmation.",
+    "",
+    "CONVERSATION (oldest first):",
+    ...messages.slice(-8).map((m) => `${m.role.toUpperCase()}: ${m.text}`),
+    "",
+    observations.length
+      ? "LOOKUPS DONE THIS TURN:\n" +
+        observations.map((o, i) => `#${i + 1} ${o.tool}(${JSON.stringify(o.args)}) => ${JSON.stringify(o.result)}`).join("\n")
+      : "No lookups yet this turn.",
+    "",
+    `ACCOUNT SNAPSHOT: ${JSON.stringify(summary)}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
-const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
-const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
-function asLines(v: unknown): { description: string; quantity: number; unitPrice: number }[] {
-  if (!Array.isArray(v)) return [];
-  return v.map((l) => {
-    const o = (l && typeof l === "object" ? l : {}) as Record<string, unknown>;
-    return { description: str(o.description), quantity: num(o.quantity) || 1, unitPrice: num(o.unitPrice) };
-  });
+type AgentStep =
+  | { kind: "read"; tool: string; args: Record<string, unknown> }
+  | { kind: "intent"; intent: AssistantIntent };
+
+function normalizeStep(p: Record<string, unknown>): AgentStep {
+  const step = String(p.step ?? p.type ?? "");
+  const args = (p.args && typeof p.args === "object" ? p.args : {}) as Record<string, unknown>;
+  const tool = String(p.tool ?? "");
+
+  if (step === "read" && READ_TOOLS.includes(tool)) return { kind: "read", tool, args };
+
+  if (step === "navigate") {
+    const path = String(p.path ?? "");
+    if (validNavPath(path)) return { kind: "intent", intent: { type: "navigate", path, say: String(p.say ?? "Opening…") } };
+    return { kind: "intent", intent: { type: "answer", text: typeof p.say === "string" ? p.say : "I can't open that page." } };
+  }
+
+  if (step === "action" && ACTION_TOOLS.includes(tool)) {
+    return {
+      kind: "intent",
+      intent: { type: "action", tool, args, say: String(p.say ?? "I'll do that."), continue: p.continue === true },
+    };
+  }
+
+  return { kind: "intent", intent: { type: "answer", text: typeof p.text === "string" ? p.text : "Sorry, I couldn't work that out — try rephrasing." } };
+}
+
+/** Project an array of typed rows to a slim, named subset and cap the count for the prompt. */
+function slim(list: unknown, keys: string[], searchKeys: string[], q: string, cap = 8): Record<string, unknown>[] {
+  const rows = (Array.isArray(list) ? list : []) as unknown as Record<string, unknown>[];
+  const needle = q.trim().toLowerCase();
+  return rows
+    .filter((r) => !needle || searchKeys.some((k) => String(r[k] ?? "").toLowerCase().includes(needle)))
+    .slice(0, cap)
+    .map((r) => Object.fromEntries(keys.map((k) => [k, r[k]])));
+}
+
+/**
+ * Run one non-mutating lookup as the signed-in user. Reads are scoped by RLS;
+ * financial reads also respect view_financials. Always returns data or a friendly
+ * `{ error }` — never throws raw text into the loop.
+ */
+async function runReadTool(
+  ctx: AuthCtx,
+  access: ReturnType<typeof deriveAccess>,
+  tool: string,
+  args: Record<string, unknown>,
+): Promise<unknown> {
+  const q = str(args.query);
+  const kind = str(args.kind);
+  try {
+    if (tool === "search") {
+      switch (kind) {
+        case "jobs":
+          return slim(await listJobs(ctx), ["id", "customer", "status", "value", "address", "assignedName"], ["customer", "address"], q);
+        case "customers":
+          return slim(await listCustomers(ctx), ["key", "contactId", "name", "email", "phone", "jobCount"], ["name", "email", "phone"], q);
+        case "projects":
+          return slim(await listProjects(ctx), ["id", "name", "clientCompany", "status", "jobCount"], ["name", "clientCompany"], q);
+        case "certificates":
+          return slim(await listCertificates(ctx), ["id", "client", "type", "status", "outcome", "jobId"], ["client", "address"], q);
+        case "staff":
+          return slim(await listStaff(ctx), ["id", "name", "isSelf"], ["name"], q);
+        case "invoices":
+          if (!access.can("view_financials")) return { error: "You don't have permission to view invoices." };
+          return slim(await listInvoices(ctx), ["id", "customer", "amount", "status", "date"], ["customer"], q);
+        case "quotes":
+          return slim(await listQuotes(ctx), ["id", "customer", "stage", "value", "invoiced"], ["customer"], q);
+        default:
+          return { error: `Unknown search kind '${kind}'.` };
+      }
+    }
+    if (tool === "get_record") {
+      const id = str(args.id);
+      if (!id) return { error: "Missing id." };
+      switch (kind) {
+        case "job":
+          return (await getJob(id)) ?? { error: "Job not found." };
+        case "invoice":
+          if (!access.can("view_financials")) return { error: "You don't have permission to view invoices." };
+          return (await getInvoice(ctx, id)) ?? { error: "Invoice not found." };
+        case "quote":
+          return (await getQuote(ctx, id)) ?? { error: "Quote not found." };
+        case "customer":
+          return (await getCustomer(ctx, id)) ?? { error: "Customer not found." };
+        case "project":
+          return (await getProject(id)) ?? { error: "Project not found." };
+        default:
+          return { error: `Unknown record kind '${kind}'.` };
+      }
+    }
+    return { error: "Unknown lookup." };
+  } catch (e) {
+    console.error(`[runReadTool] ${tool}/${kind} failed:`, e instanceof Error ? e.message : e);
+    return { error: "Couldn't look that up just now." };
+  }
 }
 
 /**
  * Execute a confirmed assistant action. Re-checks auth and delegates to the same
  * server actions the tabs use, so RLS + the permission model bound every call.
+ * Raw DB/provider text is never returned to the chat (WEB-157).
  */
 export async function runAssistantTool(
   tool: string,
@@ -140,40 +311,81 @@ export async function runAssistantTool(
   const { ctx } = await getAuthContext();
   if (!ctx) return { ok: false, message: "Not signed in" };
   try {
-    if (tool === "create_invoice") {
-      const r = await createInvoice({
-        name: str(args.name),
-        phone: str(args.phone),
-        email: str(args.email),
-        address: str(args.address),
-        lineItems: asLines(args.lineItems),
-        taxRate: num(args.taxRate),
-      });
-      if (r.error || !r.jobId) return { ok: false, message: r.error || "Couldn't create the invoice." };
-      return { ok: true, message: `Draft invoice created${str(args.name) ? ` for ${str(args.name)}` : ""}.`, gotoPath: `/dashboard/invoices/${r.jobId}` };
+    switch (tool) {
+      case "create_invoice": {
+        const r = await createInvoice({
+          name: str(args.name),
+          phone: str(args.phone),
+          email: str(args.email),
+          address: str(args.address),
+          lineItems: asLines(args.lineItems),
+          taxRate: num(args.taxRate),
+        });
+        if (r.error || !r.jobId) return { ok: false, message: r.error || "Couldn't create the invoice." };
+        return { ok: true, message: `Draft invoice created${str(args.name) ? ` for ${str(args.name)}` : ""}.`, gotoPath: `/dashboard/invoices/${r.jobId}` };
+      }
+      case "create_project": {
+        const r = await createProject({
+          name: str(args.name),
+          clientCompany: str(args.clientCompany),
+          siteAddress: str(args.siteAddress),
+          description: str(args.description),
+        });
+        if (r.error || !r.id) return { ok: false, message: r.error || "Couldn't create the project." };
+        return { ok: true, message: `Project "${str(args.name)}" created.`, gotoPath: `/dashboard/projects/${r.id}` };
+      }
+      case "add_customer": {
+        const r = await createContact({
+          name: str(args.name),
+          phone: str(args.phone),
+          email: str(args.email),
+          address: str(args.address),
+          notes: str(args.notes),
+        });
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: `Customer "${str(args.name)}" added.`, gotoPath: "/dashboard/customers" };
+      }
+      case "send_invoice": {
+        const jobId = str(args.jobId);
+        if (!jobId) return { ok: false, message: "I need to know which invoice to send." };
+        const r = await sendInvoice(jobId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Invoice sent to the customer.", gotoPath: `/dashboard/invoices/${jobId}` };
+      }
+      case "mark_invoice_paid": {
+        const jobId = str(args.jobId);
+        if (!jobId) return { ok: false, message: "I need to know which invoice to mark paid." };
+        const r = await markInvoicePaid(jobId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Invoice marked as paid.", gotoPath: `/dashboard/invoices/${jobId}` };
+      }
+      case "send_quote": {
+        const jobId = str(args.jobId);
+        if (!jobId) return { ok: false, message: "I need to know which quote to send." };
+        const r = await sendQuote(jobId);
+        if (!r.ok || r.error) return { ok: false, message: r.error || "Couldn't send the quote." };
+        return { ok: true, message: "Quote sent to the customer.", gotoPath: `/dashboard/quotes/${jobId}` };
+      }
+      case "reassign_job": {
+        const jobId = str(args.jobId);
+        const assigneeId = str(args.assigneeId);
+        if (!jobId || !assigneeId) return { ok: false, message: "I need both the job and who to assign it to." };
+        const r = await reassignJob(jobId, assigneeId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Job reassigned.", gotoPath: `/dashboard/jobs/${jobId}` };
+      }
+      case "update_project_status": {
+        const id = str(args.id);
+        const status = str(args.status) as ProjectStatus;
+        const allowed: ProjectStatus[] = ["active", "on_hold", "completed", "archived"];
+        if (!id || !allowed.includes(status)) return { ok: false, message: "I need the project and a valid status." };
+        const r = await updateProjectStatus(id, status);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: `Project set to ${status.replace("_", " ")}.`, gotoPath: `/dashboard/projects/${id}` };
+      }
+      default:
+        return { ok: false, message: `I don't know how to do that yet.` };
     }
-    if (tool === "create_project") {
-      const r = await createProject({
-        name: str(args.name),
-        clientCompany: str(args.clientCompany),
-        siteAddress: str(args.siteAddress),
-        description: str(args.description),
-      });
-      if (r.error || !r.id) return { ok: false, message: r.error || "Couldn't create the project." };
-      return { ok: true, message: `Project "${str(args.name)}" created.`, gotoPath: `/dashboard/projects/${r.id}` };
-    }
-    if (tool === "add_customer") {
-      const r = await createContact({
-        name: str(args.name),
-        phone: str(args.phone),
-        email: str(args.email),
-        address: str(args.address),
-        notes: str(args.notes),
-      });
-      if (r.error) return { ok: false, message: r.error };
-      return { ok: true, message: `Customer "${str(args.name)}" added.`, gotoPath: "/dashboard/customers" };
-    }
-    return { ok: false, message: `I don't know how to do that yet.` };
   } catch (e) {
     // Never echo a raw thrown/DB error into the chat (WEB-157) — log it, reply friendly.
     console.error(`[runAssistantTool] ${tool} threw:`, e instanceof Error ? e.message : e);
@@ -181,6 +393,5 @@ export async function runAssistantTool(
   }
 }
 
-// Voice is now real-time in-browser transcription (Web Speech API) in AssistantChat
-// — no audio is uploaded, so the old transcribeAudio server action was removed
-// (it hit Next's 1 MB Server Action body limit and added a full round-trip).
+// Voice is real-time in-browser transcription (Web Speech API) in AssistantChat
+// — no audio is uploaded, so the old transcribeAudio server action was removed.
