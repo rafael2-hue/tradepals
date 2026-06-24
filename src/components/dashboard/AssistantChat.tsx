@@ -15,13 +15,19 @@ const STARTERS = [
 
 const TOOL_LABEL: Record<string, string> = {
   create_invoice: "Draft invoice",
+  create_quote: "Draft quote",
   create_project: "New project",
   add_customer: "Add customer",
   send_invoice: "Send invoice",
   mark_invoice_paid: "Mark invoice paid",
+  mark_invoiced: "Mark invoiced",
+  mark_complete: "Mark complete",
   send_quote: "Send quote",
   reassign_job: "Reassign job",
   update_project_status: "Update project",
+  schedule_job: "Schedule job",
+  reply_on_job: "Send message",
+  pass_lead: "Pass lead",
 };
 
 const MAX_CONTINUE = 3; // bound the chained-action loop (WEB-160)
@@ -52,8 +58,12 @@ function argLines(action: Action): string[] {
       `Total: £${total.toFixed(2)}${a.taxRate ? ` (+${Number(a.taxRate)}% tax)` : ""}`,
     ];
   }
+  if (action.tool === "create_quote") return [`Customer: ${s(a.name) || "—"}`, ...(a.description ? [`Job: ${s(a.description).slice(0, 80)}`] : [])];
   if (action.tool === "create_project") return [`Name: ${s(a.name) || "—"}`, ...(a.clientCompany ? [`Client: ${s(a.clientCompany)}`] : [])];
   if (action.tool === "add_customer") return [`Name: ${s(a.name) || "—"}`, ...(a.phone ? [`Phone: ${s(a.phone)}`] : []), ...(a.email ? [`Email: ${s(a.email)}`] : [])];
+  if (action.tool === "pass_lead") return [`To: ${s(a.refereeEmail) || "—"}`, ...(a.note ? [`Note: ${s(a.note)}`] : [])];
+  if (action.tool === "schedule_job") return [...(a.scheduledAt ? [`When: ${s(a.scheduledAt)}`] : [])];
+  if (action.tool === "reply_on_job") return [...(a.body ? [`Message: ${s(a.body).slice(0, 80)}`] : [])];
   return [];
 }
 

@@ -11,10 +11,11 @@ import { listCustomers, getCustomer } from "@/lib/customers";
 import { listProjects, getProject } from "@/lib/projects";
 import { listCertificates } from "@/lib/certificates";
 import { createInvoice, sendInvoice, markInvoicePaid } from "@/app/dashboard/invoices/actions";
-import { sendQuote } from "@/app/dashboard/quotes/actions";
+import { createQuote, generateQuoteDraft, sendQuote } from "@/app/dashboard/quotes/actions";
 import { createProject, updateProjectStatus } from "@/app/dashboard/projects/actions";
 import { createContact } from "@/app/dashboard/customers/actions";
-import { reassignJob } from "@/app/dashboard/jobs/actions";
+import { reassignJob, markComplete, markInvoiced, updateJobMeta, passLead } from "@/app/dashboard/jobs/actions";
+import { replyToJob } from "@/app/dashboard/inbox/actions";
 import type { ProjectStatus } from "@/lib/projects-types";
 
 export type ChatMsg = { role: "user" | "assistant"; text: string };
@@ -58,13 +59,19 @@ const validNavPath = (p: string) => NAV_PATHS.includes(p) || RECORD_ROUTE.test(p
 const READ_TOOLS = ["search", "get_record"];
 const ACTION_TOOLS = [
   "create_invoice",
+  "create_quote",
   "create_project",
   "add_customer",
   "send_invoice",
   "mark_invoice_paid",
+  "mark_invoiced",
+  "mark_complete",
   "send_quote",
   "reassign_job",
   "update_project_status",
+  "schedule_job",
+  "reply_on_job",
+  "pass_lead",
 ];
 
 const MAX_STEPS = 5; // up to 4 lookups + a terminal step per turn
@@ -169,20 +176,26 @@ function buildPrompt(
     "",
     "ACTION tools change data. They are PROPOSED to the user and only run after they tap Confirm — describe them in `say`, never say they're already done:",
     "- create_invoice — { name, email?, phone?, address?, lineItems:[{description,quantity,unitPrice}], taxRate? }",
+    "- create_quote — { name, phone?, email?, address?, description } (AI-drafts a quote from the description, then saves it)",
     "- create_project — { name, clientCompany?, siteAddress?, description? }",
     "- add_customer — { name, phone?, email?, address?, notes? }",
     "- send_invoice — { jobId } (emails the customer a payment link)",
     "- mark_invoice_paid — { jobId }",
+    "- mark_invoiced — { jobId } (flag the job as invoiced)",
+    "- mark_complete — { jobId }",
     "- send_quote — { jobId } (emails the customer the quote)",
     "- reassign_job — { jobId, assigneeId } (get assigneeId from search kind:staff)",
     "- update_project_status — { id, status:'active'|'on_hold'|'completed'|'archived' }",
+    "- schedule_job — { jobId, scheduledAt } (scheduledAt = ISO date, e.g. '2026-07-02' or '2026-07-02T09:00')",
+    "- reply_on_job — { jobId, body } (send a message on the job's thread)",
+    "- pass_lead — { jobId, refereeEmail, note?, commissionRate? } (refer the job to another electrician; commissionRate is a fraction 0.01–0.30, default 0.10)",
     "",
     "Rules:",
     "- Use READ tools before answering questions about specific jobs/customers/money, and before acting on an existing record. NEVER invent ids, figures, names or statuses.",
     "- To send / mark-paid / reassign / change status you MUST first find the record's id via search (then get_record if you need detail).",
     "- If a genuinely required detail is missing (an invoice needs at least one line item with a price, and a name), use 'answer' to ask for it instead of acting.",
     "- 'navigate' opens a page or a specific record. Allowed pages: " + NAV_PATHS.join(", ") + ". Record paths: /dashboard/{jobs|invoices|quotes|projects|certificates}/<id> or /dashboard/customers/<key>.",
-    "- To create a QUOTE, navigate to /dashboard/quotes/new (the quote builder) — there's no create-quote action here.",
+    "- To start a CERTIFICATE or a TEST, navigate to /dashboard/certificates or /dashboard/tools/tests — there's no create action for those here.",
     "- Money is GBP (£). Keep replies short and practical — a tool for a busy tradesperson, not a chatbot.",
     "- Set continue:true on an action ONLY when the user's message clearly asked for more after it (e.g. 'add Jack then invoice him'); otherwise false.",
     "- Set openAfter:true ONLY when the user asked to open/see the record after the action (e.g. 'create an invoice for Jane, then open it'); otherwise false — don't auto-open after a send / mark-paid / reassign.",
@@ -383,6 +396,61 @@ export async function runAssistantTool(
         const r = await updateProjectStatus(id, status);
         if (r.error) return { ok: false, message: r.error };
         return { ok: true, message: `Project set to ${status.replace("_", " ")}.`, gotoPath: `/dashboard/projects/${id}` };
+      }
+      case "create_quote": {
+        // Two-step: AI-draft the quote from the description, then save it (WEB-71/162).
+        const draft = await generateQuoteDraft({
+          name: str(args.name),
+          phone: str(args.phone),
+          email: str(args.email),
+          address: str(args.address),
+          description: str(args.description),
+        });
+        if (!draft.ok) return { ok: false, message: draft.error || "Couldn't draft the quote." };
+        const r = await createQuote({ name: str(args.name), phone: str(args.phone), email: str(args.email), quote: draft.quote });
+        if (r.error || !r.jobId) return { ok: false, message: r.error || "Couldn't save the quote." };
+        return { ok: true, message: `Draft quote created${str(args.name) ? ` for ${str(args.name)}` : ""}.`, gotoPath: `/dashboard/quotes/${r.jobId}` };
+      }
+      case "mark_invoiced": {
+        const jobId = str(args.jobId);
+        if (!jobId) return { ok: false, message: "Which job should I mark invoiced?" };
+        const r = await markInvoiced(jobId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Job marked as invoiced.", gotoPath: `/dashboard/jobs/${jobId}` };
+      }
+      case "mark_complete": {
+        const jobId = str(args.jobId);
+        if (!jobId) return { ok: false, message: "Which job should I mark complete?" };
+        const r = await markComplete(jobId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Job marked complete.", gotoPath: `/dashboard/jobs/${jobId}` };
+      }
+      case "schedule_job": {
+        const jobId = str(args.jobId);
+        const scheduledAt = str(args.scheduledAt);
+        if (!jobId || !scheduledAt) return { ok: false, message: "I need the job and a date/time to schedule it." };
+        const r = await updateJobMeta(jobId, { scheduledAt });
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Job scheduled.", gotoPath: `/dashboard/jobs/${jobId}` };
+      }
+      case "reply_on_job": {
+        const jobId = str(args.jobId);
+        const body = str(args.body);
+        if (!jobId || !body) return { ok: false, message: "I need the job thread and a message to send." };
+        const r = await replyToJob(jobId, body);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Message sent on the job thread.", gotoPath: "/dashboard/inbox" };
+      }
+      case "pass_lead": {
+        const jobId = str(args.jobId);
+        const refereeEmail = str(args.refereeEmail);
+        if (!jobId || !refereeEmail) return { ok: false, message: "I need the job and the electrician's email to pass the lead." };
+        let rate = num(args.commissionRate) || 0.1;
+        if (rate > 1) rate = rate / 100; // tolerate "10" meaning 10%
+        const r = await passLead(jobId, refereeEmail, str(args.note), rate);
+        if (!r.ok) return { ok: false, message: r.error };
+        const who = r.kind === "assigned" ? r.referee_name : r.email;
+        return { ok: true, message: `Lead passed to ${who}.`, gotoPath: "/dashboard/network" };
       }
       default:
         return { ok: false, message: `I don't know how to do that yet.` };
