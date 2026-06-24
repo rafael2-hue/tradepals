@@ -4,16 +4,18 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 
-/** Mark a single inbound message as read. RLS scopes it to the electrician. */
-export async function markMessageRead(id: string): Promise<{ error: string | null }> {
+/** Mark a whole thread (one job's messages) read — fired when it's opened. */
+export async function markThreadRead(jobId: string): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
+  if (!jobId) return { error: "No thread" };
   const supabase = await createClient();
   const { error } = await supabase
     .from("messages")
     .update({ read: true })
-    .eq("id", id)
-    .eq("electrician_id", ctx.userId);
+    .eq("electrician_id", ctx.userId)
+    .eq("job_id", jobId)
+    .eq("read", false);
   if (error) return { error: error.message };
   revalidatePath("/dashboard/inbox");
   return { error: null };

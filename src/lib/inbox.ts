@@ -4,35 +4,39 @@ import { resolveCustomerName } from "@/lib/job-customer";
 import { splitNotes } from "@/lib/notes";
 
 /**
- * Inbox data layer (WEB-97). Two streams surface here:
- *  • messages — the unified comms spine (`messages` table): inbound customer
- *    emails (via SPT-442 Gmail capture) + electrician replies, with read/unread.
- *  • notes — staff job-notes written on jobs (stored in the quote JSONB), shown
- *    so the inbox has triage content even before email capture is live.
- * Both link back to their job. Timestamps are formatted server-side (fixed tz)
- * so the client component never reformats — no hydration drift.
+ * Inbox data layer (WEB-97 / WEB-164). The inbox is the owner's single pane for
+ * every conversation, grouped into one thread per job. Each thread interleaves:
+ *  • messages — the comms spine (`messages` table): inbound customer emails (via
+ *    SPT-442 Gmail capture) + electrician replies, with read/unread.
+ *  • notes — staff job-notes (stored in the quote JSONB), surfaced in the same
+ *    timeline so there's triage content even before email capture is live.
+ * Project comments + real email read/reply land here later (WEB-164 subtasks).
+ * Timestamps are formatted server-side (fixed tz) so the client never reformats —
+ * no hydration drift; `ts` (epoch ms) is for ordering only.
  */
 
-export type InboxMessage = {
+export type InboxEntry = {
+  kind: "message" | "note";
   id: string;
-  jobId: string | null;
-  customer: string;
-  senderType: string;
+  senderType?: string; // messages only: 'electrician' | 'customer'
   body: string;
-  read: boolean;
+  read?: boolean; // messages only
   createdAtLabel: string;
+  ts: number;
 };
 
-export type InboxNote = {
+export type InboxThread = {
   jobId: string;
   customer: string;
-  notes: string[];
-  createdAtLabel: string;
+  preview: string;
+  lastLabel: string;
+  lastTs: number;
+  unreadCount: number;
+  entries: InboxEntry[]; // chronological (oldest → newest)
 };
 
 export type Inbox = {
-  messages: InboxMessage[];
-  notes: InboxNote[];
+  threads: InboxThread[];
   unreadCount: number;
 };
 
@@ -81,38 +85,65 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
   const jobs = (jobsRes.data ?? []) as JobLite[];
   const customerById = new Map(jobs.map((j) => [j.id, resolveCustomerName(j, "Unnamed job")]));
 
-  const messages: InboxMessage[] = (
-    (msgRes.data ?? []) as {
-      id: string;
-      job_id: string | null;
-      sender_type: string | null;
-      body: string | null;
-      read: boolean | null;
-      created_at: string | null;
-    }[]
-  ).map((m) => ({
-    id: m.id,
-    jobId: m.job_id,
-    customer: (m.job_id ? customerById.get(m.job_id) : null) || "Customer",
-    senderType: m.sender_type ?? "customer",
-    body: m.body ?? "",
-    read: Boolean(m.read),
-    createdAtLabel: label(m.created_at),
-  }));
+  const ms = (n: string | null) => {
+    const t = n ? Date.parse(n) : NaN;
+    return Number.isNaN(t) ? 0 : t;
+  };
 
-  const notes: InboxNote[] = jobs
-    .map((j) => {
-      const active = j.official_quote ?? j.quote;
-      return {
-        jobId: j.id,
-        customer: resolveCustomerName(j, "Unnamed job"),
-        notes: splitNotes(active?.notes),
-        createdAtLabel: label(j.created_at),
-      };
+  // Group every message + note under its job into one thread.
+  const byJob = new Map<string, InboxThread>();
+  const thread = (jobId: string): InboxThread => {
+    let t = byJob.get(jobId);
+    if (!t) {
+      t = { jobId, customer: customerById.get(jobId) || "Customer", preview: "", lastLabel: "", lastTs: 0, unreadCount: 0, entries: [] };
+      byJob.set(jobId, t);
+    }
+    return t;
+  };
+
+  for (const m of (msgRes.data ?? []) as {
+    id: string;
+    job_id: string | null;
+    sender_type: string | null;
+    body: string | null;
+    read: boolean | null;
+    created_at: string | null;
+  }[]) {
+    if (!m.job_id) continue;
+    const t = thread(m.job_id);
+    t.entries.push({
+      kind: "message",
+      id: m.id,
+      senderType: m.sender_type ?? "customer",
+      body: m.body ?? "",
+      read: Boolean(m.read),
+      createdAtLabel: label(m.created_at),
+      ts: ms(m.created_at),
+    });
+    if (!m.read) t.unreadCount++;
+  }
+
+  for (const j of jobs) {
+    const active = j.official_quote ?? j.quote;
+    const notes = splitNotes(active?.notes);
+    if (!notes.length) continue;
+    const t = thread(j.id);
+    notes.forEach((n, i) =>
+      t.entries.push({ kind: "note", id: `note:${j.id}:${i}`, body: n, createdAtLabel: label(j.created_at), ts: ms(j.created_at) }),
+    );
+  }
+
+  const threads = [...byJob.values()]
+    .map((t) => {
+      t.entries.sort((a, b) => a.ts - b.ts);
+      const last = t.entries[t.entries.length - 1];
+      t.lastTs = last?.ts ?? 0;
+      t.lastLabel = last?.createdAtLabel ?? "";
+      t.preview = last?.body ?? "";
+      return t;
     })
-    .filter((n) => n.notes.length > 0)
-    .slice(0, 30);
+    .sort((a, b) => b.lastTs - a.lastTs);
 
-  const unreadCount = messages.filter((m) => !m.read).length;
-  return { messages, notes, unreadCount };
+  const unreadCount = threads.reduce((s, t) => s + t.unreadCount, 0);
+  return { threads, unreadCount };
 }

@@ -1,0 +1,207 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Mail, Loader2 } from "@/lib/icons";
+import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
+import PageHeader from "./PageHeader";
+import Panel from "./Panel";
+import type { InboxThread } from "@/lib/inbox";
+
+/**
+ * Unified Inbox (WEB-164) — the owner's single pane for every conversation. A
+ * master-detail two-column view: left = one thread per job (messages + staff
+ * notes, most-recent first); right = that thread's full timeline + a reply box.
+ * Project comments and real email read/reply plug into this same shell later.
+ * Mirrors the jobs-detail two-column pattern (PageHeader + independently
+ * scrolling Panels). Neutral palette, no decorative blue (#2); borderless rows (#7).
+ */
+const REPLY_INPUT =
+  "h-[40px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
+const SEND_BTN =
+  "flex h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50";
+
+export default function InboxView({ threads, unreadCount }: { threads: InboxThread[]; unreadCount: number }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [activeId, setActiveId] = useState<string | null>(threads[0]?.jobId ?? null);
+  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [draft, setDraft] = useState("");
+
+  const visible = useMemo(
+    () => (filter === "unread" ? threads.filter((t) => t.unreadCount > 0) : threads),
+    [threads, filter],
+  );
+  // Resolve from the full list so the open thread stays visible even once it's
+  // read and filtered out of the "unread" list.
+  const active = threads.find((t) => t.jobId === activeId) ?? null;
+
+  function openThread(t: InboxThread) {
+    setActiveId(t.jobId);
+    setDraft("");
+    if (t.unreadCount > 0) start(async () => { await markThreadRead(t.jobId); router.refresh(); });
+  }
+
+  function send() {
+    if (!active || !draft.trim()) return;
+    start(async () => {
+      const r = await replyToJob(active.jobId, draft);
+      if (!r.error) {
+        setDraft("");
+        router.refresh();
+      }
+    });
+  }
+
+  const seg = (key: "all" | "unread", label: string) => (
+    <button
+      onClick={() => setFilter(key)}
+      className={`rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors ${
+        filter === key ? "bg-canvas text-ink" : "text-muted hover:text-ink"
+      }`}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+      <PageHeader
+        breadcrumb={[{ label: "Inbox" }]}
+        title="Inbox"
+        titleAccessory={
+          unreadCount > 0 ? (
+            <span className="rounded-full bg-ink px-2 py-0.5 text-[12px] font-medium text-white">{unreadCount}</span>
+          ) : null
+        }
+        actions={
+          <div className="flex items-center gap-1">
+            <div className="flex items-center rounded-full bg-paper p-0.5 shadow-button">
+              {seg("all", "All")}
+              {seg("unread", "Unread")}
+            </div>
+            {unreadCount > 0 ? (
+              <button
+                onClick={() => start(async () => { await markAllRead(); router.refresh(); })}
+                disabled={pending}
+                className="ml-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-muted hover:text-ink disabled:opacity-50"
+              >
+                Mark all read
+              </button>
+            ) : null}
+          </div>
+        }
+      />
+
+      <div className="flex min-h-0 flex-1 flex-col gap-4 pt-4 lg:flex-row lg:gap-5">
+        {/* Left — thread list */}
+        <Panel className="flex max-h-[40vh] min-h-0 flex-col overflow-hidden lg:max-h-none lg:w-[340px] lg:shrink-0">
+          <div className="min-h-0 flex-1 overflow-y-auto py-1">
+            {visible.length === 0 ? (
+              <p className="px-4 py-6 text-center text-[13px] text-faint">
+                {filter === "unread" ? "No unread conversations." : "No conversations yet."}
+              </p>
+            ) : (
+              visible.map((t) => (
+                <button
+                  key={t.jobId}
+                  onClick={() => openThread(t)}
+                  className={`flex w-full flex-col gap-0.5 px-4 py-2.5 text-left transition-colors ${
+                    t.jobId === activeId ? "bg-canvas" : "hover:bg-canvas"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-2">
+                      {t.unreadCount > 0 ? <span className="h-2 w-2 shrink-0 rounded-full bg-ink" /> : null}
+                      <span className={`truncate text-[13px] ${t.unreadCount > 0 ? "font-semibold text-ink" : "font-medium text-ink"}`}>
+                        {t.customer}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[11px] text-faint">{t.lastLabel}</span>
+                  </div>
+                  <span className="truncate text-[12px] text-muted">{t.preview}</span>
+                </button>
+              ))
+            )}
+          </div>
+          {/* Connect-email entry point (SPT-442 capture / SPT-455 OAuth land here). */}
+          <Link
+            href="/dashboard/integrations"
+            className="flex shrink-0 items-center gap-2 px-4 py-3 text-[12px] text-muted hover:text-ink"
+          >
+            <Mail className="h-4 w-4 shrink-0 text-faint" />
+            Connect an email account
+          </Link>
+        </Panel>
+
+        {/* Right — conversation */}
+        <Panel className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {active ? (
+            <>
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-medium text-ink">{active.customer}</p>
+                  <p className="text-[11px] text-faint">
+                    {active.entries.length} message{active.entries.length === 1 ? "" : "s"}
+                  </p>
+                </div>
+                <Link
+                  href={`/dashboard/jobs/${active.jobId}`}
+                  className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium text-muted hover:text-ink"
+                >
+                  View job
+                </Link>
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+                {active.entries.map((e) =>
+                  e.kind === "note" ? (
+                    <div key={e.id} className="rounded-xl border border-line bg-canvas px-3.5 py-2.5">
+                      <p className="text-[11px] font-medium text-faint">Staff note</p>
+                      <p className="mt-0.5 whitespace-pre-wrap text-[13px] text-muted">{e.body}</p>
+                    </div>
+                  ) : (
+                    <div key={e.id} className={`flex ${e.senderType === "electrician" ? "justify-end" : "justify-start"}`}>
+                      <div
+                        className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-[13px] ${
+                          e.senderType === "electrician" ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
+                        }`}
+                      >
+                        <p className="whitespace-pre-wrap">{e.body}</p>
+                        <p className={`mt-1 text-[11px] ${e.senderType === "electrician" ? "text-white/60" : "text-faint"}`}>
+                          {e.createdAtLabel}
+                        </p>
+                      </div>
+                    </div>
+                  ),
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2 border-t border-line p-3">
+                <input
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && send()}
+                  placeholder="Write a reply…"
+                  className={REPLY_INPUT}
+                />
+                <button onClick={send} disabled={pending || !draft.trim()} className={SEND_BTN}>
+                  {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center text-center">
+              <Mail className="h-8 w-8 text-faint" strokeWidth={1.5} />
+              <p className="mt-3 text-[13px] font-medium text-ink">No conversation selected</p>
+              <p className="mt-1 max-w-sm text-[13px] text-faint">
+                Pick a thread on the left to read it and reply. Customer emails and staff job-notes land here.
+              </p>
+            </div>
+          )}
+        </Panel>
+      </div>
+    </div>
+  );
+}
