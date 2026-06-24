@@ -22,7 +22,7 @@ export type ChatMsg = { role: "user" | "assistant"; text: string };
 export type AssistantIntent =
   | { type: "answer"; text: string }
   | { type: "navigate"; path: string; say: string }
-  | { type: "action"; tool: string; args: Record<string, unknown>; say: string; continue?: boolean };
+  | { type: "action"; tool: string; args: Record<string, unknown>; say: string; continue?: boolean; openAfter?: boolean };
 
 // Pages the agent may open. Specific records use a detail path validated below.
 const NAV_PATHS = [
@@ -165,7 +165,7 @@ function buildPrompt(
     "FINISH the turn with EXACTLY ONE of:",
     '- {"step":"answer","text":"a concise, practical reply"}',
     '- {"step":"navigate","path":"an allowed page or record path","say":"Opening X"}',
-    '- {"step":"action","tool":"<action tool>","args":{...},"say":"one sentence describing what you\'ll do","continue":false}',
+    '- {"step":"action","tool":"<action tool>","args":{...},"say":"one sentence describing what you\'ll do","continue":false,"openAfter":false}',
     "",
     "ACTION tools change data. They are PROPOSED to the user and only run after they tap Confirm — describe them in `say`, never say they're already done:",
     "- create_invoice — { name, email?, phone?, address?, lineItems:[{description,quantity,unitPrice}], taxRate? }",
@@ -185,6 +185,7 @@ function buildPrompt(
     "- To create a QUOTE, navigate to /dashboard/quotes/new (the quote builder) — there's no create-quote action here.",
     "- Money is GBP (£). Keep replies short and practical — a tool for a busy tradesperson, not a chatbot.",
     "- Set continue:true on an action ONLY when the user's message clearly asked for more after it (e.g. 'add Jack then invoice him'); otherwise false.",
+    "- Set openAfter:true ONLY when the user asked to open/see the record after the action (e.g. 'create an invoice for Jane, then open it'); otherwise false — don't auto-open after a send / mark-paid / reassign.",
     "- The conversation may show actions you've ALREADY completed (assistant lines like 'Draft invoice created…'). Do not repeat them — move to the next step or give a brief final confirmation.",
     "",
     "CONVERSATION (oldest first):",
@@ -221,7 +222,7 @@ function normalizeStep(p: Record<string, unknown>): AgentStep {
   if (step === "action" && ACTION_TOOLS.includes(tool)) {
     return {
       kind: "intent",
-      intent: { type: "action", tool, args, say: String(p.say ?? "I'll do that."), continue: p.continue === true },
+      intent: { type: "action", tool, args, say: String(p.say ?? "I'll do that."), continue: p.continue === true, openAfter: p.openAfter === true },
     };
   }
 

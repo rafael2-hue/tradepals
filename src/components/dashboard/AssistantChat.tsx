@@ -26,7 +26,7 @@ const TOOL_LABEL: Record<string, string> = {
 
 const MAX_CONTINUE = 3; // bound the chained-action loop (WEB-160)
 
-type Action = { tool: string; args: Record<string, unknown>; say: string; cont?: boolean; depth?: number };
+type Action = { tool: string; args: Record<string, unknown>; say: string; cont?: boolean; depth?: number; openAfter?: boolean };
 type Status = "proposed" | "running" | "done" | "failed" | "cancelled";
 type UIMsg = { role: "user" | "assistant"; text: string; action?: Action; status?: Status };
 
@@ -107,7 +107,7 @@ export default function AssistantChat() {
       } else {
         setMessages((m) => [
           ...m,
-          { role: "assistant", text: it.say, action: { tool: it.tool, args: it.args, say: it.say, cont: it.continue === true, depth }, status: "proposed" },
+          { role: "assistant", text: it.say, action: { tool: it.tool, args: it.args, say: it.say, cont: it.continue === true, openAfter: it.openAfter === true, depth }, status: "proposed" },
         ]);
       }
     });
@@ -130,7 +130,9 @@ export default function AssistantChat() {
     start(async () => {
       const res = await runAssistantTool(action.tool, action.args);
       setMessages((arr) => arr.map((x, i) => (i === idx ? { ...x, status: res.ok ? "done" : "failed", text: res.message } : x)));
-      if (res.ok && res.gotoPath) router.push(res.gotoPath);
+      // Open the record only when the user asked to (openAfter, WEB-165) — not after
+      // every send/mark. The chat is non-modal now, so this lands on a live page.
+      if (res.ok && res.gotoPath && action.openAfter) router.push(res.gotoPath);
       // Chained actions: if the agent flagged more to do, continue the plan with the
       // result folded into history. Bounded by MAX_CONTINUE; each step still confirms.
       const depth = action.depth ?? 0;

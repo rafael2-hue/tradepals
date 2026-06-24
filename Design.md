@@ -37,6 +37,10 @@ This is an app, not a marketing site. **No H1 page title or descriptive subheadl
 - `CollapsibleCard` — a flat titled section (no card chrome); used inside the record-view context panel, separated by `divide-y divide-line`.
 - Content components (`JobActions`, `PassLead`, `JobNotes`, `CustomerForm` with `flat`) render flat so they sit cleanly inside a panel — no nested card chrome (no white-on-white).
 
+## AI assistant chat — non-modal companion
+
+The Ask-AI chat (`AssistantDock` → `AssistantChat`) is a **non-modal companion**, an explicit exception to the popover rule (CLAUDE.md #10). It renders **no backdrop**: the whole app stays interactive while the chat is open, the user can navigate and click around freely, and when the agent opens a record the page loads **live** behind the chat (no freeze). It closes **only via the X** — never on outside-click, navigation, or Escape. Don't add a backdrop or an outside-click/Escape close (that reintroduces the navigate-behind-a-frozen-screen bug, WEB-165). The post-action "open the record" navigation is gated on the agent's `openAfter` flag, so it only happens when the user asked. Menu/dropdown popovers (`Menu.tsx`) stay modal — #10 still applies to them.
+
 ## Colour
 
 White / **Onyx `#0D0D0D`** / **Blue `#007AFF`**. Blue (`brand-500`) is reserved for money-moving / payment actions (Send invoice, Mark as paid, primary CTAs). Tokens: `canvas` (tinted bg), `paper` (panel white), `ink` (text), `muted`/`faint` (secondary text), `line` (borders).

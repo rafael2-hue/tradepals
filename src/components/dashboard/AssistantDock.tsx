@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Clock, Plus, X, PanelRight, ChevronDown } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import AssistantChat from "./AssistantChat";
@@ -24,16 +24,6 @@ export default function AssistantDock() {
   const [open, setOpen] = useState(false);
   const [docked, setDocked] = useState(false);
   const [chatKey, setChatKey] = useState(0); // bump to start a fresh conversation
-
-  // Escape closes the floating panel (docked column stays — rule #10).
-  useEffect(() => {
-    if (!open || docked) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, docked]);
 
   const iconBtn =
     "flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-canvas hover:text-ink";
@@ -96,17 +86,16 @@ export default function AssistantDock() {
   return (
     <>
       {open ? (
-        <>
-          {/* dismiss on outside-click (#10) */}
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          {/* Corner-pinned panel: bottom-right, grows upward, right edge aligned with the pill. */}
-          <div className="fixed bottom-12 right-6 z-50 flex h-[560px] max-h-[calc(100vh-7rem)] w-[380px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-lift">
-            {header}
-            <div className="min-h-0 flex-1">
-              <AssistantChat key={chatKey} />
-            </div>
+        // Non-modal companion (WEB-165): NO backdrop — the whole app stays interactive
+        // while the chat is open, and an agent navigation lands on a live page (no
+        // freeze). Closes only via the X, never on outside-click / navigation / Escape.
+        // Deliberate exception to design rule #10 (which still governs Menu.tsx popovers).
+        <div className="fixed bottom-12 right-6 z-50 flex h-[560px] max-h-[calc(100vh-7rem)] w-[380px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-lift">
+          {header}
+          <div className="min-h-0 flex-1">
+            <AssistantChat key={chatKey} />
           </div>
-        </>
+        </div>
       ) : null}
 
       {/* Trigger pill — bottom-right, tied to the SAME --footer-y / --footer-row
