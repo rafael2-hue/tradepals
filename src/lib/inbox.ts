@@ -15,8 +15,18 @@ import { splitNotes } from "@/lib/notes";
  * no hydration drift; `ts` (epoch ms) is for ordering only.
  */
 
+/**
+ * Where an item came from — shown as a per-item tag + icon so the owner can tell
+ * the streams apart at a glance (WEB-164, founder). `message` is the generic comms
+ * spine; once email capture attributes a provider it refines to `gmail`/`outlook`
+ * (WEB-171), and `project` comments land via WEB-172. Blue stays money-only — sources
+ * are distinguished by a small icon + a muted accent, never blue.
+ */
+export type InboxSource = "note" | "message" | "gmail" | "outlook" | "project";
+
 export type InboxEntry = {
   kind: "message" | "note";
+  source: InboxSource;
   id: string;
   senderType?: string; // messages only: 'electrician' | 'customer'
   body: string;
@@ -30,6 +40,7 @@ export type InboxThread = {
   customer: string;
   preview: string;
   lastLabel: string;
+  lastSource: InboxSource; // source of the most recent item — the at-a-glance tag
   lastTs: number;
   unreadCount: number;
   entries: InboxEntry[]; // chronological (oldest → newest)
@@ -95,7 +106,7 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
   const thread = (jobId: string): InboxThread => {
     let t = byJob.get(jobId);
     if (!t) {
-      t = { jobId, customer: customerById.get(jobId) || "Customer", preview: "", lastLabel: "", lastTs: 0, unreadCount: 0, entries: [] };
+      t = { jobId, customer: customerById.get(jobId) || "Customer", preview: "", lastLabel: "", lastSource: "message", lastTs: 0, unreadCount: 0, entries: [] };
       byJob.set(jobId, t);
     }
     return t;
@@ -113,6 +124,7 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
     const t = thread(m.job_id);
     t.entries.push({
       kind: "message",
+      source: "message",
       id: m.id,
       senderType: m.sender_type ?? "customer",
       body: m.body ?? "",
@@ -129,7 +141,7 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
     if (!notes.length) continue;
     const t = thread(j.id);
     notes.forEach((n, i) =>
-      t.entries.push({ kind: "note", id: `note:${j.id}:${i}`, body: n, createdAtLabel: label(j.created_at), ts: ms(j.created_at) }),
+      t.entries.push({ kind: "note", source: "note", id: `note:${j.id}:${i}`, body: n, createdAtLabel: label(j.created_at), ts: ms(j.created_at) }),
     );
   }
 
@@ -139,6 +151,7 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
       const last = t.entries[t.entries.length - 1];
       t.lastTs = last?.ts ?? 0;
       t.lastLabel = last?.createdAtLabel ?? "";
+      t.lastSource = last?.source ?? "message";
       t.preview = last?.body ?? "";
       return t;
     })

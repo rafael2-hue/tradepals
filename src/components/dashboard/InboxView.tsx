@@ -3,11 +3,36 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, Loader2 } from "@/lib/icons";
+import { Mail, Loader2, StickyNote, FolderKanban } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
 import PageHeader from "./PageHeader";
 import Panel from "./Panel";
-import type { InboxThread } from "@/lib/inbox";
+import type { InboxSource, InboxThread } from "@/lib/inbox";
+
+/**
+ * Per-source tag (WEB-164, founder): a small icon + label so the owner can tell at
+ * a glance where each item came from. Distinguished by a distinct icon + a muted
+ * tint (never blue — that's money-only). `message` refines to gmail/outlook once a
+ * provider is captured (WEB-171); `project` lands with WEB-172.
+ */
+const SOURCE_META: Record<InboxSource, { label: string; Icon: typeof Mail; tint: string }> = {
+  note: { label: "Job note", Icon: StickyNote, tint: "text-amber-600" },
+  message: { label: "Message", Icon: Mail, tint: "text-zinc-500" },
+  gmail: { label: "Gmail", Icon: Mail, tint: "text-rose-500" },
+  outlook: { label: "Outlook", Icon: Mail, tint: "text-violet-500" },
+  project: { label: "Project comment", Icon: FolderKanban, tint: "text-emerald-600" },
+};
+
+function SourceTag({ source, time }: { source: InboxSource; time?: string }) {
+  const m = SOURCE_META[source];
+  return (
+    <span className="flex items-center gap-1.5 text-[11px] text-faint">
+      <m.Icon className={`h-3.5 w-3.5 shrink-0 ${m.tint}`} />
+      <span>{m.label}</span>
+      {time ? <span>· {time}</span> : null}
+    </span>
+  );
+}
 
 /**
  * Unified Inbox (WEB-164) — the owner's single pane for every conversation. A
@@ -103,26 +128,35 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
                 {filter === "unread" ? "No unread conversations." : "No conversations yet."}
               </p>
             ) : (
-              visible.map((t) => (
-                <button
-                  key={t.jobId}
-                  onClick={() => openThread(t)}
-                  className={`flex w-full flex-col gap-0.5 px-4 py-2.5 text-left transition-colors ${
-                    t.jobId === activeId ? "bg-canvas" : "hover:bg-canvas"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-2">
-                      {t.unreadCount > 0 ? <span className="h-2 w-2 shrink-0 rounded-full bg-ink" /> : null}
-                      <span className={`truncate text-[13px] ${t.unreadCount > 0 ? "font-semibold text-ink" : "font-medium text-ink"}`}>
-                        {t.customer}
+              visible.map((t) => {
+                const sm = SOURCE_META[t.lastSource];
+                return (
+                  <button
+                    key={t.jobId}
+                    onClick={() => openThread(t)}
+                    className={`flex w-full flex-col gap-0.5 px-4 py-2.5 text-left transition-colors ${
+                      t.jobId === activeId ? "bg-canvas" : "hover:bg-canvas"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2">
+                        {t.unreadCount > 0 ? <span className="h-2 w-2 shrink-0 rounded-full bg-ink" /> : null}
+                        <span className={`truncate text-[13px] ${t.unreadCount > 0 ? "font-semibold text-ink" : "font-medium text-ink"}`}>
+                          {t.customer}
+                        </span>
                       </span>
-                    </span>
-                    <span className="shrink-0 text-[11px] text-faint">{t.lastLabel}</span>
-                  </div>
-                  <span className="truncate text-[12px] text-muted">{t.preview}</span>
-                </button>
-              ))
+                      <span className="shrink-0 text-[11px] text-faint">{t.lastLabel}</span>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <sm.Icon className={`h-3.5 w-3.5 shrink-0 ${sm.tint}`} />
+                      <span className="truncate text-[12px] text-muted">
+                        <span className="text-faint">{sm.label}</span>
+                        {t.preview ? ` · ${t.preview}` : ""}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })
             )}
           </div>
           {/* Connect-email entry point (SPT-442 capture / SPT-455 OAuth land here). */}
@@ -155,27 +189,27 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
               </div>
 
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
-                {active.entries.map((e) =>
-                  e.kind === "note" ? (
-                    <div key={e.id} className="rounded-xl border border-line bg-canvas px-3.5 py-2.5">
-                      <p className="text-[11px] font-medium text-faint">Staff note</p>
-                      <p className="mt-0.5 whitespace-pre-wrap text-[13px] text-muted">{e.body}</p>
+                {active.entries.map((e) => {
+                  const mine = e.kind === "message" && e.senderType === "electrician";
+                  return (
+                    <div key={e.id} className={`flex flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
+                      <SourceTag source={e.source} time={e.createdAtLabel} />
+                      {e.kind === "note" ? (
+                        <div className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5">
+                          <p className="whitespace-pre-wrap text-[13px] text-muted">{e.body}</p>
+                        </div>
+                      ) : (
+                        <div
+                          className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-[13px] ${
+                            mine ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
+                          }`}
+                        >
+                          <p className="whitespace-pre-wrap">{e.body}</p>
+                        </div>
+                      )}
                     </div>
-                  ) : (
-                    <div key={e.id} className={`flex ${e.senderType === "electrician" ? "justify-end" : "justify-start"}`}>
-                      <div
-                        className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-[13px] ${
-                          e.senderType === "electrician" ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
-                        }`}
-                      >
-                        <p className="whitespace-pre-wrap">{e.body}</p>
-                        <p className={`mt-1 text-[11px] ${e.senderType === "electrician" ? "text-white/60" : "text-faint"}`}>
-                          {e.createdAtLabel}
-                        </p>
-                      </div>
-                    </div>
-                  ),
-                )}
+                  );
+                })}
               </div>
 
               <div className="flex shrink-0 items-center gap-2 border-t border-line p-3">
