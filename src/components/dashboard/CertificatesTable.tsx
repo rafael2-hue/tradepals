@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Download, FileText } from "@/lib/icons";
+import { Search, Download, FileText, ArrowRight, Circle, Copy, Check } from "@/lib/icons";
 import { StatusBadge } from "./StatusBadge";
+import { ContextMenu, CMItem, CMSub, RowDots, useContextMenu } from "./ContextMenu";
+import { setCertificateStatus } from "@/app/dashboard/certificates/actions";
 import {
   CERT_TYPE_META,
   CERT_STATUS_META,
@@ -20,8 +22,20 @@ function shortDate(s: string | null): string {
   return s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
 }
 
+/** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
+function copyLink(path: string) {
+  void navigator.clipboard?.writeText(window.location.origin + path);
+}
+
 export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
   const router = useRouter();
+  const [, start] = useTransition();
+  const menu = useContextMenu<CertRow>();
+  const run = (fn: () => Promise<unknown>) =>
+    start(async () => {
+      await fn();
+      router.refresh();
+    });
   const [q, setQ] = useState("");
   const [type, setType] = useState<CertType | "all">("all");
   const [status, setStatus] = useState<CertStatus | "all">("all");
@@ -128,12 +142,13 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
               <th className="px-5 py-3 font-medium">Type</th>
               <th className="px-5 py-3 font-medium">Status</th>
               <th className="hidden px-5 py-3 text-right font-medium md:table-cell">Inspection</th>
+              <th className="w-8 px-2" />
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-5 py-12 text-center text-[13px] text-faint">
+                <td colSpan={5} className="px-5 py-12 text-center text-[13px] text-faint">
                   No certificates match these filters.
                 </td>
               </tr>
@@ -146,7 +161,8 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
                   <tr
                     key={r.id}
                     onClick={() => router.push(`/dashboard/certificates/${r.id}`)}
-                    className="cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
+                    onContextMenu={(e) => menu.openAt(e, r)}
+                    className="group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
                   >
                     <td className="px-5 py-3.5">
                       <div className="text-[13px] text-ink">{r.client}</div>
@@ -167,6 +183,9 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
                     <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">
                       {shortDate(r.inspectionDate)}
                     </td>
+                    <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                      <RowDots onOpen={(e) => menu.openAt(e, r)} />
+                    </td>
                   </tr>
                 );
               })
@@ -177,6 +196,31 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
       <p className="mt-3 text-[13px] text-faint">
         {filtered.length} of {rows.length} {rows.length === 1 ? "certificate" : "certificates"}
       </p>
+
+      {(() => {
+        const r = menu.row;
+        if (!r) return null;
+        return (
+          <ContextMenu pos={menu.pos} onClose={menu.close} width={210}>
+            <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/certificates/${r.id}`)}>
+              Open
+            </CMItem>
+            <CMSub icon={Circle} label="Status" preview={CERT_STATUS_META[r.status].label}>
+              {(["in_progress", "completed"] as CertStatus[]).map((s) => (
+                <CMItem key={s} onSelect={() => run(() => setCertificateStatus(r.id, s))}>
+                  <span className="flex flex-1 items-center justify-between">
+                    <StatusBadge {...CERT_STATUS_META[s]} size="sm" />
+                    {r.status === s ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                  </span>
+                </CMItem>
+              ))}
+            </CMSub>
+            <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/certificates/${r.id}`)}>
+              Copy link
+            </CMItem>
+          </ContextMenu>
+        );
+      })()}
     </div>
   );
 }

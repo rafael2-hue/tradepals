@@ -4,7 +4,25 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 import { callGeminiJSON } from "@/lib/gemini";
-import type { CertEditFields, CertObservationInput, CertCircuitInput } from "@/lib/certificates-types";
+import type { CertEditFields, CertObservationInput, CertCircuitInput, CertStatus } from "@/lib/certificates-types";
+
+/** Quick status toggle (WEB-175 row menu) — just the status column, no full save. */
+export async function setCertificateStatus(id: string, status: CertStatus): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in" };
+  const { error } = await supabase
+    .from("eicr_certificates")
+    .update({ status, completed_at: status === "completed" ? new Date().toISOString() : null })
+    .eq("id", id)
+    .eq("electrician_id", user.id);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/certificates");
+  revalidatePath("/dashboard");
+  return { error: null };
+}
 
 /**
  * Save the editable header + observations of a certificate (WEB-61). Writes the

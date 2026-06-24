@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Download } from "@/lib/icons";
+import { Search, Download, ArrowRight, Circle, Copy } from "@/lib/icons";
 import { INVOICE_STATUS_META, type InvoiceRow, type InvoiceStatus } from "@/lib/invoices-types";
+import { sendInvoice, markInvoicePaid } from "@/app/dashboard/invoices/actions";
 import { StatusBadge } from "./StatusBadge";
+import { ContextMenu, CMItem, CMSub, RowDots, useContextMenu } from "./ContextMenu";
+import { useAuth } from "./AuthProvider";
 
 const STATUSES: InvoiceStatus[] = ["unpaid", "invoiced", "paid", "refunded"];
 
@@ -12,8 +15,21 @@ function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n);
 }
 
+/** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
+function copyLink(path: string) {
+  void navigator.clipboard?.writeText(window.location.origin + path);
+}
+
 export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
   const router = useRouter();
+  const { can } = useAuth();
+  const [, start] = useTransition();
+  const menu = useContextMenu<InvoiceRow>();
+  const run = (fn: () => Promise<unknown>) =>
+    start(async () => {
+      await fn();
+      router.refresh();
+    });
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<InvoiceStatus | "all">("all");
 
@@ -92,12 +108,13 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
               <th className="px-5 py-3 font-medium">Status</th>
               <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Amount</th>
               <th className="hidden px-5 py-3 text-right font-medium md:table-cell">Date</th>
+              <th className="w-8 px-2" />
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-5 py-12 text-center text-[13px] text-faint">
+                <td colSpan={5} className="px-5 py-12 text-center text-[13px] text-faint">
                   No invoices match these filters.
                 </td>
               </tr>
@@ -108,7 +125,8 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
                   <tr
                     key={r.id}
                     onClick={() => router.push(`/dashboard/invoices/${r.id}`)}
-                    className="cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
+                    onContextMenu={(e) => menu.openAt(e, r)}
+                    className="group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
                   >
                     <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
                     <td className="px-5 py-3.5">
@@ -119,6 +137,9 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
                     </td>
                     <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">
                       {r.date ? new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}
+                    </td>
+                    <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                      <RowDots onOpen={(e) => menu.openAt(e, r)} />
                     </td>
                   </tr>
                 );
@@ -131,6 +152,31 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
       <p className="mt-3 text-[13px] text-faint">
         {filtered.length} of {rows.length} · {gbp(totalOutstanding)} outstanding
       </p>
+
+      {(() => {
+        const r = menu.row;
+        if (!r) return null;
+        return (
+          <ContextMenu pos={menu.pos} onClose={menu.close} width={210}>
+            <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/invoices/${r.id}`)}>
+              Open
+            </CMItem>
+            {can("view_financials") ? (
+              <CMSub icon={Circle} label="Status" preview={INVOICE_STATUS_META[r.status].label}>
+                {r.status === "unpaid" ? (
+                  <CMItem onSelect={() => run(() => sendInvoice(r.id))}>Send invoice</CMItem>
+                ) : null}
+                {r.status !== "paid" ? (
+                  <CMItem onSelect={() => run(() => markInvoicePaid(r.id))}>Mark as paid</CMItem>
+                ) : null}
+              </CMSub>
+            ) : null}
+            <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/invoices/${r.id}`)}>
+              Copy link
+            </CMItem>
+          </ContextMenu>
+        );
+      })()}
     </div>
   );
 }

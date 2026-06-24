@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Download } from "@/lib/icons";
+import { Search, Download, ArrowRight, Copy } from "@/lib/icons";
 import { QUOTE_STAGE_META, type QuoteRow, type QuoteStage } from "@/lib/quotes-types";
 import { StatusBadge } from "./StatusBadge";
+import { ContextMenu, CMItem, RowDots, useContextMenu } from "./ContextMenu";
 
 const STAGES: QuoteStage[] = ["estimate", "official"];
 
@@ -12,8 +13,14 @@ function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n);
 }
 
+/** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
+function copyLink(path: string) {
+  void navigator.clipboard?.writeText(window.location.origin + path);
+}
+
 export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
   const router = useRouter();
+  const menu = useContextMenu<QuoteRow>();
   const [q, setQ] = useState("");
   const [stage, setStage] = useState<QuoteStage | "all">("all");
 
@@ -80,16 +87,17 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
               <th className="px-5 py-3 font-medium">Stage</th>
               <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Value</th>
               <th className="hidden px-5 py-3 text-right font-medium md:table-cell">Date</th>
+              <th className="w-8 px-2" />
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
-              <tr><td colSpan={4} className="px-5 py-12 text-center text-[13px] text-faint">No quotes match these filters.</td></tr>
+              <tr><td colSpan={5} className="px-5 py-12 text-center text-[13px] text-faint">No quotes match these filters.</td></tr>
             ) : (
               filtered.map((r) => {
                 const chip = QUOTE_STAGE_META[r.stage];
                 return (
-                  <tr key={r.id} onClick={() => router.push(`/dashboard/quotes/${r.id}`)} className="cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
+                  <tr key={r.id} onClick={() => router.push(`/dashboard/quotes/${r.id}`)} onContextMenu={(e) => menu.openAt(e, r)} className="group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
                     <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
                     <td className="px-5 py-3.5">
                       <StatusBadge {...chip} />
@@ -97,6 +105,9 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
                     </td>
                     <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">{r.value ? gbp(r.value) : "—"}</td>
                     <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">{r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}</td>
+                    <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                      <RowDots onOpen={(e) => menu.openAt(e, r)} />
+                    </td>
                   </tr>
                 );
               })
@@ -105,6 +116,21 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
         </table>
       </div>
       <p className="mt-3 text-[13px] text-faint">{filtered.length} of {rows.length} {rows.length === 1 ? "quote" : "quotes"}</p>
+
+      {(() => {
+        const r = menu.row;
+        if (!r) return null;
+        return (
+          <ContextMenu pos={menu.pos} onClose={menu.close} width={210}>
+            <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/quotes/${r.id}`)}>
+              Open
+            </CMItem>
+            <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/quotes/${r.id}`)}>
+              Copy link
+            </CMItem>
+          </ContextMenu>
+        );
+      })()}
     </div>
   );
 }

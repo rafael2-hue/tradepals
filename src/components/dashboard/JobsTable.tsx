@@ -2,15 +2,22 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Download, ArrowUpDown, X, Check } from "@/lib/icons";
+import { Download, ArrowUpDown, X, Check, ArrowRight, Circle, Users, BarChart3, Calendar, Copy } from "@/lib/icons";
 import { JOB_STATUS_META, type JobRow, type JobStatus } from "@/lib/jobs-types";
-import { StatusBadge } from "./StatusBadge";
-import { markComplete, markInvoiced, markPaid, reassignJob } from "@/app/dashboard/jobs/actions";
+import { StatusBadge, PriorityBadge, type PriorityLevel } from "./StatusBadge";
+import { markComplete, markInvoiced, markPaid, reassignJob, updateJobMeta } from "@/app/dashboard/jobs/actions";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import { ContextMenu, CMItem, CMSub, CMSep, RowDots, useContextMenu, useCMClose } from "./ContextMenu";
 import Avatar from "./Avatar";
 import { useJobsFilter } from "./JobsFilter";
 
 const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
+const PRIORITIES: { label: string; level: PriorityLevel }[] = [
+  { label: "Urgent", level: "urgent" },
+  { label: "High", level: "high" },
+  { label: "Medium", level: "medium" },
+  { label: "Low", level: "low" },
+];
 
 const STATUS_ORDER: JobStatus[] = ["new", "quoted", "invoiced", "paid"];
 type SortKey = "date" | "customer" | "value";
@@ -21,6 +28,30 @@ function gbp(n: number): string {
     currency: "GBP",
     maximumFractionDigits: 0,
   }).format(n);
+}
+
+/** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
+function copyLink(path: string) {
+  void navigator.clipboard?.writeText(window.location.origin + path);
+}
+
+/** A "Target date" picker submenu — closes the menu once a date is chosen. */
+function DateSub({ onPick }: { onPick: (v: string | null) => void }) {
+  const close = useCMClose();
+  return (
+    <CMSub icon={Calendar} label="Target date">
+      <div className="p-1.5">
+        <input
+          type="date"
+          onChange={(e) => {
+            onPick(e.target.value || null);
+            close();
+          }}
+          className="w-full rounded-lg border border-line bg-canvas px-2 py-1.5 text-[13px] text-ink outline-none focus:border-ink/40"
+        />
+      </div>
+    </CMSub>
+  );
 }
 
 /**
@@ -35,6 +66,7 @@ export default function JobsTable() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, startBulk] = useTransition();
   const [dragId, setDragId] = useState<string | null>(null);
+  const menu = useContextMenu<JobRow>();
 
   const sorted = useMemo(() => {
     const out = [...filtered];
@@ -249,12 +281,13 @@ export default function JobsTable() {
                       Date <ArrowUpDown className="h-3 w-3" />
                     </button>
                   </th>
+                  <th className="w-8 px-2" />
                 </tr>
               </thead>
               <tbody>
                 {sorted.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-12 text-center text-[13px] text-faint">
+                    <td colSpan={7} className="px-5 py-12 text-center text-[13px] text-faint">
                       No jobs match these filters.
                     </td>
                   </tr>
@@ -265,6 +298,7 @@ export default function JobsTable() {
                       <tr
                         key={r.id}
                         onClick={() => router.push(`/dashboard/jobs/${r.id}`)}
+                        onContextMenu={(e) => menu.openAt(e, r)}
                         className={`group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg ${
                           selected.has(r.id) ? "bg-brand-50" : ""
                         }`}
@@ -336,6 +370,9 @@ export default function JobsTable() {
                             ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
                             : "—"}
                         </td>
+                        <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                          <RowDots onOpen={(e) => menu.openAt(e, r)} />
+                        </td>
                       </tr>
                     );
                   })
@@ -349,6 +386,54 @@ export default function JobsTable() {
           </p>
         </>
       )}
+
+      {(() => {
+        const r = menu.row;
+        if (!r) return null;
+        return (
+          <ContextMenu pos={menu.pos} onClose={menu.close} width={210}>
+            <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/jobs/${r.id}`)}>
+              Open
+            </CMItem>
+            <CMSub icon={Circle} label="Status" preview={JOB_STATUS_META[r.status].label}>
+              <CMItem onSelect={() => run(() => markComplete(r.id))}>Mark complete</CMItem>
+              {canViewMoney && r.value > 0 && r.status !== "invoiced" && r.status !== "paid" ? (
+                <CMItem onSelect={() => run(() => markInvoiced(r.id))}>Mark invoiced</CMItem>
+              ) : null}
+              {canViewMoney && r.status !== "paid" ? (
+                <CMItem onSelect={() => run(() => markPaid(r.id))}>Mark as paid</CMItem>
+              ) : null}
+            </CMSub>
+            {isAdmin ? (
+              <CMSub icon={Users} label="Assignee" preview={r.assignedName}>
+                {staff.map((s) => (
+                  <CMItem key={s.id} onSelect={() => run(() => reassignJob(r.id, s.id))}>
+                    <span className="flex items-center gap-2">
+                      <Avatar name={s.name} size="xs" />
+                      {s.isSelf ? `${s.name} (you)` : s.name}
+                    </span>
+                  </CMItem>
+                ))}
+              </CMSub>
+            ) : null}
+            <CMSub icon={BarChart3} label="Priority">
+              {PRIORITIES.map((p) => (
+                <CMItem key={p.level} onSelect={() => run(() => updateJobMeta(r.id, { priority: p.label }))}>
+                  <PriorityBadge level={p.level} size="sm" />
+                </CMItem>
+              ))}
+              <CMItem onSelect={() => run(() => updateJobMeta(r.id, { priority: null }))}>
+                <PriorityBadge level="none" size="sm" />
+              </CMItem>
+            </CMSub>
+            <DateSub onPick={(v) => run(() => updateJobMeta(r.id, { targetDate: v }))} />
+            <CMSep />
+            <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/jobs/${r.id}`)}>
+              Copy link
+            </CMItem>
+          </ContextMenu>
+        );
+      })()}
     </div>
   );
 }
