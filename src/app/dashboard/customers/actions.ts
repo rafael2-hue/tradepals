@@ -28,7 +28,10 @@ export async function createContact(input: ContactInput): Promise<{ error: strin
     })
     .select("id")
     .single();
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("[createContact] insert failed:", error.message);
+    return { error: "Couldn't save the customer just now — please try again." };
+  }
   revalidatePath("/dashboard/customers");
   return { error: null, id: (data as { id: string }).id };
 }

@@ -175,7 +175,9 @@ export async function runAssistantTool(
     }
     return { ok: false, message: `I don't know how to do that yet.` };
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : "The action failed." };
+    // Never echo a raw thrown/DB error into the chat (WEB-157) — log it, reply friendly.
+    console.error(`[runAssistantTool] ${tool} threw:`, e instanceof Error ? e.message : e);
+    return { ok: false, message: "I couldn't do that just now — give it another go?" };
   }
 }
 

@@ -251,7 +251,9 @@ export async function createInvoice(input: {
     p_customer_name: input.name.trim() || null,
     p_customer_phone: input.phone.trim() || null,
     p_customer_email: input.email.trim() || null,
-    p_source: "web",
+    // jobs_source_check allows only 'live' | 'manual' — an electrician/assistant
+    // -created invoice is a manual job (WEB-157). 'web' violates the constraint.
+    p_source: "manual",
     p_quote: quote,
     p_equipment: [],
     p_conversation: [],
@@ -261,14 +263,22 @@ export async function createInvoice(input: {
     p_created_at: new Date().toISOString(),
     p_completed_at: null,
   });
-  if (createErr) return { error: createErr.message };
+  if (createErr) {
+    // Never surface raw Postgres/constraint text to the user (WEB-157) — log it
+    // server-side, return friendly copy that the tab UI + assistant can show.
+    console.error("[createInvoice] create_guest_job failed:", createErr.message);
+    return { error: "Couldn't save the invoice just now — please try again." };
+  }
 
   const { error: updErr } = await supabase
     .from("jobs")
     .update({ invoice_amount: total })
     .eq("id", jobId)
     .eq("electrician_id", ctx.userId);
-  if (updErr) return { error: updErr.message };
+  if (updErr) {
+    console.error("[createInvoice] invoice_amount update failed:", updErr.message);
+    return { error: "Couldn't save the invoice just now — please try again." };
+  }
 
   revalidatePath("/dashboard/invoices");
   revalidatePath("/dashboard/jobs");

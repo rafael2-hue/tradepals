@@ -55,7 +55,10 @@ export async function createProject(input: {
     })
     .select("id")
     .single();
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("[createProject] insert failed:", error.message);
+    return { error: "Couldn't create the project just now — please try again." };
+  }
   const newId = (data as { id: string }).id;
   await logEvent(supabase, newId, ctx.userId, "created", "Project created");
   revalidate();

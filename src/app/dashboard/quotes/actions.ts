@@ -136,7 +136,9 @@ export async function createQuote(input: {
     p_customer_name: input.name.trim() || null,
     p_customer_phone: input.phone.trim() || null,
     p_customer_email: input.email.trim() || null,
-    p_source: "web",
+    // jobs_source_check allows only 'live' | 'manual' — a web-originated quote is
+    // a manual job (WEB-157). 'web' violates the constraint.
+    p_source: "manual",
     p_quote: input.quote,
     p_equipment: [],
     p_conversation: [],
@@ -146,7 +148,10 @@ export async function createQuote(input: {
     p_created_at: new Date().toISOString(),
     p_completed_at: null,
   });
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("[createQuote] create_guest_job failed:", error.message);
+    return { error: "Couldn't save the quote just now — please try again." };
+  }
   revalidatePath("/dashboard/quotes");
   revalidatePath("/dashboard/jobs");
   revalidatePath("/dashboard");
