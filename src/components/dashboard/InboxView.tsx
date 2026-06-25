@@ -56,14 +56,16 @@ const BULK_BTN = "flex h-7 w-7 items-center justify-center rounded-md text-muted
 const HEADER_ICON_BTN = "ml-1 flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink disabled:opacity-50";
 
 // ── Email helpers (parse "Name <email>" headers; format times) ───────────────
-function emailOf(addr: string): string {
-  const m = addr.match(/<([^>]+)>/);
-  return (m ? m[1] : addr).trim().toLowerCase();
+function emailOf(addr: string | null | undefined): string {
+  const s = (addr ?? "").trim();
+  const m = s.match(/<([^>]+)>/);
+  return (m ? m[1] : s).trim().toLowerCase();
 }
-function nameOf(addr: string): string {
-  const m = addr.match(/^\s*"?([^"<]+?)"?\s*</);
+function nameOf(addr: string | null | undefined): string {
+  const s = (addr ?? "").trim();
+  const m = s.match(/^\s*"?([^"<]+?)"?\s*</);
   if (m && m[1].trim()) return m[1].trim();
-  const email = emailOf(addr);
+  const email = emailOf(s);
   return email.split("@")[0] || email || "Unknown";
 }
 function reSubject(s: string): string {
@@ -119,7 +121,7 @@ function groupEmails(msgs: GmailMsg[], outgoing = false): UiThread[] {
       key: `mail:${threadId}`,
       kind: "email",
       threadId,
-      customer: nameOf(outgoing ? latest.to : latest.from),
+      customer: nameOf(outgoing ? latest.to || latest.from : latest.from),
       preview: (latest.snippet || latest.subject || "").replace(/\s+/g, " ").trim(),
       lastLabel: fmtTime(latest.date),
       source: "gmail",
