@@ -49,7 +49,7 @@ export default function SettingsNav() {
 
       {visible.map((g) => (
         <div key={g.title} className="mt-1">
-          <p className={`px-3 pb-1 ${TYPE.sectionLabel} text-faint`}>{g.title}</p>
+          <p className={`px-3 pb-1 ${TYPE.navSection} text-faint`}>{g.title}</p>
           {g.items.map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (

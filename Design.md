@@ -62,7 +62,7 @@ Entity mappings live in `lib/{jobs,invoices,projects,certificates,quotes}-types.
 
 ## Type scale
 
-One shared scale in `src/lib/type-scale.ts` — never set ad-hoc font sizes per component. `item` (13px medium) is for dropdown/menu rows; **`navItem` (14px medium) is a touch larger for the sidebar nav** so the primary navigation reads clearly (WEB-181) — used only in `DashboardNav` / `SettingsNav`, with 15px icons. Section labels stay smaller (`sectionLabel`, 12px). The one big size is `pageTitle`.
+One shared scale in `src/lib/type-scale.ts` — never set ad-hoc font sizes per component. `item` (13px medium) is for dropdown/menu rows; **`navItem` (14px medium) is a touch larger for the sidebar nav** so the primary navigation reads clearly (WEB-181) — used only in `DashboardNav` / `SettingsNav`, with 15px icons. Sidebar section headers (e.g. "Workspace") use **`navSection`** (12.6px), proportionate to `navItem`; the general `sectionLabel` stays 12px. The one big size is `pageTitle`.
 
 ## Responsive
 

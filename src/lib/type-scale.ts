@@ -12,7 +12,10 @@ export const TYPE = {
   /** Sidebar nav items — a touch larger than menu items so the primary nav reads
    *  clearly (WEB-181, ~5% up from `item`). Sidebar nav only, not dropdowns. */
   navItem: "text-[14px] font-medium",
-  /** Section group labels (e.g. "Workspace") — smaller, muted, normal case (WEB-121). */
+  /** Sidebar nav section headers (e.g. "Workspace") — proportionate to navItem
+   *  (WEB-181, ~5% up from `sectionLabel`). */
+  navSection: "text-[12.6px] font-medium",
+  /** Section group labels — smaller, muted, normal case (WEB-121). */
   sectionLabel: "text-[12px] font-medium",
   /** The one larger size — a page heading inside the canvas. */
   pageTitle: "text-[22px] font-semibold tracking-[-0.01em]",

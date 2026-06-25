@@ -73,7 +73,7 @@ export default function DashboardNav() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`mt-3 flex w-full items-center justify-between px-3 pb-1 ${TYPE.sectionLabel} text-faint hover:text-muted`}
+        className={`mt-3 flex w-full items-center justify-between px-3 pb-1 ${TYPE.navSection} text-faint hover:text-muted`}
       >
         <span>Workspace</span>
         <ChevronDown className={`h-3 w-3 transition-transform ${open ? "" : "-rotate-90"}`} />
