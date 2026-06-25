@@ -16,6 +16,7 @@ export type GmailMsg = {
   date: string;
   snippet: string;
   body: string;
+  bodyHtml: string; // raw HTML body (WEB-184); sanitised + rendered web-side
   unread: boolean;
 };
 

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Mail, Loader2, StickyNote, FolderKanban } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
 import { gmailConnectUrl, listGmail, getGmailThread, sendGmail, type GmailMsg } from "@/app/dashboard/inbox/gmail-actions";
+import { sanitizeEmailHtml } from "@/lib/sanitize-email";
 import PageHeader from "./PageHeader";
 import type { InboxSource, InboxThread } from "@/lib/inbox";
 
@@ -448,16 +449,26 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
                 ) : (
                   emailMsgs[active.threadId!].map((m) => {
                     const mine = emailOf(m.from) === (gmailAccount ?? "").toLowerCase();
+                    // Inbound HTML emails render sanitised + richly (WEB-184); our own
+                    // plain-text replies (and any text-only mail) stay as bubbles.
+                    const html = mine ? "" : sanitizeEmailHtml(m.bodyHtml);
                     return (
                       <div key={m.id} className={`flex flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
                         <SourceTag source="gmail" time={`${mine ? "You" : nameOf(m.from)} · ${fmtTime(m.date)}`} />
-                        <div
-                          className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[13px] ${
-                            mine ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
-                          }`}
-                        >
-                          <p className="whitespace-pre-wrap">{(m.body || m.snippet || "").trim()}</p>
-                        </div>
+                        {html ? (
+                          <div
+                            className="w-full overflow-x-auto rounded-2xl border border-line bg-paper px-4 py-3 text-[13px] leading-relaxed text-ink [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-line [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_img]:my-1 [&_img]:h-auto [&_img]:max-w-full [&_p]:my-1.5 [&_table]:max-w-full"
+                            dangerouslySetInnerHTML={{ __html: html }}
+                          />
+                        ) : (
+                          <div
+                            className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[13px] ${
+                              mine ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
+                            }`}
+                          >
+                            <p className="whitespace-pre-wrap">{(m.body || m.snippet || "").trim()}</p>
+                          </div>
+                        )}
                       </div>
                     );
                   })
