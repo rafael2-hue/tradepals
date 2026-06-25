@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut } from "@/lib/icons";
+import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
 import {
   gmailConnectUrl,
@@ -138,6 +138,9 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   const [connecting, startConnect] = useTransition();
   const [selectedEmails, setSelectedEmails] = useState<Set<string>>(new Set()); // bulk select (WEB-186)
   const [composing, setComposing] = useState(false); // compose modal (WEB-186)
+  const [query, setQuery] = useState(""); // inbox search (WEB-191)
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [searching, setSearching] = useState(false);
 
   const jobItems: UiThread[] = useMemo(
     () =>
@@ -155,14 +158,22 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     [threads],
   );
 
-  const allItems = useMemo(
-    () => [...jobItems, ...emailThreads].sort((a, b) => b.lastTs - a.lastTs),
-    [jobItems, emailThreads],
-  );
+  // When searching (WEB-191): emailThreads already hold the Gmail search results
+  // (server-side `q`); filter the job notes/comments client-side; merge + sort.
+  const allItems = useMemo(() => {
+    const qq = debouncedQuery.toLowerCase();
+    const jobs = qq
+      ? jobItems.filter((t) =>
+          [t.customer, t.preview, ...(t.job?.entries.map((e) => e.body) ?? [])].join(" ").toLowerCase().includes(qq),
+        )
+      : jobItems;
+    return [...jobs, ...emailThreads].sort((a, b) => b.lastTs - a.lastTs);
+  }, [jobItems, emailThreads, debouncedQuery]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  // Default selection once threads exist.
+  // Keep a valid selection — pick the first item when none is selected or the current
+  // one falls out of view (archived, or filtered out by search — WEB-191).
   useEffect(() => {
-    if (!activeKey && allItems.length) setActiveKey(allItems[0].key);
+    if (allItems.length && !allItems.some((t) => t.key === activeKey)) setActiveKey(allItems[0].key);
   }, [allItems, activeKey]);
 
   const visible = useMemo(
@@ -176,14 +187,14 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   // refresh) so it updates/clears live. No count is shown in the panel header.
   const emailUnread = emailThreads.reduce((s, t) => s + t.unreadCount, 0);
   useEffect(() => {
+    if (debouncedQuery) return; // search results shouldn't skew the inbox unread badge
     signalInboxUnread(emailUnread);
-  }, [emailUnread, unreadCount]);
+  }, [emailUnread, unreadCount, debouncedQuery]);
 
-  // Load the connected Gmail inbox (on mount, after returning from consent, and on
-  // manual refresh — WEB-185).
+  // Load Gmail for the current view — `q` is a Gmail search (WEB-191); undefined = inbox.
   const [refreshing, setRefreshing] = useState(false);
-  const loadGmail = useCallback(async () => {
-    const r = await listGmail();
+  const loadGmail = useCallback(async (q?: string) => {
+    const r = await listGmail(q);
     if (!r.ok) {
       setGmailStatus(r.error === "not_connected" ? "off" : "error");
       return;
@@ -193,16 +204,22 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     setEmailThreads(groupEmails(r.messages ?? []));
   }, []);
 
+  // Debounce the search box, then (re)load emails for the query; "" = inbox. Runs on
+  // mount too (debouncedQuery starts "").
   useEffect(() => {
-    void loadGmail();
-  }, [loadGmail]);
+    const id = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(id);
+  }, [query]);
+  useEffect(() => {
+    setSearching(true);
+    void loadGmail(debouncedQuery || undefined).finally(() => setSearching(false));
+  }, [debouncedQuery, loadGmail]);
 
   // Pull newly-arrived email + notes without a full page reload (WEB-185): re-fetch
-  // Gmail, and revalidate the server-rendered job notes/comments. The unread badge
-  // (totalUnread) recomputes from both once they land.
+  // Gmail (for the current query) + revalidate the server-rendered notes.
   async function refresh() {
     setRefreshing(true);
-    await loadGmail();
+    await loadGmail(debouncedQuery || undefined);
     router.refresh();
     setRefreshing(false);
   }
@@ -355,6 +372,29 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
           title="Inbox"
           actions={
             <div className="flex items-center gap-1">
+              {/* Inbox search (WEB-191) — Gmail `q` for email + client-filter notes. */}
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search mail + notes"
+                  className="h-8 w-[170px] rounded-full border border-line bg-paper pl-8 pr-7 text-[12px] text-ink outline-none placeholder:text-faint focus:border-ink/30"
+                />
+                {query ? (
+                  searching ? (
+                    <Loader2 className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-faint" />
+                  ) : (
+                    <button
+                      onClick={() => setQuery("")}
+                      aria-label="Clear search"
+                      className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-faint hover:text-ink"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )
+                ) : null}
+              </div>
               <div className="flex items-center rounded-full bg-paper p-0.5 shadow-button">
                 {seg("all", "All")}
                 {seg("unread", "Unread")}
@@ -425,7 +465,11 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
           <div className="min-h-0 flex-1 overflow-y-auto py-1">
             {visible.length === 0 ? (
               <p className="px-4 py-6 text-center text-[13px] text-faint">
-                {filter === "unread" ? "No unread conversations." : "No conversations yet."}
+                {debouncedQuery
+                  ? `No results for "${debouncedQuery}".`
+                  : filter === "unread"
+                    ? "No unread conversations."
+                    : "No conversations yet."}
               </p>
             ) : (
               visible.map((t) => {

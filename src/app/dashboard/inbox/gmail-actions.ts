@@ -37,9 +37,11 @@ export async function gmailConnectUrl(ret: string): Promise<{ ok: boolean; url?:
   return { ok: true, url: d.url };
 }
 
-/** Inbox list (normalized emails) for the connected Gmail account. */
-export async function listGmail(): Promise<{ ok: boolean; error?: string; account?: string | null; messages?: GmailMsg[] }> {
-  const { data, error } = await invoke("gmail-messages");
+/** Inbox list (normalized emails) for the connected Gmail account; `q` is a Gmail search (WEB-191) — default in:inbox. */
+export async function listGmail(
+  q?: string,
+): Promise<{ ok: boolean; error?: string; account?: string | null; messages?: GmailMsg[] }> {
+  const { data, error } = await invoke(q ? `gmail-messages?q=${encodeURIComponent(q)}` : "gmail-messages");
   if (error) return { ok: false, error: "request_failed" };
   const d = (data ?? {}) as { ok?: boolean; error?: string; account?: string | null; messages?: GmailMsg[] };
   if (d.ok === false) return { ok: false, error: d.error ?? "error" };
