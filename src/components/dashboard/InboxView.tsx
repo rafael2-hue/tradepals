@@ -7,6 +7,7 @@ import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw } from "@/lib/icons"
 import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
 import { gmailConnectUrl, listGmail, getGmailThread, sendGmail, type GmailMsg } from "@/app/dashboard/inbox/gmail-actions";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email";
+import { signalInboxUnread } from "@/lib/inbox-events";
 import PageHeader from "./PageHeader";
 import type { InboxSource, InboxThread } from "@/lib/inbox";
 
@@ -151,7 +152,14 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     [allItems, filter],
   );
   const active = allItems.find((t) => t.key === activeKey) ?? null;
-  const totalUnread = unreadCount + emailThreads.reduce((s, t) => s + t.unreadCount, 0);
+
+  // The canonical unread indicator is the sidebar nav badge (WEB-182) — signal it
+  // whenever our email-unread or notes-unread totals change (load, read, reply,
+  // refresh) so it updates/clears live. No count is shown in the panel header.
+  const emailUnread = emailThreads.reduce((s, t) => s + t.unreadCount, 0);
+  useEffect(() => {
+    signalInboxUnread(emailUnread);
+  }, [emailUnread, unreadCount]);
 
   // Load the connected Gmail inbox (on mount, after returning from consent, and on
   // manual refresh — WEB-185).
@@ -276,11 +284,6 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
         <PageHeader
           breadcrumb={[{ label: "Inbox" }]}
           title="Inbox"
-          titleAccessory={
-            totalUnread > 0 ? (
-              <span className="rounded-full bg-ink px-2 py-0.5 text-[12px] font-medium text-white">{totalUnread}</span>
-            ) : null
-          }
           actions={
             <div className="flex items-center gap-1">
               <div className="flex items-center rounded-full bg-paper p-0.5 shadow-button">

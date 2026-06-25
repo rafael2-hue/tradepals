@@ -53,6 +53,10 @@ Right-click / two-finger-click (and a hover `⋯` button) on any list row opens 
 
 White / **Onyx `#0D0D0D`** / **Blue `#007AFF`**. Blue (`brand-500`) is reserved for money-moving / payment actions (Send invoice, Mark as paid, primary CTAs). Tokens: `canvas` (tinted bg), `paper` (panel white), `ink` (text), `muted`/`faint` (secondary text), `line` (borders). **Statuses no longer use tinted pills** — the only place an icon carries colour is a semantic status/property (see *Status & property icons*); blue is never used for a status.
 
+## Notification badges (WEB-182)
+
+"Unread / something-new" indicators on nav items use **`NavBadge`** — a **red true circle** (white count, equal width & height, `99+` past two digits) or a small red **dot** when no count is needed. Red here is a notification indicator only — never money-blue. The canonical **Inbox unread count lives on the sidebar nav next to "Inbox"**, not in the Inbox panel header; it counts unread **emails + notes** and clears as they're read (the Inbox fires the `inbox:unread-changed` event — `lib/inbox-events.ts` — and `DashboardNav` listens + refetches). Reusable for any nav item that gains "new" items.
+
 ## Status & property icons (WEB-176)
 
 Statuses and properties render as a **small semantic icon + plain text** — the old coloured-text-on-tinted-pill chips are **retired**. Shared component: `StatusBadge` (`components/dashboard/StatusBadge.tsx`); the `StatusKind` vocabulary lives in `lib/status.ts`. Each entity's `*_STATUS_META` tags its values with a `kind`, and the component maps kind → icon, so a status is one source of truth, rendered the same in tables, property panels and pickers.

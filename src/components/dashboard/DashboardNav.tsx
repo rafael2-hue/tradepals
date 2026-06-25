@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "@/lib/icons";
 import { primaryNav, workspaceNav, type NavItem } from "@/lib/nav";
 import { TYPE } from "@/lib/type-scale";
 import { createClient } from "@/lib/supabase/client";
+import { listGmail } from "@/app/dashboard/inbox/gmail-actions";
+import { INBOX_UNREAD_EVENT, type InboxUnreadDetail } from "@/lib/inbox-events";
+import NavBadge from "./NavBadge";
 import { useAuth } from "./AuthProvider";
 import SettingsNav from "./SettingsNav";
 
@@ -33,23 +36,43 @@ export default function DashboardNav() {
   const { ctx } = useAuth();
   const [open, setOpen] = useState(true);
 
-  // Unread-messages badge on Inbox (WEB-147). Refetch on navigation so it clears
-  // after the inbox is read.
-  const [unread, setUnread] = useState(0);
+  // Unread badge on Inbox (WEB-182) — unread notes + inbound emails. Notes are a
+  // cheap count (refetched on every navigation); email is the heavier Gmail fetch
+  // (once on mount). Both refresh when the Inbox signals a change (read / reply /
+  // refresh) so the badge clears as things are read.
+  const [notesUnread, setNotesUnread] = useState(0);
+  const [emailUnread, setEmailUnread] = useState(0);
+  const unread = notesUnread + emailUnread;
+
+  const refetchNotes = useCallback(async () => {
+    const supabase = createClient();
+    const { count } = await supabase
+      .from("messages")
+      .select("id", { count: "exact", head: true })
+      .eq("read", false);
+    setNotesUnread(count ?? 0);
+  }, []);
+
+  const refetchEmail = useCallback(async () => {
+    const r = await listGmail();
+    setEmailUnread(r.ok ? (r.messages ?? []).filter((m) => m.unread).length : 0);
+  }, []);
+
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      const supabase = createClient();
-      const { count } = await supabase
-        .from("messages")
-        .select("id", { count: "exact", head: true })
-        .eq("read", false);
-      if (alive) setUnread(count ?? 0);
-    })();
-    return () => {
-      alive = false;
+    void refetchNotes();
+  }, [pathname, refetchNotes]);
+
+  useEffect(() => {
+    void refetchEmail();
+    const onChange = (e: Event) => {
+      const detail = (e as CustomEvent<InboxUnreadDetail>).detail;
+      void refetchNotes();
+      if (detail && typeof detail.emailUnread === "number") setEmailUnread(detail.emailUnread);
+      else void refetchEmail();
     };
-  }, [pathname]);
+    window.addEventListener(INBOX_UNREAD_EVENT, onChange);
+    return () => window.removeEventListener(INBOX_UNREAD_EVENT, onChange);
+  }, [refetchNotes, refetchEmail]);
 
   // WEB-118 / WEB-174 — Settings swaps the sidebar to the grouped, searchable
   // settings navigation.
@@ -95,11 +118,7 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
     >
       <Icon size={15} strokeWidth={2} className="shrink-0" />
       <span>{label}</span>
-      {badge > 0 ? (
-        <span className="ml-auto rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-medium leading-none text-white">
-          {badge > 99 ? "99+" : badge}
-        </span>
-      ) : null}
+      <NavBadge count={badge} />
     </Link>
   );
 }
