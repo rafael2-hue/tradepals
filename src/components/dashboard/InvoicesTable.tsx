@@ -6,7 +6,7 @@ import { Search, Download, ArrowRight, Circle, Copy } from "@/lib/icons";
 import { INVOICE_STATUS_META, type InvoiceRow, type InvoiceStatus } from "@/lib/invoices-types";
 import { sendInvoice, markInvoicePaid } from "@/app/dashboard/invoices/actions";
 import { StatusBadge } from "./StatusBadge";
-import { ContextMenu, CMItem, CMSub, RowDots, useContextMenu } from "./ContextMenu";
+import { RowMenu, RowDots, CMItem, CMSub } from "./ContextMenu";
 import { useAuth } from "./AuthProvider";
 
 const STATUSES: InvoiceStatus[] = ["unpaid", "invoiced", "paid", "refunded"];
@@ -24,7 +24,6 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
   const router = useRouter();
   const { can } = useAuth();
   const [, start] = useTransition();
-  const menu = useContextMenu<InvoiceRow>();
   const run = (fn: () => Promise<unknown>) =>
     start(async () => {
       await fn();
@@ -121,11 +120,30 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
             ) : (
               filtered.map((r) => {
                 const chip = INVOICE_STATUS_META[r.status];
+                const rowMenu = (
+                  <>
+                    <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/invoices/${r.id}`)}>
+                      Open
+                    </CMItem>
+                    {can("view_financials") ? (
+                      <CMSub icon={Circle} label="Status" preview={INVOICE_STATUS_META[r.status].label}>
+                        {r.status === "unpaid" ? (
+                          <CMItem onSelect={() => run(() => sendInvoice(r.id))}>Send invoice</CMItem>
+                        ) : null}
+                        {r.status !== "paid" ? (
+                          <CMItem onSelect={() => run(() => markInvoicePaid(r.id))}>Mark as paid</CMItem>
+                        ) : null}
+                      </CMSub>
+                    ) : null}
+                    <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/invoices/${r.id}`)}>
+                      Copy link
+                    </CMItem>
+                  </>
+                );
                 return (
+                  <RowMenu key={r.id} menu={rowMenu} width={210}>
                   <tr
-                    key={r.id}
                     onClick={() => router.push(`/dashboard/invoices/${r.id}`)}
-                    onContextMenu={(e) => menu.openAt(e, r)}
                     className="group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
                   >
                     <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
@@ -139,9 +157,10 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
                       {r.date ? new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}
                     </td>
                     <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                      <RowDots onOpen={(e) => menu.openAt(e, r)} />
+                      <RowDots menu={rowMenu} />
                     </td>
                   </tr>
+                  </RowMenu>
                 );
               })
             )}
@@ -152,31 +171,6 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
       <p className="mt-3 text-[13px] text-faint">
         {filtered.length} of {rows.length} · {gbp(totalOutstanding)} outstanding
       </p>
-
-      {(() => {
-        const r = menu.row;
-        if (!r) return null;
-        return (
-          <ContextMenu pos={menu.pos} onClose={menu.close} width={210}>
-            <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/invoices/${r.id}`)}>
-              Open
-            </CMItem>
-            {can("view_financials") ? (
-              <CMSub icon={Circle} label="Status" preview={INVOICE_STATUS_META[r.status].label}>
-                {r.status === "unpaid" ? (
-                  <CMItem onSelect={() => run(() => sendInvoice(r.id))}>Send invoice</CMItem>
-                ) : null}
-                {r.status !== "paid" ? (
-                  <CMItem onSelect={() => run(() => markInvoicePaid(r.id))}>Mark as paid</CMItem>
-                ) : null}
-              </CMSub>
-            ) : null}
-            <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/invoices/${r.id}`)}>
-              Copy link
-            </CMItem>
-          </ContextMenu>
-        );
-      })()}
     </div>
   );
 }

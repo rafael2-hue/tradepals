@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Copy, Trash2 } from "@/lib/icons";
 import type { Customer } from "@/lib/customers-types";
 import { deleteContact } from "@/app/dashboard/customers/actions";
-import { ContextMenu, CMItem, CMSep, RowDots, useContextMenu } from "./ContextMenu";
+import { RowMenu, RowDots, CMItem, CMSep } from "./ContextMenu";
 import { useAuth } from "./AuthProvider";
 
 function gbp(n: number): string {
@@ -35,7 +35,6 @@ export default function CustomersTable({
   const router = useRouter();
   const { isAdmin } = useAuth();
   const [, start] = useTransition();
-  const menu = useContextMenu<Customer>();
   const run = (fn: () => Promise<unknown>) =>
     start(async () => {
       await fn();
@@ -66,11 +65,38 @@ export default function CustomersTable({
               </td>
             </tr>
           ) : (
-            customers.map((c) => (
+            customers.map((c) => {
+              const rowMenu = (
+                <>
+                  <CMItem
+                    icon={ArrowRight}
+                    onSelect={() => router.push(`/dashboard/customers/${encodeURIComponent(c.key)}`)}
+                  >
+                    Open
+                  </CMItem>
+                  <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/customers/${encodeURIComponent(c.key)}`)}>
+                    Copy link
+                  </CMItem>
+                  {isAdmin && c.contactId ? (
+                    <>
+                      <CMSep />
+                      <CMItem
+                        icon={Trash2}
+                        danger
+                        onSelect={() => {
+                          if (confirm("Delete this customer?")) run(() => deleteContact(c.contactId!));
+                        }}
+                      >
+                        Delete
+                      </CMItem>
+                    </>
+                  ) : null}
+                </>
+              );
+              return (
+                <RowMenu key={c.key} menu={rowMenu} width={210}>
               <tr
-                key={c.key}
                 onClick={() => router.push(`/dashboard/customers/${encodeURIComponent(c.key)}`)}
-                onContextMenu={(e) => menu.openAt(e, c)}
                 className="group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
               >
                 <td className="px-5 py-3.5 text-[13px] text-ink">{c.name}</td>
@@ -87,45 +113,15 @@ export default function CustomersTable({
                   </td>
                 ) : null}
                 <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                  <RowDots onOpen={(e) => menu.openAt(e, c)} />
+                  <RowDots menu={rowMenu} />
                 </td>
               </tr>
-            ))
+                </RowMenu>
+              );
+            })
           )}
         </tbody>
       </table>
-
-      {(() => {
-        const r = menu.row;
-        if (!r) return null;
-        return (
-          <ContextMenu pos={menu.pos} onClose={menu.close} width={210}>
-            <CMItem
-              icon={ArrowRight}
-              onSelect={() => router.push(`/dashboard/customers/${encodeURIComponent(r.key)}`)}
-            >
-              Open
-            </CMItem>
-            <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/customers/${encodeURIComponent(r.key)}`)}>
-              Copy link
-            </CMItem>
-            {isAdmin && r.contactId ? (
-              <>
-                <CMSep />
-                <CMItem
-                  icon={Trash2}
-                  danger
-                  onSelect={() => {
-                    if (confirm("Delete this customer?")) run(() => deleteContact(r.contactId!));
-                  }}
-                >
-                  Delete
-                </CMItem>
-              </>
-            ) : null}
-          </ContextMenu>
-        );
-      })()}
     </div>
   );
 }

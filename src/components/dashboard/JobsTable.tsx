@@ -7,7 +7,7 @@ import { JOB_STATUS_META, type JobRow, type JobStatus } from "@/lib/jobs-types";
 import { StatusBadge, PriorityBadge, type PriorityLevel } from "./StatusBadge";
 import { markComplete, markInvoiced, markPaid, reassignJob, updateJobMeta } from "@/app/dashboard/jobs/actions";
 import { Menu, MenuButton, MenuItems } from "./Menu";
-import { ContextMenu, CMItem, CMSub, CMSep, RowDots, useContextMenu, useCMClose } from "./ContextMenu";
+import { RowMenu, RowDots, CMItem, CMSub, CMSep, useCMClose } from "./ContextMenu";
 import Avatar from "./Avatar";
 import { useJobsFilter } from "./JobsFilter";
 
@@ -66,7 +66,6 @@ export default function JobsTable() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, startBulk] = useTransition();
   const [dragId, setDragId] = useState<string | null>(null);
-  const menu = useContextMenu<JobRow>();
 
   const sorted = useMemo(() => {
     const out = [...filtered];
@@ -294,11 +293,55 @@ export default function JobsTable() {
                 ) : (
                   sorted.map((r) => {
                     const chip = JOB_STATUS_META[r.status];
+                    // Shared row-menu content — rendered by both right-click (RowMenu)
+                    // and the hover ⋯ button (RowDots) via the Radix primitive context.
+                    const rowMenu = (
+                      <>
+                        <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/jobs/${r.id}`)}>
+                          Open
+                        </CMItem>
+                        <CMSub icon={Circle} label="Status" preview={JOB_STATUS_META[r.status].label}>
+                          <CMItem onSelect={() => run(() => markComplete(r.id))}>Mark complete</CMItem>
+                          {canViewMoney && r.value > 0 && r.status !== "invoiced" && r.status !== "paid" ? (
+                            <CMItem onSelect={() => run(() => markInvoiced(r.id))}>Mark invoiced</CMItem>
+                          ) : null}
+                          {canViewMoney && r.status !== "paid" ? (
+                            <CMItem onSelect={() => run(() => markPaid(r.id))}>Mark as paid</CMItem>
+                          ) : null}
+                        </CMSub>
+                        {isAdmin ? (
+                          <CMSub icon={Users} label="Assignee" preview={r.assignedName}>
+                            {staff.map((s) => (
+                              <CMItem key={s.id} onSelect={() => run(() => reassignJob(r.id, s.id))}>
+                                <span className="flex items-center gap-2">
+                                  <Avatar name={s.name} size="xs" />
+                                  {s.isSelf ? `${s.name} (you)` : s.name}
+                                </span>
+                              </CMItem>
+                            ))}
+                          </CMSub>
+                        ) : null}
+                        <CMSub icon={BarChart3} label="Priority">
+                          {PRIORITIES.map((p) => (
+                            <CMItem key={p.level} onSelect={() => run(() => updateJobMeta(r.id, { priority: p.label }))}>
+                              <PriorityBadge level={p.level} size="sm" />
+                            </CMItem>
+                          ))}
+                          <CMItem onSelect={() => run(() => updateJobMeta(r.id, { priority: null }))}>
+                            <PriorityBadge level="none" size="sm" />
+                          </CMItem>
+                        </CMSub>
+                        <DateSub onPick={(v) => run(() => updateJobMeta(r.id, { targetDate: v }))} />
+                        <CMSep />
+                        <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/jobs/${r.id}`)}>
+                          Copy link
+                        </CMItem>
+                      </>
+                    );
                     return (
+                      <RowMenu key={r.id} menu={rowMenu} width={210}>
                       <tr
-                        key={r.id}
                         onClick={() => router.push(`/dashboard/jobs/${r.id}`)}
-                        onContextMenu={(e) => menu.openAt(e, r)}
                         className={`group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg ${
                           selected.has(r.id) ? "bg-brand-50" : ""
                         }`}
@@ -371,9 +414,10 @@ export default function JobsTable() {
                             : "—"}
                         </td>
                         <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                          <RowDots onOpen={(e) => menu.openAt(e, r)} />
+                          <RowDots menu={rowMenu} />
                         </td>
                       </tr>
+                      </RowMenu>
                     );
                   })
                 )}
@@ -386,54 +430,6 @@ export default function JobsTable() {
           </p>
         </>
       )}
-
-      {(() => {
-        const r = menu.row;
-        if (!r) return null;
-        return (
-          <ContextMenu pos={menu.pos} onClose={menu.close} width={210}>
-            <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/jobs/${r.id}`)}>
-              Open
-            </CMItem>
-            <CMSub icon={Circle} label="Status" preview={JOB_STATUS_META[r.status].label}>
-              <CMItem onSelect={() => run(() => markComplete(r.id))}>Mark complete</CMItem>
-              {canViewMoney && r.value > 0 && r.status !== "invoiced" && r.status !== "paid" ? (
-                <CMItem onSelect={() => run(() => markInvoiced(r.id))}>Mark invoiced</CMItem>
-              ) : null}
-              {canViewMoney && r.status !== "paid" ? (
-                <CMItem onSelect={() => run(() => markPaid(r.id))}>Mark as paid</CMItem>
-              ) : null}
-            </CMSub>
-            {isAdmin ? (
-              <CMSub icon={Users} label="Assignee" preview={r.assignedName}>
-                {staff.map((s) => (
-                  <CMItem key={s.id} onSelect={() => run(() => reassignJob(r.id, s.id))}>
-                    <span className="flex items-center gap-2">
-                      <Avatar name={s.name} size="xs" />
-                      {s.isSelf ? `${s.name} (you)` : s.name}
-                    </span>
-                  </CMItem>
-                ))}
-              </CMSub>
-            ) : null}
-            <CMSub icon={BarChart3} label="Priority">
-              {PRIORITIES.map((p) => (
-                <CMItem key={p.level} onSelect={() => run(() => updateJobMeta(r.id, { priority: p.label }))}>
-                  <PriorityBadge level={p.level} size="sm" />
-                </CMItem>
-              ))}
-              <CMItem onSelect={() => run(() => updateJobMeta(r.id, { priority: null }))}>
-                <PriorityBadge level="none" size="sm" />
-              </CMItem>
-            </CMSub>
-            <DateSub onPick={(v) => run(() => updateJobMeta(r.id, { targetDate: v }))} />
-            <CMSep />
-            <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/jobs/${r.id}`)}>
-              Copy link
-            </CMItem>
-          </ContextMenu>
-        );
-      })()}
     </div>
   );
 }

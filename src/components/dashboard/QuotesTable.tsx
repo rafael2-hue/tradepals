@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Search, Download, ArrowRight, Copy } from "@/lib/icons";
 import { QUOTE_STAGE_META, type QuoteRow, type QuoteStage } from "@/lib/quotes-types";
 import { StatusBadge } from "./StatusBadge";
-import { ContextMenu, CMItem, RowDots, useContextMenu } from "./ContextMenu";
+import { RowMenu, RowDots, CMItem } from "./ContextMenu";
 
 const STAGES: QuoteStage[] = ["estimate", "official"];
 
@@ -20,7 +20,6 @@ function copyLink(path: string) {
 
 export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
   const router = useRouter();
-  const menu = useContextMenu<QuoteRow>();
   const [q, setQ] = useState("");
   const [stage, setStage] = useState<QuoteStage | "all">("all");
 
@@ -96,8 +95,19 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
             ) : (
               filtered.map((r) => {
                 const chip = QUOTE_STAGE_META[r.stage];
+                const rowMenu = (
+                  <>
+                    <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/quotes/${r.id}`)}>
+                      Open
+                    </CMItem>
+                    <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/quotes/${r.id}`)}>
+                      Copy link
+                    </CMItem>
+                  </>
+                );
                 return (
-                  <tr key={r.id} onClick={() => router.push(`/dashboard/quotes/${r.id}`)} onContextMenu={(e) => menu.openAt(e, r)} className="group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
+                  <RowMenu key={r.id} menu={rowMenu} width={210}>
+                  <tr onClick={() => router.push(`/dashboard/quotes/${r.id}`)} className="group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
                     <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
                     <td className="px-5 py-3.5">
                       <StatusBadge {...chip} />
@@ -106,9 +116,10 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
                     <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">{r.value ? gbp(r.value) : "—"}</td>
                     <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">{r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}</td>
                     <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                      <RowDots onOpen={(e) => menu.openAt(e, r)} />
+                      <RowDots menu={rowMenu} />
                     </td>
                   </tr>
+                  </RowMenu>
                 );
               })
             )}
@@ -116,21 +127,6 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
         </table>
       </div>
       <p className="mt-3 text-[13px] text-faint">{filtered.length} of {rows.length} {rows.length === 1 ? "quote" : "quotes"}</p>
-
-      {(() => {
-        const r = menu.row;
-        if (!r) return null;
-        return (
-          <ContextMenu pos={menu.pos} onClose={menu.close} width={210}>
-            <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/quotes/${r.id}`)}>
-              Open
-            </CMItem>
-            <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/quotes/${r.id}`)}>
-              Copy link
-            </CMItem>
-          </ContextMenu>
-        );
-      })()}
     </div>
   );
 }

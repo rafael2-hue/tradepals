@@ -1,100 +1,107 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
+import * as ContextMenuPrimitive from "@radix-ui/react-context-menu";
+import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { ChevronRight, DotsThree, type LucideIcon } from "@/lib/icons";
 
-const CMCtx = createContext<{ flipLeft: boolean; close: () => void }>({ flipLeft: false, close: () => {} });
-/** Close the open context menu (e.g. after a custom control like a date input). */
-export const useCMClose = () => useContext(CMCtx).close;
-
 /**
- * Right-click / ⋯ quick-edit menu (WEB-175). A cursor-anchored popover built in the
- * spirit of Menu.tsx but positioned at an x/y point (the `contextmenu` event, which
- * Mac two-finger-click fires) instead of under a button. Dismisses on outside-click,
- * Escape, and select. Property pickers are hover-flyout submenus (CMSub) that reuse
- * the WEB-176 status icons / avatars. One <ContextMenu> per table drives the active
- * row's menu.
+ * Right-click / ⋯ quick-edit menus (WEB-175) — built on Radix UI per design rule #10
+ * ("build on a popover primitive — never hand-rolled"). Radix gives us cursor
+ * positioning, submenu collision/flip, keyboard nav, focus management and
+ * Esc/outside-click dismissal for free — exactly what the hand-rolled first pass got
+ * wrong.
+ *
+ * The right-click menu uses @radix-ui/react-context-menu (the `contextmenu` event,
+ * which Mac two-finger-click fires); the hover ⋯ button uses
+ * @radix-ui/react-dropdown-menu. Both render the SAME content: the CM* item
+ * components read which Radix primitive set to use from KindCtx, so a consumer writes
+ * the menu once and hands the same node to both <RowMenu> (right-click) and <RowDots>
+ * (the ⋯ button). Headless — styled with Tailwind to match Menu.tsx (neutral,
+ * restrained, on-system).
  */
-export type MenuPos = { x: number; y: number } | null;
+type Kind = "context" | "dropdown";
+const KindCtx = createContext<{ kind: Kind; close: () => void }>({ kind: "context", close: () => {} });
 
-export function useContextMenu<T>() {
-  const [pos, setPos] = useState<MenuPos>(null);
-  const [row, setRow] = useState<T | null>(null);
-  const openAt = (e: { clientX: number; clientY: number; preventDefault: () => void }, r: T) => {
-    e.preventDefault();
-    setRow(r);
-    setPos({ x: e.clientX, y: e.clientY });
-  };
-  const close = () => {
-    setPos(null);
-    setRow(null);
-  };
-  return { pos, row, openAt, close, isOpen: pos !== null };
+// ContextMenu* and DropdownMenu* expose identical sub-component APIs at runtime;
+// cast to one type so JSX over the union stays simple (the props we use — onSelect,
+// disabled, className, sideOffset, … — exist on both).
+function prims(kind: Kind): typeof DropdownMenuPrimitive {
+  return (kind === "context" ? ContextMenuPrimitive : DropdownMenuPrimitive) as unknown as typeof DropdownMenuPrimitive;
 }
 
+/** Dismiss the open menu (both primitives close on Escape via their dismiss layer). */
+function dispatchClose() {
+  if (typeof document !== "undefined") {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  }
+}
+
+/** Close the open menu from inside a custom control (e.g. a date input). */
+export const useCMClose = () => useContext(KindCtx).close;
+
 const ROW =
-  "flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-[13px] text-muted transition-colors hover:bg-canvas hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted";
-const PANEL = "rounded-2xl bg-paper p-1 shadow-lift";
+  "flex w-full cursor-default select-none items-center gap-2.5 rounded-lg px-3 py-1.5 text-[13px] text-muted outline-none transition-colors data-[highlighted]:bg-canvas data-[highlighted]:text-ink data-[state=open]:bg-canvas data-[state=open]:text-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-40";
+const PANEL = "z-[61] min-w-[180px] rounded-2xl bg-paper p-1 shadow-lift";
 
-export function ContextMenu({
-  pos,
-  onClose,
+/**
+ * Wrap a row so right-click / two-finger-click opens its menu at the cursor. The
+ * single child (e.g. a <tr>) becomes the Radix context-menu trigger (asChild — no
+ * extra DOM, so table markup stays valid); `menu` is the shared menu content.
+ */
+export function RowMenu({
   children,
-  width = 220,
+  menu,
+  width = 210,
+  disabled,
 }: {
-  pos: MenuPos;
-  onClose: () => void;
   children: ReactNode;
+  menu: ReactNode;
   width?: number;
+  disabled?: boolean;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState<{ left: number; top: number } | null>(null);
-
-  // Clamp to the viewport once mounted (measure the real size).
-  useEffect(() => {
-    if (!pos) {
-      setCoords(null);
-      return;
-    }
-    const m = 8;
-    const w = ref.current?.offsetWidth ?? width;
-    const h = ref.current?.offsetHeight ?? 0;
-    const left = pos.x + w + m > window.innerWidth ? Math.max(m, window.innerWidth - w - m) : pos.x;
-    const top = h && pos.y + h + m > window.innerHeight ? Math.max(m, window.innerHeight - h - m) : pos.y;
-    setCoords({ left, top });
-  }, [pos, width]);
-
-  useEffect(() => {
-    if (!pos) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [pos, onClose]);
-
-  if (!pos) return null;
-  // Submenus flip to the left when the menu opens on the right half of the screen.
-  const flipLeft = pos.x > window.innerWidth / 2;
-
   return (
-    <>
-      <div
-        className="fixed inset-0 z-[60]"
-        onClick={onClose}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          onClose();
-        }}
-        aria-hidden
-      />
-      <div
-        ref={ref}
-        role="menu"
-        style={{ left: coords?.left ?? pos.x, top: coords?.top ?? pos.y, width }}
-        className={`fixed z-[61] ${PANEL}`}
-      >
-        <CMCtx.Provider value={{ flipLeft, close: onClose }}>{children}</CMCtx.Provider>
-      </div>
-    </>
+    <ContextMenuPrimitive.Root>
+      <ContextMenuPrimitive.Trigger asChild disabled={disabled}>
+        {children}
+      </ContextMenuPrimitive.Trigger>
+      <ContextMenuPrimitive.Portal>
+        <ContextMenuPrimitive.Content className={PANEL} style={{ width }} collisionPadding={8}>
+          <KindCtx.Provider value={{ kind: "context", close: dispatchClose }}>{menu}</KindCtx.Provider>
+        </ContextMenuPrimitive.Content>
+      </ContextMenuPrimitive.Portal>
+    </ContextMenuPrimitive.Root>
+  );
+}
+
+/** The hover-revealed ⋯ button for a row's trailing cell — opens the same menu. */
+export function RowDots({
+  menu,
+  width = 210,
+  label = "Row actions",
+}: {
+  menu: ReactNode;
+  width?: number;
+  label?: string;
+}) {
+  return (
+    <DropdownMenuPrimitive.Root>
+      <DropdownMenuPrimitive.Trigger asChild>
+        <button
+          onClick={(e) => e.stopPropagation()}
+          aria-label={label}
+          title={label}
+          className="flex h-7 w-7 items-center justify-center rounded-md text-faint opacity-0 outline-none transition-opacity hover:bg-paper hover:text-ink group-hover:opacity-100 data-[state=open]:opacity-100"
+        >
+          <DotsThree className="h-4 w-4" weight="bold" />
+        </button>
+      </DropdownMenuPrimitive.Trigger>
+      <DropdownMenuPrimitive.Portal>
+        <DropdownMenuPrimitive.Content align="end" sideOffset={4} className={PANEL} style={{ width }} collisionPadding={8}>
+          <KindCtx.Provider value={{ kind: "dropdown", close: dispatchClose }}>{menu}</KindCtx.Provider>
+        </DropdownMenuPrimitive.Content>
+      </DropdownMenuPrimitive.Portal>
+    </DropdownMenuPrimitive.Root>
   );
 }
 
@@ -114,28 +121,24 @@ export function CMItem({
   /** Don't auto-close on select (e.g. multi-pick). Default: close. */
   keepOpen?: boolean;
 }) {
-  const { close } = useContext(CMCtx);
+  const { kind } = useContext(KindCtx);
+  const P = prims(kind);
   return (
-    <button
-      role="menuitem"
+    <P.Item
       disabled={disabled}
-      onClick={() => {
+      onSelect={(e) => {
+        if (keepOpen) e.preventDefault();
         onSelect();
-        if (!keepOpen) close();
       }}
-      className={`${ROW} ${danger ? "text-red-600 hover:!text-red-700" : ""}`}
+      className={`${ROW} ${danger ? "text-red-600 data-[highlighted]:!text-red-700" : ""}`}
     >
       {Icon ? <Icon className="h-4 w-4 shrink-0 text-faint" /> : null}
       <span className="flex-1 text-left">{children}</span>
-    </button>
+    </P.Item>
   );
 }
 
-/**
- * A property picker as a hover-flyout submenu. The flyout sits inside `group/sub`
- * (with a transparent padding bridge) so moving onto it keeps it open; it flips to
- * the left edge when `flipLeft`.
- */
+/** A property picker as a Radix submenu (hover/keyboard, auto flip + collision). */
 export function CMSub({
   icon: Icon,
   label,
@@ -149,49 +152,39 @@ export function CMSub({
   children: ReactNode;
   width?: number;
 }) {
-  const { flipLeft } = useContext(CMCtx);
+  const { kind } = useContext(KindCtx);
+  const P = prims(kind);
   return (
-    <div className="group/sub relative">
-      <button role="menuitem" className={ROW}>
+    <P.Sub>
+      <P.SubTrigger className={ROW}>
         {Icon ? <Icon className="h-4 w-4 shrink-0 text-faint" /> : null}
         <span className="flex-1 text-left">{label}</span>
         {preview ? <span className="max-w-[90px] truncate text-faint">{preview}</span> : null}
         <ChevronRight className="h-3.5 w-3.5 shrink-0 text-faint" />
-      </button>
-      <div
-        className={`invisible absolute top-0 z-[62] opacity-0 transition-opacity group-hover/sub:visible group-hover/sub:opacity-100 ${
-          flipLeft ? "right-full pr-1" : "left-full pl-1"
-        }`}
-      >
-        <div className={`${PANEL} max-h-72 overflow-y-auto`} style={{ width }}>
+      </P.SubTrigger>
+      <P.Portal>
+        <P.SubContent
+          className={`${PANEL} max-h-72 overflow-y-auto`}
+          style={{ width }}
+          sideOffset={4}
+          alignOffset={-4}
+          collisionPadding={8}
+        >
           {children}
-        </div>
-      </div>
-    </div>
+        </P.SubContent>
+      </P.Portal>
+    </P.Sub>
   );
 }
 
 export function CMLabel({ children }: { children: ReactNode }) {
-  return <p className="px-3 pb-1 pt-1.5 text-[11px] font-medium text-faint">{children}</p>;
+  const { kind } = useContext(KindCtx);
+  const P = prims(kind);
+  return <P.Label className="px-3 pb-1 pt-1.5 text-[11px] font-medium text-faint">{children}</P.Label>;
 }
 
 export function CMSep() {
-  return <div className="my-1 h-px bg-line/60" />;
-}
-
-/** The hover-revealed ⋯ trigger for a row's trailing cell. */
-export function RowDots({ onOpen, label = "Row actions" }: { onOpen: (e: React.MouseEvent) => void; label?: string }) {
-  return (
-    <button
-      onClick={(e) => {
-        e.stopPropagation();
-        onOpen(e);
-      }}
-      aria-label={label}
-      title={label}
-      className="flex h-7 w-7 items-center justify-center rounded-md text-faint opacity-0 transition-opacity hover:bg-paper hover:text-ink group-hover:opacity-100 data-[open]:opacity-100"
-    >
-      <DotsThree className="h-4 w-4" weight="bold" />
-    </button>
-  );
+  const { kind } = useContext(KindCtx);
+  const P = prims(kind);
+  return <P.Separator className="my-1 h-px bg-line/60" />;
 }

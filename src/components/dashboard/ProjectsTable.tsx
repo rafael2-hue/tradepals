@@ -6,7 +6,7 @@ import { ArrowUpDown, ArrowRight, Circle, Copy, Trash2, Check } from "@/lib/icon
 import { PROJECT_STATUS_META, PROJECT_STATUSES, type ProjectRow } from "@/lib/projects-types";
 import { updateProjectStatus, deleteProject } from "@/app/dashboard/projects/actions";
 import { StatusBadge } from "./StatusBadge";
-import { ContextMenu, CMItem, CMSub, CMSep, RowDots, useContextMenu } from "./ContextMenu";
+import { RowMenu, RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
 import { useAuth } from "./AuthProvider";
 
 /** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
@@ -19,7 +19,6 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
   const router = useRouter();
   const { isAdmin } = useAuth();
   const [, start] = useTransition();
-  const menu = useContextMenu<ProjectRow>();
   const run = (fn: () => Promise<unknown>) =>
     start(async () => {
       await fn();
@@ -76,11 +75,44 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
             ) : (
               sorted.map((r) => {
                 const chip = PROJECT_STATUS_META[r.status];
+                const rowMenu = (
+                  <>
+                    <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/projects/${r.id}`)}>
+                      Open
+                    </CMItem>
+                    <CMSub icon={Circle} label="Status" preview={PROJECT_STATUS_META[r.status].label}>
+                      {PROJECT_STATUSES.map((s) => (
+                        <CMItem key={s} onSelect={() => run(() => updateProjectStatus(r.id, s))}>
+                          <span className="flex flex-1 items-center justify-between">
+                            <StatusBadge {...PROJECT_STATUS_META[s]} size="sm" />
+                            {r.status === s ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                          </span>
+                        </CMItem>
+                      ))}
+                    </CMSub>
+                    <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/projects/${r.id}`)}>
+                      Copy link
+                    </CMItem>
+                    {isAdmin ? (
+                      <>
+                        <CMSep />
+                        <CMItem
+                          icon={Trash2}
+                          danger
+                          onSelect={() => {
+                            if (confirm("Delete this project?")) run(() => deleteProject(r.id));
+                          }}
+                        >
+                          Delete
+                        </CMItem>
+                      </>
+                    ) : null}
+                  </>
+                );
                 return (
+                  <RowMenu key={r.id} menu={rowMenu} width={210}>
                   <tr
-                    key={r.id}
                     onClick={() => router.push(`/dashboard/projects/${r.id}`)}
-                    onContextMenu={(e) => menu.openAt(e, r)}
                     className="group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
                   >
                     <td className="px-5 py-3.5">
@@ -97,9 +129,10 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                       {new Date(r.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                     </td>
                     <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                      <RowDots onOpen={(e) => menu.openAt(e, r)} />
+                      <RowDots menu={rowMenu} />
                     </td>
                   </tr>
+                  </RowMenu>
                 );
               })
             )}
@@ -109,45 +142,6 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
       <p className="mt-3 text-[13px] text-faint">
         {rows.length} {rows.length === 1 ? "project" : "projects"}
       </p>
-
-      {(() => {
-        const r = menu.row;
-        if (!r) return null;
-        return (
-          <ContextMenu pos={menu.pos} onClose={menu.close} width={210}>
-            <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/projects/${r.id}`)}>
-              Open
-            </CMItem>
-            <CMSub icon={Circle} label="Status" preview={PROJECT_STATUS_META[r.status].label}>
-              {PROJECT_STATUSES.map((s) => (
-                <CMItem key={s} onSelect={() => run(() => updateProjectStatus(r.id, s))}>
-                  <span className="flex flex-1 items-center justify-between">
-                    <StatusBadge {...PROJECT_STATUS_META[s]} size="sm" />
-                    {r.status === s ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
-                  </span>
-                </CMItem>
-              ))}
-            </CMSub>
-            <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/projects/${r.id}`)}>
-              Copy link
-            </CMItem>
-            {isAdmin ? (
-              <>
-                <CMSep />
-                <CMItem
-                  icon={Trash2}
-                  danger
-                  onSelect={() => {
-                    if (confirm("Delete this project?")) run(() => deleteProject(r.id));
-                  }}
-                >
-                  Delete
-                </CMItem>
-              </>
-            ) : null}
-          </ContextMenu>
-        );
-      })()}
     </div>
   );
 }
