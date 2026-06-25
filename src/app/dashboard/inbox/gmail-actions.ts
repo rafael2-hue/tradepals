@@ -1,0 +1,71 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * Web → Gmail edge functions (WEB-171). Thin server actions that invoke the
+ * shared backend's gmail-* functions (SPT-443/455) with the signed-in user's
+ * session, so RLS + the server-side tokens stay where they belong (WEB-16). The
+ * web never sees a token — it only gets normalized emails back.
+ */
+export type GmailMsg = {
+  id: string;
+  threadId: string;
+  from: string;
+  subject: string;
+  date: string;
+  snippet: string;
+  body: string;
+  unread: boolean;
+};
+
+async function invoke(name: string, body?: Record<string, unknown>) {
+  const supabase = await createClient();
+  return supabase.functions.invoke(name, body ? { body } : {});
+}
+
+/** Start the Gmail OAuth connect; returns the Google consent URL to redirect to. */
+export async function gmailConnectUrl(ret: string): Promise<{ ok: boolean; url?: string; error?: string }> {
+  const { data, error } = await invoke("gmail-auth-url", { ret });
+  if (error) return { ok: false, error: "request_failed" };
+  const d = (data ?? {}) as { ok?: boolean; url?: string; error?: string };
+  if (d.ok === false || !d.url) return { ok: false, error: d.error ?? "no_url" };
+  return { ok: true, url: d.url };
+}
+
+/** Inbox list (normalized emails) for the connected Gmail account. */
+export async function listGmail(): Promise<{ ok: boolean; error?: string; account?: string | null; messages?: GmailMsg[] }> {
+  const { data, error } = await invoke("gmail-messages");
+  if (error) return { ok: false, error: "request_failed" };
+  const d = (data ?? {}) as { ok?: boolean; error?: string; account?: string | null; messages?: GmailMsg[] };
+  if (d.ok === false) return { ok: false, error: d.error ?? "error" };
+  return { ok: true, account: d.account ?? null, messages: d.messages ?? [] };
+}
+
+/** Full thread (oldest → newest) for the conversation pane. */
+export async function getGmailThread(
+  threadId: string,
+): Promise<{ ok: boolean; error?: string; messages?: GmailMsg[] }> {
+  const { data, error } = await invoke(`gmail-messages?threadId=${encodeURIComponent(threadId)}`);
+  if (error) return { ok: false, error: "request_failed" };
+  const d = (data ?? {}) as { ok?: boolean; error?: string; messages?: GmailMsg[] };
+  if (d.ok === false) return { ok: false, error: d.error ?? "error" };
+  return { ok: true, messages: d.messages ?? [] };
+}
+
+/** Send a reply on a thread, as the electrician's own address. */
+export async function sendGmail(payload: {
+  to: string;
+  subject: string;
+  body: string;
+  threadId?: string;
+  inReplyTo?: string;
+  references?: string;
+  sourceMessageId?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const { data, error } = await invoke("gmail-send", payload);
+  if (error) return { ok: false, error: "request_failed" };
+  const d = (data ?? {}) as { ok?: boolean; error?: string };
+  if (d.ok === false) return { ok: false, error: d.error ?? "error" };
+  return { ok: true };
+}

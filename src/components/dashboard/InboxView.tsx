@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail, Loader2, StickyNote, FolderKanban } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
+import { gmailConnectUrl, listGmail, getGmailThread, sendGmail, type GmailMsg } from "@/app/dashboard/inbox/gmail-actions";
 import PageHeader from "./PageHeader";
 import type { InboxSource, InboxThread } from "@/lib/inbox";
 
@@ -13,10 +14,8 @@ const LIST_W_MIN = 240;
 const LIST_W_MAX = 640;
 
 /**
- * Per-source tag (WEB-164, founder): a small icon + label so the owner can tell at
- * a glance where each item came from. Distinguished by a distinct icon + a muted
- * tint (never blue — that's money-only). `message` refines to gmail/outlook once a
- * provider is captured (WEB-171); `project` lands with WEB-172.
+ * Per-source tag (WEB-164): a small icon + label so the owner can tell at a glance
+ * where each item came from. Distinct icon + muted tint (never blue — money-only).
  */
 const SOURCE_META: Record<InboxSource, { label: string; Icon: typeof Mail; tint: string }> = {
   note: { label: "Job note", Icon: StickyNote, tint: "text-amber-600" },
@@ -37,26 +36,140 @@ function SourceTag({ source, time }: { source: InboxSource; time?: string }) {
   );
 }
 
-/**
- * Unified Inbox (WEB-164) — the owner's single pane for every conversation. A
- * master-detail two-column view: left = one thread per job (messages + staff
- * notes, most-recent first); right = that thread's full timeline + a reply box.
- * Project comments and real email read/reply plug into this same shell later.
- * Mirrors the jobs-detail two-column pattern (PageHeader + independently
- * scrolling Panels). Neutral palette, no decorative blue (#2); borderless rows (#7).
- */
 const REPLY_INPUT =
   "h-[40px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 const SEND_BTN =
   "flex h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50";
 
+// ── Email helpers (parse "Name <email>" headers; format times) ───────────────
+function emailOf(addr: string): string {
+  const m = addr.match(/<([^>]+)>/);
+  return (m ? m[1] : addr).trim().toLowerCase();
+}
+function nameOf(addr: string): string {
+  const m = addr.match(/^\s*"?([^"<]+?)"?\s*</);
+  if (m && m[1].trim()) return m[1].trim();
+  const email = emailOf(addr);
+  return email.split("@")[0] || email || "Unknown";
+}
+function reSubject(s: string): string {
+  const t = (s || "").trim();
+  return /^re:/i.test(t) ? t : `Re: ${t || "(no subject)"}`;
+}
+function ms(date: string): number {
+  const t = Date.parse(date);
+  return Number.isNaN(t) ? 0 : t;
+}
+const TIME_FMT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+function fmtTime(date: string): string {
+  const t = ms(date);
+  return t ? TIME_FMT.format(new Date(t)) : "";
+}
+
+type UiThread = {
+  key: string;
+  kind: "job" | "email";
+  customer: string;
+  preview: string;
+  lastLabel: string;
+  source: InboxSource;
+  lastTs: number;
+  unreadCount: number;
+  job?: InboxThread;
+  threadId?: string;
+};
+
+function groupEmails(msgs: GmailMsg[]): UiThread[] {
+  const by = new Map<string, GmailMsg[]>();
+  for (const m of msgs) {
+    const a = by.get(m.threadId) ?? [];
+    a.push(m);
+    by.set(m.threadId, a);
+  }
+  const out: UiThread[] = [];
+  for (const [threadId, list] of by) {
+    list.sort((a, b) => ms(a.date) - ms(b.date));
+    const latest = list[list.length - 1];
+    out.push({
+      key: `mail:${threadId}`,
+      kind: "email",
+      threadId,
+      customer: nameOf(latest.from),
+      preview: (latest.snippet || latest.subject || "").replace(/\s+/g, " ").trim(),
+      lastLabel: fmtTime(latest.date),
+      source: "gmail",
+      lastTs: ms(latest.date),
+      unreadCount: list.filter((m) => m.unread).length,
+    });
+  }
+  return out;
+}
+
 export default function InboxView({ threads, unreadCount }: { threads: InboxThread[]; unreadCount: number }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [activeId, setActiveId] = useState<string | null>(threads[0]?.jobId ?? null);
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [draft, setDraft] = useState("");
   const [leftWidth, setLeftWidth] = useState(340); // list pane width (WEB-180, draggable)
+
+  // Gmail (WEB-171): connection state + email threads + per-thread messages cache.
+  const [gmailStatus, setGmailStatus] = useState<"loading" | "connected" | "off" | "error">("loading");
+  const [gmailAccount, setGmailAccount] = useState<string | null>(null);
+  const [emailThreads, setEmailThreads] = useState<UiThread[]>([]);
+  const [emailMsgs, setEmailMsgs] = useState<Record<string, GmailMsg[]>>({});
+  const [connecting, startConnect] = useTransition();
+
+  const jobItems: UiThread[] = useMemo(
+    () =>
+      threads.map((t) => ({
+        key: `job:${t.jobId}`,
+        kind: "job" as const,
+        customer: t.customer,
+        preview: t.preview,
+        lastLabel: t.lastLabel,
+        source: t.lastSource,
+        lastTs: t.lastTs,
+        unreadCount: t.unreadCount,
+        job: t,
+      })),
+    [threads],
+  );
+
+  const allItems = useMemo(
+    () => [...jobItems, ...emailThreads].sort((a, b) => b.lastTs - a.lastTs),
+    [jobItems, emailThreads],
+  );
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  // Default selection once threads exist.
+  useEffect(() => {
+    if (!activeKey && allItems.length) setActiveKey(allItems[0].key);
+  }, [allItems, activeKey]);
+
+  const visible = useMemo(
+    () => (filter === "unread" ? allItems.filter((t) => t.unreadCount > 0) : allItems),
+    [allItems, filter],
+  );
+  const active = allItems.find((t) => t.key === activeKey) ?? null;
+  const totalUnread = unreadCount + emailThreads.reduce((s, t) => s + t.unreadCount, 0);
+
+  // Load the connected Gmail inbox on mount (and after returning from consent).
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const r = await listGmail();
+      if (!alive) return;
+      if (!r.ok) {
+        setGmailStatus(r.error === "not_connected" ? "off" : "error");
+        return;
+      }
+      setGmailStatus("connected");
+      setGmailAccount(r.account ?? null);
+      setEmailThreads(groupEmails(r.messages ?? []));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Restore the persisted split width.
   useEffect(() => {
@@ -64,7 +177,6 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     if (saved >= LIST_W_MIN && saved <= LIST_W_MAX) setLeftWidth(saved);
   }, []);
 
-  // Drag the vertical divider to resize the list ↔ conversation split; persist on release.
   function startResize(e: React.MouseEvent) {
     e.preventDefault();
     const startX = e.clientX;
@@ -82,27 +194,57 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     document.addEventListener("mouseup", onUp);
   }
 
-  const visible = useMemo(
-    () => (filter === "unread" ? threads.filter((t) => t.unreadCount > 0) : threads),
-    [threads, filter],
-  );
-  // Resolve from the full list so the open thread stays visible even once it's
-  // read and filtered out of the "unread" list.
-  const active = threads.find((t) => t.jobId === activeId) ?? null;
-
-  function openThread(t: InboxThread) {
-    setActiveId(t.jobId);
+  function openThread(t: UiThread) {
+    setActiveKey(t.key);
     setDraft("");
-    if (t.unreadCount > 0) start(async () => { await markThreadRead(t.jobId); router.refresh(); });
+    if (t.kind === "job") {
+      if (t.unreadCount > 0) start(async () => { await markThreadRead(t.job!.jobId); router.refresh(); });
+    } else if (!emailMsgs[t.threadId!]) {
+      start(async () => {
+        const r = await getGmailThread(t.threadId!);
+        if (r.ok) setEmailMsgs((m) => ({ ...m, [t.threadId!]: r.messages ?? [] }));
+      });
+    }
+  }
+
+  function connectGmail() {
+    startConnect(async () => {
+      const ret = window.location.origin + window.location.pathname; // back to the Inbox, no query
+      const r = await gmailConnectUrl(ret);
+      if (r.ok && r.url) window.location.href = r.url;
+    });
   }
 
   function send() {
     if (!active || !draft.trim()) return;
+    if (active.kind === "job") {
+      start(async () => {
+        const r = await replyToJob(active.job!.jobId, draft);
+        if (!r.error) {
+          setDraft("");
+          router.refresh();
+        }
+      });
+      return;
+    }
+    // Email reply — reply to the latest inbound message in the thread.
+    const msgs = emailMsgs[active.threadId!] ?? [];
+    const target = [...msgs].reverse().find((m) => emailOf(m.from) !== (gmailAccount ?? "").toLowerCase()) ?? msgs[msgs.length - 1];
+    if (!target) return;
+    const body = draft;
     start(async () => {
-      const r = await replyToJob(active.jobId, draft);
-      if (!r.error) {
+      const r = await sendGmail({
+        to: target.from,
+        subject: reSubject(target.subject),
+        body,
+        threadId: active.threadId,
+        sourceMessageId: target.id,
+      });
+      if (r.ok) {
         setDraft("");
-        router.refresh();
+        const t = await getGmailThread(active.threadId!);
+        if (t.ok) setEmailMsgs((m) => ({ ...m, [active.threadId!]: t.messages ?? [] }));
+        setEmailThreads((arr) => arr.map((x) => (x.key === active.key ? { ...x, unreadCount: 0 } : x)));
       }
     });
   }
@@ -125,8 +267,8 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
           breadcrumb={[{ label: "Inbox" }]}
           title="Inbox"
           titleAccessory={
-            unreadCount > 0 ? (
-              <span className="rounded-full bg-ink px-2 py-0.5 text-[12px] font-medium text-white">{unreadCount}</span>
+            totalUnread > 0 ? (
+              <span className="rounded-full bg-ink px-2 py-0.5 text-[12px] font-medium text-white">{totalUnread}</span>
             ) : null
           }
           actions={
@@ -149,8 +291,7 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
         />
       </div>
 
-      {/* Single-canvas two-pane (WEB-180): list ↔ conversation inside the one white
-          box, split by one full-height draggable divider — no inner cards. */}
+      {/* Single-canvas two-pane (WEB-180): list ↔ conversation in one white box. */}
       <div
         className="flex min-h-0 flex-1 flex-col lg:flex-row"
         style={{ "--inbox-left": `${leftWidth}px` } as React.CSSProperties}
@@ -164,13 +305,13 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
               </p>
             ) : (
               visible.map((t) => {
-                const sm = SOURCE_META[t.lastSource];
+                const sm = SOURCE_META[t.source];
                 return (
                   <button
-                    key={t.jobId}
+                    key={t.key}
                     onClick={() => openThread(t)}
                     className={`flex w-full flex-col gap-0.5 px-4 py-2.5 text-left transition-colors ${
-                      t.jobId === activeId ? "bg-canvas" : "hover:bg-canvas"
+                      t.key === activeKey ? "bg-canvas" : "hover:bg-canvas"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -194,14 +335,23 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
               })
             )}
           </div>
-          {/* Connect-email entry point (SPT-442 capture / SPT-455 OAuth land here). */}
-          <Link
-            href="/dashboard/integrations"
-            className="flex shrink-0 items-center gap-2 px-4 py-3 text-[12px] text-muted hover:text-ink"
-          >
-            <Mail className="h-4 w-4 shrink-0 text-faint" />
-            Connect an email account
-          </Link>
+
+          {/* Connect / connected-account row (WEB-171). */}
+          {gmailStatus === "connected" ? (
+            <div className="flex shrink-0 items-center gap-2 px-4 py-3 text-[12px] text-muted">
+              <Mail className="h-4 w-4 shrink-0 text-rose-500" />
+              <span className="truncate">{gmailAccount ? `Gmail · ${gmailAccount}` : "Gmail connected"}</span>
+            </div>
+          ) : (
+            <button
+              onClick={connectGmail}
+              disabled={connecting || gmailStatus === "loading"}
+              className="flex shrink-0 items-center gap-2 px-4 py-3 text-left text-[12px] text-muted hover:text-ink disabled:opacity-50"
+            >
+              {connecting ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Mail className="h-4 w-4 shrink-0 text-faint" />}
+              {gmailStatus === "loading" ? "Checking email…" : "Connect a Gmail account"}
+            </button>
+          )}
         </div>
 
         {/* Draggable divider (lg only) — a subtle full-height line; highlights on hover. */}
@@ -214,19 +364,27 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
           <span className="w-px bg-line transition-colors group-hover/resize:bg-ink/30" />
         </div>
 
-        {/* Right — conversation (top border on mobile in lieu of the vertical divider) */}
+        {/* Right — conversation */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-t border-line lg:border-t-0">
-          {active ? (
+          {!active ? (
+            <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center text-center">
+              <Mail className="h-8 w-8 text-faint" strokeWidth={1.5} />
+              <p className="mt-3 text-[13px] font-medium text-ink">No conversation selected</p>
+              <p className="mt-1 max-w-sm text-[13px] text-faint">
+                Pick a thread on the left to read it and reply. Customer emails, Gmail and staff job-notes land here.
+              </p>
+            </div>
+          ) : active.kind === "job" ? (
             <>
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-medium text-ink">{active.customer}</p>
                   <p className="text-[11px] text-faint">
-                    {active.entries.length} message{active.entries.length === 1 ? "" : "s"}
+                    {active.job!.entries.length} message{active.job!.entries.length === 1 ? "" : "s"}
                   </p>
                 </div>
                 <Link
-                  href={`/dashboard/jobs/${active.jobId}`}
+                  href={`/dashboard/jobs/${active.job!.jobId}`}
                   className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium text-muted hover:text-ink"
                 >
                   View job
@@ -234,7 +392,7 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
               </div>
 
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
-                {active.entries.map((e) => {
+                {active.job!.entries.map((e) => {
                   const mine = e.kind === "message" && e.senderType === "electrician";
                   return (
                     <div key={e.id} className={`flex flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
@@ -271,13 +429,54 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
               </div>
             </>
           ) : (
-            <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center text-center">
-              <Mail className="h-8 w-8 text-faint" strokeWidth={1.5} />
-              <p className="mt-3 text-[13px] font-medium text-ink">No conversation selected</p>
-              <p className="mt-1 max-w-sm text-[13px] text-faint">
-                Pick a thread on the left to read it and reply. Customer emails and staff job-notes land here.
-              </p>
-            </div>
+            <>
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-medium text-ink">{active.customer}</p>
+                  <p className="truncate text-[11px] text-faint">
+                    {emailMsgs[active.threadId!]?.[0]?.subject || "Email thread"}
+                  </p>
+                </div>
+                <SourceTag source="gmail" />
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+                {!emailMsgs[active.threadId!] ? (
+                  <p className="flex items-center gap-2 text-[13px] text-faint">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+                  </p>
+                ) : (
+                  emailMsgs[active.threadId!].map((m) => {
+                    const mine = emailOf(m.from) === (gmailAccount ?? "").toLowerCase();
+                    return (
+                      <div key={m.id} className={`flex flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
+                        <SourceTag source="gmail" time={`${mine ? "You" : nameOf(m.from)} · ${fmtTime(m.date)}`} />
+                        <div
+                          className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[13px] ${
+                            mine ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
+                          }`}
+                        >
+                          <p className="whitespace-pre-wrap">{(m.body || m.snippet || "").trim()}</p>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2 border-t border-line p-3">
+                <input
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && send()}
+                  placeholder={`Reply to ${active.customer}…`}
+                  className={REPLY_INPUT}
+                />
+                <button onClick={send} disabled={pending || !draft.trim() || !emailMsgs[active.threadId!]} className={SEND_BTN}>
+                  {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send
+                </button>
+              </div>
+            </>
           )}
         </div>
       </div>
