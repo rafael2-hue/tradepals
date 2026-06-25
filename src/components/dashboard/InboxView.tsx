@@ -1,13 +1,16 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail, Loader2, StickyNote, FolderKanban } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
 import PageHeader from "./PageHeader";
-import Panel from "./Panel";
 import type { InboxSource, InboxThread } from "@/lib/inbox";
+
+const LIST_W_KEY = "tp.inbox.listWidth";
+const LIST_W_MIN = 240;
+const LIST_W_MAX = 640;
 
 /**
  * Per-source tag (WEB-164, founder): a small icon + label so the owner can tell at
@@ -53,6 +56,31 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   const [activeId, setActiveId] = useState<string | null>(threads[0]?.jobId ?? null);
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [draft, setDraft] = useState("");
+  const [leftWidth, setLeftWidth] = useState(340); // list pane width (WEB-180, draggable)
+
+  // Restore the persisted split width.
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(LIST_W_KEY));
+    if (saved >= LIST_W_MIN && saved <= LIST_W_MAX) setLeftWidth(saved);
+  }, []);
+
+  // Drag the vertical divider to resize the list ↔ conversation split; persist on release.
+  function startResize(e: React.MouseEvent) {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = leftWidth;
+    const clamp = (w: number) => Math.min(LIST_W_MAX, Math.max(LIST_W_MIN, w));
+    const onMove = (ev: MouseEvent) => setLeftWidth(clamp(startW + (ev.clientX - startX)));
+    const onUp = (ev: MouseEvent) => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+      document.body.style.userSelect = "";
+      localStorage.setItem(LIST_W_KEY, String(Math.round(clamp(startW + (ev.clientX - startX)))));
+    };
+    document.body.style.userSelect = "none";
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }
 
   const visible = useMemo(
     () => (filter === "unread" ? threads.filter((t) => t.unreadCount > 0) : threads),
@@ -91,37 +119,44 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   );
 
   return (
-    <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
-      <PageHeader
-        breadcrumb={[{ label: "Inbox" }]}
-        title="Inbox"
-        titleAccessory={
-          unreadCount > 0 ? (
-            <span className="rounded-full bg-ink px-2 py-0.5 text-[12px] font-medium text-white">{unreadCount}</span>
-          ) : null
-        }
-        actions={
-          <div className="flex items-center gap-1">
-            <div className="flex items-center rounded-full bg-paper p-0.5 shadow-button">
-              {seg("all", "All")}
-              {seg("unread", "Unread")}
+    <div className="flex h-full flex-col overflow-hidden">
+      <div className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-6">
+        <PageHeader
+          breadcrumb={[{ label: "Inbox" }]}
+          title="Inbox"
+          titleAccessory={
+            unreadCount > 0 ? (
+              <span className="rounded-full bg-ink px-2 py-0.5 text-[12px] font-medium text-white">{unreadCount}</span>
+            ) : null
+          }
+          actions={
+            <div className="flex items-center gap-1">
+              <div className="flex items-center rounded-full bg-paper p-0.5 shadow-button">
+                {seg("all", "All")}
+                {seg("unread", "Unread")}
+              </div>
+              {unreadCount > 0 ? (
+                <button
+                  onClick={() => start(async () => { await markAllRead(); router.refresh(); })}
+                  disabled={pending}
+                  className="ml-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-muted hover:text-ink disabled:opacity-50"
+                >
+                  Mark all read
+                </button>
+              ) : null}
             </div>
-            {unreadCount > 0 ? (
-              <button
-                onClick={() => start(async () => { await markAllRead(); router.refresh(); })}
-                disabled={pending}
-                className="ml-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-muted hover:text-ink disabled:opacity-50"
-              >
-                Mark all read
-              </button>
-            ) : null}
-          </div>
-        }
-      />
+          }
+        />
+      </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 pt-4 lg:flex-row lg:gap-5">
+      {/* Single-canvas two-pane (WEB-180): list ↔ conversation inside the one white
+          box, split by one full-height draggable divider — no inner cards. */}
+      <div
+        className="flex min-h-0 flex-1 flex-col lg:flex-row"
+        style={{ "--inbox-left": `${leftWidth}px` } as React.CSSProperties}
+      >
         {/* Left — thread list */}
-        <Panel className="flex max-h-[40vh] min-h-0 flex-col overflow-hidden lg:max-h-none lg:w-[340px] lg:shrink-0">
+        <div className="flex max-h-[42vh] min-h-0 w-full flex-col overflow-hidden lg:max-h-none lg:w-[var(--inbox-left)] lg:shrink-0">
           <div className="min-h-0 flex-1 overflow-y-auto py-1">
             {visible.length === 0 ? (
               <p className="px-4 py-6 text-center text-[13px] text-faint">
@@ -167,10 +202,20 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
             <Mail className="h-4 w-4 shrink-0 text-faint" />
             Connect an email account
           </Link>
-        </Panel>
+        </div>
 
-        {/* Right — conversation */}
-        <Panel className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Draggable divider (lg only) — a subtle full-height line; highlights on hover. */}
+        <div
+          onMouseDown={startResize}
+          role="separator"
+          aria-orientation="vertical"
+          className="group/resize hidden w-3 shrink-0 cursor-col-resize items-stretch justify-center lg:flex"
+        >
+          <span className="w-px bg-line transition-colors group-hover/resize:bg-ink/30" />
+        </div>
+
+        {/* Right — conversation (top border on mobile in lieu of the vertical divider) */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-t border-line lg:border-t-0">
           {active ? (
             <>
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
@@ -234,7 +279,7 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
               </p>
             </div>
           )}
-        </Panel>
+        </div>
       </div>
     </div>
   );
