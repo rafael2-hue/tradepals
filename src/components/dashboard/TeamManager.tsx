@@ -10,6 +10,7 @@ import {
   type StaffMember,
   type StaffInvite,
   type StaffCapability,
+  type StaffPresence,
 } from "@/lib/team-types";
 import { inviteStaff, cancelStaffInvite, setStaffPermission, setStaffRole } from "@/app/dashboard/team/actions";
 
@@ -48,7 +49,7 @@ function Switch({
   );
 }
 
-function MemberCard({ member, active }: { member: StaffMember; active: number }) {
+function MemberCard({ member, active, presence }: { member: StaffMember; active: number; presence: StaffPresence | null }) {
   const router = useRouter();
   const role = ROLE_META[member.account_role];
   const isEmployee = member.account_role === "employee";
@@ -116,9 +117,24 @@ function MemberCard({ member, active }: { member: StaffMember; active: number })
         )}
       </div>
 
+      {/* Oversight presence (WEB-130) — derived from job assignment. */}
+      <div className="mt-3 flex items-center gap-2 text-[13px]">
+        <span className={`h-2 w-2 shrink-0 rounded-full ${presence?.currentJob ? "bg-amber-500" : "bg-green-500"}`} aria-hidden />
+        {presence?.currentJob ? (
+          <span className="min-w-0 truncate text-ink">
+            On a job ·{" "}
+            <Link href={`/dashboard/jobs/${presence.currentJob.id}`} className="font-medium text-ink hover:underline">
+              {presence.currentJob.customer}
+            </Link>
+          </span>
+        ) : (
+          <span className="text-muted">Available</span>
+        )}
+      </div>
+
       <Link
         href={`/dashboard/jobs?assignee=${member.id}`}
-        className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
+        className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
       >
         <Briefcase className="h-3.5 w-3.5" />
         {active} active {active === 1 ? "job" : "jobs"} · View
@@ -151,10 +167,12 @@ export default function TeamManager({
   staff,
   invites,
   activeCounts,
+  presence,
 }: {
   staff: StaffMember[];
   invites: StaffInvite[];
   activeCounts: Record<string, number>;
+  presence: Record<string, StaffPresence>;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -253,12 +271,15 @@ export default function TeamManager({
 
       {/* Roster */}
       <section>
-        <h2 className="mb-3 text-[13px] font-semibold text-ink">
+        <h2 className="mb-1 text-[13px] font-semibold text-ink">
           Team <span className="text-faint">· {staff.length}</span>
         </h2>
+        <p className="mb-3 text-[12px] text-faint">
+          Status is derived from job assignment. Live presence (travelling / off) and location arrive from the app.
+        </p>
         <div className="space-y-4">
           {staff.map((m) => (
-            <MemberCard key={m.id} member={m} active={activeCounts[m.id] ?? 0} />
+            <MemberCard key={m.id} member={m} active={activeCounts[m.id] ?? 0} presence={presence[m.id] ?? null} />
           ))}
         </div>
       </section>

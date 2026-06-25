@@ -20,6 +20,16 @@ export type StaffInvite = {
 };
 
 /**
+ * Staff oversight presence (WEB-130). Derived web-side from job assignment — the
+ * member's most recent active (not-completed) assigned job is their "current job".
+ * True live presence (travelling / off), a last-active heartbeat and GPS are
+ * captured mobile-side and land later (SPT companion).
+ */
+export type StaffPresence = {
+  currentJob: { id: string; customer: string } | null;
+};
+
+/**
  * SPT-387 capabilities an admin can grant an individual employee. Owner/admin
  * implicitly have ALL of these; employees start with none. Keep in lockstep
  * with the app's STAFF_CAPABILITIES + migration 050's set_staff_permission().
