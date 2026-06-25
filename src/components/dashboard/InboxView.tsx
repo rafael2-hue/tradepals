@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, Loader2, StickyNote, FolderKanban } from "@/lib/icons";
+import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
 import { gmailConnectUrl, listGmail, getGmailThread, sendGmail, type GmailMsg } from "@/app/dashboard/inbox/gmail-actions";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email";
@@ -153,24 +153,33 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   const active = allItems.find((t) => t.key === activeKey) ?? null;
   const totalUnread = unreadCount + emailThreads.reduce((s, t) => s + t.unreadCount, 0);
 
-  // Load the connected Gmail inbox on mount (and after returning from consent).
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const r = await listGmail();
-      if (!alive) return;
-      if (!r.ok) {
-        setGmailStatus(r.error === "not_connected" ? "off" : "error");
-        return;
-      }
-      setGmailStatus("connected");
-      setGmailAccount(r.account ?? null);
-      setEmailThreads(groupEmails(r.messages ?? []));
-    })();
-    return () => {
-      alive = false;
-    };
+  // Load the connected Gmail inbox (on mount, after returning from consent, and on
+  // manual refresh — WEB-185).
+  const [refreshing, setRefreshing] = useState(false);
+  const loadGmail = useCallback(async () => {
+    const r = await listGmail();
+    if (!r.ok) {
+      setGmailStatus(r.error === "not_connected" ? "off" : "error");
+      return;
+    }
+    setGmailStatus("connected");
+    setGmailAccount(r.account ?? null);
+    setEmailThreads(groupEmails(r.messages ?? []));
   }, []);
+
+  useEffect(() => {
+    void loadGmail();
+  }, [loadGmail]);
+
+  // Pull newly-arrived email + notes without a full page reload (WEB-185): re-fetch
+  // Gmail, and revalidate the server-rendered job notes/comments. The unread badge
+  // (totalUnread) recomputes from both once they land.
+  async function refresh() {
+    setRefreshing(true);
+    await loadGmail();
+    router.refresh();
+    setRefreshing(false);
+  }
 
   // Restore the persisted split width.
   useEffect(() => {
@@ -278,6 +287,15 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
                 {seg("all", "All")}
                 {seg("unread", "Unread")}
               </div>
+              <button
+                onClick={refresh}
+                disabled={refreshing}
+                aria-label="Refresh inbox"
+                title="Refresh"
+                className="ml-1 flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink disabled:opacity-50"
+              >
+                <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+              </button>
               {unreadCount > 0 ? (
                 <button
                   onClick={() => start(async () => { await markAllRead(); router.refresh(); })}
