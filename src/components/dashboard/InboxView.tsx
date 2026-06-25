@@ -95,7 +95,16 @@ type UiThread = {
   starred?: boolean; // email: any message in the thread starred (WEB-186)
 };
 
-function groupEmails(msgs: GmailMsg[]): UiThread[] {
+// Folders (WEB-192) — each maps to a Gmail `q`; `outgoing` shows the recipient
+// (Sent); `showJobs` keeps internal job notes only in the Inbox view.
+type FolderKey = "inbox" | "sent" | "archived";
+const FOLDERS: { key: FolderKey; label: string; q?: string; outgoing: boolean; showJobs: boolean }[] = [
+  { key: "inbox", label: "Inbox", outgoing: false, showJobs: true },
+  { key: "sent", label: "Sent", q: "in:sent", outgoing: true, showJobs: false },
+  { key: "archived", label: "Archived", q: "-in:inbox -in:trash -in:spam", outgoing: false, showJobs: false },
+];
+
+function groupEmails(msgs: GmailMsg[], outgoing = false): UiThread[] {
   const by = new Map<string, GmailMsg[]>();
   for (const m of msgs) {
     const a = by.get(m.threadId) ?? [];
@@ -110,7 +119,7 @@ function groupEmails(msgs: GmailMsg[]): UiThread[] {
       key: `mail:${threadId}`,
       kind: "email",
       threadId,
-      customer: nameOf(latest.from),
+      customer: nameOf(outgoing ? latest.to : latest.from),
       preview: (latest.snippet || latest.subject || "").replace(/\s+/g, " ").trim(),
       lastLabel: fmtTime(latest.date),
       source: "gmail",
@@ -141,6 +150,8 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   const [query, setQuery] = useState(""); // inbox search (WEB-191)
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [searching, setSearching] = useState(false);
+  const [folder, setFolder] = useState<FolderKey>("inbox"); // Sent/Archived folders (WEB-192)
+  const folderCfg = FOLDERS.find((f) => f.key === folder)!;
 
   const jobItems: UiThread[] = useMemo(
     () =>
@@ -162,13 +173,14 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   // (server-side `q`); filter the job notes/comments client-side; merge + sort.
   const allItems = useMemo(() => {
     const qq = debouncedQuery.toLowerCase();
+    const base = folderCfg.showJobs ? jobItems : []; // job notes/comments live in the Inbox folder only
     const jobs = qq
-      ? jobItems.filter((t) =>
+      ? base.filter((t) =>
           [t.customer, t.preview, ...(t.job?.entries.map((e) => e.body) ?? [])].join(" ").toLowerCase().includes(qq),
         )
-      : jobItems;
+      : base;
     return [...jobs, ...emailThreads].sort((a, b) => b.lastTs - a.lastTs);
-  }, [jobItems, emailThreads, debouncedQuery]);
+  }, [jobItems, emailThreads, debouncedQuery, folderCfg.showJobs]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   // Keep a valid selection — pick the first item when none is selected or the current
   // one falls out of view (archived, or filtered out by search — WEB-191).
@@ -187,13 +199,15 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   // refresh) so it updates/clears live. No count is shown in the panel header.
   const emailUnread = emailThreads.reduce((s, t) => s + t.unreadCount, 0);
   useEffect(() => {
-    if (debouncedQuery) return; // search results shouldn't skew the inbox unread badge
+    // Only the Inbox folder (no active search) feeds the inbox unread badge (WEB-182).
+    if (folder !== "inbox" || debouncedQuery) return;
     signalInboxUnread(emailUnread);
-  }, [emailUnread, unreadCount, debouncedQuery]);
+  }, [emailUnread, unreadCount, folder, debouncedQuery]);
 
-  // Load Gmail for the current view — `q` is a Gmail search (WEB-191); undefined = inbox.
+  // Load Gmail for the current view — `q` is a Gmail search/folder filter; `outgoing`
+  // shows recipients (Sent). undefined q = inbox.
   const [refreshing, setRefreshing] = useState(false);
-  const loadGmail = useCallback(async (q?: string) => {
+  const loadGmail = useCallback(async (q?: string, outgoing = false) => {
     const r = await listGmail(q);
     if (!r.ok) {
       setGmailStatus(r.error === "not_connected" ? "off" : "error");
@@ -201,25 +215,28 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     }
     setGmailStatus("connected");
     setGmailAccount(r.account ?? null);
-    setEmailThreads(groupEmails(r.messages ?? []));
+    setEmailThreads(groupEmails(r.messages ?? [], outgoing));
   }, []);
 
-  // Debounce the search box, then (re)load emails for the query; "" = inbox. Runs on
-  // mount too (debouncedQuery starts "").
+  // Debounce the search box, then (re)load emails for the active folder + query. The
+  // folder's `q` (in:sent / archived) is ANDed with the search; "" = that folder's
+  // default. Runs on mount and on every folder/search change.
   useEffect(() => {
     const id = setTimeout(() => setDebouncedQuery(query.trim()), 300);
     return () => clearTimeout(id);
   }, [query]);
   useEffect(() => {
+    const q = [folderCfg.q, debouncedQuery].filter(Boolean).join(" ").trim() || undefined;
     setSearching(true);
-    void loadGmail(debouncedQuery || undefined).finally(() => setSearching(false));
-  }, [debouncedQuery, loadGmail]);
+    void loadGmail(q, folderCfg.outgoing).finally(() => setSearching(false));
+  }, [folderCfg.q, folderCfg.outgoing, debouncedQuery, loadGmail]);
 
   // Pull newly-arrived email + notes without a full page reload (WEB-185): re-fetch
-  // Gmail (for the current query) + revalidate the server-rendered notes.
+  // Gmail (current folder + query) + revalidate the server-rendered notes.
   async function refresh() {
     setRefreshing(true);
-    await loadGmail(debouncedQuery || undefined);
+    const q = [folderCfg.q, debouncedQuery].filter(Boolean).join(" ").trim() || undefined;
+    await loadGmail(q, folderCfg.outgoing);
     router.refresh();
     setRefreshing(false);
   }
@@ -364,6 +381,21 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     </button>
   );
 
+  const folderSeg = (f: (typeof FOLDERS)[number]) => (
+    <button
+      key={f.key}
+      onClick={() => {
+        setFolder(f.key);
+        setSelectedEmails(new Set());
+      }}
+      className={`rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors ${
+        folder === f.key ? "bg-canvas text-ink" : "text-muted hover:text-ink"
+      }`}
+    >
+      {f.label}
+    </button>
+  );
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <div className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-6">
@@ -395,6 +427,7 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
                   )
                 ) : null}
               </div>
+              <div className="flex items-center rounded-full bg-paper p-0.5 shadow-button">{FOLDERS.map(folderSeg)}</div>
               <div className="flex items-center rounded-full bg-paper p-0.5 shadow-button">
                 {seg("all", "All")}
                 {seg("unread", "Unread")}

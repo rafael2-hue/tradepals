@@ -12,6 +12,7 @@ export type GmailMsg = {
   id: string;
   threadId: string;
   from: string;
+  to: string; // recipient(s) — Sent folder display (WEB-192)
   subject: string;
   date: string;
   snippet: string;
