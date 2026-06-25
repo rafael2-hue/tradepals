@@ -60,6 +60,10 @@ Properties: **Priority** is a 3-bar set (`PriorityBadge`) — no-priority = fain
 
 Entity mappings live in `lib/{jobs,invoices,projects,certificates,quotes}-types.ts`. Exception: BS 7671 observation codes (C1/C2/C3/FI) keep their domain severity colours — they're codes, not statuses.
 
+## Type scale
+
+One shared scale in `src/lib/type-scale.ts` — never set ad-hoc font sizes per component. `item` (13px medium) is for dropdown/menu rows; **`navItem` (14px medium) is a touch larger for the sidebar nav** so the primary navigation reads clearly (WEB-181) — used only in `DashboardNav` / `SettingsNav`, with 15px icons. Section labels stay smaller (`sectionLabel`, 12px). The one big size is `pageTitle`.
+
 ## Responsive
 
 Below `lg` the fixed-canvas behaviour is dropped (`lg:` prefixes): pages flow normally and `<main>` scrolls; record-view panels stack into one scroll. The sidebar is desktop-only (`lg:flex`) — mobile nav is a separate, not-yet-built concern.

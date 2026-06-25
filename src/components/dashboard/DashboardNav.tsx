@@ -89,11 +89,11 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
   return (
     <Link
       href={href}
-      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 ${TYPE.item} transition-colors ${
+      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 ${TYPE.navItem} transition-colors ${
         active ? "bg-line text-ink" : "text-muted hover:bg-line hover:text-ink"
       }`}
     >
-      <Icon size={14} strokeWidth={2} className="shrink-0" />
+      <Icon size={15} strokeWidth={2} className="shrink-0" />
       <span>{label}</span>
       {badge > 0 ? (
         <span className="ml-auto rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-medium leading-none text-white">

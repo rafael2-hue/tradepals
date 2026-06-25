@@ -31,9 +31,9 @@ export default function SettingsNav() {
     <nav className="flex flex-col gap-2 px-3">
       <Link
         href="/dashboard/inbox"
-        className={`flex items-center gap-2 rounded-xl px-3 py-2 ${TYPE.item} text-muted transition-colors hover:bg-line hover:text-ink`}
+        className={`flex items-center gap-2 rounded-xl px-3 py-2 ${TYPE.navItem} text-muted transition-colors hover:bg-line hover:text-ink`}
       >
-        <ChevronLeft size={14} strokeWidth={2} className="shrink-0" />
+        <ChevronLeft size={15} strokeWidth={2} className="shrink-0" />
         Back to workspace
       </Link>
 
@@ -56,11 +56,11 @@ export default function SettingsNav() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-2.5 rounded-xl px-3 py-2 ${TYPE.item} transition-colors ${
+                className={`flex items-center gap-2.5 rounded-xl px-3 py-2 ${TYPE.navItem} transition-colors ${
                   active ? "bg-line text-ink" : "text-muted hover:bg-line hover:text-ink"
                 }`}
               >
-                <item.icon size={14} strokeWidth={2} className="shrink-0" />
+                <item.icon size={15} strokeWidth={2} className="shrink-0" />
                 <span>{item.label}</span>
               </Link>
             );

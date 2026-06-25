@@ -7,8 +7,11 @@
 export const TYPE = {
   /** Company / workspace name — the top-left profile trigger (slim, not bold). */
   trigger: "text-[13px] font-medium",
-  /** Every nav item + dropdown menu item — one size, medium. */
+  /** Every dropdown / menu item — one size, medium. */
   item: "text-[13px] font-medium",
+  /** Sidebar nav items — a touch larger than menu items so the primary nav reads
+   *  clearly (WEB-181, ~5% up from `item`). Sidebar nav only, not dropdowns. */
+  navItem: "text-[14px] font-medium",
   /** Section group labels (e.g. "Workspace") — smaller, muted, normal case (WEB-121). */
   sectionLabel: "text-[12px] font-medium",
   /** The one larger size — a page heading inside the canvas. */
