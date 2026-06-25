@@ -82,6 +82,7 @@ import {
   Image as _Image,
   Link as _Link,
   Circle as _Circle,
+  Bell as _Bell,
   DotsThree as _DotsThree,
   CircleDashed as _CircleDashed,
   CircleHalf as _CircleHalf,
@@ -188,6 +189,7 @@ export const Minus = reg(_Minus);
 export const Image = reg(_Image);
 export const Link = reg(_Link);
 export const Circle = reg(_Circle);
+export const Bell = reg(_Bell);
 export const DotsThree = reg(_DotsThree);
 export const CircleDashed = reg(_CircleDashed);
 export const CircleHalf = reg(_CircleHalf);

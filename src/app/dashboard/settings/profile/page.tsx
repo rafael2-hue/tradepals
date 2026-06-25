@@ -1,0 +1,54 @@
+import { getAuthContext } from "@/lib/auth";
+import { deriveAccess } from "@/lib/access";
+import { createClient } from "@/lib/supabase/server";
+import { SettingsShell } from "@/components/dashboard/SettingsShell";
+import SettingsForm from "@/components/dashboard/SettingsForm";
+import LogoUpload from "@/components/dashboard/LogoUpload";
+import Avatar from "@/components/dashboard/Avatar";
+
+export const dynamic = "force-dynamic";
+
+export default async function ProfilePage() {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return null;
+  const access = deriveAccess(ctx);
+
+  const supabase = await createClient();
+  const { data: row } = await supabase
+    .from("electricians")
+    .select(
+      "business_name, contact_name, phone, email, service_area, slug, logo_url, invoice_logo_url, invoice_brand_color, invoice_secondary_color, invoice_button_text",
+    )
+    .eq("id", ctx.userId)
+    .maybeSingle();
+  if (!row) return null;
+
+  return (
+    <SettingsShell title="Profile" description="Your name, business details and branding.">
+      <div className="flex flex-col items-center gap-3 rounded-[18px] border border-line bg-paper p-6">
+        <Avatar name={row.business_name ?? ctx.businessName} src={row.logo_url ?? ctx.logoUrl} size="md" />
+        <div className="text-center">
+          <p className="text-[15px] font-semibold text-ink">{row.business_name || "Your business"}</p>
+          <p className="text-[13px] text-faint">{row.email || ctx.email}</p>
+        </div>
+      </div>
+
+      <SettingsForm
+        initial={{
+          business_name: row.business_name ?? "",
+          contact_name: row.contact_name ?? "",
+          phone: row.phone ?? "",
+          email: row.email ?? "",
+          service_area: row.service_area ?? "",
+          invoice_brand_color: row.invoice_brand_color ?? "",
+          invoice_secondary_color: row.invoice_secondary_color ?? "",
+          invoice_button_text: row.invoice_button_text ?? "",
+          slug: row.slug ?? "",
+        }}
+        canBranding={access.can("invoice_branding")}
+      />
+
+      <LogoUpload companyUrl={(row.logo_url as string) ?? null} invoiceUrl={(row.invoice_logo_url as string) ?? null} />
+    </SettingsShell>
+  );
+}

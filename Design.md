@@ -31,6 +31,8 @@ Record views (Job/Lead, Customer) = a header on the canvas + **two `Panel`s** (m
 
 This is an app, not a marketing site. **No H1 page title or descriptive subheadline** on nav surfaces — the sidebar already names the page. Keep only action buttons and, on detail views, the **record identity** (customer/job name). (WEB-92)
 
+**Exception — Settings (WEB-174).** The settings sections (Preferences, Profile, Billing…) are deliberately distinct: a **centred** section title down the middle of the canvas with the content in a centred max-width column of grouped setting-row cards (`SettingsShell` / `SettingsSection` / `SettingRow`). The left sidebar swaps to the grouped, searchable settings nav (`SettingsNav`). This is the one place a centred page title is correct — it reads as a focused settings surface, not a nav page.
+
 ## Components
 
 - `Panel` (`components/dashboard/Panel.tsx`) — the white surface. Pass sizing/scroll via `className`.

@@ -16,6 +16,10 @@ import {
   Share2,
   Calendar,
   Folder,
+  SlidersHorizontal,
+  Bell,
+  CreditCard,
+  LayoutTemplate,
   type LucideIcon,
 } from "@/lib/icons";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
@@ -130,6 +134,52 @@ export function workspaceNav(ctx: AuthCtx): NavItem[] {
 /** Admin / run-the-business tools listed inside the Settings page (WEB-82). */
 export function settingsNav(ctx: AuthCtx): NavItem[] {
   return visibleNav(ctx).filter((i) => i.section === "settings" && !i.hidden);
+}
+
+/**
+ * Settings side-navigation (WEB-174) — grouped, searchable. Mixes the new
+ * settings sub-pages (Preferences/Profile/Notifications/Billing/Security, under
+ * /dashboard/settings/*) with the existing admin surfaces (Members → Team,
+ * Integrations, Money, etc.), gated by the same tier/role access. Profile +
+ * Company will split further with the Workspace ticket (WEB-177).
+ */
+export type SettingsLink = { href: string; label: string; icon: LucideIcon };
+export type SettingsGroup = { title: string; items: SettingsLink[] };
+
+export function settingsGroups(ctx: AuthCtx): SettingsGroup[] {
+  const a = deriveAccess(ctx);
+  const when = (cond: boolean, link: SettingsLink): SettingsLink[] => (cond ? [link] : []);
+  const groups: SettingsGroup[] = [
+    {
+      title: "Personal",
+      items: [
+        { href: "/dashboard/settings/preferences", label: "Preferences", icon: SlidersHorizontal },
+        { href: "/dashboard/settings/profile", label: "Profile", icon: Contact },
+        { href: "/dashboard/settings/notifications", label: "Notifications", icon: Bell },
+      ],
+    },
+    {
+      title: "Company & administration",
+      items: [
+        ...when(a.isAdmin, { href: "/dashboard/team", label: "Members", icon: Users }),
+        { href: "/dashboard/settings/billing", label: "Billing & plan", icon: CreditCard },
+        { href: "/dashboard/settings/security", label: "Security", icon: ShieldCheck },
+        ...when(a.can("accounting"), { href: "/dashboard/integrations", label: "Integrations", icon: Plug }),
+        ...when(a.isAdmin, { href: "/dashboard/developers", label: "Developers", icon: Code2 }),
+      ],
+    },
+    {
+      title: "Business",
+      items: [
+        ...when(a.hasFeature("ai_training") && a.can("train_ai"), { href: "/dashboard/ai-training", label: "AI training", icon: Sparkles }),
+        ...when(a.can("view_payouts"), { href: "/dashboard/money", label: "Money & payouts", icon: Wallet }),
+        ...when(a.isAdmin, { href: "/dashboard/reporting", label: "Reporting", icon: BarChart3 }),
+        ...when(a.hasFeature("certificates"), { href: "/dashboard/certificates/templates", label: "Certificate templates", icon: LayoutTemplate }),
+        ...when(a.can("pass_leads"), { href: "/dashboard/network", label: "Referrals", icon: Share2 }),
+      ],
+    },
+  ];
+  return groups.filter((g) => g.items.length > 0);
 }
 
 /** All tab hrefs (used to gate stub routes from being reached when hidden). */
