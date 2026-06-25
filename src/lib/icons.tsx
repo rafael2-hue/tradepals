@@ -59,6 +59,9 @@ import {
   Scan as _ScanLine,
   MagnifyingGlass as _Search,
   PaperPlaneTilt as _Send,
+  Star as _Star,
+  Archive as _Archive,
+  ArrowSquareOut as _ArrowSquareOut,
   Gear as _Settings,
   ShareNetwork as _Share2,
   Sparkle as _Sparkles,
@@ -166,6 +169,9 @@ export const RefreshCw = reg(_RefreshCw);
 export const ScanLine = reg(_ScanLine);
 export const Search = reg(_Search);
 export const Send = reg(_Send);
+export const Star = reg(_Star);
+export const Archive = reg(_Archive);
+export const ArrowSquareOut = reg(_ArrowSquareOut);
 export const Settings = reg(_Settings);
 export const Share2 = reg(_Share2);
 export const Sparkles = reg(_Sparkles);

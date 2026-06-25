@@ -79,10 +79,13 @@ export function RowDots({
   menu,
   width = 210,
   label = "Row actions",
+  alwaysVisible = false,
 }: {
   menu: ReactNode;
   width?: number;
   label?: string;
+  /** Stay visible without a hover-group parent (e.g. a header action). */
+  alwaysVisible?: boolean;
 }) {
   return (
     <DropdownMenuPrimitive.Root>
@@ -91,7 +94,9 @@ export function RowDots({
           onClick={(e) => e.stopPropagation()}
           aria-label={label}
           title={label}
-          className="flex h-7 w-7 items-center justify-center rounded-md text-faint opacity-0 outline-none transition-opacity hover:bg-paper hover:text-ink group-hover:opacity-100 data-[state=open]:opacity-100"
+          className={`flex h-7 w-7 items-center justify-center rounded-md text-faint outline-none transition-opacity hover:bg-paper hover:text-ink data-[state=open]:opacity-100 ${
+            alwaysVisible ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+          }`}
         >
           <DotsThree className="h-4 w-4" weight="bold" />
         </button>

@@ -3,11 +3,21 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw } from "@/lib/icons";
+import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
-import { gmailConnectUrl, listGmail, getGmailThread, sendGmail, type GmailMsg } from "@/app/dashboard/inbox/gmail-actions";
+import {
+  gmailConnectUrl,
+  listGmail,
+  getGmailThread,
+  sendGmail,
+  modifyGmail,
+  type GmailMsg,
+  type GmailAction,
+} from "@/app/dashboard/inbox/gmail-actions";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email";
 import { signalInboxUnread } from "@/lib/inbox-events";
+import { RowDots, CMItem, CMSep } from "./ContextMenu";
+import ComposeModal from "./ComposeModal";
 import PageHeader from "./PageHeader";
 import type { InboxSource, InboxThread } from "@/lib/inbox";
 
@@ -42,6 +52,8 @@ const REPLY_INPUT =
   "h-[40px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 const SEND_BTN =
   "flex h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50";
+const BULK_BTN = "flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-paper hover:text-ink";
+const HEADER_ICON_BTN = "ml-1 flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink disabled:opacity-50";
 
 // ── Email helpers (parse "Name <email>" headers; format times) ───────────────
 function emailOf(addr: string): string {
@@ -79,6 +91,8 @@ type UiThread = {
   unreadCount: number;
   job?: InboxThread;
   threadId?: string;
+  msgIds?: string[]; // email: the inbox message ids in this thread (WEB-186)
+  starred?: boolean; // email: any message in the thread starred (WEB-186)
 };
 
 function groupEmails(msgs: GmailMsg[]): UiThread[] {
@@ -102,6 +116,8 @@ function groupEmails(msgs: GmailMsg[]): UiThread[] {
       source: "gmail",
       lastTs: ms(latest.date),
       unreadCount: list.filter((m) => m.unread).length,
+      msgIds: list.map((m) => m.id),
+      starred: list.some((m) => m.starred),
     });
   }
   return out;
@@ -120,6 +136,8 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   const [emailThreads, setEmailThreads] = useState<UiThread[]>([]);
   const [emailMsgs, setEmailMsgs] = useState<Record<string, GmailMsg[]>>({});
   const [connecting, startConnect] = useTransition();
+  const [selectedEmails, setSelectedEmails] = useState<Set<string>>(new Set()); // bulk select (WEB-186)
+  const [composing, setComposing] = useState(false); // compose modal (WEB-186)
 
   const jobItems: UiThread[] = useMemo(
     () =>
@@ -267,6 +285,57 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     });
   }
 
+  // ── Email management (WEB-186) — write actions sync to the real mailbox ──────
+  function applyOptimistic(keys: Set<string>, action: GmailAction) {
+    setEmailThreads((prev) => {
+      if (action === "archive" || action === "trash") return prev.filter((t) => !keys.has(t.key));
+      return prev.map((t) =>
+        keys.has(t.key)
+          ? {
+              ...t,
+              unreadCount: action === "read" ? 0 : action === "unread" ? Math.max(1, t.unreadCount) : t.unreadCount,
+              starred: action === "star" ? true : action === "unstar" ? false : t.starred,
+            }
+          : t,
+      );
+    });
+  }
+
+  function runGmail(targets: UiThread[], action: GmailAction) {
+    const ids = targets.flatMap((t) => t.msgIds ?? []);
+    if (!ids.length) return;
+    const keys = new Set(targets.map((t) => t.key));
+    applyOptimistic(keys, action);
+    if ((action === "archive" || action === "trash") && activeKey && keys.has(activeKey)) setActiveKey(null);
+    start(async () => {
+      const r = await modifyGmail(ids, action);
+      if (!r.ok) await loadGmail(); // resync from the mailbox on failure
+    });
+  }
+
+  function emailAction(thread: UiThread, action: GmailAction) {
+    runGmail([thread], action);
+  }
+  function bulkAction(action: GmailAction) {
+    const targets = emailThreads.filter((t) => selectedEmails.has(t.key));
+    setSelectedEmails(new Set());
+    runGmail(targets, action);
+  }
+
+  const emailItems = useMemo(() => visible.filter((t) => t.kind === "email"), [visible]);
+  const allEmailsSelected = emailItems.length > 0 && emailItems.every((t) => selectedEmails.has(t.key));
+  function toggleEmailSelect(key: string) {
+    setSelectedEmails((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+  function toggleSelectAllEmails() {
+    setSelectedEmails(allEmailsSelected ? new Set() : new Set(emailItems.map((t) => t.key)));
+  }
+
   const seg = (key: "all" | "unread", label: string) => (
     <button
       onClick={() => setFilter(key)}
@@ -299,6 +368,11 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
               >
                 <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
               </button>
+              {gmailStatus === "connected" ? (
+                <button onClick={() => setComposing(true)} aria-label="Compose email" title="Compose" className={HEADER_ICON_BTN}>
+                  <Pencil className="h-4 w-4" />
+                </button>
+              ) : null}
               {unreadCount > 0 ? (
                 <button
                   onClick={() => start(async () => { await markAllRead(); router.refresh(); })}
@@ -320,6 +394,34 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
       >
         {/* Left — thread list */}
         <div className="flex max-h-[42vh] min-h-0 w-full flex-col overflow-hidden lg:max-h-none lg:w-[var(--inbox-left)] lg:shrink-0">
+          {/* Bulk-action bar for selected emails (WEB-186). */}
+          {selectedEmails.size > 0 ? (
+            <div className="flex shrink-0 items-center gap-1 border-b border-line px-3 py-2">
+              <input
+                type="checkbox"
+                checked={allEmailsSelected}
+                onChange={toggleSelectAllEmails}
+                aria-label="Select all emails"
+                className="h-3.5 w-3.5 cursor-pointer accent-ink"
+              />
+              <span className="ml-1 mr-1 text-[12px] font-medium text-ink">{selectedEmails.size}</span>
+              <button onClick={() => bulkAction("read")} title="Mark read" className={BULK_BTN}>
+                <Mail className="h-4 w-4" />
+              </button>
+              <button onClick={() => bulkAction("archive")} title="Archive" className={BULK_BTN}>
+                <Archive className="h-4 w-4" />
+              </button>
+              <button onClick={() => bulkAction("trash")} title="Delete" className={BULK_BTN}>
+                <Trash2 className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => setSelectedEmails(new Set())}
+                className="ml-auto rounded-md px-2 py-1 text-[12px] text-muted hover:text-ink"
+              >
+                Clear
+              </button>
+            </div>
+          ) : null}
           <div className="min-h-0 flex-1 overflow-y-auto py-1">
             {visible.length === 0 ? (
               <p className="px-4 py-6 text-center text-[13px] text-faint">
@@ -328,31 +430,53 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
             ) : (
               visible.map((t) => {
                 const sm = SOURCE_META[t.source];
+                const selected = selectedEmails.has(t.key);
                 return (
-                  <button
+                  <div
                     key={t.key}
                     onClick={() => openThread(t)}
-                    className={`flex w-full flex-col gap-0.5 px-4 py-2.5 text-left transition-colors ${
-                      t.key === activeKey ? "bg-canvas" : "hover:bg-canvas"
+                    role="button"
+                    tabIndex={0}
+                    className={`group/row flex w-full cursor-pointer items-start gap-2 px-4 py-2.5 text-left transition-colors ${
+                      t.key === activeKey || selected ? "bg-canvas" : "hover:bg-canvas"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-2">
-                        {t.unreadCount > 0 ? <span className="h-2 w-2 shrink-0 rounded-full bg-ink" /> : null}
-                        <span className={`truncate text-[13px] ${t.unreadCount > 0 ? "font-semibold text-ink" : "font-medium text-ink"}`}>
-                          {t.customer}
+                    {t.kind === "email" ? (
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={() => toggleEmailSelect(t.key)}
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label="Select email"
+                        className={`mt-1 h-3.5 w-3.5 shrink-0 cursor-pointer accent-ink transition-opacity ${
+                          selected || selectedEmails.size > 0 ? "opacity-100" : "opacity-0 group-hover/row:opacity-100"
+                        }`}
+                      />
+                    ) : (
+                      <span className="mt-1 h-3.5 w-3.5 shrink-0" aria-hidden />
+                    )}
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          {t.unreadCount > 0 ? <span className="h-2 w-2 shrink-0 rounded-full bg-ink" /> : null}
+                          {t.kind === "email" && t.starred ? (
+                            <Star className="h-3 w-3 shrink-0 text-amber-500" weight="fill" />
+                          ) : null}
+                          <span className={`truncate text-[13px] ${t.unreadCount > 0 ? "font-semibold text-ink" : "font-medium text-ink"}`}>
+                            {t.customer}
+                          </span>
                         </span>
-                      </span>
-                      <span className="shrink-0 text-[11px] text-faint">{t.lastLabel}</span>
+                        <span className="shrink-0 text-[11px] text-faint">{t.lastLabel}</span>
+                      </div>
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <sm.Icon className={`h-3.5 w-3.5 shrink-0 ${sm.tint}`} />
+                        <span className="truncate text-[12px] text-muted">
+                          <span className="text-faint">{sm.label}</span>
+                          {t.preview ? ` · ${t.preview}` : ""}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <sm.Icon className={`h-3.5 w-3.5 shrink-0 ${sm.tint}`} />
-                      <span className="truncate text-[12px] text-muted">
-                        <span className="text-faint">{sm.label}</span>
-                        {t.preview ? ` · ${t.preview}` : ""}
-                      </span>
-                    </div>
-                  </button>
+                  </div>
                 );
               })
             )}
@@ -459,7 +583,41 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
                     {emailMsgs[active.threadId!]?.[0]?.subject || "Email thread"}
                   </p>
                 </div>
-                <SourceTag source="gmail" />
+                {/* Per-email actions (WEB-186) — star + a Radix menu, sync to the mailbox. */}
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    onClick={() => emailAction(active, active.starred ? "unstar" : "star")}
+                    aria-label={active.starred ? "Unstar" : "Star"}
+                    title={active.starred ? "Unstar" : "Star"}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink"
+                  >
+                    <Star className={`h-4 w-4 ${active.starred ? "text-amber-500" : ""}`} weight={active.starred ? "fill" : "regular"} />
+                  </button>
+                  <RowDots
+                    label="Email actions"
+                    alwaysVisible
+                    menu={
+                      <>
+                        <CMItem icon={Mail} onSelect={() => emailAction(active, active.unreadCount > 0 ? "read" : "unread")}>
+                          {active.unreadCount > 0 ? "Mark as read" : "Mark as unread"}
+                        </CMItem>
+                        <CMItem icon={Archive} onSelect={() => emailAction(active, "archive")}>
+                          Archive
+                        </CMItem>
+                        <CMItem icon={Trash2} onSelect={() => emailAction(active, "trash")} danger>
+                          Delete
+                        </CMItem>
+                        <CMSep />
+                        <CMItem
+                          icon={ArrowSquareOut}
+                          onSelect={() => window.open(`https://mail.google.com/mail/u/0/#all/${active.threadId}`, "_blank", "noopener")}
+                        >
+                          Open in Gmail
+                        </CMItem>
+                      </>
+                    }
+                  />
+                </div>
               </div>
 
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
@@ -512,6 +670,8 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
           )}
         </div>
       </div>
+
+      {composing ? <ComposeModal onClose={() => setComposing(false)} onSent={() => void refresh()} /> : null}
     </div>
   );
 }

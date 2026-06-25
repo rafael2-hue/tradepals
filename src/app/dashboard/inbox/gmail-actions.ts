@@ -18,7 +18,10 @@ export type GmailMsg = {
   body: string;
   bodyHtml: string; // raw HTML body (WEB-184); sanitised + rendered web-side
   unread: boolean;
+  starred: boolean; // WEB-186
 };
+
+export type GmailAction = "read" | "unread" | "archive" | "trash" | "star" | "unstar";
 
 async function invoke(name: string, body?: Record<string, unknown>) {
   const supabase = await createClient();
@@ -65,6 +68,16 @@ export async function sendGmail(payload: {
   sourceMessageId?: string;
 }): Promise<{ ok: boolean; error?: string }> {
   const { data, error } = await invoke("gmail-send", payload);
+  if (error) return { ok: false, error: "request_failed" };
+  const d = (data ?? {}) as { ok?: boolean; error?: string };
+  if (d.ok === false) return { ok: false, error: d.error ?? "error" };
+  return { ok: true };
+}
+
+/** Apply a mailbox action (read/unread/archive/trash/star/unstar) to message ids — single or bulk (WEB-186). */
+export async function modifyGmail(ids: string[], action: GmailAction): Promise<{ ok: boolean; error?: string }> {
+  if (!ids.length) return { ok: true };
+  const { data, error } = await invoke("gmail-modify", { ids, action });
   if (error) return { ok: false, error: "request_failed" };
   const d = (data ?? {}) as { ok?: boolean; error?: string };
   if (d.ok === false) return { ok: false, error: d.error ?? "error" };
