@@ -21,6 +21,7 @@ import { sanitizeEmailHtml } from "@/lib/sanitize-email";
 import { signalInboxUnread } from "@/lib/inbox-events";
 import { RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
 import ComposeModal from "./ComposeModal";
+import JobSetupModal, { type EmailSeed } from "./JobSetupModal";
 import PageHeader from "./PageHeader";
 import type { InboxSource, InboxThread } from "@/lib/inbox";
 
@@ -172,6 +173,7 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const replyFileRef = useRef<HTMLInputElement>(null);
   const [linkJobs, setLinkJobs] = useState<{ id: string; label: string }[]>([]); // "Link to job" picker (WEB-190)
+  const [jobSetup, setJobSetup] = useState<EmailSeed | null>(null); // guided "create job from email" (WEB-190)
 
   const jobItems: UiThread[] = useMemo(
     () =>
@@ -428,6 +430,7 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
       fromName: nameOf(target?.from ?? active.customer),
       subject: target?.subject ?? "",
       snippet: (target?.snippet || target?.body || active.preview || "").slice(0, 2000),
+      attachments: (target?.attachments ?? []).map((a) => a.filename),
     };
   }
 
@@ -448,13 +451,17 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
 
   function createJobFromActiveEmail() {
     const m = activeEmailMeta();
-    if (!m) return;
-    const description = [m.subject, m.snippet].filter(Boolean).join("\n\n").slice(0, 2000);
-    const params = new URLSearchParams();
-    if (m.fromName) params.set("name", m.fromName);
-    if (m.fromEmail) params.set("email", m.fromEmail);
-    if (description) params.set("description", description);
-    router.push(`/dashboard/quotes/new?${params.toString()}`);
+    if (!m || !m.messageId) return;
+    // Open the guided job-setup flow (WEB-190) — no more dead-end on the quote page.
+    setJobSetup({
+      messageId: m.messageId,
+      threadId: m.threadId,
+      fromEmail: m.fromEmail,
+      fromName: m.fromName,
+      subject: m.subject,
+      snippet: m.snippet,
+      attachments: m.attachments,
+    });
   }
 
   const folderSeg = (f: (typeof FOLDERS)[number]) => (
@@ -918,6 +925,7 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
       </div>
 
       {composing ? <ComposeModal onClose={() => setComposing(false)} onSent={() => void refresh()} /> : null}
+      {jobSetup ? <JobSetupModal email={jobSetup} onClose={() => setJobSetup(null)} /> : null}
     </div>
   );
 }
