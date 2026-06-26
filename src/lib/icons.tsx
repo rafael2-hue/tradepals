@@ -87,6 +87,7 @@ import {
   Link as _Link,
   Circle as _Circle,
   Bell as _Bell,
+  Warning as _Warning,
   DotsThree as _DotsThree,
   CircleDashed as _CircleDashed,
   CircleHalf as _CircleHalf,
@@ -198,6 +199,7 @@ export const Image = reg(_Image);
 export const Link = reg(_Link);
 export const Circle = reg(_Circle);
 export const Bell = reg(_Bell);
+export const Warning = reg(_Warning);
 export const DotsThree = reg(_DotsThree);
 export const CircleDashed = reg(_CircleDashed);
 export const CircleHalf = reg(_CircleHalf);

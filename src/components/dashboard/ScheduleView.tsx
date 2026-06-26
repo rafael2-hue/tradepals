@@ -15,13 +15,13 @@ import { enGB } from "date-fns/locale";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import "react-big-calendar/lib/addons/dragAndDrop/styles.css";
 import "./schedule-calendar.css";
-import { ChevronLeft, ChevronRight, ChevronDown, Calendar, Check, Loader2, X } from "@/lib/icons";
+import { ChevronLeft, ChevronRight, ChevronDown, Calendar, Check, Loader2, X, Warning } from "@/lib/icons";
 import { JOB_STATUS_META, type JobRow, type StaffLite } from "@/lib/jobs-types";
 import { StatusBadge } from "./StatusBadge";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import Avatar from "./Avatar";
 import { updateJobMeta, reassignJob } from "@/app/dashboard/jobs/actions";
-import { rotateCalendarToken } from "@/app/dashboard/schedule/actions";
+import { rotateCalendarToken, quickCreateJob } from "@/app/dashboard/schedule/actions";
 
 /**
  * Schedule calendar (WEB-204) — react-big-calendar (NOT hand-rolled). Day/Week are a
@@ -34,10 +34,19 @@ import { rotateCalendarToken } from "@/app/dashboard/schedule/actions";
 const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales: { "en-GB": enGB } });
 
-type Evt = { id: string; title: string; start: Date; end: Date; allDay: boolean; job: JobRow };
+type Evt = { id: string; title: string; start: Date; end: Date; allDay: boolean; conflict: boolean; job: JobRow };
 type Parsed = { dateISO: string; minutes: number | null };
 
 const DnDCalendar = withDragAndDrop<Evt, object>(RBCalendar as ComponentType<CalendarProps<Evt, object>>);
+
+// Stable per-engineer accent colour (WEB-205) — restrained palette, never blue (money-only).
+const ENGINEER_COLORS = ["bg-rose-400", "bg-amber-400", "bg-emerald-400", "bg-violet-400", "bg-orange-400", "bg-teal-400", "bg-fuchsia-500", "bg-lime-500", "bg-pink-400", "bg-red-400"];
+function engineerColor(id: string | null): string {
+  if (!id) return "bg-zinc-300";
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return ENGINEER_COLORS[h % ENGINEER_COLORS.length];
+}
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 function parseSched(s: string | null): Parsed | null {
@@ -103,14 +112,23 @@ function EventCard({ event }: { event: Evt }) {
   const { icon: Icon, tint } = JOB_STATUS_META[j.status];
   const time = event.allDay ? null : `${pad2(event.start.getHours())}:${pad2(event.start.getMinutes())}`;
   return (
-    <div className="flex h-full flex-col gap-0.5 overflow-hidden rounded-md border border-line bg-paper px-1.5 py-1">
-      <div className="flex items-center gap-1">
-        <Icon className={`h-3 w-3 shrink-0 ${tint}`} />
-        <span className="truncate text-[11px] font-medium text-ink">{j.customer}</span>
-      </div>
-      <div className="flex items-center justify-between gap-1">
-        {time ? <span className="text-[10px] text-faint">{time}</span> : <span />}
-        <EventMenu job={j} />
+    <div
+      className={`flex h-full overflow-hidden rounded-md border bg-paper ${
+        event.conflict ? "border-amber-500 ring-1 ring-amber-400" : "border-line"
+      }`}
+    >
+      {/* Per-engineer accent (WEB-205) */}
+      <span className={`w-1 shrink-0 ${engineerColor(j.assignedTo)}`} aria-hidden />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1.5 py-1">
+        <div className="flex items-center gap-1">
+          <Icon className={`h-3 w-3 shrink-0 ${tint}`} />
+          <span className="truncate text-[11px] font-medium text-ink">{j.customer}</span>
+          {event.conflict ? <Warning className="ml-auto h-3 w-3 shrink-0 text-amber-500" /> : null}
+        </div>
+        <div className="flex items-center justify-between gap-1">
+          {time ? <span className="text-[10px] text-faint">{time}</span> : <span />}
+          <EventMenu job={j} />
+        </div>
       </div>
     </div>
   );
@@ -219,16 +237,48 @@ export default function ScheduleView({
       if (!p) continue;
       if (p.minutes == null) {
         const d = localDate(p.dateISO);
-        out.push({ id: j.id, title: j.customer, start: d, end: d, allDay: true, job: j });
+        out.push({ id: j.id, title: j.customer, start: d, end: d, allDay: true, conflict: false, job: j });
       } else {
         const s = localDateTime(p.dateISO, p.minutes);
         const e = new Date(s.getTime() + (j.estimatedDuration || 60) * 60000);
-        out.push({ id: j.id, title: j.customer, start: s, end: e, allDay: false, job: j });
+        out.push({ id: j.id, title: j.customer, start: s, end: e, allDay: false, conflict: false, job: j });
+      }
+    }
+    // Double-booking detection (WEB-206) — flag overlapping timed jobs on the SAME engineer.
+    const byEng = new Map<string, Evt[]>();
+    for (const e of out) {
+      if (e.allDay || !e.job.assignedTo) continue;
+      const arr = byEng.get(e.job.assignedTo);
+      if (arr) arr.push(e);
+      else byEng.set(e.job.assignedTo, [e]);
+    }
+    for (const list of byEng.values()) {
+      list.sort((a, b) => a.start.getTime() - b.start.getTime());
+      for (let i = 0; i < list.length; i++) {
+        for (let k = i + 1; k < list.length; k++) {
+          if (list[k].start.getTime() < list[i].end.getTime()) {
+            list[i].conflict = true;
+            list[k].conflict = true;
+          } else break; // sorted by start → no later event can overlap i
+        }
       }
     }
     return out;
   }, [visibleJobs]);
   const unscheduled = useMemo(() => visibleJobs.filter((j) => !j.scheduledAt), [visibleJobs]);
+
+  // Conflict warning banner (WEB-206) — shown when a drop/assign creates an overlap.
+  const [warning, setWarning] = useState<string | null>(null);
+  function warnIfClash(jobId: string, assignedTo: string | null, startMs: number, endMs: number) {
+    if (!assignedTo) return;
+    const clash = events.some(
+      (e) => e.job.id !== jobId && !e.allDay && e.job.assignedTo === assignedTo && e.start.getTime() < endMs && e.end.getTime() > startMs,
+    );
+    if (clash) {
+      const name = staff.find((m) => m.id === assignedTo)?.name ?? "This engineer";
+      setWarning(`${name} may be double-booked at that time.`);
+    }
+  }
 
   function persist(id: string, value: string | null, mins?: number) {
     start(async () => {
@@ -239,30 +289,56 @@ export default function ScheduleView({
   const minutesBetween = (a: Date, b: Date) => Math.max(15, Math.round((b.getTime() - a.getTime()) / 60000));
 
   const onEventDrop: withDragAndDropProps<Evt>["onEventDrop"] = ({ event, start: s, end: e, isAllDay }) => {
+    setWarning(null);
     const st = new Date(s as Date);
     if (isAllDay) {
       persist(event.job.id, fmtDate(st));
       return;
     }
-    persist(event.job.id, fmtDateTime(st), minutesBetween(st, new Date(e as Date)));
+    const en = new Date(e as Date);
+    persist(event.job.id, fmtDateTime(st), minutesBetween(st, en));
+    warnIfClash(event.job.id, event.job.assignedTo, st.getTime(), en.getTime());
   };
   const onEventResize: withDragAndDropProps<Evt>["onEventResize"] = ({ event, start: s, end: e }) => {
+    setWarning(null);
     const st = new Date(s as Date);
-    persist(event.job.id, fmtDateTime(st), minutesBetween(st, new Date(e as Date)));
+    const en = new Date(e as Date);
+    persist(event.job.id, fmtDateTime(st), minutesBetween(st, en));
+    warnIfClash(event.job.id, event.job.assignedTo, st.getTime(), en.getTime());
   };
   const onDropFromOutside: withDragAndDropProps<Evt>["onDropFromOutside"] = ({ start: s, allDay }) => {
+    setWarning(null);
     const j = draggedRef.current;
     draggedRef.current = null;
     if (!j) return;
     const st = new Date(s as Date);
-    persist(j.id, allDay ? fmtDate(st) : fmtDateTime(st), j.estimatedDuration);
+    if (allDay) {
+      persist(j.id, fmtDate(st), j.estimatedDuration);
+      return;
+    }
+    persist(j.id, fmtDateTime(st), j.estimatedDuration);
+    warnIfClash(j.id, j.assignedTo, st.getTime(), st.getTime() + (j.estimatedDuration || 60) * 60000);
+  };
+  // Quick-create on an empty slot (WEB-207) — month = all-day, else day+time(+drag range = duration).
+  const onSelectSlot = ({ start: s, end: e }: { start: Date; end: Date }) => {
+    const st = new Date(s);
+    const allDay = view === Views.MONTH;
+    const scheduledAt = allDay ? fmtDate(st) : fmtDateTime(st);
+    const dur = allDay ? 60 : Math.max(30, minutesBetween(st, new Date(e)));
+    start(async () => {
+      const r = await quickCreateJob(scheduledAt, dur);
+      if (r.jobId) router.push(`/dashboard/jobs/${r.jobId}`);
+    });
   };
 
   const schedCtx: SchedCtxValue = {
     staff,
     dispatch: (jobId, staffId) =>
       start(async () => {
+        setWarning(null);
         await reassignJob(jobId, staffId);
+        const ev = events.find((x) => x.job.id === jobId);
+        if (ev && !ev.allDay) warnIfClash(jobId, staffId, ev.start.getTime(), ev.end.getTime());
         router.refresh();
       }),
     unschedule: (jobId) => persist(jobId, null),
@@ -346,6 +422,32 @@ export default function ScheduleView({
         </div>
       </div>
 
+      {/* Conflict warning (WEB-206) */}
+      {warning ? (
+        <div className="mb-2 flex items-center gap-2 rounded-lg border border-amber-400/50 bg-amber-400/10 px-3 py-2 text-[12px] text-amber-700">
+          <Warning className="h-4 w-4 shrink-0" />
+          <span>{warning}</span>
+          <button onClick={() => setWarning(null)} className="ml-auto text-amber-700/70 hover:text-amber-800" aria-label="Dismiss">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
+
+      {/* Engineer colour legend (WEB-205) — only with a team. */}
+      {staff.length > 0 ? (
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {staff.map((m) => (
+            <span key={m.id} className="flex items-center gap-1.5 text-[11px] text-muted">
+              <span className={`h-2.5 w-2.5 rounded-full ${engineerColor(m.id)}`} />
+              {m.isSelf ? `${m.name} (you)` : m.name}
+            </span>
+          ))}
+          <span className="flex items-center gap-1.5 text-[11px] text-faint">
+            <span className="h-2.5 w-2.5 rounded-full bg-zinc-300" /> Unassigned
+          </span>
+        </div>
+      ) : null}
+
       <div className="flex min-h-0 flex-1 gap-3">
         <div className="min-h-0 min-w-0 flex-1">
           <SchedCtx.Provider value={schedCtx}>
@@ -369,6 +471,7 @@ export default function ScheduleView({
               dayLayoutAlgorithm="no-overlap"
               resizable
               selectable
+              onSelectSlot={onSelectSlot}
               draggableAccessor={() => true}
               onEventDrop={onEventDrop}
               onEventResize={onEventResize}
@@ -376,7 +479,7 @@ export default function ScheduleView({
               dragFromOutsideItem={
                 (() => {
                   const j = draggedRef.current;
-                  return j ? { id: j.id, title: j.customer, start: new Date(), end: new Date(), allDay: false, job: j } : null;
+                  return j ? { id: j.id, title: j.customer, start: new Date(), end: new Date(), allDay: false, conflict: false, job: j } : null;
                 }) as () => Evt
               }
               onSelectEvent={(e: Evt) => router.push(`/dashboard/jobs/${e.job.id}`)}
