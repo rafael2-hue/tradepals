@@ -17,6 +17,8 @@ import {
 } from "@/app/dashboard/inbox/gmail-actions";
 import { readFileAsAttachment, downloadBase64, formatBytes, type OutgoingAttachment } from "@/lib/attachment-utils";
 import { listLinkableJobs, linkEmailToJob } from "@/app/dashboard/inbox/link-actions";
+import { addProjectComment } from "@/app/dashboard/projects/comment-actions";
+import type { ProjectInboxThread } from "@/lib/project-comments";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email";
 import { signalInboxUnread } from "@/lib/inbox-events";
 import { RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
@@ -99,7 +101,7 @@ function fmtTime(date: string): string {
 
 type UiThread = {
   key: string;
-  kind: "job" | "email";
+  kind: "job" | "email" | "project";
   customer: string;
   preview: string;
   lastLabel: string;
@@ -107,6 +109,7 @@ type UiThread = {
   lastTs: number;
   unreadCount: number;
   job?: InboxThread;
+  project?: ProjectInboxThread; // WEB-172
   threadId?: string;
   msgIds?: string[]; // email: the inbox message ids in this thread (WEB-186)
   starred?: boolean; // email: any message in the thread starred (WEB-186)
@@ -149,7 +152,15 @@ function groupEmails(msgs: GmailMsg[], outgoing = false): UiThread[] {
   return out;
 }
 
-export default function InboxView({ threads, unreadCount }: { threads: InboxThread[]; unreadCount: number }) {
+export default function InboxView({
+  threads,
+  unreadCount,
+  projectThreads,
+}: {
+  threads: InboxThread[];
+  unreadCount: number;
+  projectThreads: ProjectInboxThread[];
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [filter, setFilter] = useState<"all" | "unread">("all");
@@ -191,18 +202,36 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     [threads],
   );
 
-  // When searching (WEB-191): emailThreads already hold the Gmail search results
-  // (server-side `q`); filter the job notes/comments client-side; merge + sort.
+  // Project comment threads (WEB-172) — a third internal stream, grouped by project.
+  const projectItems: UiThread[] = useMemo(
+    () =>
+      projectThreads.map((p) => ({
+        key: `project:${p.projectId}`,
+        kind: "project" as const,
+        customer: p.name,
+        preview: p.preview,
+        lastLabel: p.lastLabel,
+        source: "project" as InboxSource,
+        lastTs: p.lastTs,
+        unreadCount: 0,
+        project: p,
+      })),
+    [projectThreads],
+  );
+
+  // Internal streams (job notes + project comments) show in the Inbox folder only;
+  // search filters them client-side. Email threads are the server-side Gmail results.
   const allItems = useMemo(() => {
     const qq = debouncedQuery.toLowerCase();
-    const base = folderCfg.showJobs ? jobItems : []; // job notes/comments live in the Inbox folder only
-    const jobs = qq
-      ? base.filter((t) =>
-          [t.customer, t.preview, ...(t.job?.entries.map((e) => e.body) ?? [])].join(" ").toLowerCase().includes(qq),
-        )
-      : base;
-    return [...jobs, ...emailThreads].sort((a, b) => b.lastTs - a.lastTs);
-  }, [jobItems, emailThreads, debouncedQuery, folderCfg.showJobs]);
+    const internal = folderCfg.showJobs ? [...jobItems, ...projectItems] : [];
+    const filtered = qq
+      ? internal.filter((t) => {
+          const bodies = (t.job?.entries ?? t.project?.entries ?? []).map((e) => e.body);
+          return [t.customer, t.preview, ...bodies].join(" ").toLowerCase().includes(qq);
+        })
+      : internal;
+    return [...filtered, ...emailThreads].sort((a, b) => b.lastTs - a.lastTs);
+  }, [jobItems, projectItems, emailThreads, debouncedQuery, folderCfg.showJobs]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   // Keep a valid selection — pick the first item when none is selected or the current
   // one falls out of view (archived, or filtered out by search — WEB-191).
@@ -292,12 +321,13 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     setReplyAttachments([]);
     if (t.kind === "job") {
       if (t.unreadCount > 0) start(async () => { await markThreadRead(t.job!.jobId); router.refresh(); });
-    } else if (!emailMsgs[t.threadId!]) {
+    } else if (t.kind === "email" && !emailMsgs[t.threadId!]) {
       start(async () => {
         const r = await getGmailThread(t.threadId!);
         if (r.ok) setEmailMsgs((m) => ({ ...m, [t.threadId!]: r.messages ?? [] }));
       });
     }
+    // project comment threads carry their entries already — nothing to fetch.
   }
 
   function connectGmail() {
@@ -313,6 +343,17 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     if (active.kind === "job") {
       start(async () => {
         const r = await replyToJob(active.job!.jobId, draft);
+        if (!r.error) {
+          setDraft("");
+          router.refresh();
+        }
+      });
+      return;
+    }
+    if (active.kind === "project") {
+      const body = draft;
+      start(async () => {
+        const r = await addProjectComment(active.project!.projectId, body);
         if (!r.error) {
           setDraft("");
           router.refresh();
@@ -751,6 +792,54 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && send()}
                   placeholder="Write a reply…"
+                  className={REPLY_INPUT}
+                />
+                <button onClick={send} disabled={pending || !draft.trim()} className={SEND_BTN}>
+                  {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send
+                </button>
+              </div>
+            </>
+          ) : active.kind === "project" ? (
+            <>
+              {/* Project comment thread (WEB-172) */}
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-medium text-ink">{active.customer}</p>
+                  <p className="text-[11px] text-faint">
+                    {active.project!.entries.length} comment{active.project!.entries.length === 1 ? "" : "s"}
+                  </p>
+                </div>
+                <Link
+                  href={`/dashboard/projects/${active.project!.projectId}`}
+                  className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium text-muted hover:text-ink"
+                >
+                  View project
+                </Link>
+              </div>
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+                {active.project!.entries.map((c) => (
+                  <div key={c.id} className={`flex flex-col gap-1 ${c.isSelf ? "items-end" : "items-start"}`}>
+                    <span className="flex items-center gap-1.5 text-[11px] text-faint">
+                      <SourceIcon source="project" />
+                      <span>{c.authorName}</span>
+                      {c.createdAtLabel ? <span>· {c.createdAtLabel}</span> : null}
+                    </span>
+                    <div
+                      className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[13px] ${
+                        c.isSelf ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
+                      }`}
+                    >
+                      <p className="whitespace-pre-wrap">{c.body}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex shrink-0 items-center gap-2 border-t border-line p-3">
+                <input
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && send()}
+                  placeholder={`Comment on ${active.customer}…`}
                   className={REPLY_INPUT}
                 />
                 <button onClick={send} disabled={pending || !draft.trim()} className={SEND_BTN}>

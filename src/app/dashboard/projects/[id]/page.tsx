@@ -18,6 +18,8 @@ import ProjectProperties from "@/components/dashboard/ProjectProperties";
 import ProjectMembers from "@/components/dashboard/ProjectMembers";
 import ProjectLinkedJobs from "@/components/dashboard/ProjectLinkedJobs";
 import SnagList from "@/components/dashboard/SnagList";
+import ProjectComments from "@/components/dashboard/ProjectComments";
+import { getProjectComments } from "@/lib/project-comments";
 
 export const dynamic = "force-dynamic";
 
@@ -36,13 +38,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 
-  const [project, jobs, linkable, contacts, staff, events] = await Promise.all([
+  const [project, jobs, linkable, contacts, staff, events, comments] = await Promise.all([
     getProject(id),
     listProjectJobs(id),
     listLinkableJobs(ctx),
     listProjectContacts(ctx),
     listStaff(ctx),
     getProjectEvents(id),
+    getProjectComments(id, ctx.userId),
   ]);
 
   if (!project) {
@@ -143,6 +146,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   ) : (
                     <p className="text-[13px] text-faint">No activity yet.</p>
                   )}
+                </CollapsibleCard>
+                <CollapsibleCard title="Comments" count={comments.length}>
+                  <ProjectComments projectId={project.id} comments={comments} />
                 </CollapsibleCard>
               </div>
             </RecordAside>
