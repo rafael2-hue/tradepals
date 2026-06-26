@@ -20,7 +20,10 @@ export type GmailMsg = {
   bodyHtml: string; // raw HTML body (WEB-184); sanitised + rendered web-side
   unread: boolean;
   starred: boolean; // WEB-186
+  attachments: GmailAttachment[]; // WEB-189
 };
+
+export type GmailAttachment = { filename: string; mimeType: string; size: number; attachmentId: string };
 
 export type GmailAction = "read" | "unread" | "archive" | "trash" | "star" | "unstar";
 
@@ -69,6 +72,7 @@ export async function sendGmail(payload: {
   inReplyTo?: string;
   references?: string;
   sourceMessageId?: string;
+  attachments?: { filename: string; mimeType: string; content: string }[]; // WEB-189
 }): Promise<{ ok: boolean; error?: string }> {
   const { data, error } = await invoke("gmail-send", payload);
   if (error) return { ok: false, error: "request_failed" };
@@ -85,4 +89,16 @@ export async function modifyGmail(ids: string[], action: GmailAction): Promise<{
   const d = (data ?? {}) as { ok?: boolean; error?: string };
   if (d.ok === false) return { ok: false, error: d.error ?? "error" };
   return { ok: true };
+}
+
+/** Fetch a single attachment's bytes (base64url) for download (WEB-189). */
+export async function getGmailAttachment(
+  messageId: string,
+  attachmentId: string,
+): Promise<{ ok: boolean; data?: string; error?: string }> {
+  const { data, error } = await invoke("gmail-attachment", { messageId, attachmentId });
+  if (error) return { ok: false, error: "request_failed" };
+  const d = (data ?? {}) as { ok?: boolean; data?: string; error?: string };
+  if (d.ok === false) return { ok: false, error: d.error ?? "error" };
+  return { ok: true, data: d.data ?? "" };
 }

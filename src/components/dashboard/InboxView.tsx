@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X } from "@/lib/icons";
+import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X, Paperclip, Download } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
 import {
   gmailConnectUrl,
@@ -11,9 +11,11 @@ import {
   getGmailThread,
   sendGmail,
   modifyGmail,
+  getGmailAttachment,
   type GmailMsg,
   type GmailAction,
 } from "@/app/dashboard/inbox/gmail-actions";
+import { readFileAsAttachment, downloadBase64, formatBytes, type OutgoingAttachment } from "@/lib/attachment-utils";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email";
 import { signalInboxUnread } from "@/lib/inbox-events";
 import { RowDots, CMItem, CMSep } from "./ContextMenu";
@@ -154,6 +156,9 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   const [searching, setSearching] = useState(false);
   const [folder, setFolder] = useState<FolderKey>("inbox"); // Sent/Archived folders (WEB-192)
   const folderCfg = FOLDERS.find((f) => f.key === folder)!;
+  const [replyAttachments, setReplyAttachments] = useState<OutgoingAttachment[]>([]); // reply attach (WEB-189)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const replyFileRef = useRef<HTMLInputElement>(null);
 
   const jobItems: UiThread[] = useMemo(
     () =>
@@ -269,6 +274,7 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   function openThread(t: UiThread) {
     setActiveKey(t.key);
     setDraft("");
+    setReplyAttachments([]);
     if (t.kind === "job") {
       if (t.unreadCount > 0) start(async () => { await markThreadRead(t.job!.jobId); router.refresh(); });
     } else if (!emailMsgs[t.threadId!]) {
@@ -311,9 +317,11 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
         body,
         threadId: active.threadId,
         sourceMessageId: target.id,
+        attachments: replyAttachments,
       });
       if (r.ok) {
         setDraft("");
+        setReplyAttachments([]);
         const t = await getGmailThread(active.threadId!);
         if (t.ok) setEmailMsgs((m) => ({ ...m, [active.threadId!]: t.messages ?? [] }));
         setEmailThreads((arr) => arr.map((x) => (x.key === active.key ? { ...x, unreadCount: 0 } : x)));
@@ -370,6 +378,22 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   }
   function toggleSelectAllEmails() {
     setSelectedEmails(allEmailsSelected ? new Set() : new Set(emailItems.map((t) => t.key)));
+  }
+
+  // Attachments (WEB-189) — download an incoming file; attach files to a reply.
+  function downloadAttachment(messageId: string, att: { filename: string; mimeType: string; attachmentId: string }) {
+    setDownloadingId(att.attachmentId);
+    start(async () => {
+      const r = await getGmailAttachment(messageId, att.attachmentId);
+      if (r.ok && r.data) downloadBase64(att.filename, att.mimeType, r.data);
+      setDownloadingId(null);
+    });
+  }
+  async function onReplyFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    const read = await Promise.all(files.map(readFileAsAttachment));
+    setReplyAttachments((a) => [...a, ...read]);
   }
 
   const seg = (key: "all" | "unread", label: string) => (
@@ -727,23 +751,76 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
                             <p className="whitespace-pre-wrap">{(m.body || m.snippet || "").trim()}</p>
                           </div>
                         )}
+                        {m.attachments?.length ? (
+                          <div className={`flex flex-wrap gap-1.5 ${mine ? "justify-end" : ""}`}>
+                            {m.attachments.map((att) => (
+                              <button
+                                key={att.attachmentId}
+                                onClick={() => downloadAttachment(m.id, att)}
+                                disabled={downloadingId === att.attachmentId}
+                                title={`Download ${att.filename}`}
+                                className="flex items-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[12px] text-muted hover:border-ink/20 hover:text-ink disabled:opacity-50"
+                              >
+                                {downloadingId === att.attachmentId ? (
+                                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                                ) : (
+                                  <Paperclip className="h-3.5 w-3.5 shrink-0 text-faint" />
+                                )}
+                                <span className="max-w-[180px] truncate">{att.filename}</span>
+                                {att.size ? <span className="text-faint">{formatBytes(att.size)}</span> : null}
+                                <Download className="h-3.5 w-3.5 shrink-0 text-faint" />
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
                       </div>
                     );
                   })
                 )}
               </div>
 
-              <div className="flex shrink-0 items-center gap-2 border-t border-line p-3">
-                <input
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && send()}
-                  placeholder={`Reply to ${active.customer}…`}
-                  className={REPLY_INPUT}
-                />
-                <button onClick={send} disabled={pending || !draft.trim() || !emailMsgs[active.threadId!]} className={SEND_BTN}>
-                  {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send
-                </button>
+              <div className="flex shrink-0 flex-col gap-2 border-t border-line p-3">
+                {replyAttachments.length ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {replyAttachments.map((a, i) => (
+                      <span
+                        key={i}
+                        className="flex items-center gap-1.5 rounded-md border border-line bg-canvas px-2 py-1 text-[12px] text-muted"
+                      >
+                        <Paperclip className="h-3 w-3 shrink-0 text-faint" />
+                        <span className="max-w-[160px] truncate">{a.filename}</span>
+                        <button
+                          onClick={() => setReplyAttachments((arr) => arr.filter((_, j) => j !== i))}
+                          aria-label="Remove attachment"
+                          className="text-faint hover:text-ink"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => replyFileRef.current?.click()}
+                    aria-label="Attach files"
+                    title="Attach files"
+                    className="flex h-[40px] w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-canvas hover:text-ink"
+                  >
+                    <Paperclip className="h-4 w-4" />
+                  </button>
+                  <input ref={replyFileRef} type="file" multiple onChange={onReplyFiles} className="hidden" />
+                  <input
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && send()}
+                    placeholder={`Reply to ${active.customer}…`}
+                    className={REPLY_INPUT}
+                  />
+                  <button onClick={send} disabled={pending || !draft.trim() || !emailMsgs[active.threadId!]} className={SEND_BTN}>
+                    {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send
+                  </button>
+                </div>
               </div>
             </>
           )}
