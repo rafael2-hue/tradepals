@@ -78,6 +78,60 @@ export async function updateJobMeta(
 }
 
 /**
+ * Inline-edit the free-text job + customer fields (WEB-212). Writes to the active quote
+ * JSONB (official_quote if present, else quote) — and the top-level name/phone/email
+ * columns where they exist — so resolveCustomer* + jobValue reflect the edit. Empty
+ * strings are allowed (clears the field; the UI shows a placeholder).
+ */
+export async function updateJobFields(
+  jobId: string,
+  patch: {
+    customerName?: string;
+    customerPhone?: string;
+    customerEmail?: string;
+    customerAddress?: string;
+    jobSummary?: string;
+    description?: string;
+    value?: number;
+  },
+): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { data, error: readErr } = await supabase.from("jobs").select("official_quote, quote").eq("id", jobId).maybeSingle();
+  if (readErr) return { error: readErr.message };
+
+  const which = data?.official_quote ? "official_quote" : "quote";
+  const current = (data?.[which] ?? {}) as Record<string, unknown>;
+  const next: Record<string, unknown> = { ...current };
+  const payload: Record<string, unknown> = {};
+
+  if (patch.customerName !== undefined) {
+    next.customer_name = patch.customerName;
+    payload.customer_name = patch.customerName;
+  }
+  if (patch.customerPhone !== undefined) {
+    next.customer_phone = patch.customerPhone;
+    payload.customer_phone = patch.customerPhone;
+  }
+  if (patch.customerEmail !== undefined) {
+    next.customer_email = patch.customerEmail;
+    payload.customer_email = patch.customerEmail;
+  }
+  if (patch.customerAddress !== undefined) next.customer_address = patch.customerAddress;
+  if (patch.jobSummary !== undefined) next.job_summary = patch.jobSummary;
+  if (patch.description !== undefined) next.customer_description = patch.description;
+  if (patch.value !== undefined) {
+    next.total_estimate_high = patch.value;
+    next.total_estimate_low = patch.value;
+  }
+  payload[which] = next;
+
+  const { error } = await supabase.from("jobs").update(payload).eq("id", jobId);
+  if (error) return { error: error.message };
+  revalidate(jobId);
+  return { error: null };
+}
+
+/**
  * Relink a job to a different customer/contact (WEB-115/127). Sets contact_id and
  * syncs the displayed name (customer_name + the active quote's customer_name, which
  * resolveCustomerName reads first) so the record reflects the new customer.

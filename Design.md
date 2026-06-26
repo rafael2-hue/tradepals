@@ -27,6 +27,8 @@ Record views (Job/Lead, Customer) = a header on the canvas + **two `Panel`s** (m
 
 `100dvh` is correct now that there is no top bar; if a bar returns, subtract its height.
 
+**Record fields are inline-edit-in-place (WEB-210/212), not modal.** A record's own fields — title, value, the customer block (name/phone/email/address), description — are **click-to-edit in place** via `InlineField` (`components/dashboard/InlineField.tsx`): click the value → input, Enter/blur saves, Escape cancels, empty shows a muted placeholder (never literal "New job" text). This is the record-editing exception to the create-in-modal rule (CLAUDE.md #4) — modals are for *creating* new entities; an open record edits itself. Properties (Status/Priority/Assignee/…) edit via their pickers in the context panel; **Status lives only there** (no lifecycle stepper). Actions = one context-aware **money** primary by stage (Send invoice → Mark as paid) + Mark complete as a utility button — never giant full-width pills, and **one** assignment control (Properties), never two.
+
 ## No page titles
 
 This is an app, not a marketing site. **No H1 page title or descriptive subheadline** on nav surfaces — the sidebar already names the page. Keep only action buttons and, on detail views, the **record identity** (customer/job name). (WEB-92)

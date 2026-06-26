@@ -145,10 +145,11 @@ export async function getJob(id: string): Promise<JobDetail | null> {
   const active = row.official_quote ?? row.quote;
   return {
     id: row.id,
-    customer: resolveCustomerName(row, "Unnamed job"),
+    // Raw (no "Unnamed" fallback) so inline edit shows empty → placeholder (WEB-212).
+    customer: resolveCustomerName(row, ""),
     phone: resolveCustomerPhone(row),
     email: resolveCustomerEmail(row),
-    address: row.quote?.customer_address || "",
+    address: (active?.customer_address as string | undefined) || "",
     status: effectiveStatus(row),
     completed: Boolean(row.completed_at),
     value: jobValue(row),
@@ -164,7 +165,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
     scheduledAt: active?.scheduled_at ?? null,
     estimatedDuration: row.estimated_duration ?? 60,
     labels: Array.isArray(active?.labels) ? active.labels : [],
-    description: row.quote?.customer_description?.trim() || null,
+    description: active?.customer_description?.trim() || null,
     jobSummary: active?.job_summary?.trim() || null,
     photos: (row.customer_photos ?? []).filter(
       (p): p is string => typeof p === "string" && p.startsWith("http"),

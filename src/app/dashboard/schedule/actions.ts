@@ -23,15 +23,16 @@ export async function rotateCalendarToken(): Promise<{ token: string | null }> {
 export async function quickCreateJob(scheduledAt: string, durationMinutes: number): Promise<{ jobId: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { jobId: null };
+  // Empty fields (not "New job") so the detail opens with editable placeholders (WEB-212).
   const r = await createQuote({
-    name: "New job",
+    name: "",
     phone: "",
     email: "",
     quote: {
-      customer_name: "New job",
+      customer_name: "",
       customer_address: "",
       customer_description: "",
-      job_summary: "New job",
+      job_summary: "",
       line_items: [],
       total_estimate_low: 0,
       total_estimate_high: 0,
