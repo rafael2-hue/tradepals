@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Calendar, Check, Clock, Loader2 } from "@/lib/icons";
+import { ChevronLeft, ChevronRight, ChevronDown, Calendar, Check, Clock, Loader2 } from "@/lib/icons";
 import { JOB_STATUS_META, type JobRow, type StaffLite } from "@/lib/jobs-types";
 import { StatusBadge } from "./StatusBadge";
 import { Menu, MenuButton, MenuItems } from "./Menu";
@@ -365,12 +365,20 @@ export default function ScheduleView({ jobs, staff, todayISO }: { jobs: JobRow[]
   const [view, setView] = useState<View>("week");
   const [anchorISO, setAnchorISO] = useState(todayISO);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [engineer, setEngineer] = useState<string>("all"); // per-engineer filter (WEB-201, admins only)
   const anchor = parseISO(anchorISO);
+
+  // Employees only ever have their own jobs (listJobs scoping); admins can narrow to one engineer.
+  const visibleJobs = useMemo(() => {
+    if (engineer === "all") return jobs;
+    if (engineer === "unassigned") return jobs.filter((j) => !j.assignedTo);
+    return jobs.filter((j) => j.assignedTo === engineer);
+  }, [jobs, engineer]);
 
   const { byDay, unscheduled } = useMemo(() => {
     const m = new Map<string, JobRow[]>();
     const none: JobRow[] = [];
-    for (const j of jobs) {
+    for (const j of visibleJobs) {
       const p = parseSched(j.scheduledAt);
       if (!p) {
         none.push(j);
@@ -381,7 +389,7 @@ export default function ScheduleView({ jobs, staff, todayISO }: { jobs: JobRow[]
       else m.set(p.dateISO, [j]);
     }
     return { byDay: m, unscheduled: none };
-  }, [jobs]);
+  }, [visibleJobs]);
 
   function write(id: string, value: string | null) {
     start(async () => {
@@ -443,6 +451,8 @@ export default function ScheduleView({ jobs, staff, todayISO }: { jobs: JobRow[]
     "flex h-7 w-7 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink";
   const segBtn = (active: boolean) =>
     `rounded-full px-3 py-1 text-[12px] font-medium capitalize transition-colors ${active ? "bg-paper text-ink shadow-button" : "text-muted hover:text-ink"}`;
+  const engineerLabel =
+    engineer === "all" ? "All engineers" : engineer === "unassigned" ? "Unassigned" : staff.find((m) => m.id === engineer)?.name ?? "Engineer";
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -462,12 +472,42 @@ export default function ScheduleView({ jobs, staff, todayISO }: { jobs: JobRow[]
         <span className="ml-1 text-[13px] font-medium text-ink">{title}</span>
         {busy ? <Loader2 className="h-4 w-4 animate-spin text-faint" /> : null}
 
-        <div className="ml-auto inline-flex rounded-full border border-line bg-canvas p-0.5">
-          {(["day", "week", "month"] as View[]).map((v) => (
-            <button key={v} onClick={() => setView(v)} className={segBtn(view === v)}>
-              {v}
-            </button>
-          ))}
+        <div className="ml-auto flex items-center gap-2">
+          {/* Per-engineer filter (WEB-201) — admins only (staff is empty for employees). */}
+          {staff.length > 0 ? (
+            <Menu>
+              <MenuButton className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-muted transition-colors hover:text-ink data-[open]:text-ink">
+                {engineerLabel}
+                <ChevronDown className="h-3 w-3" />
+              </MenuButton>
+              <MenuItems align="end" width={210} className="max-h-64 overflow-y-auto">
+                <button onClick={() => setEngineer("all")} className={PICK_ITEM}>
+                  All engineers
+                  {engineer === "all" ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                </button>
+                <button onClick={() => setEngineer("unassigned")} className={PICK_ITEM}>
+                  Unassigned
+                  {engineer === "unassigned" ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                </button>
+                {staff.map((m) => (
+                  <button key={m.id} onClick={() => setEngineer(m.id)} className={PICK_ITEM}>
+                    <span className="flex items-center gap-2">
+                      <Avatar name={m.name} size="xs" />
+                      {m.isSelf ? `${m.name} (you)` : m.name}
+                    </span>
+                    {engineer === m.id ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                  </button>
+                ))}
+              </MenuItems>
+            </Menu>
+          ) : null}
+          <div className="inline-flex rounded-full border border-line bg-canvas p-0.5">
+            {(["day", "week", "month"] as View[]).map((v) => (
+              <button key={v} onClick={() => setView(v)} className={segBtn(view === v)}>
+                {v}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

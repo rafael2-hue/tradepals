@@ -46,14 +46,14 @@ export type NavItem = {
 
 const NAV: NavItem[] = [
   { href: "/dashboard/inbox", label: "Inbox", icon: Inbox, ticket: "WEB-97", section: "primary" },
-  // Schedule sits directly under Inbox, above Workspace (WEB-129). Team-tier, admins.
+  // Schedule sits directly under Inbox, above Workspace (WEB-129). All staff (WEB-201):
+  // an employee sees only their own jobs; an admin sees everyone + a per-engineer filter.
   {
     href: "/dashboard/schedule",
     label: "Schedule",
     icon: Calendar,
     ticket: "WEB-129",
     section: "primary",
-    show: (a) => a.isAdmin,
   },
 
   // ── Workspace ─────────────────────────────────────────────────────────────
