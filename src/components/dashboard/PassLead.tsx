@@ -2,15 +2,17 @@
 
 import { useState, useTransition } from "react";
 import { Share2, Loader2 } from "@/lib/icons";
+import { Menu, MenuButton, MenuItems } from "./Menu";
 import { passLead, type SendReferralResult } from "@/app/dashboard/jobs/actions";
 
 /**
- * Pass-a-lead from the job detail (WEB-49). Pick a recipient by email + a
- * referrer commission %, then send via the `send-referral` edge fn (match →
- * reassign, no account → invite). Only rendered when the account can pass leads.
+ * Pass-a-lead from the job detail (WEB-49 / WEB-211): a compact "Refer" utility button
+ * in the actions row that opens a popover form — recipient email + commission %, sent via
+ * the `send-referral` edge fn (match → reassign, no account → invite). Folded into the
+ * actions row so it reads as a proper secondary action, not a stray block. Only rendered
+ * when the account can pass leads.
  */
 export default function PassLead({ jobId }: { jobId: string }) {
-  const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [pct, setPct] = useState(10);
@@ -31,36 +33,20 @@ export default function PassLead({ jobId }: { jobId: string }) {
     });
   }
 
-  return (
-    <div>
-      <div className="flex items-center gap-2">
-        <Share2 className="h-4 w-4 text-faint" />
-        <h3 className="text-[13px] font-semibold text-ink">Pass this lead</h3>
-      </div>
+  const field =
+    "w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400";
 
-      {!open ? (
-        <button
-          onClick={() => setOpen(true)}
-          className="mt-4 h-[44px] w-full rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas"
-        >
-          Refer to another electrician
-        </button>
-      ) : (
-        <div className="mt-4 flex flex-col gap-2.5">
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Electrician's email"
-            className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400"
-          />
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={2}
-            placeholder="Add a note (optional)"
-            className="w-full resize-y rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400"
-          />
+  return (
+    <Menu>
+      <MenuButton className="flex items-center gap-1.5 rounded-lg border border-line bg-paper px-4 py-2 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas data-[open]:bg-canvas">
+        <Share2 className="h-4 w-4 text-muted" /> Refer
+      </MenuButton>
+      <MenuItems align="start" width={300} closeOnClick={false} className="p-3">
+        <p className="text-[13px] font-medium text-ink">Refer to another electrician</p>
+        <p className="mt-0.5 text-[12px] text-muted">Pass this lead — they get the job, you take a cut.</p>
+        <div className="mt-2.5 flex flex-col gap-2">
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Electrician's email" className={field} />
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Add a note (optional)" className={`${field} resize-y`} />
           <label className="flex items-center justify-between gap-3 text-[13px] text-muted">
             <span>Your cut</span>
             <span className="flex items-center gap-1">
@@ -78,24 +64,20 @@ export default function PassLead({ jobId }: { jobId: string }) {
           <button
             onClick={send}
             disabled={pending || !email.trim()}
-            className="flex h-[44px] items-center justify-center gap-2 rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50"
+            className="flex items-center justify-center gap-2 rounded-lg border border-line bg-paper px-4 py-2 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas disabled:opacity-50"
           >
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Send lead
+            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send lead
           </button>
+          {result?.ok === true ? (
+            <p className="text-[12px] text-green-600">
+              {result.kind === "assigned"
+                ? `Sent to ${result.referee_name} — the lead is now theirs.`
+                : `Invite sent to ${result.email} — they'll claim it when they join.`}
+            </p>
+          ) : null}
+          {result && result.ok === false ? <p className="text-[12px] text-red-600">{result.error}</p> : null}
         </div>
-      )}
-
-      {result?.ok === true ? (
-        <p className="mt-3 text-[13px] text-green-600">
-          {result.kind === "assigned"
-            ? `Sent to ${result.referee_name} — the lead is now theirs.`
-            : `Invite sent to ${result.email} — they'll claim the lead when they join.`}
-        </p>
-      ) : null}
-      {result && result.ok === false ? (
-        <p className="mt-3 text-[13px] text-red-600">{result.error}</p>
-      ) : null}
-    </div>
+      </MenuItems>
+    </Menu>
   );
 }
