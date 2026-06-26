@@ -57,6 +57,7 @@ type JobRowDb = {
   official_quote: Quote;
   quote_stage: string | null;
   work_status: string | null;
+  estimated_duration: number | null;
   source: string | null;
   assigned_to: string | null;
   completed_at: string | null;
@@ -94,7 +95,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
     supabase
       .from("jobs")
       .select(
-        "id, customer_name, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, source, assigned_to, completed_at, created_at",
+        "id, customer_name, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, estimated_duration, source, assigned_to, completed_at, created_at",
       )
       .or(`electrician_id.eq.${uid},assigned_to.eq.${uid}`)
       .order("created_at", { ascending: false }),
@@ -119,6 +120,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
       source: j.source || "—",
       createdAt: j.created_at,
       scheduledAt: (j.official_quote ?? j.quote)?.scheduled_at ?? null,
+      estimatedDuration: j.estimated_duration ?? 60,
     }));
 }
 
@@ -127,7 +129,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
   const { data: j } = await supabase
     .from("jobs")
     .select(
-      "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, source, assigned_to, completed_at, created_at",
+      "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, estimated_duration, source, assigned_to, completed_at, created_at",
     )
     .eq("id", id)
     .maybeSingle();
@@ -160,6 +162,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
     priority: active?.priority ?? null,
     targetDate: active?.target_date ?? null,
     scheduledAt: active?.scheduled_at ?? null,
+    estimatedDuration: row.estimated_duration ?? 60,
     labels: Array.isArray(active?.labels) ? active.labels : [],
     description: row.quote?.customer_description?.trim() || null,
     jobSummary: active?.job_summary?.trim() || null,

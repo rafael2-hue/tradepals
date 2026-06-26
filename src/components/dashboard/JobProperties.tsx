@@ -28,9 +28,18 @@ const TRIGGER =
 const ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 
 function fmtDate(d: string): string {
-  const [y, m, day] = d.split("-");
+  const [y, m, day] = d.slice(0, 10).split("-");
   if (!y || !m || !day) return d;
-  return `${Number(day)} ${MONTHS[Number(m) - 1] ?? ""} ${y}`;
+  const base = `${Number(day)} ${MONTHS[Number(m) - 1] ?? ""} ${y}`;
+  const t = d.length > 10 && d[10] === "T" ? d.slice(11, 16) : "";
+  return t ? `${base}, ${t}` : base;
+}
+
+const DURATIONS = [30, 60, 90, 120, 180, 240, 480];
+function fmtDuration(m: number): string {
+  if (m < 60) return `${m} min`;
+  const h = m / 60;
+  return `${Number.isInteger(h) ? h : h.toFixed(1)} hr`;
 }
 
 const toLevel = (p: string | null): PriorityLevel => {
@@ -68,6 +77,7 @@ export default function JobProperties({
   priority,
   targetDate,
   scheduledAt,
+  estimatedDuration,
   labels: initialLabels,
 }: {
   jobId: string;
@@ -81,6 +91,7 @@ export default function JobProperties({
   priority: string | null;
   targetDate: string | null;
   scheduledAt: string | null;
+  estimatedDuration: number;
   labels: string[];
 }) {
   const router = useRouter();
@@ -99,6 +110,7 @@ export default function JobProperties({
     targetDate?: string | null;
     scheduledAt?: string | null;
     labels?: string[];
+    estimatedDuration?: number;
   }) =>
     run(() => updateJobMeta(jobId, patch));
 
@@ -187,16 +199,16 @@ export default function JobProperties({
         </Menu>
       </Row>
 
-      {/* Scheduled */}
+      {/* Scheduled — date + time (WEB-200) */}
       <Row label="Scheduled">
         <Menu>
           <MenuButton className={TRIGGER} disabled={pending}>
             {scheduledAt ? <span>{fmtDate(scheduledAt)}</span> : <Add label="Add date" />}
           </MenuButton>
-          <MenuItems align="start" width={230} closeOnClick={false} className="p-2">
+          <MenuItems align="start" width={240} closeOnClick={false} className="p-2">
             <input
-              type="date"
-              defaultValue={scheduledAt ?? ""}
+              type="datetime-local"
+              defaultValue={scheduledAt ? (scheduledAt.length > 10 ? scheduledAt.slice(0, 16) : `${scheduledAt}T09:00`) : ""}
               onChange={(e) => setMeta({ scheduledAt: e.target.value || null })}
               className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand-400"
             />
@@ -208,6 +220,34 @@ export default function JobProperties({
                 Clear date
               </button>
             ) : null}
+          </MenuItems>
+        </Menu>
+      </Row>
+
+      {/* Duration (WEB-203) — minutes; also resizable on the Schedule calendar */}
+      <Row label="Duration">
+        <Menu>
+          <MenuButton className={TRIGGER} disabled={pending}>
+            {fmtDuration(estimatedDuration)}
+          </MenuButton>
+          <MenuItems align="start" width={180} closeOnClick={false} className="p-2">
+            <input
+              type="number"
+              min={15}
+              step={15}
+              defaultValue={estimatedDuration}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                if (v >= 15) setMeta({ estimatedDuration: v });
+              }}
+              className="mb-1.5 w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand-400"
+            />
+            {DURATIONS.map((d) => (
+              <button key={d} onClick={() => setMeta({ estimatedDuration: d })} className={ITEM}>
+                {fmtDuration(d)}
+                {estimatedDuration === d ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+              </button>
+            ))}
           </MenuItems>
         </Menu>
       </Row>

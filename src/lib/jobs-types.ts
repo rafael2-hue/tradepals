@@ -70,6 +70,7 @@ export type JobRow = {
   source: string;
   createdAt: string | null;
   scheduledAt: string | null;
+  estimatedDuration: number; // minutes (WEB-203), default 60
 };
 
 export type StaffLite = { id: string; name: string; isSelf: boolean };
@@ -95,6 +96,7 @@ export type JobDetail = {
   priority: string | null;
   targetDate: string | null;
   scheduledAt: string | null;
+  estimatedDuration: number; // minutes (WEB-203)
   labels: string[];
   photos: string[];
 };

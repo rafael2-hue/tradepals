@@ -209,6 +209,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 priority={job.priority}
                 targetDate={job.targetDate}
                 scheduledAt={job.scheduledAt}
+                estimatedDuration={job.estimatedDuration}
                 labels={job.labels}
               />
             </CollapsibleCard>
