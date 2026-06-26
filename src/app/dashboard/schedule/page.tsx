@@ -1,5 +1,6 @@
 import { getAuthContext } from "@/lib/auth";
 import { listJobs, listStaff } from "@/lib/jobs";
+import { createClient } from "@/lib/supabase/server";
 import Page from "@/components/dashboard/Page";
 import ScheduleView from "@/components/dashboard/ScheduleView";
 
@@ -11,12 +12,19 @@ export default async function SchedulePage() {
 
   // All staff (WEB-201): listJobs scopes to owned/assigned, so an employee only gets
   // their own jobs; admins get everyone + a per-engineer filter (staff is [] for non-admins).
-  const [jobs, staff] = await Promise.all([listJobs(ctx), listStaff(ctx)]);
+  const supabase = await createClient();
+  const [jobs, staff, tokenRow] = await Promise.all([
+    listJobs(ctx),
+    listStaff(ctx),
+    // Personal-calendar feed token (WEB-202) — null until migration 066 is applied.
+    supabase.from("electricians").select("calendar_token").eq("id", ctx.userId).maybeSingle(),
+  ]);
+  const feedToken = (tokenRow.data?.calendar_token as string | undefined) ?? null;
   const todayISO = new Date().toISOString().slice(0, 10);
 
   return (
     <Page breadcrumb={[{ label: "Workspace" }, { label: "Schedule" }]} title="Schedule" scroll={false}>
-      <ScheduleView jobs={jobs} staff={staff} todayISO={todayISO} />
+      <ScheduleView jobs={jobs} staff={staff} todayISO={todayISO} feedToken={feedToken} />
     </Page>
   );
 }

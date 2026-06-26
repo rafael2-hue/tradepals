@@ -21,6 +21,7 @@ import { StatusBadge } from "./StatusBadge";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import Avatar from "./Avatar";
 import { updateJobMeta, reassignJob } from "@/app/dashboard/jobs/actions";
+import { rotateCalendarToken } from "@/app/dashboard/schedule/actions";
 
 /**
  * Schedule calendar (WEB-204) — react-big-calendar (NOT hand-rolled). Day/Week are a
@@ -137,7 +138,67 @@ function RailCard({ j, onDragStart }: { j: JobRow; onDragStart: (j: JobRow) => v
   );
 }
 
-export default function ScheduleView({ jobs, staff, todayISO }: { jobs: JobRow[]; staff: StaffLite[]; todayISO: string }) {
+/** "Subscribe in your calendar" (WEB-202) — the per-user .ics feed URL + reset. */
+function SubscribeMenu({ token }: { token: string }) {
+  const [tok, setTok] = useState(token);
+  const [copied, setCopied] = useState(false);
+  const [busy, start] = useTransition();
+  const path = `/api/schedule/${tok}.ics`;
+  const url = typeof window !== "undefined" ? window.location.origin + path : path;
+  return (
+    <Menu>
+      <MenuButton className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-muted transition-colors hover:text-ink data-[open]:text-ink">
+        <Calendar className="h-3.5 w-3.5" /> Subscribe
+      </MenuButton>
+      <MenuItems align="end" width={340} closeOnClick={false} className="p-3">
+        <p className="text-[13px] font-medium text-ink">Add to your calendar</p>
+        <p className="mt-1 text-[12px] text-muted">
+          Subscribe to this link in Google, Apple or Outlook to see your scheduled jobs (read-only, refreshes hourly).
+        </p>
+        <div className="mt-2 flex items-center gap-1.5">
+          <input
+            readOnly
+            value={url}
+            onFocus={(e) => e.currentTarget.select()}
+            className="min-w-0 flex-1 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[12px] text-muted outline-none"
+          />
+          <button
+            onClick={() => {
+              void navigator.clipboard?.writeText(url);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+            className="shrink-0 rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-canvas"
+          >
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </div>
+        <button
+          onClick={() => start(async () => {
+            const r = await rotateCalendarToken();
+            if (r.token) setTok(r.token);
+          })}
+          disabled={busy}
+          className="mt-2.5 flex items-center gap-1.5 text-[12px] text-muted hover:text-ink disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : null} Reset link (revokes the old one)
+        </button>
+      </MenuItems>
+    </Menu>
+  );
+}
+
+export default function ScheduleView({
+  jobs,
+  staff,
+  todayISO,
+  feedToken,
+}: {
+  jobs: JobRow[];
+  staff: StaffLite[];
+  todayISO: string;
+  feedToken: string | null;
+}) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [view, setView] = useState<View>(Views.WEEK);
@@ -247,6 +308,7 @@ export default function ScheduleView({ jobs, staff, todayISO }: { jobs: JobRow[]
         {busy ? <Loader2 className="h-4 w-4 animate-spin text-faint" /> : null}
 
         <div className="ml-auto flex items-center gap-2">
+          {feedToken ? <SubscribeMenu token={feedToken} /> : null}
           {staff.length > 0 ? (
             <Menu>
               <MenuButton className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-muted transition-colors hover:text-ink data-[open]:text-ink">
