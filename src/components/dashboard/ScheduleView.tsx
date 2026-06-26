@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Calendar, Check, Loader2 } from "@/lib/icons";
+import { ChevronLeft, ChevronRight, Calendar, Check, Clock, Loader2 } from "@/lib/icons";
 import { JOB_STATUS_META, type JobRow, type StaffLite } from "@/lib/jobs-types";
 import { StatusBadge } from "./StatusBadge";
 import { Menu, MenuButton, MenuItems } from "./Menu";
@@ -10,14 +10,16 @@ import Avatar from "./Avatar";
 import { updateJobMeta, reassignJob } from "@/app/dashboard/jobs/actions";
 
 /**
- * Schedule calendar (WEB-199) + drag-to-schedule & dispatch (WEB-200). Jobs plot by
- * their scheduled date (quote JSONB `scheduled_at` → `JobRow.scheduledAt`) across day /
- * week / month. Drag a job onto a day to (re)schedule it (`updateJobMeta` → scheduled_at);
- * drag to the rail to unschedule; assign from the card's avatar menu (`reassignJob`).
- * Admin-only surface, so everyone here can dispatch. Dates are UTC date-only.
+ * Schedule calendar (WEB-199 / WEB-200). Jobs plot by their scheduled date+time
+ * (`scheduled_at`, a wall-clock string in the quote JSONB → `JobRow.scheduledAt`).
+ * Day / Week are an hourly **time-grid** — a job sits in its hour; Month is day-level.
+ * Drag a job onto an hour slot to set day+time, onto the all-day band for a dateless
+ * day, or onto the rail to unschedule; the time chip is a `<input type="time">` for an
+ * exact time. Legacy date-only values render in the all-day band. Admin-only surface.
  */
 
 type View = "day" | "week" | "month";
+type Parsed = { dateISO: string; time: string | null; minutes: number | null };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEKDAYS_FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -25,6 +27,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const MONTHS_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
 function parseISO(s: string): Date {
   const [y, m, d] = s.slice(0, 10).split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d));
@@ -45,15 +48,42 @@ function addMonths(d: Date, n: number): Date {
 function startOfWeek(d: Date): Date {
   return addDays(d, -((d.getUTCDay() + 6) % 7));
 }
+/** Split a `scheduled_at` string into date + (optional) time. Wall-clock, no TZ math. */
+function parseSched(s: string | null): Parsed | null {
+  if (!s) return null;
+  const dateISO = s.slice(0, 10);
+  const time = s.length > 10 && s[10] === "T" ? s.slice(11, 16) : null;
+  const minutes = time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : null;
+  return { dateISO, time, minutes };
+}
+function hourLabel(h: number): string {
+  const ap = h < 12 ? "am" : "pm";
+  const h12 = ((h + 11) % 12) + 1;
+  return `${h12}${ap}`;
+}
 
-/** Shared handlers + state passed down to the cards/cells. */
 type Sched = {
   staff: StaffLite[];
   dragId: string | null;
   setDragId: (id: string | null) => void;
-  dropOn: (iso: string | null) => void; // (re)schedule the dragged job; null = unschedule
+  dropSlot: (dayISO: string, hour: number) => void;
+  dropAllDay: (dayISO: string) => void;
+  dropMonth: (dayISO: string) => void;
+  unschedule: () => void;
   dispatch: (jobId: string, staffId: string) => void;
+  setTime: (jobId: string, dayISO: string, hhmm: string) => void;
 };
+
+function dragProps(id: string, s: Sched) {
+  return {
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.effectAllowed = "move";
+      s.setDragId(id);
+    },
+    onDragEnd: () => s.setDragId(null),
+  };
+}
 
 function AssignMenu({ j, s }: { j: JobRow; s: Sched }) {
   if (s.staff.length === 0) return <Avatar name={j.assignedName} size="xs" />;
@@ -79,16 +109,37 @@ function AssignMenu({ j, s }: { j: JobRow; s: Sched }) {
   );
 }
 
+/** The job's time as a `<input type="time">` popover (WEB-200 — exact time). */
+function TimeControl({ j, dayISO, time, s }: { j: JobRow; dayISO: string; time: string | null; s: Sched }) {
+  return (
+    <div onClick={(e) => e.stopPropagation()}>
+      <Menu>
+        <MenuButton
+          title="Set time"
+          className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] text-muted transition-colors hover:bg-canvas hover:text-ink data-[open]:bg-canvas"
+        >
+          <Clock className="h-3 w-3" />
+          {time ?? "Set time"}
+        </MenuButton>
+        <MenuItems align="start" width={150} closeOnClick={false} className="p-2">
+          <input
+            type="time"
+            defaultValue={time ?? ""}
+            onChange={(e) => s.setTime(j.id, dayISO, e.target.value)}
+            className="w-full rounded-lg border border-line bg-canvas px-2 py-1.5 text-[13px] text-ink outline-none focus:border-ink/40"
+          />
+        </MenuItems>
+      </Menu>
+    </div>
+  );
+}
+
+/** Roomy card — all-day band, day-view, and the unscheduled rail. */
 function JobCard({ j, s }: { j: JobRow; s: Sched }) {
   const router = useRouter();
   return (
     <div
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.effectAllowed = "move";
-        s.setDragId(j.id);
-      }}
-      onDragEnd={() => s.setDragId(null)}
+      {...dragProps(j.id, s)}
       onClick={() => router.push(`/dashboard/jobs/${j.id}`)}
       className="cursor-pointer rounded-lg border border-line bg-paper p-2.5 transition-colors hover:border-ink/20 active:opacity-60"
     >
@@ -101,31 +152,47 @@ function JobCard({ j, s }: { j: JobRow; s: Sched }) {
   );
 }
 
-/** Compact one-line event for the dense month grid (drag + click; assign via day/week). */
-function MonthChip({ j, s }: { j: JobRow; s: Sched }) {
+/** Compact timed event inside an hour cell (day/week grid). */
+function TimedCard({ j, dayISO, time, s }: { j: JobRow; dayISO: string; time: string | null; s: Sched }) {
   const router = useRouter();
   const { icon: Icon, tint } = JOB_STATUS_META[j.status];
   return (
     <div
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.effectAllowed = "move";
-        s.setDragId(j.id);
-      }}
-      onDragEnd={() => s.setDragId(null)}
+      {...dragProps(j.id, s)}
       onClick={() => router.push(`/dashboard/jobs/${j.id}`)}
-      className="flex cursor-pointer items-center gap-1.5 rounded-md border border-line bg-paper px-1.5 py-1 transition-colors hover:border-ink/20 active:opacity-60"
+      className="cursor-pointer rounded-md border border-line bg-paper px-1.5 py-1 transition-colors hover:border-ink/20 active:opacity-60"
+    >
+      <div className="flex items-center gap-1.5">
+        <Icon className={`h-3 w-3 shrink-0 ${tint}`} />
+        <span className="truncate text-[11px] font-medium text-ink">{j.customer}</span>
+      </div>
+      <div className="mt-0.5 flex items-center justify-between gap-1">
+        <TimeControl j={j} dayISO={dayISO} time={time} s={s} />
+        <AssignMenu j={j} s={s} />
+      </div>
+    </div>
+  );
+}
+
+function MonthChip({ j, s }: { j: JobRow; s: Sched }) {
+  const router = useRouter();
+  const { icon: Icon, tint } = JOB_STATUS_META[j.status];
+  const time = parseSched(j.scheduledAt)?.time;
+  return (
+    <div
+      {...dragProps(j.id, s)}
+      onClick={() => router.push(`/dashboard/jobs/${j.id}`)}
+      className="flex cursor-pointer items-center gap-1 rounded-md border border-line bg-paper px-1.5 py-1 transition-colors hover:border-ink/20 active:opacity-60"
     >
       <Icon className={`h-3 w-3 shrink-0 ${tint}`} />
+      {time ? <span className="shrink-0 text-[10px] text-faint">{time}</span> : null}
       <span className="truncate text-[11px] text-ink">{j.customer}</span>
     </div>
   );
 }
 
-function DayColumn({ day, jobs, todayISO, s, full }: { day: Date; jobs: JobRow[]; todayISO: string; s: Sched; full?: boolean }) {
-  const iso = isoOf(day);
-  const isToday = iso === todayISO;
-  const wd = (day.getUTCDay() + 6) % 7;
+/** A drop target wrapper that highlights on drag-over. */
+function Drop({ onDrop, className, children }: { onDrop: () => void; className: string; children: React.ReactNode }) {
   const [over, setOver] = useState(false);
   return (
     <div
@@ -136,51 +203,121 @@ function DayColumn({ day, jobs, todayISO, s, full }: { day: Date; jobs: JobRow[]
       onDragLeave={() => setOver(false)}
       onDrop={() => {
         setOver(false);
-        s.dropOn(iso);
+        onDrop();
       }}
-      className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border bg-canvas/50 transition-colors ${
-        over ? "border-ink/40 ring-1 ring-ink/15" : "border-line"
-      }`}
+      className={`${className} ${over ? "bg-ink/[0.06]" : ""}`}
     >
-      <div className="flex items-center gap-2 border-b border-line px-3 py-2">
-        <p className="text-[11px] font-medium text-faint">{full ? WEEKDAYS_FULL[wd] : WEEKDAYS[wd]}</p>
-        {isToday ? (
-          <span className="ml-auto flex h-6 w-6 items-center justify-center rounded-full bg-ink text-[12px] font-semibold text-white">
-            {day.getUTCDate()}
-          </span>
-        ) : (
-          <span className="ml-auto text-[15px] font-semibold text-ink">{day.getUTCDate()}</span>
-        )}
+      {children}
+    </div>
+  );
+}
+
+function TimeGrid({ days, todayISO, byDay, s }: { days: Date[]; todayISO: string; byDay: Map<string, JobRow[]>; s: Sched }) {
+  // Hour range covers 7–19 by default, expanded to fit any timed job.
+  let lo = 7;
+  let hi = 19;
+  for (const d of days) {
+    for (const j of byDay.get(isoOf(d)) ?? []) {
+      const p = parseSched(j.scheduledAt);
+      if (p?.minutes != null) {
+        const h = Math.floor(p.minutes / 60);
+        lo = Math.min(lo, h);
+        hi = Math.max(hi, h + 1);
+      }
+    }
+  }
+  lo = Math.max(0, lo);
+  hi = Math.min(24, Math.max(hi, lo + 1));
+  const hours = Array.from({ length: hi - lo }, (_, i) => lo + i);
+  const cols = `3.25rem repeat(${days.length}, minmax(0, 1fr))`;
+
+  const split = (d: Date) => {
+    const all: JobRow[] = [];
+    const timed: { j: JobRow; p: Parsed }[] = [];
+    for (const j of byDay.get(isoOf(d)) ?? []) {
+      const p = parseSched(j.scheduledAt);
+      if (p?.minutes != null) timed.push({ j, p });
+      else all.push(j);
+    }
+    return { all, timed };
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line">
+      {/* Day headers */}
+      <div className="grid shrink-0 border-b border-line bg-canvas/50" style={{ gridTemplateColumns: cols }}>
+        <div />
+        {days.map((d) => {
+          const wd = (d.getUTCDay() + 6) % 7;
+          const isToday = isoOf(d) === todayISO;
+          return (
+            <div key={isoOf(d)} className="flex items-center justify-center gap-1.5 border-l border-line px-2 py-1.5">
+              <span className="text-[11px] font-medium text-faint">{days.length === 1 ? WEEKDAYS_FULL[wd] : WEEKDAYS[wd]}</span>
+              {isToday ? (
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white">
+                  {d.getUTCDate()}
+                </span>
+              ) : (
+                <span className="text-[13px] font-semibold text-ink">{d.getUTCDate()}</span>
+              )}
+            </div>
+          );
+        })}
       </div>
-      <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto p-2">
-        {jobs.map((j) => (
-          <JobCard key={j.id} j={j} s={s} />
+
+      {/* All-day band (dateless jobs) */}
+      <div className="grid shrink-0 border-b border-line" style={{ gridTemplateColumns: cols }}>
+        <div className="px-1 py-1 text-right text-[10px] text-faint">all-day</div>
+        {days.map((d) => (
+          <Drop
+            key={isoOf(d)}
+            onDrop={() => s.dropAllDay(isoOf(d))}
+            className="flex min-h-[40px] flex-col gap-1 border-l border-line p-1"
+          >
+            {split(d).all.map((j) => (
+              <JobCard key={j.id} j={j} s={s} />
+            ))}
+          </Drop>
         ))}
-        {jobs.length === 0 ? <p className="px-1 py-3 text-center text-[12px] text-faint">—</p> : null}
+      </div>
+
+      {/* Hour rows */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {hours.map((h) => (
+          <div key={h} className="grid" style={{ gridTemplateColumns: cols }}>
+            <div className="-mt-2 px-1 text-right text-[10px] text-faint">{hourLabel(h)}</div>
+            {days.map((d) => {
+              const timed = split(d).timed.filter(({ p }) => Math.floor((p.minutes ?? 0) / 60) === h);
+              return (
+                <Drop
+                  key={isoOf(d)}
+                  onDrop={() => s.dropSlot(isoOf(d), h)}
+                  className="flex min-h-[52px] flex-col gap-1 border-l border-t border-line p-1"
+                >
+                  {timed
+                    .sort((a, b) => (a.p.minutes ?? 0) - (b.p.minutes ?? 0))
+                    .map(({ j, p }) => (
+                      <TimedCard key={j.id} j={j} dayISO={isoOf(d)} time={p.time} s={s} />
+                    ))}
+                </Drop>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
 function MonthCell({ day, month, todayISO, jobs, s }: { day: Date; month: number; todayISO: string; jobs: JobRow[]; s: Sched }) {
-  const iso = isoOf(day);
   const inMonth = day.getUTCMonth() === month;
-  const isToday = iso === todayISO;
-  const [over, setOver] = useState(false);
+  const isToday = isoOf(day) === todayISO;
+  // Timed first (by time), then all-day.
+  const sorted = [...jobs].sort((a, b) => (parseSched(a.scheduledAt)?.minutes ?? 1e9) - (parseSched(b.scheduledAt)?.minutes ?? 1e9));
   return (
-    <div
-      onDragOver={(e) => {
-        e.preventDefault();
-        if (!over) setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={() => {
-        setOver(false);
-        s.dropOn(iso);
-      }}
-      className={`flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden border-b border-r border-line p-1.5 transition-colors ${
-        over ? "bg-ink/5" : inMonth ? "" : "bg-canvas/40"
-      }`}
+    <Drop
+      onDrop={() => s.dropMonth(isoOf(day))}
+      className={`flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden border-b border-r border-line p-1.5 ${inMonth ? "" : "bg-canvas/40"}`}
     >
       <span
         className={`flex h-5 min-w-5 items-center justify-center self-start rounded-full px-1 text-[11px] font-medium ${
@@ -190,10 +327,33 @@ function MonthCell({ day, month, todayISO, jobs, s }: { day: Date; month: number
         {day.getUTCDate()}
       </span>
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
-        {jobs.slice(0, 3).map((j) => (
+        {sorted.slice(0, 3).map((j) => (
           <MonthChip key={j.id} j={j} s={s} />
         ))}
-        {jobs.length > 3 ? <span className="px-1 text-[10px] text-faint">+{jobs.length - 3} more</span> : null}
+        {sorted.length > 3 ? <span className="px-1 text-[10px] text-faint">+{sorted.length - 3} more</span> : null}
+      </div>
+    </Drop>
+  );
+}
+
+function MonthGrid({ anchor, todayISO, byDay, s }: { anchor: Date; todayISO: string; byDay: Map<string, JobRow[]>; s: Sched }) {
+  const month = anchor.getUTCMonth();
+  const first = new Date(Date.UTC(anchor.getUTCFullYear(), month, 1));
+  const gridStart = startOfWeek(first);
+  const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line">
+      <div className="grid grid-cols-7 border-b border-line bg-canvas/50">
+        {WEEKDAYS.map((w) => (
+          <div key={w} className="px-2 py-1.5 text-center text-[11px] font-medium text-faint">
+            {w}
+          </div>
+        ))}
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6">
+        {cells.map((d) => (
+          <MonthCell key={isoOf(d)} day={d} month={month} todayISO={todayISO} jobs={byDay.get(isoOf(d)) ?? []} s={s} />
+        ))}
       </div>
     </div>
   );
@@ -211,37 +371,59 @@ export default function ScheduleView({ jobs, staff, todayISO }: { jobs: JobRow[]
     const m = new Map<string, JobRow[]>();
     const none: JobRow[] = [];
     for (const j of jobs) {
-      if (!j.scheduledAt) {
+      const p = parseSched(j.scheduledAt);
+      if (!p) {
         none.push(j);
         continue;
       }
-      const k = j.scheduledAt.slice(0, 10);
-      const arr = m.get(k);
+      const arr = m.get(p.dateISO);
       if (arr) arr.push(j);
-      else m.set(k, [j]);
+      else m.set(p.dateISO, [j]);
     }
     return { byDay: m, unscheduled: none };
   }, [jobs]);
-  const jobsOn = (d: Date) => byDay.get(isoOf(d)) ?? [];
 
-  function dropOn(iso: string | null) {
+  function write(id: string, value: string | null) {
+    start(async () => {
+      await updateJobMeta(id, { scheduledAt: value });
+      router.refresh();
+    });
+  }
+  const takeDrag = () => {
     const id = dragId;
     setDragId(null);
-    if (!id) return;
-    const job = jobs.find((j) => j.id === id);
-    if (job && (job.scheduledAt ? job.scheduledAt.slice(0, 10) : null) === iso) return; // no move
-    start(async () => {
-      await updateJobMeta(id, { scheduledAt: iso });
-      router.refresh();
-    });
-  }
-  function dispatch(jobId: string, staffId: string) {
-    start(async () => {
-      await reassignJob(jobId, staffId);
-      router.refresh();
-    });
-  }
-  const sched: Sched = { staff, dragId, setDragId, dropOn, dispatch };
+    return id;
+  };
+
+  const sched: Sched = {
+    staff,
+    dragId,
+    setDragId,
+    dropSlot: (dayISO, hour) => {
+      const id = takeDrag();
+      if (id) write(id, `${dayISO}T${pad2(hour)}:00`);
+    },
+    dropAllDay: (dayISO) => {
+      const id = takeDrag();
+      if (id) write(id, dayISO);
+    },
+    dropMonth: (dayISO) => {
+      const id = takeDrag();
+      if (!id) return;
+      const t = parseSched(jobs.find((j) => j.id === id)?.scheduledAt ?? null)?.time;
+      write(id, t ? `${dayISO}T${t}` : dayISO);
+    },
+    unschedule: () => {
+      const id = takeDrag();
+      if (id) write(id, null);
+    },
+    dispatch: (jobId, staffId) =>
+      start(async () => {
+        await reassignJob(jobId, staffId);
+        router.refresh();
+      }),
+    setTime: (id, dayISO, hhmm) => write(id, hhmm ? `${dayISO}T${hhmm}` : dayISO),
+  };
 
   function step(dir: -1 | 1) {
     const next = view === "month" ? addMonths(anchor, dir) : addDays(anchor, dir * (view === "week" ? 7 : 1));
@@ -292,24 +474,15 @@ export default function ScheduleView({ jobs, staff, todayISO }: { jobs: JobRow[]
       <div className="flex min-h-0 flex-1 gap-3">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {view === "month" ? (
-            <MonthGrid anchor={anchor} todayISO={todayISO} jobsOn={jobsOn} s={sched} />
-          ) : view === "week" ? (
-            <div className="grid min-h-0 flex-1 grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-4 lg:grid-cols-7">
-              {weekDays.map((d) => (
-                <DayColumn key={isoOf(d)} day={d} todayISO={todayISO} jobs={jobsOn(d)} s={sched} />
-              ))}
-            </div>
+            <MonthGrid anchor={anchor} todayISO={todayISO} byDay={byDay} s={sched} />
           ) : (
-            <div className="min-h-0 flex-1">
-              <DayColumn day={anchor} todayISO={todayISO} jobs={jobsOn(anchor)} s={sched} full />
-            </div>
+            <TimeGrid days={view === "week" ? weekDays : [anchor]} todayISO={todayISO} byDay={byDay} s={sched} />
           )}
         </div>
 
         {/* Unscheduled rail — drop a card here to clear its date (WEB-200). */}
-        <aside
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={() => sched.dropOn(null)}
+        <Drop
+          onDrop={sched.unschedule}
           className="hidden w-64 shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-canvas/50 lg:flex"
         >
           <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
@@ -322,48 +495,14 @@ export default function ScheduleView({ jobs, staff, todayISO }: { jobs: JobRow[]
               <p className="px-1 py-6 text-center text-[12px] text-faint">Everything&apos;s scheduled.</p>
             ) : (
               <>
-                <p className="px-1 pb-1 text-[11px] text-faint">Drag a job onto a day to schedule it.</p>
+                <p className="px-1 pb-1 text-[11px] text-faint">Drag a job onto a day or time slot.</p>
                 {unscheduled.map((j) => (
                   <JobCard key={j.id} j={j} s={sched} />
                 ))}
               </>
             )}
           </div>
-        </aside>
-      </div>
-    </div>
-  );
-}
-
-function MonthGrid({
-  anchor,
-  todayISO,
-  jobsOn,
-  s,
-}: {
-  anchor: Date;
-  todayISO: string;
-  jobsOn: (d: Date) => JobRow[];
-  s: Sched;
-}) {
-  const month = anchor.getUTCMonth();
-  const first = new Date(Date.UTC(anchor.getUTCFullYear(), month, 1));
-  const gridStart = startOfWeek(first);
-  const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line">
-      <div className="grid grid-cols-7 border-b border-line bg-canvas/50">
-        {WEEKDAYS.map((w) => (
-          <div key={w} className="px-2 py-1.5 text-center text-[11px] font-medium text-faint">
-            {w}
-          </div>
-        ))}
-      </div>
-      <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6">
-        {cells.map((d) => (
-          <MonthCell key={isoOf(d)} day={d} month={month} todayISO={todayISO} jobs={jobsOn(d)} s={s} />
-        ))}
+        </Drop>
       </div>
     </div>
   );
