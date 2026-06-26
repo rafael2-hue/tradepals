@@ -84,11 +84,11 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       case "new":
         return true;
       case "quoted":
-        return job.status !== "new" || job.completed;
+        return job.status !== "new" && job.status !== "cancelled";
       case "invoiced":
         return job.status === "invoiced" || job.status === "paid";
       case "completed":
-        return job.completed || job.status === "paid";
+        return job.completed || job.status === "completed" || job.status === "paid";
       case "paid":
         return job.status === "paid";
     }
@@ -203,8 +203,6 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 assignedTo={job.assignedTo}
                 assigneeName={assigneeName}
                 status={job.status}
-                completed={job.completed}
-                value={job.value}
                 canViewMoney={access.can("view_financials")}
                 customer={job.customer}
                 contacts={contacts}

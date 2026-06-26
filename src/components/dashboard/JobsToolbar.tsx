@@ -3,7 +3,7 @@
 import { Filter, SlidersHorizontal, Download } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { useJobsFilter, type JobsView } from "./JobsFilter";
-import { JOB_STATUS_META, type JobRow, type JobStatus } from "@/lib/jobs-types";
+import { JOB_STATUS_META, JOB_STATUS_ORDER, type JobRow, type JobStatus } from "@/lib/jobs-types";
 
 /**
  * Jobs header action cluster (WEB-113): Filter + View/Display round buttons that
@@ -11,16 +11,9 @@ import { JOB_STATUS_META, type JobRow, type JobStatus } from "@/lib/jobs-types";
  * Export). Sits in the PageHeader's right cluster; reads shared state from
  * JobsFilter so the table/board react.
  */
-const STATUS_ORDER: JobStatus[] = ["new", "quoted", "invoiced", "paid"];
-const STAGE_LABELS: Record<JobStatus, string> = {
-  new: "Leads",
-  quoted: "Quoted",
-  invoiced: "Invoiced",
-  paid: "Paid",
-};
 const chips: { key: JobStatus | "all"; label: string }[] = [
   { key: "all", label: "All" },
-  ...STATUS_ORDER.map((s) => ({ key: s, label: STAGE_LABELS[s] })),
+  ...JOB_STATUS_ORDER.map((s) => ({ key: s, label: JOB_STATUS_META[s].label })),
 ];
 const ROUND =
   "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink data-[open]:text-brand-600";

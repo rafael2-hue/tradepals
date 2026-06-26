@@ -3,9 +3,9 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Download, ArrowUpDown, X, Check, ArrowRight, Circle, Users, BarChart3, Calendar, Copy } from "@/lib/icons";
-import { JOB_STATUS_META, type JobRow, type JobStatus } from "@/lib/jobs-types";
+import { JOB_STATUS_META, JOB_STATUS_ORDER, pickableStatuses, type JobRow, type JobStatus } from "@/lib/jobs-types";
 import { StatusBadge, PriorityBadge, type PriorityLevel } from "./StatusBadge";
-import { markComplete, markInvoiced, markPaid, reassignJob, updateJobMeta } from "@/app/dashboard/jobs/actions";
+import { markComplete, markPaid, reassignJob, setJobStatus, updateJobMeta } from "@/app/dashboard/jobs/actions";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep, useCMClose } from "./ContextMenu";
 import Avatar from "./Avatar";
@@ -19,7 +19,6 @@ const PRIORITIES: { label: string; level: PriorityLevel }[] = [
   { label: "Low", level: "low" },
 ];
 
-const STATUS_ORDER: JobStatus[] = ["new", "quoted", "invoiced", "paid"];
 type SortKey = "date" | "customer" | "value";
 
 function gbp(n: number): string {
@@ -138,15 +137,13 @@ export default function JobsTable() {
     });
   }
 
-  // ── Board / kanban (WEB-47) — only forward money transitions write cleanly ──
+  // ── Board / kanban (WEB-47/188) — drag a card to any column to set its status ──
   function handleDrop(target: JobStatus) {
     const id = dragId;
     setDragId(null);
     if (!id) return;
-    const fn = target === "paid" ? markPaid : target === "invoiced" ? markInvoiced : null;
-    if (!fn) return;
     startBulk(async () => {
-      await fn(id);
+      await setJobStatus(id, target);
       router.refresh();
     });
   }
@@ -192,15 +189,12 @@ export default function JobsTable() {
       {/* Board view (WEB-47) */}
       {view === "board" ? (
         <div className="flex gap-4 overflow-x-auto pb-2">
-          {STATUS_ORDER.map((key) => {
+          {JOB_STATUS_ORDER.map((key) => {
             const colRows = filtered.filter((r) => r.status === key);
-            const droppable = key === "invoiced" || key === "paid";
             return (
               <div
                 key={key}
-                onDragOver={(e) => {
-                  if (droppable) e.preventDefault();
-                }}
+                onDragOver={(e) => e.preventDefault()}
                 onDrop={() => handleDrop(key)}
                 className="flex w-72 shrink-0 flex-col rounded-2xl border border-line bg-canvas/60 p-3"
               >
@@ -301,13 +295,11 @@ export default function JobsTable() {
                           Open
                         </CMItem>
                         <CMSub icon={Circle} label="Status" preview={JOB_STATUS_META[r.status].label}>
-                          <CMItem onSelect={() => run(() => markComplete(r.id))}>Mark complete</CMItem>
-                          {canViewMoney && r.value > 0 && r.status !== "invoiced" && r.status !== "paid" ? (
-                            <CMItem onSelect={() => run(() => markInvoiced(r.id))}>Mark invoiced</CMItem>
-                          ) : null}
-                          {canViewMoney && r.status !== "paid" ? (
-                            <CMItem onSelect={() => run(() => markPaid(r.id))}>Mark as paid</CMItem>
-                          ) : null}
+                          {pickableStatuses(canViewMoney).map((s) => (
+                            <CMItem key={s} onSelect={() => run(() => setJobStatus(r.id, s))}>
+                              <StatusBadge {...JOB_STATUS_META[s]} size="sm" />
+                            </CMItem>
+                          ))}
                         </CMSub>
                         {isAdmin ? (
                           <CMSub icon={Users} label="Assignee" preview={r.assignedName}>
@@ -365,20 +357,13 @@ export default function JobsTable() {
                             <MenuButton className="rounded-full p-0.5 transition-colors hover:bg-paper data-[open]:bg-paper">
                               <StatusBadge {...chip} />
                             </MenuButton>
-                            <MenuItems align="start" width={190}>
-                              <button onClick={() => run(() => markComplete(r.id))} className={PICK_ITEM}>
-                                Mark complete
-                              </button>
-                              {canViewMoney && r.value > 0 && r.status !== "invoiced" && r.status !== "paid" ? (
-                                <button onClick={() => run(() => markInvoiced(r.id))} className={PICK_ITEM}>
-                                  Mark invoiced
+                            <MenuItems align="start" width={190} className="max-h-72 overflow-y-auto">
+                              {pickableStatuses(canViewMoney).map((s) => (
+                                <button key={s} onClick={() => run(() => setJobStatus(r.id, s))} className={PICK_ITEM}>
+                                  <StatusBadge {...JOB_STATUS_META[s]} size="sm" />
+                                  {r.status === s ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
                                 </button>
-                              ) : null}
-                              {canViewMoney && r.status !== "paid" ? (
-                                <button onClick={() => run(() => markPaid(r.id))} className={PICK_ITEM}>
-                                  Mark as paid
-                                </button>
-                              ) : null}
+                              ))}
                             </MenuItems>
                           </Menu>
                         </td>

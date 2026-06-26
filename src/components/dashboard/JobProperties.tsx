@@ -9,11 +9,9 @@ import {
   reassignJob,
   updateJobMeta,
   setJobContact,
-  markComplete,
-  markInvoiced,
-  markPaid,
+  setJobStatus,
 } from "@/app/dashboard/jobs/actions";
-import { JOB_STATUS_META, type JobStatus, type StaffLite } from "@/lib/jobs-types";
+import { JOB_STATUS_META, pickableStatuses, type JobStatus, type StaffLite } from "@/lib/jobs-types";
 import { StatusBadge, PriorityBadge, LabelChip, type PriorityLevel } from "./StatusBadge";
 
 /**
@@ -64,8 +62,6 @@ export default function JobProperties({
   assignedTo,
   assigneeName,
   status,
-  completed,
-  value,
   canViewMoney,
   customer,
   contacts,
@@ -79,8 +75,6 @@ export default function JobProperties({
   assignedTo: string | null;
   assigneeName: string;
   status: JobStatus;
-  completed: boolean;
-  value: number;
   canViewMoney: boolean;
   customer: string;
   contacts: { id: string; name: string }[];
@@ -125,32 +119,25 @@ export default function JobProperties({
     setMeta({ labels: next });
   }
 
-  const statusOptions: { label: string; fn: (id: string) => Promise<{ error: string | null }> }[] = [];
-  if (!completed) statusOptions.push({ label: "Mark complete", fn: markComplete });
-  if (canViewMoney && value > 0 && status !== "invoiced" && status !== "paid")
-    statusOptions.push({ label: "Mark invoiced", fn: markInvoiced });
-  if (canViewMoney && status !== "paid") statusOptions.push({ label: "Mark as paid", fn: markPaid });
-
   return (
     <dl className="space-y-1">
-      {/* Status */}
+      {/* Status — settable work stage (WEB-188) */}
       <Row label="Status">
         <Menu>
           <MenuButton
-            disabled={pending || statusOptions.length === 0}
+            disabled={pending}
             className="rounded-md p-0.5 transition-colors hover:bg-canvas data-[open]:bg-canvas disabled:cursor-default"
           >
             <StatusBadge {...JOB_STATUS_META[status]} size="sm" />
           </MenuButton>
-          {statusOptions.length > 0 ? (
-            <MenuItems align="start" width={190}>
-              {statusOptions.map((o) => (
-                <button key={o.label} onClick={() => run(() => o.fn(jobId))} className={ITEM}>
-                  {o.label}
-                </button>
-              ))}
-            </MenuItems>
-          ) : null}
+          <MenuItems align="start" width={190} className="max-h-72 overflow-y-auto">
+            {pickableStatuses(canViewMoney).map((s) => (
+              <button key={s} onClick={() => run(() => setJobStatus(jobId, s))} className={ITEM}>
+                <StatusBadge {...JOB_STATUS_META[s]} size="sm" />
+                {status === s ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+              </button>
+            ))}
+          </MenuItems>
         </Menu>
       </Row>
 

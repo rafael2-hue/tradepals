@@ -3,7 +3,7 @@ import { deriveAccess, type AuthCtx } from "@/lib/access";
 import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail } from "@/lib/job-customer";
 import { splitNotes } from "@/lib/notes";
 import {
-  deriveStatus,
+  effectiveStatus,
   type JobRow,
   type JobDetail,
   type JobEvent,
@@ -24,7 +24,9 @@ import {
 // Re-export the client-safe surface so server pages can import from one place.
 export {
   JOB_STATUS_META,
-  deriveStatus,
+  JOB_STATUS_ORDER,
+  pickableStatuses,
+  effectiveStatus,
 } from "@/lib/jobs-types";
 export type { JobStatus, JobRow, JobDetail, JobEvent, LinkedCert, StaffLite } from "@/lib/jobs-types";
 
@@ -54,6 +56,7 @@ type JobRowDb = {
   quote: Quote;
   official_quote: Quote;
   quote_stage: string | null;
+  work_status: string | null;
   source: string | null;
   assigned_to: string | null;
   completed_at: string | null;
@@ -91,7 +94,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
     supabase
       .from("jobs")
       .select(
-        "id, customer_name, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, source, assigned_to, completed_at, created_at",
+        "id, customer_name, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, source, assigned_to, completed_at, created_at",
       )
       .or(`electrician_id.eq.${uid},assigned_to.eq.${uid}`)
       .order("created_at", { ascending: false }),
@@ -108,7 +111,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
       id: j.id,
       customer: resolveCustomerName(j, "Unnamed job"),
       address: j.quote?.customer_address || "",
-      status: deriveStatus(j),
+      status: effectiveStatus(j),
       paid: j.payment_status === "paid" || j.invoice_status === "paid",
       value: jobValue(j),
       assignedTo: j.assigned_to,
@@ -124,7 +127,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
   const { data: j } = await supabase
     .from("jobs")
     .select(
-      "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, source, assigned_to, completed_at, created_at",
+      "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, source, assigned_to, completed_at, created_at",
     )
     .eq("id", id)
     .maybeSingle();
@@ -144,7 +147,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
     phone: resolveCustomerPhone(row),
     email: resolveCustomerEmail(row),
     address: row.quote?.customer_address || "",
-    status: deriveStatus(row),
+    status: effectiveStatus(row),
     completed: Boolean(row.completed_at),
     value: jobValue(row),
     source: row.source || "—",

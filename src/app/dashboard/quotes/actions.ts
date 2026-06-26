@@ -26,7 +26,7 @@ export async function saveOfficialQuote(jobId: string, quote: Quote): Promise<{ 
 
   const { error } = await supabase
     .from("jobs")
-    .update({ official_quote: quote, quote_stage: "final" })
+    .update({ official_quote: quote, quote_stage: "final", work_status: "quoted" })
     .eq("id", jobId);
   if (error) return { error: error.message };
 

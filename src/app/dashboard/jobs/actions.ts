@@ -96,7 +96,7 @@ export async function markComplete(jobId: string): Promise<{ error: string | nul
   const supabase = await createClient();
   const { error } = await supabase
     .from("jobs")
-    .update({ payment_status: "released", completed_at: new Date().toISOString() })
+    .update({ payment_status: "released", completed_at: new Date().toISOString(), work_status: "completed" })
     .eq("id", jobId);
   if (error) return { error: error.message };
   await supabase.rpc("append_job_event", {
@@ -113,7 +113,7 @@ export async function markInvoiced(jobId: string): Promise<{ error: string | nul
   const sentAt = new Date().toISOString();
   const { error } = await supabase
     .from("jobs")
-    .update({ invoice_status: "sent", invoice_sent_at: sentAt })
+    .update({ invoice_status: "sent", invoice_sent_at: sentAt, work_status: "invoiced" })
     .eq("id", jobId);
   if (error) return { error: error.message };
   await supabase.rpc("append_job_event", {
@@ -131,7 +131,7 @@ export async function markPaid(jobId: string): Promise<{ error: string | null }>
   const paidAt = new Date().toISOString();
   const { error } = await supabase
     .from("jobs")
-    .update({ payment_status: "paid", invoice_status: "paid", invoice_paid_at: paidAt })
+    .update({ payment_status: "paid", invoice_status: "paid", invoice_paid_at: paidAt, work_status: "paid" })
     .eq("id", jobId);
   if (error) return { error: error.message };
   await supabase.rpc("append_job_event", {
@@ -139,6 +139,27 @@ export async function markPaid(jobId: string): Promise<{ error: string | null }>
     p_type: "payment_succeeded",
     p_title: "Marked as paid",
     p_occurred_at: paidAt,
+  });
+  revalidate(jobId);
+  return { error: null };
+}
+
+/**
+ * Set a job's work stage (WEB-188). Money stages route through the money actions so
+ * payment/invoice state stays correct; pure work stages go through the set_work_status
+ * RPC (owner / assignee / account-admin) — both end up reflected in work_status.
+ */
+export async function setJobStatus(jobId: string, status: string): Promise<{ error: string | null }> {
+  if (status === "invoiced") return markInvoiced(jobId);
+  if (status === "paid") return markPaid(jobId);
+  if (status === "completed") return markComplete(jobId);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_work_status", { p_job_id: jobId, p_status: status });
+  if (error) return { error: error.message };
+  await supabase.rpc("append_job_event", {
+    p_job_id: jobId,
+    p_type: "status_changed",
+    p_title: `Status: ${status.replace(/_/g, " ")}`,
   });
   revalidate(jobId);
   return { error: null };

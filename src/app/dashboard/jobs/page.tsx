@@ -1,14 +1,12 @@
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
-import { listJobs, listStaff, type JobStatus } from "@/lib/jobs";
+import { listJobs, listStaff, JOB_STATUS_ORDER, type JobStatus } from "@/lib/jobs";
 import JobsTable from "@/components/dashboard/JobsTable";
 import { JobsFilterProvider } from "@/components/dashboard/JobsFilter";
 import JobsToolbar from "@/components/dashboard/JobsToolbar";
 import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
-
-const VALID: JobStatus[] = ["new", "quoted", "invoiced", "paid"];
 
 export default async function JobsPage({
   searchParams,
@@ -21,7 +19,7 @@ export default async function JobsPage({
 
   const [rows, staff] = await Promise.all([listJobs(ctx), listStaff(ctx)]);
   const sp = await searchParams;
-  const initialStatus = VALID.includes(sp.status as JobStatus) ? (sp.status as JobStatus) : "all";
+  const initialStatus = JOB_STATUS_ORDER.includes(sp.status as JobStatus) ? (sp.status as JobStatus) : "all";
   const initialAssignee = sp.assignee || "all";
 
   return (

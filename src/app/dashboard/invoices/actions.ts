@@ -87,6 +87,7 @@ export async function sendInvoice(jobId: string): Promise<{ error: string | null
     invoice_amount: amount,
     invoice_sent_at: new Date().toISOString(),
     invoice_status: alreadyPaid ? "paid" : "sent",
+    work_status: alreadyPaid ? "paid" : "invoiced", // auto-advance work stage (WEB-188)
   };
   if (!alreadyPaid) updates.payment_status = "invoiced";
   await supabase.from("jobs").update(updates).eq("id", jobId);
@@ -111,7 +112,7 @@ export async function markInvoicePaid(jobId: string): Promise<{ error: string | 
   const paidAt = new Date().toISOString();
   const { error } = await supabase
     .from("jobs")
-    .update({ payment_status: "paid", invoice_status: "paid", invoice_paid_at: paidAt })
+    .update({ payment_status: "paid", invoice_status: "paid", invoice_paid_at: paidAt, work_status: "paid" })
     .eq("id", jobId);
   if (error) return { error: error.message };
   await supabase.rpc("append_job_event", {

@@ -71,6 +71,8 @@ Properties: **Priority** is a 3-bar set (`PriorityBadge`) — no-priority = fain
 
 Entity mappings live in `lib/{jobs,invoices,projects,certificates,quotes}-types.ts`. Exception: BS 7671 observation codes (C1/C2/C3/FI) keep their domain severity colours — they're codes, not statuses.
 
+**Job status is settable (WEB-188).** A job's status is no longer derived from the money lifecycle — it's a stored `jobs.work_status` that staff set (owner / assignee / account-admin, via the `set_work_status` RPC + `setJobStatus`) through the same surfaces: the quick-edit Status submenu, the in-cell status menu, board drag-to-column, and the record's Status field. The real-world stages — **New · Quoted · Scheduled · On the way · On site · In progress · Awaiting parts · Completed · Invoiced · Paid · Cancelled** — each carry a **distinct semantic icon** (van, map-pin, wrench, hourglass, receipt, wallet, …) via an optional `icon` / `tint` on `StatusBadge`, beyond the 7 `StatusKind` glyphs: amber = active work, green = done / money-settled, grey = neutral / waiting (never blue). Money events (invoice sent, paid, complete) **auto-advance** `work_status`; `payment_status` / `invoice_status` stay the real money state, and a settled "paid" always wins on display.
+
 ## Type scale
 
 One shared scale in `src/lib/type-scale.ts` — never set ad-hoc font sizes per component. `item` (13px medium) is for dropdown/menu rows; **`navItem` (14px medium) is a touch larger for the sidebar nav** so the primary navigation reads clearly (WEB-181) — used only in `DashboardNav` / `SettingsNav`, with 15px icons. Sidebar section headers (e.g. "Workspace") use **`navSection`** (12.6px), proportionate to `navItem`; the general `sectionLabel` stays 12px. The one big size is `pageTitle`.

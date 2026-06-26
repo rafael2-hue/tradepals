@@ -33,17 +33,23 @@ export function StatusBadge({
   label,
   size = "md",
   className = "",
+  icon: Icon,
+  tint,
 }: {
   kind: StatusKind;
   label: string;
   size?: "sm" | "md";
   className?: string;
+  // Optional explicit icon (WEB-188 job stages) — distinct semantic icons beyond the
+  // 7 kinds; falls back to the kind icon when omitted.
+  icon?: LucideIcon;
+  tint?: string;
 }) {
   const dim = size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4";
   const text = size === "sm" ? "text-[11px]" : "text-[13px]";
   return (
     <span className={`inline-flex items-center gap-1.5 ${text} font-medium text-ink ${className}`}>
-      <StatusIcon kind={kind} className={dim} />
+      {Icon ? <Icon className={`${dim} shrink-0 ${tint ?? "text-zinc-400"}`} /> : <StatusIcon kind={kind} className={dim} />}
       {label}
     </span>
   );

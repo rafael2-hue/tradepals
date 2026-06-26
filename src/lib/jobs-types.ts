@@ -5,15 +5,58 @@
  */
 
 import type { StatusKind } from "@/lib/status";
+import {
+  Circle,
+  FileText,
+  Calendar,
+  Truck,
+  MapPin,
+  Wrench,
+  Hourglass,
+  CheckCircle,
+  Receipt,
+  Wallet,
+  XCircle,
+  type LucideIcon,
+} from "@/lib/icons";
 
-export type JobStatus = "new" | "quoted" | "invoiced" | "paid";
+/** Real-world, settable job stage (WEB-188) — stored in jobs.work_status. */
+export type JobStatus =
+  | "new"
+  | "quoted"
+  | "scheduled"
+  | "on_the_way"
+  | "on_site"
+  | "in_progress"
+  | "awaiting_parts"
+  | "completed"
+  | "invoiced"
+  | "paid"
+  | "cancelled";
 
-export const JOB_STATUS_META: Record<JobStatus, { label: string; kind: StatusKind }> = {
-  new: { label: "New", kind: "todo" },
-  quoted: { label: "Quoted", kind: "in_progress" },
-  invoiced: { label: "Invoiced", kind: "in_progress" },
-  paid: { label: "Paid", kind: "done" },
+export const JOB_STATUS_META: Record<JobStatus, { label: string; kind: StatusKind; icon: LucideIcon; tint: string }> = {
+  new:            { label: "New",            kind: "todo",        icon: Circle,      tint: "text-zinc-400" },
+  quoted:         { label: "Quoted",         kind: "in_progress", icon: FileText,    tint: "text-zinc-500" },
+  scheduled:      { label: "Scheduled",      kind: "in_progress", icon: Calendar,    tint: "text-zinc-500" },
+  on_the_way:     { label: "On the way",     kind: "in_progress", icon: Truck,       tint: "text-amber-500" },
+  on_site:        { label: "On site",        kind: "in_progress", icon: MapPin,      tint: "text-amber-500" },
+  in_progress:    { label: "In progress",    kind: "in_progress", icon: Wrench,      tint: "text-amber-500" },
+  awaiting_parts: { label: "Awaiting parts", kind: "backlog",     icon: Hourglass,   tint: "text-zinc-400" },
+  completed:      { label: "Completed",      kind: "done",        icon: CheckCircle, tint: "text-green-600" },
+  invoiced:       { label: "Invoiced",       kind: "in_review",   icon: Receipt,     tint: "text-green-600" },
+  paid:           { label: "Paid",           kind: "done",        icon: Wallet,      tint: "text-green-600" },
+  cancelled:      { label: "Cancelled",      kind: "cancelled",   icon: XCircle,     tint: "text-zinc-400" },
 };
+
+/** Pipeline order (board columns, filter order). Cancelled sits last (off-pipeline). */
+export const JOB_STATUS_ORDER: JobStatus[] = [
+  "new", "quoted", "scheduled", "on_the_way", "on_site", "in_progress", "awaiting_parts", "completed", "invoiced", "paid", "cancelled",
+];
+
+/** Statuses a user can pick — money stages (invoiced/paid) only with money access. */
+export function pickableStatuses(canViewMoney: boolean): JobStatus[] {
+  return JOB_STATUS_ORDER.filter((s) => canViewMoney || (s !== "invoiced" && s !== "paid"));
+}
 
 export type JobRow = {
   id: string;
@@ -66,14 +109,17 @@ export type JobEvent = {
 
 export type LinkedCert = { id: string; type: string; status: string | null };
 
-export function deriveStatus(j: {
+/**
+ * The status to display (WEB-188): the stored work_status, except a money-settled
+ * "paid" always wins (covers payment paths that don't route through a web action,
+ * e.g. the Stripe webhook). Everything up to Paid is the settable work_status.
+ */
+export function effectiveStatus(j: {
+  work_status?: string | null;
   payment_status: string | null;
   invoice_status: string | null;
-  quote_stage: string | null;
-  official_quote: unknown | null;
 }): JobStatus {
-  if (j.payment_status === "paid" || j.invoice_status === "paid") return "paid";
-  if (j.invoice_status === "sent") return "invoiced";
-  if (j.quote_stage === "final" || j.official_quote != null) return "quoted";
-  return "new";
+  const ws = (j.work_status as JobStatus) || "new";
+  if ((j.payment_status === "paid" || j.invoice_status === "paid") && ws !== "cancelled") return "paid";
+  return ws;
 }

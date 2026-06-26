@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { deriveStatus, type JobStatus, type LinkedCert } from "@/lib/jobs-types";
+import { effectiveStatus, type JobStatus, type LinkedCert } from "@/lib/jobs-types";
 import { type AuthCtx } from "@/lib/access";
 import type { Customer } from "@/lib/customers-types";
 import {
@@ -41,6 +41,7 @@ type JobRowDb = {
   quote: Quote;
   official_quote: Quote;
   quote_stage: string | null;
+  work_status: string | null;
   created_at: string | null;
 };
 
@@ -55,7 +56,7 @@ type ContactRow = {
 };
 
 const SELECT =
-  "id, customer_name, customer_phone, customer_email, contact_id, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, created_at";
+  "id, customer_name, customer_phone, customer_email, contact_id, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, created_at";
 
 function jobValue(j: JobRowDb): number {
   return (
@@ -208,7 +209,7 @@ async function buildDetail(
 ): Promise<CustomerDetail> {
   const history: CustomerHistoryRow[] = mine.map((j) => ({
     id: j.id,
-    status: deriveStatus(j),
+    status: effectiveStatus(j),
     value: jobValue(j),
     paid: isPaid(j),
     createdAt: j.created_at,
