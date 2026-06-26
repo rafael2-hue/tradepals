@@ -11,6 +11,7 @@ import {
 } from "@/lib/jobs";
 import { listContactsLite } from "@/lib/customers";
 import { getLinkedEmailsForJob } from "@/lib/email-links";
+import { getAuthoredNotes } from "@/lib/job-notes";
 import JobActions from "@/components/dashboard/JobActions";
 import JobActivity from "@/components/dashboard/JobActivity";
 import JobNotes from "@/components/dashboard/JobNotes";
@@ -56,13 +57,14 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   if (!ctx) return null;
   const access = deriveAccess(ctx);
 
-  const [job, events, certs, staff, contacts, linkedEmails] = await Promise.all([
+  const [job, events, certs, staff, contacts, linkedEmails, authoredNotes] = await Promise.all([
     getJob(id),
     getJobEvents(id),
     getLinkedCerts(id),
     listStaff(ctx),
     listContactsLite(ctx),
     getLinkedEmailsForJob(id),
+    getAuthoredNotes(id, ctx.userId),
   ]);
 
   if (!job) {
@@ -277,8 +279,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               </div>
             </CollapsibleCard>
 
-            <CollapsibleCard title="Notes" count={job.notes.length}>
-              <JobNotes jobId={job.id} notes={job.notes} />
+            <CollapsibleCard title="Notes" count={job.notes.length + authoredNotes.length}>
+              <JobNotes jobId={job.id} legacyNotes={job.notes} authoredNotes={authoredNotes} />
             </CollapsibleCard>
 
             <CollapsibleCard title="Activity" count={events.length}>

@@ -33,6 +33,7 @@ export type InboxEntry = {
   read?: boolean; // messages only
   createdAtLabel: string;
   ts: number;
+  author?: { name: string }; // authored notes only (WEB-196) — legacy notes have none
 };
 
 export type InboxThread = {
@@ -94,12 +95,31 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
   ]);
 
   const jobs = (jobsRes.data ?? []) as JobLite[];
+  const jobIds = jobs.map((j) => j.id);
   const customerById = new Map(jobs.map((j) => [j.id, resolveCustomerName(j, "Unnamed job")]));
 
   const ms = (n: string | null) => {
     const t = n ? Date.parse(n) : NaN;
     return Number.isNaN(t) ? 0 : t;
   };
+
+  // Authored notes (WEB-196) + staff names for attribution. Legacy quote-JSONB notes
+  // (below) carry no author; these do.
+  type NoteRow = { id: string; job_id: string; author_id: string | null; body: string; created_at: string | null };
+  const staffName = new Map<string, string>();
+  let authoredNotes: NoteRow[] = [];
+  if (jobIds.length) {
+    const [notesRes, staffRes] = await Promise.all([
+      supabase
+        .from("job_notes")
+        .select("id, job_id, author_id, body, created_at")
+        .in("job_id", jobIds)
+        .order("created_at", { ascending: true }),
+      supabase.rpc("list_account_staff"),
+    ]);
+    authoredNotes = (notesRes.data ?? []) as NoteRow[];
+    for (const s of (staffRes.data ?? []) as { id: string; contact_name: string }[]) staffName.set(s.id, s.contact_name);
+  }
 
   // Group every message + note under its job into one thread.
   const byJob = new Map<string, InboxThread>();
@@ -143,6 +163,21 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
     notes.forEach((n, i) =>
       t.entries.push({ kind: "note", source: "note", id: `note:${j.id}:${i}`, body: n, createdAtLabel: label(j.created_at), ts: ms(j.created_at) }),
     );
+  }
+
+  // Authored notes (WEB-196) — carry the writer + their own timestamp.
+  for (const n of authoredNotes) {
+    const t = thread(n.job_id);
+    const name = n.author_id === uid ? "You" : n.author_id ? staffName.get(n.author_id) ?? "Teammate" : "Unknown";
+    t.entries.push({
+      kind: "note",
+      source: "note",
+      id: `jn:${n.id}`,
+      body: n.body,
+      createdAtLabel: label(n.created_at),
+      ts: ms(n.created_at),
+      author: { name },
+    });
   }
 
   const threads = [...byJob.values()]

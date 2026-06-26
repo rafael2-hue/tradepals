@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthContext } from "@/lib/auth";
 import { joinNotes } from "@/lib/notes";
 
 /**
@@ -40,5 +41,33 @@ export async function saveJobNotes(
   if (error) return { ok: false, error: error.message };
 
   revalidatePath(`/dashboard/jobs/${jobId}`);
+  return { ok: true };
+}
+
+/** Add an authored note (WEB-196) — captures who wrote it + when (job_notes table). */
+export async function addJobNote(jobId: string, body: string): Promise<{ ok: boolean; error?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  const text = body.trim();
+  if (!text) return { ok: false, error: "Note is empty" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("job_notes").insert({ job_id: jobId, author_id: ctx.userId, body: text });
+  if (error) return { ok: false, error: "Couldn't save your note — please try again." };
+  revalidatePath(`/dashboard/jobs/${jobId}`);
+  revalidatePath("/dashboard/inbox");
+  return { ok: true };
+}
+
+/** Delete your own authored note. */
+export async function deleteJobNote(id: string, jobId: string): Promise<{ ok: boolean; error?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("job_notes").delete().eq("id", id);
+  if (error) return { ok: false, error: "Couldn't delete the note." };
+  revalidatePath(`/dashboard/jobs/${jobId}`);
+  revalidatePath("/dashboard/inbox");
   return { ok: true };
 }

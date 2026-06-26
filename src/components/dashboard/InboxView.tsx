@@ -25,6 +25,7 @@ import { RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
 import ComposeModal from "./ComposeModal";
 import JobSetupModal, { type EmailSeed } from "./JobSetupModal";
 import PageHeader from "./PageHeader";
+import Avatar from "./Avatar";
 import type { InboxSource, InboxThread } from "@/lib/inbox";
 
 const LIST_W_KEY = "tp.inbox.listWidth";
@@ -54,12 +55,20 @@ function SourceIcon({ source, className = "h-3.5 w-3.5 shrink-0" }: { source: In
   return <m.Icon className={`${className} ${m.tint}`} />;
 }
 
-function SourceTag({ source, time }: { source: InboxSource; time?: string }) {
+function SourceTag({ source, time, author }: { source: InboxSource; time?: string; author?: { name: string } }) {
   const m = SOURCE_META[source];
   return (
     <span className="flex items-center gap-1.5 text-[11px] text-faint">
       <SourceIcon source={source} />
       <span>{m.label}</span>
+      {/* Note author as the 3rd element (WEB-196) — avatar + name between label and time. */}
+      {author ? (
+        <>
+          <span>·</span>
+          <Avatar name={author.name} size="xs" />
+          <span>{author.name}</span>
+        </>
+      ) : null}
       {time ? <span>· {time}</span> : null}
     </span>
   );
@@ -767,7 +776,7 @@ export default function InboxView({
                   const mine = e.kind === "message" && e.senderType === "electrician";
                   return (
                     <div key={e.id} className={`flex flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
-                      <SourceTag source={e.source} time={e.createdAtLabel} />
+                      <SourceTag source={e.source} time={e.createdAtLabel} author={e.author} />
                       {e.kind === "note" ? (
                         <div className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5">
                           <p className="whitespace-pre-wrap text-[13px] text-muted">{e.body}</p>
