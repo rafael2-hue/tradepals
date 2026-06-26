@@ -1,19 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
-import { ChevronLeft, ChevronRight, Calendar } from "@/lib/icons";
-import { JOB_STATUS_META, type JobRow } from "@/lib/jobs-types";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, Calendar, Check, Loader2 } from "@/lib/icons";
+import { JOB_STATUS_META, type JobRow, type StaffLite } from "@/lib/jobs-types";
 import { StatusBadge } from "./StatusBadge";
+import { Menu, MenuButton, MenuItems } from "./Menu";
 import Avatar from "./Avatar";
+import { updateJobMeta, reassignJob } from "@/app/dashboard/jobs/actions";
 
 /**
- * Schedule calendar (WEB-199). Jobs are plotted by their scheduled date (the quote
- * JSONB `scheduled_at`, surfaced as `JobRow.scheduledAt`) across day / week / month
- * views; each event shows the job's status (WEB-188) + assignee, and clicks open the
- * editable job. Unscheduled jobs sit in a side rail, ready to be dated. Dates are
- * handled in UTC (date-only) so a job lands on the same day regardless of timezone.
- * Drag-to-schedule + dispatch land in WEB-200.
+ * Schedule calendar (WEB-199) + drag-to-schedule & dispatch (WEB-200). Jobs plot by
+ * their scheduled date (quote JSONB `scheduled_at` → `JobRow.scheduledAt`) across day /
+ * week / month. Drag a job onto a day to (re)schedule it (`updateJobMeta` → scheduled_at);
+ * drag to the rail to unschedule; assign from the card's avatar menu (`reassignJob`).
+ * Admin-only surface, so everyone here can dispatch. Dates are UTC date-only.
  */
 
 type View = "day" | "week" | "month";
@@ -22,6 +23,7 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEKDAYS_FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 
 function parseISO(s: string): Date {
   const [y, m, d] = s.slice(0, 10).split("-").map(Number);
@@ -40,46 +42,106 @@ function addMonths(d: Date, n: number): Date {
   x.setUTCMonth(x.getUTCMonth() + n);
   return x;
 }
-/** Monday-based start of the week. */
 function startOfWeek(d: Date): Date {
   return addDays(d, -((d.getUTCDay() + 6) % 7));
 }
 
-function JobCard({ j }: { j: JobRow }) {
+/** Shared handlers + state passed down to the cards/cells. */
+type Sched = {
+  staff: StaffLite[];
+  dragId: string | null;
+  setDragId: (id: string | null) => void;
+  dropOn: (iso: string | null) => void; // (re)schedule the dragged job; null = unschedule
+  dispatch: (jobId: string, staffId: string) => void;
+};
+
+function AssignMenu({ j, s }: { j: JobRow; s: Sched }) {
+  if (s.staff.length === 0) return <Avatar name={j.assignedName} size="xs" />;
   return (
-    <Link
-      href={`/dashboard/jobs/${j.id}`}
-      className="block rounded-lg border border-line bg-paper p-2.5 transition-colors hover:border-ink/20"
+    <div onClick={(e) => e.stopPropagation()}>
+      <Menu>
+        <MenuButton title="Assign" className="rounded-full p-0.5 transition-colors hover:bg-canvas data-[open]:bg-canvas">
+          <Avatar name={j.assignedName} size="xs" />
+        </MenuButton>
+        <MenuItems align="end" width={210} className="max-h-64 overflow-y-auto">
+          {s.staff.map((m) => (
+            <button key={m.id} onClick={() => s.dispatch(j.id, m.id)} className={PICK_ITEM}>
+              <span className="flex items-center gap-2">
+                <Avatar name={m.name} size="xs" />
+                {m.isSelf ? `${m.name} (you)` : m.name}
+              </span>
+              {j.assignedTo === m.id ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+            </button>
+          ))}
+        </MenuItems>
+      </Menu>
+    </div>
+  );
+}
+
+function JobCard({ j, s }: { j: JobRow; s: Sched }) {
+  const router = useRouter();
+  return (
+    <div
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = "move";
+        s.setDragId(j.id);
+      }}
+      onDragEnd={() => s.setDragId(null)}
+      onClick={() => router.push(`/dashboard/jobs/${j.id}`)}
+      className="cursor-pointer rounded-lg border border-line bg-paper p-2.5 transition-colors hover:border-ink/20 active:opacity-60"
     >
       <p className="truncate text-[12px] font-medium text-ink">{j.customer}</p>
       <div className="mt-2 flex items-center justify-between gap-2">
         <StatusBadge {...JOB_STATUS_META[j.status]} size="sm" />
-        <Avatar name={j.assignedName} size="xs" />
+        <AssignMenu j={j} s={s} />
       </div>
-    </Link>
+    </div>
   );
 }
 
-/** Compact one-line event for the dense month grid. */
-function MonthChip({ j }: { j: JobRow }) {
+/** Compact one-line event for the dense month grid (drag + click; assign via day/week). */
+function MonthChip({ j, s }: { j: JobRow; s: Sched }) {
+  const router = useRouter();
   const { icon: Icon, tint } = JOB_STATUS_META[j.status];
   return (
-    <Link
-      href={`/dashboard/jobs/${j.id}`}
-      className="flex items-center gap-1.5 rounded-md border border-line bg-paper px-1.5 py-1 transition-colors hover:border-ink/20"
+    <div
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = "move";
+        s.setDragId(j.id);
+      }}
+      onDragEnd={() => s.setDragId(null)}
+      onClick={() => router.push(`/dashboard/jobs/${j.id}`)}
+      className="flex cursor-pointer items-center gap-1.5 rounded-md border border-line bg-paper px-1.5 py-1 transition-colors hover:border-ink/20 active:opacity-60"
     >
       <Icon className={`h-3 w-3 shrink-0 ${tint}`} />
       <span className="truncate text-[11px] text-ink">{j.customer}</span>
-    </Link>
+    </div>
   );
 }
 
-function DayColumn({ day, jobs, todayISO, full }: { day: Date; jobs: JobRow[]; todayISO: string; full?: boolean }) {
+function DayColumn({ day, jobs, todayISO, s, full }: { day: Date; jobs: JobRow[]; todayISO: string; s: Sched; full?: boolean }) {
   const iso = isoOf(day);
   const isToday = iso === todayISO;
   const wd = (day.getUTCDay() + 6) % 7;
+  const [over, setOver] = useState(false);
   return (
-    <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-canvas/50">
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!over) setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={() => {
+        setOver(false);
+        s.dropOn(iso);
+      }}
+      className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border bg-canvas/50 transition-colors ${
+        over ? "border-ink/40 ring-1 ring-ink/15" : "border-line"
+      }`}
+    >
       <div className="flex items-center gap-2 border-b border-line px-3 py-2">
         <p className="text-[11px] font-medium text-faint">{full ? WEEKDAYS_FULL[wd] : WEEKDAYS[wd]}</p>
         {isToday ? (
@@ -92,7 +154,7 @@ function DayColumn({ day, jobs, todayISO, full }: { day: Date; jobs: JobRow[]; t
       </div>
       <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto p-2">
         {jobs.map((j) => (
-          <JobCard key={j.id} j={j} />
+          <JobCard key={j.id} j={j} s={s} />
         ))}
         {jobs.length === 0 ? <p className="px-1 py-3 text-center text-[12px] text-faint">—</p> : null}
       </div>
@@ -100,12 +162,51 @@ function DayColumn({ day, jobs, todayISO, full }: { day: Date; jobs: JobRow[]; t
   );
 }
 
-export default function ScheduleView({ jobs, todayISO }: { jobs: JobRow[]; todayISO: string }) {
+function MonthCell({ day, month, todayISO, jobs, s }: { day: Date; month: number; todayISO: string; jobs: JobRow[]; s: Sched }) {
+  const iso = isoOf(day);
+  const inMonth = day.getUTCMonth() === month;
+  const isToday = iso === todayISO;
+  const [over, setOver] = useState(false);
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!over) setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={() => {
+        setOver(false);
+        s.dropOn(iso);
+      }}
+      className={`flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden border-b border-r border-line p-1.5 transition-colors ${
+        over ? "bg-ink/5" : inMonth ? "" : "bg-canvas/40"
+      }`}
+    >
+      <span
+        className={`flex h-5 min-w-5 items-center justify-center self-start rounded-full px-1 text-[11px] font-medium ${
+          isToday ? "bg-ink text-white" : inMonth ? "text-ink" : "text-faint"
+        }`}
+      >
+        {day.getUTCDate()}
+      </span>
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
+        {jobs.slice(0, 3).map((j) => (
+          <MonthChip key={j.id} j={j} s={s} />
+        ))}
+        {jobs.length > 3 ? <span className="px-1 text-[10px] text-faint">+{jobs.length - 3} more</span> : null}
+      </div>
+    </div>
+  );
+}
+
+export default function ScheduleView({ jobs, staff, todayISO }: { jobs: JobRow[]; staff: StaffLite[]; todayISO: string }) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
   const [view, setView] = useState<View>("week");
   const [anchorISO, setAnchorISO] = useState(todayISO);
+  const [dragId, setDragId] = useState<string | null>(null);
   const anchor = parseISO(anchorISO);
 
-  // Index scheduled jobs by day; collect the unscheduled ones for the rail.
   const { byDay, unscheduled } = useMemo(() => {
     const m = new Map<string, JobRow[]>();
     const none: JobRow[] = [];
@@ -123,12 +224,30 @@ export default function ScheduleView({ jobs, todayISO }: { jobs: JobRow[]; today
   }, [jobs]);
   const jobsOn = (d: Date) => byDay.get(isoOf(d)) ?? [];
 
+  function dropOn(iso: string | null) {
+    const id = dragId;
+    setDragId(null);
+    if (!id) return;
+    const job = jobs.find((j) => j.id === id);
+    if (job && (job.scheduledAt ? job.scheduledAt.slice(0, 10) : null) === iso) return; // no move
+    start(async () => {
+      await updateJobMeta(id, { scheduledAt: iso });
+      router.refresh();
+    });
+  }
+  function dispatch(jobId: string, staffId: string) {
+    start(async () => {
+      await reassignJob(jobId, staffId);
+      router.refresh();
+    });
+  }
+  const sched: Sched = { staff, dragId, setDragId, dropOn, dispatch };
+
   function step(dir: -1 | 1) {
     const next = view === "month" ? addMonths(anchor, dir) : addDays(anchor, dir * (view === "week" ? 7 : 1));
     setAnchorISO(isoOf(next));
   }
 
-  // Visible range + title per view.
   const weekStart = startOfWeek(anchor);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const title =
@@ -145,7 +264,6 @@ export default function ScheduleView({ jobs, todayISO }: { jobs: JobRow[]; today
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Calendar toolbar */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <button onClick={() => step(-1)} className={arrow} aria-label="Previous">
           <ChevronLeft className="h-4 w-4" />
@@ -160,6 +278,7 @@ export default function ScheduleView({ jobs, todayISO }: { jobs: JobRow[]; today
           Today
         </button>
         <span className="ml-1 text-[13px] font-medium text-ink">{title}</span>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin text-faint" /> : null}
 
         <div className="ml-auto inline-flex rounded-full border border-line bg-canvas p-0.5">
           {(["day", "week", "month"] as View[]).map((v) => (
@@ -171,25 +290,28 @@ export default function ScheduleView({ jobs, todayISO }: { jobs: JobRow[]; today
       </div>
 
       <div className="flex min-h-0 flex-1 gap-3">
-        {/* Calendar surface */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {view === "month" ? (
-            <MonthGrid anchor={anchor} todayISO={todayISO} jobsOn={jobsOn} />
+            <MonthGrid anchor={anchor} todayISO={todayISO} jobsOn={jobsOn} s={sched} />
           ) : view === "week" ? (
             <div className="grid min-h-0 flex-1 grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-4 lg:grid-cols-7">
               {weekDays.map((d) => (
-                <DayColumn key={isoOf(d)} day={d} todayISO={todayISO} jobs={jobsOn(d)} />
+                <DayColumn key={isoOf(d)} day={d} todayISO={todayISO} jobs={jobsOn(d)} s={sched} />
               ))}
             </div>
           ) : (
             <div className="min-h-0 flex-1">
-              <DayColumn day={anchor} todayISO={todayISO} jobs={jobsOn(anchor)} full />
+              <DayColumn day={anchor} todayISO={todayISO} jobs={jobsOn(anchor)} s={sched} full />
             </div>
           )}
         </div>
 
-        {/* Unscheduled rail — jobs with no date, ready to be scheduled (WEB-200 adds drag). */}
-        <aside className="hidden w-64 shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-canvas/50 lg:flex">
+        {/* Unscheduled rail — drop a card here to clear its date (WEB-200). */}
+        <aside
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={() => sched.dropOn(null)}
+          className="hidden w-64 shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-canvas/50 lg:flex"
+        >
           <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
             <Calendar className="h-4 w-4 text-muted" />
             <p className="text-[13px] font-medium text-ink">Unscheduled</p>
@@ -200,9 +322,9 @@ export default function ScheduleView({ jobs, todayISO }: { jobs: JobRow[]; today
               <p className="px-1 py-6 text-center text-[12px] text-faint">Everything&apos;s scheduled.</p>
             ) : (
               <>
-                <p className="px-1 pb-1 text-[11px] text-faint">Open a job to set its date.</p>
+                <p className="px-1 pb-1 text-[11px] text-faint">Drag a job onto a day to schedule it.</p>
                 {unscheduled.map((j) => (
-                  <JobCard key={j.id} j={j} />
+                  <JobCard key={j.id} j={j} s={sched} />
                 ))}
               </>
             )}
@@ -217,10 +339,12 @@ function MonthGrid({
   anchor,
   todayISO,
   jobsOn,
+  s,
 }: {
   anchor: Date;
   todayISO: string;
   jobsOn: (d: Date) => JobRow[];
+  s: Sched;
 }) {
   const month = anchor.getUTCMonth();
   const first = new Date(Date.UTC(anchor.getUTCFullYear(), month, 1));
@@ -237,38 +361,9 @@ function MonthGrid({
         ))}
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6">
-        {cells.map((d) => {
-          const iso = isoOf(d);
-          const inMonth = d.getUTCMonth() === month;
-          const isToday = iso === todayISO;
-          const dayJobs = jobsOn(d);
-          return (
-            <div
-              key={iso}
-              className={`flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden border-b border-r border-line p-1.5 ${
-                inMonth ? "" : "bg-canvas/40"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span
-                  className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-medium ${
-                    isToday ? "bg-ink text-white" : inMonth ? "text-ink" : "text-faint"
-                  }`}
-                >
-                  {d.getUTCDate()}
-                </span>
-              </div>
-              <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
-                {dayJobs.slice(0, 3).map((j) => (
-                  <MonthChip key={j.id} j={j} />
-                ))}
-                {dayJobs.length > 3 ? (
-                  <span className="px-1 text-[10px] text-faint">+{dayJobs.length - 3} more</span>
-                ) : null}
-              </div>
-            </div>
-          );
-        })}
+        {cells.map((d) => (
+          <MonthCell key={isoOf(d)} day={d} month={month} todayISO={todayISO} jobs={jobsOn(d)} s={s} />
+        ))}
       </div>
     </div>
   );
