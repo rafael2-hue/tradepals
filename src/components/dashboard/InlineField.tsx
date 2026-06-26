@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
+const gbp = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n);
+
 /**
  * Click-to-edit field (WEB-212) — Linear-style inline edit in place. Click the value
  * to edit; Enter (single-line) or blur saves, Escape cancels, ⌘/Ctrl-Enter saves a
@@ -15,7 +17,7 @@ export function InlineField({
   onSave,
   multiline = false,
   inputType = "text",
-  display,
+  money = false,
   className = "",
   inputClassName = "",
 }: {
@@ -24,7 +26,7 @@ export function InlineField({
   onSave: (v: string) => Promise<unknown>;
   multiline?: boolean;
   inputType?: string;
-  display?: (v: string) => string;
+  money?: boolean;
   className?: string;
   inputClassName?: string;
 }) {
@@ -85,7 +87,7 @@ export function InlineField({
       }}
       className={`rounded-md px-1 py-0.5 text-left transition-colors hover:bg-canvas ${pending ? "opacity-50" : ""} ${className}`}
     >
-      {value ? display ? display(value) : value : <span className="text-faint">{placeholder}</span>}
+      {value ? (money ? gbp(Number(value)) : value) : <span className="text-faint">{placeholder}</span>}
     </button>
   );
 }

@@ -20,10 +20,6 @@ import { InlineField } from "@/components/dashboard/InlineField";
 
 export const dynamic = "force-dynamic";
 
-function gbp(n: number): string {
-  return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n);
-}
-
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || "";
 function staticMapUrl(lat: number, lng: number): string {
   return (
@@ -96,7 +92,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                         value={job.value ? String(job.value) : ""}
                         placeholder="Add a value"
                         inputType="number"
-                        display={(v) => gbp(Number(v))}
+                        money
                         onSave={async (v) => {
                           "use server";
                           await updateJobFields(id, { value: Number(v) || 0 });
