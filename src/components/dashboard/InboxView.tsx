@@ -40,11 +40,22 @@ const SOURCE_META: Record<InboxSource, { label: string; Icon: typeof Mail; tint:
   project: { label: "Project comment", Icon: FolderKanban, tint: "text-emerald-600" },
 };
 
+/** Source mark — the colourful Google icon for Gmail (WEB-193, a third-party-logo
+ *  exception to neutral icons); a tinted Lucide icon for every other source. */
+function SourceIcon({ source, className = "h-3.5 w-3.5 shrink-0" }: { source: InboxSource; className?: string }) {
+  if (source === "gmail") {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src="/icons/google.svg" alt="" className={className} />;
+  }
+  const m = SOURCE_META[source];
+  return <m.Icon className={`${className} ${m.tint}`} />;
+}
+
 function SourceTag({ source, time }: { source: InboxSource; time?: string }) {
   const m = SOURCE_META[source];
   return (
     <span className="flex items-center gap-1.5 text-[11px] text-faint">
-      <m.Icon className={`h-3.5 w-3.5 shrink-0 ${m.tint}`} />
+      <SourceIcon source={source} />
       <span>{m.label}</span>
       {time ? <span>· {time}</span> : null}
     </span>
@@ -531,6 +542,16 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
                   Mark all read
                 </button>
               ) : null}
+              {gmailStatus === "connected" ? (
+                <span
+                  title={gmailAccount ?? "Gmail connected"}
+                  className="ml-1 flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-1 text-[12px] font-medium text-muted"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/icons/google.svg" alt="" className="h-3.5 w-3.5" />
+                  Connected
+                </span>
+              ) : null}
             </div>
           }
         />
@@ -622,7 +643,7 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
                         <span className="shrink-0 text-[11px] text-faint">{t.lastLabel}</span>
                       </div>
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <sm.Icon className={`h-3.5 w-3.5 shrink-0 ${sm.tint}`} />
+                        <SourceIcon source={t.source} />
                         <span className="truncate text-[12px] text-muted">
                           <span className="text-faint">{sm.label}</span>
                           {t.preview ? ` · ${t.preview}` : ""}
@@ -635,22 +656,23 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
             )}
           </div>
 
-          {/* Connect / connected-account row (WEB-171). */}
-          {gmailStatus === "connected" ? (
-            <div className="flex shrink-0 items-center gap-2 px-4 py-3 text-[12px] text-muted">
-              <Mail className="h-4 w-4 shrink-0 text-rose-500" />
-              <span className="truncate">{gmailAccount ? `Gmail · ${gmailAccount}` : "Gmail connected"}</span>
-            </div>
-          ) : (
+          {/* Connect row — only when not connected (the "Connected" badge lives in the
+              header top-right now, WEB-193). */}
+          {gmailStatus !== "connected" ? (
             <button
               onClick={connectGmail}
               disabled={connecting || gmailStatus === "loading"}
               className="flex shrink-0 items-center gap-2 px-4 py-3 text-left text-[12px] text-muted hover:text-ink disabled:opacity-50"
             >
-              {connecting ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Mail className="h-4 w-4 shrink-0 text-faint" />}
+              {connecting ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src="/icons/google.svg" alt="" className="h-4 w-4 shrink-0" />
+              )}
               {gmailStatus === "loading" ? "Checking email…" : "Connect a Gmail account"}
             </button>
-          )}
+          ) : null}
         </div>
 
         {/* Draggable divider (lg only) — a subtle full-height line; highlights on hover. */}

@@ -63,6 +63,7 @@ Statuses and properties render as a **small semantic icon + plain text** — the
 
 - **Status / property icons MAY be coloured** — the colour is the meaning. This is the one exception to the neutral-icon rule: **nav / UI / action icons stay neutral** (onyx/grey).
 - **Blue is never a status colour.** Blue (`brand-500`) stays money-only — Done / Paid / Complete use a **green** filled check (or onyx), never blue.
+- **Third-party brand logos are a deliberate exception** — the Inbox source mark for Gmail is the real **colourful Google icon** (`public/icons/google.svg`, via `SourceIcon` in `InboxView`), not a tinted Lucide glyph (WEB-193). The connected-account indicator is a **top-right "[Google] Connected" badge** in the Inbox header (tooltip = the email), not a row at the foot of the list.
 
 Vocabulary (`StatusKind`): `backlog` = dotted grey circle · `todo` = empty grey circle · `in_progress` = half-filled amber · `in_review` = half-filled green · `done` = green filled check · `cancelled` = grey ⊗ · `failed` = red ⊗.
 
