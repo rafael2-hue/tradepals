@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, Receipt, ShieldCheck, MapPin } from "@/lib/icons";
+import { FileText, Receipt, ShieldCheck, MapPin, Mail } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import {
@@ -10,6 +10,7 @@ import {
   JOB_STATUS_META,
 } from "@/lib/jobs";
 import { listContactsLite } from "@/lib/customers";
+import { getLinkedEmailsForJob } from "@/lib/email-links";
 import JobActions from "@/components/dashboard/JobActions";
 import JobActivity from "@/components/dashboard/JobActivity";
 import JobNotes from "@/components/dashboard/JobNotes";
@@ -55,12 +56,13 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   if (!ctx) return null;
   const access = deriveAccess(ctx);
 
-  const [job, events, certs, staff, contacts] = await Promise.all([
+  const [job, events, certs, staff, contacts, linkedEmails] = await Promise.all([
     getJob(id),
     getJobEvents(id),
     getLinkedCerts(id),
     listStaff(ctx),
     listContactsLite(ctx),
+    getLinkedEmailsForJob(id),
   ]);
 
   if (!job) {
@@ -225,6 +227,34 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={src} alt={`Job photo ${i + 1}`} className="h-24 w-full rounded-xl object-cover" />
                     </a>
+                  ))}
+                </div>
+              </CollapsibleCard>
+            ) : null}
+
+            {linkedEmails.length > 0 ? (
+              <CollapsibleCard title="Linked emails" count={linkedEmails.length}>
+                <div className="space-y-2.5">
+                  {linkedEmails.map((e) => (
+                    <Link
+                      key={e.id}
+                      href="/dashboard/inbox"
+                      className="block rounded-xl border border-line bg-paper px-3.5 py-2.5 transition-colors hover:border-ink/20"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <Mail className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+                          <span className="truncate text-[13px] font-medium text-ink">{e.subject || "(no subject)"}</span>
+                        </span>
+                        {e.createdAt ? (
+                          <span className="shrink-0 text-[11px] text-faint">
+                            {new Date(e.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                          </span>
+                        ) : null}
+                      </div>
+                      {e.fromEmail ? <p className="mt-0.5 truncate text-[12px] text-muted">{e.fromEmail}</p> : null}
+                      {e.snippet ? <p className="mt-1 line-clamp-2 text-[12px] text-faint">{e.snippet}</p> : null}
+                    </Link>
                   ))}
                 </div>
               </CollapsibleCard>

@@ -17,11 +17,21 @@ const LABEL = "text-[12px] text-faint";
 
 /** Originate a quote on the web (WEB-71): customer + AI/voice generate + manual
  *  line-item editor → create_guest_job. */
-export default function NewQuote() {
+export default function NewQuote({
+  initial,
+}: {
+  // Pre-fill from an inbound email (WEB-190) — sender → customer, subject/body → description.
+  initial?: { name?: string; email?: string; phone?: string; address?: string; description?: string };
+} = {}) {
   const router = useRouter();
   const mic = useMicRecorder();
-  const [c, setC] = useState({ name: "", phone: "", email: "", address: "" });
-  const [description, setDescription] = useState("");
+  const [c, setC] = useState({
+    name: initial?.name ?? "",
+    phone: initial?.phone ?? "",
+    email: initial?.email ?? "",
+    address: initial?.address ?? "",
+  });
+  const [description, setDescription] = useState(initial?.description ?? "");
   const [summary, setSummary] = useState("");
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<LineItem[]>([]);

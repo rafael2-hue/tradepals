@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X, Paperclip, Download } from "@/lib/icons";
+import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X, Paperclip, Download, Toolbox, Plus } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
 import {
   gmailConnectUrl,
@@ -16,9 +16,10 @@ import {
   type GmailAction,
 } from "@/app/dashboard/inbox/gmail-actions";
 import { readFileAsAttachment, downloadBase64, formatBytes, type OutgoingAttachment } from "@/lib/attachment-utils";
+import { listLinkableJobs, linkEmailToJob } from "@/app/dashboard/inbox/link-actions";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email";
 import { signalInboxUnread } from "@/lib/inbox-events";
-import { RowDots, CMItem, CMSep } from "./ContextMenu";
+import { RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
 import ComposeModal from "./ComposeModal";
 import PageHeader from "./PageHeader";
 import type { InboxSource, InboxThread } from "@/lib/inbox";
@@ -159,6 +160,7 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
   const [replyAttachments, setReplyAttachments] = useState<OutgoingAttachment[]>([]); // reply attach (WEB-189)
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const replyFileRef = useRef<HTMLInputElement>(null);
+  const [linkJobs, setLinkJobs] = useState<{ id: string; label: string }[]>([]); // "Link to job" picker (WEB-190)
 
   const jobItems: UiThread[] = useMemo(
     () =>
@@ -394,6 +396,54 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     e.target.value = "";
     const read = await Promise.all(files.map(readFileAsAttachment));
     setReplyAttachments((a) => [...a, ...read]);
+  }
+
+  // Turn an email into work (WEB-190) — link it to a job, or create a job from it.
+  useEffect(() => {
+    listLinkableJobs()
+      .then(setLinkJobs)
+      .catch(() => {});
+  }, []);
+
+  function activeEmailMeta() {
+    if (!active || active.kind !== "email") return null;
+    const msgs = emailMsgs[active.threadId!] ?? [];
+    const target =
+      [...msgs].reverse().find((m) => emailOf(m.from) !== (gmailAccount ?? "").toLowerCase()) ?? msgs[msgs.length - 1];
+    return {
+      messageId: target?.id ?? active.msgIds?.[0] ?? "",
+      threadId: active.threadId,
+      fromEmail: emailOf(target?.from ?? ""),
+      fromName: nameOf(target?.from ?? active.customer),
+      subject: target?.subject ?? "",
+      snippet: (target?.snippet || target?.body || active.preview || "").slice(0, 2000),
+    };
+  }
+
+  function linkActiveEmailToJob(jobId: string) {
+    const m = activeEmailMeta();
+    if (!m || !m.messageId) return;
+    start(async () => {
+      await linkEmailToJob({
+        jobId,
+        messageId: m.messageId,
+        threadId: m.threadId,
+        fromEmail: m.fromEmail,
+        subject: m.subject,
+        snippet: m.snippet,
+      });
+    });
+  }
+
+  function createJobFromActiveEmail() {
+    const m = activeEmailMeta();
+    if (!m) return;
+    const description = [m.subject, m.snippet].filter(Boolean).join("\n\n").slice(0, 2000);
+    const params = new URLSearchParams();
+    if (m.fromName) params.set("name", m.fromName);
+    if (m.fromEmail) params.set("email", m.fromEmail);
+    if (description) params.set("description", description);
+    router.push(`/dashboard/quotes/new?${params.toString()}`);
   }
 
   const seg = (key: "all" | "unread", label: string) => (
@@ -703,6 +753,22 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
                       <>
                         <CMItem icon={Mail} onSelect={() => emailAction(active, active.unreadCount > 0 ? "read" : "unread")}>
                           {active.unreadCount > 0 ? "Mark as read" : "Mark as unread"}
+                        </CMItem>
+                        <CMSub icon={Toolbox} label="Link to job">
+                          {linkJobs.length === 0 ? (
+                            <CMItem onSelect={() => {}} disabled>
+                              No jobs yet
+                            </CMItem>
+                          ) : (
+                            linkJobs.map((j) => (
+                              <CMItem key={j.id} onSelect={() => linkActiveEmailToJob(j.id)}>
+                                {j.label}
+                              </CMItem>
+                            ))
+                          )}
+                        </CMSub>
+                        <CMItem icon={Plus} onSelect={createJobFromActiveEmail}>
+                          Create job from email
                         </CMItem>
                         <CMItem icon={Archive} onSelect={() => emailAction(active, "archive")}>
                           Archive
