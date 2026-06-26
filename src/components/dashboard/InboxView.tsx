@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X, Paperclip, Download, Toolbox, Plus } from "@/lib/icons";
+import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X, Paperclip, Download, Toolbox, Plus, Check } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
 import {
   gmailConnectUrl,
@@ -67,7 +67,7 @@ const REPLY_INPUT =
 const SEND_BTN =
   "flex h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50";
 const BULK_BTN = "flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-paper hover:text-ink";
-const HEADER_ICON_BTN = "ml-1 flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink disabled:opacity-50";
+const HEADER_ICON_BTN = "flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink disabled:opacity-50";
 
 // ── Email helpers (parse "Name <email>" headers; format times) ───────────────
 function emailOf(addr: string | null | undefined): string {
@@ -457,17 +457,6 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
     router.push(`/dashboard/quotes/new?${params.toString()}`);
   }
 
-  const seg = (key: "all" | "unread", label: string) => (
-    <button
-      onClick={() => setFilter(key)}
-      className={`rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors ${
-        filter === key ? "bg-canvas text-ink" : "text-muted hover:text-ink"
-      }`}
-    >
-      {label}
-    </button>
-  );
-
   const folderSeg = (f: (typeof FOLDERS)[number]) => (
     <button
       key={f.key}
@@ -489,8 +478,11 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
         <PageHeader
           breadcrumb={[{ label: "Inbox" }]}
           title="Inbox"
-          actions={
-            <div className="flex items-center gap-1">
+          tabs={
+            // Toolbar grouped on the LEFT (WEB-194); the right edge is reserved for the
+            // connected badge. De-cluttered: the All/Unread filter + Mark-all-read fold
+            // into a small "view options" overflow.
+            <div className="flex items-center gap-1.5">
               {/* Inbox search (WEB-191) — Gmail `q` for email + client-filter notes. */}
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
@@ -515,17 +507,7 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
                 ) : null}
               </div>
               <div className="flex items-center rounded-full bg-paper p-0.5 shadow-button">{FOLDERS.map(folderSeg)}</div>
-              <div className="flex items-center rounded-full bg-paper p-0.5 shadow-button">
-                {seg("all", "All")}
-                {seg("unread", "Unread")}
-              </div>
-              <button
-                onClick={refresh}
-                disabled={refreshing}
-                aria-label="Refresh inbox"
-                title="Refresh"
-                className="ml-1 flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink disabled:opacity-50"
-              >
+              <button onClick={refresh} disabled={refreshing} aria-label="Refresh inbox" title="Refresh" className={HEADER_ICON_BTN}>
                 <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
               </button>
               {gmailStatus === "connected" ? (
@@ -533,26 +515,46 @@ export default function InboxView({ threads, unreadCount }: { threads: InboxThre
                   <Pencil className="h-4 w-4" />
                 </button>
               ) : null}
-              {unreadCount > 0 ? (
-                <button
-                  onClick={() => start(async () => { await markAllRead(); router.refresh(); })}
-                  disabled={pending}
-                  className="ml-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-muted hover:text-ink disabled:opacity-50"
-                >
-                  Mark all read
-                </button>
-              ) : null}
-              {gmailStatus === "connected" ? (
-                <span
-                  title={gmailAccount ?? "Gmail connected"}
-                  className="ml-1 flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-1 text-[12px] font-medium text-muted"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icons/google.svg" alt="" className="h-3.5 w-3.5" />
-                  Connected
-                </span>
-              ) : null}
+              <RowDots
+                label="View options"
+                alwaysVisible
+                width={190}
+                menu={
+                  <>
+                    <CMItem onSelect={() => setFilter("all")}>
+                      <span className="flex w-full items-center justify-between gap-2">
+                        All {filter === "all" ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                      </span>
+                    </CMItem>
+                    <CMItem onSelect={() => setFilter("unread")}>
+                      <span className="flex w-full items-center justify-between gap-2">
+                        Unread {filter === "unread" ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                      </span>
+                    </CMItem>
+                    {unreadCount > 0 ? (
+                      <>
+                        <CMSep />
+                        <CMItem onSelect={() => start(async () => { await markAllRead(); router.refresh(); })}>
+                          Mark all read
+                        </CMItem>
+                      </>
+                    ) : null}
+                  </>
+                }
+              />
             </div>
+          }
+          actions={
+            gmailStatus === "connected" ? (
+              <span
+                title={gmailAccount ?? "Gmail connected"}
+                className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-1 text-[12px] font-medium text-muted"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/google.svg" alt="" className="h-3.5 w-3.5" />
+                Connected
+              </span>
+            ) : null
           }
         />
       </div>
