@@ -86,8 +86,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             {/* Main panel — everything inline-editable (WEB-212) */}
             <Panel className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto">
               <div className="space-y-6 p-5 sm:p-6">
-                {/* Summary — title + value */}
-                <div className="space-y-2">
+                {/* Summary — title + value, with a map-preview thumbnail (WEB-219) */}
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1 space-y-2">
                   {/* The heading IS the canonical job name (customer_name) — WEB-214. Editing it
                       propagates to the breadcrumb, Customer block, Properties and the Schedule. */}
                   <InlineField
@@ -115,6 +116,23 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                         className="text-[18px] font-medium text-ink"
                       />
                     </div>
+                  ) : null}
+                  </div>
+                  {hasGeo && MAPBOX_TOKEN ? (
+                    <a
+                      href={googleMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Open in Google Maps"
+                      className="block shrink-0"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={staticMapUrl(job.lat!, job.lng!)}
+                        alt="Job location"
+                        className="h-24 w-32 rounded-xl border border-line object-cover transition-opacity hover:opacity-90"
+                      />
+                    </a>
                   ) : null}
                 </div>
 
