@@ -2,8 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { Loader2, Trash2, Merge } from "@/lib/icons";
 import { createContact, updateContact, deleteContact, mergeContacts } from "@/app/dashboard/customers/actions";
+
+// Browser-only Mapbox address search — standardised, geocoded addresses (WEB-215).
+const AddressAutocomplete = dynamic(() => import("@/components/AddressAutocomplete"), { ssr: false });
 
 type Contact = { id: string; name: string; phone: string; email: string; address: string; notes: string };
 
@@ -89,7 +93,7 @@ export default function CustomerForm({
         <label className="flex flex-col gap-1"><span className={LABEL}>Name</span><input className={FIELD} value={f.name} onChange={(e) => set("name", e.target.value)} /></label>
         <label className="flex flex-col gap-1"><span className={LABEL}>Phone</span><input className={FIELD} value={f.phone} onChange={(e) => set("phone", e.target.value)} /></label>
         <label className="flex flex-col gap-1"><span className={LABEL}>Email</span><input className={FIELD} type="email" value={f.email} onChange={(e) => set("email", e.target.value)} /></label>
-        <label className="flex flex-col gap-1"><span className={LABEL}>Address</span><input className={FIELD} value={f.address} onChange={(e) => set("address", e.target.value)} /></label>
+        <label className="flex flex-col gap-1"><span className={LABEL}>Address</span><AddressAutocomplete value={f.address} placeholder="Search an address…" className={FIELD} onChange={(v) => set("address", v)} onSelect={(s) => set("address", s.address)} /></label>
         <label className="flex flex-col gap-1 sm:col-span-2"><span className={LABEL}>Notes</span><textarea className={`${FIELD} h-auto py-2`} rows={2} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></label>
       </div>
 

@@ -96,6 +96,9 @@ export async function updateJobFields(
     customerPhone?: string;
     customerEmail?: string;
     customerAddress?: string;
+    customerLat?: number;
+    customerLng?: number;
+    customerAddressVerified?: boolean;
     jobSummary?: string;
     description?: string;
     value?: number;
@@ -123,6 +126,11 @@ export async function updateJobFields(
     payload.customer_email = patch.customerEmail;
   }
   if (patch.customerAddress !== undefined) next.customer_address = patch.customerAddress;
+  // Coordinates live on dedicated columns (the location map reads job.lat/lng) —
+  // captured from the Mapbox address pick or backfilled by geocoding (WEB-215).
+  if (patch.customerLat !== undefined) payload.customer_lat = patch.customerLat;
+  if (patch.customerLng !== undefined) payload.customer_lng = patch.customerLng;
+  if (patch.customerAddressVerified !== undefined) payload.customer_address_verified = patch.customerAddressVerified;
   if (patch.jobSummary !== undefined) next.job_summary = patch.jobSummary;
   if (patch.description !== undefined) next.customer_description = patch.description;
   if (patch.value !== undefined) {

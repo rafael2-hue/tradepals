@@ -2,10 +2,14 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { X, Loader2, Plus, Trash2, Paperclip, Toolbox } from "@/lib/icons";
 import { createQuote } from "@/app/dashboard/quotes/actions";
 import { createInvoice } from "@/app/dashboard/invoices/actions";
-import { reassignJob } from "@/app/dashboard/jobs/actions";
+import { reassignJob, updateJobFields } from "@/app/dashboard/jobs/actions";
+
+// Browser-only Mapbox address search — every address picked carries coords (WEB-215).
+const AddressAutocomplete = dynamic(() => import("@/components/AddressAutocomplete"), { ssr: false });
 import { linkEmailToJob, listAssignableStaff } from "@/app/dashboard/inbox/link-actions";
 import type { StaffLite } from "@/lib/jobs";
 
@@ -43,6 +47,7 @@ export default function JobSetupModal({ email, onClose }: { email: EmailSeed; on
   const [emailAddr, setEmailAddr] = useState(email.fromEmail);
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
   const [summary, setSummary] = useState(email.subject);
   const [description, setDescription] = useState(email.snippet);
   const [staff, setStaff] = useState<StaffLite[]>([]);
@@ -123,6 +128,9 @@ export default function JobSetupModal({ email, onClose }: { email: EmailSeed; on
         return;
       }
       if (assigneeId) await reassignJob(jobId, assigneeId);
+      // Persist the picked coordinates so the job's location map renders (WEB-215);
+      // create_guest_job/createInvoice don't take lat/lng.
+      if (geo) await updateJobFields(jobId, { customerLat: geo.lat, customerLng: geo.lng, customerAddressVerified: true });
       await linkEmailToJob({
         jobId,
         messageId: email.messageId,
@@ -171,7 +179,19 @@ export default function JobSetupModal({ email, onClose }: { email: EmailSeed; on
               </label>
               <label className="col-span-2 flex flex-col gap-1">
                 <span className={LABEL}>Address</span>
-                <input value={address} onChange={(e) => setAddress(e.target.value)} className={FIELD} />
+                <AddressAutocomplete
+                  value={address}
+                  placeholder="Search an address…"
+                  className={FIELD}
+                  onChange={(v) => {
+                    setAddress(v);
+                    setGeo(null);
+                  }}
+                  onSelect={(s) => {
+                    setAddress(s.address);
+                    setGeo({ lat: s.lat, lng: s.lng });
+                  }}
+                />
               </label>
             </div>
           </div>

@@ -3,6 +3,7 @@ import { FileText, Receipt, ShieldCheck, MapPin, Mail } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getJob, getJobEvents, getLinkedCerts, listStaff } from "@/lib/jobs";
+import { geocodeAddress } from "@/lib/geocode";
 import { updateJobFields } from "@/app/dashboard/jobs/actions";
 import { listContactsLite } from "@/lib/customers";
 import { getLinkedEmailsForJob } from "@/lib/email-links";
@@ -18,6 +19,8 @@ import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/compone
 import JobProperties from "@/components/dashboard/JobProperties";
 import JobRecordMenu from "@/components/dashboard/JobRecordMenu";
 import { InlineField } from "@/components/dashboard/InlineField";
+import AddressField from "@/components/dashboard/AddressField";
+import BackfillJobGeo from "@/components/dashboard/BackfillJobGeo";
 
 export const dynamic = "force-dynamic";
 
@@ -60,9 +63,22 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   const displayName = job.customer || job.jobSummary || "Untitled job";
   const assigneeName = staff.find((s) => s.id === job.assignedTo)?.name ?? "Unassigned";
 
-  // Location deep links (WEB-215) — prefer lat/lng, fall back to the address string.
-  const hasGeo = job.lat != null && job.lng != null;
-  const mapQuery = hasGeo ? `${job.lat},${job.lng}` : job.address;
+  // Location (WEB-215). Prefer the stored coords; if a job has an address but no
+  // coords (older free-typed addresses, e.g. manual jobs), geocode it server-side
+  // so the map renders now — and persist the result once via <BackfillJobGeo>.
+  let geoLat = job.lat;
+  let geoLng = job.lng;
+  let backfill: { lat: number; lng: number } | null = null;
+  if ((geoLat == null || geoLng == null) && job.address) {
+    const g = await geocodeAddress(job.address);
+    if (g) {
+      geoLat = g.lat;
+      geoLng = g.lng;
+      backfill = g;
+    }
+  }
+  const hasGeo = geoLat != null && geoLng != null;
+  const mapQuery = hasGeo ? `${geoLat},${geoLng}` : job.address;
   const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
   const appleMapsUrl = `https://maps.apple.com/?q=${encodeURIComponent(mapQuery)}`;
 
@@ -128,7 +144,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={staticMapUrl(job.lat!, job.lng!)}
+                        src={staticMapUrl(geoLat!, geoLng!)}
                         alt="Job location"
                         className="h-24 w-32 rounded-xl border border-line object-cover transition-opacity hover:opacity-90"
                       />
@@ -186,12 +202,17 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                       />
                     </EditRow>
                     <EditRow label="Address">
-                      <InlineField
+                      <AddressField
                         value={job.address}
                         placeholder="Add an address"
-                        onSave={async (v) => {
+                        onSave={async (sel) => {
                           "use server";
-                          await updateJobFields(id, { customerAddress: v });
+                          await updateJobFields(id, {
+                            customerAddress: sel.address,
+                            customerLat: sel.lat,
+                            customerLng: sel.lng,
+                            customerAddressVerified: true,
+                          });
                         }}
                       />
                     </EditRow>
@@ -220,9 +241,10 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                       {hasGeo && MAPBOX_TOKEN ? (
                         <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" className="block">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={staticMapUrl(job.lat!, job.lng!)} alt={`Map of ${job.address || "the job location"}`} className="h-[200px] w-full object-cover" />
+                          <img src={staticMapUrl(geoLat!, geoLng!)} alt={`Map of ${job.address || "the job location"}`} className="h-[200px] w-full object-cover" />
                         </a>
                       ) : null}
+                      {backfill ? <BackfillJobGeo jobId={id} lat={backfill.lat} lng={backfill.lng} /> : null}
                       <div className="flex flex-wrap items-center gap-2 px-4 py-3">
                         <MapPin className="h-4 w-4 shrink-0 text-faint" />
                         <p className="min-w-0 flex-1 truncate text-[13px] text-muted">{job.address || "Pinned location"}</p>
