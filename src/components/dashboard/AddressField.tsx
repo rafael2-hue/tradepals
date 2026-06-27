@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
+import { Plus } from "@/lib/icons";
 
 // The Mapbox SearchBox is a browser web-component — load it client-only.
 const AddressAutocomplete = dynamic(() => import("@/components/AddressAutocomplete"), { ssr: false });
@@ -65,7 +66,13 @@ export default function AddressField({
         }}
         className={className ?? "-ml-1 rounded px-1 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"}
       >
-        {value || <span className="text-faint">{placeholder}</span>}
+        {value || (
+          // Match the Properties / InlineField "+ Add …" affordance (WEB-217).
+          <span className="flex items-center gap-1.5 text-faint">
+            <Plus className="h-3.5 w-3.5 shrink-0" />
+            {placeholder}
+          </span>
+        )}
       </button>
     );
   }

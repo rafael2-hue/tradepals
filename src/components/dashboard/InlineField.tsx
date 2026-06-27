@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Plus } from "@/lib/icons";
 
 const gbp = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n);
 
@@ -20,6 +21,7 @@ export function InlineField({
   money = false,
   className = "",
   inputClassName = "",
+  addIcon = true,
   id,
 }: {
   value: string;
@@ -30,6 +32,7 @@ export function InlineField({
   money?: boolean;
   className?: string;
   inputClassName?: string;
+  addIcon?: boolean;
   id?: string;
 }) {
   const router = useRouter();
@@ -90,7 +93,17 @@ export function InlineField({
       }}
       className={`rounded-md px-1 py-0.5 text-left transition-colors hover:bg-canvas ${pending ? "opacity-50" : ""} ${className}`}
     >
-      {value ? (money ? gbp(Number(value)) : value) : <span className="text-faint">{placeholder}</span>}
+      {value ? (
+        money ? gbp(Number(value)) : value
+      ) : addIcon ? (
+        // Match the Properties "+ Add …" affordance (WEB-217).
+        <span className="flex items-center gap-1.5 text-faint">
+          <Plus className="h-3.5 w-3.5 shrink-0" />
+          {placeholder}
+        </span>
+      ) : (
+        <span className="text-faint">{placeholder}</span>
+      )}
     </button>
   );
 }

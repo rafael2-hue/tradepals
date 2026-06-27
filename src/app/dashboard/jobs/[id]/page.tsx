@@ -121,6 +121,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                         id="job-title"
                         value={job.customer}
                         placeholder="Add a name"
+                        addIcon={false}
                         onSave={async (v) => {
                           "use server";
                           await updateJobFields(id, { customerName: v });
