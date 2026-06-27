@@ -1,0 +1,136 @@
+"use client";
+
+import Link from "next/link";
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { FileText, Receipt, ShieldCheck, CraneTower, Plus, X, ChevronDown } from "@/lib/icons";
+import { Menu, MenuButton, MenuItems } from "./Menu";
+import { linkCertToJob, unlinkCertFromJob } from "@/app/dashboard/jobs/actions";
+import { linkJobToProject, unlinkJobFromProject } from "@/app/dashboard/projects/actions";
+
+/**
+ * Jobs "Linked" section (WEB-222). Quote/Invoice stay as auto read-only chips (the
+ * job owns them). Certificates and the Project are attachable in-place via faint
+ * "+ Add <type>" buttons + a picker — backed by existing FKs (eicr_certificates.job_id,
+ * jobs.project_id), no migration. Phase 2 (WEB-223) adds file attachments.
+ */
+const CHIP = "flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink";
+const ADD = "inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink disabled:opacity-50";
+
+export default function JobLinks({
+  jobId,
+  showInvoice,
+  certs,
+  linkableCerts,
+  linkedProject,
+  projects,
+}: {
+  jobId: string;
+  showInvoice: boolean;
+  certs: { id: string; type: string; status: string | null }[];
+  linkableCerts: { id: string; type: string }[];
+  linkedProject: { id: string; name: string } | null;
+  projects: { id: string; name: string }[];
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const run = (fn: () => Promise<{ error: string | null }>) =>
+    start(async () => {
+      await fn();
+      router.refresh();
+    });
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2.5">
+        {/* Auto, read-only — the job owns these */}
+        <Link href="/dashboard/quotes" className={CHIP}>
+          <FileText className="h-4 w-4" strokeWidth={2} /> Quote
+        </Link>
+        {showInvoice ? (
+          <Link href="/dashboard/invoices" className={CHIP}>
+            <Receipt className="h-4 w-4" strokeWidth={2} /> Invoice
+          </Link>
+        ) : null}
+
+        {/* Attached certificates — removable */}
+        {certs.map((c) => (
+          <span key={c.id} className="inline-flex items-center gap-1 rounded-full border border-line bg-paper py-1 pl-3.5 pr-1.5 text-[13px] font-medium text-muted">
+            <Link href="/dashboard/certificates" className="flex items-center gap-2 hover:text-ink">
+              <ShieldCheck className="h-4 w-4" strokeWidth={2} />
+              {c.type}
+              {c.status === "completed" ? " ✓" : ""}
+            </Link>
+            <button
+              onClick={() => run(() => unlinkCertFromJob(jobId, c.id))}
+              disabled={pending}
+              aria-label={`Unlink ${c.type}`}
+              className="rounded-full p-0.5 text-faint hover:text-red-600 disabled:opacity-50"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </span>
+        ))}
+
+        {/* Attached project — removable */}
+        {linkedProject ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-line bg-paper py-1 pl-3.5 pr-1.5 text-[13px] font-medium text-muted">
+            <Link href={`/dashboard/projects/${linkedProject.id}`} className="flex items-center gap-2 hover:text-ink">
+              <CraneTower className="h-4 w-4" strokeWidth={2} />
+              {linkedProject.name}
+            </Link>
+            <button
+              onClick={() => run(() => unlinkJobFromProject(linkedProject.id, jobId))}
+              disabled={pending}
+              aria-label="Unlink project"
+              className="rounded-full p-0.5 text-faint hover:text-red-600 disabled:opacity-50"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </span>
+        ) : null}
+      </div>
+
+      {/* Faint "+ Add <type>" buttons — attach in place, no navigation away */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {linkableCerts.length > 0 ? (
+          <Menu>
+            <MenuButton className={ADD}>
+              <Plus className="h-3.5 w-3.5" /> Add Certificate <ChevronDown className="h-3.5 w-3.5" />
+            </MenuButton>
+            <MenuItems align="start" width={240} className="max-h-64 overflow-y-auto">
+              {linkableCerts.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => run(() => linkCertToJob(jobId, c.id))}
+                  className="flex w-full px-4 py-2 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"
+                >
+                  {c.type}
+                </button>
+              ))}
+            </MenuItems>
+          </Menu>
+        ) : null}
+
+        {!linkedProject && projects.length > 0 ? (
+          <Menu>
+            <MenuButton className={ADD}>
+              <Plus className="h-3.5 w-3.5" /> Add Project <ChevronDown className="h-3.5 w-3.5" />
+            </MenuButton>
+            <MenuItems align="start" width={240} className="max-h-64 overflow-y-auto">
+              {projects.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => run(() => linkJobToProject(p.id, jobId))}
+                  className="flex w-full px-4 py-2 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"
+                >
+                  {p.name}
+                </button>
+              ))}
+            </MenuItems>
+          </Menu>
+        ) : null}
+      </div>
+    </div>
+  );
+}

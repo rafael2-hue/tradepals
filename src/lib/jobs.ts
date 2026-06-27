@@ -137,7 +137,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
   const { data: j } = await supabase
     .from("jobs")
     .select(
-      "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, proof_of_work, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, estimated_duration, source, assigned_to, completed_at, created_at",
+      "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, proof_of_work, project_id, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, estimated_duration, source, assigned_to, completed_at, created_at",
     )
     .eq("id", id)
     .maybeSingle();
@@ -202,7 +202,22 @@ export async function getJob(id: string): Promise<JobDetail | null> {
       (p): p is string => typeof p === "string" && p.startsWith("http"),
     ),
     proofOfWork,
+    projectId: (row as { project_id?: string | null }).project_id ?? null,
   };
+}
+
+/** Certificates not yet attached to any job (WEB-222) — for the "+ Add Certificate" picker. */
+export async function listLinkableCerts(): Promise<{ id: string; type: string }[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("eicr_certificates")
+    .select("id, certificate_type")
+    .is("job_id", null)
+    .order("created_at", { ascending: false });
+  return ((data ?? []) as { id: string; certificate_type: string | null }[]).map((c) => ({
+    id: c.id,
+    type: (c.certificate_type ?? "cert").toUpperCase(),
+  }));
 }
 
 export async function getJobEvents(id: string): Promise<JobEvent[]> {

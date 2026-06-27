@@ -126,6 +126,30 @@ export async function removeProofEntry(jobId: string, entryId: string): Promise<
   return writeProof(jobId, items.filter((e) => e.id !== entryId));
 }
 
+/* ── Linked certificates (eicr_certificates.job_id; WEB-222) ── */
+
+export async function linkCertToJob(jobId: string, certId: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("eicr_certificates").update({ job_id: jobId }).eq("id", certId);
+  if (error) return { error: error.message };
+  revalidate(jobId);
+  revalidatePath("/dashboard/certificates");
+  return { error: null };
+}
+
+export async function unlinkCertFromJob(jobId: string, certId: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("eicr_certificates").update({ job_id: null }).eq("id", certId);
+  if (error) return { error: error.message };
+  revalidate(jobId);
+  revalidatePath("/dashboard/certificates");
+  return { error: null };
+}
+
 export async function reassignJob(
   jobId: string,
   assigneeId: string,

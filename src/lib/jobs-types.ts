@@ -105,6 +105,7 @@ export type JobDetail = {
   labels: string[];
   photos: string[];
   proofOfWork: ProofEntry[]; // WEB-216
+  projectId: string | null; // WEB-222 — linked project, if any
 };
 
 /** A "Proof of work" entry on a job (WEB-216): before/after photos + a caption. */

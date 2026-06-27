@@ -35,8 +35,8 @@ export default function ProjectLinkedJobs({
         </h2>
         {linkable.length > 0 ? (
           <Menu>
-            <MenuButton className="flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-muted hover:bg-canvas hover:text-ink">
-              <Plus className="h-3.5 w-3.5" /> Link a job <ChevronDown className="h-3.5 w-3.5" />
+            <MenuButton className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink">
+              <Plus className="h-3.5 w-3.5" /> Add Job <ChevronDown className="h-3.5 w-3.5" />
             </MenuButton>
             <MenuItems align="end" width={260} className="max-h-64 overflow-y-auto">
               {linkable.map((j) => (

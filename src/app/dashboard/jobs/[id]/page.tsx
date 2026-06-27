@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { FileText, Receipt, ShieldCheck, Mail } from "@/lib/icons";
+import { Mail } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
-import { getJob, getJobEvents, getLinkedCerts, listStaff } from "@/lib/jobs";
+import { getJob, getJobEvents, getLinkedCerts, listStaff, listLinkableCerts } from "@/lib/jobs";
+import { listProjects } from "@/lib/projects";
 import { geocodeAddress } from "@/lib/geocode";
 import { updateJobFields } from "@/app/dashboard/jobs/actions";
 import { listContactsLite } from "@/lib/customers";
@@ -22,6 +23,7 @@ import { InlineField } from "@/components/dashboard/InlineField";
 import AddressField from "@/components/dashboard/AddressField";
 import BackfillJobGeo from "@/components/dashboard/BackfillJobGeo";
 import JobProofOfWork from "@/components/dashboard/JobProofOfWork";
+import JobLinks from "@/components/dashboard/JobLinks";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +43,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   if (!ctx) return null;
   const access = deriveAccess(ctx);
 
-  const [job, events, certs, staff, contacts, linkedEmails, authoredNotes] = await Promise.all([
+  const [job, events, certs, staff, contacts, linkedEmails, authoredNotes, linkableCerts, projects] = await Promise.all([
     getJob(id),
     getJobEvents(id),
     getLinkedCerts(id),
@@ -49,6 +51,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     listContactsLite(ctx),
     getLinkedEmailsForJob(id),
     getAuthoredNotes(id, ctx.userId),
+    listLinkableCerts(),
+    listProjects(ctx),
   ]);
 
   if (!job) {
@@ -63,6 +67,11 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   }
 
   const displayName = job.customer || job.jobSummary || "Untitled job";
+  // Linked project (WEB-222) — derive the name from the projects list.
+  const linkedProject = job.projectId
+    ? { id: job.projectId, name: projects.find((p) => p.id === job.projectId)?.name ?? "Project" }
+    : null;
+  const projectOptions = projects.map((p) => ({ id: p.id, name: p.name }));
   const assigneeName = staff.find((s) => s.id === job.assignedTo)?.name ?? "Unassigned";
 
   // Location (WEB-215). Prefer the stored coords; if a job has an address but no
@@ -336,15 +345,14 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 ) : null}
 
                 <CollapsibleCard title="Linked">
-                  <div className="flex flex-wrap gap-2.5">
-                    <LinkChip href="/dashboard/quotes" icon={FileText} label="Quote" />
-                    {job.status === "invoiced" || job.status === "paid" ? (
-                      <LinkChip href="/dashboard/invoices" icon={Receipt} label="Invoice" />
-                    ) : null}
-                    {certs.map((c) => (
-                      <LinkChip key={c.id} href="/dashboard/certificates" icon={ShieldCheck} label={`${c.type}${c.status === "completed" ? " ✓" : ""}`} />
-                    ))}
-                  </div>
+                  <JobLinks
+                    jobId={job.id}
+                    showInvoice={job.status === "invoiced" || job.status === "paid"}
+                    certs={certs}
+                    linkableCerts={linkableCerts}
+                    linkedProject={linkedProject}
+                    projects={projectOptions}
+                  />
                 </CollapsibleCard>
 
                 <CollapsibleCard title="Notes" count={job.notes.length + authoredNotes.length}>
@@ -369,17 +377,5 @@ function EditRow({ label, children }: { label: string; children: React.ReactNode
       <dt className="w-16 shrink-0 text-[12px] text-faint">{label}</dt>
       <dd className="min-w-0 flex-1 text-[13px] text-ink">{children}</dd>
     </div>
-  );
-}
-
-function LinkChip({ href, icon: Icon, label }: { href: string; icon: typeof FileText; label: string }) {
-  return (
-    <Link
-      href={href}
-      className="flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
-    >
-      <Icon className="h-4 w-4" strokeWidth={2} />
-      {label}
-    </Link>
   );
 }
