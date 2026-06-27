@@ -104,6 +104,18 @@ export type JobDetail = {
   estimatedDuration: number; // minutes (WEB-203)
   labels: string[];
   photos: string[];
+  proofOfWork: ProofEntry[]; // WEB-216
+};
+
+/** A "Proof of work" entry on a job (WEB-216): before/after photos + a caption. */
+export type ProofEntry = {
+  id: string;
+  caption: string;
+  createdAt: string;
+  beforePath: string | null;
+  afterPath: string | null;
+  beforeUrl: string | null; // signed for display (server-generated)
+  afterUrl: string | null;
 };
 
 export type JobEvent = {

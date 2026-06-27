@@ -55,6 +55,77 @@ export async function createEmptyJob(): Promise<{ error: string | null; jobId?: 
   });
 }
 
+/* ── Proof of work (jobs.proof_of_work jsonb; WEB-216) ─────────────────────────
+   before/after photos + a caption per entry. Photos upload client-side to the
+   org-scoped `project-media` bucket; we store the paths here and sign them in
+   getJob — mirrors the Projects proof-of-work actions. */
+type ProofItem = {
+  id: string;
+  caption: string;
+  createdAt: string;
+  beforePath?: string | null;
+  afterPath?: string | null;
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function readProof(supabase: any, jobId: string): Promise<ProofItem[]> {
+  const { data } = await supabase.from("jobs").select("proof_of_work").eq("id", jobId).maybeSingle();
+  return Array.isArray(data?.proof_of_work) ? (data.proof_of_work as ProofItem[]) : [];
+}
+
+async function writeProof(jobId: string, items: ProofItem[]): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("jobs").update({ proof_of_work: items }).eq("id", jobId);
+  if (error) return { error: error.message };
+  revalidate(jobId);
+  return { error: null };
+}
+
+export async function addProofEntry(jobId: string, input?: { caption?: string }): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const items = await readProof(supabase, jobId);
+  const entry: ProofItem = {
+    id: crypto.randomUUID(),
+    caption: input?.caption?.trim() || "",
+    createdAt: new Date().toISOString(),
+    beforePath: null,
+    afterPath: null,
+  };
+  return writeProof(jobId, [...items, entry]);
+}
+
+export async function updateProofEntry(
+  jobId: string,
+  entryId: string,
+  patch: Partial<{ caption: string; beforePath: string | null; afterPath: string | null }>,
+): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const items = await readProof(supabase, jobId);
+  const next = items.map((e) =>
+    e.id === entryId
+      ? {
+          ...e,
+          ...(patch.caption !== undefined ? { caption: patch.caption.trim() } : {}),
+          ...(patch.beforePath !== undefined ? { beforePath: patch.beforePath } : {}),
+          ...(patch.afterPath !== undefined ? { afterPath: patch.afterPath } : {}),
+        }
+      : e,
+  );
+  return writeProof(jobId, next);
+}
+
+export async function removeProofEntry(jobId: string, entryId: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const items = await readProof(supabase, jobId);
+  return writeProof(jobId, items.filter((e) => e.id !== entryId));
+}
+
 export async function reassignJob(
   jobId: string,
   assigneeId: string,

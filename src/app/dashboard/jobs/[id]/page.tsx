@@ -21,6 +21,7 @@ import JobRecordMenu from "@/components/dashboard/JobRecordMenu";
 import { InlineField } from "@/components/dashboard/InlineField";
 import AddressField from "@/components/dashboard/AddressField";
 import BackfillJobGeo from "@/components/dashboard/BackfillJobGeo";
+import JobProofOfWork from "@/components/dashboard/JobProofOfWork";
 
 export const dynamic = "force-dynamic";
 
@@ -260,6 +261,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                     }}
                     className="block w-full whitespace-pre-wrap text-[13px] text-muted"
                   />
+                </section>
+
+                {/* Proof of work — before/after photos + what was done, under Job details (WEB-216) */}
+                <section>
+                  <h2 className="mb-2 text-[13px] font-semibold text-ink">Proof of work</h2>
+                  <JobProofOfWork jobId={job.id} entries={job.proofOfWork} />
                 </section>
 
                 {/* The map is the header thumbnail + its expand modal (Round 2) — no

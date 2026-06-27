@@ -9,6 +9,7 @@ import {
   type JobEvent,
   type LinkedCert,
   type StaffLite,
+  type ProofEntry,
 } from "@/lib/jobs-types";
 
 /**
@@ -136,7 +137,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
   const { data: j } = await supabase
     .from("jobs")
     .select(
-      "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, estimated_duration, source, assigned_to, completed_at, created_at",
+      "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, proof_of_work, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, estimated_duration, source, assigned_to, completed_at, created_at",
     )
     .eq("id", id)
     .maybeSingle();
@@ -150,6 +151,29 @@ export async function getJob(id: string): Promise<JobDetail | null> {
     customer_photos: string[] | null;
   };
   const active = row.official_quote ?? row.quote;
+  const signMedia = async (p: string | null) => {
+    if (!p) return null;
+    const { data } = await supabase.storage.from("project-media").createSignedUrl(p, 3600);
+    return data?.signedUrl ?? null;
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const proofRaw = (row as any).proof_of_work;
+  const proofOfWork: ProofEntry[] = await Promise.all(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (Array.isArray(proofRaw) ? proofRaw : []).map(async (e: any): Promise<ProofEntry> => {
+      const beforePath = e.beforePath || null;
+      const afterPath = e.afterPath || null;
+      return {
+        id: String(e.id ?? ""),
+        caption: String(e.caption ?? ""),
+        createdAt: String(e.createdAt ?? ""),
+        beforePath,
+        afterPath,
+        beforeUrl: await signMedia(beforePath),
+        afterUrl: await signMedia(afterPath),
+      };
+    }),
+  );
   return {
     id: row.id,
     // Raw (no "Unnamed" fallback) so inline edit shows empty → placeholder (WEB-212).
@@ -177,6 +201,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
     photos: (row.customer_photos ?? []).filter(
       (p): p is string => typeof p === "string" && p.startsWith("http"),
     ),
+    proofOfWork,
   };
 }
 
