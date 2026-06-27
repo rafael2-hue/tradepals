@@ -110,6 +110,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
     .filter((row) => !passedAway.has(row.id))
     .map((j) => ({
       id: j.id,
+      jobSummary: (j.official_quote ?? j.quote)?.job_summary?.trim() || "",
       customer: resolveCustomerName(j, "Unnamed job"),
       address: j.quote?.customer_address || "",
       status: effectiveStatus(j),

@@ -19,7 +19,12 @@ const PRIORITIES: { label: string; level: PriorityLevel }[] = [
   { label: "Low", level: "low" },
 ];
 
-type SortKey = "date" | "customer" | "value";
+type SortKey = "date" | "job" | "value";
+
+/** The row's primary identifier — the job's one-liner, customer/Untitled fallback (WEB-187). */
+function jobTitle(r: JobRow): string {
+  return r.jobSummary || r.customer || "Untitled job";
+}
 
 function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", {
@@ -70,7 +75,7 @@ export default function JobsTable() {
     const out = [...filtered];
     out.sort((a, b) => {
       let cmp = 0;
-      if (sort.key === "customer") cmp = a.customer.localeCompare(b.customer);
+      if (sort.key === "job") cmp = jobTitle(a).localeCompare(jobTitle(b));
       else if (sort.key === "value") cmp = a.value - b.value;
       else cmp = (a.createdAt ? +new Date(a.createdAt) : 0) - (b.createdAt ? +new Date(b.createdAt) : 0);
       return cmp * sort.dir;
@@ -79,13 +84,14 @@ export default function JobsTable() {
   }, [filtered, sort]);
 
   function toggleSort(key: SortKey) {
-    setSort((s) => (s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: key === "customer" ? 1 : -1 }));
+    setSort((s) => (s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: key === "job" ? 1 : -1 }));
   }
 
   function exportRows(list: JobRow[], filename: string) {
-    const headers = ["Customer", "Address", "Status", "Assigned to", "Value", "Date"];
+    const headers = ["Job", "Customer", "Address", "Status", "Assigned to", "Value", "Date"];
     const lines = list.map((r) =>
       [
+        jobTitle(r),
         r.customer,
         r.address,
         JOB_STATUS_META[r.status].label,
@@ -212,8 +218,12 @@ export default function JobsTable() {
                       onClick={() => router.push(`/dashboard/jobs/${r.id}`)}
                       className="cursor-pointer rounded-xl border border-line bg-paper p-3 transition-colors hover:border-ink/20"
                     >
-                      <p className="truncate text-[13px] font-medium text-ink">{r.customer}</p>
-                      {r.address ? <p className="mt-0.5 truncate text-[12px] text-muted">{r.address}</p> : null}
+                      <p className="truncate text-[13px] font-medium text-ink">{jobTitle(r)}</p>
+                      {r.jobSummary && r.customer ? (
+                        <p className="mt-0.5 truncate text-[12px] text-muted">{r.customer}</p>
+                      ) : r.address ? (
+                        <p className="mt-0.5 truncate text-[12px] text-muted">{r.address}</p>
+                      ) : null}
                       <div className="mt-2 flex items-center justify-between">
                         {canViewMoney ? (
                           <span className="text-[13px] text-ink">{r.value ? gbp(r.value) : "—"}</span>
@@ -255,10 +265,11 @@ export default function JobsTable() {
                         hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                       }`}
                     />
-                    <button onClick={() => toggleSort("customer")} className="flex items-center gap-1 hover:text-ink">
-                      Customer <ArrowUpDown className="h-3 w-3" />
+                    <button onClick={() => toggleSort("job")} className="flex items-center gap-1 hover:text-ink">
+                      Job <ArrowUpDown className="h-3 w-3" />
                     </button>
                   </th>
+                  <th className="hidden px-5 py-3 font-medium md:table-cell">Customer</th>
                   <th className="hidden px-5 py-3 font-medium lg:table-cell">Address</th>
                   <th className="px-5 py-3 font-medium">Status</th>
                   {isAdmin ? <th className="hidden px-5 py-3 font-medium md:table-cell">Assigned</th> : null}
@@ -280,7 +291,7 @@ export default function JobsTable() {
               <tbody>
                 {sorted.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-5 py-12 text-center text-[13px] text-faint">
+                    <td colSpan={8} className="px-5 py-12 text-center text-[13px] text-faint">
                       No jobs match these filters.
                     </td>
                   </tr>
@@ -349,8 +360,12 @@ export default function JobsTable() {
                               selected.has(r.id) || hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                             }`}
                           />
-                          {r.customer}
+                          <span className="font-medium">{jobTitle(r)}</span>
+                          {r.jobSummary && r.customer ? (
+                            <span className="mt-0.5 block truncate text-[12px] text-muted md:hidden">{r.customer}</span>
+                          ) : null}
                         </td>
+                        <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">{r.customer || "—"}</td>
                         <td className="hidden px-5 py-3.5 text-[13px] text-muted lg:table-cell">{r.address || "—"}</td>
                         <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
                           <Menu>

@@ -19,9 +19,10 @@ const ROUND =
   "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink data-[open]:text-brand-600";
 
 function exportRows(list: JobRow[], canViewMoney: boolean) {
-  const headers = ["Customer", "Address", "Status", "Assigned to", "Value", "Date"];
+  const headers = ["Job", "Customer", "Address", "Status", "Assigned to", "Value", "Date"];
   const lines = list.map((r) =>
     [
+      r.jobSummary || r.customer || "Untitled job",
       r.customer,
       r.address,
       JOB_STATUS_META[r.status].label,

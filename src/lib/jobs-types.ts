@@ -60,6 +60,7 @@ export function pickableStatuses(canViewMoney: boolean): JobStatus[] {
 
 export type JobRow = {
   id: string;
+  jobSummary: string; // the job's one-line title (WEB-187) — "" if none
   customer: string;
   address: string;
   status: JobStatus;
