@@ -21,18 +21,11 @@ import JobRecordMenu from "@/components/dashboard/JobRecordMenu";
 import { InlineField } from "@/components/dashboard/InlineField";
 import AddressField from "@/components/dashboard/AddressField";
 import BackfillJobGeo from "@/components/dashboard/BackfillJobGeo";
-import MapPreview from "@/components/dashboard/MapPreview";
+import JobMap from "@/components/dashboard/JobMap";
 
 export const dynamic = "force-dynamic";
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || "";
-function staticMapUrl(lat: number, lng: number, size = "640x280@2x", zoom = 14): string {
-  return (
-    `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/` +
-    `pin-s+007aff(${lng},${lat})/${lng},${lat},${zoom},0/${size}` +
-    `?access_token=${MAPBOX_TOKEN}`
-  );
-}
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -138,12 +131,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   ) : null}
                   </div>
                   {hasGeo && MAPBOX_TOKEN ? (
-                    <MapPreview
-                      thumbSrc={staticMapUrl(geoLat!, geoLng!)}
-                      largeSrc={staticMapUrl(geoLat!, geoLng!, "1280x800@2x")}
+                    <JobMap
+                      lat={geoLat!}
+                      lng={geoLng!}
+                      address={job.address}
                       googleMapsUrl={googleMapsUrl}
                       appleMapsUrl={appleMapsUrl}
-                      address={job.address}
                     />
                   ) : null}
                 </div>
