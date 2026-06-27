@@ -11,10 +11,10 @@ const FIELD =
   "h-[36px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-ink/40";
 
 /**
- * Snaglist editor (WEB-98 / WEB-155). Track defects (title · location · note),
- * toggle open ↔ fixed, with before/after photos uploaded to the org-scoped
- * `project-media` bucket. Stored in projects.snags jsonb; photo paths signed
- * server-side for display.
+ * Proof of Work editor (WEB-98 / WEB-155; renamed from "Snaglist" in WEB-220).
+ * Track items (title · location · note), toggle open ↔ done, with before/after
+ * photos uploaded to the org-scoped `project-media` bucket. Stored in
+ * projects.snags jsonb; photo paths signed server-side for display.
  */
 function PhotoSlot({
   label,
@@ -153,7 +153,7 @@ export default function SnagList({ projectId, snags }: { projectId: string; snag
                 onClick={() => run(() => removeSnag(projectId, s.id))}
                 disabled={pending}
                 className="shrink-0 rounded-md p-1 text-faint opacity-0 transition hover:bg-canvas hover:text-red-600 group-hover:opacity-100"
-                aria-label="Remove snag"
+                aria-label="Remove item"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -164,12 +164,12 @@ export default function SnagList({ projectId, snags }: { projectId: string; snag
             </div>
           </li>
         ))}
-        {!snags.length && !adding ? <li className="text-[13px] text-faint">No snags yet.</li> : null}
+        {!snags.length && !adding ? <li className="text-[13px] text-faint">Nothing added yet.</li> : null}
       </ul>
 
       {adding ? (
         <div className="mt-2 space-y-2 rounded-xl border border-line bg-canvas p-3">
-          <input className={FIELD} placeholder="What's the snag?" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} autoFocus />
+          <input className={FIELD} placeholder="What was done?" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} autoFocus />
           <input className={FIELD} placeholder="Location (optional)" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} />
           <input className={FIELD} placeholder="Note (optional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
           <div className="flex items-center gap-2">
@@ -178,7 +178,7 @@ export default function SnagList({ projectId, snags }: { projectId: string; snag
               disabled={pending || !f.title.trim()}
               className="flex h-[34px] items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
             >
-              {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Add snag
+              {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Add item
             </button>
             <button
               onClick={() => {
@@ -193,7 +193,7 @@ export default function SnagList({ projectId, snags }: { projectId: string; snag
         </div>
       ) : (
         <button onClick={() => setAdding(true)} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink">
-          <Plus className="h-3.5 w-3.5" /> Add snag
+          <Plus className="h-3.5 w-3.5" /> Add item
         </button>
       )}
     </div>

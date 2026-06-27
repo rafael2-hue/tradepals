@@ -93,6 +93,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   </section>
                 ) : null}
 
+                {/* Proof of Work — directly under the Overview (WEB-220, was "Snaglist" in the aside). */}
+                <section>
+                  <h2 className="text-[13px] font-semibold text-ink">Proof of Work</h2>
+                  <div className="mt-3">
+                    <SnagList projectId={project.id} snags={project.snags} />
+                  </div>
+                </section>
+
                 <section>
                   <h2 className="text-[13px] font-semibold text-ink">Details</h2>
                   <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -127,10 +135,6 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
                 <CollapsibleCard title="Members" count={project.members.length}>
                   <ProjectMembers projectId={project.id} members={project.members} staff={staff} />
-                </CollapsibleCard>
-
-                <CollapsibleCard title="Snaglist" count={project.snags.length}>
-                  <SnagList projectId={project.id} snags={project.snags} />
                 </CollapsibleCard>
 
                 <CollapsibleCard title="Activity" count={events.length}>
