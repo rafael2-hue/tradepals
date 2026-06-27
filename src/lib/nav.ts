@@ -61,6 +61,7 @@ const NAV: NavItem[] = [
   { href: "/dashboard/projects", label: "Projects", icon: CraneTower, ticket: "WEB-98", section: "workspace" },
   { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace" },
   { href: "/dashboard/tools", label: "Tools", icon: Screwdriver, ticket: "WEB-99", section: "workspace" },
+  { href: "/dashboard/templates", label: "Templates", icon: LayoutTemplate, ticket: "WEB-209", section: "workspace" },
   { href: "/dashboard/documents", label: "Documents", icon: Folder, ticket: "WEB-128", section: "workspace" },
 
   // ── Admin / run-the-business tools — live in the Settings page (WEB-82) ─────
