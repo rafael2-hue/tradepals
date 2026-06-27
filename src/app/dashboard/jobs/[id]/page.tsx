@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, Receipt, ShieldCheck, MapPin, Mail } from "@/lib/icons";
+import { FileText, Receipt, ShieldCheck, Mail } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getJob, getJobEvents, getLinkedCerts, listStaff } from "@/lib/jobs";
@@ -21,14 +21,15 @@ import JobRecordMenu from "@/components/dashboard/JobRecordMenu";
 import { InlineField } from "@/components/dashboard/InlineField";
 import AddressField from "@/components/dashboard/AddressField";
 import BackfillJobGeo from "@/components/dashboard/BackfillJobGeo";
+import MapPreview from "@/components/dashboard/MapPreview";
 
 export const dynamic = "force-dynamic";
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || "";
-function staticMapUrl(lat: number, lng: number): string {
+function staticMapUrl(lat: number, lng: number, size = "640x280@2x", zoom = 14): string {
   return (
     `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/` +
-    `pin-s+007aff(${lng},${lat})/${lng},${lat},14,0/640x280@2x` +
+    `pin-s+007aff(${lng},${lat})/${lng},${lat},${zoom},0/${size}` +
     `?access_token=${MAPBOX_TOKEN}`
   );
 }
@@ -78,9 +79,11 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     }
   }
   const hasGeo = geoLat != null && geoLng != null;
-  const mapQuery = hasGeo ? `${geoLat},${geoLng}` : job.address;
-  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
-  const appleMapsUrl = `https://maps.apple.com/?q=${encodeURIComponent(mapQuery)}`;
+  // Open-in-Maps deep links use the street ADDRESS (Round 2) — sending coords makes
+  // Google show raw lat/lng. lat/lng stay only for the static map image (the pin).
+  const deepLinkQuery = job.address || (hasGeo ? `${geoLat},${geoLng}` : "");
+  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(deepLinkQuery)}`;
+  const appleMapsUrl = `https://maps.apple.com/?q=${encodeURIComponent(deepLinkQuery)}`;
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
@@ -135,20 +138,13 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   ) : null}
                   </div>
                   {hasGeo && MAPBOX_TOKEN ? (
-                    <a
-                      href={googleMapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title="Open in Google Maps"
-                      className="block shrink-0"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={staticMapUrl(geoLat!, geoLng!)}
-                        alt="Job location"
-                        className="h-24 w-32 rounded-xl border border-line object-cover transition-opacity hover:opacity-90"
-                      />
-                    </a>
+                    <MapPreview
+                      thumbSrc={staticMapUrl(geoLat!, geoLng!)}
+                      largeSrc={staticMapUrl(geoLat!, geoLng!, "1280x800@2x")}
+                      googleMapsUrl={googleMapsUrl}
+                      appleMapsUrl={appleMapsUrl}
+                      address={job.address}
+                    />
                   ) : null}
                 </div>
 
@@ -234,40 +230,10 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   />
                 </section>
 
-                {hasGeo || job.address ? (
-                  <section>
-                    <h2 className="mb-3 text-[13px] font-semibold text-ink">Location</h2>
-                    <div className="overflow-hidden rounded-2xl border border-line">
-                      {hasGeo && MAPBOX_TOKEN ? (
-                        <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" className="block">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={staticMapUrl(geoLat!, geoLng!)} alt={`Map of ${job.address || "the job location"}`} className="h-[200px] w-full object-cover" />
-                        </a>
-                      ) : null}
-                      {backfill ? <BackfillJobGeo jobId={id} lat={backfill.lat} lng={backfill.lng} /> : null}
-                      <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-                        <MapPin className="h-4 w-4 shrink-0 text-faint" />
-                        <p className="min-w-0 flex-1 truncate text-[13px] text-muted">{job.address || "Pinned location"}</p>
-                        <a
-                          href={googleMapsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="shrink-0 rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
-                        >
-                          Google Maps
-                        </a>
-                        <a
-                          href={appleMapsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="shrink-0 rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
-                        >
-                          Apple Maps
-                        </a>
-                      </div>
-                    </div>
-                  </section>
-                ) : null}
+                {/* The map is the header thumbnail + its expand modal (Round 2) — no
+                    duplicate Location block here. This invisible trigger just persists
+                    geocoded coords for address-only jobs. */}
+                {backfill ? <BackfillJobGeo jobId={id} lat={backfill.lat} lng={backfill.lng} /> : null}
               </div>
             </Panel>
 
