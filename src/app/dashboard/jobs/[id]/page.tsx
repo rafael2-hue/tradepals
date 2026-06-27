@@ -21,11 +21,18 @@ import JobRecordMenu from "@/components/dashboard/JobRecordMenu";
 import { InlineField } from "@/components/dashboard/InlineField";
 import AddressField from "@/components/dashboard/AddressField";
 import BackfillJobGeo from "@/components/dashboard/BackfillJobGeo";
-import JobMap from "@/components/dashboard/JobMap";
 
 export const dynamic = "force-dynamic";
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || "";
+// Static Mapbox image with a large RED pin (WEB-215). @2x keeps it crisp.
+function staticMapUrl(lat: number, lng: number): string {
+  return (
+    `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/` +
+    `pin-l+ff0000(${lng},${lat})/${lng},${lat},14,0/360x300@2x` +
+    `?access_token=${MAPBOX_TOKEN}`
+  );
+}
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -98,60 +105,92 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             {/* Main panel — everything inline-editable (WEB-212) */}
             <Panel className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto">
               <div className="space-y-6 p-5 sm:p-6">
-                {/* Summary — title + value, with a map-preview thumbnail (WEB-219) */}
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0 flex-1 space-y-2">
-                  {/* The heading IS the canonical job name (customer_name) — WEB-214. Editing it
-                      propagates to the breadcrumb, Customer block, Properties and the Schedule. */}
-                  <InlineField
-                    id="job-title"
-                    value={job.customer}
-                    placeholder="Add a name"
-                    onSave={async (v) => {
-                      "use server";
-                      await updateJobFields(id, { customerName: v });
-                    }}
-                    className="-ml-1 text-[22px] font-medium tracking-[-0.02em] text-ink"
-                  />
-                  {access.can("view_financials") ? (
-                    <div className="flex items-center gap-2">
-                      <span className="text-[12px] text-faint">Value</span>
+                {/* Header region — title + value + actions, with a self-contained location
+                    map in the top-right white space. The map is absolutely positioned (out
+                    of flow, fixed footprint) so its size never reflows the text; the text
+                    reserves right padding to clear it, and min-height keeps it from
+                    overlapping the section below (WEB-215). */}
+                <div className={`relative ${hasGeo && MAPBOX_TOKEN ? "min-h-[154px]" : ""}`}>
+                  <div className={`space-y-6 ${hasGeo && MAPBOX_TOKEN ? "pr-[196px]" : ""}`}>
+                    {/* Summary — title + value */}
+                    <div className="space-y-2">
+                      {/* The heading IS the canonical job name (customer_name) — WEB-214. Editing it
+                          propagates to the breadcrumb, Customer block, Properties and the Schedule. */}
                       <InlineField
-                        value={job.value ? String(job.value) : ""}
-                        placeholder="Add a value"
-                        inputType="number"
-                        money
+                        id="job-title"
+                        value={job.customer}
+                        placeholder="Add a name"
                         onSave={async (v) => {
                           "use server";
-                          await updateJobFields(id, { value: Number(v) || 0 });
+                          await updateJobFields(id, { customerName: v });
                         }}
-                        className="text-[18px] font-medium text-ink"
+                        className="-ml-1 text-[22px] font-medium tracking-[-0.02em] text-ink"
                       />
+                      {access.can("view_financials") ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[12px] text-faint">Value</span>
+                          <InlineField
+                            value={job.value ? String(job.value) : ""}
+                            placeholder="Add a value"
+                            inputType="number"
+                            money
+                            onSave={async (v) => {
+                              "use server";
+                              await updateJobFields(id, { value: Number(v) || 0 });
+                            }}
+                            className="text-[18px] font-medium text-ink"
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {/* Actions — Refer aligns to the buttons' top baseline (items-start), not
+                        centered against the buttons + helper-text column (WEB-224). */}
+                    <div className="flex flex-wrap items-start gap-2">
+                      <JobActions
+                        jobId={job.id}
+                        canMarkPaid={access.can("view_financials")}
+                        canSendInvoice={access.can("view_financials") && job.value > 0 && job.status !== "paid"}
+                        invoiceSent={job.status === "invoiced"}
+                        isPaid={job.status === "paid"}
+                        isCompleted={job.completed}
+                      />
+                      {access.can("pass_leads") ? <PassLead jobId={job.id} /> : null}
+                    </div>
+                  </div>
+
+                  {hasGeo && MAPBOX_TOKEN ? (
+                    <div className="absolute right-0 top-0">
+                      <div className="relative h-[150px] w-[180px] overflow-hidden rounded-xl border border-line shadow-button">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={staticMapUrl(geoLat!, geoLng!)}
+                          alt={`Map of ${job.address || "the job location"}`}
+                          className="h-full w-full object-cover"
+                        />
+                        <div className="absolute bottom-1 left-1 flex gap-1">
+                          <a
+                            href={googleMapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Open in Google Maps"
+                            className="rounded-md border border-line bg-paper/95 px-2 py-0.5 text-[11px] font-medium text-ink shadow-button backdrop-blur-sm transition-colors hover:bg-canvas"
+                          >
+                            Google
+                          </a>
+                          <a
+                            href={appleMapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Open in Apple Maps"
+                            className="rounded-md border border-line bg-paper/95 px-2 py-0.5 text-[11px] font-medium text-ink shadow-button backdrop-blur-sm transition-colors hover:bg-canvas"
+                          >
+                            Apple
+                          </a>
+                        </div>
+                      </div>
                     </div>
                   ) : null}
-                  </div>
-                  {hasGeo && MAPBOX_TOKEN ? (
-                    <JobMap
-                      lat={geoLat!}
-                      lng={geoLng!}
-                      address={job.address}
-                      googleMapsUrl={googleMapsUrl}
-                      appleMapsUrl={appleMapsUrl}
-                    />
-                  ) : null}
-                </div>
-
-                {/* Actions */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <JobActions
-                    jobId={job.id}
-                    canMarkPaid={access.can("view_financials")}
-                    canSendInvoice={access.can("view_financials") && job.value > 0 && job.status !== "paid"}
-                    invoiceSent={job.status === "invoiced"}
-                    isPaid={job.status === "paid"}
-                    isCompleted={job.completed}
-                  />
-                  {access.can("pass_leads") ? <PassLead jobId={job.id} /> : null}
                 </div>
 
                 {/* Customer — editable */}
