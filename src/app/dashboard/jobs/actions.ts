@@ -24,6 +24,9 @@ function revalidate(jobId: string) {
   revalidatePath(`/dashboard/jobs/${jobId}`);
   revalidatePath("/dashboard/jobs");
   revalidatePath("/dashboard");
+  // A name / schedule / assignee edit must show on the calendar + customers list too (WEB-214).
+  revalidatePath("/dashboard/schedule");
+  revalidatePath("/dashboard/customers");
 }
 
 export async function reassignJob(

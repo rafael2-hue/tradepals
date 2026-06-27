@@ -82,13 +82,15 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               <div className="space-y-6 p-5 sm:p-6">
                 {/* Summary — title + value */}
                 <div className="space-y-2">
+                  {/* The heading IS the canonical job name (customer_name) — WEB-214. Editing it
+                      propagates to the breadcrumb, Customer block, Properties and the Schedule. */}
                   <InlineField
                     id="job-title"
-                    value={job.jobSummary ?? ""}
-                    placeholder="Add a job title"
+                    value={job.customer}
+                    placeholder="Add a name"
                     onSave={async (v) => {
                       "use server";
-                      await updateJobFields(id, { jobSummary: v });
+                      await updateJobFields(id, { customerName: v });
                     }}
                     className="-ml-1 text-[22px] font-medium tracking-[-0.02em] text-ink"
                   />
