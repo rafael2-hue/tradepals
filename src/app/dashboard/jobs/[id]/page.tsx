@@ -16,6 +16,7 @@ import Panel from "@/components/dashboard/Panel";
 import PageHeader from "@/components/dashboard/PageHeader";
 import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
 import JobProperties from "@/components/dashboard/JobProperties";
+import JobRecordMenu from "@/components/dashboard/JobRecordMenu";
 import { InlineField } from "@/components/dashboard/InlineField";
 
 export const dynamic = "force-dynamic";
@@ -66,7 +67,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           breadcrumb={[{ label: "Workspace" }, { label: "Jobs", href: "/dashboard/jobs" }, { label: displayName }]}
           title={displayName}
           titleAccessory={<span className="text-[13px] capitalize text-faint">{job.source} job</span>}
-          actions={<OpenDetailsToggle />}
+          actions={
+            <>
+              <JobRecordMenu jobId={job.id} />
+              <OpenDetailsToggle />
+            </>
+          }
         />
         {/* No lifecycle stepper (WEB-210) — Status is owned by the Properties panel (WEB-188). */}
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 sm:gap-5">
@@ -77,6 +83,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 {/* Summary — title + value */}
                 <div className="space-y-2">
                   <InlineField
+                    id="job-title"
                     value={job.jobSummary ?? ""}
                     placeholder="Add a job title"
                     onSave={async (v) => {

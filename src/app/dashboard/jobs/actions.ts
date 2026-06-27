@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
+import { createQuote } from "@/app/dashboard/quotes/actions";
+import type { Quote } from "@/lib/types";
 
 export type SendReferralResult =
   | { ok: true; kind: "assigned"; referee_name: string; referral_id: string }
@@ -129,6 +131,63 @@ export async function updateJobFields(
   if (error) return { error: error.message };
   revalidate(jobId);
   return { error: null };
+}
+
+/** Delete a job (WEB-213). RLS restricts this to the owner. */
+export async function deleteJob(jobId: string): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("jobs").delete().eq("id", jobId);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/jobs");
+  revalidatePath("/dashboard");
+  return { error: null };
+}
+
+/**
+ * Duplicate a job (WEB-213) — a fresh manual job copying the source's quote + customer,
+ * "(copy)" appended to the title, unscheduled. Returns the new id so the UI can open it.
+ */
+export async function duplicateJob(jobId: string): Promise<{ jobId: string | null }> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("jobs")
+    .select("quote, official_quote, customer_name, customer_phone, customer_email, estimated_duration")
+    .eq("id", jobId)
+    .maybeSingle();
+  if (!data) return { jobId: null };
+
+  const active = (data.official_quote ?? data.quote ?? {}) as Record<string, unknown>;
+  const name = (active.customer_name as string) || (data.customer_name as string) || "";
+  const title = typeof active.job_summary === "string" && active.job_summary ? `${active.job_summary} (copy)` : "";
+  const quote: Quote = {
+    customer_name: name,
+    customer_address: (active.customer_address as string) || "",
+    customer_description: (active.customer_description as string) || "",
+    job_summary: title,
+    line_items: Array.isArray(active.line_items) ? (active.line_items as Quote["line_items"]) : [],
+    total_estimate_low: Number(active.total_estimate_low) || 0,
+    total_estimate_high: Number(active.total_estimate_high) || 0,
+    notes: "",
+    urgency: (active.urgency as Quote["urgency"]) || "routine",
+    timestamp: new Date().toISOString(),
+  };
+
+  const r = await createQuote({
+    name,
+    phone: (data.customer_phone as string) || "",
+    email: (data.customer_email as string) || "",
+    quote,
+  });
+  if (r.error || !r.jobId) return { jobId: null };
+
+  // Carry over the non-quote meta (priority / target date / labels / duration); leave it unscheduled.
+  await updateJobMeta(r.jobId, {
+    priority: (active.priority as string) ?? null,
+    targetDate: (active.target_date as string) ?? null,
+    labels: Array.isArray(active.labels) ? (active.labels as string[]) : [],
+    estimatedDuration: typeof data.estimated_duration === "number" ? data.estimated_duration : 60,
+  });
+  return { jobId: r.jobId };
 }
 
 /**

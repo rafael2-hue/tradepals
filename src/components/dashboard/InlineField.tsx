@@ -20,6 +20,7 @@ export function InlineField({
   money = false,
   className = "",
   inputClassName = "",
+  id,
 }: {
   value: string;
   placeholder: string;
@@ -29,6 +30,7 @@ export function InlineField({
   money?: boolean;
   className?: string;
   inputClassName?: string;
+  id?: string;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -81,6 +83,7 @@ export function InlineField({
   return (
     <button
       type="button"
+      id={id}
       onClick={() => {
         setDraft(value);
         setEditing(true);
