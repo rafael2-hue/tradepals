@@ -60,6 +60,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   const displayName = job.customer || job.jobSummary || "Untitled job";
   const assigneeName = staff.find((s) => s.id === job.assignedTo)?.name ?? "Unassigned";
 
+  // Location deep links (WEB-215) — prefer lat/lng, fall back to the address string.
+  const hasGeo = job.lat != null && job.lng != null;
+  const mapQuery = hasGeo ? `${job.lat},${job.lng}` : job.address;
+  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+  const appleMapsUrl = `https://maps.apple.com/?q=${encodeURIComponent(mapQuery)}`;
+
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
       <RecordDetailsProvider>
@@ -189,17 +195,35 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   />
                 </section>
 
-                {job.lat != null && job.lng != null && MAPBOX_TOKEN ? (
+                {hasGeo || job.address ? (
                   <section>
                     <h2 className="mb-3 text-[13px] font-semibold text-ink">Location</h2>
                     <div className="overflow-hidden rounded-2xl border border-line">
-                      <a href={`https://www.google.com/maps?q=${job.lat},${job.lng}`} target="_blank" rel="noopener noreferrer" className="block">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={staticMapUrl(job.lat, job.lng)} alt={`Map of ${job.address || "the job location"}`} className="h-[200px] w-full object-cover" />
-                      </a>
-                      <div className="flex items-center gap-2 px-4 py-3">
+                      {hasGeo && MAPBOX_TOKEN ? (
+                        <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" className="block">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={staticMapUrl(job.lat!, job.lng!)} alt={`Map of ${job.address || "the job location"}`} className="h-[200px] w-full object-cover" />
+                        </a>
+                      ) : null}
+                      <div className="flex flex-wrap items-center gap-2 px-4 py-3">
                         <MapPin className="h-4 w-4 shrink-0 text-faint" />
-                        <p className="text-[13px] text-muted">{job.address || "Pinned location"}</p>
+                        <p className="min-w-0 flex-1 truncate text-[13px] text-muted">{job.address || "Pinned location"}</p>
+                        <a
+                          href={googleMapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="shrink-0 rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
+                        >
+                          Google Maps
+                        </a>
+                        <a
+                          href={appleMapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="shrink-0 rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
+                        >
+                          Apple Maps
+                        </a>
                       </div>
                     </div>
                   </section>
