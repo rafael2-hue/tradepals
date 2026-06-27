@@ -5,8 +5,10 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, Receipt, ShieldCheck, CraneTower, Plus, X, ChevronDown } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import FileAttachments from "./FileAttachments";
 import { linkCertToJob, unlinkCertFromJob } from "@/app/dashboard/jobs/actions";
 import { linkJobToProject, unlinkJobFromProject } from "@/app/dashboard/projects/actions";
+import type { DocItem } from "@/lib/documents";
 
 /**
  * Jobs "Linked" section (WEB-222). Quote/Invoice stay as auto read-only chips (the
@@ -19,18 +21,22 @@ const ADD = "inline-flex items-center gap-1.5 text-[13px] font-medium text-muted
 
 export default function JobLinks({
   jobId,
+  ownerId,
   showInvoice,
   certs,
   linkableCerts,
   linkedProject,
   projects,
+  docs,
 }: {
   jobId: string;
+  ownerId: string;
   showInvoice: boolean;
   certs: { id: string; type: string; status: string | null }[];
   linkableCerts: { id: string; type: string }[];
   linkedProject: { id: string; name: string } | null;
   projects: { id: string; name: string }[];
+  docs: DocItem[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -131,6 +137,9 @@ export default function JobLinks({
           </Menu>
         ) : null}
       </div>
+
+      {/* File attachments — Image / PDF / Receipt (WEB-223) */}
+      <FileAttachments ownerId={ownerId} jobId={jobId} docs={docs} />
     </div>
   );
 }

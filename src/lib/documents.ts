@@ -12,7 +12,18 @@ export type DocItem = {
   path: string;
   size: number | null;
   mime: string | null;
+  kind: string | null;
   createdAtLabel: string;
+};
+
+type DocRow = {
+  id: string;
+  name: string;
+  path: string;
+  size: number | null;
+  mime: string | null;
+  kind?: string | null;
+  created_at: string | null;
 };
 
 const FMT = new Intl.DateTimeFormat("en-GB", {
@@ -22,29 +33,48 @@ const FMT = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London",
 });
 
-export async function listDocuments(ctx: AuthCtx): Promise<DocItem[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("documents")
-    .select("id, name, path, size, mime, created_at")
-    .eq("electrician_id", ctx.userId)
-    .order("created_at", { ascending: false });
-
-  return (
-    (data ?? []) as {
-      id: string;
-      name: string;
-      path: string;
-      size: number | null;
-      mime: string | null;
-      created_at: string | null;
-    }[]
-  ).map((d) => ({
+function mapDoc(d: DocRow): DocItem {
+  return {
     id: d.id,
     name: d.name,
     path: d.path,
     size: d.size,
     mime: d.mime,
+    kind: d.kind ?? null,
     createdAtLabel: d.created_at ? FMT.format(new Date(d.created_at)) : "",
-  }));
+  };
+}
+
+const DOC_COLS = "id, name, path, size, mime, kind, created_at";
+
+export async function listDocuments(ctx: AuthCtx): Promise<DocItem[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("documents")
+    .select(DOC_COLS)
+    .eq("electrician_id", ctx.userId)
+    .order("created_at", { ascending: false });
+  return ((data ?? []) as DocRow[]).map(mapDoc);
+}
+
+/** Files attached to a specific job (WEB-223). */
+export async function listJobAttachments(jobId: string): Promise<DocItem[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("documents")
+    .select(DOC_COLS)
+    .eq("job_id", jobId)
+    .order("created_at", { ascending: false });
+  return ((data ?? []) as DocRow[]).map(mapDoc);
+}
+
+/** Files attached to a specific project (WEB-223). */
+export async function listProjectAttachments(projectId: string): Promise<DocItem[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("documents")
+    .select(DOC_COLS)
+    .eq("project_id", projectId)
+    .order("created_at", { ascending: false });
+  return ((data ?? []) as DocRow[]).map(mapDoc);
 }

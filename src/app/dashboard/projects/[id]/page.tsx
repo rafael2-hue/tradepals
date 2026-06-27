@@ -7,8 +7,11 @@ import {
   listProjectJobs,
   listLinkableJobs,
   listProjectContacts,
+  listProjectCerts,
+  listLinkableProjectCerts,
   PROJECT_STATUS_META,
 } from "@/lib/projects";
+import { listProjectAttachments } from "@/lib/documents";
 import Panel from "@/components/dashboard/Panel";
 import PageHeader from "@/components/dashboard/PageHeader";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
@@ -18,6 +21,7 @@ import ProjectProperties from "@/components/dashboard/ProjectProperties";
 import ProjectMembers from "@/components/dashboard/ProjectMembers";
 import ProjectLinkedJobs from "@/components/dashboard/ProjectLinkedJobs";
 import SnagList from "@/components/dashboard/SnagList";
+import ProjectLinks from "@/components/dashboard/ProjectLinks";
 import ProjectComments from "@/components/dashboard/ProjectComments";
 import { getProjectComments } from "@/lib/project-comments";
 
@@ -38,15 +42,19 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 
-  const [project, jobs, linkable, contacts, staff, events, comments] = await Promise.all([
-    getProject(id),
-    listProjectJobs(id),
-    listLinkableJobs(ctx),
-    listProjectContacts(ctx),
-    listStaff(ctx),
-    getProjectEvents(id),
-    getProjectComments(id, ctx.userId),
-  ]);
+  const [project, jobs, linkable, contacts, staff, events, comments, projectCerts, linkableProjectCerts, projectDocs] =
+    await Promise.all([
+      getProject(id),
+      listProjectJobs(id),
+      listLinkableJobs(ctx),
+      listProjectContacts(ctx),
+      listStaff(ctx),
+      getProjectEvents(id),
+      getProjectComments(id, ctx.userId),
+      listProjectCerts(id),
+      listLinkableProjectCerts(),
+      listProjectAttachments(id),
+    ]);
 
   if (!project) {
     return (
@@ -135,6 +143,16 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
                 <CollapsibleCard title="Members" count={project.members.length}>
                   <ProjectMembers projectId={project.id} members={project.members} staff={staff} />
+                </CollapsibleCard>
+
+                <CollapsibleCard title="Linked" count={projectCerts.length + projectDocs.length}>
+                  <ProjectLinks
+                    projectId={project.id}
+                    ownerId={ctx.userId}
+                    certs={projectCerts}
+                    linkableCerts={linkableProjectCerts}
+                    docs={projectDocs}
+                  />
                 </CollapsibleCard>
 
                 <CollapsibleCard title="Activity" count={events.length}>

@@ -152,6 +152,34 @@ export async function listLinkableJobs(_ctx: AuthCtx): Promise<{ id: string; nam
   return ((data ?? []) as any[]).map((j) => ({ id: j.id, name: j.customer_name || j.contacts?.name || "Job" }));
 }
 
+/** Certificates linked to a project (WEB-223). */
+export async function listProjectCerts(projectId: string): Promise<{ id: string; type: string; status: string | null }[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("eicr_certificates")
+    .select("id, certificate_type, status")
+    .eq("project_id", projectId);
+  return ((data ?? []) as { id: string; certificate_type: string | null; status: string | null }[]).map((c) => ({
+    id: c.id,
+    type: (c.certificate_type ?? "cert").toUpperCase(),
+    status: c.status,
+  }));
+}
+
+/** Certificates not yet attached to any project (WEB-223) — for the "+ Add Certificate" picker. */
+export async function listLinkableProjectCerts(): Promise<{ id: string; type: string }[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("eicr_certificates")
+    .select("id, certificate_type")
+    .is("project_id", null)
+    .order("created_at", { ascending: false });
+  return ((data ?? []) as { id: string; certificate_type: string | null }[]).map((c) => ({
+    id: c.id,
+    type: (c.certificate_type ?? "cert").toUpperCase(),
+  }));
+}
+
 /** Contacts for the customer picker. */
 export async function listProjectContacts(ctx: AuthCtx): Promise<{ id: string; name: string }[]> {
   const supabase = await createClient();

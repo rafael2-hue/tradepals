@@ -186,6 +186,31 @@ export async function unlinkJobFromProject(projectId: string, jobId: string): Pr
   return { error: null };
 }
 
+/* ── Linked certificates (eicr_certificates.project_id; WEB-223) ── */
+
+export async function linkCertToProject(projectId: string, certId: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("eicr_certificates").update({ project_id: projectId }).eq("id", certId);
+  if (error) return { error: error.message };
+  await logEvent(supabase, projectId, ctx.userId, "cert_linked", "Certificate linked");
+  revalidate(projectId);
+  revalidatePath("/dashboard/certificates");
+  return { error: null };
+}
+
+export async function unlinkCertFromProject(projectId: string, certId: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("eicr_certificates").update({ project_id: null }).eq("id", certId);
+  if (error) return { error: error.message };
+  revalidate(projectId);
+  revalidatePath("/dashboard/certificates");
+  return { error: null };
+}
+
 /* ── Snaglist (stored in projects.snags jsonb; WEB-98) ──────────────────────── */
 
 type SnagItem = {

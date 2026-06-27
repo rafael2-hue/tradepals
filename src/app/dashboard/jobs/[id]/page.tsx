@@ -4,6 +4,7 @@ import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getJob, getJobEvents, getLinkedCerts, listStaff, listLinkableCerts } from "@/lib/jobs";
 import { listProjects } from "@/lib/projects";
+import { listJobAttachments } from "@/lib/documents";
 import { geocodeAddress } from "@/lib/geocode";
 import { updateJobFields } from "@/app/dashboard/jobs/actions";
 import { listContactsLite } from "@/lib/customers";
@@ -43,7 +44,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   if (!ctx) return null;
   const access = deriveAccess(ctx);
 
-  const [job, events, certs, staff, contacts, linkedEmails, authoredNotes, linkableCerts, projects] = await Promise.all([
+  const [job, events, certs, staff, contacts, linkedEmails, authoredNotes, linkableCerts, projects, jobDocs] = await Promise.all([
     getJob(id),
     getJobEvents(id),
     getLinkedCerts(id),
@@ -53,6 +54,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     getAuthoredNotes(id, ctx.userId),
     listLinkableCerts(),
     listProjects(ctx),
+    listJobAttachments(id),
   ]);
 
   if (!job) {
@@ -347,11 +349,13 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 <CollapsibleCard title="Linked">
                   <JobLinks
                     jobId={job.id}
+                    ownerId={job.electricianId}
                     showInvoice={job.status === "invoiced" || job.status === "paid"}
                     certs={certs}
                     linkableCerts={linkableCerts}
                     linkedProject={linkedProject}
                     projects={projectOptions}
+                    docs={jobDocs}
                   />
                 </CollapsibleCard>
 
