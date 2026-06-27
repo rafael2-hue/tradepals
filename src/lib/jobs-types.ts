@@ -72,6 +72,10 @@ export type JobRow = {
   createdAt: string | null;
   scheduledAt: string | null;
   estimatedDuration: number; // minutes (WEB-203), default 60
+  // Quick-edit fields (WEB-178) — read from the active quote JSONB for the row menu.
+  priority: string | null;
+  targetDate: string | null;
+  labels: string[];
 };
 
 export type StaffLite = { id: string; name: string; isSelf: boolean };

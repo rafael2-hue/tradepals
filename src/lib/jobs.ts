@@ -108,21 +108,27 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
 
   return ((jobsRes.data ?? []) as JobRowDb[])
     .filter((row) => !passedAway.has(row.id))
-    .map((j) => ({
-      id: j.id,
-      jobSummary: (j.official_quote ?? j.quote)?.job_summary?.trim() || "",
-      customer: resolveCustomerName(j, "Unnamed job"),
-      address: j.quote?.customer_address || "",
-      status: effectiveStatus(j),
-      paid: j.payment_status === "paid" || j.invoice_status === "paid",
-      value: jobValue(j),
-      assignedTo: j.assigned_to,
-      assignedName: j.assigned_to ? nameById.get(j.assigned_to) ?? "Assigned" : "Unassigned",
-      source: j.source || "—",
-      createdAt: j.created_at,
-      scheduledAt: (j.official_quote ?? j.quote)?.scheduled_at ?? null,
-      estimatedDuration: j.estimated_duration ?? 60,
-    }));
+    .map((j) => {
+      const q = j.official_quote ?? j.quote;
+      return {
+        id: j.id,
+        jobSummary: q?.job_summary?.trim() || "",
+        customer: resolveCustomerName(j, "Unnamed job"),
+        address: j.quote?.customer_address || "",
+        status: effectiveStatus(j),
+        paid: j.payment_status === "paid" || j.invoice_status === "paid",
+        value: jobValue(j),
+        assignedTo: j.assigned_to,
+        assignedName: j.assigned_to ? nameById.get(j.assigned_to) ?? "Assigned" : "Unassigned",
+        source: j.source || "—",
+        createdAt: j.created_at,
+        scheduledAt: q?.scheduled_at ?? null,
+        estimatedDuration: j.estimated_duration ?? 60,
+        priority: q?.priority ?? null,
+        targetDate: q?.target_date ?? null,
+        labels: Array.isArray(q?.labels) ? q.labels : [],
+      };
+    });
 }
 
 export async function getJob(id: string): Promise<JobDetail | null> {

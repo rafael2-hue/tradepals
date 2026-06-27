@@ -2,9 +2,9 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Download, ArrowUpDown, X, Check, ArrowRight, Circle, Users, BarChart3, Calendar, Copy } from "@/lib/icons";
+import { Download, ArrowUpDown, X, Check, ArrowRight, Circle, Users, BarChart3, Calendar, Copy, Tag } from "@/lib/icons";
 import { JOB_STATUS_META, JOB_STATUS_ORDER, pickableStatuses, type JobRow, type JobStatus } from "@/lib/jobs-types";
-import { StatusBadge, PriorityBadge, type PriorityLevel } from "./StatusBadge";
+import { StatusBadge, PriorityBadge, LabelChip, type PriorityLevel } from "./StatusBadge";
 import { markComplete, markPaid, reassignJob, setJobStatus, updateJobMeta } from "@/app/dashboard/jobs/actions";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep, useCMClose } from "./ContextMenu";
@@ -39,20 +39,81 @@ function copyLink(path: string) {
   void navigator.clipboard?.writeText(window.location.origin + path);
 }
 
-/** A "Target date" picker submenu — closes the menu once a date is chosen. */
-function DateSub({ onPick }: { onPick: (v: string | null) => void }) {
+/** A "Target date" picker submenu — shows the current date; closes once a date is chosen. */
+function DateSub({ value, onPick }: { value: string | null; onPick: (v: string | null) => void }) {
   const close = useCMClose();
+  const d = value ? value.slice(0, 10) : "";
+  const preview = d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : undefined;
   return (
-    <CMSub icon={Calendar} label="Target date">
+    <CMSub icon={Calendar} label="Target date" preview={preview}>
       <div className="p-1.5">
         <input
           type="date"
+          defaultValue={d}
           onChange={(e) => {
             onPick(e.target.value || null);
             close();
           }}
           className="w-full rounded-lg border border-line bg-canvas px-2 py-1.5 text-[13px] text-ink outline-none focus:border-ink/40"
         />
+        {value ? (
+          <button
+            onClick={() => {
+              onPick(null);
+              close();
+            }}
+            className="mt-1 w-full rounded-lg px-2 py-1 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"
+          >
+            Clear date
+          </button>
+        ) : null}
+      </div>
+    </CMSub>
+  );
+}
+
+/** A Labels submenu (WEB-178) — add (type + Enter) / remove (click a chip); live + persisted. */
+function LabelsSub({ value, onPersist }: { value: string[]; onPersist: (next: string[]) => void }) {
+  const [labels, setLabels] = useState<string[]>(value);
+  const [draft, setDraft] = useState("");
+  function apply(next: string[]) {
+    setLabels(next);
+    onPersist(next);
+  }
+  return (
+    <CMSub icon={Tag} label="Labels" preview={labels.length ? String(labels.length) : undefined}>
+      <div className="p-1.5">
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") {
+              const v = draft.trim();
+              if (v && !labels.includes(v)) apply([...labels, v]);
+              setDraft("");
+            }
+          }}
+          placeholder="Add a label…"
+          className="w-full rounded-lg border border-line bg-canvas px-2 py-1.5 text-[13px] text-ink outline-none focus:border-ink/40"
+        />
+        {labels.length > 0 ? (
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {labels.map((l) => (
+              <button
+                key={l}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  apply(labels.filter((x) => x !== l));
+                }}
+                className="flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 transition-colors hover:bg-canvas"
+              >
+                <LabelChip name={l} size="sm" />
+                <X className="h-3 w-3 text-faint" />
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
     </CMSub>
   );
@@ -324,17 +385,24 @@ export default function JobsTable() {
                             ))}
                           </CMSub>
                         ) : null}
-                        <CMSub icon={BarChart3} label="Priority">
+                        <CMSub icon={BarChart3} label="Priority" preview={r.priority ?? undefined}>
                           {PRIORITIES.map((p) => (
                             <CMItem key={p.level} onSelect={() => run(() => updateJobMeta(r.id, { priority: p.label }))}>
-                              <PriorityBadge level={p.level} size="sm" />
+                              <span className="flex w-full items-center justify-between gap-2">
+                                <PriorityBadge level={p.level} size="sm" />
+                                {r.priority === p.label ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                              </span>
                             </CMItem>
                           ))}
                           <CMItem onSelect={() => run(() => updateJobMeta(r.id, { priority: null }))}>
-                            <PriorityBadge level="none" size="sm" />
+                            <span className="flex w-full items-center justify-between gap-2">
+                              <PriorityBadge level="none" size="sm" />
+                              {!r.priority ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                            </span>
                           </CMItem>
                         </CMSub>
-                        <DateSub onPick={(v) => run(() => updateJobMeta(r.id, { targetDate: v }))} />
+                        <DateSub value={r.targetDate} onPick={(v) => run(() => updateJobMeta(r.id, { targetDate: v }))} />
+                        <LabelsSub value={r.labels} onPersist={(next) => startBulk(async () => { await updateJobMeta(r.id, { labels: next }); })} />
                         <CMSep />
                         <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/jobs/${r.id}`)}>
                           Copy link
