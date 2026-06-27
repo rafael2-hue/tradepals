@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { createQuote } from "@/app/dashboard/quotes/actions";
+import { sendInvoice } from "@/app/dashboard/invoices/actions";
 import type { Quote } from "@/lib/types";
 
 export type SendReferralResult =
@@ -214,7 +215,7 @@ export async function setJobContact(
   return { error: null };
 }
 
-export async function markComplete(jobId: string): Promise<{ error: string | null }> {
+export async function markComplete(jobId: string): Promise<{ error: string | null; invoiceSent?: boolean; note?: string }> {
   const supabase = await createClient();
   const { error } = await supabase
     .from("jobs")
@@ -226,8 +227,18 @@ export async function markComplete(jobId: string): Promise<{ error: string | nul
     p_type: "job_completed",
     p_title: "Job completed",
   });
+
+  // Auto-send the customer's invoice on completion (WEB-195) — best-effort: never fails the
+  // completion, and keeps the displayed stage on "Completed" (keepWorkStatus). Skips cleanly
+  // when there's no amount / no email / already sent (sendInvoice returns the reason).
+  let invoiceSent = false;
+  let note: string | undefined;
+  const sent = await sendInvoice(jobId, { keepWorkStatus: true });
+  if (sent.error) note = sent.error;
+  else invoiceSent = true;
+
   revalidate(jobId);
-  return { error: null };
+  return { error: null, invoiceSent, note };
 }
 
 export async function markInvoiced(jobId: string): Promise<{ error: string | null }> {

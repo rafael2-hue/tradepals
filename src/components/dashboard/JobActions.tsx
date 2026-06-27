@@ -32,13 +32,34 @@ export default function JobActions({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
 
   function run(fn: () => Promise<{ error: string | null }>) {
     setError(null);
+    setNote(null);
     start(async () => {
       const { error } = await fn();
       if (error) setError(error);
       else router.refresh();
+    });
+  }
+
+  // Mark complete auto-sends the invoice (WEB-195) — show whether it sent or why it skipped.
+  function complete() {
+    setError(null);
+    setNote(null);
+    start(async () => {
+      const r = await markComplete(jobId);
+      if (r.error) {
+        setError(r.error);
+        return;
+      }
+      setNote(
+        r.invoiceSent
+          ? { text: "Marked complete — invoice sent to the customer.", ok: true }
+          : { text: `Marked complete${r.note ? ` — ${r.note}` : ""}`, ok: false },
+      );
+      router.refresh();
     });
   }
 
@@ -60,12 +81,21 @@ export default function JobActions({
           </button>
         ) : null}
         {!isCompleted ? (
-          <button onClick={() => run(() => markComplete(jobId))} disabled={pending} className={UTIL}>
+          <button
+            onClick={complete}
+            disabled={pending}
+            title="Completing the job sends the customer's invoice"
+            className={UTIL}
+          >
             Mark complete
           </button>
         ) : null}
       </div>
+      {!isCompleted && canSendInvoice && !invoiceSent ? (
+        <p className="mt-2 text-[12px] text-faint">Marking complete sends the customer&apos;s invoice.</p>
+      ) : null}
       {error ? <p className="mt-2 text-[13px] text-red-600">{error}</p> : null}
+      {note ? <p className={`mt-2 text-[13px] ${note.ok ? "text-green-600" : "text-muted"}`}>{note.text}</p> : null}
     </div>
   );
 }

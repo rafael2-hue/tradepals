@@ -24,7 +24,7 @@ type QuoteAmt = {
  * the electrician is the signed-in user. After the link is minted we mirror the
  * app's post-send write (invoice_amount/sent/status) with the already-paid guard.
  */
-export async function sendInvoice(jobId: string): Promise<{ error: string | null }> {
+export async function sendInvoice(jobId: string, opts?: { keepWorkStatus?: boolean }): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "You're not signed in." };
   if (!deriveAccess(ctx).can("view_financials"))
@@ -87,8 +87,10 @@ export async function sendInvoice(jobId: string): Promise<{ error: string | null
     invoice_amount: amount,
     invoice_sent_at: new Date().toISOString(),
     invoice_status: alreadyPaid ? "paid" : "sent",
-    work_status: alreadyPaid ? "paid" : "invoiced", // auto-advance work stage (WEB-188)
   };
+  // Auto-advance the work stage (WEB-188) — unless the caller keeps it as-is (the auto-send
+  // on Complete leaves the job on "Completed", WEB-195).
+  if (!opts?.keepWorkStatus) updates.work_status = alreadyPaid ? "paid" : "invoiced";
   if (!alreadyPaid) updates.payment_status = "invoiced";
   await supabase.from("jobs").update(updates).eq("id", jobId);
   await supabase.rpc("append_job_event", {
