@@ -29,6 +29,32 @@ function revalidate(jobId: string) {
   revalidatePath("/dashboard/customers");
 }
 
+/**
+ * Create an empty, editable job and return its id (WEB-218) — the "+ Create A New
+ * Job" entry point. Reuses the quote flow's create_guest_job path with no customer
+ * and an empty quote; work_status defaults to New. The detail page is fully
+ * inline-editable (WEB-212), so the blank job is immediately fillable.
+ */
+export async function createEmptyJob(): Promise<{ error: string | null; jobId?: string }> {
+  return createQuote({
+    name: "",
+    phone: "",
+    email: "",
+    quote: {
+      customer_name: "",
+      customer_address: "",
+      customer_description: "",
+      job_summary: "",
+      line_items: [],
+      total_estimate_low: 0,
+      total_estimate_high: 0,
+      notes: "",
+      urgency: "routine",
+      timestamp: new Date().toISOString(),
+    },
+  });
+}
+
 export async function reassignJob(
   jobId: string,
   assigneeId: string,

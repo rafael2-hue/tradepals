@@ -57,11 +57,12 @@ export default function ProjectsCreate({ contacts }: { contacts: { id: string; n
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title="New project"
-        aria-label="New project"
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink"
+        title="Create a new project"
+        aria-label="Create a new project"
+        className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-brand-500 px-3 text-[13px] font-medium text-white shadow-button transition-colors hover:bg-brand-600"
       >
         <Plus className="h-4 w-4" strokeWidth={2} />
+        Create A New Project
       </button>
 
       {open ? (

@@ -4,6 +4,7 @@ import { listJobs, listStaff, JOB_STATUS_ORDER, type JobStatus } from "@/lib/job
 import JobsTable from "@/components/dashboard/JobsTable";
 import { JobsFilterProvider } from "@/components/dashboard/JobsFilter";
 import JobsToolbar from "@/components/dashboard/JobsToolbar";
+import JobsCreate from "@/components/dashboard/JobsCreate";
 import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
@@ -34,8 +35,12 @@ export default async function JobsPage({
       <Page
         breadcrumb={[{ label: "Workspace" }, { label: "Jobs" }]}
         title="Jobs"
-        create={{ href: "/dashboard/quotes/new", label: "New quote" }}
-        actions={<JobsToolbar />}
+        actions={
+          <>
+            <JobsToolbar />
+            <JobsCreate />
+          </>
+        }
       >
         <JobsTable />
       </Page>
