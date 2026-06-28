@@ -4,7 +4,9 @@ import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getCustomer, listContactsLite } from "@/lib/customers";
 import { listStaff } from "@/lib/jobs";
-import { JOB_STATUS_META } from "@/lib/jobs-types";
+import { JOB_STATUS_META, type JobEvent } from "@/lib/jobs-types";
+import { getContactNotes, getContactEvents } from "@/lib/contact-notes";
+import type { AuthoredNote } from "@/lib/job-notes";
 import { updateContactFields } from "@/app/dashboard/customers/actions";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
@@ -14,6 +16,8 @@ import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/compone
 import { InlineField } from "@/components/dashboard/InlineField";
 import AddressField from "@/components/dashboard/AddressField";
 import CustomerProperties from "@/components/dashboard/CustomerProperties";
+import ContactNotes from "@/components/dashboard/ContactNotes";
+import JobActivity from "@/components/dashboard/JobActivity";
 
 export const dynamic = "force-dynamic";
 
@@ -47,9 +51,11 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
   const { customer: c, history, certs } = detail;
   const cid = c.contactId; // first-class contact → inline-editable (WEB-242)
-  const [others, staff] = await Promise.all([
+  const [others, staff, contactNotes, contactEvents] = await Promise.all([
     cid ? listContactsLite(ctx, cid) : Promise.resolve([] as { id: string; name: string }[]),
     listStaff(ctx),
+    cid ? getContactNotes(cid, ctx.userId) : Promise.resolve([] as AuthoredNote[]),
+    cid ? getContactEvents(cid) : Promise.resolve([] as JobEvent[]),
   ]);
   const ownerName = staff.find((s) => s.id === c.assignedTo)?.name ?? "Unassigned";
 
@@ -241,6 +247,18 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                       </span>
                     ))}
                   </div>
+                </CollapsibleCard>
+              ) : null}
+
+              {cid ? (
+                <CollapsibleCard title="Notes" count={contactNotes.length}>
+                  <ContactNotes contactId={cid} notes={contactNotes} />
+                </CollapsibleCard>
+              ) : null}
+
+              {cid ? (
+                <CollapsibleCard title="Activity" count={contactEvents.length}>
+                  <JobActivity events={contactEvents} />
                 </CollapsibleCard>
               ) : null}
             </div>

@@ -6,6 +6,16 @@ import { getAuthContext } from "@/lib/auth";
 
 export type ContactInput = { name: string; phone: string; email: string; address: string; notes: string };
 
+/** Append a contact activity event (WEB-243; best-effort, never blocks the write). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function logContactEvent(supabase: any, contactId: string, type: string, title: string) {
+  try {
+    await supabase.from("contact_events").insert({ contact_id: contactId, type, title });
+  } catch {
+    /* activity logging is non-critical */
+  }
+}
+
 /**
  * Customers CRM writes (WEB-50) on the electrician-owned `contacts` table
  * (SPT-448). RLS scopes every row to the account; the explicit electrician_id
@@ -32,8 +42,10 @@ export async function createContact(input: ContactInput): Promise<{ error: strin
     console.error("[createContact] insert failed:", error.message);
     return { error: "Couldn't save the customer just now — please try again." };
   }
+  const newId = (data as { id: string }).id;
+  await logContactEvent(supabase, newId, "created", "Customer created");
   revalidatePath("/dashboard/customers");
-  return { error: null, id: (data as { id: string }).id };
+  return { error: null, id: newId };
 }
 
 export async function updateContact(id: string, input: ContactInput): Promise<{ error: string | null }> {
@@ -78,6 +90,8 @@ export async function updateContactFields(
   const supabase = await createClient();
   const { error } = await supabase.from("contacts").update(next).eq("id", id).eq("electrician_id", ctx.userId);
   if (error) return { error: error.message };
+  const changed = Object.keys(patch).filter((k) => patch[k as keyof typeof patch] !== undefined);
+  await logContactEvent(supabase, id, "updated", `Updated ${changed.join(", ")}`);
   revalidatePath(`/dashboard/customers/c:${id}`);
   revalidatePath("/dashboard/customers");
   return { error: null };
@@ -94,6 +108,7 @@ export async function assignContact(id: string, assignedTo: string | null): Prom
     .eq("id", id)
     .eq("electrician_id", ctx.userId);
   if (error) return { error: error.message };
+  await logContactEvent(supabase, id, "owner", assignedTo ? "Owner assigned" : "Owner cleared");
   revalidatePath(`/dashboard/customers/c:${id}`);
   revalidatePath("/dashboard/customers");
   return { error: null };
@@ -147,7 +162,32 @@ export async function mergeContacts(primaryId: string, dupId: string): Promise<{
 
   const { error: dErr } = await supabase.from("contacts").delete().eq("id", dupId).eq("electrician_id", ctx.userId);
   if (dErr) return { error: dErr.message };
+  await logContactEvent(supabase, primaryId, "merge", "Merged a duplicate in");
   revalidatePath("/dashboard/customers");
   revalidatePath(`/dashboard/customers/c:${primaryId}`);
   return { error: null };
+}
+
+/** Add an authored note to a customer (WEB-243) — captures who + when (contact_notes). */
+export async function addContactNote(contactId: string, body: string): Promise<{ ok: boolean; error?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  const text = body.trim();
+  if (!text) return { ok: false, error: "Note is empty" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("contact_notes").insert({ contact_id: contactId, author_id: ctx.userId, body: text });
+  if (error) return { ok: false, error: "Couldn't save your note — please try again." };
+  revalidatePath(`/dashboard/customers/c:${contactId}`);
+  return { ok: true };
+}
+
+/** Delete your own authored note. */
+export async function deleteContactNote(id: string, contactId: string): Promise<{ ok: boolean; error?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("contact_notes").delete().eq("id", id);
+  if (error) return { ok: false, error: "Couldn't delete the note." };
+  revalidatePath(`/dashboard/customers/c:${contactId}`);
+  return { ok: true };
 }
