@@ -213,7 +213,8 @@ export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDe
   const customer: Customer = {
     key: `c:${ct.id}`,
     contactId: ct.id,
-    name: ct.name?.trim() || "Unnamed customer",
+    // Raw (empty allowed) so a brand-new customer shows the "Add a name" placeholder (WEB-250).
+    name: (ct.name ?? "").trim(),
     email: ct.email,
     phone: ct.phone,
     address: ct.address || "",

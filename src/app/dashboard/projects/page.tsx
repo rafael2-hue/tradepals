@@ -1,5 +1,5 @@
 import { getAuthContext } from "@/lib/auth";
-import { listProjects, listProjectContacts } from "@/lib/projects";
+import { listProjects } from "@/lib/projects";
 import Page from "@/components/dashboard/Page";
 import ProjectsTable from "@/components/dashboard/ProjectsTable";
 import ProjectsCreate from "@/components/dashboard/ProjectsCreate";
@@ -10,13 +10,13 @@ export default async function ProjectsPage() {
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 
-  const [rows, contacts] = await Promise.all([listProjects(ctx), listProjectContacts(ctx)]);
+  const rows = await listProjects(ctx);
 
   return (
     <Page
       breadcrumb={[{ label: "Workspace" }, { label: "Projects" }]}
       title="Projects"
-      actions={<ProjectsCreate contacts={contacts} />}
+      actions={<ProjectsCreate />}
     >
       <ProjectsTable rows={rows} />
     </Page>

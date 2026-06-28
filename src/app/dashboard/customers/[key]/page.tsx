@@ -51,6 +51,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
   const { customer: c, history, certs } = detail;
   const cid = c.contactId; // first-class contact → inline-editable (WEB-242)
+  const displayName = c.name.trim() || "New customer"; // breadcrumb/title; the heading stays empty → placeholder (WEB-250)
   const [others, staff, contactNotes, contactEvents] = await Promise.all([
     cid ? listContactsLite(ctx, cid) : Promise.resolve([] as { id: string; name: string }[]),
     listStaff(ctx),
@@ -66,9 +67,9 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           breadcrumb={[
             { label: "Workspace" },
             { label: "Customers", href: "/dashboard/customers" },
-            { label: c.name },
+            { label: displayName },
           ]}
-          title={c.name}
+          title={displayName}
           actions={<OpenDetailsToggle />}
         />
         {/* Two panels — each scrolls independently */}

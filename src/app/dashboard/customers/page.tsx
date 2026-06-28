@@ -3,6 +3,7 @@ import { deriveAccess } from "@/lib/access";
 import { listCustomers } from "@/lib/customers";
 import CustomersTable from "@/components/dashboard/CustomersTable";
 import CustomersActions from "@/components/dashboard/CustomersActions";
+import CustomersCreate from "@/components/dashboard/CustomersCreate";
 import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +18,12 @@ export default async function CustomersPage() {
     <Page
       breadcrumb={[{ label: "Workspace" }, { label: "Customers" }]}
       title="Customers"
-      create={{ href: "/dashboard/customers/new", label: "New customer" }}
-      actions={<CustomersActions customers={customers} canViewMoney={canViewMoney} />}
+      actions={
+        <>
+          <CustomersActions customers={customers} canViewMoney={canViewMoney} />
+          <CustomersCreate />
+        </>
+      }
     >
       <CustomersTable customers={customers} canViewMoney={canViewMoney} />
     </Page>

@@ -37,7 +37,6 @@ const NAV_PATHS = [
   "/dashboard/invoices/new",
   "/dashboard/projects",
   "/dashboard/customers",
-  "/dashboard/customers/new",
   "/dashboard/certificates",
   "/dashboard/certificates/templates",
   "/dashboard/documents",

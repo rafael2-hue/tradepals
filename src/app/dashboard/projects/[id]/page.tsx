@@ -68,6 +68,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   }
 
   const chip = PROJECT_STATUS_META[project.status];
+  const displayName = project.name?.trim() || "Untitled project"; // empty new project (WEB-250)
   const timeline =
     project.startsOn || project.dueOn ? `${fmt(project.startsOn) || "—"} → ${fmt(project.dueOn) || "—"}` : "—";
 
@@ -78,9 +79,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           breadcrumb={[
             { label: "Workspace" },
             { label: "Projects", href: "/dashboard/projects" },
-            { label: project.name },
+            { label: displayName },
           ]}
-          title={project.name}
+          title={displayName}
           titleAccessory={
             <>
               <StatusBadge {...chip} />

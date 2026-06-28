@@ -65,6 +65,30 @@ export async function createProject(input: {
   return { error: null, id: newId };
 }
 
+/**
+ * Create an empty, editable project and return its id (WEB-250) — the "Create A
+ * New Project" entry point. Mirrors createEmptyJob: lands on the editable detail
+ * page (no modal); the user fills it in inline there.
+ */
+export async function createEmptyProject(): Promise<{ error: string | null; id?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("projects")
+    .insert({ electrician_id: ctx.userId, name: "", status: "active" })
+    .select("id")
+    .single();
+  if (error) {
+    console.error("[createEmptyProject] insert failed:", error.message);
+    return { error: "Couldn't create the project just now — please try again." };
+  }
+  const id = (data as { id: string }).id;
+  await logEvent(supabase, id, ctx.userId, "created", "Project created");
+  revalidate();
+  return { error: null, id };
+}
+
 export async function updateProject(
   id: string,
   input: Partial<{

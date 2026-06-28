@@ -48,6 +48,30 @@ export async function createContact(input: ContactInput): Promise<{ error: strin
   return { error: null, id: newId };
 }
 
+/**
+ * Create an empty, editable customer and return its id (WEB-250) — the "Create A
+ * New Customer" entry point. Mirrors createEmptyJob: lands on the editable detail
+ * page (no form/modal); the user fills it in inline there.
+ */
+export async function createEmptyContact(): Promise<{ error: string | null; id?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("contacts")
+    .insert({ electrician_id: ctx.userId, name: "" })
+    .select("id")
+    .single();
+  if (error) {
+    console.error("[createEmptyContact] insert failed:", error.message);
+    return { error: "Couldn't create the customer just now — please try again." };
+  }
+  const id = (data as { id: string }).id;
+  await logContactEvent(supabase, id, "created", "Customer created");
+  revalidatePath("/dashboard/customers");
+  return { error: null, id };
+}
+
 export async function updateContact(id: string, input: ContactInput): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
