@@ -63,6 +63,7 @@ type JobRowDb = {
   assigned_to: string | null;
   completed_at: string | null;
   created_at: string | null;
+  favourite?: boolean | null;
 };
 
 function jobValue(j: JobRowDb): number {
@@ -96,9 +97,10 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
     supabase
       .from("jobs")
       .select(
-        "id, customer_name, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, estimated_duration, source, assigned_to, completed_at, created_at",
+        "id, customer_name, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, estimated_duration, source, assigned_to, completed_at, created_at, favourite",
       )
       .or(`electrician_id.eq.${uid},assigned_to.eq.${uid}`)
+      .eq("archived", false)
       .order("created_at", { ascending: false }),
     supabase.from("referrals").select("job_id").eq("referrer_id", uid).in("status", ["active", "paid"]),
     listStaff(ctx),
@@ -128,6 +130,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
         priority: q?.priority ?? null,
         targetDate: q?.target_date ?? null,
         labels: Array.isArray(q?.labels) ? q.labels : [],
+        favourite: j.favourite ?? false,
       };
     });
 }

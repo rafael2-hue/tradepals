@@ -202,6 +202,28 @@ export async function deleteContact(id: string): Promise<{ error: string | null 
   return { error: null };
 }
 
+/** Favourite / archive a customer (WEB-251) — row-menu standard actions. */
+export async function setContactFavourite(id: string, favourite: boolean): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("contacts").update({ favourite }).eq("id", id).eq("electrician_id", ctx.userId);
+  if (error) return { error: error.message };
+  revalidatePath(`/dashboard/customers/c:${id}`);
+  revalidatePath("/dashboard/customers");
+  return { error: null };
+}
+
+export async function setContactArchived(id: string, archived: boolean): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("contacts").update({ archived }).eq("id", id).eq("electrician_id", ctx.userId);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/customers");
+  return { error: null };
+}
+
 /** Merge `dupId` into `primaryId`: move the duplicate's linked jobs, backfill any
  *  fields the primary is missing, then delete the duplicate (WEB-50). */
 export async function mergeContacts(primaryId: string, dupId: string): Promise<{ error: string | null }> {

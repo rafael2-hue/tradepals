@@ -53,6 +53,7 @@ type ContactRow = {
   address: string | null;
   notes: string | null;
   created_at: string | null;
+  favourite?: boolean | null;
   assigned_to?: string | null;
   updated_at?: string | null;
   kind?: string | null;
@@ -111,8 +112,9 @@ async function fetchContacts(ctx: AuthCtx): Promise<ContactRow[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("contacts")
-    .select("id, name, email, phone, address, notes, created_at")
+    .select("id, name, email, phone, address, notes, created_at, favourite")
     .eq("electrician_id", ctx.userId)
+    .eq("archived", false)
     .order("created_at", { ascending: false });
   return (data ?? []) as ContactRow[];
 }
@@ -151,6 +153,7 @@ export async function listCustomers(ctx: AuthCtx): Promise<Customer[]> {
         jobCount: mine.length,
         lifetimeValue: mine.filter(isPaid).reduce((s, j) => s + jobValue(j), 0),
         lastActivity: mine[0]?.created_at ?? ct.created_at,
+        favourite: ct.favourite ?? false,
       };
     })
     .sort((a, b) => (b.lastActivity ? +new Date(b.lastActivity) : 0) - (a.lastActivity ? +new Date(a.lastActivity) : 0));

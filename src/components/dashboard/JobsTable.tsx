@@ -2,10 +2,10 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Download, ArrowUpDown, X, Check, ArrowRight, Circle, Users, BarChart3, Calendar, Copy, Tag } from "@/lib/icons";
+import { Download, ArrowUpDown, X, Check, ArrowRight, Circle, Users, BarChart3, Calendar, Copy, Tag, Star, Archive, Link, Trash2 } from "@/lib/icons";
 import { JOB_STATUS_META, JOB_STATUS_ORDER, pickableStatuses, type JobRow, type JobStatus } from "@/lib/jobs-types";
 import { StatusBadge, PriorityBadge, LabelChip, type PriorityLevel } from "./StatusBadge";
-import { markComplete, markPaid, reassignJob, setJobStatus, updateJobMeta } from "@/app/dashboard/jobs/actions";
+import { markComplete, markPaid, reassignJob, setJobStatus, updateJobMeta, duplicateJob, deleteJob, setJobFavourite, setJobArchived } from "@/app/dashboard/jobs/actions";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep, useCMClose } from "./ContextMenu";
 import Avatar from "./Avatar";
@@ -404,9 +404,32 @@ export default function JobsTable() {
                         <DateSub value={r.targetDate} onPick={(v) => run(() => updateJobMeta(r.id, { targetDate: v }))} />
                         <LabelsSub value={r.labels} onPersist={(next) => startBulk(async () => { await updateJobMeta(r.id, { labels: next }); })} />
                         <CMSep />
-                        <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/jobs/${r.id}`)}>
+                        <CMItem icon={Star} onSelect={() => run(() => setJobFavourite(r.id, !r.favourite))}>
+                          {r.favourite ? "Remove favourite" : "Favourite"}
+                        </CMItem>
+                        <CMItem icon={Copy} onSelect={() => startBulk(async () => { await duplicateJob(r.id); router.refresh(); })}>
+                          Duplicate
+                        </CMItem>
+                        <CMItem icon={Link} onSelect={() => copyLink(`/dashboard/jobs/${r.id}`)}>
                           Copy link
                         </CMItem>
+                        {isAdmin ? (
+                          <>
+                            <CMSep />
+                            <CMItem icon={Archive} onSelect={() => run(() => setJobArchived(r.id, true))}>
+                              Archive
+                            </CMItem>
+                            <CMItem
+                              icon={Trash2}
+                              danger
+                              onSelect={() => {
+                                if (confirm("Delete this job? This can't be undone.")) run(() => deleteJob(r.id));
+                              }}
+                            >
+                              Delete
+                            </CMItem>
+                          </>
+                        ) : null}
                       </>
                     );
                     return (

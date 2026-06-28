@@ -76,6 +76,7 @@ export type JobRow = {
   priority: string | null;
   targetDate: string | null;
   labels: string[];
+  favourite: boolean; // WEB-251
 };
 
 export type StaffLite = { id: string; name: string; isSelf: boolean };

@@ -186,6 +186,27 @@ export async function deleteProject(id: string): Promise<{ error: string | null 
   return { error: null };
 }
 
+/** Favourite / archive a project (WEB-251) — row-menu standard actions. */
+export async function setProjectFavourite(id: string, favourite: boolean): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("projects").update({ favourite }).eq("id", id);
+  if (error) return { error: error.message };
+  revalidate(id);
+  return { error: null };
+}
+
+export async function setProjectArchived(id: string, archived: boolean): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("projects").update({ archived }).eq("id", id);
+  if (error) return { error: error.message };
+  revalidate(id);
+  return { error: null };
+}
+
 export async function addProjectMember(
   projectId: string,
   input: {

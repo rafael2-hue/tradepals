@@ -18,8 +18,9 @@ export async function listProjects(_ctx: AuthCtx): Promise<ProjectRow[]> {
   const { data, error } = await supabase
     .from("projects")
     .select(
-      "id, name, client_company, contact_id, status, site_address, description, starts_on, due_on, created_at, updated_at, contacts!contact_id(name), jobs(count), project_members(count)",
+      "id, name, client_company, contact_id, status, site_address, description, starts_on, due_on, created_at, updated_at, favourite, contacts!contact_id(name), jobs(count), project_members(count)",
     )
+    .eq("archived", false)
     .order("updated_at", { ascending: false });
   if (error) return [];
   return ((data ?? []) as any[]).map(mapRow);
@@ -41,6 +42,7 @@ function mapRow(p: any): ProjectRow {
     memberCount: p.project_members?.[0]?.count ?? 0,
     createdAt: p.created_at,
     updatedAt: p.updated_at,
+    favourite: p.favourite ?? false,
   };
 }
 

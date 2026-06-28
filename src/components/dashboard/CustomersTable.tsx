@@ -2,9 +2,9 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Copy, Trash2 } from "@/lib/icons";
+import { ArrowRight, Copy, Trash2, Star, Archive, Link } from "@/lib/icons";
 import type { Customer } from "@/lib/customers-types";
-import { deleteContact } from "@/app/dashboard/customers/actions";
+import { deleteContact, duplicateContact, setContactFavourite, setContactArchived } from "@/app/dashboard/customers/actions";
 import { RowMenu, RowDots, CMItem, CMSep } from "./ContextMenu";
 import { useAuth } from "./AuthProvider";
 
@@ -74,12 +74,26 @@ export default function CustomersTable({
                   >
                     Open
                   </CMItem>
-                  <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/customers/${encodeURIComponent(c.key)}`)}>
+                  {c.contactId ? (
+                    <>
+                      <CMSep />
+                      <CMItem icon={Star} onSelect={() => run(() => setContactFavourite(c.contactId!, !c.favourite))}>
+                        {c.favourite ? "Remove favourite" : "Favourite"}
+                      </CMItem>
+                      <CMItem icon={Copy} onSelect={() => run(() => duplicateContact(c.contactId!))}>
+                        Duplicate
+                      </CMItem>
+                    </>
+                  ) : null}
+                  <CMItem icon={Link} onSelect={() => copyLink(`/dashboard/customers/${encodeURIComponent(c.key)}`)}>
                     Copy link
                   </CMItem>
                   {isAdmin && c.contactId ? (
                     <>
                       <CMSep />
+                      <CMItem icon={Archive} onSelect={() => run(() => setContactArchived(c.contactId!, true))}>
+                        Archive
+                      </CMItem>
                       <CMItem
                         icon={Trash2}
                         danger

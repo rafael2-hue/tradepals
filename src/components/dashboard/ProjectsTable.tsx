@@ -2,9 +2,9 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown, ArrowRight, Circle, Copy, Trash2, Check } from "@/lib/icons";
+import { ArrowUpDown, ArrowRight, Circle, Copy, Trash2, Check, Star, Archive, Link } from "@/lib/icons";
 import { PROJECT_STATUS_META, PROJECT_STATUSES, type ProjectRow } from "@/lib/projects-types";
-import { updateProjectStatus, deleteProject } from "@/app/dashboard/projects/actions";
+import { updateProjectStatus, deleteProject, duplicateProject, setProjectFavourite, setProjectArchived } from "@/app/dashboard/projects/actions";
 import { StatusBadge } from "./StatusBadge";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
 import { useAuth } from "./AuthProvider";
@@ -90,12 +90,22 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                         </CMItem>
                       ))}
                     </CMSub>
-                    <CMItem icon={Copy} onSelect={() => copyLink(`/dashboard/projects/${r.id}`)}>
+                    <CMSep />
+                    <CMItem icon={Star} onSelect={() => run(() => setProjectFavourite(r.id, !r.favourite))}>
+                      {r.favourite ? "Remove favourite" : "Favourite"}
+                    </CMItem>
+                    <CMItem icon={Copy} onSelect={() => run(() => duplicateProject(r.id))}>
+                      Duplicate
+                    </CMItem>
+                    <CMItem icon={Link} onSelect={() => copyLink(`/dashboard/projects/${r.id}`)}>
                       Copy link
                     </CMItem>
                     {isAdmin ? (
                       <>
                         <CMSep />
+                        <CMItem icon={Archive} onSelect={() => run(() => setProjectArchived(r.id, true))}>
+                          Archive
+                        </CMItem>
                         <CMItem
                           icon={Trash2}
                           danger

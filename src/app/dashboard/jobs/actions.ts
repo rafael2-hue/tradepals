@@ -276,6 +276,23 @@ export async function deleteJob(jobId: string): Promise<{ error: string | null }
   return { error: null };
 }
 
+/** Favourite / archive a job (WEB-251) — row-menu standard actions. */
+export async function setJobFavourite(jobId: string, favourite: boolean): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("jobs").update({ favourite }).eq("id", jobId);
+  if (error) return { error: error.message };
+  revalidate(jobId);
+  return { error: null };
+}
+
+export async function setJobArchived(jobId: string, archived: boolean): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("jobs").update({ archived }).eq("id", jobId);
+  if (error) return { error: error.message };
+  revalidate(jobId);
+  return { error: null };
+}
+
 /**
  * Duplicate a job (WEB-213) — a fresh manual job copying the source's quote + customer,
  * "(copy)" appended to the title, unscheduled. Returns the new id so the UI can open it.

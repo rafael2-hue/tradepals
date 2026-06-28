@@ -41,6 +41,7 @@ export type ProjectRow = {
   memberCount: number;
   createdAt: string;
   updatedAt: string;
+  favourite?: boolean; // WEB-251
 };
 
 export type SnagStatus = "open" | "fixed";
