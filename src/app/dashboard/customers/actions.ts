@@ -130,7 +130,20 @@ export async function updateContact(id: string, input: ContactInput): Promise<{ 
 /** Inline single/partial-field edit on the customer detail (WEB-242). */
 export async function updateContactFields(
   id: string,
-  patch: Partial<{ name: string; phone: string; email: string; address: string; notes: string }>,
+  patch: Partial<{
+    name: string;
+    phone: string;
+    email: string;
+    address: string;
+    notes: string;
+    kind: string;
+    companyName: string;
+    phoneAlt: string;
+    emailBilling: string;
+    preferredContact: string;
+    vatNumber: string;
+    paymentTerms: string;
+  }>,
 ): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
@@ -142,6 +155,13 @@ export async function updateContactFields(
   if (patch.email !== undefined) next.email = patch.email.trim() || null;
   if (patch.address !== undefined) next.address = patch.address.trim() || null;
   if (patch.notes !== undefined) next.notes = patch.notes.trim() || null;
+  if (patch.kind !== undefined) next.kind = patch.kind === "business" ? "business" : "individual";
+  if (patch.companyName !== undefined) next.company_name = patch.companyName.trim() || null;
+  if (patch.phoneAlt !== undefined) next.phone_alt = patch.phoneAlt.trim() || null;
+  if (patch.emailBilling !== undefined) next.email_billing = patch.emailBilling.trim() || null;
+  if (patch.preferredContact !== undefined) next.preferred_contact = patch.preferredContact.trim() || null;
+  if (patch.vatNumber !== undefined) next.vat_number = patch.vatNumber.trim() || null;
+  if (patch.paymentTerms !== undefined) next.payment_terms = patch.paymentTerms.trim() || null;
 
   const supabase = await createClient();
   const { error } = await supabase.from("contacts").update(next).eq("id", id).eq("electrician_id", ctx.userId);

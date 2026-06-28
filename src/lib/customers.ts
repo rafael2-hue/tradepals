@@ -55,6 +55,13 @@ type ContactRow = {
   created_at: string | null;
   assigned_to?: string | null;
   updated_at?: string | null;
+  kind?: string | null;
+  company_name?: string | null;
+  phone_alt?: string | null;
+  email_billing?: string | null;
+  preferred_contact?: string | null;
+  vat_number?: string | null;
+  payment_terms?: string | null;
 };
 
 const SELECT =
@@ -202,7 +209,9 @@ export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDe
   const supabase = await createClient();
   const { data } = await supabase
     .from("contacts")
-    .select("id, name, email, phone, address, notes, created_at, assigned_to, updated_at")
+    .select(
+      "id, name, email, phone, address, notes, created_at, assigned_to, updated_at, kind, company_name, phone_alt, email_billing, preferred_contact, vat_number, payment_terms",
+    )
     .eq("id", contactId)
     .eq("electrician_id", ctx.userId)
     .maybeSingle();
@@ -225,6 +234,13 @@ export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDe
     assignedTo: ct.assigned_to ?? null,
     createdAt: ct.created_at,
     updatedAt: ct.updated_at ?? null,
+    kind: ct.kind ?? "individual",
+    companyName: ct.company_name ?? null,
+    phoneAlt: ct.phone_alt ?? null,
+    emailBilling: ct.email_billing ?? null,
+    preferredContact: ct.preferred_contact ?? null,
+    vatNumber: ct.vat_number ?? null,
+    paymentTerms: ct.payment_terms ?? null,
   };
   return buildDetail(ctx, customer, true, mine);
 }

@@ -21,4 +21,12 @@ export type Customer = {
   assignedTo?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
+  // Expanded data model (WEB-249) — detail-only.
+  kind?: string; // individual | business
+  companyName?: string | null;
+  phoneAlt?: string | null;
+  emailBilling?: string | null;
+  preferredContact?: string | null; // call | sms | whatsapp | email
+  vatNumber?: string | null;
+  paymentTerms?: string | null;
 };

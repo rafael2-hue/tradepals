@@ -17,6 +17,8 @@ import { InlineField } from "@/components/dashboard/InlineField";
 import AddressField from "@/components/dashboard/AddressField";
 import CustomerProperties from "@/components/dashboard/CustomerProperties";
 import CustomerRecordMenu from "@/components/dashboard/CustomerRecordMenu";
+import CustomerKindToggle from "@/components/dashboard/CustomerKindToggle";
+import PreferredContactPicker from "@/components/dashboard/PreferredContactPicker";
 import ContactNotes from "@/components/dashboard/ContactNotes";
 import JobActivity from "@/components/dashboard/JobActivity";
 
@@ -100,6 +102,17 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                 <h2 className="text-[22px] font-medium tracking-[-0.02em] text-ink">{c.name}</h2>
               )}
 
+              {/* Individual / Business toggle (WEB-249) */}
+              {cid ? (
+                <CustomerKindToggle
+                  value={c.kind ?? "individual"}
+                  onSave={async (v) => {
+                    "use server";
+                    await updateContactFields(cid, { kind: v });
+                  }}
+                />
+              ) : null}
+
               {/* Stats */}
               <div className="grid gap-6 sm:grid-cols-2">
                 <div>
@@ -141,6 +154,26 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                         }}
                       />
                     </EditRow>
+                    <EditRow label="Alt phone">
+                      <InlineField
+                        value={c.phoneAlt ?? ""}
+                        placeholder="Add a landline / office"
+                        inputType="tel"
+                        onSave={async (v) => {
+                          "use server";
+                          await updateContactFields(cid, { phoneAlt: v });
+                        }}
+                      />
+                    </EditRow>
+                    <EditRow label="Preferred">
+                      <PreferredContactPicker
+                        value={c.preferredContact ?? null}
+                        onSave={async (v) => {
+                          "use server";
+                          await updateContactFields(cid, { preferredContact: v });
+                        }}
+                      />
+                    </EditRow>
                     <EditRow label="Address">
                       <AddressField
                         value={c.address}
@@ -160,6 +193,56 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                   </dl>
                 )}
               </section>
+
+              {/* Business details — revealed when kind = business (WEB-249) */}
+              {cid && (c.kind ?? "individual") === "business" ? (
+                <section>
+                  <h2 className="mb-2 text-[13px] font-semibold text-ink">Business</h2>
+                  <dl className="grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2">
+                    <EditRow label="Company">
+                      <InlineField
+                        value={c.companyName ?? ""}
+                        placeholder="Add a company name"
+                        onSave={async (v) => {
+                          "use server";
+                          await updateContactFields(cid, { companyName: v });
+                        }}
+                      />
+                    </EditRow>
+                    <EditRow label="Billing">
+                      <InlineField
+                        value={c.emailBilling ?? ""}
+                        placeholder="Add a billing email"
+                        inputType="email"
+                        onSave={async (v) => {
+                          "use server";
+                          await updateContactFields(cid, { emailBilling: v });
+                        }}
+                      />
+                    </EditRow>
+                    <EditRow label="VAT no.">
+                      <InlineField
+                        value={c.vatNumber ?? ""}
+                        placeholder="Add a VAT number"
+                        onSave={async (v) => {
+                          "use server";
+                          await updateContactFields(cid, { vatNumber: v });
+                        }}
+                      />
+                    </EditRow>
+                    <EditRow label="Terms">
+                      <InlineField
+                        value={c.paymentTerms ?? ""}
+                        placeholder="e.g. Net 30"
+                        onSave={async (v) => {
+                          "use server";
+                          await updateContactFields(cid, { paymentTerms: v });
+                        }}
+                      />
+                    </EditRow>
+                  </dl>
+                </section>
+              ) : null}
 
               {/* Notes (first-class contacts) */}
               {cid ? (
