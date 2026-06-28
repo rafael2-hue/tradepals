@@ -3,13 +3,17 @@ import { ShieldCheck } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getCustomer, listContactsLite } from "@/lib/customers";
+import { listStaff } from "@/lib/jobs";
 import { JOB_STATUS_META } from "@/lib/jobs-types";
-import CustomerForm from "@/components/dashboard/CustomerForm";
+import { updateContactFields } from "@/app/dashboard/customers/actions";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import Panel from "@/components/dashboard/Panel";
 import PageHeader from "@/components/dashboard/PageHeader";
 import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
+import { InlineField } from "@/components/dashboard/InlineField";
+import AddressField from "@/components/dashboard/AddressField";
+import CustomerProperties from "@/components/dashboard/CustomerProperties";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +29,8 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const { key } = await params;
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
-  const canViewMoney = deriveAccess(ctx).can("view_financials");
+  const access = deriveAccess(ctx);
+  const canViewMoney = access.can("view_financials");
 
   const detail = await getCustomer(ctx, decodeURIComponent(key));
 
@@ -40,80 +45,157 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     );
   }
 
-  const { customer: c, history, certs, isContact } = detail;
-  const others = isContact && c.contactId ? await listContactsLite(ctx, c.contactId) : [];
+  const { customer: c, history, certs } = detail;
+  const cid = c.contactId; // first-class contact → inline-editable (WEB-242)
+  const [others, staff] = await Promise.all([
+    cid ? listContactsLite(ctx, cid) : Promise.resolve([] as { id: string; name: string }[]),
+    listStaff(ctx),
+  ]);
+  const ownerName = staff.find((s) => s.id === c.assignedTo)?.name ?? "Unassigned";
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
       <RecordDetailsProvider>
-      <PageHeader
-        breadcrumb={[
-          { label: "Workspace" },
-          { label: "Customers", href: "/dashboard/customers" },
-          { label: c.name },
-        ]}
-        title={c.name}
-        actions={<OpenDetailsToggle />}
-      />
-      {/* Two panels — each scrolls independently */}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 pt-4 lg:flex-row lg:gap-5">
-        {/* Main panel */}
-        <Panel className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto">
-          <div className="space-y-6 p-5 sm:p-6">
-            <div className="grid gap-6 sm:grid-cols-2">
-              <div>
-                <p className="text-[13px] text-faint">Jobs</p>
-                <p className="mt-1 text-[20px] font-medium tracking-[-0.02em] text-ink">{c.jobCount}</p>
-              </div>
-              {canViewMoney ? (
-                <div>
-                  <p className="text-[13px] text-faint">Lifetime value</p>
-                  <p className="mt-1 text-[20px] font-medium tracking-[-0.02em] text-ink">{gbp(c.lifetimeValue)}</p>
-                </div>
-              ) : null}
-            </div>
-
-            {isContact && c.contactId ? (
-              <CustomerForm
-                flat
-                contact={{
-                  id: c.contactId,
-                  name: c.name,
-                  phone: c.phone ?? "",
-                  email: c.email ?? "",
-                  address: c.address,
-                  notes: c.notes ?? "",
-                }}
-                others={others}
-              />
-            ) : (
-              <section>
-                <h2 className="text-[13px] font-semibold text-ink">Contact</h2>
-                <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <Field label="Email" value={c.email || "—"} />
-                  <Field label="Phone" value={c.phone || "—"} />
-                  <Field label="Address" value={c.address || "—"} />
-                </dl>
-              </section>
-            )}
-
-            <Link
-              href="/dashboard/quotes/new"
-              className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600"
-            >
-              New quote
-            </Link>
-          </div>
-        </Panel>
-
-        {/* Context — separate collapsible cards (WEB-116) */}
-        <RecordAside>
-        <div className="flex shrink-0 flex-col gap-4 lg:w-[360px] lg:min-h-0 lg:overflow-y-auto">
-            <CollapsibleCard title="Job history" count={history.length}>
-              {history.length === 0 ? (
-                <p className="text-[13px] text-faint">No jobs yet.</p>
+        <PageHeader
+          breadcrumb={[
+            { label: "Workspace" },
+            { label: "Customers", href: "/dashboard/customers" },
+            { label: c.name },
+          ]}
+          title={c.name}
+          actions={<OpenDetailsToggle />}
+        />
+        {/* Two panels — each scrolls independently */}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 pt-4 lg:flex-row lg:gap-5">
+          {/* Main panel — inline-editable (WEB-242) */}
+          <Panel className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto">
+            <div className="space-y-6 p-5 sm:p-6">
+              {/* Name */}
+              {cid ? (
+                <InlineField
+                  id="customer-name"
+                  value={c.name}
+                  placeholder="Add a name"
+                  addIcon={false}
+                  onSave={async (v) => {
+                    "use server";
+                    await updateContactFields(cid, { name: v });
+                  }}
+                  className="-ml-1 text-[22px] font-medium tracking-[-0.02em] text-ink"
+                />
               ) : (
-                <div className="">
+                <h2 className="text-[22px] font-medium tracking-[-0.02em] text-ink">{c.name}</h2>
+              )}
+
+              {/* Stats */}
+              <div className="grid gap-6 sm:grid-cols-2">
+                <div>
+                  <p className="text-[13px] text-faint">Jobs</p>
+                  <p className="mt-1 text-[20px] font-medium tracking-[-0.02em] text-ink">{c.jobCount}</p>
+                </div>
+                {canViewMoney ? (
+                  <div>
+                    <p className="text-[13px] text-faint">Lifetime value</p>
+                    <p className="mt-1 text-[20px] font-medium tracking-[-0.02em] text-ink">{gbp(c.lifetimeValue)}</p>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Contact — inline-edit for first-class contacts, read-only otherwise */}
+              <section>
+                <h2 className="mb-2 text-[13px] font-semibold text-ink">Contact</h2>
+                {cid ? (
+                  <dl className="grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2">
+                    <EditRow label="Email">
+                      <InlineField
+                        value={c.email ?? ""}
+                        placeholder="Add an email"
+                        inputType="email"
+                        onSave={async (v) => {
+                          "use server";
+                          await updateContactFields(cid, { email: v });
+                        }}
+                      />
+                    </EditRow>
+                    <EditRow label="Phone">
+                      <InlineField
+                        value={c.phone ?? ""}
+                        placeholder="Add a phone"
+                        inputType="tel"
+                        onSave={async (v) => {
+                          "use server";
+                          await updateContactFields(cid, { phone: v });
+                        }}
+                      />
+                    </EditRow>
+                    <EditRow label="Address">
+                      <AddressField
+                        value={c.address}
+                        placeholder="Add an address"
+                        onSave={async (sel) => {
+                          "use server";
+                          await updateContactFields(cid, { address: sel.address });
+                        }}
+                      />
+                    </EditRow>
+                  </dl>
+                ) : (
+                  <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <Field label="Email" value={c.email || "—"} />
+                    <Field label="Phone" value={c.phone || "—"} />
+                    <Field label="Address" value={c.address || "—"} />
+                  </dl>
+                )}
+              </section>
+
+              {/* Notes (first-class contacts) */}
+              {cid ? (
+                <section>
+                  <h2 className="mb-2 text-[13px] font-semibold text-ink">Notes</h2>
+                  <InlineField
+                    value={c.notes ?? ""}
+                    placeholder="Add notes about this customer"
+                    multiline
+                    onSave={async (v) => {
+                      "use server";
+                      await updateContactFields(cid, { notes: v });
+                    }}
+                    className="block w-full whitespace-pre-wrap text-[13px] text-muted"
+                  />
+                </section>
+              ) : null}
+
+              <Link
+                href="/dashboard/quotes/new"
+                className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600"
+              >
+                New quote
+              </Link>
+            </div>
+          </Panel>
+
+          {/* Context — collapsible cards (WEB-116) */}
+          <RecordAside>
+            <div className="flex shrink-0 flex-col gap-4 lg:w-[360px] lg:min-h-0 lg:overflow-y-auto">
+              {cid ? (
+                <CollapsibleCard title="Properties">
+                  <CustomerProperties
+                    contactId={cid}
+                    staff={staff}
+                    assignedTo={c.assignedTo ?? null}
+                    ownerName={ownerName}
+                    createdAt={c.createdAt ?? null}
+                    updatedAt={c.updatedAt ?? null}
+                    others={others}
+                    canDelete={access.isAdmin}
+                  />
+                </CollapsibleCard>
+              ) : null}
+
+              <CollapsibleCard title="Job history" count={history.length}>
+                {history.length === 0 ? (
+                  <p className="text-[13px] text-faint">No jobs yet.</p>
+                ) : (
                   <table className="w-full text-left">
                     <tbody>
                       {history.map((j) => {
@@ -121,10 +203,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                         return (
                           <tr key={j.id} className="transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
                             <td className="px-4 py-3">
-                              <Link
-                                href={`/dashboard/jobs/${j.id}`}
-                                className="text-[13px] text-brand-700 hover:underline"
-                              >
+                              <Link href={`/dashboard/jobs/${j.id}`} className="text-[13px] text-brand-700 hover:underline">
                                 {j.createdAt
                                   ? new Date(j.createdAt).toLocaleDateString("en-GB", {
                                       day: "numeric",
@@ -138,39 +217,45 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                               <StatusBadge {...chip} />
                             </td>
                             {canViewMoney ? (
-                              <td className="px-4 py-3 text-right text-[13px] text-ink">
-                                {j.value ? gbp(j.value) : "—"}
-                              </td>
+                              <td className="px-4 py-3 text-right text-[13px] text-ink">{j.value ? gbp(j.value) : "—"}</td>
                             ) : null}
                           </tr>
                         );
                       })}
                     </tbody>
                   </table>
-                </div>
-              )}
-            </CollapsibleCard>
-
-            {certs.length > 0 ? (
-              <CollapsibleCard title="Certificates" count={certs.length}>
-                <div className="flex flex-wrap gap-2.5">
-                  {certs.map((cert) => (
-                    <span
-                      key={cert.id}
-                      className="flex items-center gap-2 rounded-full border border-line px-3.5 py-2 text-[13px] font-medium text-muted"
-                    >
-                      <ShieldCheck className="h-4 w-4" strokeWidth={2} />
-                      {cert.type}
-                      {cert.status === "completed" ? " ✓" : ""}
-                    </span>
-                  ))}
-                </div>
+                )}
               </CollapsibleCard>
-            ) : null}
+
+              {certs.length > 0 ? (
+                <CollapsibleCard title="Certificates" count={certs.length}>
+                  <div className="flex flex-wrap gap-2.5">
+                    {certs.map((cert) => (
+                      <span
+                        key={cert.id}
+                        className="flex items-center gap-2 rounded-full border border-line px-3.5 py-2 text-[13px] font-medium text-muted"
+                      >
+                        <ShieldCheck className="h-4 w-4" strokeWidth={2} />
+                        {cert.type}
+                        {cert.status === "completed" ? " ✓" : ""}
+                      </span>
+                    ))}
+                  </div>
+                </CollapsibleCard>
+              ) : null}
+            </div>
+          </RecordAside>
         </div>
-        </RecordAside>
-      </div>
       </RecordDetailsProvider>
+    </div>
+  );
+}
+
+function EditRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 py-0.5">
+      <dt className="w-16 shrink-0 text-[12px] text-faint">{label}</dt>
+      <dd className="min-w-0 flex-1 text-[13px] text-ink">{children}</dd>
     </div>
   );
 }

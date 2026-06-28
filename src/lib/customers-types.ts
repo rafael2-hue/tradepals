@@ -17,4 +17,8 @@ export type Customer = {
   jobCount: number;
   lifetimeValue: number;
   lastActivity: string | null;
+  // Detail-only (first-class contacts) — owner + timestamps for the Properties panel (WEB-242).
+  assignedTo?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 };

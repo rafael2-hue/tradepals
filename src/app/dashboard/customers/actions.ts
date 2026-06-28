@@ -59,6 +59,46 @@ export async function updateContact(id: string, input: ContactInput): Promise<{ 
   return { error: null };
 }
 
+/** Inline single/partial-field edit on the customer detail (WEB-242). */
+export async function updateContactFields(
+  id: string,
+  patch: Partial<{ name: string; phone: string; email: string; address: string; notes: string }>,
+): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (patch.name !== undefined && !patch.name.trim()) return { error: "Name is required." };
+
+  const next: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.name !== undefined) next.name = patch.name.trim();
+  if (patch.phone !== undefined) next.phone = patch.phone.trim() || null;
+  if (patch.email !== undefined) next.email = patch.email.trim() || null;
+  if (patch.address !== undefined) next.address = patch.address.trim() || null;
+  if (patch.notes !== undefined) next.notes = patch.notes.trim() || null;
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("contacts").update(next).eq("id", id).eq("electrician_id", ctx.userId);
+  if (error) return { error: error.message };
+  revalidatePath(`/dashboard/customers/c:${id}`);
+  revalidatePath("/dashboard/customers");
+  return { error: null };
+}
+
+/** Assign an owner to a customer (WEB-242) — a staff member, or null to clear. */
+export async function assignContact(id: string, assignedTo: string | null): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("contacts")
+    .update({ assigned_to: assignedTo, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("electrician_id", ctx.userId);
+  if (error) return { error: error.message };
+  revalidatePath(`/dashboard/customers/c:${id}`);
+  revalidatePath("/dashboard/customers");
+  return { error: null };
+}
+
 export async function deleteContact(id: string): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };

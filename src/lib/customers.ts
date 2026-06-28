@@ -53,6 +53,8 @@ type ContactRow = {
   address: string | null;
   notes: string | null;
   created_at: string | null;
+  assigned_to?: string | null;
+  updated_at?: string | null;
 };
 
 const SELECT =
@@ -240,7 +242,7 @@ export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDe
     const supabase = await createClient();
     const { data } = await supabase
       .from("contacts")
-      .select("id, name, email, phone, address, notes, created_at")
+      .select("id, name, email, phone, address, notes, created_at, assigned_to, updated_at")
       .eq("id", contactId)
       .eq("electrician_id", ctx.userId)
       .maybeSingle();
@@ -260,6 +262,9 @@ export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDe
       jobCount: mine.length,
       lifetimeValue: mine.filter(isPaid).reduce((s, j) => s + jobValue(j), 0),
       lastActivity: mine[0]?.created_at ?? ct.created_at,
+      assignedTo: ct.assigned_to ?? null,
+      createdAt: ct.created_at,
+      updatedAt: ct.updated_at ?? null,
     };
     return buildDetail(ctx, customer, true, mine);
   }
