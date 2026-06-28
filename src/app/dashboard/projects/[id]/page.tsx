@@ -22,6 +22,7 @@ import ProjectMembers from "@/components/dashboard/ProjectMembers";
 import ProjectLinkedJobs from "@/components/dashboard/ProjectLinkedJobs";
 import SnagList from "@/components/dashboard/SnagList";
 import ProjectLinks from "@/components/dashboard/ProjectLinks";
+import ProjectRecordMenu from "@/components/dashboard/ProjectRecordMenu";
 import ProjectComments from "@/components/dashboard/ProjectComments";
 import { getProjectComments } from "@/lib/project-comments";
 
@@ -88,7 +89,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               {project.clientCompany ? <span className="text-[13px] text-faint">for {project.clientCompany}</span> : null}
             </>
           }
-          actions={<OpenDetailsToggle />}
+          actions={
+            <>
+              <ProjectRecordMenu projectId={project.id} />
+              <OpenDetailsToggle />
+            </>
+          }
         />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 sm:gap-5">
           <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-5">

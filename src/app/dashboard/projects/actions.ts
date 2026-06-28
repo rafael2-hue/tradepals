@@ -89,6 +89,48 @@ export async function createEmptyProject(): Promise<{ error: string | null; id?:
   return { error: null, id };
 }
 
+/** Duplicate a project (WEB-250) — a fresh project copying the source's fields. */
+export async function duplicateProject(projectId: string): Promise<{ error: string | null; id?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { data: src } = await supabase
+    .from("projects")
+    .select("name, client_company, contact_id, site_address, description, starts_on, due_on")
+    .eq("id", projectId)
+    .maybeSingle();
+  if (!src) return { error: "Project not found." };
+  const s = src as {
+    name: string | null;
+    client_company: string | null;
+    contact_id: string | null;
+    site_address: string | null;
+    description: string | null;
+    starts_on: string | null;
+    due_on: string | null;
+  };
+  const { data, error } = await supabase
+    .from("projects")
+    .insert({
+      electrician_id: ctx.userId,
+      name: `${s.name?.trim() || "Project"} (copy)`,
+      client_company: s.client_company,
+      contact_id: s.contact_id,
+      site_address: s.site_address,
+      description: s.description,
+      starts_on: s.starts_on,
+      due_on: s.due_on,
+      status: "active",
+    })
+    .select("id")
+    .single();
+  if (error) return { error: "Couldn't duplicate the project." };
+  const id = (data as { id: string }).id;
+  await logEvent(supabase, id, ctx.userId, "created", "Project created (duplicate)");
+  revalidate();
+  return { error: null, id };
+}
+
 export async function updateProject(
   id: string,
   input: Partial<{

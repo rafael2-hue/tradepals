@@ -25,11 +25,13 @@ function EditableText({
   placeholder,
   disabled,
   onSave,
+  id,
 }: {
   value: string;
   placeholder: string;
   disabled?: boolean;
   onSave: (v: string) => void;
+  id?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [v, setV] = useState(value);
@@ -56,6 +58,7 @@ function EditableText({
   }
   return (
     <button
+      id={id}
       disabled={disabled}
       onClick={() => {
         setV(value);
@@ -103,7 +106,7 @@ export default function ProjectProperties({
   return (
     <dl className="space-y-1">
       <Row label="Name">
-        <EditableText value={name} placeholder="Project name" onSave={(v) => v && run(() => updateProject(projectId, { name: v }))} />
+        <EditableText id="project-name" value={name} placeholder="Project name" onSave={(v) => v && run(() => updateProject(projectId, { name: v }))} />
       </Row>
 
       <Row label="Status">

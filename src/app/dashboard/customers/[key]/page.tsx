@@ -16,6 +16,7 @@ import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/compone
 import { InlineField } from "@/components/dashboard/InlineField";
 import AddressField from "@/components/dashboard/AddressField";
 import CustomerProperties from "@/components/dashboard/CustomerProperties";
+import CustomerRecordMenu from "@/components/dashboard/CustomerRecordMenu";
 import ContactNotes from "@/components/dashboard/ContactNotes";
 import JobActivity from "@/components/dashboard/JobActivity";
 
@@ -70,7 +71,12 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
             { label: displayName },
           ]}
           title={displayName}
-          actions={<OpenDetailsToggle />}
+          actions={
+            <>
+              {cid ? <CustomerRecordMenu contactId={cid} others={others} canDelete={access.isAdmin} /> : null}
+              <OpenDetailsToggle />
+            </>
+          }
         />
         {/* Two panels — each scrolls independently */}
         <div className="flex min-h-0 flex-1 flex-col gap-4 pt-4 lg:flex-row lg:gap-5">
@@ -171,13 +177,6 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                   />
                 </section>
               ) : null}
-
-              <Link
-                href="/dashboard/quotes/new"
-                className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600"
-              >
-                New quote
-              </Link>
             </div>
           </Panel>
 
@@ -193,8 +192,6 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                     ownerName={ownerName}
                     createdAt={c.createdAt ?? null}
                     updatedAt={c.updatedAt ?? null}
-                    others={others}
-                    canDelete={access.isAdmin}
                   />
                 </CollapsibleCard>
               ) : null}
@@ -210,7 +207,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                         return (
                           <tr key={j.id} className="transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
                             <td className="px-4 py-3">
-                              <Link href={`/dashboard/jobs/${j.id}`} className="text-[13px] text-brand-700 hover:underline">
+                              <Link href={`/dashboard/jobs/${j.id}`} className="text-[13px] text-ink hover:underline">
                                 {j.createdAt
                                   ? new Date(j.createdAt).toLocaleDateString("en-GB", {
                                       day: "numeric",

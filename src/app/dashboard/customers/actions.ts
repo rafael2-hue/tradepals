@@ -72,6 +72,38 @@ export async function createEmptyContact(): Promise<{ error: string | null; id?:
   return { error: null, id };
 }
 
+/** Duplicate a customer (WEB-250) — a fresh contact copying the source's fields. */
+export async function duplicateContact(contactId: string): Promise<{ error: string | null; id?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { data: src } = await supabase
+    .from("contacts")
+    .select("name, email, phone, address, notes")
+    .eq("id", contactId)
+    .eq("electrician_id", ctx.userId)
+    .maybeSingle();
+  if (!src) return { error: "Customer not found." };
+  const s = src as { name: string | null; email: string | null; phone: string | null; address: string | null; notes: string | null };
+  const { data, error } = await supabase
+    .from("contacts")
+    .insert({
+      electrician_id: ctx.userId,
+      name: `${s.name?.trim() || "Customer"} (copy)`,
+      email: s.email,
+      phone: s.phone,
+      address: s.address,
+      notes: s.notes,
+    })
+    .select("id")
+    .single();
+  if (error) return { error: "Couldn't duplicate the customer." };
+  const id = (data as { id: string }).id;
+  await logContactEvent(supabase, id, "created", "Customer created (duplicate)");
+  revalidatePath("/dashboard/customers");
+  return { error: null, id };
+}
+
 export async function updateContact(id: string, input: ContactInput): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
