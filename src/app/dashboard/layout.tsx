@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getAuthContext } from "@/lib/auth";
 import { AuthProvider } from "@/components/dashboard/AuthProvider";
 import AppShell from "@/components/dashboard/AppShell";
+import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,9 @@ export default async function DashboardLayout({
 
   return (
     <AuthProvider ctx={ctx}>
+      {/* Live role/permission updates (WEB-272): when an admin changes this user's
+          electricians row, refresh so getAuthContext re-derives access — no re-login. */}
+      <RealtimeRefresh subs={[{ table: "electricians", filter: `id=eq.${ctx.userId}` }]} />
       <AppShell>{children}</AppShell>
     </AuthProvider>
   );
