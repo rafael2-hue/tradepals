@@ -3,6 +3,7 @@ import { listProjects } from "@/lib/projects";
 import Page from "@/components/dashboard/Page";
 import ProjectsTable from "@/components/dashboard/ProjectsTable";
 import ProjectsCreate from "@/components/dashboard/ProjectsCreate";
+import UseTemplateButton from "@/components/dashboard/UseTemplateButton";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,12 @@ export default async function ProjectsPage() {
     <Page
       breadcrumb={[{ label: "Workspace" }, { label: "Projects" }]}
       title="Projects"
-      actions={<ProjectsCreate />}
+      actions={
+        <>
+          <UseTemplateButton />
+          <ProjectsCreate />
+        </>
+      }
     >
       <ProjectsTable rows={rows} />
     </Page>

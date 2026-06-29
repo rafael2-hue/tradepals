@@ -5,6 +5,7 @@ import JobsTable from "@/components/dashboard/JobsTable";
 import { JobsFilterProvider } from "@/components/dashboard/JobsFilter";
 import JobsToolbar from "@/components/dashboard/JobsToolbar";
 import JobsCreate from "@/components/dashboard/JobsCreate";
+import UseTemplateButton from "@/components/dashboard/UseTemplateButton";
 import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export default async function JobsPage({
         actions={
           <>
             <JobsToolbar />
+            <UseTemplateButton />
             <JobsCreate />
           </>
         }
