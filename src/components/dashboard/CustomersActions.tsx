@@ -1,17 +1,19 @@
 "use client";
 
-import { SlidersHorizontal, Download } from "@/lib/icons";
+import { SlidersHorizontal, Download, Check } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
-import type { Customer } from "@/lib/customers-types";
+import { useCustomersFilter } from "./CustomersFilter";
 
-/** Customers header View/Display cluster (WEB-113) — Export lives here, not inline. */
-export default function CustomersActions({
-  customers,
-  canViewMoney,
-}: {
-  customers: Customer[];
-  canViewMoney: boolean;
-}) {
+/**
+ * Customers header filter / view button (WEB-113 / WEB-245) — the round sliders
+ * icon next to "Create A New Customer". Holds the tag filter + Export (list
+ * controls collapse into the header cluster, not inline in the content — rule #11).
+ */
+const ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2.5 text-[13px] text-muted transition-colors hover:bg-canvas hover:text-ink";
+
+export default function CustomersActions() {
+  const { customers, canViewMoney, allTags, tag, setTag } = useCustomersFilter();
+
   function exportCsv() {
     const headers = ["Name", "Email", "Phone", "Address", "Jobs", "Lifetime value"];
     const lines = customers.map((c) =>
@@ -31,16 +33,33 @@ export default function CustomersActions({
   return (
     <Menu>
       <MenuButton
-        title="View options"
-        aria-label="View options"
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink data-[open]:text-brand-600"
+        title="Filter & view"
+        aria-label="Filter & view"
+        className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink data-[open]:text-ink"
       >
         <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />
+        {tag ? <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-ink" /> : null}
       </MenuButton>
-      <MenuItems align="end" width={200}>
+      <MenuItems align="end" width={220}>
+        {allTags.length > 0 ? (
+          <>
+            <div className="px-4 pb-1 pt-2 text-[11px] font-medium text-faint">Filter by tag</div>
+            <button onClick={() => setTag(null)} className={ITEM}>
+              All customers
+              {tag === null ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+            </button>
+            {allTags.map((t) => (
+              <button key={t} onClick={() => setTag(tag === t ? null : t)} className={ITEM}>
+                {t}
+                {tag === t ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+              </button>
+            ))}
+            <div className="my-1 h-px bg-line" />
+          </>
+        ) : null}
         <button
           onClick={exportCsv}
-          className="flex w-full items-center gap-2.5 px-4 py-2.5 text-[13px] text-muted hover:bg-canvas hover:text-ink"
+          className="flex w-full items-center gap-2.5 px-4 py-2.5 text-[13px] text-muted transition-colors hover:bg-canvas hover:text-ink"
         >
           <Download className="h-4 w-4" strokeWidth={2} /> Export CSV
         </button>

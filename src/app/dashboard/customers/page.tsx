@@ -4,6 +4,7 @@ import { listCustomers } from "@/lib/customers";
 import CustomersTable from "@/components/dashboard/CustomersTable";
 import CustomersActions from "@/components/dashboard/CustomersActions";
 import CustomersCreate from "@/components/dashboard/CustomersCreate";
+import { CustomersFilterProvider } from "@/components/dashboard/CustomersFilter";
 import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
@@ -15,17 +16,19 @@ export default async function CustomersPage() {
   const canViewMoney = deriveAccess(ctx).can("view_financials");
 
   return (
-    <Page
-      breadcrumb={[{ label: "Workspace" }, { label: "Customers" }]}
-      title="Customers"
-      actions={
-        <>
-          <CustomersActions customers={customers} canViewMoney={canViewMoney} />
-          <CustomersCreate />
-        </>
-      }
-    >
-      <CustomersTable customers={customers} canViewMoney={canViewMoney} />
-    </Page>
+    <CustomersFilterProvider customers={customers} canViewMoney={canViewMoney}>
+      <Page
+        breadcrumb={[{ label: "Workspace" }, { label: "Customers" }]}
+        title="Customers"
+        actions={
+          <>
+            <CustomersActions />
+            <CustomersCreate />
+          </>
+        }
+      >
+        <CustomersTable />
+      </Page>
+    </CustomersFilterProvider>
   );
 }
