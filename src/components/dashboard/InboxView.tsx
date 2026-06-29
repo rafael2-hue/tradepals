@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X, Paperclip, Download, Toolbox, Plus, Check } from "@/lib/icons";
-import { markThreadRead, markAllRead, replyToJob } from "@/app/dashboard/inbox/actions";
+import { markThreadRead, markAllRead, replyToJob, markNotificationsRead } from "@/app/dashboard/inbox/actions";
 import {
   gmailConnectUrl,
   listGmail,
@@ -171,6 +171,13 @@ export default function InboxView({
   projectThreads: ProjectInboxThread[];
 }) {
   const router = useRouter();
+
+  // Opening the Inbox clears this user's unread notifications (WEB-268); the
+  // notifications realtime UPDATE then drops the nav badge to 0.
+  useEffect(() => {
+    void markNotificationsRead();
+  }, []);
+
   const [pending, start] = useTransition();
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [draft, setDraft] = useState("");

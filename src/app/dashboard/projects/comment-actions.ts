@@ -14,6 +14,8 @@ export async function addProjectComment(projectId: string, body: string): Promis
   const supabase = await createClient();
   const { error } = await supabase.from("project_comments").insert({ project_id: projectId, user_id: ctx.userId, body: text });
   if (error) return { error: "Couldn't post the comment — please try again." };
+  // Notify the project's owner + members (WEB-268).
+  await supabase.rpc("notify_project", { p_project_id: projectId, p_type: "project_comment", p_body: text });
   revalidatePath(`/dashboard/projects/${projectId}`);
   revalidatePath("/dashboard/inbox");
   return { error: null };

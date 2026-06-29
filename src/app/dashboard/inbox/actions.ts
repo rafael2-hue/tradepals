@@ -22,6 +22,21 @@ export async function markThreadRead(jobId: string): Promise<{ error: string | n
   return { error: null };
 }
 
+/** Clear the current user's unread notifications (WEB-268) — fired when the Inbox opens. */
+export async function markNotificationsRead(): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("recipient_id", ctx.userId)
+    .is("read_at", null);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/inbox");
+  return { error: null };
+}
+
 /** Clear the whole unread queue. */
 export async function markAllRead(): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();

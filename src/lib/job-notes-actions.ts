@@ -54,6 +54,8 @@ export async function addJobNote(jobId: string, body: string): Promise<{ ok: boo
   const supabase = await createClient();
   const { error } = await supabase.from("job_notes").insert({ job_id: jobId, author_id: ctx.userId, body: text });
   if (error) return { ok: false, error: "Couldn't save your note — please try again." };
+  // Notify everyone else on the job (WEB-268) — covers inbox replies too (they're notes now).
+  await supabase.rpc("notify_job", { p_job_id: jobId, p_type: "job_note", p_body: text });
   revalidatePath(`/dashboard/jobs/${jobId}`);
   revalidatePath("/dashboard/inbox");
   return { ok: true };

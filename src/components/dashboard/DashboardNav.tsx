@@ -44,12 +44,15 @@ export default function DashboardNav() {
   const [emailUnread, setEmailUnread] = useState(0);
   const unread = notesUnread + emailUnread;
 
+  // Per-recipient unread (WEB-268) — count THIS user's unread notifications (job
+  // notes / replies / project comments / assignments). RLS scopes rows to the
+  // recipient, so no per-user filter is needed here.
   const refetchNotes = useCallback(async () => {
     const supabase = createClient();
     const { count } = await supabase
-      .from("messages")
+      .from("notifications")
       .select("id", { count: "exact", head: true })
-      .eq("read", false);
+      .is("read_at", null);
     setNotesUnread(count ?? 0);
   }, []);
 
@@ -73,6 +76,23 @@ export default function DashboardNav() {
     window.addEventListener(INBOX_UNREAD_EVENT, onChange);
     return () => window.removeEventListener(INBOX_UNREAD_EVENT, onChange);
   }, [refetchNotes, refetchEmail]);
+
+  // Live badge (WEB-268/270) — a new notification (or marking them read) for this
+  // user updates the red circle within ~1s, no navigation.
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`notif-${ctx.userId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "notifications", filter: `recipient_id=eq.${ctx.userId}` },
+        () => void refetchNotes(),
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [ctx.userId, refetchNotes]);
 
   // WEB-118 / WEB-174 — Settings swaps the sidebar to the grouped, searchable
   // settings navigation.

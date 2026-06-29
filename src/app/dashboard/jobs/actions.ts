@@ -160,6 +160,8 @@ export async function reassignJob(
     p_assignee_id: assigneeId,
   });
   if (error) return { error: error.message };
+  // Notify the new assignee (WEB-268).
+  if (assigneeId) await supabase.rpc("notify_user", { p_recipient: assigneeId, p_type: "job_assigned", p_job_id: jobId, p_body: null });
   revalidate(jobId);
   return { error: null };
 }
