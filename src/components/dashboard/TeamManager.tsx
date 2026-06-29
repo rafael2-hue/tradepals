@@ -19,6 +19,7 @@ import {
   setStaffRole,
   removeStaff,
   resendStaffInvite,
+  applyRolePreset,
 } from "@/app/dashboard/team/actions";
 
 function initialsOf(name: string, email: string): string {
@@ -74,6 +75,9 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
     setRoleBusy(true);
     startTransition(async () => {
       const { error } = await setStaffRole(member.id, next);
+      // New employee with no access yet → seed sensible defaults (WEB-241).
+      const hadNoAccess = Object.values(member.permissions ?? {}).every((v) => !v);
+      if (!error && next === "employee" && hadNoAccess) await applyRolePreset(member.id, "employee");
       setRoleBusy(false);
       if (error) setErr("Couldn't change the role. Try again.");
       else router.refresh();
@@ -221,6 +225,74 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
   );
 }
 
+/** One employee row in the permissions matrix (WEB-241). */
+function MatrixRow({ member }: { member: StaffMember }) {
+  const router = useRouter();
+  const [perms, setPerms] = useState<Record<string, boolean>>(member.permissions ?? {});
+  const [busyKey, setBusyKey] = useState<StaffCapability | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [, start] = useTransition();
+
+  function toggle(key: StaffCapability) {
+    const next = !perms[key];
+    setBusyKey(key);
+    setPerms((p) => ({ ...p, [key]: next }));
+    start(async () => {
+      const { error } = await setStaffPermission(member.id, key, next);
+      setBusyKey(null);
+      if (error) {
+        setPerms((p) => ({ ...p, [key]: !next }));
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  function applyDefaults() {
+    setApplying(true);
+    start(async () => {
+      await applyRolePreset(member.id, "employee");
+      setApplying(false);
+      router.refresh();
+    });
+  }
+
+  return (
+    <tr className="border-t border-line transition-colors hover:bg-canvas">
+      <td className="px-5 py-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-canvas text-[11px] font-medium text-ink">
+            {initialsOf(member.contact_name, member.email)}
+          </div>
+          <p className="truncate text-[13px] font-medium text-ink">{member.contact_name || member.email}</p>
+        </div>
+      </td>
+      {STAFF_CAPABILITIES.map((cap) => (
+        <td key={cap.key} className="px-3 py-3 text-center">
+          <input
+            type="checkbox"
+            checked={!!perms[cap.key]}
+            disabled={busyKey === cap.key}
+            onChange={() => toggle(cap.key)}
+            aria-label={`${cap.label} for ${member.contact_name || member.email}`}
+            className="h-4 w-4 cursor-pointer accent-ink disabled:opacity-50"
+          />
+        </td>
+      ))}
+      <td className="px-3 py-3 text-right">
+        <button
+          onClick={applyDefaults}
+          disabled={applying}
+          title="Reset to employee defaults"
+          className="whitespace-nowrap text-[12px] font-medium text-muted transition-colors hover:text-ink disabled:opacity-50"
+        >
+          {applying ? "…" : "Defaults"}
+        </button>
+      </td>
+    </tr>
+  );
+}
+
 export default function TeamManager({
   staff,
   invites,
@@ -280,6 +352,7 @@ export default function TeamManager({
   }
 
   const others = staff.filter((m) => !m.is_self).length;
+  const employees = staff.filter((m) => m.account_role === "employee");
 
   return (
     <div className="space-y-6">
@@ -394,6 +467,40 @@ export default function TeamManager({
             </p>
           </div>
         ) : null}
+      </section>
+
+      {/* Permissions matrix (WEB-241) — who can do what, in one view */}
+      <section>
+        <h2 className="mb-1 px-0.5 text-[13px] font-semibold text-ink">Permissions</h2>
+        <p className="mb-3 px-0.5 text-[12px] text-faint">
+          Who can do what. The owner and admins have full access — set each employee&apos;s capabilities here.
+        </p>
+        {employees.length === 0 ? (
+          <p className="rounded-2xl border border-line px-5 py-8 text-center text-[13px] text-faint">
+            No employees yet — invite one to grant capabilities.
+          </p>
+        ) : (
+          <div className="-mx-5 overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="text-[11px] text-faint">
+                  <th className="whitespace-nowrap px-5 py-2.5 font-medium">Employee</th>
+                  {STAFF_CAPABILITIES.map((cap) => (
+                    <th key={cap.key} title={cap.description} className="whitespace-nowrap px-3 py-2.5 text-center font-medium">
+                      {cap.label}
+                    </th>
+                  ))}
+                  <th className="px-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {employees.map((m) => (
+                  <MatrixRow key={m.id} member={m} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );

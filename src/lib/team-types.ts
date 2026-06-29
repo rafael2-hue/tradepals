@@ -60,3 +60,23 @@ export const ROLE_META: Record<StaffRole, { label: string; tone: string }> = {
   admin: { label: "Admin", tone: "bg-violet-50 text-violet-700" },
   employee: { label: "Employee", tone: "bg-canvas text-muted" },
 };
+
+/**
+ * Role-preset capability defaults (WEB-241). Employees start with the operational,
+ * low-risk set ON (refer leads + manage cert templates) and the money / AI / bank /
+ * accounting capabilities OFF — overridable per person. Admins (and the owner) have
+ * full access implicitly, so the admin preset is every capability.
+ */
+export const ROLE_PRESETS: Record<"admin" | "employee", Record<StaffCapability, boolean>> = {
+  admin: Object.fromEntries(STAFF_CAPABILITIES.map((c) => [c.key, true])) as Record<StaffCapability, boolean>,
+  employee: {
+    view_financials: false,
+    view_payouts: false,
+    pass_leads: true,
+    train_ai: false,
+    invoice_branding: false,
+    bank_details: false,
+    accounting: false,
+    cert_templates: true,
+  },
+};

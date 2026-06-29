@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { StaffCapability } from "@/lib/team-types";
+import { STAFF_CAPABILITIES, ROLE_PRESETS, type StaffCapability } from "@/lib/team-types";
 
 /**
  * Team writes (WEB-35). Every mutation reuses the app's server-guarded path —
@@ -92,6 +92,28 @@ export async function setStaffPermission(
   });
   if (error) return { error: error.message };
 
+  revalidatePath("/dashboard/team");
+  return { error: null };
+}
+
+/**
+ * Apply a role's preset capabilities to a member (WEB-241) — pre-populates sensible
+ * defaults (still overridable). Reuses the server-guarded set_staff_permission RPC.
+ */
+export async function applyRolePreset(
+  staffId: string,
+  role: "admin" | "employee",
+): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const preset = ROLE_PRESETS[role];
+  for (const cap of STAFF_CAPABILITIES) {
+    const { error } = await supabase.rpc("set_staff_permission", {
+      p_staff_id: staffId,
+      p_key: cap.key,
+      p_value: !!preset[cap.key],
+    });
+    if (error) return { error: error.message };
+  }
   revalidatePath("/dashboard/team");
   return { error: null };
 }
