@@ -79,20 +79,12 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
   const supabase = await createClient();
   const uid = ctx.userId;
 
-  const [msgRes, jobsRes] = await Promise.all([
-    supabase
-      .from("messages")
-      .select("id, job_id, sender_type, body, read, created_at")
-      .eq("electrician_id", uid)
-      .order("created_at", { ascending: false })
-      .limit(100),
-    supabase
-      .from("jobs")
-      .select("id, customer_name, quote, official_quote, created_at")
-      .or(`electrician_id.eq.${uid},assigned_to.eq.${uid}`)
-      .order("created_at", { ascending: false })
-      .limit(80),
-  ]);
+  const jobsRes = await supabase
+    .from("jobs")
+    .select("id, customer_name, quote, official_quote, created_at")
+    .or(`electrician_id.eq.${uid},assigned_to.eq.${uid}`)
+    .order("created_at", { ascending: false })
+    .limit(80);
 
   const jobs = (jobsRes.data ?? []) as JobLite[];
   const jobIds = jobs.map((j) => j.id);
@@ -103,13 +95,21 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
     return Number.isNaN(t) ? 0 : t;
   };
 
-  // Authored notes (WEB-196) + staff names for attribution. Legacy quote-JSONB notes
-  // (below) carry no author; these do.
+  // Messages (customer emails on these jobs — WEB-267: keyed by job, not author, so
+  // the assignee sees them too) + authored notes (WEB-196) + staff names.
+  type MsgRow = { id: string; job_id: string | null; sender_type: string | null; body: string | null; read: boolean | null; created_at: string | null };
   type NoteRow = { id: string; job_id: string; author_id: string | null; body: string; created_at: string | null };
-  const staffName = new Map<string, string>();
+  let msgRows: MsgRow[] = [];
   let authoredNotes: NoteRow[] = [];
+  const staffName = new Map<string, string>();
   if (jobIds.length) {
-    const [notesRes, staffRes] = await Promise.all([
+    const [msgRes, notesRes, staffRes] = await Promise.all([
+      supabase
+        .from("messages")
+        .select("id, job_id, sender_type, body, read, created_at")
+        .in("job_id", jobIds)
+        .order("created_at", { ascending: false })
+        .limit(100),
       supabase
         .from("job_notes")
         .select("id, job_id, author_id, body, created_at")
@@ -117,6 +117,7 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
         .order("created_at", { ascending: true }),
       supabase.rpc("list_account_staff"),
     ]);
+    msgRows = (msgRes.data ?? []) as MsgRow[];
     authoredNotes = (notesRes.data ?? []) as NoteRow[];
     for (const s of (staffRes.data ?? []) as { id: string; contact_name: string }[]) staffName.set(s.id, s.contact_name);
   }
@@ -132,14 +133,7 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
     return t;
   };
 
-  for (const m of (msgRes.data ?? []) as {
-    id: string;
-    job_id: string | null;
-    sender_type: string | null;
-    body: string | null;
-    read: boolean | null;
-    created_at: string | null;
-  }[]) {
+  for (const m of msgRows) {
     if (!m.job_id) continue;
     const t = thread(m.job_id);
     t.entries.push({
