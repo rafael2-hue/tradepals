@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Upload, FileText, Download, Trash2, Loader2, Folder, X, Plus, Tag, Check, ArrowRight } from "@/lib/icons";
+import { Upload, FileText, Download, Trash2, Loader2, Folder, X, Plus, Tag, Check, ArrowRight, Link } from "@/lib/icons";
 import { createClient } from "@/lib/supabase/client";
 import {
   addDocument,
@@ -12,10 +12,13 @@ import {
   deleteFolder,
   moveDocument,
   setDocumentTags,
+  linkDocument,
 } from "@/app/dashboard/documents/actions";
 import { RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
 import { LabelChip } from "./StatusBadge";
-import type { DocItem, Folder as FolderT } from "@/lib/documents";
+import type { DocItem, Folder as FolderT, DocLink, DocLinkType, LinkTargets } from "@/lib/documents";
+
+const LINK_LABEL: Record<DocLinkType, string> = { job: "Job", project: "Project", customer: "Customer" };
 
 /** Document Folder library (WEB-128 / WEB-148 / WEB-261): upload, folders + tags, preview, download, delete. */
 function fmtSize(n: number | null): string {
@@ -112,13 +115,81 @@ function TagSub({ value, onPersist }: { value: string[]; onPersist: (next: strin
   );
 }
 
+/** "Link to" submenu — search jobs/projects/customers; chips = current links (click to unlink). */
+function LinkSub({
+  links,
+  targets,
+  onLink,
+}: {
+  links: DocLink[];
+  targets: LinkTargets;
+  onLink: (type: DocLinkType, id: string | null) => void;
+}) {
+  const [q, setQ] = useState("");
+  const all: DocLink[] = [...targets.jobs, ...targets.projects, ...targets.customers];
+  const ql = q.trim().toLowerCase();
+  const filtered = ql ? all.filter((r) => r.name.toLowerCase().includes(ql)) : all.slice(0, 8);
+  const linkedSet = new Set(links.map((l) => `${l.type}:${l.id}`));
+  return (
+    <CMSub icon={Link} label="Link to" preview={links.length ? String(links.length) : undefined}>
+      <div className="w-64 p-1.5">
+        {links.length > 0 ? (
+          <div className="mb-1.5 flex flex-wrap gap-1">
+            {links.map((l) => (
+              <button
+                key={`${l.type}:${l.id}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onLink(l.type, null);
+                }}
+                className="flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[12px] text-muted transition-colors hover:bg-canvas"
+              >
+                <span className="text-faint">{LINK_LABEL[l.type]}:</span>
+                {l.name}
+                <X className="h-3 w-3 text-faint" />
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => e.stopPropagation()}
+          placeholder="Search jobs, projects, customers…"
+          className="w-full rounded-lg border border-line bg-canvas px-2 py-1.5 text-[13px] text-ink outline-none focus:border-ink/40"
+        />
+        <div className="mt-1 max-h-56 overflow-y-auto">
+          {filtered.map((r) => (
+            <button
+              key={`${r.type}:${r.id}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onLink(r.type, r.id);
+              }}
+              className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-muted transition-colors hover:bg-canvas hover:text-ink"
+            >
+              <span className="truncate">
+                <span className="text-faint">{LINK_LABEL[r.type]}</span> · {r.name}
+              </span>
+              {linkedSet.has(`${r.type}:${r.id}`) ? <Check className="h-3.5 w-3.5 shrink-0 text-ink" /> : null}
+            </button>
+          ))}
+          {filtered.length === 0 ? <p className="px-2 py-2 text-[12px] text-faint">No matches.</p> : null}
+        </div>
+      </div>
+    </CMSub>
+  );
+}
+
 export default function DocumentsLibrary({
   docs,
   folders,
+  linkTargets,
   electricianId,
 }: {
   docs: DocItem[];
   folders: FolderT[];
+  linkTargets: LinkTargets;
   electricianId: string;
 }) {
   const router = useRouter();
@@ -127,9 +198,10 @@ export default function DocumentsLibrary({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Folder + tag filters (WEB-261). folderSel: null = All · "unfiled" · a folder id.
+  // Folder + tag + link filters (WEB-261/262). folderSel: null = All · "unfiled" · a folder id.
   const [folderSel, setFolderSel] = useState<string | null>(null);
   const [tag, setTag] = useState<string | null>(null);
+  const [linkFilter, setLinkFilter] = useState<DocLinkType | "unlinked" | null>(null);
   const [adding, setAdding] = useState(false);
   const [folderName, setFolderName] = useState("");
 
@@ -158,10 +230,18 @@ export default function DocumentsLibrary({
   const hasUnfiled = docs.some((d) => d.folderId === null);
   const countIn = (fid: string | "unfiled") =>
     docs.filter((d) => (fid === "unfiled" ? d.folderId === null : d.folderId === fid)).length;
+  const linkCount = (lf: DocLinkType | "unlinked") =>
+    docs.filter((d) => (lf === "unlinked" ? d.links.length === 0 : d.links.some((l) => l.type === lf))).length;
+  function matchLink(d: DocItem): boolean {
+    if (linkFilter === null) return true;
+    if (linkFilter === "unlinked") return d.links.length === 0;
+    return d.links.some((l) => l.type === linkFilter);
+  }
   const shown = docs.filter(
     (d) =>
       (folderSel === null || (folderSel === "unfiled" ? d.folderId === null : d.folderId === folderSel)) &&
-      (tag === null || d.tags.includes(tag)),
+      (tag === null || d.tags.includes(tag)) &&
+      matchLink(d),
   );
 
   function run(fn: () => Promise<{ error: string | null }>) {
@@ -224,7 +304,14 @@ export default function DocumentsLibrary({
     <div className="flex gap-6">
       {/* ── Folder + tag rail ─────────────────────────────────────────────── */}
       <aside className="w-52 shrink-0 space-y-5">
-        <button onClick={() => setFolderSel(null)} className={railClass(folderSel === null)}>
+        <button
+          onClick={() => {
+            setFolderSel(null);
+            setTag(null);
+            setLinkFilter(null);
+          }}
+          className={railClass(folderSel === null && tag === null && linkFilter === null)}
+        >
           <Folder className="h-4 w-4 shrink-0" />
           <span className="flex-1">All documents</span>
           <span className="text-[12px] text-faint">{docs.length}</span>
@@ -319,6 +406,23 @@ export default function DocumentsLibrary({
             </div>
           </div>
         ) : null}
+
+        <div>
+          <p className="mb-1 px-2.5 text-[11px] font-medium text-faint">Linked</p>
+          <div className="space-y-0.5">
+            {(["job", "project", "customer", "unlinked"] as const).map((lf) => (
+              <button
+                key={lf}
+                onClick={() => setLinkFilter(linkFilter === lf ? null : lf)}
+                className={railClass(linkFilter === lf)}
+              >
+                <Link className="h-4 w-4 shrink-0" />
+                <span className="flex-1">{lf === "unlinked" ? "Unlinked" : `${LINK_LABEL[lf]}s`}</span>
+                <span className="text-[12px] text-faint">{linkCount(lf)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </aside>
 
       {/* ── Main ──────────────────────────────────────────────────────────── */}
@@ -368,6 +472,12 @@ export default function DocumentsLibrary({
                   <p className="text-[12px] text-faint">
                     {fmtSize(d.size)} · {d.createdAtLabel}
                   </p>
+                  {d.links.length > 0 ? (
+                    <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-muted">
+                      <Link className="h-3 w-3 shrink-0 text-faint" />
+                      {d.links.map((l) => `${LINK_LABEL[l.type]}: ${l.name}`).join(" · ")}
+                    </p>
+                  ) : null}
                   {d.tags.length > 0 ? (
                     <div className="mt-1 flex flex-wrap gap-1">
                       {d.tags.map((t) => (
@@ -384,6 +494,7 @@ export default function DocumentsLibrary({
                           Open
                         </CMItem>
                         <MoveSub docFolderId={d.folderId} folders={folders} onMove={(fid) => run(() => moveDocument(d.id, fid))} />
+                        <LinkSub links={d.links} targets={linkTargets} onLink={(type, id) => run(() => linkDocument(d.id, type, id))} />
                         <TagSub
                           value={d.tags}
                           onPersist={(next) =>

@@ -109,6 +109,26 @@ export async function moveDocument(id: string, folderId: string | null): Promise
   return { error: null };
 }
 
+/** Link / unlink a document to a job, project or customer (WEB-262). recordId null = unlink that type. */
+export async function linkDocument(
+  id: string,
+  type: "job" | "project" | "customer",
+  recordId: string | null,
+): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const col = type === "job" ? "job_id" : type === "project" ? "project_id" : "contact_id";
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("documents")
+    .update({ [col]: recordId })
+    .eq("id", id)
+    .eq("electrician_id", ctx.userId);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/documents");
+  return { error: null };
+}
+
 export async function setDocumentTags(id: string, tags: string[]): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
