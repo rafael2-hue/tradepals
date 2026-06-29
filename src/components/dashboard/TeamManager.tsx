@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { UserPlus, X, Briefcase, Trash2 } from "@/lib/icons";
+import { UserPlus, X, Briefcase, Trash2, ChevronDown, Users } from "@/lib/icons";
 import {
   STAFF_CAPABILITIES,
   ROLE_META,
@@ -21,39 +21,25 @@ import {
   resendStaffInvite,
 } from "@/app/dashboard/team/actions";
 
-/** Small status pill (WEB-239) — Active member, Invited / Expired invite. */
-function StatusPill({ tone, children }: { tone: "active" | "invited" | "expired"; children: React.ReactNode }) {
-  const cls =
-    tone === "active"
-      ? "bg-green-50 text-green-700"
-      : tone === "expired"
-        ? "bg-canvas text-faint"
-        : "bg-canvas text-muted";
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${cls}`}>
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${tone === "active" ? "bg-green-500" : tone === "expired" ? "bg-faint" : "bg-amber-500"}`}
-      />
-      {children}
-    </span>
-  );
-}
-
 function initialsOf(name: string, email: string): string {
   const base = name?.trim() || email;
   const parts = base.split(/[\s@.]+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
-function Switch({
-  on,
-  busy,
-  onToggle,
-}: {
-  on: boolean;
-  busy: boolean;
-  onToggle: () => void;
-}) {
+/** Small status pill (WEB-239) — Active member, Invited / Expired invite. */
+function StatusPill({ tone, children }: { tone: "active" | "invited" | "expired"; children: React.ReactNode }) {
+  const cls =
+    tone === "active" ? "bg-green-50 text-green-700" : tone === "expired" ? "bg-canvas text-faint" : "bg-canvas text-muted";
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${cls}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${tone === "active" ? "bg-green-500" : tone === "expired" ? "bg-faint" : "bg-amber-500"}`} />
+      {children}
+    </span>
+  );
+}
+
+function Switch({ on, busy, onToggle }: { on: boolean; busy: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
@@ -61,42 +47,26 @@ function Switch({
       aria-checked={on}
       disabled={busy}
       onClick={onToggle}
-      className={`relative h-[24px] w-[42px] shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-        on ? "bg-brand-500" : "bg-line"
-      }`}
+      className={`relative h-[24px] w-[42px] shrink-0 rounded-full transition-colors disabled:opacity-50 ${on ? "bg-brand-500" : "bg-line"}`}
     >
-      <span
-        className={`absolute top-[2px] h-[20px] w-[20px] rounded-full bg-white transition-transform ${
-          on ? "translate-x-[20px]" : "translate-x-[2px]"
-        }`}
-      />
+      <span className={`absolute top-[2px] h-[20px] w-[20px] rounded-full bg-white transition-transform ${on ? "translate-x-[20px]" : "translate-x-[2px]"}`} />
     </button>
   );
 }
 
-function MemberCard({ member, active, presence }: { member: StaffMember; active: number; presence: StaffPresence | null }) {
+/** One roster row + (for employees) an expandable access panel. */
+function MemberRow({ member, active, presence }: { member: StaffMember; active: number; presence: StaffPresence | null }) {
   const router = useRouter();
   const role = ROLE_META[member.account_role];
   const isEmployee = member.account_role === "employee";
+  const canRemove = !member.is_self && member.account_role !== "owner";
+  const [open, setOpen] = useState(false);
   const [perms, setPerms] = useState<Record<string, boolean>>(member.permissions ?? {});
   const [busyKey, setBusyKey] = useState<StaffCapability | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const [roleBusy, setRoleBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const [, startTransition] = useTransition();
-
-  const canRemove = !member.is_self && member.account_role !== "owner";
-  function remove() {
-    if (!window.confirm(`Remove ${member.contact_name || member.email} from the team? They'll lose access to this account.`)) return;
-    setErr(null);
-    setRemoving(true);
-    startTransition(async () => {
-      const { error } = await removeStaff(member.id);
-      setRemoving(false);
-      if (error) setErr("Couldn't remove this member. Try again.");
-      else router.refresh();
-    });
-  }
 
   function changeRole(next: "admin" | "employee") {
     if (next === member.account_role) return;
@@ -114,12 +84,12 @@ function MemberCard({ member, active, presence }: { member: StaffMember; active:
     const next = !perms[key];
     setErr(null);
     setBusyKey(key);
-    setPerms((p) => ({ ...p, [key]: next })); // optimistic
+    setPerms((p) => ({ ...p, [key]: next }));
     startTransition(async () => {
       const { error } = await setStaffPermission(member.id, key, next);
       setBusyKey(null);
       if (error) {
-        setPerms((p) => ({ ...p, [key]: !next })); // revert
+        setPerms((p) => ({ ...p, [key]: !next }));
         setErr("Couldn't update that permission. Try again.");
         return;
       }
@@ -127,89 +97,127 @@ function MemberCard({ member, active, presence }: { member: StaffMember; active:
     });
   }
 
+  function remove() {
+    if (!window.confirm(`Remove ${member.contact_name || member.email} from the team? They'll lose access to this account.`)) return;
+    setErr(null);
+    setRemoving(true);
+    startTransition(async () => {
+      const { error } = await removeStaff(member.id);
+      setRemoving(false);
+      if (error) setErr("Couldn't remove this member. Try again.");
+      else router.refresh();
+    });
+  }
+
   return (
-    <div className="rounded-[18px] border border-line bg-paper p-5">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-canvas text-[13px] font-medium text-ink">
-          {initialsOf(member.contact_name, member.email)}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <p className="truncate text-[13px] font-semibold text-ink">{member.contact_name || member.email}</p>
-            {member.is_self ? <span className="text-[12px] text-faint">you</span> : null}
-            <StatusPill tone="active">Active</StatusPill>
+    <>
+      <tr className="group border-t border-line transition-colors hover:bg-canvas first:border-t-0">
+        <td className="px-5 py-3">
+          <div className="flex items-center gap-3">
+            {isEmployee ? (
+              <button
+                onClick={() => setOpen((o) => !o)}
+                title="Access"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-faint transition-colors hover:text-ink"
+              >
+                <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+              </button>
+            ) : (
+              <span className="h-5 w-5 shrink-0" />
+            )}
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-canvas text-[12px] font-medium text-ink">
+              {initialsOf(member.contact_name, member.email)}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-medium text-ink">
+                {member.contact_name || member.email}
+                {member.is_self ? <span className="ml-1.5 text-[12px] font-normal text-faint">you</span> : null}
+              </p>
+              <p className="truncate text-[12px] text-muted">{member.email}</p>
+            </div>
           </div>
-          <p className="truncate text-[13px] text-muted">{member.email}</p>
-        </div>
-        {member.account_role === "owner" || member.is_self ? (
-          <span className="shrink-0 text-[12px] font-medium text-muted">{role.label}</span>
-        ) : (
-          <select
-            value={member.account_role}
-            disabled={roleBusy}
-            onChange={(e) => changeRole(e.target.value as "admin" | "employee")}
-            className="shrink-0 rounded-full border border-line bg-paper px-2.5 py-1 text-[12px] font-medium text-ink outline-none focus:border-brand-400 disabled:opacity-50"
-            aria-label="Change role"
+        </td>
+        <td className="px-5 py-3">
+          {member.account_role === "owner" || member.is_self ? (
+            <span className="text-[12px] font-medium text-muted">{role.label}</span>
+          ) : (
+            <select
+              value={member.account_role}
+              disabled={roleBusy}
+              onChange={(e) => changeRole(e.target.value as "admin" | "employee")}
+              className="rounded-full border border-line bg-paper px-2.5 py-1 text-[12px] font-medium text-ink outline-none focus:border-brand-400 disabled:opacity-50"
+              aria-label="Change role"
+            >
+              <option value="employee">Employee</option>
+              <option value="admin">Admin</option>
+            </select>
+          )}
+        </td>
+        <td className="px-5 py-3">
+          <StatusPill tone="active">Active</StatusPill>
+        </td>
+        <td className="hidden px-5 py-3 sm:table-cell">
+          <Link
+            href={`/dashboard/jobs?assignee=${member.id}`}
+            className="inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-ink"
           >
-            <option value="employee">Employee</option>
-            <option value="admin">Admin</option>
-          </select>
-        )}
-        {canRemove ? (
-          <button
-            onClick={remove}
-            disabled={removing}
-            title="Remove from team"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-red-600 disabled:opacity-50"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        ) : null}
-      </div>
-
-      {/* Oversight presence (WEB-130) — derived from job assignment. */}
-      <div className="mt-3 flex items-center gap-2 text-[13px]">
-        <span className={`h-2 w-2 shrink-0 rounded-full ${presence?.currentJob ? "bg-amber-500" : "bg-green-500"}`} aria-hidden />
-        {presence?.currentJob ? (
-          <span className="min-w-0 truncate text-ink">
-            On a job ·{" "}
-            <Link href={`/dashboard/jobs/${presence.currentJob.id}`} className="font-medium text-ink hover:underline">
-              {presence.currentJob.customer}
-            </Link>
+            <Briefcase className="h-3.5 w-3.5" />
+            {active} {active === 1 ? "job" : "jobs"}
+          </Link>
+        </td>
+        <td className="hidden px-5 py-3 md:table-cell">
+          <span className="flex items-center gap-2 text-[13px]">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${presence?.currentJob ? "bg-amber-500" : "bg-green-500"}`} aria-hidden />
+            {presence?.currentJob ? (
+              <Link href={`/dashboard/jobs/${presence.currentJob.id}`} className="min-w-0 truncate text-ink hover:underline">
+                On a job · {presence.currentJob.customer}
+              </Link>
+            ) : (
+              <span className="text-muted">Available</span>
+            )}
           </span>
-        ) : (
-          <span className="text-muted">Available</span>
-        )}
-      </div>
-
-      <Link
-        href={`/dashboard/jobs?assignee=${member.id}`}
-        className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
-      >
-        <Briefcase className="h-3.5 w-3.5" />
-        {active} active {active === 1 ? "job" : "jobs"} · View
-      </Link>
-
-      {isEmployee ? (
-        <div className="mt-4 border-t border-line pt-4">
-          <p className="text-[12px] text-faint">Access</p>
-          <div className="mt-2.5 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-            {STAFF_CAPABILITIES.map((cap) => (
-              <div key={cap.key} className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] text-ink">{cap.label}</p>
-                  <p className="text-[12px] text-faint">{cap.description}</p>
-                </div>
-                <Switch on={!!perms[cap.key]} busy={busyKey === cap.key} onToggle={() => toggle(cap.key)} />
+        </td>
+        <td className="px-2 py-3 text-right">
+          {canRemove ? (
+            <button
+              onClick={remove}
+              disabled={removing}
+              title="Remove from team"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted opacity-0 transition-colors hover:bg-paper hover:text-red-600 group-hover:opacity-100 disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </td>
+      </tr>
+      {isEmployee && open ? (
+        <tr className="bg-canvas">
+          <td colSpan={6} className="px-5 pb-4 pt-1">
+            <div className="rounded-xl border border-line bg-paper p-4">
+              <p className="text-[12px] font-medium text-faint">Access</p>
+              <div className="mt-2.5 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                {STAFF_CAPABILITIES.map((cap) => (
+                  <div key={cap.key} className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] text-ink">{cap.label}</p>
+                      <p className="text-[12px] text-faint">{cap.description}</p>
+                    </div>
+                    <Switch on={!!perms[cap.key]} busy={busyKey === cap.key} onToggle={() => toggle(cap.key)} />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          {err ? <p className="mt-3 text-[13px] text-red-600">{err}</p> : null}
-        </div>
-      ) : (
-        <p className="mt-3 border-t border-line pt-3 text-[13px] text-muted">Full access to the account.</p>
-      )}
-    </div>
+              {err ? <p className="mt-3 text-[13px] text-red-600">{err}</p> : null}
+            </div>
+          </td>
+        </tr>
+      ) : err ? (
+        <tr>
+          <td colSpan={6} className="px-5 pb-2 text-[13px] text-red-600">
+            {err}
+          </td>
+        </tr>
+      ) : null}
+    </>
   );
 }
 
@@ -236,17 +244,6 @@ export default function TeamManager({
 
   const isExpired = (inv: StaffInvite) => new Date(inv.expires_at).getTime() < Date.now();
 
-  function resend(inv: StaffInvite) {
-    setResendId(inv.id);
-    setMsg(null);
-    startResend(async () => {
-      const { error } = await resendStaffInvite(inv.email, inv.role);
-      setResendId(null);
-      setMsg(error ? { kind: "err", text: error } : { kind: "ok", text: `Invite re-sent to ${inv.email}.` });
-      router.refresh();
-    });
-  }
-
   function submitInvite(e: React.FormEvent) {
     e.preventDefault();
     setMsg(null);
@@ -271,23 +268,36 @@ export default function TeamManager({
     });
   }
 
+  function resend(inv: StaffInvite) {
+    setResendId(inv.id);
+    setMsg(null);
+    startResend(async () => {
+      const { error } = await resendStaffInvite(inv.email, inv.role);
+      setResendId(null);
+      setMsg(error ? { kind: "err", text: error } : { kind: "ok", text: `Invite re-sent to ${inv.email}.` });
+      router.refresh();
+    });
+  }
+
+  const others = staff.filter((m) => !m.is_self).length;
+
   return (
     <div className="space-y-6">
       {/* Invite */}
       <section className="rounded-[18px] border border-line bg-paper p-5">
         <h2 className="text-[13px] font-semibold text-ink">Invite a team member</h2>
-        <form onSubmit={submitInvite} className="mt-3 flex flex-wrap items-center gap-2.5">
+        <form onSubmit={submitInvite} className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@business.co.uk"
-            className="h-[46px] min-w-[240px] flex-1 rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            className="h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper sm:w-auto sm:min-w-[240px] sm:flex-1"
           />
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as "employee" | "admin")}
-            className="h-[46px] rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            className="h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper sm:w-auto"
           >
             <option value="employee">Employee</option>
             <option value="admin">Admin</option>
@@ -295,38 +305,35 @@ export default function TeamManager({
           <button
             type="submit"
             disabled={invitePending || !email.trim()}
-            className="inline-flex h-[46px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-60"
+            className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-60 sm:w-auto"
           >
             <UserPlus className="h-4 w-4" /> {invitePending ? "Sending…" : "Send invite"}
           </button>
         </form>
-        {msg ? (
-          <p className={`mt-3 text-[13px] ${msg.kind === "ok" ? "text-green-600" : "text-red-600"}`}>{msg.text}</p>
-        ) : null}
+        {msg ? <p className={`mt-3 text-[13px] ${msg.kind === "ok" ? "text-green-600" : "text-red-600"}`}>{msg.text}</p> : null}
         <p className="mt-2 text-[12px] text-faint">
-          Employees start with no access — grant capabilities per person below. Admins get full access.
+          Employees start with no access — grant capabilities per person from their row below. Admins get full access.
         </p>
       </section>
 
-      {/* Pending invites */}
-      {invites.length > 0 ? (
-        <section className="rounded-[18px] border border-line bg-paper p-5">
-          <h2 className="text-[13px] font-semibold text-ink">Pending invites</h2>
+      {/* Pending invites — always visible (WEB-240) */}
+      <section className="rounded-[18px] border border-line bg-paper p-5">
+        <h2 className="text-[13px] font-semibold text-ink">
+          Pending invites <span className="text-faint">· {invites.length}</span>
+        </h2>
+        {invites.length === 0 ? (
+          <p className="mt-2 text-[13px] text-faint">No pending invites.</p>
+        ) : (
           <ul className="mt-3 divide-y divide-line">
             {invites.map((inv) => (
               <li key={inv.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="truncate text-[13px] text-ink">{inv.email}</p>
-                    {isExpired(inv) ? (
-                      <StatusPill tone="expired">Expired</StatusPill>
-                    ) : (
-                      <StatusPill tone="invited">Invited</StatusPill>
-                    )}
+                    {isExpired(inv) ? <StatusPill tone="expired">Expired</StatusPill> : <StatusPill tone="invited">Invited</StatusPill>}
                   </div>
                   <p className="text-[12px] text-faint">
-                    {ROLE_META[inv.role].label} · {isExpired(inv) ? "expired" : "expires"}{" "}
-                    {new Date(inv.expires_at).toLocaleDateString("en-GB")}
+                    {ROLE_META[inv.role].label} · {isExpired(inv) ? "expired" : "expires"} {new Date(inv.expires_at).toLocaleDateString("en-GB")}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
@@ -348,22 +355,45 @@ export default function TeamManager({
               </li>
             ))}
           </ul>
-        </section>
-      ) : null}
+        )}
+      </section>
 
       {/* Roster */}
       <section>
-        <h2 className="mb-1 text-[13px] font-semibold text-ink">
+        <h2 className="mb-1 px-0.5 text-[13px] font-semibold text-ink">
           Team <span className="text-faint">· {staff.length}</span>
         </h2>
-        <p className="mb-3 text-[12px] text-faint">
+        <p className="mb-3 px-0.5 text-[12px] text-faint">
           Status is derived from job assignment. Live presence (travelling / off) and location arrive from the app.
         </p>
-        <div className="space-y-4">
-          {staff.map((m) => (
-            <MemberCard key={m.id} member={m} active={activeCounts[m.id] ?? 0} presence={presence[m.id] ?? null} />
-          ))}
+        <div className="-mx-5">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="text-[12px] text-faint">
+                <th className="px-5 py-2.5 font-medium">Member</th>
+                <th className="px-5 py-2.5 font-medium">Role</th>
+                <th className="px-5 py-2.5 font-medium">Status</th>
+                <th className="hidden px-5 py-2.5 font-medium sm:table-cell">Active jobs</th>
+                <th className="hidden px-5 py-2.5 font-medium md:table-cell">Presence</th>
+                <th className="w-8 px-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {staff.map((m) => (
+                <MemberRow key={m.id} member={m} active={activeCounts[m.id] ?? 0} presence={presence[m.id] ?? null} />
+              ))}
+            </tbody>
+          </table>
         </div>
+        {others === 0 ? (
+          <div className="mt-3 flex flex-col items-center justify-center rounded-2xl border border-line px-6 py-10 text-center">
+            <Users className="h-7 w-7 text-faint" />
+            <p className="mt-3 text-[14px] font-medium text-ink">No team members yet</p>
+            <p className="mt-1 max-w-sm text-[13px] text-faint">
+              It&apos;s just you so far. Invite your first team member using the form above — employees can be given access per capability.
+            </p>
+          </div>
+        ) : null}
       </section>
     </div>
   );
