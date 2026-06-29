@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { UserPlus, X, Briefcase } from "@/lib/icons";
+import { UserPlus, X, Briefcase, Trash2 } from "@/lib/icons";
 import {
   STAFF_CAPABILITIES,
   ROLE_META,
@@ -12,7 +12,32 @@ import {
   type StaffCapability,
   type StaffPresence,
 } from "@/lib/team-types";
-import { inviteStaff, cancelStaffInvite, setStaffPermission, setStaffRole } from "@/app/dashboard/team/actions";
+import {
+  inviteStaff,
+  cancelStaffInvite,
+  setStaffPermission,
+  setStaffRole,
+  removeStaff,
+  resendStaffInvite,
+} from "@/app/dashboard/team/actions";
+
+/** Small status pill (WEB-239) — Active member, Invited / Expired invite. */
+function StatusPill({ tone, children }: { tone: "active" | "invited" | "expired"; children: React.ReactNode }) {
+  const cls =
+    tone === "active"
+      ? "bg-green-50 text-green-700"
+      : tone === "expired"
+        ? "bg-canvas text-faint"
+        : "bg-canvas text-muted";
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${cls}`}>
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${tone === "active" ? "bg-green-500" : tone === "expired" ? "bg-faint" : "bg-amber-500"}`}
+      />
+      {children}
+    </span>
+  );
+}
 
 function initialsOf(name: string, email: string): string {
   const base = name?.trim() || email;
@@ -57,7 +82,21 @@ function MemberCard({ member, active, presence }: { member: StaffMember; active:
   const [busyKey, setBusyKey] = useState<StaffCapability | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [roleBusy, setRoleBusy] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [, startTransition] = useTransition();
+
+  const canRemove = !member.is_self && member.account_role !== "owner";
+  function remove() {
+    if (!window.confirm(`Remove ${member.contact_name || member.email} from the team? They'll lose access to this account.`)) return;
+    setErr(null);
+    setRemoving(true);
+    startTransition(async () => {
+      const { error } = await removeStaff(member.id);
+      setRemoving(false);
+      if (error) setErr("Couldn't remove this member. Try again.");
+      else router.refresh();
+    });
+  }
 
   function changeRole(next: "admin" | "employee") {
     if (next === member.account_role) return;
@@ -98,6 +137,7 @@ function MemberCard({ member, active, presence }: { member: StaffMember; active:
           <div className="flex items-center gap-2">
             <p className="truncate text-[13px] font-semibold text-ink">{member.contact_name || member.email}</p>
             {member.is_self ? <span className="text-[12px] text-faint">you</span> : null}
+            <StatusPill tone="active">Active</StatusPill>
           </div>
           <p className="truncate text-[13px] text-muted">{member.email}</p>
         </div>
@@ -115,6 +155,16 @@ function MemberCard({ member, active, presence }: { member: StaffMember; active:
             <option value="admin">Admin</option>
           </select>
         )}
+        {canRemove ? (
+          <button
+            onClick={remove}
+            disabled={removing}
+            title="Remove from team"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-red-600 disabled:opacity-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
       </div>
 
       {/* Oversight presence (WEB-130) — derived from job assignment. */}
@@ -181,6 +231,21 @@ export default function TeamManager({
   const [invitePending, startInvite] = useTransition();
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [, startCancel] = useTransition();
+  const [resendId, setResendId] = useState<string | null>(null);
+  const [, startResend] = useTransition();
+
+  const isExpired = (inv: StaffInvite) => new Date(inv.expires_at).getTime() < Date.now();
+
+  function resend(inv: StaffInvite) {
+    setResendId(inv.id);
+    setMsg(null);
+    startResend(async () => {
+      const { error } = await resendStaffInvite(inv.email, inv.role);
+      setResendId(null);
+      setMsg(error ? { kind: "err", text: error } : { kind: "ok", text: `Invite re-sent to ${inv.email}.` });
+      router.refresh();
+    });
+  }
 
   function submitInvite(e: React.FormEvent) {
     e.preventDefault();
@@ -250,19 +315,36 @@ export default function TeamManager({
           <ul className="mt-3 divide-y divide-line">
             {invites.map((inv) => (
               <li key={inv.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] text-ink">{inv.email}</p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-[13px] text-ink">{inv.email}</p>
+                    {isExpired(inv) ? (
+                      <StatusPill tone="expired">Expired</StatusPill>
+                    ) : (
+                      <StatusPill tone="invited">Invited</StatusPill>
+                    )}
+                  </div>
                   <p className="text-[12px] text-faint">
-                    {ROLE_META[inv.role].label} · expires {new Date(inv.expires_at).toLocaleDateString("en-GB")}
+                    {ROLE_META[inv.role].label} · {isExpired(inv) ? "expired" : "expires"}{" "}
+                    {new Date(inv.expires_at).toLocaleDateString("en-GB")}
                   </p>
                 </div>
-                <button
-                  onClick={() => cancel(inv.id)}
-                  disabled={cancelId === inv.id}
-                  className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
-                >
-                  <X className="h-3.5 w-3.5" /> {cancelId === inv.id ? "Cancelling…" : "Cancel"}
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    onClick={() => resend(inv)}
+                    disabled={resendId === inv.id}
+                    className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
+                  >
+                    {resendId === inv.id ? "Resending…" : "Resend"}
+                  </button>
+                  <button
+                    onClick={() => cancel(inv.id)}
+                    disabled={cancelId === inv.id}
+                    className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
+                  >
+                    <X className="h-3.5 w-3.5" /> {cancelId === inv.id ? "Cancelling…" : "Cancel"}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

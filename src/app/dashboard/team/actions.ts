@@ -44,6 +44,40 @@ export async function cancelStaffInvite(inviteId: string): Promise<{ error: stri
   return { error: null };
 }
 
+/** Re-send a pending invite's email (WEB-239) — re-invokes the send-staff-invite edge fn. */
+export async function resendStaffInvite(
+  email: string,
+  role: "admin" | "employee",
+): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in" };
+
+  const { error } = await supabase.functions.invoke("send-staff-invite", {
+    body: { email: email.trim().toLowerCase(), role },
+  });
+  if (error) return { error: "Couldn't resend the invite. Try again." };
+
+  revalidatePath("/dashboard/team");
+  return { error: null };
+}
+
+/**
+ * Remove a staff member from the account (WEB-239). Uses the server-guarded
+ * `remove_staff` RPC — verifies the caller is an owner/admin, refuses to remove
+ * the owner or yourself, and detaches the member from the account.
+ */
+export async function removeStaff(staffId: string): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_staff", { p_staff_id: staffId });
+  if (error) return { error: error.message };
+
+  revalidatePath("/dashboard/team");
+  return { error: null };
+}
+
 /** Grant/revoke one capability for an employee (server verifies admin + target). */
 export async function setStaffPermission(
   staffId: string,
