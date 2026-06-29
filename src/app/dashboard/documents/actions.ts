@@ -17,6 +17,7 @@ export async function addDocument(meta: {
   jobId?: string | null;
   projectId?: string | null;
   kind?: string | null;
+  folderId?: string | null;
 }): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
@@ -30,6 +31,7 @@ export async function addDocument(meta: {
     job_id: meta.jobId ?? null,
     project_id: meta.projectId ?? null,
     kind: meta.kind ?? null,
+    folder_id: meta.folderId ?? null,
   });
   if (error) return { error: error.message };
   revalidatePath("/dashboard/documents");
@@ -53,5 +55,67 @@ export async function deleteDocument(
   revalidatePath("/dashboard/documents");
   if (opts?.jobId) revalidatePath(`/dashboard/jobs/${opts.jobId}`);
   if (opts?.projectId) revalidatePath(`/dashboard/projects/${opts.projectId}`);
+  return { error: null };
+}
+
+// ── Folders + tags — organise the Document Folder (WEB-261) ──────────────────
+
+export async function createFolder(name: string): Promise<{ error: string | null; id?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const clean = name.trim();
+  if (!clean) return { error: "Name required" };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("folders")
+    .insert({ electrician_id: ctx.userId, name: clean })
+    .select("id")
+    .single();
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/documents");
+  return { error: null, id: data?.id };
+}
+
+export async function renameFolder(id: string, name: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const clean = name.trim();
+  if (!clean) return { error: "Name required" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("folders").update({ name: clean }).eq("id", id).eq("electrician_id", ctx.userId);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/documents");
+  return { error: null };
+}
+
+/** Delete a folder — its documents fall back to Unfiled (folder_id → null via FK). */
+export async function deleteFolder(id: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("folders").delete().eq("id", id).eq("electrician_id", ctx.userId);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/documents");
+  return { error: null };
+}
+
+export async function moveDocument(id: string, folderId: string | null): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("documents").update({ folder_id: folderId }).eq("id", id).eq("electrician_id", ctx.userId);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/documents");
+  return { error: null };
+}
+
+export async function setDocumentTags(id: string, tags: string[]): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const clean = Array.from(new Set(tags.map((t) => t.trim()).filter(Boolean)));
+  const supabase = await createClient();
+  const { error } = await supabase.from("documents").update({ tags: clean }).eq("id", id).eq("electrician_id", ctx.userId);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/documents");
   return { error: null };
 }

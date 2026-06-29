@@ -2,12 +2,22 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Upload, FileText, Download, Trash2, Loader2, Folder, X } from "@/lib/icons";
+import { Upload, FileText, Download, Trash2, Loader2, Folder, X, Plus, Tag, Check, ArrowRight } from "@/lib/icons";
 import { createClient } from "@/lib/supabase/client";
-import { addDocument, deleteDocument } from "@/app/dashboard/documents/actions";
-import type { DocItem } from "@/lib/documents";
+import {
+  addDocument,
+  deleteDocument,
+  createFolder,
+  renameFolder,
+  deleteFolder,
+  moveDocument,
+  setDocumentTags,
+} from "@/app/dashboard/documents/actions";
+import { RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
+import { LabelChip } from "./StatusBadge";
+import type { DocItem, Folder as FolderT } from "@/lib/documents";
 
-/** Document Folder library (WEB-128 / WEB-148): upload, list, in-app preview, download, delete. */
+/** Document Folder library (WEB-128 / WEB-148 / WEB-261): upload, folders + tags, preview, download, delete. */
 function fmtSize(n: number | null): string {
   if (!n) return "—";
   if (n < 1024) return `${n} B`;
@@ -26,11 +36,89 @@ function kindOf(d: DocItem): Kind {
   return "other";
 }
 
+/** Rail row — selected = subtle grey highlight (design #2), never an onyx/blue fill. */
+function railClass(active: boolean): string {
+  return `flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors ${
+    active ? "bg-canvas font-medium text-ink" : "text-muted hover:bg-canvas hover:text-ink"
+  }`;
+}
+
+/** "Move to" submenu for a document. */
+function MoveSub({ docFolderId, folders, onMove }: { docFolderId: string | null; folders: FolderT[]; onMove: (fid: string | null) => void }) {
+  return (
+    <CMSub icon={Folder} label="Move to">
+      <CMItem onSelect={() => onMove(null)}>
+        <span className="flex w-full items-center justify-between gap-2">
+          Unfiled
+          {docFolderId === null ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+        </span>
+      </CMItem>
+      {folders.map((f) => (
+        <CMItem key={f.id} onSelect={() => onMove(f.id)}>
+          <span className="flex w-full items-center justify-between gap-2">
+            {f.name}
+            {docFolderId === f.id ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+          </span>
+        </CMItem>
+      ))}
+    </CMSub>
+  );
+}
+
+/** Tag editor submenu — add (type + Enter) / remove (click a chip); persists live. */
+function TagSub({ value, onPersist }: { value: string[]; onPersist: (next: string[]) => void }) {
+  const [tags, setTags] = useState<string[]>(value);
+  const [draft, setDraft] = useState("");
+  function apply(next: string[]) {
+    setTags(next);
+    onPersist(next);
+  }
+  return (
+    <CMSub icon={Tag} label="Tags" preview={tags.length ? String(tags.length) : undefined}>
+      <div className="p-1.5">
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") {
+              const v = draft.trim();
+              if (v && !tags.includes(v)) apply([...tags, v]);
+              setDraft("");
+            }
+          }}
+          placeholder="Add a tag…"
+          className="w-full rounded-lg border border-line bg-canvas px-2 py-1.5 text-[13px] text-ink outline-none focus:border-ink/40"
+        />
+        {tags.length > 0 ? (
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {tags.map((t) => (
+              <button
+                key={t}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  apply(tags.filter((x) => x !== t));
+                }}
+                className="flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 transition-colors hover:bg-canvas"
+              >
+                <LabelChip name={t} size="sm" />
+                <X className="h-3 w-3 text-faint" />
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </CMSub>
+  );
+}
+
 export default function DocumentsLibrary({
   docs,
+  folders,
   electricianId,
 }: {
   docs: DocItem[];
+  folders: FolderT[];
   electricianId: string;
 }) {
   const router = useRouter();
@@ -38,6 +126,12 @@ export default function DocumentsLibrary({
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Folder + tag filters (WEB-261). folderSel: null = All · "unfiled" · a folder id.
+  const [folderSel, setFolderSel] = useState<string | null>(null);
+  const [tag, setTag] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [folderName, setFolderName] = useState("");
 
   // In-app viewer (WEB-148)
   const [viewing, setViewing] = useState<DocItem | null>(null);
@@ -60,11 +154,36 @@ export default function DocumentsLibrary({
     };
   }, [viewing]);
 
+  const allTags = [...new Set(docs.flatMap((d) => d.tags))].sort((a, b) => a.localeCompare(b));
+  const hasUnfiled = docs.some((d) => d.folderId === null);
+  const countIn = (fid: string | "unfiled") =>
+    docs.filter((d) => (fid === "unfiled" ? d.folderId === null : d.folderId === fid)).length;
+  const shown = docs.filter(
+    (d) =>
+      (folderSel === null || (folderSel === "unfiled" ? d.folderId === null : d.folderId === folderSel)) &&
+      (tag === null || d.tags.includes(tag)),
+  );
+
+  function run(fn: () => Promise<{ error: string | null }>) {
+    start(async () => {
+      await fn();
+      router.refresh();
+    });
+  }
+
+  function addFolder() {
+    const name = folderName.trim();
+    setAdding(false);
+    setFolderName("");
+    if (name) run(() => createFolder(name));
+  }
+
   async function onFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
     setBusy(true);
     setError(null);
     const supabase = createClient();
+    const targetFolder = folderSel && folderSel !== "unfiled" ? folderSel : null;
     for (const file of Array.from(files)) {
       const safe = file.name.replace(/[^\w.\-]+/g, "_");
       const path = `${electricianId}/${Date.now()}-${safe}`;
@@ -73,7 +192,8 @@ export default function DocumentsLibrary({
         setError(upErr.message);
         continue;
       }
-      const res = await addDocument({ name: file.name, path, size: file.size, mime: file.type });
+      // Drop new files straight into the selected folder (Unfiled / All → none).
+      const res = await addDocument({ name: file.name, path, size: file.size, mime: file.type, folderId: targetFolder });
       if (res.error) setError(res.error);
     }
     setBusy(false);
@@ -101,71 +221,194 @@ export default function DocumentsLibrary({
   }
 
   return (
-    <div>
-      <div className="mb-4 flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={busy}
-          className="inline-flex h-[38px] items-center gap-2 rounded-full bg-paper px-4 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas disabled:opacity-50"
-        >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-          Upload
+    <div className="flex gap-6">
+      {/* ── Folder + tag rail ─────────────────────────────────────────────── */}
+      <aside className="w-52 shrink-0 space-y-5">
+        <button onClick={() => setFolderSel(null)} className={railClass(folderSel === null)}>
+          <Folder className="h-4 w-4 shrink-0" />
+          <span className="flex-1">All documents</span>
+          <span className="text-[12px] text-faint">{docs.length}</span>
         </button>
-        <input ref={inputRef} type="file" multiple className="hidden" onChange={(e) => onFiles(e.target.files)} />
-        {error ? <span className="text-[13px] text-red-600">{error}</span> : null}
-      </div>
 
-      {docs.length === 0 ? (
-        <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-line text-center">
-          <Folder className="h-8 w-8 text-faint" />
-          <p className="mt-3 text-[15px] font-medium text-ink">No documents yet</p>
-          <p className="mt-1 max-w-sm text-[13px] text-faint">
-            Upload certificates, quotes, compliance docs, manuals — anything you want one click away.
-          </p>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-2xl border border-line">
-          {docs.map((d, i) => (
-            <div
-              key={d.id}
-              onClick={() => setViewing(d)}
-              className={`group flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-canvas ${i > 0 ? "border-t border-line" : ""}`}
-            >
-              <FileText className="h-5 w-5 shrink-0 text-faint" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-medium text-ink">{d.name}</p>
-                <p className="text-[12px] text-faint">
-                  {fmtSize(d.size)} · {d.createdAtLabel}
-                </p>
+        <div>
+          <p className="mb-1 px-2.5 text-[11px] font-medium text-faint">Folders</p>
+          <div className="space-y-0.5">
+            {folders.map((f) => (
+              <div key={f.id} className="group flex items-center">
+                <button onClick={() => setFolderSel(f.id)} className={railClass(folderSel === f.id)}>
+                  <Folder className="h-4 w-4 shrink-0" />
+                  <span className="flex-1 truncate">{f.name}</span>
+                  <span className="text-[12px] text-faint">{countIn(f.id)}</span>
+                </button>
+                <span onClick={(e) => e.stopPropagation()}>
+                  <RowDots
+                    menu={
+                      <>
+                        <CMItem
+                          onSelect={() => {
+                            const n = window.prompt("Rename folder", f.name);
+                            if (n && n.trim()) run(() => renameFolder(f.id, n));
+                          }}
+                        >
+                          Rename
+                        </CMItem>
+                        <CMItem
+                          danger
+                          onSelect={() => {
+                            if (window.confirm(`Delete "${f.name}"? Its files become Unfiled.`)) {
+                              if (folderSel === f.id) setFolderSel(null);
+                              run(() => deleteFolder(f.id));
+                            }
+                          }}
+                        >
+                          Delete
+                        </CMItem>
+                      </>
+                    }
+                  />
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  download(d.path);
-                }}
-                title="Download"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-muted opacity-0 transition hover:bg-paper hover:text-ink group-hover:opacity-100"
-              >
-                <Download className="h-4 w-4" />
+            ))}
+
+            {hasUnfiled ? (
+              <button onClick={() => setFolderSel("unfiled")} className={railClass(folderSel === "unfiled")}>
+                <Folder className="h-4 w-4 shrink-0 opacity-50" />
+                <span className="flex-1">Unfiled</span>
+                <span className="text-[12px] text-faint">{countIn("unfiled")}</span>
               </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  remove(d);
+            ) : null}
+
+            {adding ? (
+              <input
+                autoFocus
+                value={folderName}
+                onChange={(e) => setFolderName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addFolder();
+                  if (e.key === "Escape") {
+                    setAdding(false);
+                    setFolderName("");
+                  }
                 }}
-                disabled={pending}
-                title="Delete"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-muted opacity-0 transition hover:bg-paper hover:text-red-600 group-hover:opacity-100 disabled:opacity-50"
+                onBlur={addFolder}
+                placeholder="Folder name…"
+                className="w-full rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[13px] text-ink outline-none focus:border-ink/40"
+              />
+            ) : (
+              <button
+                onClick={() => setAdding(true)}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-faint transition-colors hover:bg-canvas hover:text-ink"
               >
-                <Trash2 className="h-4 w-4" />
+                <Plus className="h-4 w-4 shrink-0" />
+                New folder
               </button>
-            </div>
-          ))}
+            )}
+          </div>
         </div>
-      )}
+
+        {allTags.length > 0 ? (
+          <div>
+            <p className="mb-1 px-2.5 text-[11px] font-medium text-faint">Tags</p>
+            <div className="space-y-0.5">
+              {allTags.map((t) => (
+                <button key={t} onClick={() => setTag(tag === t ? null : t)} className={railClass(tag === t)}>
+                  <Tag className="h-4 w-4 shrink-0" />
+                  <span className="flex-1 truncate">{t}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </aside>
+
+      {/* ── Main ──────────────────────────────────────────────────────────── */}
+      <div className="min-w-0 flex-1">
+        <div className="mb-4 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            disabled={busy}
+            className="inline-flex h-[38px] items-center gap-2 rounded-full bg-paper px-4 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas disabled:opacity-50"
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+            Upload
+          </button>
+          <input ref={inputRef} type="file" multiple className="hidden" onChange={(e) => onFiles(e.target.files)} />
+          {tag ? (
+            <button onClick={() => setTag(null)} className="flex items-center gap-1 text-[13px] text-muted hover:text-ink">
+              <X className="h-3.5 w-3.5" /> Tag: {tag}
+            </button>
+          ) : null}
+          {error ? <span className="text-[13px] text-red-600">{error}</span> : null}
+        </div>
+
+        {shown.length === 0 ? (
+          <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-line text-center">
+            <Folder className="h-8 w-8 text-faint" />
+            <p className="mt-3 text-[15px] font-medium text-ink">
+              {docs.length === 0 ? "No documents yet" : "Nothing here"}
+            </p>
+            <p className="mt-1 max-w-sm text-[13px] text-faint">
+              {docs.length === 0
+                ? "Upload certificates, quotes, compliance docs, manuals — anything you want one click away."
+                : "No documents match this folder/tag."}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-line">
+            {shown.map((d, i) => (
+              <div
+                key={d.id}
+                onClick={() => setViewing(d)}
+                className={`group flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-canvas ${i > 0 ? "border-t border-line" : ""}`}
+              >
+                <FileText className="h-5 w-5 shrink-0 text-faint" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-medium text-ink">{d.name}</p>
+                  <p className="text-[12px] text-faint">
+                    {fmtSize(d.size)} · {d.createdAtLabel}
+                  </p>
+                  {d.tags.length > 0 ? (
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {d.tags.map((t) => (
+                        <LabelChip key={t} name={t} size="sm" />
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                <span onClick={(e) => e.stopPropagation()}>
+                  <RowDots
+                    menu={
+                      <>
+                        <CMItem icon={ArrowRight} onSelect={() => setViewing(d)}>
+                          Open
+                        </CMItem>
+                        <MoveSub docFolderId={d.folderId} folders={folders} onMove={(fid) => run(() => moveDocument(d.id, fid))} />
+                        <TagSub
+                          value={d.tags}
+                          onPersist={(next) =>
+                            start(async () => {
+                              await setDocumentTags(d.id, next);
+                              router.refresh();
+                            })
+                          }
+                        />
+                        <CMSep />
+                        <CMItem icon={Download} onSelect={() => download(d.path)}>
+                          Download
+                        </CMItem>
+                        <CMItem icon={Trash2} danger onSelect={() => remove(d)}>
+                          Delete
+                        </CMItem>
+                      </>
+                    }
+                  />
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {viewing ? (
         <div
