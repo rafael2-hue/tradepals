@@ -169,11 +169,30 @@ export type CustomerHistoryRow = {
   createdAt: string | null;
 };
 
+/** A customer's invoice, derived from one of their jobs (WEB-244). */
+export type CustomerInvoiceRow = {
+  jobId: string;
+  amount: number;
+  paid: boolean;
+  status: string;
+  createdAt: string | null;
+};
+
+/** A customer's quote/estimate, derived from one of their jobs (WEB-244). */
+export type CustomerQuoteRow = {
+  jobId: string;
+  estimate: number;
+  official: boolean;
+  createdAt: string | null;
+};
+
 export type CustomerDetail = {
   customer: Customer;
   isContact: boolean;
   history: CustomerHistoryRow[];
   certs: LinkedCert[];
+  invoices: CustomerInvoiceRow[];
+  quotes: CustomerQuoteRow[];
 };
 
 async function buildDetail(
@@ -190,6 +209,29 @@ async function buildDetail(
     createdAt: j.created_at,
   }));
 
+  // Invoices + Quotes derived from the customer's jobs (WEB-244) — no schema change.
+  const invoices: CustomerInvoiceRow[] = mine
+    .filter((j) => j.invoice_amount != null || isPaid(j) || (!!j.invoice_status && j.invoice_status !== "none" && j.invoice_status !== "unpaid"))
+    .map((j) => ({
+      jobId: j.id,
+      amount: j.invoice_amount ?? jobValue(j),
+      paid: isPaid(j),
+      status: isPaid(j) ? "Paid" : "Invoiced",
+      createdAt: j.created_at,
+    }));
+
+  const quotes: CustomerQuoteRow[] = mine
+    .map((j) => {
+      const q = j.official_quote ?? j.quote;
+      return {
+        jobId: j.id,
+        estimate: q?.total_estimate_high ?? q?.total_estimate_low ?? 0,
+        official: !!j.official_quote,
+        createdAt: j.created_at,
+      };
+    })
+    .filter((x) => x.estimate > 0);
+
   let certs: LinkedCert[] = [];
   const jobIds = mine.map((j) => j.id);
   if (jobIds.length > 0) {
@@ -205,7 +247,7 @@ async function buildDetail(
     }));
   }
 
-  return { customer, isContact, history, certs };
+  return { customer, isContact, history, certs, invoices, quotes };
 }
 
 export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDetail | null> {

@@ -54,7 +54,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     );
   }
 
-  const { customer: c, history, certs } = detail;
+  const { customer: c, history, certs, invoices, quotes } = detail;
   const cid = c.contactId; // first-class contact → inline-editable (WEB-242)
   const displayName = c.name.trim() || "New customer"; // breadcrumb/title; the heading stays empty → placeholder (WEB-250)
   const [others, staff, contactNotes, contactEvents, duplicates] = await Promise.all([
@@ -327,6 +327,57 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                   </table>
                 )}
               </CollapsibleCard>
+
+              {/* Invoices + Quotes — derived from the customer's jobs (WEB-244) */}
+              {canViewMoney && invoices.length > 0 ? (
+                <CollapsibleCard title="Invoices" count={invoices.length}>
+                  <ul className="space-y-0.5">
+                    {invoices.map((inv) => (
+                      <li key={inv.jobId}>
+                        <Link
+                          href={`/dashboard/jobs/${inv.jobId}`}
+                          className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-canvas"
+                        >
+                          <span className="text-[13px]">
+                            <span className={inv.paid ? "font-medium text-green-600" : "text-muted"}>{inv.status}</span>
+                            {inv.createdAt ? (
+                              <span className="ml-2 text-[12px] text-faint">
+                                {new Date(inv.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="text-[13px] font-medium text-ink">{gbp(inv.amount)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </CollapsibleCard>
+              ) : null}
+
+              {canViewMoney && quotes.length > 0 ? (
+                <CollapsibleCard title="Quotes" count={quotes.length}>
+                  <ul className="space-y-0.5">
+                    {quotes.map((q) => (
+                      <li key={q.jobId}>
+                        <Link
+                          href={`/dashboard/jobs/${q.jobId}`}
+                          className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-canvas"
+                        >
+                          <span className="text-[13px]">
+                            <span className="text-muted">{q.official ? "Official quote" : "Estimate"}</span>
+                            {q.createdAt ? (
+                              <span className="ml-2 text-[12px] text-faint">
+                                {new Date(q.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="text-[13px] font-medium text-ink">{gbp(q.estimate)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </CollapsibleCard>
+              ) : null}
 
               {certs.length > 0 ? (
                 <CollapsibleCard title="Certificates" count={certs.length}>
