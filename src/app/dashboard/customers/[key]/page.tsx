@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ShieldCheck } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
-import { getCustomer, listContactsLite } from "@/lib/customers";
+import { getCustomer, listContactsLite, findContactDuplicates } from "@/lib/customers";
 import { listStaff } from "@/lib/jobs";
 import { JOB_STATUS_META, type JobEvent } from "@/lib/jobs-types";
 import { getContactNotes, getContactEvents } from "@/lib/contact-notes";
@@ -19,6 +19,8 @@ import CustomerProperties from "@/components/dashboard/CustomerProperties";
 import CustomerRecordMenu from "@/components/dashboard/CustomerRecordMenu";
 import CustomerKindToggle from "@/components/dashboard/CustomerKindToggle";
 import PreferredContactPicker from "@/components/dashboard/PreferredContactPicker";
+import CustomerTags from "@/components/dashboard/CustomerTags";
+import DuplicateWarning from "@/components/dashboard/DuplicateWarning";
 import ContactNotes from "@/components/dashboard/ContactNotes";
 import JobActivity from "@/components/dashboard/JobActivity";
 
@@ -55,11 +57,12 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const { customer: c, history, certs } = detail;
   const cid = c.contactId; // first-class contact → inline-editable (WEB-242)
   const displayName = c.name.trim() || "New customer"; // breadcrumb/title; the heading stays empty → placeholder (WEB-250)
-  const [others, staff, contactNotes, contactEvents] = await Promise.all([
+  const [others, staff, contactNotes, contactEvents, duplicates] = await Promise.all([
     cid ? listContactsLite(ctx, cid) : Promise.resolve([] as { id: string; name: string }[]),
     listStaff(ctx),
     cid ? getContactNotes(cid, ctx.userId) : Promise.resolve([] as AuthoredNote[]),
     cid ? getContactEvents(cid) : Promise.resolve([] as JobEvent[]),
+    cid ? findContactDuplicates(ctx, cid) : Promise.resolve([] as { id: string; name: string }[]),
   ]);
   const ownerName = staff.find((s) => s.id === c.assignedTo)?.name ?? "Unassigned";
 
@@ -85,6 +88,9 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           {/* Main panel — inline-editable (WEB-242) */}
           <Panel className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto">
             <div className="space-y-6 p-5 sm:p-6">
+              {/* De-dupe warning (WEB-245) */}
+              {cid && duplicates.length ? <DuplicateWarning contactId={cid} duplicates={duplicates} /> : null}
+
               {/* Name */}
               {cid ? (
                 <InlineField
@@ -111,6 +117,14 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                     await updateContactFields(cid, { kind: v });
                   }}
                 />
+              ) : null}
+
+              {/* Tags / segments (WEB-245) */}
+              {cid ? (
+                <section>
+                  <h2 className="mb-2 text-[13px] font-semibold text-ink">Tags</h2>
+                  <CustomerTags contactId={cid} tags={c.tags ?? []} />
+                </section>
               ) : null}
 
               {/* Stats */}

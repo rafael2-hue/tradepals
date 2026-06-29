@@ -224,6 +224,23 @@ export async function setContactArchived(id: string, archived: boolean): Promise
   return { error: null };
 }
 
+/** Set a customer's tags / segments (WEB-245) — deduped + trimmed. */
+export async function setContactTags(id: string, tags: string[]): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const clean = Array.from(new Set(tags.map((t) => t.trim()).filter(Boolean)));
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("contacts")
+    .update({ tags: clean, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("electrician_id", ctx.userId);
+  if (error) return { error: error.message };
+  revalidatePath(`/dashboard/customers/c:${id}`);
+  revalidatePath("/dashboard/customers");
+  return { error: null };
+}
+
 /** Merge `dupId` into `primaryId`: move the duplicate's linked jobs, backfill any
  *  fields the primary is missing, then delete the duplicate (WEB-50). */
 export async function mergeContacts(primaryId: string, dupId: string): Promise<{ error: string | null }> {

@@ -54,6 +54,7 @@ type ContactRow = {
   notes: string | null;
   created_at: string | null;
   favourite?: boolean | null;
+  tags?: string[] | null;
   assigned_to?: string | null;
   updated_at?: string | null;
   kind?: string | null;
@@ -112,7 +113,7 @@ async function fetchContacts(ctx: AuthCtx): Promise<ContactRow[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("contacts")
-    .select("id, name, email, phone, address, notes, created_at, favourite")
+    .select("id, name, email, phone, address, notes, created_at, favourite, tags")
     .eq("electrician_id", ctx.userId)
     .eq("archived", false)
     .order("created_at", { ascending: false });
@@ -154,6 +155,7 @@ export async function listCustomers(ctx: AuthCtx): Promise<Customer[]> {
         lifetimeValue: mine.filter(isPaid).reduce((s, j) => s + jobValue(j), 0),
         lastActivity: mine[0]?.created_at ?? ct.created_at,
         favourite: ct.favourite ?? false,
+        tags: ct.tags ?? [],
       };
     })
     .sort((a, b) => (b.lastActivity ? +new Date(b.lastActivity) : 0) - (a.lastActivity ? +new Date(a.lastActivity) : 0));
@@ -213,7 +215,7 @@ export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDe
   const { data } = await supabase
     .from("contacts")
     .select(
-      "id, name, email, phone, address, notes, created_at, assigned_to, updated_at, kind, company_name, phone_alt, email_billing, preferred_contact, vat_number, payment_terms",
+      "id, name, email, phone, address, notes, created_at, assigned_to, updated_at, favourite, tags, kind, company_name, phone_alt, email_billing, preferred_contact, vat_number, payment_terms",
     )
     .eq("id", contactId)
     .eq("electrician_id", ctx.userId)
@@ -237,6 +239,8 @@ export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDe
     assignedTo: ct.assigned_to ?? null,
     createdAt: ct.created_at,
     updatedAt: ct.updated_at ?? null,
+    favourite: ct.favourite ?? false,
+    tags: ct.tags ?? [],
     kind: ct.kind ?? "individual",
     companyName: ct.company_name ?? null,
     phoneAlt: ct.phone_alt ?? null,
@@ -246,4 +250,36 @@ export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDe
     paymentTerms: ct.payment_terms ?? null,
   };
   return buildDetail(ctx, customer, true, mine);
+}
+
+/** Other contacts that look like duplicates of this one — same email / phone / name (WEB-245). */
+export async function findContactDuplicates(ctx: AuthCtx, contactId: string): Promise<{ id: string; name: string }[]> {
+  const supabase = await createClient();
+  const { data: self } = await supabase
+    .from("contacts")
+    .select("name, email, phone")
+    .eq("id", contactId)
+    .eq("electrician_id", ctx.userId)
+    .maybeSingle();
+  if (!self) return [];
+  const s = self as { name: string | null; email: string | null; phone: string | null };
+  const email = s.email?.trim().toLowerCase() || "";
+  const phone = s.phone?.trim() || "";
+  const name = s.name?.trim().toLowerCase() || "";
+  if (!email && !phone && !name) return [];
+
+  const { data } = await supabase
+    .from("contacts")
+    .select("id, name, email, phone")
+    .eq("electrician_id", ctx.userId)
+    .eq("archived", false)
+    .neq("id", contactId);
+  return ((data ?? []) as { id: string; name: string | null; email: string | null; phone: string | null }[])
+    .filter(
+      (r) =>
+        (!!email && r.email?.trim().toLowerCase() === email) ||
+        (!!phone && r.phone?.trim() === phone) ||
+        (!!name && r.name?.trim().toLowerCase() === name),
+    )
+    .map((r) => ({ id: r.id, name: r.name?.trim() || "Unnamed customer" }));
 }
