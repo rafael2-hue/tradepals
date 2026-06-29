@@ -3,6 +3,7 @@ import { listJobs, listStaff } from "@/lib/jobs";
 import { createClient } from "@/lib/supabase/server";
 import Page from "@/components/dashboard/Page";
 import ScheduleView from "@/components/dashboard/ScheduleView";
+import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export default async function SchedulePage() {
 
   return (
     <Page breadcrumb={[{ label: "Workspace" }, { label: "Schedule" }]} title="Schedule" scroll={false}>
+      <RealtimeRefresh subs={[{ table: "jobs" }]} />
       <ScheduleView jobs={jobs} staff={staff} todayISO={todayISO} feedToken={feedToken} />
     </Page>
   );

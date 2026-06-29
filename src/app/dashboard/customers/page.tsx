@@ -5,6 +5,7 @@ import CustomersTable from "@/components/dashboard/CustomersTable";
 import CustomersActions from "@/components/dashboard/CustomersActions";
 import CustomersCreate from "@/components/dashboard/CustomersCreate";
 import { CustomersFilterProvider } from "@/components/dashboard/CustomersFilter";
+import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function CustomersPage() {
           </>
         }
       >
+        <RealtimeRefresh subs={[{ table: "contacts" }]} />
         <CustomersTable />
       </Page>
     </CustomersFilterProvider>

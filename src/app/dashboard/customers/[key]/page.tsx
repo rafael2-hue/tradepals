@@ -21,6 +21,7 @@ import CustomerKindToggle from "@/components/dashboard/CustomerKindToggle";
 import PreferredContactPicker from "@/components/dashboard/PreferredContactPicker";
 import CustomerTags from "@/components/dashboard/CustomerTags";
 import DuplicateWarning from "@/components/dashboard/DuplicateWarning";
+import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 import ContactNotes from "@/components/dashboard/ContactNotes";
 import JobActivity from "@/components/dashboard/JobActivity";
 
@@ -68,6 +69,16 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+      {cid ? (
+        <RealtimeRefresh
+          subs={[
+            { table: "contacts", filter: `id=eq.${cid}` },
+            { table: "contact_notes", filter: `contact_id=eq.${cid}` },
+            { table: "contact_events", filter: `contact_id=eq.${cid}` },
+            { table: "jobs", filter: `contact_id=eq.${cid}` },
+          ]}
+        />
+      ) : null}
       <RecordDetailsProvider>
         <PageHeader
           breadcrumb={[

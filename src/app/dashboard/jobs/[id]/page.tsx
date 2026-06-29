@@ -25,6 +25,7 @@ import AddressField from "@/components/dashboard/AddressField";
 import BackfillJobGeo from "@/components/dashboard/BackfillJobGeo";
 import JobProofOfWork from "@/components/dashboard/JobProofOfWork";
 import JobLinks from "@/components/dashboard/JobLinks";
+import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
 export const dynamic = "force-dynamic";
 
@@ -99,6 +100,13 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+      <RealtimeRefresh
+        subs={[
+          { table: "jobs", filter: `id=eq.${id}` },
+          { table: "job_notes", filter: `job_id=eq.${id}` },
+          { table: "job_events", filter: `job_id=eq.${id}` },
+        ]}
+      />
       <RecordDetailsProvider>
         <PageHeader
           breadcrumb={[{ label: "Workspace" }, { label: "Jobs", href: "/dashboard/jobs" }, { label: displayName }]}

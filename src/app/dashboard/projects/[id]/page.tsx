@@ -24,6 +24,7 @@ import SnagList from "@/components/dashboard/SnagList";
 import ProjectLinks from "@/components/dashboard/ProjectLinks";
 import ProjectRecordMenu from "@/components/dashboard/ProjectRecordMenu";
 import ProjectComments from "@/components/dashboard/ProjectComments";
+import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 import { getProjectComments } from "@/lib/project-comments";
 
 export const dynamic = "force-dynamic";
@@ -75,6 +76,13 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+      <RealtimeRefresh
+        subs={[
+          { table: "projects", filter: `id=eq.${id}` },
+          { table: "project_members", filter: `project_id=eq.${id}` },
+          { table: "project_comments", filter: `project_id=eq.${id}` },
+        ]}
+      />
       <RecordDetailsProvider>
         <PageHeader
           breadcrumb={[

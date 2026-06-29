@@ -6,6 +6,7 @@ import { JobsFilterProvider } from "@/components/dashboard/JobsFilter";
 import JobsToolbar from "@/components/dashboard/JobsToolbar";
 import JobsCreate from "@/components/dashboard/JobsCreate";
 import UseTemplateButton from "@/components/dashboard/UseTemplateButton";
+import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +45,7 @@ export default async function JobsPage({
           </>
         }
       >
+        <RealtimeRefresh subs={[{ table: "jobs" }]} />
         <JobsTable />
       </Page>
     </JobsFilterProvider>

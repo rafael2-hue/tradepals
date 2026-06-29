@@ -4,6 +4,7 @@ import Page from "@/components/dashboard/Page";
 import ProjectsTable from "@/components/dashboard/ProjectsTable";
 import ProjectsCreate from "@/components/dashboard/ProjectsCreate";
 import UseTemplateButton from "@/components/dashboard/UseTemplateButton";
+import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export default async function ProjectsPage() {
         </>
       }
     >
+      <RealtimeRefresh subs={[{ table: "projects" }, { table: "project_members" }]} />
       <ProjectsTable rows={rows} />
     </Page>
   );
