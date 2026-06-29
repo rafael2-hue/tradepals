@@ -368,9 +368,12 @@ export async function setJobContact(
 
 export async function markComplete(jobId: string): Promise<{ error: string | null; invoiceSent?: boolean; note?: string }> {
   const supabase = await createClient();
+  // WEB-264: don't set the dead `payment_status:'released'` (never read; and if the
+  // auto-send below failed it stranded the job there). Completion is a work-stage
+  // change only — sendInvoice sets payment_status to 'invoiced'/'paid' when it runs.
   const { error } = await supabase
     .from("jobs")
-    .update({ payment_status: "released", completed_at: new Date().toISOString(), work_status: "completed" })
+    .update({ completed_at: new Date().toISOString(), work_status: "completed" })
     .eq("id", jobId);
   if (error) return { error: error.message };
   await supabase.rpc("append_job_event", {
@@ -392,12 +395,30 @@ export async function markComplete(jobId: string): Promise<{ error: string | nul
   return { error: null, invoiceSent, note };
 }
 
+/** Lock the invoice amount from the job at invoice/paid time (WEB-264) — mirrors sendInvoice. */
+type LockAmtRow = {
+  quote: { total_estimate_high?: number | null; total_estimate_low?: number | null } | null;
+  official_quote: { total_estimate_high?: number | null; total_estimate_low?: number | null } | null;
+  invoice_amount: number | null;
+};
+async function lockedInvoiceAmount(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  jobId: string,
+): Promise<number | null> {
+  const { data } = await supabase.from("jobs").select("quote, official_quote, invoice_amount").eq("id", jobId).maybeSingle();
+  const r = (data ?? {}) as LockAmtRow;
+  const q = r.official_quote ?? r.quote;
+  return r.invoice_amount ?? q?.total_estimate_high ?? q?.total_estimate_low ?? null;
+}
+
 export async function markInvoiced(jobId: string): Promise<{ error: string | null }> {
   const supabase = await createClient();
   const sentAt = new Date().toISOString();
+  // WEB-264: lock the amount so it can't float if the job value is edited afterwards.
+  const amount = await lockedInvoiceAmount(supabase, jobId);
   const { error } = await supabase
     .from("jobs")
-    .update({ invoice_status: "sent", invoice_sent_at: sentAt, work_status: "invoiced" })
+    .update({ invoice_amount: amount, invoice_status: "sent", invoice_sent_at: sentAt, work_status: "invoiced" })
     .eq("id", jobId);
   if (error) return { error: error.message };
   await supabase.rpc("append_job_event", {
@@ -413,9 +434,11 @@ export async function markInvoiced(jobId: string): Promise<{ error: string | nul
 export async function markPaid(jobId: string): Promise<{ error: string | null }> {
   const supabase = await createClient();
   const paidAt = new Date().toISOString();
+  // WEB-264: lock the amount (keeps an already-set invoice_amount; else derives from the quote).
+  const amount = await lockedInvoiceAmount(supabase, jobId);
   const { error } = await supabase
     .from("jobs")
-    .update({ payment_status: "paid", invoice_status: "paid", invoice_paid_at: paidAt, work_status: "paid" })
+    .update({ invoice_amount: amount, payment_status: "paid", invoice_status: "paid", invoice_paid_at: paidAt, work_status: "paid" })
     .eq("id", jobId);
   if (error) return { error: error.message };
   await supabase.rpc("append_job_event", {
