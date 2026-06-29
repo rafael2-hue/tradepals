@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthContext } from "@/lib/auth";
+import { deriveAccess } from "@/lib/access";
 import { PRICING_ADJ_MIN, PRICING_ADJ_MAX, type AiTraining } from "@/lib/ai-training-types";
 
 /**
@@ -12,11 +14,11 @@ import { PRICING_ADJ_MIN, PRICING_ADJ_MAX, type AiTraining } from "@/lib/ai-trai
  * untouched. Falls back to insert if the row doesn't exist yet.
  */
 export async function saveAiTraining(input: AiTraining): Promise<{ error: string | null }> {
+  // WEB-276: editing AI training (pricing/instructions → syncs to mobile quotes) requires train_ai.
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("train_ai")) return { error: "You don't have permission to edit AI training." };
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "Not signed in" };
 
   const rate = (s: string): number | null => {
     const n = parseFloat(s);
@@ -55,14 +57,14 @@ export async function saveAiTraining(input: AiTraining): Promise<{ error: string
   const { data: updated, error } = await supabase
     .from("ai_training")
     .update(payload)
-    .eq("electrician_id", user.id)
+    .eq("electrician_id", ctx.userId)
     .select("id");
   if (error) return { error: error.message };
 
   if (!updated || updated.length === 0) {
     const { error: insErr } = await supabase
       .from("ai_training")
-      .insert({ electrician_id: user.id, ...payload });
+      .insert({ electrician_id: ctx.userId, ...payload });
     if (insErr) return { error: insErr.message };
   }
 

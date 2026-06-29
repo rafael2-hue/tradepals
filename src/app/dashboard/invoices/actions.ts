@@ -110,6 +110,9 @@ export async function sendInvoice(jobId: string, opts?: { keepWorkStatus?: boole
  * timeline event; the Stripe webhook does this automatically for real payments,
  * this is the manual "I was paid out-of-band" path. */
 export async function markInvoicePaid(jobId: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("view_financials")) return { error: "You don't have permission to mark invoices paid." }; // WEB-276
   const supabase = await createClient();
   const paidAt = new Date().toISOString();
   const { error } = await supabase

@@ -227,6 +227,12 @@ export async function updateJobFields(
     value?: number;
   },
 ): Promise<{ error: string | null }> {
+  // WEB-276: editing the money value requires view_financials (other fields don't).
+  if (patch.value !== undefined) {
+    const { ctx } = await getAuthContext();
+    if (!ctx) return { error: "Not signed in" };
+    if (!deriveAccess(ctx).can("view_financials")) return { error: "You don't have permission to change the job value." };
+  }
   const supabase = await createClient();
   const { data, error: readErr } = await supabase.from("jobs").select("official_quote, quote").eq("id", jobId).maybeSingle();
   if (readErr) return { error: readErr.message };
@@ -412,6 +418,9 @@ async function lockedInvoiceAmount(
 }
 
 export async function markInvoiced(jobId: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("view_financials")) return { error: "You don't have permission to manage invoices." }; // WEB-276
   const supabase = await createClient();
   const sentAt = new Date().toISOString();
   // WEB-264: lock the amount so it can't float if the job value is edited afterwards.
@@ -432,6 +441,9 @@ export async function markInvoiced(jobId: string): Promise<{ error: string | nul
 }
 
 export async function markPaid(jobId: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("view_financials")) return { error: "You don't have permission to mark jobs paid." }; // WEB-276
   const supabase = await createClient();
   const paidAt = new Date().toISOString();
   // WEB-264: lock the amount (keeps an already-set invoice_amount; else derives from the quote).

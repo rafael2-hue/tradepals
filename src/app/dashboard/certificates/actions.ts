@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
+import { deriveAccess } from "@/lib/access";
 import { callGeminiJSON } from "@/lib/gemini";
 import type { CertEditFields, CertObservationInput, CertCircuitInput, CertStatus } from "@/lib/certificates-types";
 
@@ -199,6 +200,7 @@ export async function createBlueprintFromImage(
 ): Promise<{ error: string | null; id?: string }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("cert_templates")) return { error: "You don't have permission to manage certificate templates." }; // WEB-276
   if (!base64) return { error: "Choose an image to scan." };
   const supabase = await createClient();
   const id = crypto.randomUUID();
@@ -247,6 +249,7 @@ export async function createBlueprintFromImage(
 export async function renameBlueprint(id: string, name: string): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("cert_templates")) return { error: "You don't have permission to manage certificate templates." }; // WEB-276
   if (!name.trim()) return { error: "Name is required." };
   const supabase = await createClient();
   const { error } = await supabase
@@ -262,6 +265,7 @@ export async function renameBlueprint(id: string, name: string): Promise<{ error
 export async function deleteBlueprint(id: string): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("cert_templates")) return { error: "You don't have permission to manage certificate templates." }; // WEB-276
   const supabase = await createClient();
   const { error } = await supabase
     .from("cert_templates")
