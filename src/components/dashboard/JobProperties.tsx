@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Plus } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
@@ -98,6 +98,19 @@ export default function JobProperties({
   const [pending, start] = useTransition();
   const [labels, setLabels] = useState<string[]>(initialLabels);
   const [draft, setDraft] = useState("");
+
+  // Optimistic assignee (WEB-271) — reflect the pick instantly, then sync from the
+  // server props after refresh/realtime (keep our name if the server can't resolve it).
+  const [assignee, setAssignee] = useState<{ id: string | null; name: string }>({ id: assignedTo, name: assigneeName });
+  useEffect(() => {
+    setAssignee((prev) =>
+      assignedTo && assigneeName === "Unassigned" && prev.id === assignedTo ? prev : { id: assignedTo, name: assigneeName },
+    );
+  }, [assignedTo, assigneeName]);
+  function assign(s: StaffLite) {
+    setAssignee({ id: s.id, name: s.isSelf ? `${s.name} (you)` : s.name });
+    run(() => reassignJob(jobId, s.id));
+  }
 
   const run = (fn: () => Promise<{ error: string | null }>) =>
     start(async () => {
@@ -257,10 +270,10 @@ export default function JobProperties({
         {staff.length > 0 ? (
           <Menu>
             <MenuButton className={TRIGGER} disabled={pending}>
-              {assignedTo ? (
+              {assignee.id ? (
                 <span className="flex items-center gap-1.5">
-                  <Avatar name={assigneeName} size="xs" />
-                  {assigneeName}
+                  <Avatar name={assignee.name} size="xs" />
+                  {assignee.name}
                 </span>
               ) : (
                 <Add label="Add assignee" />
@@ -268,20 +281,20 @@ export default function JobProperties({
             </MenuButton>
             <MenuItems align="start" width={220}>
               {staff.map((s) => (
-                <button key={s.id} onClick={() => run(() => reassignJob(jobId, s.id))} className={ITEM}>
+                <button key={s.id} onClick={() => assign(s)} className={ITEM}>
                   <span className="flex items-center gap-2">
                     <Avatar name={s.name} size="xs" />
                     {s.isSelf ? `${s.name} (you)` : s.name}
                   </span>
-                  {assignedTo === s.id ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                  {assignee.id === s.id ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
                 </button>
               ))}
             </MenuItems>
           </Menu>
         ) : (
           <span className="flex items-center gap-1.5 px-1.5 text-[13px] text-ink">
-            <Avatar name={assigneeName} size="xs" />
-            {assigneeName}
+            <Avatar name={assignee.name} size="xs" />
+            {assignee.name}
           </span>
         )}
       </Row>

@@ -80,6 +80,16 @@ function jobValue(j: JobRowDb): number {
 /** Staff in the account (admins only get a populated list), for assign + filter. */
 export async function listStaff(ctx: AuthCtx): Promise<StaffLite[]> {
   if (!deriveAccess(ctx).isAdmin) return [];
+  return listAccountMembers();
+}
+
+/**
+ * Every member of the account (NOT admin-gated) — for resolving an assignee's NAME
+ * to everyone, including the assignee themselves (WEB-271). `listStaff` stays
+ * admin-only because it also feeds the reassign PICKER; name display must not be.
+ * `list_account_staff` is account-scoped + SECURITY DEFINER, so any member can call it.
+ */
+export async function listAccountMembers(): Promise<StaffLite[]> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("list_account_staff");
   return ((data ?? []) as { id: string; contact_name: string; is_self?: boolean }[]).map((m) => ({

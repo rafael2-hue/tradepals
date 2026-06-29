@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Mail } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
-import { getJob, getJobEvents, getLinkedCerts, listStaff, listLinkableCerts } from "@/lib/jobs";
+import { getJob, getJobEvents, getLinkedCerts, listStaff, listAccountMembers, listLinkableCerts } from "@/lib/jobs";
 import { listProjects } from "@/lib/projects";
 import { listJobAttachments } from "@/lib/documents";
 import { geocodeAddress } from "@/lib/geocode";
@@ -45,11 +45,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   if (!ctx) return null;
   const access = deriveAccess(ctx);
 
-  const [job, events, certs, staff, contacts, linkedEmails, authoredNotes, linkableCerts, projects, jobDocs] = await Promise.all([
+  const [job, events, certs, staff, members, contacts, linkedEmails, authoredNotes, linkableCerts, projects, jobDocs] = await Promise.all([
     getJob(id),
     getJobEvents(id),
     getLinkedCerts(id),
-    listStaff(ctx),
+    listStaff(ctx), // admin-only — feeds the reassign picker
+    listAccountMembers(), // all members — resolves the assignee name for everyone (WEB-271)
     listContactsLite(ctx),
     getLinkedEmailsForJob(id),
     getAuthoredNotes(id, ctx.userId),
@@ -75,7 +76,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     ? { id: job.projectId, name: projects.find((p) => p.id === job.projectId)?.name ?? "Project" }
     : null;
   const projectOptions = projects.map((p) => ({ id: p.id, name: p.name }));
-  const assigneeName = staff.find((s) => s.id === job.assignedTo)?.name ?? "Unassigned";
+  const assigneeName = members.find((s) => s.id === job.assignedTo)?.name ?? "Unassigned";
 
   // Location (WEB-215). Prefer the stored coords; if a job has an address but no
   // coords (older free-typed addresses, e.g. manual jobs), geocode it server-side
