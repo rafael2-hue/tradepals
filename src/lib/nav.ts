@@ -17,7 +17,6 @@ import {
   Calendar,
   Folder,
   SlidersHorizontal,
-  Bell,
   CreditCard,
   LayoutTemplate,
   type LucideIcon,
@@ -157,7 +156,8 @@ export function settingsGroups(ctx: AuthCtx): SettingsGroup[] {
       items: [
         { href: "/dashboard/settings/preferences", label: "Preferences", icon: SlidersHorizontal },
         { href: "/dashboard/settings/profile", label: "Profile", icon: Contact },
-        { href: "/dashboard/settings/notifications", label: "Notifications", icon: Bell },
+        // Notifications removed for launch (WEB-280) — it was a "coming soon" placeholder;
+        // it returns when the comms epic (WEB-266) wires real per-channel delivery.
       ],
     },
     {
