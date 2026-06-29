@@ -76,7 +76,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     ? { id: job.projectId, name: projects.find((p) => p.id === job.projectId)?.name ?? "Project" }
     : null;
   const projectOptions = projects.map((p) => ({ id: p.id, name: p.name }));
-  const assigneeName = members.find((s) => s.id === job.assignedTo)?.name ?? "Unassigned";
+  const assignedMember = members.find((s) => s.id === job.assignedTo);
+  const assigneeName = assignedMember?.name ?? "Unassigned";
+  const assigneeAvatar = assignedMember?.avatarUrl ?? null;
 
   // Location (WEB-215). Prefer the stored coords; if a job has an address but no
   // coords (older free-typed addresses, e.g. manual jobs), geocode it server-side
@@ -306,6 +308,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                     staff={staff}
                     assignedTo={job.assignedTo}
                     assigneeName={assigneeName}
+                    assigneeAvatar={assigneeAvatar}
                     status={job.status}
                     canViewMoney={access.can("view_financials")}
                     customer={job.customer}

@@ -41,6 +41,7 @@ export async function getAuthContext(): Promise<AuthState> {
     businessName: e.business_name ?? "Your business",
     contactName: e.contact_name ?? "",
     logoUrl: e.logo_url ?? null,
+    avatarUrl: null, // WEB-177: nav personal-avatar deferred (avoids app-wide dependency on migration 085 in getAuthContext)
     role: (e.account_role as AccountRole) ?? "owner",
     permissions: (e.permissions as Record<string, boolean> | null) ?? null,
     tier: (e.subscription_tier as SubscriptionTier) ?? "free",

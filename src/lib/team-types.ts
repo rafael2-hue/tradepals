@@ -8,6 +8,7 @@ export type StaffMember = {
   account_role: StaffRole;
   /** SPT-387 — per-member capability grants (employees only). */
   permissions: Record<string, boolean> | null;
+  avatar_url?: string | null; // WEB-177 — personal profile photo
   is_self: boolean;
 };
 

@@ -20,12 +20,7 @@ import {
   removeStaff,
   resendStaffInvite,
 } from "@/app/dashboard/team/actions";
-
-function initialsOf(name: string, email: string): string {
-  const base = name?.trim() || email;
-  const parts = base.split(/[\s@.]+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
-}
+import Avatar from "./Avatar";
 
 /** Small status pill (WEB-239) — Active member, Invited / Expired invite. */
 function StatusPill({ tone, children }: { tone: "active" | "invited" | "expired"; children: React.ReactNode }) {
@@ -125,9 +120,7 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
             ) : (
               <span className="h-5 w-5 shrink-0" />
             )}
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-canvas text-[12px] font-medium text-ink">
-              {initialsOf(member.contact_name, member.email)}
-            </div>
+            <Avatar name={member.contact_name || member.email} src={member.avatar_url} size="md" />
             <div className="min-w-0">
               <p className="truncate text-[13px] font-medium text-ink">
                 {member.contact_name || member.email}

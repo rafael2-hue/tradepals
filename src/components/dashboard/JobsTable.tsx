@@ -378,7 +378,7 @@ export default function JobsTable() {
                             {staff.map((s) => (
                               <CMItem key={s.id} onSelect={() => run(() => reassignJob(r.id, s.id))}>
                                 <span className="flex items-center gap-2">
-                                  <Avatar name={s.name} size="xs" />
+                                  <Avatar name={s.name} src={s.avatarUrl} size="xs" />
                                   {s.isSelf ? `${s.name} (you)` : s.name}
                                 </span>
                               </CMItem>
@@ -477,14 +477,14 @@ export default function JobsTable() {
                           <td className="hidden px-5 py-3.5 md:table-cell" onClick={(e) => e.stopPropagation()}>
                             <Menu>
                               <MenuButton className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-muted transition-colors hover:bg-paper hover:text-ink data-[open]:bg-paper">
-                                <Avatar name={r.assignedName} size="xs" />
+                                <Avatar name={r.assignedName} src={r.assignedAvatar} size="xs" />
                                 {r.assignedName}
                               </MenuButton>
                               <MenuItems align="start" width={220} className="max-h-64 overflow-y-auto">
                                 {staff.map((s) => (
                                   <button key={s.id} onClick={() => run(() => reassignJob(r.id, s.id))} className={PICK_ITEM}>
                                     <span className="flex items-center gap-2">
-                                      <Avatar name={s.name} size="xs" />
+                                      <Avatar name={s.name} src={s.avatarUrl} size="xs" />
                                       {s.isSelf ? `${s.name} (you)` : s.name}
                                     </span>
                                     {r.assignedTo === s.id ? <Check className="h-3.5 w-3.5 text-ink" /> : null}

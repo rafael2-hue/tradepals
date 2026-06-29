@@ -70,6 +70,7 @@ export default function JobProperties({
   staff,
   assignedTo,
   assigneeName,
+  assigneeAvatar,
   status,
   canViewMoney,
   customer,
@@ -84,6 +85,7 @@ export default function JobProperties({
   staff: StaffLite[];
   assignedTo: string | null;
   assigneeName: string;
+  assigneeAvatar: string | null;
   status: JobStatus;
   canViewMoney: boolean;
   customer: string;
@@ -101,14 +103,20 @@ export default function JobProperties({
 
   // Optimistic assignee (WEB-271) — reflect the pick instantly, then sync from the
   // server props after refresh/realtime (keep our name if the server can't resolve it).
-  const [assignee, setAssignee] = useState<{ id: string | null; name: string }>({ id: assignedTo, name: assigneeName });
+  const [assignee, setAssignee] = useState<{ id: string | null; name: string; avatarUrl: string | null }>({
+    id: assignedTo,
+    name: assigneeName,
+    avatarUrl: assigneeAvatar,
+  });
   useEffect(() => {
     setAssignee((prev) =>
-      assignedTo && assigneeName === "Unassigned" && prev.id === assignedTo ? prev : { id: assignedTo, name: assigneeName },
+      assignedTo && assigneeName === "Unassigned" && prev.id === assignedTo
+        ? prev
+        : { id: assignedTo, name: assigneeName, avatarUrl: assigneeAvatar },
     );
-  }, [assignedTo, assigneeName]);
+  }, [assignedTo, assigneeName, assigneeAvatar]);
   function assign(s: StaffLite) {
-    setAssignee({ id: s.id, name: s.isSelf ? `${s.name} (you)` : s.name });
+    setAssignee({ id: s.id, name: s.isSelf ? `${s.name} (you)` : s.name, avatarUrl: s.avatarUrl ?? null });
     run(() => reassignJob(jobId, s.id));
   }
 
@@ -272,7 +280,7 @@ export default function JobProperties({
             <MenuButton className={TRIGGER} disabled={pending}>
               {assignee.id ? (
                 <span className="flex items-center gap-1.5">
-                  <Avatar name={assignee.name} size="xs" />
+                  <Avatar name={assignee.name} src={assignee.avatarUrl} size="xs" />
                   {assignee.name}
                 </span>
               ) : (
@@ -283,7 +291,7 @@ export default function JobProperties({
               {staff.map((s) => (
                 <button key={s.id} onClick={() => assign(s)} className={ITEM}>
                   <span className="flex items-center gap-2">
-                    <Avatar name={s.name} size="xs" />
+                    <Avatar name={s.name} src={s.avatarUrl} size="xs" />
                     {s.isSelf ? `${s.name} (you)` : s.name}
                   </span>
                   {assignee.id === s.id ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
@@ -293,7 +301,7 @@ export default function JobProperties({
           </Menu>
         ) : (
           <span className="flex items-center gap-1.5 px-1.5 text-[13px] text-ink">
-            <Avatar name={assignee.name} size="xs" />
+            <Avatar name={assignee.name} src={assignee.avatarUrl} size="xs" />
             {assignee.name}
           </span>
         )}

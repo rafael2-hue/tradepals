@@ -22,9 +22,9 @@ export default function ProfileMenu() {
       <MenuButton className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-paper">
         {(open) => (
           <>
-            {ctx.logoUrl ? (
+            {ctx.avatarUrl ?? ctx.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={ctx.logoUrl} alt="" className="h-7 w-7 rounded-full bg-canvas object-cover" />
+              <img src={(ctx.avatarUrl ?? ctx.logoUrl) as string} alt="" className="h-7 w-7 rounded-full bg-canvas object-cover" />
             ) : (
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-500 text-[12px] font-medium text-white">
                 {initial}

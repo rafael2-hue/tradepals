@@ -92,10 +92,11 @@ export async function listStaff(ctx: AuthCtx): Promise<StaffLite[]> {
 export async function listAccountMembers(): Promise<StaffLite[]> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("list_account_staff");
-  return ((data ?? []) as { id: string; contact_name: string; is_self?: boolean }[]).map((m) => ({
+  return ((data ?? []) as { id: string; contact_name: string; is_self?: boolean; avatar_url?: string | null }[]).map((m) => ({
     id: m.id,
     name: m.contact_name,
     isSelf: Boolean(m.is_self),
+    avatarUrl: m.avatar_url ?? null,
   }));
 }
 
@@ -118,6 +119,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
 
   const passedAway = new Set((refsRes.data ?? []).map((r: { job_id: string }) => r.job_id));
   const nameById = new Map(staff.map((s) => [s.id, s.isSelf ? `${s.name} (you)` : s.name]));
+  const avatarById = new Map(staff.map((s) => [s.id, s.avatarUrl ?? null]));
 
   return ((jobsRes.data ?? []) as JobRowDb[])
     .filter((row) => !passedAway.has(row.id))
@@ -133,6 +135,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
         value: jobValue(j),
         assignedTo: j.assigned_to,
         assignedName: j.assigned_to ? nameById.get(j.assigned_to) ?? "Assigned" : "Unassigned",
+        assignedAvatar: j.assigned_to ? avatarById.get(j.assigned_to) ?? null : null,
         source: j.source || "—",
         createdAt: j.created_at,
         scheduledAt: q?.scheduled_at ?? null,

@@ -89,14 +89,17 @@ export async function uploadLogo(formData: FormData): Promise<{ error: string | 
   if (!user) return { error: "Not signed in" };
 
   const kind = String(formData.get("kind") || "company");
-  const column = kind === "invoice" ? "invoice_logo_url" : "logo_url";
+  const column = kind === "invoice" ? "invoice_logo_url" : kind === "avatar" ? "avatar_url" : "logo_url";
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose an image to upload." };
   if (file.size > 5 * 1024 * 1024) return { error: "Image must be under 5MB." };
   const ext = LOGO_TYPES[file.type];
   if (!ext) return { error: "Use a PNG, JPG or WebP image." };
 
-  const path = `logos/${user.id}${kind === "invoice" ? "-invoice" : ""}.${ext}`;
+  const path =
+    kind === "avatar"
+      ? `profile/${user.id}.${ext}`
+      : `logos/${user.id}${kind === "invoice" ? "-invoice" : ""}.${ext}`;
   const bytes = new Uint8Array(await file.arrayBuffer());
   const { error: upErr } = await supabase.storage
     .from("avatars")

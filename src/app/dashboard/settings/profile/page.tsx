@@ -17,7 +17,7 @@ export default async function ProfilePage() {
   const { data: row } = await supabase
     .from("electricians")
     .select(
-      "business_name, contact_name, phone, email, service_area, slug, logo_url, invoice_logo_url, invoice_brand_color, invoice_secondary_color, invoice_button_text",
+      "business_name, contact_name, phone, email, service_area, slug, avatar_url, logo_url, invoice_logo_url, invoice_brand_color, invoice_secondary_color, invoice_button_text",
     )
     .eq("id", ctx.userId)
     .maybeSingle();
@@ -48,7 +48,11 @@ export default async function ProfilePage() {
         canBranding={access.can("invoice_branding")}
       />
 
-      <LogoUpload companyUrl={(row.logo_url as string) ?? null} invoiceUrl={(row.invoice_logo_url as string) ?? null} />
+      <LogoUpload
+        avatarUrl={(row.avatar_url as string) ?? null}
+        companyUrl={(row.logo_url as string) ?? null}
+        invoiceUrl={(row.invoice_logo_url as string) ?? null}
+      />
     </SettingsShell>
   );
 }

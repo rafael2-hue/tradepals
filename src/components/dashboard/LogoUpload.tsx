@@ -5,7 +5,17 @@ import { useRouter } from "next/navigation";
 import { Upload, Loader2 } from "@/lib/icons";
 import { uploadLogo } from "@/app/dashboard/settings/actions";
 
-function Slot({ label, kind, url }: { label: string; kind: "company" | "invoice"; url: string | null }) {
+function Slot({
+  label,
+  kind,
+  url,
+  round = false,
+}: {
+  label: string;
+  kind: "company" | "invoice" | "avatar";
+  url: string | null;
+  round?: boolean;
+}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
@@ -28,10 +38,12 @@ function Slot({ label, kind, url }: { label: string; kind: "company" | "invoice"
 
   return (
     <div className="flex items-center gap-4">
-      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-canvas">
+      <div
+        className={`flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden border border-line bg-canvas ${round ? "rounded-full" : "rounded-xl"}`}
+      >
         {url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt={label} className="h-full w-full object-contain" />
+          <img src={url} alt={label} className={`h-full w-full ${round ? "object-cover" : "object-contain"}`} />
         ) : (
           <span className="text-[11px] text-faint">None</span>
         )}
@@ -53,19 +65,24 @@ function Slot({ label, kind, url }: { label: string; kind: "company" | "invoice"
   );
 }
 
-/** Company + invoice logo uploads (WEB-54) → avatars bucket + electricians row. */
+/** Profile photo + company/invoice logos (WEB-54 / WEB-177) → avatars bucket + electricians row. */
 export default function LogoUpload({
+  avatarUrl,
   companyUrl,
   invoiceUrl,
 }: {
+  avatarUrl: string | null;
   companyUrl: string | null;
   invoiceUrl: string | null;
 }) {
   return (
     <div className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-      <h2 className="text-[14px] font-semibold text-ink">Logos</h2>
-      <p className="mt-0.5 text-[13px] text-faint">PNG, JPG or WebP, up to 5MB. Shown on your invoices + quotes.</p>
+      <h2 className="text-[14px] font-semibold text-ink">Photo &amp; logos</h2>
+      <p className="mt-0.5 text-[13px] text-faint">
+        PNG, JPG or WebP, up to 5MB. Your photo shows next to your name across the team; logos appear on invoices + quotes.
+      </p>
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:gap-8">
+        <Slot label="Profile photo" kind="avatar" url={avatarUrl} round />
         <Slot label="Company logo" kind="company" url={companyUrl} />
         <Slot label="Invoice logo" kind="invoice" url={invoiceUrl} />
       </div>

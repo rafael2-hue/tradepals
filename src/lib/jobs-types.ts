@@ -68,6 +68,7 @@ export type JobRow = {
   value: number;
   assignedTo: string | null;
   assignedName: string;
+  assignedAvatar: string | null; // WEB-177 — assignee profile photo
   source: string;
   createdAt: string | null;
   scheduledAt: string | null;
@@ -79,7 +80,7 @@ export type JobRow = {
   favourite: boolean; // WEB-251
 };
 
-export type StaffLite = { id: string; name: string; isSelf: boolean };
+export type StaffLite = { id: string; name: string; isSelf: boolean; avatarUrl?: string | null };
 
 export type JobDetail = {
   id: string;

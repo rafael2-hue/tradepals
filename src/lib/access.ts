@@ -88,6 +88,7 @@ export type AuthCtx = {
   businessName: string;
   contactName: string;
   logoUrl: string | null;
+  avatarUrl: string | null; // WEB-177 — personal profile photo (distinct from the company logo)
   role: AccountRole;
   permissions: Record<string, boolean> | null;
   tier: SubscriptionTier;
