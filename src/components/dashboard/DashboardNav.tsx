@@ -31,6 +31,10 @@ const SETTINGS_PREFIXES = [
   "/dashboard/certificates/templates",
 ];
 
+// Unique realtime channel name per subscription instance — a stable name returns an
+// already-subscribed channel on re-mount (StrictMode/HMR), which throws on `.on()`.
+let notifChannelSeq = 0;
+
 export default function DashboardNav() {
   const pathname = usePathname();
   const { ctx } = useAuth();
@@ -81,8 +85,8 @@ export default function DashboardNav() {
   // user updates the red circle within ~1s, no navigation.
   useEffect(() => {
     const supabase = createClient();
-    const channel = supabase
-      .channel(`notif-${ctx.userId}`)
+    const channel = supabase.channel(`notif-${ctx.userId}-${++notifChannelSeq}`);
+    channel
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "notifications", filter: `recipient_id=eq.${ctx.userId}` },
