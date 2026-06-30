@@ -47,7 +47,22 @@ import {
   unlinkCertFromJob,
 } from "@/app/dashboard/jobs/actions";
 import { addJobNote } from "@/lib/job-notes-actions";
-import { replyToJob } from "@/app/dashboard/inbox/actions";
+import {
+  createTemplate,
+  updateTemplate,
+  deleteTemplate,
+  createJobFromTemplate,
+  type TemplateInput,
+} from "@/app/dashboard/templates/actions";
+import { inviteStaff, cancelStaffInvite, setStaffRole, setStaffPermission } from "@/app/dashboard/team/actions";
+import { updateProfile, updateBranding } from "@/app/dashboard/settings/actions";
+import { disconnectIntegration } from "@/app/dashboard/integrations/actions";
+import { cancelReferral } from "@/app/dashboard/network/actions";
+import { requestPayout } from "@/app/dashboard/money/actions";
+import type { StaffCapability } from "@/lib/access";
+import { replyToJob, markThreadRead, markAllRead } from "@/app/dashboard/inbox/actions";
+import { sendGmail, modifyGmail, type GmailAction } from "@/app/dashboard/inbox/gmail-actions";
+import { linkEmailToJob } from "@/app/dashboard/inbox/link-actions";
 import type { ProjectStatus } from "@/lib/projects-types";
 
 export type ChatMsg = { role: "user" | "assistant"; text: string };
@@ -139,6 +154,29 @@ const ACTION_TOOLS = [
   "set_certificate_status",
   "rename_cert_template",
   "delete_cert_template",
+  // WEB-230 — Inbox / Email parity
+  "send_email",
+  "reply_email",
+  "modify_email",
+  "mark_thread_read",
+  "mark_all_read",
+  "link_email_to_job",
+  "create_job_from_email",
+  // WEB-231 — Templates parity (Documents need a chat upload/search — deferred)
+  "create_template",
+  "update_template",
+  "delete_template",
+  "create_job_from_template",
+  // WEB-232 — Team / Admin / Business settings parity
+  "invite_staff",
+  "cancel_staff_invite",
+  "set_staff_role",
+  "set_staff_permission",
+  "edit_company_profile",
+  "edit_invoice_branding",
+  "disconnect_integration",
+  "cancel_referral",
+  "request_payout",
 ];
 
 const MAX_STEPS = 5; // up to 4 lookups + a terminal step per turn
@@ -283,6 +321,21 @@ function buildPrompt(
     "- set_certificate_status — { id, status:'in_progress'|'completed' }",
     "- rename_cert_template — { id, name }   ·   delete_cert_template — { id } (DESTRUCTIVE)",
     "  (Building a certificate's content, finalising a full quote, and running tests are done on their pages — navigate there; scanning is page-only.)",
+    "- send_email — { to, subject, body } (send a new email via the connected Gmail)",
+    "- reply_email — { to, subject, body, threadId, inReplyTo?, references? } (reply within an existing thread)",
+    "- modify_email — { ids:[messageId,...], action:'read'|'unread'|'archive'|'trash'|'star'|'unstar' } (trash is destructive)",
+    "- mark_thread_read — { jobId }   ·   mark_all_read — { } (mark the whole inbox read)",
+    "- link_email_to_job — { jobId, messageId, threadId?, fromEmail?, subject?, snippet? }",
+    "- create_job_from_email — { messageId, threadId?, fromEmail?, subject?, snippet? } (creates a blank job and links the email to it)",
+    "- create_template — { name, jobSummary?, estimatedDuration?(minutes), labels?:[..], notes? }   ·   update_template — { id, name, jobSummary?, estimatedDuration?, labels?, notes? } (provide all fields — it replaces the template)",
+    "- delete_template — { id } (DESTRUCTIVE)   ·   create_job_from_template — { templateId }",
+    "- invite_staff — { email, role:'admin'|'employee' }   ·   cancel_staff_invite — { inviteId }",
+    "- set_staff_role — { staffId, role:'admin'|'employee' }   ·   set_staff_permission — { staffId, key, value:true|false }",
+    "- edit_company_profile — { business_name, contact_name, phone, email, service_area } (provide ALL — replaces the profile)",
+    "- edit_invoice_branding — { invoice_brand_color, invoice_secondary_color, invoice_button_text }",
+    "- disconnect_integration — { provider:'freeagent'|'xero'|'quickbooks' }   ·   cancel_referral — { id }",
+    "- request_payout — { } (⚠️ LIVE MONEY — pays the eligible balance to the electrician's bank; only when clearly asked, with a strong confirm)",
+    "  (Team/Settings/payout tools need owner/admin — the underlying action enforces it. NOT available to SPARK: change password, delete account, API keys, Stripe bank onboarding, AI-training edits, attaching/scanning files — those stay on their pages.)",
     "",
     "Rules:",
     "- Use READ tools before answering questions about specific jobs/customers/money, and before acting on an existing record. NEVER invent ids, figures, names or statuses.",
@@ -867,6 +920,206 @@ export async function runAssistantTool(
         const r = await deleteBlueprint(id);
         if (r.error) return { ok: false, message: r.error };
         return { ok: true, message: "Template deleted.", gotoPath: "/dashboard/certificates/templates" };
+      }
+      // ── WEB-230 — Inbox / Email parity ─────────────────────────────────────
+      case "send_email":
+      case "reply_email": {
+        const to = str(args.to);
+        const subject = str(args.subject);
+        const body = str(args.body);
+        if (!to || !subject || !body) return { ok: false, message: "I need a recipient, subject and message." };
+        const r = await sendGmail({
+          to,
+          subject,
+          body,
+          threadId: str(args.threadId) || undefined,
+          inReplyTo: str(args.inReplyTo) || undefined,
+          references: str(args.references) || undefined,
+        });
+        if (!r.ok) return { ok: false, message: "Couldn't send the email — check the Gmail connection." };
+        return { ok: true, message: tool === "reply_email" ? "Reply sent." : "Email sent.", gotoPath: "/dashboard/inbox" };
+      }
+      case "modify_email": {
+        const ids = Array.isArray(args.ids)
+          ? args.ids.map(str).filter(Boolean)
+          : args.messageId
+            ? [str(args.messageId)]
+            : args.id
+              ? [str(args.id)]
+              : [];
+        const action = str(args.action);
+        const allowed: GmailAction[] = ["read", "unread", "archive", "trash", "star", "unstar"];
+        if (!ids.length || !allowed.includes(action as GmailAction))
+          return { ok: false, message: "I need the email(s) and a valid action." };
+        const r = await modifyGmail(ids, action as GmailAction);
+        if (!r.ok) return { ok: false, message: "Couldn't update the email(s)." };
+        return { ok: true, message: `Email ${action === "trash" ? "moved to trash" : action}.`, gotoPath: "/dashboard/inbox" };
+      }
+      case "mark_thread_read": {
+        const jobId = str(args.jobId);
+        if (!jobId) return { ok: false, message: "Which thread should I mark read?" };
+        const r = await markThreadRead(jobId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Thread marked read.", gotoPath: "/dashboard/inbox" };
+      }
+      case "mark_all_read": {
+        const r = await markAllRead();
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Inbox marked read.", gotoPath: "/dashboard/inbox" };
+      }
+      case "link_email_to_job": {
+        const jobId = str(args.jobId);
+        const messageId = str(args.messageId);
+        if (!jobId || !messageId) return { ok: false, message: "I need the email and the job to link it to." };
+        const r = await linkEmailToJob({
+          jobId,
+          messageId,
+          threadId: str(args.threadId) || undefined,
+          fromEmail: str(args.fromEmail) || undefined,
+          subject: str(args.subject) || undefined,
+          snippet: str(args.snippet) || undefined,
+        });
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Email linked to the job.", gotoPath: `/dashboard/jobs/${jobId}` };
+      }
+      case "create_job_from_email": {
+        const messageId = str(args.messageId);
+        if (!messageId) return { ok: false, message: "I need the email to create a job from." };
+        const created = await createEmptyJob();
+        if (created.error || !created.jobId) return { ok: false, message: created.error || "Couldn't create the job." };
+        const link = await linkEmailToJob({
+          jobId: created.jobId,
+          messageId,
+          threadId: str(args.threadId) || undefined,
+          fromEmail: str(args.fromEmail) || undefined,
+          subject: str(args.subject) || undefined,
+          snippet: str(args.snippet) || undefined,
+        });
+        return {
+          ok: true,
+          message: link.error ? "Job created (couldn't auto-link the email)." : "Job created from the email.",
+          gotoPath: `/dashboard/jobs/${created.jobId}`,
+        };
+      }
+      // ── WEB-231 — Templates parity ─────────────────────────────────────────
+      case "create_template":
+      case "update_template": {
+        const input: TemplateInput = {
+          name: str(args.name),
+          jobSummary: str(args.jobSummary),
+          estimatedDuration: num(args.estimatedDuration),
+          labels: Array.isArray(args.labels) ? args.labels.map(str) : [],
+          notes: str(args.notes),
+        };
+        if (!input.name) return { ok: false, message: "Give the template a name." };
+        if (tool === "update_template") {
+          const id = str(args.id);
+          if (!id) return { ok: false, message: "Which template should I update?" };
+          const r = await updateTemplate(id, input);
+          if (r.error) return { ok: false, message: r.error };
+          return { ok: true, message: "Template updated.", gotoPath: "/dashboard/templates" };
+        }
+        const r = await createTemplate(input);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: `Template "${input.name}" created.`, gotoPath: "/dashboard/templates" };
+      }
+      case "delete_template": {
+        const id = str(args.id);
+        if (!id) return { ok: false, message: "Which template should I delete?" };
+        const r = await deleteTemplate(id);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Template deleted.", gotoPath: "/dashboard/templates" };
+      }
+      case "create_job_from_template": {
+        const id = str(args.templateId) || str(args.id);
+        if (!id) return { ok: false, message: "Which template should I create a job from?" };
+        const r = await createJobFromTemplate(id);
+        if (!r.jobId) return { ok: false, message: "Couldn't create a job from that template." };
+        return { ok: true, message: "Job created from the template.", gotoPath: `/dashboard/jobs/${r.jobId}` };
+      }
+      // ── WEB-232 — Team / Admin / Business settings parity ──────────────────
+      case "invite_staff": {
+        const email = str(args.email);
+        const role = str(args.role) === "admin" ? "admin" : "employee";
+        if (!email) return { ok: false, message: "I need an email address to invite." };
+        const r = await inviteStaff(email, role);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: `Invite sent to ${email} as ${role}.`, gotoPath: "/dashboard/team" };
+      }
+      case "cancel_staff_invite": {
+        const inviteId = str(args.inviteId);
+        if (!inviteId) return { ok: false, message: "Which invite should I cancel?" };
+        const r = await cancelStaffInvite(inviteId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Invite cancelled.", gotoPath: "/dashboard/team" };
+      }
+      case "set_staff_role": {
+        const staffId = str(args.staffId);
+        const role = str(args.role);
+        if (!staffId || (role !== "admin" && role !== "employee"))
+          return { ok: false, message: "I need the staff member and a role (admin or employee)." };
+        const r = await setStaffRole(staffId, role);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: `Role set to ${role}.`, gotoPath: "/dashboard/team" };
+      }
+      case "set_staff_permission": {
+        const staffId = str(args.staffId);
+        const key = str(args.key) as StaffCapability;
+        const value = args.value === true || str(args.value) === "true";
+        if (!staffId || !key) return { ok: false, message: "I need the staff member and the permission." };
+        const r = await setStaffPermission(staffId, key, value);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: `Permission ${key} ${value ? "granted" : "removed"}.`, gotoPath: "/dashboard/team" };
+      }
+      case "edit_company_profile": {
+        const r = await updateProfile({
+          business_name: str(args.business_name ?? args.businessName),
+          contact_name: str(args.contact_name ?? args.contactName),
+          phone: str(args.phone),
+          email: str(args.email),
+          service_area: str(args.service_area ?? args.serviceArea),
+        });
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Company profile updated.", gotoPath: "/dashboard/settings" };
+      }
+      case "edit_invoice_branding": {
+        const r = await updateBranding({
+          invoice_brand_color: str(args.invoice_brand_color ?? args.brandColor),
+          invoice_secondary_color: str(args.invoice_secondary_color ?? args.secondaryColor),
+          invoice_button_text: str(args.invoice_button_text ?? args.buttonText),
+        });
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Invoice branding updated.", gotoPath: "/dashboard/settings" };
+      }
+      case "disconnect_integration": {
+        const provider = str(args.provider);
+        if (provider !== "freeagent" && provider !== "xero" && provider !== "quickbooks")
+          return { ok: false, message: "I need a valid integration (freeagent, xero or quickbooks)." };
+        const r = await disconnectIntegration(provider);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: `${provider} disconnected.`, gotoPath: "/dashboard/integrations" };
+      }
+      case "cancel_referral": {
+        const id = str(args.id);
+        if (!id) return { ok: false, message: "Which referral should I cancel?" };
+        const r = await cancelReferral(id);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Referral cancelled.", gotoPath: "/dashboard/network" };
+      }
+      case "request_payout": {
+        const r = await requestPayout();
+        if (!r.ok) {
+          const msg =
+            r.error === "connect_not_ready"
+              ? "Your payout account isn't ready yet — finish bank setup first."
+              : r.error === "below_minimum"
+                ? "That's below the minimum payout amount."
+                : r.error === "no_eligible_balance"
+                  ? "There's no eligible balance to pay out right now."
+                  : "Couldn't request the payout just now.";
+          return { ok: false, message: msg };
+        }
+        return { ok: true, message: `Payout requested — £${(r.transferredPence / 100).toFixed(2)} on its way.`, gotoPath: "/dashboard/money" };
       }
       default:
         return { ok: false, message: `I don't know how to do that yet.` };
