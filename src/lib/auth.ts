@@ -27,7 +27,7 @@ export async function getAuthContext(): Promise<AuthState> {
   const { data: e } = await supabase
     .from("electricians")
     .select(
-      "id, business_name, contact_name, email, logo_url, account_role, permissions, subscription_tier",
+      "id, business_name, contact_name, email, logo_url, avatar_url, account_role, permissions, subscription_tier",
     )
     .eq("id", user.id)
     .maybeSingle();
@@ -41,7 +41,7 @@ export async function getAuthContext(): Promise<AuthState> {
     businessName: e.business_name ?? "Your business",
     contactName: e.contact_name ?? "",
     logoUrl: e.logo_url ?? null,
-    avatarUrl: null, // WEB-177: nav personal-avatar deferred (avoids app-wide dependency on migration 085 in getAuthContext)
+    avatarUrl: (e.avatar_url as string | null) ?? null, // WEB-177: personal avatar (migration 085 applied)
     role: (e.account_role as AccountRole) ?? "owner",
     permissions: (e.permissions as Record<string, boolean> | null) ?? null,
     tier: (e.subscription_tier as SubscriptionTier) ?? "free",
