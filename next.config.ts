@@ -4,6 +4,9 @@ const SUPABASE_URL = "https://rlvypiebdocvcqitdcmf.supabase.co";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // WEB-290 — @react-pdf/renderer pulls in native-ish deps; keep it external so
+  // Next doesn't try to bundle it into the server build.
+  serverExternalPackages: ["@react-pdf/renderer"],
   async rewrites() {
     return {
       // WEB-8 — branded pay link. tradepals.co/p?token=<X> proxies to the

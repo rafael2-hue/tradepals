@@ -69,6 +69,14 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
 
         <div className="space-y-5">
           <InvoiceActions jobId={inv.id} payUrl={inv.payUrl} status={inv.status} />
+          <a
+            href={`/dashboard/invoices/${inv.id}/pdf`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block rounded-lg border border-line bg-paper px-4 py-2 text-center text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
+          >
+            Download invoice PDF
+          </a>
           <Link href={`/dashboard/jobs/${inv.id}`} className="block text-center text-[13px] text-brand-600 hover:underline">
             View the job
           </Link>

@@ -6,6 +6,8 @@ import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { resolveCustomerName, resolveCustomerEmail, resolveCustomerPhone } from "@/lib/job-customer";
 import { callGeminiJSON } from "@/lib/gemini";
+import { renderInvoicePdf } from "@/lib/invoice-pdf";
+import { getInvoicePdfDataForJob } from "@/lib/invoice-pdf-server";
 
 type QuoteAmt = {
   customer_name?: string | null;
@@ -69,6 +71,32 @@ export async function sendInvoice(
     return { error: null };
   }
 
+  // WEB-290 — generate the branded invoice PDF and attach it to the email. Non-fatal:
+  // if generation fails, the email still sends (just without the attachment).
+  let pdfBase64: string | null = null;
+  let pdfFilename: string | null = null;
+  try {
+    const pdfData = await getInvoicePdfDataForJob(jobId);
+    if (pdfData) {
+      const buf = await renderInvoicePdf(pdfData);
+      pdfBase64 = buf.toString("base64");
+      pdfFilename = `${pdfData.invoiceNumber || `Invoice-${jobId.slice(0, 8)}`}.pdf`;
+      // WEB-286 — also store the PDF so the payment-receipt webhook (which has no web
+      // context to regenerate it) can attach the same PDF. Non-fatal.
+      const pdfPath = `${ctx.userId}/invoices/${jobId}.pdf`;
+      const { error: upErr } = await supabase.storage
+        .from("documents")
+        .upload(pdfPath, new Uint8Array(buf), { contentType: "application/pdf", upsert: true });
+      if (upErr) {
+        console.warn("[sendInvoice] PDF storage upload failed:", upErr.message);
+      } else {
+        await supabase.from("jobs").update({ invoice_pdf_path: pdfPath }).eq("id", jobId);
+      }
+    }
+  } catch (e) {
+    console.error("[sendInvoice] PDF generation failed:", e instanceof Error ? e.message : e);
+  }
+
   const { data, error } = await supabase.functions.invoke("send-invoice", {
     body: {
       job_id: jobId,
@@ -83,6 +111,9 @@ export async function sendInvoice(
       send_email: true,
       // WEB-281 — optional personal note from the editor, rendered in the email.
       custom_message: opts?.message ?? null,
+      // WEB-290 — the branded invoice PDF, attached to the email.
+      pdf_base64: pdfBase64,
+      pdf_filename: pdfFilename,
     },
   });
   if (error) return { error: error.message || "Couldn't send the invoice." };
