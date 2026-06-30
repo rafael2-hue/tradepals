@@ -24,7 +24,10 @@ type QuoteAmt = {
  * the electrician is the signed-in user. After the link is minted we mirror the
  * app's post-send write (invoice_amount/sent/status) with the already-paid guard.
  */
-export async function sendInvoice(jobId: string, opts?: { keepWorkStatus?: boolean }): Promise<{ error: string | null }> {
+export async function sendInvoice(
+  jobId: string,
+  opts?: { keepWorkStatus?: boolean },
+): Promise<{ error: string | null; emailSent?: boolean; customerEmail?: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "You're not signed in." };
   if (!deriveAccess(ctx).can("view_financials"))
@@ -75,6 +78,9 @@ export async function sendInvoice(jobId: string, opts?: { keepWorkStatus?: boole
       customer_email: resolveCustomerEmail(row),
       customer_phone: resolveCustomerPhone(row),
       job_summary: q?.job_summary ?? null,
+      // WEB-281 — the web has no other dispatch channel, so the edge fn sends the
+      // branded payment email. (Mobile omits this + sends via its own SMS/email flow.)
+      send_email: true,
     },
   });
   if (error) return { error: error.message || "Couldn't send the invoice." };
@@ -103,7 +109,7 @@ export async function sendInvoice(jobId: string, opts?: { keepWorkStatus?: boole
   revalidatePath(`/dashboard/jobs/${jobId}`);
   revalidatePath("/dashboard/invoices");
   revalidatePath("/dashboard");
-  return { error: null };
+  return { error: null, emailSent: !!data?.emailSent, customerEmail: data?.customerEmail ?? null };
 }
 
 /** Mark an invoice paid (WEB-40). Mirrors the app's markInvoicePaid + writes the
