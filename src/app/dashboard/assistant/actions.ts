@@ -14,7 +14,22 @@ import { createInvoice, sendInvoice, markInvoicePaid } from "@/app/dashboard/inv
 import { createQuote, generateQuoteDraft, sendQuote } from "@/app/dashboard/quotes/actions";
 import { createProject, updateProjectStatus } from "@/app/dashboard/projects/actions";
 import { createContact } from "@/app/dashboard/customers/actions";
-import { reassignJob, markComplete, markInvoiced, updateJobMeta, passLead } from "@/app/dashboard/jobs/actions";
+import {
+  reassignJob,
+  markComplete,
+  markInvoiced,
+  updateJobMeta,
+  passLead,
+  updateJobFields,
+  setJobStatus,
+  createEmptyJob,
+  duplicateJob,
+  deleteJob,
+  setJobContact,
+  linkCertToJob,
+  unlinkCertFromJob,
+} from "@/app/dashboard/jobs/actions";
+import { addJobNote } from "@/lib/job-notes-actions";
 import { replyToJob } from "@/app/dashboard/inbox/actions";
 import type { ProjectStatus } from "@/lib/projects-types";
 
@@ -71,6 +86,19 @@ const ACTION_TOOLS = [
   "schedule_job",
   "reply_on_job",
   "pass_lead",
+  // WEB-226 — Jobs parity
+  "edit_job",
+  "set_job_status",
+  "set_job_properties",
+  "add_job_label",
+  "remove_job_label",
+  "create_job",
+  "duplicate_job",
+  "delete_job",
+  "relink_job_customer",
+  "link_cert_to_job",
+  "unlink_cert_from_job",
+  "add_job_note",
 ];
 
 const MAX_STEPS = 5; // up to 4 lookups + a terminal step per turn
@@ -188,6 +216,16 @@ function buildPrompt(
     "- schedule_job — { jobId, scheduledAt } (scheduledAt = ISO date, e.g. '2026-07-02' or '2026-07-02T09:00')",
     "- reply_on_job — { jobId, body } (send a message on the job's thread)",
     "- pass_lead — { jobId, refereeEmail, note?, commissionRate? } (refer the job to another electrician; commissionRate is a fraction 0.01–0.30, default 0.10)",
+    "- edit_job — { jobId, customerName?, customerPhone?, customerEmail?, customerAddress?, description?, value? } (edit a job's fields; changing `value` needs financial permission)",
+    "- set_job_status — { jobId, status } (status: 'new' | 'on the way' | 'on site' | 'in progress' | 'awaiting parts' | 'on hold' | 'quoted' | 'completed' | 'invoiced' | 'paid' | 'cancelled')",
+    "- set_job_properties — { jobId, priority?, targetDate?, estimatedDuration? } (estimatedDuration in minutes; pass scheduledAt:null to unschedule)",
+    "- add_job_label — { jobId, label }   ·   remove_job_label — { jobId, label }",
+    "- create_job — { } (creates a blank job and returns it to fill with edit_job)",
+    "- duplicate_job — { jobId }",
+    "- delete_job — { jobId } (DESTRUCTIVE — permanently deletes the job; only when the user clearly asks to delete)",
+    "- relink_job_customer — { jobId, contactId } (link the job to a different customer; get contactId from search kind:customers)",
+    "- link_cert_to_job — { jobId, certId }   ·   unlink_cert_from_job — { jobId, certId }",
+    "- add_job_note — { jobId, body } (add an internal note to the job)",
     "",
     "Rules:",
     "- Use READ tools before answering questions about specific jobs/customers/money, and before acting on an existing record. NEVER invent ids, figures, names or statuses.",
@@ -451,6 +489,123 @@ export async function runAssistantTool(
         if (!r.ok) return { ok: false, message: r.error };
         const who = r.kind === "assigned" ? r.referee_name : r.email;
         return { ok: true, message: `Lead passed to ${who}.`, gotoPath: "/dashboard/network" };
+      }
+      // ── WEB-226 — Jobs parity ──────────────────────────────────────────────
+      case "edit_job": {
+        const jobId = str(args.jobId);
+        if (!jobId) return { ok: false, message: "Which job should I edit?" };
+        const patch: {
+          customerName?: string;
+          customerPhone?: string;
+          customerEmail?: string;
+          customerAddress?: string;
+          description?: string;
+          value?: number;
+        } = {};
+        if (args.customerName !== undefined) patch.customerName = str(args.customerName);
+        if (args.customerPhone !== undefined) patch.customerPhone = str(args.customerPhone);
+        if (args.customerEmail !== undefined) patch.customerEmail = str(args.customerEmail);
+        if (args.customerAddress !== undefined) patch.customerAddress = str(args.customerAddress);
+        if (args.description !== undefined) patch.description = str(args.description);
+        if (args.value !== undefined) patch.value = num(args.value);
+        if (Object.keys(patch).length === 0) return { ok: false, message: "Tell me what to change on the job." };
+        const r = await updateJobFields(jobId, patch);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Job updated.", gotoPath: `/dashboard/jobs/${jobId}` };
+      }
+      case "set_job_status": {
+        const jobId = str(args.jobId);
+        const status = str(args.status);
+        if (!jobId || !status) return { ok: false, message: "I need the job and a status." };
+        const r = await setJobStatus(jobId, status);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: `Status set to ${status}.`, gotoPath: `/dashboard/jobs/${jobId}` };
+      }
+      case "set_job_properties": {
+        const jobId = str(args.jobId);
+        if (!jobId) return { ok: false, message: "Which job's properties?" };
+        const patch: { priority?: string | null; targetDate?: string | null; scheduledAt?: string | null; estimatedDuration?: number } = {};
+        if (args.priority !== undefined) patch.priority = args.priority === null ? null : str(args.priority);
+        if (args.targetDate !== undefined) patch.targetDate = args.targetDate === null ? null : str(args.targetDate);
+        if (args.scheduledAt !== undefined) patch.scheduledAt = args.scheduledAt === null ? null : str(args.scheduledAt);
+        if (args.estimatedDuration !== undefined) patch.estimatedDuration = num(args.estimatedDuration);
+        if (Object.keys(patch).length === 0) return { ok: false, message: "Tell me which property to set." };
+        const r = await updateJobMeta(jobId, patch);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Job properties updated.", gotoPath: `/dashboard/jobs/${jobId}` };
+      }
+      case "add_job_label":
+      case "remove_job_label": {
+        const jobId = str(args.jobId);
+        const label = str(args.label).trim();
+        if (!jobId || !label) return { ok: false, message: "I need the job and a label." };
+        const job = await getJob(jobId);
+        if (!job) return { ok: false, message: "Job not found." };
+        const current = Array.isArray((job as { labels?: unknown[] }).labels)
+          ? ((job as { labels: unknown[] }).labels.map(String))
+          : [];
+        const next =
+          tool === "add_job_label"
+            ? Array.from(new Set([...current, label]))
+            : current.filter((l) => l.toLowerCase() !== label.toLowerCase());
+        const r = await updateJobMeta(jobId, { labels: next });
+        if (r.error) return { ok: false, message: r.error };
+        return {
+          ok: true,
+          message: tool === "add_job_label" ? `Label "${label}" added.` : `Label "${label}" removed.`,
+          gotoPath: `/dashboard/jobs/${jobId}`,
+        };
+      }
+      case "create_job": {
+        const r = await createEmptyJob();
+        if (r.error || !r.jobId) return { ok: false, message: r.error || "Couldn't create the job." };
+        return { ok: true, message: "New job created.", gotoPath: `/dashboard/jobs/${r.jobId}` };
+      }
+      case "duplicate_job": {
+        const jobId = str(args.jobId);
+        if (!jobId) return { ok: false, message: "Which job should I duplicate?" };
+        const r = await duplicateJob(jobId);
+        if (!r.jobId) return { ok: false, message: "Couldn't duplicate the job." };
+        return { ok: true, message: "Job duplicated.", gotoPath: `/dashboard/jobs/${r.jobId}` };
+      }
+      case "delete_job": {
+        const jobId = str(args.jobId);
+        if (!jobId) return { ok: false, message: "Which job should I delete?" };
+        const r = await deleteJob(jobId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Job deleted.", gotoPath: "/dashboard/jobs" };
+      }
+      case "relink_job_customer": {
+        const jobId = str(args.jobId);
+        const contactId = str(args.contactId);
+        if (!jobId || !contactId) return { ok: false, message: "I need the job and the customer to link." };
+        const r = await setJobContact(jobId, contactId, str(args.name));
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Customer relinked.", gotoPath: `/dashboard/jobs/${jobId}` };
+      }
+      case "link_cert_to_job": {
+        const jobId = str(args.jobId);
+        const certId = str(args.certId);
+        if (!jobId || !certId) return { ok: false, message: "I need the job and the certificate." };
+        const r = await linkCertToJob(jobId, certId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Certificate linked to the job.", gotoPath: `/dashboard/jobs/${jobId}` };
+      }
+      case "unlink_cert_from_job": {
+        const jobId = str(args.jobId);
+        const certId = str(args.certId);
+        if (!jobId || !certId) return { ok: false, message: "I need the job and the certificate." };
+        const r = await unlinkCertFromJob(jobId, certId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Certificate unlinked.", gotoPath: `/dashboard/jobs/${jobId}` };
+      }
+      case "add_job_note": {
+        const jobId = str(args.jobId);
+        const body = str(args.body);
+        if (!jobId || !body) return { ok: false, message: "I need the job and a note." };
+        const r = await addJobNote(jobId, body);
+        if (!r.ok) return { ok: false, message: r.error || "Couldn't add the note." };
+        return { ok: true, message: "Note added to the job.", gotoPath: `/dashboard/jobs/${jobId}` };
       }
       default:
         return { ok: false, message: `I don't know how to do that yet.` };
