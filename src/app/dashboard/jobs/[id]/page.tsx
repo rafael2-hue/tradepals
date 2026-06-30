@@ -178,8 +178,6 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                         invoiceSent={job.status === "invoiced"}
                         isPaid={job.status === "paid"}
                         isCompleted={job.completed}
-                        customerEmail={job.email || null}
-                        invoiceAmount={job.value}
                       />
                       {access.can("pass_leads") ? <PassLead jobId={job.id} /> : null}
                     </div>

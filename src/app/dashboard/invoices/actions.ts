@@ -26,7 +26,7 @@ type QuoteAmt = {
  */
 export async function sendInvoice(
   jobId: string,
-  opts?: { keepWorkStatus?: boolean },
+  opts?: { keepWorkStatus?: boolean; message?: string },
 ): Promise<{ error: string | null; emailSent?: boolean; customerEmail?: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "You're not signed in." };
@@ -81,6 +81,8 @@ export async function sendInvoice(
       // WEB-281 — the web has no other dispatch channel, so the edge fn sends the
       // branded payment email. (Mobile omits this + sends via its own SMS/email flow.)
       send_email: true,
+      // WEB-281 — optional personal note from the editor, rendered in the email.
+      custom_message: opts?.message ?? null,
     },
   });
   if (error) return { error: error.message || "Couldn't send the invoice." };
@@ -296,4 +298,100 @@ export async function createInvoice(input: {
   revalidatePath("/dashboard/jobs");
   revalidatePath("/dashboard");
   return { error: null, jobId };
+}
+
+/**
+ * Update an EXISTING job's invoice draft (WEB-281) — the edit-before-send flow reuses the
+ * invoice builder on an existing job. Saves the edited line items / recipient / dates back
+ * to the job's official_quote and locks the new invoice_amount, so the subsequent send uses
+ * the edited content. Totals derived server-side (WEB-15). Gated by view_financials.
+ */
+export async function updateInvoiceDraft(
+  jobId: string,
+  input: {
+    name: string;
+    phone: string;
+    email: string;
+    address?: string;
+    lineItems: InvoiceLine[];
+    taxRate?: number;
+    invoiceNumber?: string;
+    issuedDate?: string;
+    dueDate?: string;
+    footerNote?: string;
+    sectionHeading?: string;
+  },
+): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("view_financials"))
+    return { error: "You don't have permission to edit invoices." };
+
+  const items = input.lineItems.filter((l) => l.description.trim());
+  if (items.length === 0) return { error: "Add at least one line item." };
+
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const lineTotal = (l: InvoiceLine) => round((Number(l.quantity) || 0) * (Number(l.unitPrice) || 0));
+  const subtotal = round(items.reduce((s, l) => s + lineTotal(l), 0));
+  const taxRate = Number(input.taxRate) || 0;
+  const taxAmount = round((subtotal * taxRate) / 100);
+  const total = round(subtotal + taxAmount);
+  if (total <= 0) return { error: "Enter line item amounts." };
+
+  const supabase = await createClient();
+  const section = input.sectionHeading?.trim() || "For services rendered";
+
+  // Preserve fields the builder doesn't own by merging onto the current active quote.
+  const { data: job } = await supabase
+    .from("jobs")
+    .select("quote, official_quote")
+    .eq("id", jobId)
+    .maybeSingle();
+  if (!job) return { error: "Job not found." };
+  const base = ((job.official_quote ?? job.quote) ?? {}) as Record<string, unknown>;
+
+  const quote = {
+    ...base,
+    customer_name: input.name.trim() || "Customer",
+    customer_address: input.address?.trim() || "",
+    job_summary: section,
+    line_items: items.map((l) => ({
+      description: l.description.trim(),
+      estimated_hours: Number(l.quantity) || 0,
+      estimated_cost: lineTotal(l),
+      quantity: Number(l.quantity) || 0,
+      unit_price: Number(l.unitPrice) || 0,
+    })),
+    subtotal,
+    tax_rate: taxRate,
+    tax_amount: taxAmount,
+    total_estimate_low: total,
+    total_estimate_high: total,
+    invoice_number: input.invoiceNumber?.trim() || (base.invoice_number as string) || "",
+    issued_date: input.issuedDate || "",
+    due_date: input.dueDate || "",
+    section_heading: section,
+    footer_note: input.footerNote?.trim() || "",
+    notes: input.footerNote?.trim() || "",
+  };
+
+  const { error } = await supabase
+    .from("jobs")
+    .update({
+      official_quote: quote,
+      invoice_amount: total,
+      customer_name: input.name.trim() || null,
+      customer_phone: input.phone.trim() || null,
+      customer_email: input.email.trim() || null,
+    })
+    .eq("id", jobId);
+  if (error) {
+    console.error("[updateInvoiceDraft] update failed:", error.message);
+    return { error: "Couldn't save the invoice changes — please try again." };
+  }
+
+  revalidatePath(`/dashboard/invoices/${jobId}`);
+  revalidatePath(`/dashboard/jobs/${jobId}`);
+  revalidatePath("/dashboard");
+  return { error: null };
 }

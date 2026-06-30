@@ -5,11 +5,16 @@ import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewInvoicePage() {
+export default async function NewInvoicePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ job?: string }>;
+}) {
   await requireTabAccess("/dashboard/invoices");
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
   const supabase = await createClient();
+  const { job: jobId } = await searchParams;
 
   const [bizRes, contactsRes, countRes] = await Promise.all([
     supabase
@@ -49,9 +54,72 @@ export default async function NewInvoicePage() {
   const nextNumber = `INV-${String((countRes.count ?? 0) + 1).padStart(4, "0")}`;
   const today = new Date().toISOString().slice(0, 10);
 
+  // WEB-281 — edit-before-send: if ?job=<id>, pre-fill the builder from that job so the
+  // user can tweak line items + email copy, then "Save & send" updates the job in place.
+  let initialJob:
+    | {
+        jobId: string;
+        recip: { name: string; phone: string; email: string; address: string };
+        lines: { description: string; quantity: number; unitPrice: number }[];
+        taxRate: number;
+        invoiceNumber: string;
+        issuedDate: string;
+        dueDate: string;
+        sectionHeading: string;
+        footerNote: string;
+      }
+    | undefined;
+  if (jobId) {
+    const { data: job } = await supabase
+      .from("jobs")
+      .select("id, customer_name, customer_phone, customer_email, quote, official_quote")
+      .eq("id", jobId)
+      .maybeSingle();
+    if (job) {
+      const q = ((job.official_quote ?? job.quote) ?? {}) as Record<string, unknown>;
+      const rawLines = Array.isArray(q.line_items) ? (q.line_items as Record<string, unknown>[]) : [];
+      const lines = rawLines.length
+        ? rawLines.map((li) => ({
+            description: String(li.description ?? ""),
+            quantity: Number(li.quantity ?? li.estimated_hours ?? 1) || 1,
+            unitPrice: Number(li.unit_price ?? li.estimated_cost ?? 0) || 0,
+          }))
+        : [
+            {
+              description: (q.job_summary as string) || "Electrical work",
+              quantity: 1,
+              unitPrice: Number(q.total_estimate_high ?? q.total_estimate_low ?? 0) || 0,
+            },
+          ];
+      initialJob = {
+        jobId: job.id as string,
+        recip: {
+          name: (job.customer_name as string) || (q.customer_name as string) || "",
+          phone: (job.customer_phone as string) || "",
+          email: (job.customer_email as string) || "",
+          address: (q.customer_address as string) || "",
+        },
+        lines,
+        taxRate: Number(q.tax_rate ?? 0) || 0,
+        invoiceNumber: (q.invoice_number as string) || nextNumber,
+        issuedDate: (q.issued_date as string) || today,
+        dueDate: (q.due_date as string) || "",
+        sectionHeading: (q.section_heading as string) || (q.job_summary as string) || "For services rendered",
+        footerNote: (q.footer_note as string) || (q.notes as string) || "Thanks for your business!",
+      };
+    }
+  }
+
+  const label = initialJob ? "Edit invoice" : "New invoice";
   return (
-    <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "New invoice" }]} title="New invoice">
-      <InvoiceBuilder business={business} customers={customers} nextNumber={nextNumber} today={today} />
+    <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label }]} title={label}>
+      <InvoiceBuilder
+        business={business}
+        customers={customers}
+        nextNumber={nextNumber}
+        today={today}
+        initialJob={initialJob}
+      />
     </Page>
   );
 }

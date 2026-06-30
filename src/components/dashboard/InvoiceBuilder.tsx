@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Loader2, ChevronDown, Send } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
-import { createInvoice, sendInvoice } from "@/app/dashboard/invoices/actions";
+import { createInvoice, sendInvoice, updateInvoiceDraft } from "@/app/dashboard/invoices/actions";
 
 /**
  * Full invoice builder (WEB-136). Form on the left, a live WYSIWYG branded-invoice
@@ -16,6 +16,19 @@ import { createInvoice, sendInvoice } from "@/app/dashboard/invoices/actions";
 type Business = { name: string; logo: string | null; address: string; email: string; phone: string; brandColor: string };
 type Customer = { id: string; name: string; email: string; phone: string; address: string };
 type Line = { description: string; quantity: number; unitPrice: number };
+// WEB-281 — edit-before-send: pre-fill the builder from an existing job, then "Save & send"
+// updates that job instead of creating a new one.
+type InitialJob = {
+  jobId: string;
+  recip: { name: string; phone: string; email: string; address: string };
+  lines: Line[];
+  taxRate: number;
+  invoiceNumber: string;
+  issuedDate: string;
+  dueDate: string;
+  sectionHeading: string;
+  footerNote: string;
+};
 
 const FIELD =
   "h-[40px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
@@ -41,21 +54,26 @@ export default function InvoiceBuilder({
   customers,
   nextNumber,
   today,
+  initialJob,
 }: {
   business: Business;
   customers: Customer[];
   nextNumber: string;
   today: string;
+  initialJob?: InitialJob;
 }) {
   const router = useRouter();
-  const [recip, setRecip] = useState({ name: "", phone: "", email: "", address: "" });
-  const [lines, setLines] = useState<Line[]>([{ description: "", quantity: 1, unitPrice: 0 }]);
-  const [taxRate, setTaxRate] = useState(0);
-  const [invoiceNumber, setInvoiceNumber] = useState(nextNumber);
-  const [issuedDate, setIssuedDate] = useState(today);
-  const [dueDate, setDueDate] = useState(addDays(today, 14));
-  const [sectionHeading, setSectionHeading] = useState("For services rendered");
-  const [footerNote, setFooterNote] = useState("Thanks for your business!");
+  const [recip, setRecip] = useState(initialJob?.recip ?? { name: "", phone: "", email: "", address: "" });
+  const [lines, setLines] = useState<Line[]>(
+    initialJob?.lines?.length ? initialJob.lines : [{ description: "", quantity: 1, unitPrice: 0 }],
+  );
+  const [taxRate, setTaxRate] = useState(initialJob?.taxRate ?? 0);
+  const [invoiceNumber, setInvoiceNumber] = useState(initialJob?.invoiceNumber || nextNumber);
+  const [issuedDate, setIssuedDate] = useState(initialJob?.issuedDate || today);
+  const [dueDate, setDueDate] = useState(initialJob?.dueDate || addDays(today, 14));
+  const [sectionHeading, setSectionHeading] = useState(initialJob?.sectionHeading || "For services rendered");
+  const [footerNote, setFooterNote] = useState(initialJob?.footerNote || "Thanks for your business!");
+  const [message, setMessage] = useState("");
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -74,9 +92,13 @@ export default function InvoiceBuilder({
       setError("Add a recipient name.");
       return;
     }
+    if (send && !recip.email.trim()) {
+      setError("Add a customer email so they receive the invoice.");
+      return;
+    }
     setError(null);
     start(async () => {
-      const res = await createInvoice({
+      const payload = {
         name: recip.name,
         phone: recip.phone,
         email: recip.email,
@@ -88,13 +110,31 @@ export default function InvoiceBuilder({
         dueDate,
         footerNote,
         sectionHeading,
-      });
-      if (res.error || !res.jobId) {
-        setError(res.error || "Couldn't create the invoice.");
-        return;
+      };
+      // WEB-281 — editing an existing job updates it in place; otherwise create a new one.
+      let jobId = initialJob?.jobId;
+      if (jobId) {
+        const res = await updateInvoiceDraft(jobId, payload);
+        if (res.error) {
+          setError(res.error);
+          return;
+        }
+      } else {
+        const res = await createInvoice(payload);
+        if (res.error || !res.jobId) {
+          setError(res.error || "Couldn't create the invoice.");
+          return;
+        }
+        jobId = res.jobId;
       }
-      if (send) await sendInvoice(res.jobId);
-      router.push(`/dashboard/invoices/${res.jobId}`);
+      if (send) {
+        const r = await sendInvoice(jobId, { message: message.trim() || undefined });
+        if (r.error) {
+          setError(r.error);
+          return;
+        }
+      }
+      router.push(`/dashboard/invoices/${jobId}`);
     });
   }
 
@@ -248,6 +288,20 @@ export default function InvoiceBuilder({
           </label>
         </section>
 
+        {/* WEB-281 — the email copy (distinct from the invoice footer note above). */}
+        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
+          <label className="flex flex-col gap-1">
+            <span className={LABEL}>Message to customer (in the email)</span>
+            <textarea
+              className={`${FIELD} h-auto py-2`}
+              rows={3}
+              placeholder="Optional personal note — shown in the email above the Pay button. Leave blank for the standard message."
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+          </label>
+        </section>
+
         <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={() => save(false)}
@@ -261,7 +315,7 @@ export default function InvoiceBuilder({
             disabled={pending}
             className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
           >
-            <Send className="h-4 w-4" /> Create &amp; send
+            <Send className="h-4 w-4" /> {initialJob ? "Save & send" : "Create & send"}
           </button>
           {error ? <span className="text-[13px] text-red-600">{error}</span> : null}
         </div>
