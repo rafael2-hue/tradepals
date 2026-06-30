@@ -12,7 +12,22 @@ import { listProjects, getProject } from "@/lib/projects";
 import { listCertificates } from "@/lib/certificates";
 import { createInvoice, sendInvoice, markInvoicePaid } from "@/app/dashboard/invoices/actions";
 import { createQuote, generateQuoteDraft, sendQuote } from "@/app/dashboard/quotes/actions";
-import { createProject, updateProjectStatus } from "@/app/dashboard/projects/actions";
+import {
+  createProject,
+  updateProjectStatus,
+  updateProject,
+  deleteProject,
+  addProjectMember,
+  removeProjectMember,
+  linkJobToProject,
+  unlinkJobFromProject,
+  linkCertToProject,
+  unlinkCertFromProject,
+  addSnag,
+  updateSnag,
+  removeSnag,
+} from "@/app/dashboard/projects/actions";
+import { addProjectComment, deleteProjectComment } from "@/app/dashboard/projects/comment-actions";
 import { createContact } from "@/app/dashboard/customers/actions";
 import {
   reassignJob,
@@ -99,6 +114,20 @@ const ACTION_TOOLS = [
   "link_cert_to_job",
   "unlink_cert_from_job",
   "add_job_note",
+  // WEB-227 — Projects parity
+  "edit_project",
+  "delete_project",
+  "add_project_member",
+  "remove_project_member",
+  "link_job_to_project",
+  "unlink_job_from_project",
+  "link_cert_to_project",
+  "unlink_cert_from_project",
+  "add_snag",
+  "update_snag",
+  "remove_snag",
+  "add_project_comment",
+  "delete_project_comment",
 ];
 
 const MAX_STEPS = 5; // up to 4 lookups + a terminal step per turn
@@ -226,6 +255,16 @@ function buildPrompt(
     "- relink_job_customer — { jobId, contactId } (link the job to a different customer; get contactId from search kind:customers)",
     "- link_cert_to_job — { jobId, certId }   ·   unlink_cert_from_job — { jobId, certId }",
     "- add_job_note — { jobId, body } (add an internal note to the job)",
+    "- edit_project — { id, name?, clientCompany?, siteAddress?, description?, contactId?, startsOn?, dueOn? } (update_project_status handles status)",
+    "- delete_project — { id } (DESTRUCTIVE — permanently deletes the project)",
+    "- add_project_member — { projectId, electricianId? (internal, from search kind:staff) | name?, company?, trade?, email? (external), role? }",
+    "- remove_project_member — { projectId, memberId }",
+    "- link_job_to_project — { projectId, jobId }   ·   unlink_job_from_project — { projectId, jobId }",
+    "- link_cert_to_project — { projectId, certId }   ·   unlink_cert_from_project — { projectId, certId }",
+    "- add_snag — { projectId, title, note?, location? }",
+    "- update_snag — { projectId, snagId, title?, note?, location?, status:'open'|'fixed' }",
+    "- remove_snag — { projectId, snagId }",
+    "- add_project_comment — { projectId, body }   ·   delete_project_comment — { projectId, id }",
     "",
     "Rules:",
     "- Use READ tools before answering questions about specific jobs/customers/money, and before acting on an existing record. NEVER invent ids, figures, names or statuses.",
@@ -606,6 +645,133 @@ export async function runAssistantTool(
         const r = await addJobNote(jobId, body);
         if (!r.ok) return { ok: false, message: r.error || "Couldn't add the note." };
         return { ok: true, message: "Note added to the job.", gotoPath: `/dashboard/jobs/${jobId}` };
+      }
+      // ── WEB-227 — Projects parity ──────────────────────────────────────────
+      case "edit_project": {
+        const id = str(args.id);
+        if (!id) return { ok: false, message: "Which project should I edit?" };
+        const patch: Partial<{ name: string; clientCompany: string; contactId: string | null; siteAddress: string; description: string; startsOn: string | null; dueOn: string | null }> = {};
+        if (args.name !== undefined) patch.name = str(args.name);
+        if (args.clientCompany !== undefined) patch.clientCompany = str(args.clientCompany);
+        if (args.siteAddress !== undefined) patch.siteAddress = str(args.siteAddress);
+        if (args.description !== undefined) patch.description = str(args.description);
+        if (args.contactId !== undefined) patch.contactId = args.contactId === null ? null : str(args.contactId);
+        if (args.startsOn !== undefined) patch.startsOn = args.startsOn === null ? null : str(args.startsOn);
+        if (args.dueOn !== undefined) patch.dueOn = args.dueOn === null ? null : str(args.dueOn);
+        if (Object.keys(patch).length === 0) return { ok: false, message: "Tell me what to change on the project." };
+        const r = await updateProject(id, patch);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Project updated.", gotoPath: `/dashboard/projects/${id}` };
+      }
+      case "delete_project": {
+        const id = str(args.id);
+        if (!id) return { ok: false, message: "Which project should I delete?" };
+        const r = await deleteProject(id);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Project deleted.", gotoPath: "/dashboard/projects" };
+      }
+      case "add_project_member": {
+        const projectId = str(args.projectId);
+        if (!projectId) return { ok: false, message: "Which project?" };
+        const r = await addProjectMember(projectId, {
+          electricianId: args.electricianId ? str(args.electricianId) : undefined,
+          externalName: str(args.name) || undefined,
+          externalCompany: str(args.company) || undefined,
+          externalTrade: str(args.trade) || undefined,
+          externalEmail: str(args.email) || undefined,
+          role: str(args.role) || undefined,
+        });
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Member added to the project.", gotoPath: `/dashboard/projects/${projectId}` };
+      }
+      case "remove_project_member": {
+        const projectId = str(args.projectId);
+        const memberId = str(args.memberId);
+        if (!projectId || !memberId) return { ok: false, message: "I need the project and the member." };
+        const r = await removeProjectMember(projectId, memberId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Member removed.", gotoPath: `/dashboard/projects/${projectId}` };
+      }
+      case "link_job_to_project":
+      case "unlink_job_from_project": {
+        const projectId = str(args.projectId);
+        const jobId = str(args.jobId);
+        if (!projectId || !jobId) return { ok: false, message: "I need the project and the job." };
+        const r =
+          tool === "link_job_to_project"
+            ? await linkJobToProject(projectId, jobId)
+            : await unlinkJobFromProject(projectId, jobId);
+        if (r.error) return { ok: false, message: r.error };
+        return {
+          ok: true,
+          message: tool === "link_job_to_project" ? "Job linked to the project." : "Job unlinked from the project.",
+          gotoPath: `/dashboard/projects/${projectId}`,
+        };
+      }
+      case "link_cert_to_project":
+      case "unlink_cert_from_project": {
+        const projectId = str(args.projectId);
+        const certId = str(args.certId);
+        if (!projectId || !certId) return { ok: false, message: "I need the project and the certificate." };
+        const r =
+          tool === "link_cert_to_project"
+            ? await linkCertToProject(projectId, certId)
+            : await unlinkCertFromProject(projectId, certId);
+        if (r.error) return { ok: false, message: r.error };
+        return {
+          ok: true,
+          message: tool === "link_cert_to_project" ? "Certificate linked to the project." : "Certificate unlinked.",
+          gotoPath: `/dashboard/projects/${projectId}`,
+        };
+      }
+      case "add_snag": {
+        const projectId = str(args.projectId);
+        const title = str(args.title);
+        if (!projectId || !title) return { ok: false, message: "I need the project and a snag title." };
+        const r = await addSnag(projectId, { title, note: str(args.note) || undefined, location: str(args.location) || undefined });
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Snag added.", gotoPath: `/dashboard/projects/${projectId}` };
+      }
+      case "update_snag": {
+        const projectId = str(args.projectId);
+        const snagId = str(args.snagId);
+        if (!projectId || !snagId) return { ok: false, message: "I need the project and the snag." };
+        const patch: Partial<{ title: string; note: string; location: string; status: "open" | "fixed" }> = {};
+        if (args.title !== undefined) patch.title = str(args.title);
+        if (args.note !== undefined) patch.note = str(args.note);
+        if (args.location !== undefined) patch.location = str(args.location);
+        if (args.status !== undefined) {
+          const s = str(args.status);
+          if (s === "open" || s === "fixed") patch.status = s;
+        }
+        if (Object.keys(patch).length === 0) return { ok: false, message: "Tell me what to change on the snag." };
+        const r = await updateSnag(projectId, snagId, patch);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Snag updated.", gotoPath: `/dashboard/projects/${projectId}` };
+      }
+      case "remove_snag": {
+        const projectId = str(args.projectId);
+        const snagId = str(args.snagId);
+        if (!projectId || !snagId) return { ok: false, message: "I need the project and the snag." };
+        const r = await removeSnag(projectId, snagId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Snag removed.", gotoPath: `/dashboard/projects/${projectId}` };
+      }
+      case "add_project_comment": {
+        const projectId = str(args.projectId);
+        const body = str(args.body);
+        if (!projectId || !body) return { ok: false, message: "I need the project and a comment." };
+        const r = await addProjectComment(projectId, body);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Comment added.", gotoPath: `/dashboard/projects/${projectId}` };
+      }
+      case "delete_project_comment": {
+        const projectId = str(args.projectId);
+        const id = str(args.id);
+        if (!projectId || !id) return { ok: false, message: "I need the comment and its project." };
+        const r = await deleteProjectComment(id, projectId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Comment deleted.", gotoPath: `/dashboard/projects/${projectId}` };
       }
       default:
         return { ok: false, message: `I don't know how to do that yet.` };
