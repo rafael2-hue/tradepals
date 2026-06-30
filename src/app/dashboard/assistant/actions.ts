@@ -10,8 +10,10 @@ import { listQuotes, getQuote } from "@/lib/quotes";
 import { listCustomers, getCustomer } from "@/lib/customers";
 import { listProjects, getProject } from "@/lib/projects";
 import { listCertificates } from "@/lib/certificates";
-import { createInvoice, sendInvoice, markInvoicePaid } from "@/app/dashboard/invoices/actions";
+import { createInvoice, sendInvoice, markInvoicePaid, updateInvoiceDraft } from "@/app/dashboard/invoices/actions";
 import { createQuote, generateQuoteDraft, sendQuote } from "@/app/dashboard/quotes/actions";
+import { setCertificateStatus, renameBlueprint, deleteBlueprint } from "@/app/dashboard/certificates/actions";
+import type { CertStatus } from "@/lib/certificates-types";
 import {
   createProject,
   updateProjectStatus,
@@ -28,7 +30,7 @@ import {
   removeSnag,
 } from "@/app/dashboard/projects/actions";
 import { addProjectComment, deleteProjectComment } from "@/app/dashboard/projects/comment-actions";
-import { createContact } from "@/app/dashboard/customers/actions";
+import { createContact, updateContactFields, deleteContact, mergeContacts } from "@/app/dashboard/customers/actions";
 import {
   reassignJob,
   markComplete,
@@ -128,6 +130,15 @@ const ACTION_TOOLS = [
   "remove_snag",
   "add_project_comment",
   "delete_project_comment",
+  // WEB-228 — Customers parity
+  "update_customer",
+  "delete_customer",
+  "merge_customers",
+  // WEB-229 — Quotes / Invoices / Certificates / Tests parity
+  "edit_invoice",
+  "set_certificate_status",
+  "rename_cert_template",
+  "delete_cert_template",
 ];
 
 const MAX_STEPS = 5; // up to 4 lookups + a terminal step per turn
@@ -265,6 +276,13 @@ function buildPrompt(
     "- update_snag — { projectId, snagId, title?, note?, location?, status:'open'|'fixed' }",
     "- remove_snag — { projectId, snagId }",
     "- add_project_comment — { projectId, body }   ·   delete_project_comment — { projectId, id }",
+    "- update_customer — { id, name?, phone?, email?, address?, notes? } (id = the contactId from search kind:customers)",
+    "- delete_customer — { id } (DESTRUCTIVE — removes the customer; their jobs are unlinked)",
+    "- merge_customers — { primaryId, dupId } (merge a duplicate into the primary — moves the dup's jobs over, then deletes the dup)",
+    "- edit_invoice — { jobId, name, lineItems:[{description,quantity,unitPrice}], phone?, email?, address?, taxRate?, invoiceNumber?, issuedDate?, dueDate?, footerNote?, sectionHeading? } (re-saves the invoice; get_record it first so you keep the recipient + existing lines, then resend with send_invoice if needed)",
+    "- set_certificate_status — { id, status:'in_progress'|'completed' }",
+    "- rename_cert_template — { id, name }   ·   delete_cert_template — { id } (DESTRUCTIVE)",
+    "  (Building a certificate's content, finalising a full quote, and running tests are done on their pages — navigate there; scanning is page-only.)",
     "",
     "Rules:",
     "- Use READ tools before answering questions about specific jobs/customers/money, and before acting on an existing record. NEVER invent ids, figures, names or statuses.",
@@ -772,6 +790,83 @@ export async function runAssistantTool(
         const r = await deleteProjectComment(id, projectId);
         if (r.error) return { ok: false, message: r.error };
         return { ok: true, message: "Comment deleted.", gotoPath: `/dashboard/projects/${projectId}` };
+      }
+      // ── WEB-228 — Customers parity ─────────────────────────────────────────
+      case "update_customer": {
+        const id = str(args.id);
+        if (!id) return { ok: false, message: "Which customer should I update?" };
+        const patch: Partial<{ name: string; phone: string; email: string; address: string; notes: string }> = {};
+        if (args.name !== undefined) patch.name = str(args.name);
+        if (args.phone !== undefined) patch.phone = str(args.phone);
+        if (args.email !== undefined) patch.email = str(args.email);
+        if (args.address !== undefined) patch.address = str(args.address);
+        if (args.notes !== undefined) patch.notes = str(args.notes);
+        if (Object.keys(patch).length === 0) return { ok: false, message: "Tell me what to change on the customer." };
+        const r = await updateContactFields(id, patch);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Customer updated.", gotoPath: `/dashboard/customers/c:${id}` };
+      }
+      case "delete_customer": {
+        const id = str(args.id);
+        if (!id) return { ok: false, message: "Which customer should I delete?" };
+        const r = await deleteContact(id);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Customer deleted.", gotoPath: "/dashboard/customers" };
+      }
+      case "merge_customers": {
+        const primaryId = str(args.primaryId);
+        const dupId = str(args.dupId);
+        if (!primaryId || !dupId) return { ok: false, message: "I need the primary customer and the duplicate to merge in." };
+        const r = await mergeContacts(primaryId, dupId);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Customers merged.", gotoPath: `/dashboard/customers/c:${primaryId}` };
+      }
+      // ── WEB-229 — Quotes / Invoices / Certificates / Tests parity ──────────
+      case "edit_invoice": {
+        const jobId = str(args.jobId);
+        const name = str(args.name);
+        const lineItems = asLines(args.lineItems);
+        if (!jobId) return { ok: false, message: "Which invoice should I edit?" };
+        if (!name || lineItems.length === 0) return { ok: false, message: "I need the customer name and the line items to re-save the invoice." };
+        const r = await updateInvoiceDraft(jobId, {
+          name,
+          phone: str(args.phone),
+          email: str(args.email),
+          address: str(args.address),
+          lineItems,
+          taxRate: num(args.taxRate),
+          invoiceNumber: str(args.invoiceNumber) || undefined,
+          issuedDate: str(args.issuedDate) || undefined,
+          dueDate: str(args.dueDate) || undefined,
+          footerNote: str(args.footerNote) || undefined,
+          sectionHeading: str(args.sectionHeading) || undefined,
+        });
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Invoice updated.", gotoPath: `/dashboard/invoices/${jobId}` };
+      }
+      case "set_certificate_status": {
+        const id = str(args.id);
+        const status = str(args.status);
+        if (!id || (status !== "in_progress" && status !== "completed"))
+          return { ok: false, message: "I need the certificate and a status (in_progress or completed)." };
+        const r = await setCertificateStatus(id, status as CertStatus);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: `Certificate set to ${status.replace("_", " ")}.`, gotoPath: `/dashboard/certificates/${id}` };
+      }
+      case "rename_cert_template": {
+        const id = str(args.id);
+        const name = str(args.name);
+        if (!id || !name) return { ok: false, message: "I need the template and a new name." };
+        const r = await renameBlueprint(id, name);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Template renamed.", gotoPath: "/dashboard/certificates/templates" };
+      }
+      case "delete_cert_template": {
+        const id = str(args.id);
+        if (!id) return { ok: false, message: "Which template should I delete?" };
+        const r = await deleteBlueprint(id);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Template deleted.", gotoPath: "/dashboard/certificates/templates" };
       }
       default:
         return { ok: false, message: `I don't know how to do that yet.` };
