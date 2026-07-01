@@ -71,3 +71,48 @@ export async function saveAiTraining(input: AiTraining): Promise<{ error: string
   revalidatePath("/dashboard/ai-training");
   return { error: null };
 }
+
+/**
+ * WEB-293 — partial-update AI training. Writes only the provided columns (no full-object
+ * replace, so unspecified fields are untouched), letting SPARK change one field. train_ai-gated.
+ */
+export async function patchAiTraining(patch: {
+  hourlyRate?: number;
+  outOfHoursRate?: number;
+  weekendRate?: number;
+  serviceArea?: string;
+  vatRegistered?: boolean;
+  customInstructions?: string;
+  pricingAdjustment?: number;
+  preferredSupplier?: string;
+}): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("train_ai")) return { error: "You don't have permission to edit AI training." };
+
+  const next: Record<string, unknown> = {};
+  if (patch.hourlyRate !== undefined) next.hourly_rate = Number(patch.hourlyRate) || null;
+  if (patch.outOfHoursRate !== undefined) next.out_of_hours_rate = Number(patch.outOfHoursRate) || null;
+  if (patch.weekendRate !== undefined) next.weekend_rate = Number(patch.weekendRate) || null;
+  if (patch.serviceArea !== undefined) next.service_area = patch.serviceArea.trim() || null;
+  if (patch.vatRegistered !== undefined) next.vat_registered = !!patch.vatRegistered;
+  if (patch.customInstructions !== undefined) next.custom_instructions = patch.customInstructions.trim() || null;
+  if (patch.pricingAdjustment !== undefined)
+    next.pricing_adjustment = Math.max(PRICING_ADJ_MIN, Math.min(PRICING_ADJ_MAX, Math.round(Number(patch.pricingAdjustment) || 0)));
+  if (patch.preferredSupplier !== undefined) next.preferred_supplier = patch.preferredSupplier.trim() || null;
+  if (Object.keys(next).length === 0) return { error: "Nothing to change." };
+
+  const supabase = await createClient();
+  const { data: updated, error } = await supabase
+    .from("ai_training")
+    .update(next)
+    .eq("electrician_id", ctx.userId)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!updated || updated.length === 0) {
+    const { error: insErr } = await supabase.from("ai_training").insert({ electrician_id: ctx.userId, ...next });
+    if (insErr) return { error: insErr.message };
+  }
+  revalidatePath("/dashboard/ai-training");
+  return { error: null };
+}

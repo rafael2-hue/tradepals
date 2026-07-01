@@ -3,8 +3,37 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
+import { deriveAccess } from "@/lib/access";
+import { deepMerge } from "@/lib/deep-merge";
 import { callGeminiJSON } from "@/lib/gemini";
 import type { Quote, LineItem, Material } from "@/lib/types";
+
+/**
+ * WEB-293 — partial-update an official quote. Reads the stored quote, deep-merges the
+ * patch onto it, writes it back — so a caller can change one field/line without resending
+ * the whole object. view_financials-gated; RLS scopes the write.
+ */
+export async function patchOfficialQuote(
+  jobId: string,
+  patch: Record<string, unknown>,
+): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("view_financials")) return { error: "You don't have permission to edit quotes." };
+  if (!patch || typeof patch !== "object" || Object.keys(patch).length === 0) return { error: "Nothing to change." };
+
+  const supabase = await createClient();
+  const { data: job } = await supabase.from("jobs").select("official_quote, quote").eq("id", jobId).maybeSingle();
+  if (!job) return { error: "Job not found." };
+  const base = ((job.official_quote ?? job.quote) ?? {}) as Record<string, unknown>;
+  const merged = deepMerge(base, patch);
+
+  const { error } = await supabase.from("jobs").update({ official_quote: merged }).eq("id", jobId);
+  if (error) return { error: error.message };
+  revalidatePath(`/dashboard/quotes/${jobId}`);
+  revalidatePath(`/dashboard/jobs/${jobId}`);
+  return { error: null };
+}
 
 /**
  * Save the electrician's official quote (WEB-58) — mirrors the app's

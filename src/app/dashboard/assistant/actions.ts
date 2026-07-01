@@ -11,7 +11,9 @@ import { listCustomers, getCustomer } from "@/lib/customers";
 import { listProjects, getProject } from "@/lib/projects";
 import { listCertificates } from "@/lib/certificates";
 import { createInvoice, sendInvoice, markInvoicePaid, updateInvoiceDraft } from "@/app/dashboard/invoices/actions";
-import { createQuote, generateQuoteDraft, sendQuote } from "@/app/dashboard/quotes/actions";
+import { createQuote, generateQuoteDraft, sendQuote, patchOfficialQuote } from "@/app/dashboard/quotes/actions";
+import { patchAiTraining } from "@/app/dashboard/ai-training/actions";
+import { listDocuments } from "@/lib/documents";
 import { setCertificateStatus, renameBlueprint, deleteBlueprint } from "@/app/dashboard/certificates/actions";
 import type { CertStatus } from "@/lib/certificates-types";
 import {
@@ -177,6 +179,9 @@ const ACTION_TOOLS = [
   "disconnect_integration",
   "cancel_referral",
   "request_payout",
+  // WEB-293 — partial-update (patch) tools for large structured objects
+  "patch_quote",
+  "patch_ai_training",
 ];
 
 const MAX_STEPS = 5; // up to 4 lookups + a terminal step per turn
@@ -270,7 +275,7 @@ function buildPrompt(
       ? "This is your FINAL step — you must finish now with answer / navigate / action (no more lookups)."
       : "LOOKUP step (use as many as you need, in sequence, to gather real data before you answer or act):",
     !forceTerminal
-      ? '- {"step":"read","tool":"search","args":{"kind":"jobs|invoices|quotes|customers|projects|certificates|staff","query":"optional text to filter by name/customer"}}'
+      ? '- {"step":"read","tool":"search","args":{"kind":"jobs|invoices|quotes|customers|projects|certificates|staff|documents","query":"optional text to filter by name/customer/linked record"}}'
       : "",
     !forceTerminal
       ? '- {"step":"read","tool":"get_record","args":{"kind":"job|invoice|quote|customer|project","id":"an id from a prior search"}}'
@@ -337,7 +342,9 @@ function buildPrompt(
     "- edit_invoice_branding — { invoice_brand_color, invoice_secondary_color, invoice_button_text }",
     "- disconnect_integration — { provider:'freeagent'|'xero'|'quickbooks' }   ·   cancel_referral — { id }",
     "- request_payout — { } (⚠️ LIVE MONEY — pays the eligible balance to the electrician's bank; only when clearly asked, with a strong confirm)",
-    "  (Team/Settings/payout tools need owner/admin — the underlying action enforces it. NOT available to SPARK: change password, delete account, API keys, Stripe bank onboarding, AI-training edits, attaching/scanning files — those stay on their pages.)",
+    "  (Team/Settings/payout tools need owner/admin — the underlying action enforces it. NOT available to SPARK: change password, delete account, API keys, Stripe bank onboarding.)",
+    "- patch_quote — { jobId, patch:{ field:value, ... } } (change part of an official quote without resending it all; get_record the quote first — e.g. patch:{ total_estimate_high: 520 })",
+    "- patch_ai_training — { hourlyRate?, outOfHoursRate?, weekendRate?, serviceArea?, vatRegistered?, customInstructions?, pricingAdjustment?, preferredSupplier? } (change individual AI-training fields — no need to resend the whole profile)",
     "",
     "Rules:",
     "- Use READ tools before answering questions about specific jobs/customers/money, and before acting on an existing record. NEVER invent ids, figures, names or statuses.",
@@ -438,6 +445,18 @@ async function runReadTool(
           return slim(await listInvoices(ctx), ["id", "customer", "amount", "status", "date"], ["customer"], q);
         case "quotes":
           return slim(await listQuotes(ctx), ["id", "customer", "stage", "value", "invoiced"], ["customer"], q);
+        case "documents": {
+          // WEB-292 — find/target a document by name or its linked job/project.
+          const rows = (await listDocuments(ctx)).map((d) => ({
+            id: d.id,
+            name: d.name,
+            path: d.path,
+            mime: d.mime,
+            kind: d.kind,
+            linkedTo: d.links.map((l) => `${l.type}:${l.name}`).join(", "),
+          }));
+          return slim(rows, ["id", "name", "path", "mime", "kind", "linkedTo"], ["name", "linkedTo"], q);
+        }
         default:
           return { error: `Unknown search kind '${kind}'.` };
       }
@@ -1127,6 +1146,32 @@ export async function runAssistantTool(
           return { ok: false, message: msg };
         }
         return { ok: true, message: `Payout requested — £${(r.transferredPence / 100).toFixed(2)} on its way.`, gotoPath: "/dashboard/money" };
+      }
+      // ── WEB-293 — partial-update (patch) tools ─────────────────────────────
+      case "patch_quote": {
+        const jobId = str(args.jobId);
+        const patch = (args.patch && typeof args.patch === "object" ? args.patch : {}) as Record<string, unknown>;
+        if (!jobId || Object.keys(patch).length === 0) return { ok: false, message: "I need the quote and what to change on it." };
+        const r = await patchOfficialQuote(jobId, patch);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Quote updated.", gotoPath: `/dashboard/quotes/${jobId}` };
+      }
+      case "patch_ai_training": {
+        const patch = {
+          hourlyRate: args.hourlyRate !== undefined ? num(args.hourlyRate) : undefined,
+          outOfHoursRate: args.outOfHoursRate !== undefined ? num(args.outOfHoursRate) : undefined,
+          weekendRate: args.weekendRate !== undefined ? num(args.weekendRate) : undefined,
+          serviceArea: args.serviceArea !== undefined ? str(args.serviceArea) : undefined,
+          vatRegistered:
+            args.vatRegistered !== undefined ? args.vatRegistered === true || str(args.vatRegistered) === "true" : undefined,
+          customInstructions: args.customInstructions !== undefined ? str(args.customInstructions) : undefined,
+          pricingAdjustment: args.pricingAdjustment !== undefined ? num(args.pricingAdjustment) : undefined,
+          preferredSupplier: args.preferredSupplier !== undefined ? str(args.preferredSupplier) : undefined,
+        };
+        if (Object.values(patch).every((v) => v === undefined)) return { ok: false, message: "Tell me which AI-training field to change." };
+        const r = await patchAiTraining(patch);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "AI training updated.", gotoPath: "/dashboard/ai-training" };
       }
       default:
         return { ok: false, message: `I don't know how to do that yet.` };
