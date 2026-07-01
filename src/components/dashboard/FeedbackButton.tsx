@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ChatCircleText, ChevronUp, Loader2, Check } from "@/lib/icons";
+import SpeechRecognition, { useSpeechRecognition } from "react-speech-recognition";
+import { ChatCircleText, ChevronUp, Loader2, Check, Mic } from "@/lib/icons";
 import { TYPE } from "@/lib/type-scale";
 import { submitFeedback } from "@/app/dashboard/feedback/actions";
 
@@ -24,6 +25,29 @@ export default function FeedbackButton() {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const rootRef = useRef<HTMLDivElement>(null);
+  const baseRef = useRef("");
+  const { transcript, listening, resetTranscript, browserSupportsSpeechRecognition } = useSpeechRecognition();
+
+  // Voice input (Web Speech API, same as SPARK) — stream the live transcript into the message.
+  useEffect(() => {
+    if (listening) setMessage((baseRef.current ? `${baseRef.current} ` : "") + transcript);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transcript, listening]);
+
+  function voiceClick() {
+    if (!browserSupportsSpeechRecognition) {
+      setError("Voice isn't supported in this browser — try Chrome, Edge or Safari.");
+      return;
+    }
+    if (listening) {
+      SpeechRecognition.stopListening();
+      return;
+    }
+    setError(null);
+    baseRef.current = message.trim();
+    resetTranscript();
+    void SpeechRecognition.startListening({ continuous: true, language: "en-GB" });
+  }
 
   // Dismissible + exclusive, but non-modal (no backdrop) — outside-click + Escape close.
   useEffect(() => {
@@ -44,6 +68,7 @@ export default function FeedbackButton() {
   }, [open]);
 
   function close() {
+    if (listening) SpeechRecognition.stopListening();
     setOpen(false);
     setTimeout(() => {
       setDone(false);
@@ -104,7 +129,25 @@ export default function FeedbackButton() {
                 className="mt-2 w-full resize-none rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
               />
               {error ? <p className="mt-1 text-[12px] text-red-600">{error}</p> : null}
-              <div className="mt-2 flex justify-end">
+              <div className="mt-2 flex items-center justify-between">
+                <button
+                  onClick={voiceClick}
+                  disabled={!browserSupportsSpeechRecognition}
+                  title={
+                    !browserSupportsSpeechRecognition
+                      ? "Voice isn't supported in this browser"
+                      : listening
+                        ? "Stop recording"
+                        : "Record your feedback"
+                  }
+                  className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+                    listening
+                      ? "border border-red-300 bg-red-50 text-red-600"
+                      : "text-muted hover:bg-canvas hover:text-ink"
+                  } ${!browserSupportsSpeechRecognition ? "opacity-40" : ""}`}
+                >
+                  <Mic className="h-4 w-4" />
+                </button>
                 <button
                   onClick={submit}
                   disabled={pending}
@@ -113,6 +156,11 @@ export default function FeedbackButton() {
                   {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Send
                 </button>
               </div>
+              {listening ? (
+                <p className="mt-1.5 flex items-center gap-1 text-[11px] text-red-600">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" /> Listening… tap the mic to stop
+                </p>
+              ) : null}
             </>
           )}
         </div>
