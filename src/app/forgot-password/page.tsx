@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
+import { requestPasswordReset } from "./actions";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -14,14 +14,11 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setError(null);
     setLoading(true);
-    const supabase = createClient();
-    // Route the reset link through /auth/callback so the PKCE code is exchanged
-    // for a recovery session before landing on the set-password screen.
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/auth/reset`,
-    });
+    // WEB-53 — branded reset email via the send-password-reset edge fn (not Supabase's
+    // generic default). The link still routes through /auth/callback → /auth/reset.
+    const { error } = await requestPasswordReset(email, window.location.origin);
     if (error) {
-      setError(error.message);
+      setError(error);
       setLoading(false);
       return;
     }
