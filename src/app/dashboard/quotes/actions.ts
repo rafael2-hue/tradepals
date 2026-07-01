@@ -68,6 +68,7 @@ export async function saveOfficialQuote(jobId: string, quote: Quote): Promise<{ 
   revalidatePath(`/dashboard/quotes/${jobId}`);
   revalidatePath(`/dashboard/jobs/${jobId}`);
   revalidatePath("/dashboard/quotes");
+  revalidatePath("/dashboard/invoices"); // WEB-254 — the quote feeds the invoice amount
   return { error: null };
 }
 

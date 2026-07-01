@@ -141,6 +141,8 @@ export async function sendInvoice(
   revalidatePath(`/dashboard/invoices/${jobId}`);
   revalidatePath(`/dashboard/jobs/${jobId}`);
   revalidatePath("/dashboard/invoices");
+  revalidatePath("/dashboard/quotes"); // WEB-254 — invoicing changes the quote's + customer's views
+  revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard");
   return { error: null, emailSent: !!data?.emailSent, customerEmail: data?.customerEmail ?? null };
 }

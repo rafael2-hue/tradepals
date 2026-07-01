@@ -170,6 +170,8 @@ export async function updateContactFields(
   await logContactEvent(supabase, id, "updated", `Updated ${changed.join(", ")}`);
   revalidatePath(`/dashboard/customers/c:${id}`);
   revalidatePath("/dashboard/customers");
+  revalidatePath("/dashboard/jobs"); // WEB-254 — edits reach linked jobs/projects
+  revalidatePath("/dashboard/projects");
   return { error: null };
 }
 
@@ -280,6 +282,7 @@ export async function mergeContacts(primaryId: string, dupId: string): Promise<{
   await logContactEvent(supabase, primaryId, "merge", "Merged a duplicate in");
   revalidatePath("/dashboard/customers");
   revalidatePath(`/dashboard/customers/c:${primaryId}`);
+  revalidatePath("/dashboard/jobs"); // WEB-254 — the dup's jobs moved to the primary
   return { error: null };
 }
 

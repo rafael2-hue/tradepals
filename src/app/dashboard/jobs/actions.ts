@@ -136,6 +136,7 @@ export async function linkCertToJob(jobId: string, certId: string): Promise<{ er
   if (error) return { error: error.message };
   revalidate(jobId);
   revalidatePath("/dashboard/certificates");
+  revalidatePath("/dashboard/projects"); // WEB-254 — a job's cert links show on its project
   return { error: null };
 }
 
@@ -147,6 +148,7 @@ export async function unlinkCertFromJob(jobId: string, certId: string): Promise<
   if (error) return { error: error.message };
   revalidate(jobId);
   revalidatePath("/dashboard/certificates");
+  revalidatePath("/dashboard/projects"); // WEB-254 — a job's cert links show on its project
   return { error: null };
 }
 
