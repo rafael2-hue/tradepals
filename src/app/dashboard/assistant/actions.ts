@@ -203,6 +203,7 @@ function asLines(v: unknown): { description: string; quantity: number; unitPrice
  */
 export async function askAssistant(
   messages: ChatMsg[],
+  attachments?: { name: string; path: string; mime: string; size: number }[],
 ): Promise<{ ok: boolean; intent?: AssistantIntent; error?: string }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { ok: false, error: "Not signed in" };
@@ -226,7 +227,7 @@ export async function askAssistant(
   try {
     for (let i = 0; i < MAX_STEPS; i++) {
       const last = i === MAX_STEPS - 1; // final pass: force a terminal step
-      const parsed = await callGeminiJSON({ prompt: buildPrompt(messages, summary, observations, last) });
+      const parsed = await callGeminiJSON({ prompt: buildPrompt(messages, summary, observations, last, attachments) });
       const step = normalizeStep(parsed);
       if (step.kind === "read" && !last) {
         const result = await runReadTool(ctx, access, step.tool, step.args);
@@ -259,6 +260,7 @@ function buildPrompt(
   summary: Record<string, unknown>,
   observations: { tool: string; args: Record<string, unknown>; result: unknown }[],
   forceTerminal: boolean,
+  attachments?: { name: string; path: string; mime: string; size: number }[],
 ): string {
   return [
     "You are the TradePals assistant — a friendly, switched-on sidekick built into a UK electrician's business control center. Talk to them like a helpful mate who knows the trade, not a corporate bot: warm, easy-going, and genuinely on their side.",
@@ -359,6 +361,10 @@ function buildPrompt(
       : "No lookups yet this turn.",
     "",
     `ACCOUNT SNAPSHOT: ${JSON.stringify(summary)}`,
+    attachments && attachments.length
+      ? "\nATTACHED FILES (uploaded by the user this turn — to save one to a job/project, act on it by its path):\n" +
+        attachments.map((a) => `- ${a.name} (${a.mime}, ${Math.round(a.size / 1024)}KB) path=${a.path}`).join("\n")
+      : "",
   ]
     .filter(Boolean)
     .join("\n");

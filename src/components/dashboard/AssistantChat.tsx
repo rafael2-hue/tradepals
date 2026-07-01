@@ -7,6 +7,12 @@ import { Send, Loader2, Mic, At, Paperclip, X, Check, ArrowRight } from "@/lib/i
 import { askAssistant, runAssistantTool, generateChatTitle, type ChatMsg } from "@/app/dashboard/assistant/actions";
 import { useAuth } from "./AuthProvider";
 import { loadConversation, saveConversation, renameConversation, type StoredMsg } from "@/lib/assistant-store";
+import { createClient } from "@/lib/supabase/client";
+
+// WEB-291 — a file the user uploaded into the chat (stored in the `documents` bucket).
+// Its metadata rides along to the agent so it can propose attach_document with the path.
+export type ChatAttachment = { name: string; path: string; mime: string; size: number };
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 const STARTERS = [
   "What's outstanding right now?",
@@ -86,7 +92,8 @@ export default function AssistantChat({
   const userId = ctx.userId;
   const [messages, setMessages] = useState<UIMsg[]>([]);
   const [input, setInput] = useState("");
-  const [files, setFiles] = useState<string[]>([]);
+  const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -163,9 +170,9 @@ export default function AssistantChat({
 
   // One agent turn over the given history. The agent may have already run lookups
   // server-side; we just render its terminal step (answer / navigate / proposed action).
-  function runTurn(history: ChatMsg[], depth: number) {
+  function runTurn(history: ChatMsg[], depth: number, atts?: ChatAttachment[]) {
     start(async () => {
-      const res = await askAssistant(history);
+      const res = await askAssistant(history, atts);
       if (!res.ok || !res.intent) {
         setError(res.error || "Couldn't get an answer.");
         return;
@@ -187,14 +194,15 @@ export default function AssistantChat({
 
   function ask(text: string) {
     const q = text.trim();
-    if ((!q && files.length === 0) || pending) return;
-    const full = files.length ? `${q}\n\n[Attached: ${files.join(", ")}]` : q;
+    if ((!q && attachments.length === 0) || pending || uploading) return;
+    const full = attachments.length ? `${q}\n\n[Attached: ${attachments.map((a) => a.name).join(", ")}]` : q;
     const history: ChatMsg[] = [...messages.map((m) => ({ role: m.role, text: m.text })), { role: "user", text: full }];
     setMessages((m) => [...m, { role: "user", text: full }]);
+    const sent = attachments;
     setInput("");
-    setFiles([]);
+    setAttachments([]);
     setError(null);
-    runTurn(history, 0);
+    runTurn(history, 0, sent.length ? sent : undefined);
   }
 
   function runAction(idx: number, action: Action) {
@@ -242,10 +250,35 @@ export default function AssistantChat({
     void SpeechRecognition.startListening({ continuous: true, language: "en-GB" });
   }
 
-  function onPick(e: React.ChangeEvent<HTMLInputElement>) {
-    const names = Array.from(e.target.files ?? []).map((f) => f.name);
-    if (names.length) setFiles((f) => [...f, ...names]);
+  // WEB-291 — actually upload picked files to the documents bucket so the agent can
+  // attach them (attach_document, WEB-231). Path is namespaced under the user for RLS.
+  async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const list = Array.from(e.target.files ?? []);
     e.target.value = "";
+    if (!list.length) return;
+    setError(null);
+    setUploading(true);
+    const supabase = createClient();
+    try {
+      for (const file of list) {
+        if (file.size > MAX_UPLOAD_BYTES) {
+          setError(`${file.name} is over 20MB — pick a smaller file.`);
+          continue;
+        }
+        const safe = file.name.replace(/[^A-Za-z0-9._-]/g, "_");
+        const path = `${userId}/spark/${crypto.randomUUID()}-${safe}`;
+        const { error: upErr } = await supabase.storage
+          .from("documents")
+          .upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
+        if (upErr) {
+          setError(`Couldn't upload ${file.name}.`);
+          continue;
+        }
+        setAttachments((a) => [...a, { name: file.name, path, mime: file.type || "application/octet-stream", size: file.size }]);
+      }
+    } finally {
+      setUploading(false);
+    }
   }
 
   const ghost = "flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-paper hover:text-ink";
@@ -318,16 +351,22 @@ export default function AssistantChat({
 
       {/* Composer */}
       <div className="p-3">
-        {files.length > 0 ? (
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            {files.map((f, i) => (
+        {attachments.length > 0 || uploading ? (
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            {attachments.map((a, i) => (
               <span key={i} className="flex items-center gap-1 rounded-full border border-line bg-canvas px-2 py-0.5 text-[12px] text-muted">
-                {f}
-                <button onClick={() => setFiles((arr) => arr.filter((_, x) => x !== i))} aria-label="Remove" className="hover:text-ink">
+                <Paperclip className="h-3 w-3" />
+                {a.name}
+                <button onClick={() => setAttachments((arr) => arr.filter((_, x) => x !== i))} aria-label="Remove" className="hover:text-ink">
                   <X className="h-3 w-3" />
                 </button>
               </span>
             ))}
+            {uploading ? (
+              <span className="inline-flex items-center gap-1 text-[12px] text-faint">
+                <Loader2 className="h-3 w-3 animate-spin" /> Uploading…
+              </span>
+            ) : null}
           </div>
         ) : null}
         <div className="rounded-2xl border border-line bg-canvas transition-colors focus-within:border-ink/30 focus-within:bg-paper">
@@ -367,7 +406,7 @@ export default function AssistantChat({
               </button>
               <button
                 onClick={() => ask(input)}
-                disabled={pending || (!input.trim() && files.length === 0)}
+                disabled={pending || uploading || (!input.trim() && attachments.length === 0)}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-white hover:bg-ink-700 disabled:opacity-40"
                 aria-label="Send"
               >
