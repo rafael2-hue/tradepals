@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { resolveCustomerName, type JobCustomerFields } from "@/lib/job-customer";
 
 type Result = {
-  kind: "Job" | "Customer" | "Certificate" | "Page";
+  kind: "Job" | "Customer" | "Certificate" | "Tool" | "Page";
   id: string;
   title: string;
   subtitle: string;
@@ -34,6 +34,28 @@ const COMMANDS: { label: string; href: string; keywords: string }[] = [
   { label: "Integrations", href: "/dashboard/integrations", keywords: "integrations xero quickbooks freeagent connections accounting" },
   { label: "Network / Referrals", href: "/dashboard/network", keywords: "network referrals pass leads" },
   { label: "Settings", href: "/dashboard/settings", keywords: "settings preferences account appearance theme dark light logo branding" },
+];
+
+/**
+ * Tools index (WEB-301) — the electrician toolbox is searchable, so "EICR", "RAMS",
+ * "invoice" etc. jump straight to the tool. Keep in sync with the Tools catalogue
+ * (WEB-296). `soon` items aren't built yet, so they route to the catalogue.
+ */
+const TOOLS: { label: string; href: string; keywords: string; soon?: boolean }[] = [
+  { label: "Quote", href: "/dashboard/quotes/new", keywords: "quote estimate price proposal" },
+  { label: "Invoice", href: "/dashboard/invoices/new", keywords: "invoice bill payment pay get paid" },
+  { label: "EICR", href: "/dashboard/certificates", keywords: "eicr electrical installation condition report certificate inspection periodic" },
+  { label: "EIC", href: "/dashboard/certificates", keywords: "eic electrical installation certificate new work" },
+  { label: "Minor Works", href: "/dashboard/certificates", keywords: "minor works meiwc certificate single circuit" },
+  { label: "Schedule of Test Results", href: "/dashboard/tools/tests", keywords: "test schedule of test results testing form" },
+  { label: "PDF editor", href: "/dashboard/pdf-editor", keywords: "pdf editor fill sign date document" },
+  { label: "PAT testing", href: "/dashboard/tools", keywords: "pat testing portable appliance", soon: true },
+  { label: "Fire alarm (BS 5839)", href: "/dashboard/tools", keywords: "fire alarm bs 5839 detection", soon: true },
+  { label: "Emergency lighting (BS 5266)", href: "/dashboard/tools", keywords: "emergency lighting bs 5266", soon: true },
+  { label: "EV charger", href: "/dashboard/tools", keywords: "ev charger electric vehicle charge point", soon: true },
+  { label: "Materials / parts list", href: "/dashboard/tools", keywords: "materials parts list bom pricing", soon: true },
+  { label: "RAMS", href: "/dashboard/tools", keywords: "rams risk assessment method statement", soon: true },
+  { label: "Expenses & mileage", href: "/dashboard/tools", keywords: "expenses mileage costs receipts", soon: true },
 ];
 
 export default function GlobalSearch() {
@@ -78,6 +100,15 @@ export default function GlobalSearch() {
     const pages: Result[] = COMMANDS.filter(
       (c) => c.label.toLowerCase().includes(lc) || c.keywords.includes(lc),
     ).map((c) => ({ kind: "Page" as const, id: c.href, title: c.label, subtitle: "Go to page", href: c.href }));
+    const tools: Result[] = TOOLS.filter(
+      (t) => t.label.toLowerCase().includes(lc) || t.keywords.includes(lc),
+    ).map((t) => ({
+      kind: "Tool" as const,
+      id: t.label,
+      title: t.label,
+      subtitle: t.soon ? "Coming soon" : "Open tool",
+      href: t.href,
+    }));
 
     setLoading(true);
     const handle = setTimeout(async () => {
@@ -107,7 +138,7 @@ export default function GlobalSearch() {
           ? supabase
               .from("eicr_certificates")
               .select("id, client_name, certificate_type, installation_address")
-              .or([`client_name.ilike.${like}`, `installation_address.ilike.${like}`].join(","))
+              .or([`client_name.ilike.${like}`, `installation_address.ilike.${like}`, `certificate_type.ilike.${like}`].join(","))
               .limit(6)
           : supabase
               .from("eicr_certificates")
@@ -142,7 +173,7 @@ export default function GlobalSearch() {
         })),
       ];
 
-      setResults([...data, ...pages]);
+      setResults([...data, ...tools, ...pages]);
       setLoading(false);
     }, 220);
     return () => clearTimeout(handle);
@@ -179,7 +210,7 @@ export default function GlobalSearch() {
                 ref={inputRef}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search jobs, customers, certs, addresses, pages…"
+                placeholder="Search jobs, customers, certs, tools, pages…"
                 className="w-full bg-transparent text-[13px] text-ink outline-none placeholder:text-faint"
               />
             </div>
