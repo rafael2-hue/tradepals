@@ -4,6 +4,8 @@ import { getQuote, QUOTE_STAGE_META } from "@/lib/quotes";
 import type { Quote } from "@/lib/types";
 import QuoteEditor from "@/components/dashboard/QuoteEditor";
 import QuoteSend from "@/components/dashboard/QuoteSend";
+import RecordLinks from "@/components/dashboard/RecordLinks";
+import { getJobLinks } from "@/lib/record-links";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import Page from "@/components/dashboard/Page";
 
@@ -75,6 +77,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
   if (!ctx) return null;
 
   const detail = await getQuote(ctx, id);
+  const links = await getJobLinks(id);
   if (!detail) {
     return (
       <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "Quote" }]} title="Quote">
@@ -133,6 +136,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
               Download PDF
             </a>
           </div>
+          {links ? <RecordLinks links={links} exclude={["quote", "job", "invoice"]} /> : null}
         </div>
       </div>
     </Page>

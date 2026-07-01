@@ -11,6 +11,8 @@ import {
   type CertObservation,
 } from "@/lib/certificates";
 import CertificateEditor from "@/components/dashboard/CertificateEditor";
+import RecordLinks from "@/components/dashboard/RecordLinks";
+import { getCertJobLinks } from "@/lib/record-links";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +45,11 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 
-  const [cert, editFields] = await Promise.all([getCertificate(ctx, id), getCertEditFields(ctx, id)]);
+  const [cert, editFields, links] = await Promise.all([
+    getCertificate(ctx, id),
+    getCertEditFields(ctx, id),
+    getCertJobLinks(id),
+  ]);
   if (!cert) {
     return (
       <div className="px-6 py-10 sm:px-10">
@@ -166,6 +172,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
               View the linked job
             </Link>
           ) : null}
+          {links ? <RecordLinks links={links} exclude={["job", "certs"]} /> : null}
         </div>
       </div>
     </div>

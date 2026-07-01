@@ -1,7 +1,8 @@
-import Link from "next/link";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { getInvoice, INVOICE_STATUS_META } from "@/lib/invoices";
+import { getJobLinks } from "@/lib/record-links";
 import InvoiceActions from "@/components/dashboard/InvoiceActions";
+import RecordLinks from "@/components/dashboard/RecordLinks";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import Page from "@/components/dashboard/Page";
 
@@ -23,6 +24,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   if (!ctx) return null;
 
   const inv = await getInvoice(ctx, id);
+  const links = await getJobLinks(id);
   if (!inv) {
     return (
       <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "Invoice" }]} title="Invoice">
@@ -77,9 +79,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           >
             Download invoice PDF
           </a>
-          <Link href={`/dashboard/jobs/${inv.id}`} className="block text-center text-[13px] text-brand-600 hover:underline">
-            View the job
-          </Link>
+          {links ? <RecordLinks links={links} exclude={["invoice"]} /> : null}
         </div>
       </div>
     </Page>
