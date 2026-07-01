@@ -2,7 +2,27 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Loader2 } from "@/lib/icons";
+import {
+  Search,
+  Loader2,
+  Toolbox,
+  Contact,
+  ShieldCheck,
+  FileText,
+  Receipt,
+  FlaskConical,
+  Pencil,
+  ScanLine,
+  Bell,
+  Sun,
+  Plug,
+  Layers,
+  Warning,
+  Wallet,
+  Settings,
+  type LucideIcon,
+} from "@/lib/icons";
+import { NAV_ICON } from "@/lib/nav";
 import { createClient } from "@/lib/supabase/client";
 import { resolveCustomerName, type JobCustomerFields } from "@/lib/job-customer";
 
@@ -12,6 +32,7 @@ type Result = {
   title: string;
   subtitle: string;
   href: string;
+  icon: LucideIcon;
 };
 
 /**
@@ -24,6 +45,7 @@ const COMMANDS: { label: string; href: string; keywords: string }[] = [
   { label: "Inbox", href: "/dashboard/inbox", keywords: "inbox messages" },
   { label: "Schedule", href: "/dashboard/schedule", keywords: "schedule calendar dispatch" },
   { label: "Jobs", href: "/dashboard/jobs", keywords: "jobs leads pipeline" },
+  { label: "Projects", href: "/dashboard/projects", keywords: "projects sites builds" },
   { label: "Customers", href: "/dashboard/customers", keywords: "customers contacts clients people" },
   { label: "Tools", href: "/dashboard/tools", keywords: "tools quote invoice certificate test" },
   { label: "Documents", href: "/dashboard/documents", keywords: "documents files folder storage" },
@@ -41,21 +63,21 @@ const COMMANDS: { label: string; href: string; keywords: string }[] = [
  * "invoice" etc. jump straight to the tool. Keep in sync with the Tools catalogue
  * (WEB-296). `soon` items aren't built yet, so they route to the catalogue.
  */
-const TOOLS: { label: string; href: string; keywords: string; soon?: boolean }[] = [
-  { label: "Quote", href: "/dashboard/quotes/new", keywords: "quote estimate price proposal" },
-  { label: "Invoice", href: "/dashboard/invoices/new", keywords: "invoice bill payment pay get paid" },
-  { label: "EICR", href: "/dashboard/certificates", keywords: "eicr electrical installation condition report certificate inspection periodic" },
-  { label: "EIC", href: "/dashboard/certificates", keywords: "eic electrical installation certificate new work" },
-  { label: "Minor Works", href: "/dashboard/certificates", keywords: "minor works meiwc certificate single circuit" },
-  { label: "Schedule of Test Results", href: "/dashboard/tools/tests", keywords: "test schedule of test results testing form" },
-  { label: "PDF editor", href: "/dashboard/pdf-editor", keywords: "pdf editor fill sign date document" },
-  { label: "PAT testing", href: "/dashboard/tools", keywords: "pat testing portable appliance", soon: true },
-  { label: "Fire alarm (BS 5839)", href: "/dashboard/tools", keywords: "fire alarm bs 5839 detection", soon: true },
-  { label: "Emergency lighting (BS 5266)", href: "/dashboard/tools", keywords: "emergency lighting bs 5266", soon: true },
-  { label: "EV charger", href: "/dashboard/tools", keywords: "ev charger electric vehicle charge point", soon: true },
-  { label: "Materials / parts list", href: "/dashboard/tools", keywords: "materials parts list bom pricing", soon: true },
-  { label: "RAMS", href: "/dashboard/tools", keywords: "rams risk assessment method statement", soon: true },
-  { label: "Expenses & mileage", href: "/dashboard/tools", keywords: "expenses mileage costs receipts", soon: true },
+const TOOLS: { label: string; href: string; keywords: string; icon: LucideIcon; soon?: boolean }[] = [
+  { label: "Quote", href: "/dashboard/quotes/new", keywords: "quote estimate price proposal", icon: FileText },
+  { label: "Invoice", href: "/dashboard/invoices/new", keywords: "invoice bill payment pay get paid", icon: Receipt },
+  { label: "EICR", href: "/dashboard/certificates", keywords: "eicr electrical installation condition report certificate inspection periodic", icon: ShieldCheck },
+  { label: "EIC", href: "/dashboard/certificates", keywords: "eic electrical installation certificate new work", icon: ShieldCheck },
+  { label: "Minor Works", href: "/dashboard/certificates", keywords: "minor works meiwc certificate single circuit", icon: ShieldCheck },
+  { label: "Schedule of Test Results", href: "/dashboard/tools/tests", keywords: "test schedule of test results testing form", icon: FlaskConical },
+  { label: "PDF editor", href: "/dashboard/pdf-editor", keywords: "pdf editor fill sign date document", icon: Pencil },
+  { label: "PAT testing", href: "/dashboard/tools", keywords: "pat testing portable appliance", icon: ScanLine, soon: true },
+  { label: "Fire alarm (BS 5839)", href: "/dashboard/tools", keywords: "fire alarm bs 5839 detection", icon: Bell, soon: true },
+  { label: "Emergency lighting (BS 5266)", href: "/dashboard/tools", keywords: "emergency lighting bs 5266", icon: Sun, soon: true },
+  { label: "EV charger", href: "/dashboard/tools", keywords: "ev charger electric vehicle charge point", icon: Plug, soon: true },
+  { label: "Materials / parts list", href: "/dashboard/tools", keywords: "materials parts list bom pricing", icon: Layers, soon: true },
+  { label: "RAMS", href: "/dashboard/tools", keywords: "rams risk assessment method statement", icon: Warning, soon: true },
+  { label: "Expenses & mileage", href: "/dashboard/tools", keywords: "expenses mileage costs receipts", icon: Wallet, soon: true },
 ];
 
 export default function GlobalSearch() {
@@ -99,7 +121,14 @@ export default function GlobalSearch() {
     const lc = term.toLowerCase();
     const pages: Result[] = COMMANDS.filter(
       (c) => c.label.toLowerCase().includes(lc) || c.keywords.includes(lc),
-    ).map((c) => ({ kind: "Page" as const, id: c.href, title: c.label, subtitle: "Go to page", href: c.href }));
+    ).map((c) => ({
+      kind: "Page" as const,
+      id: c.href,
+      title: c.label,
+      subtitle: "Go to page",
+      href: c.href,
+      icon: NAV_ICON[c.href] ?? Settings,
+    }));
     const tools: Result[] = TOOLS.filter(
       (t) => t.label.toLowerCase().includes(lc) || t.keywords.includes(lc),
     ).map((t) => ({
@@ -108,6 +137,7 @@ export default function GlobalSearch() {
       title: t.label,
       subtitle: t.soon ? "Coming soon" : "Open tool",
       href: t.href,
+      icon: t.icon,
     }));
 
     setLoading(true);
@@ -154,6 +184,7 @@ export default function GlobalSearch() {
           title: resolveCustomerName(j as unknown as JobCustomerFields, "Unnamed job"),
           subtitle: `${(j.source as string) ?? "job"} job`,
           href: `/dashboard/jobs/${j.id as string}`,
+          icon: Toolbox,
         })),
         ...(contacts.data ?? []).map((c) => ({
           kind: "Customer" as const,
@@ -161,6 +192,7 @@ export default function GlobalSearch() {
           title: (c.name as string) || "Customer",
           subtitle: (c.email as string) || (c.phone as string) || (c.address as string) || "Customer",
           href: `/dashboard/customers/${encodeURIComponent("c:" + (c.id as string))}`,
+          icon: Contact,
         })),
         ...(certs.data ?? []).map((c) => ({
           kind: "Certificate" as const,
@@ -170,6 +202,7 @@ export default function GlobalSearch() {
             `${((c.certificate_type as string) ?? "cert").toUpperCase()}` +
             (c.installation_address ? ` · ${c.installation_address as string}` : ""),
           href: "/dashboard/certificates",
+          icon: ShieldCheck,
         })),
       ];
 
@@ -220,24 +253,30 @@ export default function GlobalSearch() {
                 {results.length === 0 && !loading ? (
                   <p className="px-4 py-4 text-[13px] text-faint">No matches for “{q.trim()}”.</p>
                 ) : (
-                  results.map((r) => (
-                    <button
-                      key={`${r.kind}-${r.id}`}
-                      onClick={() => {
-                        setOpen(false);
-                        router.push(r.href);
-                      }}
-                      className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-canvas"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate text-[13px] text-ink">{r.title}</span>
-                        <span className="block truncate text-[12px] text-faint">{r.subtitle}</span>
-                      </span>
-                      <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-faint">
-                        {r.kind}
-                      </span>
-                    </button>
-                  ))
+                  results.map((r) => {
+                    const Icon = r.icon;
+                    return (
+                      <button
+                        key={`${r.kind}-${r.id}`}
+                        onClick={() => {
+                          setOpen(false);
+                          router.push(r.href);
+                        }}
+                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-canvas"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-canvas text-muted">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] text-ink">{r.title}</span>
+                          <span className="block truncate text-[12px] text-faint">{r.subtitle}</span>
+                        </span>
+                        <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-faint">
+                          {r.kind}
+                        </span>
+                      </button>
+                    );
+                  })
                 )}
               </div>
             ) : (
