@@ -10,6 +10,7 @@ import {
   type AiTraining,
 } from "@/lib/ai-training-types";
 import { saveAiTraining } from "@/app/dashboard/ai-training/actions";
+import AmountInput from "./AmountInput";
 
 const FIELD =
   "h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
@@ -179,27 +180,24 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
               />
               <span className="flex items-center gap-1 text-[13px] text-faint">
                 £
-                <input
-                  inputMode="decimal"
-                  value={s.price_low || ""}
-                  onChange={(e) => setServicePrice(i, { price_low: Number(e.target.value) || 0 })}
+                <AmountInput
+                  value={s.price_low}
+                  onChange={(n) => setServicePrice(i, { price_low: n })}
                   placeholder="low"
                   className="h-[42px] w-20 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400"
                 />
                 –£
-                <input
-                  inputMode="decimal"
-                  value={s.price_high || ""}
-                  onChange={(e) => setServicePrice(i, { price_high: Number(e.target.value) || 0 })}
+                <AmountInput
+                  value={s.price_high}
+                  onChange={(n) => setServicePrice(i, { price_high: n })}
                   placeholder="high"
                   className="h-[42px] w-20 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400"
                 />
               </span>
               <span className="flex items-center gap-1 text-[13px] text-faint">
-                <input
-                  inputMode="decimal"
-                  value={s.duration_hours || ""}
-                  onChange={(e) => setServicePrice(i, { duration_hours: Number(e.target.value) || 0 })}
+                <AmountInput
+                  value={s.duration_hours}
+                  onChange={(n) => setServicePrice(i, { duration_hours: n })}
                   placeholder="hrs"
                   className="h-[42px] w-16 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400"
                 />

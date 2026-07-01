@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Share2, Loader2 } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import AmountInput from "./AmountInput";
 import { passLead, type SendReferralResult } from "@/app/dashboard/jobs/actions";
 
 /**
@@ -50,12 +51,12 @@ export default function PassLead({ jobId }: { jobId: string }) {
           <label className="flex items-center justify-between gap-3 text-[13px] text-muted">
             <span>Your cut</span>
             <span className="flex items-center gap-1">
-              <input
-                type="number"
+              <AmountInput
+                decimals={0}
                 min={1}
                 max={30}
                 value={pct}
-                onChange={(e) => setPct(Number(e.target.value))}
+                onChange={(n) => setPct(n)}
                 className="w-16 rounded-lg border border-line bg-canvas px-2 py-1.5 text-right text-[13px] text-ink outline-none focus:border-brand-400"
               />
               <span className="text-ink">%</span>

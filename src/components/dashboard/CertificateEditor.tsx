@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Loader2, Pencil, ScanLine } from "@/lib/icons";
 import { saveCertificate, extractCertFromImage } from "@/app/dashboard/certificates/actions";
+import AmountInput from "./AmountInput";
 import {
   OBSERVATION_CODES,
   type CertEditFields,
@@ -314,13 +315,13 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
                 {CIRCUIT_NUM.map((fl) => (
                   <label key={fl.key} className="flex flex-col gap-1">
                     <span className={LABEL}>{fl.label}</span>
-                    <input
+                    <AmountInput
                       className={CFIELD}
-                      inputMode="decimal"
-                      value={c[fl.key] == null ? "" : String(c[fl.key])}
-                      onChange={(e) =>
+                      keepEmpty
+                      value={c[fl.key] == null ? undefined : Number(c[fl.key])}
+                      onChange={(n) =>
                         setCircuit(i, {
-                          [fl.key]: e.target.value === "" ? undefined : Number(e.target.value),
+                          [fl.key]: Number.isNaN(n) ? undefined : n,
                         } as Partial<CertCircuitInput>)
                       }
                     />

@@ -12,6 +12,7 @@ import {
   type TemplateInput,
 } from "@/app/dashboard/templates/actions";
 import type { JobTemplate } from "@/lib/templates";
+import AmountInput from "./AmountInput";
 
 function fmtDuration(m: number): string {
   if (m < 60) return `${m} min`;
@@ -159,12 +160,11 @@ function TemplateModal({ template, onClose }: { template: JobTemplate | null; on
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-[12px] font-medium text-faint">Default duration (minutes)</span>
-            <input
-              type="number"
+            <AmountInput
+              decimals={0}
               min={15}
-              step={15}
               value={duration}
-              onChange={(e) => setDuration(Math.max(15, Number(e.target.value) || 60))}
+              onChange={(n) => setDuration(n)}
               className={`${FIELD} h-[40px]`}
             />
           </label>

@@ -71,9 +71,10 @@ export function InlineField({
     ) : (
       <input
         autoFocus
-        type={inputType}
+        type={money ? "text" : inputType}
+        inputMode={money ? "decimal" : undefined}
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => setDraft(money ? e.target.value.replace(/[^0-9.]/g, "") : e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();
@@ -94,7 +95,7 @@ export function InlineField({
       className={`rounded-md px-1 py-0.5 text-left transition-colors hover:bg-canvas ${pending ? "opacity-50" : ""} ${className}`}
     >
       {value ? (
-        money ? gbp(Number(value)) : value
+        money ? gbp(Number(String(value).replace(/,/g, "")) || 0) : value
       ) : addIcon ? (
         // Match the Properties "+ Add …" affordance (WEB-217).
         <span className="flex items-center gap-1.5 text-faint">

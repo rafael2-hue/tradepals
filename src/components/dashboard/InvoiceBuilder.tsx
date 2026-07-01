@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus, Trash2, Loader2, ChevronDown, Send } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { createInvoice, sendInvoice, updateInvoiceDraft } from "@/app/dashboard/invoices/actions";
+import AmountInput from "./AmountInput";
 
 /**
  * Full invoice builder (WEB-136). Form on the left, a live WYSIWYG branded-invoice
@@ -218,20 +219,18 @@ export default function InvoiceBuilder({
                   value={l.description}
                   onChange={(e) => setLine(i, { description: e.target.value })}
                 />
-                <input
+                <AmountInput
                   className="h-[40px] w-14 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40"
-                  inputMode="decimal"
                   title="Qty"
-                  value={l.quantity || ""}
-                  onChange={(e) => setLine(i, { quantity: Number(e.target.value) })}
+                  value={l.quantity}
+                  onChange={(n) => setLine(i, { quantity: n })}
                 />
-                <input
+                <AmountInput
                   className="h-[40px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40"
-                  inputMode="decimal"
                   title="Unit price (£)"
                   placeholder="£ unit"
-                  value={l.unitPrice || ""}
-                  onChange={(e) => setLine(i, { unitPrice: Number(e.target.value) })}
+                  value={l.unitPrice}
+                  onChange={(n) => setLine(i, { unitPrice: n })}
                 />
                 <span className="w-20 shrink-0 text-right text-[13px] text-muted">{gbp(lineTotal(l))}</span>
                 <button
@@ -259,11 +258,11 @@ export default function InvoiceBuilder({
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-muted">
                 Tax
-                <input
+                <AmountInput
                   className="h-7 w-12 rounded-md border border-line bg-canvas px-1.5 text-right text-[12px] text-ink outline-none focus:border-ink/40"
-                  inputMode="decimal"
-                  value={taxRate || ""}
-                  onChange={(e) => setTaxRate(Number(e.target.value))}
+                  value={taxRate}
+                  min={0}
+                  onChange={(n) => setTaxRate(n)}
                 />
                 %
               </span>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Plus } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import Avatar from "./Avatar";
+import AmountInput from "./AmountInput";
 import {
   reassignJob,
   updateJobMeta,
@@ -252,15 +253,11 @@ export default function JobProperties({
             {fmtDuration(estimatedDuration)}
           </MenuButton>
           <MenuItems align="start" width={180} closeOnClick={false} className="p-2">
-            <input
-              type="number"
+            <AmountInput
+              decimals={0}
               min={15}
-              step={15}
-              defaultValue={estimatedDuration}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (v >= 15) setMeta({ estimatedDuration: v });
-              }}
+              value={estimatedDuration}
+              onChange={(v) => setMeta({ estimatedDuration: v })}
               className="mb-1.5 w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand-400"
             />
             {DURATIONS.map((d) => (

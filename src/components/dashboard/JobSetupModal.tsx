@@ -11,6 +11,7 @@ import { reassignJob, updateJobFields } from "@/app/dashboard/jobs/actions";
 // Browser-only Mapbox address search — every address picked carries coords (WEB-215).
 const AddressAutocomplete = dynamic(() => import("@/components/AddressAutocomplete"), { ssr: false });
 import { linkEmailToJob, listAssignableStaff } from "@/app/dashboard/inbox/link-actions";
+import AmountInput from "./AmountInput";
 import type { StaffLite } from "@/lib/jobs";
 
 /** The email an email-originated job is seeded from (WEB-190). */
@@ -272,20 +273,17 @@ export default function JobSetupModal({ email, onClose }: { email: EmailSeed; on
                       placeholder="Description"
                       className={`${FIELD} flex-1`}
                     />
-                    <input
-                      type="number"
+                    <AmountInput
                       min={1}
                       value={l.quantity}
-                      onChange={(e) => setLine(i, { quantity: Number(e.target.value) })}
+                      onChange={(n) => setLine(i, { quantity: n })}
                       aria-label="Quantity"
                       className={`${FIELD} w-16`}
                     />
-                    <input
-                      type="number"
+                    <AmountInput
                       min={0}
-                      step="0.01"
                       value={l.unitPrice}
-                      onChange={(e) => setLine(i, { unitPrice: Number(e.target.value) })}
+                      onChange={(n) => setLine(i, { unitPrice: n })}
                       aria-label="Unit price"
                       className={`${FIELD} w-24`}
                     />
