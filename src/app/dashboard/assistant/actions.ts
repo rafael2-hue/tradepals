@@ -14,6 +14,7 @@ import { createInvoice, sendInvoice, markInvoicePaid, updateInvoiceDraft } from 
 import { createQuote, generateQuoteDraft, sendQuote, patchOfficialQuote } from "@/app/dashboard/quotes/actions";
 import { patchAiTraining } from "@/app/dashboard/ai-training/actions";
 import { listDocuments } from "@/lib/documents";
+import { addDocument, deleteDocument } from "@/app/dashboard/documents/actions";
 import { setCertificateStatus, renameBlueprint, deleteBlueprint } from "@/app/dashboard/certificates/actions";
 import type { CertStatus } from "@/lib/certificates-types";
 import {
@@ -164,11 +165,13 @@ const ACTION_TOOLS = [
   "mark_all_read",
   "link_email_to_job",
   "create_job_from_email",
-  // WEB-231 — Templates parity (Documents need a chat upload/search — deferred)
+  // WEB-231 — Templates + Documents (attach/delete now unblocked by WEB-291/292)
   "create_template",
   "update_template",
   "delete_template",
   "create_job_from_template",
+  "attach_document",
+  "delete_document",
   // WEB-232 — Team / Admin / Business settings parity
   "invite_staff",
   "cancel_staff_invite",
@@ -336,6 +339,8 @@ function buildPrompt(
     "- create_job_from_email — { messageId, threadId?, fromEmail?, subject?, snippet? } (creates a blank job and links the email to it)",
     "- create_template — { name, jobSummary?, estimatedDuration?(minutes), labels?:[..], notes? }   ·   update_template — { id, name, jobSummary?, estimatedDuration?, labels?, notes? } (provide all fields — it replaces the template)",
     "- delete_template — { id } (DESTRUCTIVE)   ·   create_job_from_template — { templateId }",
+    "- attach_document — { path, name, mime?, size?, jobId? | projectId?, kind? } (save a file the user uploaded THIS turn — use its path/name from ATTACHED FILES — to a job/project)",
+    "- delete_document — { id, path } (DESTRUCTIVE — find it first with search kind:documents to get the id + path)",
     "- invite_staff — { email, role:'admin'|'employee' }   ·   cancel_staff_invite — { inviteId }",
     "- set_staff_role — { staffId, role:'admin'|'employee' }   ·   set_staff_permission — { staffId, key, value:true|false }",
     "- edit_company_profile — { business_name, contact_name, phone, email, service_area } (provide ALL — replaces the profile)",
@@ -1062,6 +1067,38 @@ export async function runAssistantTool(
         const r = await createJobFromTemplate(id);
         if (!r.jobId) return { ok: false, message: "Couldn't create a job from that template." };
         return { ok: true, message: "Job created from the template.", gotoPath: `/dashboard/jobs/${r.jobId}` };
+      }
+      case "attach_document": {
+        // WEB-231 — save a file the user uploaded this turn (WEB-291) to a record.
+        const path = str(args.path);
+        const name = str(args.name);
+        if (!path || !name) return { ok: false, message: "Upload a file first, then tell me where to attach it." };
+        const jobId = str(args.jobId) || null;
+        const projectId = str(args.projectId) || null;
+        const r = await addDocument({
+          name,
+          path,
+          size: num(args.size),
+          mime: str(args.mime) || "application/octet-stream",
+          jobId,
+          projectId,
+          kind: str(args.kind) || null,
+        });
+        if (r.error) return { ok: false, message: r.error };
+        const gotoPath = jobId
+          ? `/dashboard/jobs/${jobId}`
+          : projectId
+            ? `/dashboard/projects/${projectId}`
+            : "/dashboard/documents";
+        return { ok: true, message: "File attached.", gotoPath };
+      }
+      case "delete_document": {
+        const id = str(args.id);
+        const path = str(args.path);
+        if (!id || !path) return { ok: false, message: "Find the document first (search kind:documents), then I can delete it." };
+        const r = await deleteDocument(id, path);
+        if (r.error) return { ok: false, message: r.error };
+        return { ok: true, message: "Document deleted.", gotoPath: "/dashboard/documents" };
       }
       // ── WEB-232 — Team / Admin / Business settings parity ──────────────────
       case "invite_staff": {
