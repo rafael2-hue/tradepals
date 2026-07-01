@@ -1,12 +1,39 @@
 "use client";
 
 import Link from "next/link";
+import { useTransition } from "react";
 import { ChevronDown } from "@/lib/icons";
 import { TIER_LABEL } from "@/lib/access";
 import { TYPE } from "@/lib/type-scale";
 import { useAuth } from "./AuthProvider";
 import { signOut } from "@/app/dashboard/actions";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+
+/**
+ * Log out button. It sits inside the Menu panel, which closes on any click
+ * (Menu.tsx) — with a plain <form action> that unmounts the form before its
+ * submit dispatches, so the sign-out often didn't fire (WEB logout bug). Instead
+ * we call the action inside a transition (in-flight, so an unmount can't cancel
+ * it) and stopPropagation so the menu stays open showing "Signing out…".
+ */
+function LogoutButton() {
+  const [pending, start] = useTransition();
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        start(async () => {
+          await signOut();
+        });
+      }}
+      disabled={pending}
+      className={`flex w-full items-center whitespace-nowrap px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink disabled:opacity-60`}
+    >
+      {pending ? "Signing out…" : "Log out"}
+    </button>
+  );
+}
 
 /**
  * Top-left profile menu (WEB-82) — profile management only. Built on the Menu
@@ -73,14 +100,9 @@ export default function ProfileMenu() {
           </button>
         </div>
 
-        <form action={signOut} className="mt-1">
-          <button
-            type="submit"
-            className={`flex w-full items-center whitespace-nowrap px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}
-          >
-            Log out
-          </button>
-        </form>
+        <div className="mt-1">
+          <LogoutButton />
+        </div>
       </MenuItems>
     </Menu>
   );
