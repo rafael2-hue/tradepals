@@ -7,6 +7,7 @@ import ProfileMenu from "./ProfileMenu";
 import GlobalSearch from "./GlobalSearch";
 import DashboardNav from "./DashboardNav";
 import HelpMenu from "./HelpMenu";
+import FeedbackButton from "./FeedbackButton";
 import AssistantDock from "./AssistantDock";
 
 /**
@@ -34,6 +35,7 @@ function SidebarInner({ width }: { width: number }) {
         <DashboardNav />
       </div>
       <div className="shrink-0 px-3 pt-2 pb-[var(--footer-y)]">
+        <FeedbackButton />
         <HelpMenu />
       </div>
     </div>

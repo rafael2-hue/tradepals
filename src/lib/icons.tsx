@@ -98,6 +98,7 @@ import {
   TextT as _TextT,
   ListChecks as _ListChecks,
   ArrowCounterClockwise as _ArrowCounterClockwise,
+  ChatCircleText as _ChatCircleText,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -178,6 +179,7 @@ export const ArrowSquareOut = reg(_ArrowSquareOut);
 export const Settings = reg(_Settings);
 export const Share2 = reg(_Share2);
 export const Sparkles = reg(_Sparkles);
+export const ChatCircleText = reg(_ChatCircleText);
 export const StickyNote = reg(_StickyNote);
 export const Trash2 = reg(_Trash2);
 export const Upload = reg(_Upload);

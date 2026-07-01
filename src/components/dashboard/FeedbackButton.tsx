@@ -1,0 +1,130 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { ChatCircleText, ChevronUp, Loader2, Check } from "@/lib/icons";
+import { TYPE } from "@/lib/type-scale";
+import { submitFeedback } from "@/app/dashboard/feedback/actions";
+
+/**
+ * In-app feedback (WEB-197) — a permanent, always-available control above Help & resources.
+ * Non-modal popover (CLAUDE.md #10 style, no backdrop — the app stays usable): pick a type,
+ * write a message, submit → stored + a notification email fires, then a thank-you.
+ */
+const KINDS = [
+  { key: "issue", label: "Issue" },
+  { key: "idea", label: "Idea" },
+  { key: "feature", label: "Feature" },
+] as const;
+
+export default function FeedbackButton() {
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<string>("issue");
+  const [message, setMessage] = useState("");
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Dismissible + exclusive, but non-modal (no backdrop) — outside-click + Escape close.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    setTimeout(() => {
+      setDone(false);
+      setError(null);
+    }, 150);
+  }
+
+  function submit() {
+    const msg = message.trim();
+    if (!msg) {
+      setError("Add a message first.");
+      return;
+    }
+    setError(null);
+    start(async () => {
+      const r = await submitFeedback({ type: kind, message: msg, pageUrl: window.location.pathname });
+      if (r.error) {
+        setError(r.error);
+        return;
+      }
+      setDone(true);
+      setMessage("");
+      setTimeout(() => close(), 1400);
+    });
+  }
+
+  return (
+    <div ref={rootRef} className="relative">
+      {open ? (
+        <div className="absolute bottom-full left-0 z-40 mb-2 w-[280px] rounded-xl border border-line bg-paper p-3 shadow-lg">
+          {done ? (
+            <div className="flex items-center gap-2 px-1 py-4 text-[13px] text-green-600">
+              <Check className="h-4 w-4" /> Thanks — we&apos;ve got it.
+            </div>
+          ) : (
+            <>
+              <p className="px-1 text-[12px] font-medium text-ink-700">Report an issue or request a feature</p>
+              <div className="mt-2 flex gap-1.5">
+                {KINDS.map((k) => (
+                  <button
+                    key={k.key}
+                    onClick={() => setKind(k.key)}
+                    className={`flex-1 rounded-lg border px-2 py-1 text-[12px] transition-colors ${
+                      kind === k.key ? "border-ink bg-ink text-white" : "border-line text-muted hover:bg-canvas"
+                    }`}
+                  >
+                    {k.label}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                rows={3}
+                placeholder={
+                  kind === "issue" ? "What went wrong?" : kind === "feature" ? "What would you like to see?" : "Tell us your idea…"
+                }
+                className="mt-2 w-full resize-none rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
+              />
+              {error ? <p className="mt-1 text-[12px] text-red-600">{error}</p> : null}
+              <div className="mt-2 flex justify-end">
+                <button
+                  onClick={submit}
+                  disabled={pending}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
+                >
+                  {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Send
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className={`flex h-[var(--footer-row)] w-full items-center gap-2.5 rounded-xl px-3 ${TYPE.item} text-muted hover:bg-paper hover:text-ink`}
+      >
+        <ChatCircleText size={14} className="shrink-0" />
+        <span className="flex-1 text-left">Feedback</span>
+        <ChevronUp className={`h-3.5 w-3.5 text-faint transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+    </div>
+  );
+}
