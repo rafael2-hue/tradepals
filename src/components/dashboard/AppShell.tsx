@@ -161,6 +161,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 dragging ? "bg-ink/30" : "bg-line group-hover:bg-ink/30"
               }`}
             />
+            {/* Collapse toggle (WEB-302): a small rounded-square chip centred on the
+                divider, hidden until you hover the edge (or focus it). stopPropagation on
+                mousedown so it doesn't also trigger the handle's click-to-collapse. */}
+            <button
+              type="button"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={toggle}
+              title="Collapse sidebar  ["
+              aria-label="Collapse sidebar"
+              className="absolute left-1/2 top-1/2 z-10 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 scale-90 cursor-pointer items-center justify-center rounded-md border border-line bg-paper text-muted opacity-0 shadow-button transition-all duration-150 hover:border-ink/20 hover:bg-canvas hover:text-ink focus-visible:scale-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20 group-hover:scale-100 group-hover:opacity-100"
+            >
+              <PanelLeft className="h-3.5 w-3.5" />
+            </button>
           </div>
         ) : null}
 
