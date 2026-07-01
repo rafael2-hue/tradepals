@@ -386,7 +386,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
                 type="button"
                 onClick={() => removePhoto(i)}
                 aria-label="Remove photo"
-                className="absolute top-1 right-1 w-6 h-6 rounded-full bg-ink/80 text-white flex items-center justify-center hover:bg-ink"
+                className="absolute top-1 right-1 w-6 h-6 rounded-full bg-ink/80 text-paper flex items-center justify-center hover:bg-ink"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M18 6L6 18M6 6l12 12" />

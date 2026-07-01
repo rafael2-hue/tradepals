@@ -191,7 +191,7 @@ export default function DeveloperPortal({
         <button
           onClick={create}
           disabled={pending}
-          className="mt-5 inline-flex h-11 items-center rounded-full bg-ink px-5 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
+          className="mt-5 inline-flex h-11 items-center rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
         >
           {pending ? "Creating…" : "Create key"}
         </button>

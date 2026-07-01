@@ -55,7 +55,7 @@ Right-click / two-finger-click (and a hover `⋯` button) on any list row opens 
 
 ## Colour
 
-White / **Onyx `#0D0D0D`** / **Blue `#007AFF`**. Blue (`brand-500`) is reserved for money-moving / payment actions (Send invoice, Mark as paid, primary CTAs). Tokens: `canvas` (tinted bg), `paper` (panel white), `ink` (text), `muted`/`faint` (secondary text), `line` (borders). **Statuses no longer use tinted pills** — the only place an icon carries colour is a semantic status/property (see *Status & property icons*); blue is never used for a status.
+White / **Onyx `#0D0D0D`** / **Blue `#007AFF`**. Blue (`brand-500`) is reserved for money-moving / payment actions (Send invoice, Mark as paid, primary CTAs). Tokens: `canvas` (tinted bg), `paper` (panel white), `ink` (text), `muted`/`faint` (secondary text), `line` (borders). **Onyx buttons pair `bg-ink` with `text-paper`** (both invert by theme) — never `text-white`: in dark mode `ink` flips to near-white and a fixed white label vanishes on the button (WEB-307). **Statuses no longer use tinted pills** — the only place an icon carries colour is a semantic status/property (see *Status & property icons*); blue is never used for a status.
 
 ## Notification badges (WEB-182)
 

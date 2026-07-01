@@ -47,7 +47,7 @@ export default function TemplatesView({ templates }: { templates: JobTemplate[] 
         <p className="text-[13px] text-muted">Reusable defaults for common job types — title, duration, labels and standard notes.</p>
         <button
           onClick={() => setEditing("new")}
-          className="flex shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-white hover:bg-ink-700"
+          className="flex shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-paper hover:bg-ink-700"
         >
           <Plus className="h-4 w-4" /> New template
         </button>
@@ -214,7 +214,7 @@ function TemplateModal({ template, onClose }: { template: JobTemplate | null; on
           <button
             onClick={save}
             disabled={pending || !name.trim()}
-            className="flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
           >
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {template ? "Save" : "Create"}
           </button>

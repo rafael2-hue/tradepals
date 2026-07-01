@@ -45,7 +45,7 @@ function PhotoSlot({
         </span>
         <button
           onClick={onClear}
-          className="absolute -right-1.5 -top-1.5 hidden h-4 w-4 items-center justify-center rounded-full bg-ink text-white group-hover/p:flex"
+          className="absolute -right-1.5 -top-1.5 hidden h-4 w-4 items-center justify-center rounded-full bg-ink text-paper group-hover/p:flex"
           aria-label={`Remove ${label} photo`}
         >
           <X className="h-2.5 w-2.5" />

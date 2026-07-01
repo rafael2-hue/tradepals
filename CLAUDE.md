@@ -36,7 +36,7 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
 12. **Card components on the white canvas.** Cards (record-panel cards, content cards) are **white surfaces delineated by a very subtle border** (Linear-style) — a soft shadow alone doesn't read white-on-white, so don't let them blend into the canvas. Their **titles are medium weight + dark-grey, not bold/black**. (Tables stay borderless — #7.)
 13. **Button hierarchy — three styles only.**
    - **Money / payment** → **blue (`#007AFF`)** fill (e.g. an invoice's Pay). Blue NEVER appears outside money.
-   - **Primary (non-money)** → **Onyx (`#0D0D0D`)** fill, white text (e.g. Sign in · Save · Create).
+   - **Primary (non-money)** → **Onyx (`#0D0D0D`)** fill, `text-paper` label (e.g. Sign in · Save · Create). **Pair `bg-ink` with `text-paper`, never `text-white`** — both tokens invert by theme, so in dark mode the button flips to a light fill with dark text; a fixed `text-white` label would vanish on it (WEB-307).
    - **Utility / secondary** → **white** surface + a **faint, barely-there grey border + a light shadow** (delineates on the canvas, like the cards #12).
    All shadows light / restrained, never heavy. The header's round icon buttons = the **utility** style, small.
 14. **Theme-aware tokens — light + dark.** All colours / shadows / borders come from **semantic tokens** that swap by theme; **never hardcode a colour**. Both **light and dark** must work (dark mode: WEB-144). Generated documents (invoices · certificates · PDFs) stay **light** — they're print artifacts.

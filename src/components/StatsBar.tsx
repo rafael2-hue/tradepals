@@ -21,7 +21,7 @@ const stats = [
 
 export default function StatsBar() {
   return (
-    <section className="bg-ink py-16 text-white sm:py-20">
+    <section className="bg-ink py-16 text-paper sm:py-20">
       <Container>
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           {stats.map((s) => (

@@ -105,7 +105,7 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
               key={c.key}
               onClick={() => setType(c.key)}
               className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                type === c.key ? "bg-ink text-white" : "border border-line bg-paper text-muted hover:bg-canvas"
+                type === c.key ? "bg-ink text-paper" : "border border-line bg-paper text-muted hover:bg-canvas"
               }`}
             >
               {c.label}
@@ -118,7 +118,7 @@ export default function CertificatesTable({ rows }: { rows: CertRow[] }) {
               key={c.key}
               onClick={() => setStatus(c.key)}
               className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                status === c.key ? "bg-ink text-white" : "border border-line bg-paper text-muted hover:bg-canvas"
+                status === c.key ? "bg-ink text-paper" : "border border-line bg-paper text-muted hover:bg-canvas"
               }`}
             >
               {c.label}

@@ -274,7 +274,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
         <button
           onClick={save}
           disabled={pending || !dirty}
-          className="inline-flex h-[46px] items-center justify-center rounded-full bg-ink px-6 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
+          className="inline-flex h-[46px] items-center justify-center rounded-full bg-ink px-6 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
         >
           {pending ? "Saving…" : "Save changes"}
         </button>

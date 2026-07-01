@@ -63,7 +63,7 @@ export default function JobsToolbar() {
                 key={c.key}
                 onClick={() => f.setStatus(c.key)}
                 className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                  f.status === c.key ? "bg-ink text-white" : "border border-line text-muted hover:bg-canvas"
+                  f.status === c.key ? "bg-ink text-paper" : "border border-line text-muted hover:bg-canvas"
                 }`}
               >
                 {c.label}
@@ -112,7 +112,7 @@ export default function JobsToolbar() {
                 key={v}
                 onClick={() => f.setView(v)}
                 className={`flex-1 rounded-lg px-3 py-1.5 text-[13px] font-medium capitalize transition-colors ${
-                  f.view === v ? "bg-ink text-white" : "border border-line text-muted hover:bg-canvas"
+                  f.view === v ? "bg-ink text-paper" : "border border-line text-muted hover:bg-canvas"
                 }`}
               >
                 {v}

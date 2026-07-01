@@ -298,7 +298,7 @@ export default function TeamManager({
           <button
             type="submit"
             disabled={invitePending || !email.trim()}
-            className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-60 sm:w-auto"
+            className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60 sm:w-auto"
           >
             <UserPlus className="h-4 w-4" /> {invitePending ? "Sending…" : "Send invite"}
           </button>

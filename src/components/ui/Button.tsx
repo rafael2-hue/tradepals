@@ -7,7 +7,7 @@ type Size = "sm" | "md" | "lg";
 const variants: Record<Variant, string> = {
   // Blue is reserved for the money / primary conversion action.
   primary: "bg-brand-500 text-white shadow-soft hover:bg-brand-600",
-  dark: "bg-ink text-white hover:bg-ink-700",
+  dark: "bg-ink text-paper hover:bg-ink-700",
   outline: "border border-line bg-paper text-ink hover:border-ink/25 hover:bg-canvas",
   ghost: "text-ink hover:bg-ink/[0.05]",
 };

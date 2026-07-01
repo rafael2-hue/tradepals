@@ -58,7 +58,7 @@ export default function InviteClient({ token }: { token: string }) {
           <div className="mt-10 w-full flex flex-col items-center gap-4">
             <button
               onClick={() => handleStoreClick(APP_STORE_URL)}
-              className="w-full max-w-[320px] bg-black text-white font-semibold rounded-xl px-6 py-4 text-[16px] hover:bg-gray-800 transition-colors"
+              className="w-full max-w-[320px] bg-ink text-paper font-semibold rounded-xl px-6 py-4 text-[16px] hover:bg-ink-700 transition-colors"
             >
               Open in App Store
             </button>
@@ -78,7 +78,7 @@ export default function InviteClient({ token }: { token: string }) {
           <div className="mt-10 w-full flex flex-col items-center gap-4">
             <button
               onClick={() => handleStoreClick(PLAY_STORE_URL)}
-              className="w-full max-w-[320px] bg-black text-white font-semibold rounded-xl px-6 py-4 text-[16px] hover:bg-gray-800 transition-colors"
+              className="w-full max-w-[320px] bg-ink text-paper font-semibold rounded-xl px-6 py-4 text-[16px] hover:bg-ink-700 transition-colors"
             >
               Open in Play Store
             </button>

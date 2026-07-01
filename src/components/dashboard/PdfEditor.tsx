@@ -449,7 +449,7 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
               <span className="text-[14px] font-medium text-ink">Import a PDF to edit</span>
               <span className="text-[13px] text-faint">Fill it in, sign it, mark it up — then export or save.</span>
               <div className="mt-1 flex items-center gap-2.5">
-                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700">
                   <Upload className="h-4 w-4" /> Upload
                   <input type="file" accept="application/pdf" className="hidden" onChange={(e) => loadFile(e.target.files?.[0] ?? null)} />
                 </label>
@@ -556,7 +556,7 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
           <button onClick={saveToDocuments} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-paper px-4 text-[13px] font-medium text-ink shadow-button hover:bg-canvas disabled:opacity-50">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Folder className="h-4 w-4" />} Save
           </button>
-          <button onClick={exportPdf} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50">
+          <button onClick={exportPdf} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
           </button>
         </div>
@@ -634,7 +634,7 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
             <div className="mt-3 flex items-center justify-end gap-2">
               <button onClick={() => sigRef.current?.clear()} className="rounded-full px-3 py-1.5 text-[13px] text-muted hover:text-ink">Clear</button>
               <button onClick={() => setSigning(false)} className="rounded-full px-3 py-1.5 text-[13px] text-muted hover:text-ink">Cancel</button>
-              <button onClick={() => { const c = sigRef.current; if (!c || c.isEmpty()) return; addSig(c.getCanvas().toDataURL("image/png")); }} className="rounded-full bg-ink px-4 py-1.5 text-[13px] font-medium text-white hover:bg-ink-700">Add signature</button>
+              <button onClick={() => { const c = sigRef.current; if (!c || c.isEmpty()) return; addSig(c.getCanvas().toDataURL("image/png")); }} className="rounded-full bg-ink px-4 py-1.5 text-[13px] font-medium text-paper hover:bg-ink-700">Add signature</button>
             </div>
           </div>
         </div>

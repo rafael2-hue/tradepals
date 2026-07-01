@@ -77,7 +77,7 @@ function SourceTag({ source, time, author }: { source: InboxSource; time?: strin
 const REPLY_INPUT =
   "h-[40px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 const SEND_BTN =
-  "flex h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50";
+  "flex h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
 const BULK_BTN = "flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-paper hover:text-ink";
 const HEADER_ICON_BTN = "flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink disabled:opacity-50";
 
@@ -791,7 +791,7 @@ export default function InboxView({
                       ) : (
                         <div
                           className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-[13px] ${
-                            mine ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
+                            mine ? "bg-ink text-paper" : "border border-line bg-canvas text-ink"
                           }`}
                         >
                           <p className="whitespace-pre-wrap">{e.body}</p>
@@ -842,7 +842,7 @@ export default function InboxView({
                     </span>
                     <div
                       className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[13px] ${
-                        c.isSelf ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
+                        c.isSelf ? "bg-ink text-paper" : "border border-line bg-canvas text-ink"
                       }`}
                     >
                       <p className="whitespace-pre-wrap">{c.body}</p>
@@ -947,7 +947,7 @@ export default function InboxView({
                         ) : (
                           <div
                             className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[13px] ${
-                              mine ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
+                              mine ? "bg-ink text-paper" : "border border-line bg-canvas text-ink"
                             }`}
                           >
                             <p className="whitespace-pre-wrap">{(m.body || m.snippet || "").trim()}</p>

@@ -120,7 +120,7 @@ export default function CustomerRecordMenu({
               <button
                 onClick={doMerge}
                 disabled={pending || !mergeId}
-                className="flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
               >
                 {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Merge
               </button>

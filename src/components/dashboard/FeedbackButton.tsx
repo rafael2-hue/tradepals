@@ -112,7 +112,7 @@ export default function FeedbackButton() {
                     key={k.key}
                     onClick={() => setKind(k.key)}
                     className={`flex-1 rounded-lg border px-2 py-1 text-[12px] transition-colors ${
-                      kind === k.key ? "border-ink bg-ink text-white" : "border-line text-muted hover:bg-canvas"
+                      kind === k.key ? "border-ink bg-ink text-paper" : "border-line text-muted hover:bg-canvas"
                     }`}
                   >
                     {k.label}
@@ -151,7 +151,7 @@ export default function FeedbackButton() {
                 <button
                   onClick={submit}
                   disabled={pending}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1.5 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
                 >
                   {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Send
                 </button>

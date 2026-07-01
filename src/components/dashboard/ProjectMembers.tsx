@@ -169,7 +169,7 @@ export default function ProjectMembers({
             <button
               onClick={add}
               disabled={pending}
-              className="flex h-[38px] items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
+              className="flex h-[38px] items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
             >
               {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Add
             </button>

@@ -307,7 +307,7 @@ export default function AssistantChat({
               <div className={`max-w-[85%] ${m.role === "user" ? "" : "w-full"}`}>
                 <div
                   className={`inline-block whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[13px] ${
-                    m.role === "user" ? "bg-ink text-white" : "border border-line bg-canvas text-ink"
+                    m.role === "user" ? "bg-ink text-paper" : "border border-line bg-canvas text-ink"
                   }`}
                 >
                   {m.text}
@@ -321,7 +321,7 @@ export default function AssistantChat({
                       {argLines(m.action).map((l, k) => <li key={k}>{l}</li>)}
                     </ul>
                     <div className="mt-2.5 flex gap-2">
-                      <button onClick={() => runAction(i, m.action!)} className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-ink-700">
+                      <button onClick={() => runAction(i, m.action!)} className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1.5 text-[12px] font-medium text-paper hover:bg-ink-700">
                         Confirm <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                       <button onClick={() => cancelAction(i)} className="rounded-full px-3 py-1.5 text-[12px] text-muted hover:text-ink">Cancel</button>
@@ -407,7 +407,7 @@ export default function AssistantChat({
               <button
                 onClick={() => ask(input)}
                 disabled={pending || uploading || (!input.trim() && attachments.length === 0)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-white hover:bg-ink-700 disabled:opacity-40"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-paper hover:bg-ink-700 disabled:opacity-40"
                 aria-label="Send"
               >
                 <Send className="h-4 w-4" />

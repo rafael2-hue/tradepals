@@ -132,7 +132,7 @@ export default function SignupPage() {
           <button
             type="submit"
             disabled={loading}
-            className="mt-1 inline-flex h-[52px] items-center justify-center rounded-full bg-ink text-[16px] font-medium text-white transition-colors hover:bg-ink-700 disabled:opacity-60"
+            className="mt-1 inline-flex h-[52px] items-center justify-center rounded-full bg-ink text-[16px] font-medium text-paper transition-colors hover:bg-ink-700 disabled:opacity-60"
           >
             {loading ? "Creating…" : "Create account"}
           </button>

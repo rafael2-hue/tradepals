@@ -66,7 +66,7 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
               key={c.key}
               onClick={() => setStage(c.key)}
               className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                stage === c.key ? "bg-ink text-white" : "border border-line bg-paper text-muted hover:bg-canvas"
+                stage === c.key ? "bg-ink text-paper" : "border border-line bg-paper text-muted hover:bg-canvas"
               }`}
             >
               {c.label}

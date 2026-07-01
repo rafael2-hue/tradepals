@@ -86,7 +86,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
               key={g}
               onClick={() => go({ gran: g })}
               className={`rounded-full px-3 py-1 text-[13px] font-medium capitalize transition-colors ${
-                granularity === g ? "bg-ink text-white" : "text-muted hover:text-ink"
+                granularity === g ? "bg-ink text-paper" : "text-muted hover:text-ink"
               }`}
             >
               {g}

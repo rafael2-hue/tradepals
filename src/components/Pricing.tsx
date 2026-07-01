@@ -59,7 +59,7 @@ export default function Pricing() {
               onClick={() => setAnnual(false)}
               className={cn(
                 "rounded-full px-4 py-1.5 text-[14px] font-medium transition-colors",
-                !annual ? "bg-ink text-white" : "text-muted hover:text-ink",
+                !annual ? "bg-ink text-paper" : "text-muted hover:text-ink",
               )}
             >
               Monthly
@@ -68,7 +68,7 @@ export default function Pricing() {
               onClick={() => setAnnual(true)}
               className={cn(
                 "rounded-full px-4 py-1.5 text-[14px] font-medium transition-colors",
-                annual ? "bg-ink text-white" : "text-muted hover:text-ink",
+                annual ? "bg-ink text-paper" : "text-muted hover:text-ink",
               )}
             >
               Yearly

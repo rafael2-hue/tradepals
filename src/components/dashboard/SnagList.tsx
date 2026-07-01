@@ -45,7 +45,7 @@ function PhotoSlot({
         </a>
         <button
           onClick={onClear}
-          className="absolute -right-1.5 -top-1.5 hidden h-4 w-4 items-center justify-center rounded-full bg-ink text-white group-hover/p:flex"
+          className="absolute -right-1.5 -top-1.5 hidden h-4 w-4 items-center justify-center rounded-full bg-ink text-paper group-hover/p:flex"
           aria-label={`Remove ${label} photo`}
         >
           <X className="h-2.5 w-2.5" />
@@ -176,7 +176,7 @@ export default function SnagList({ projectId, snags }: { projectId: string; snag
             <button
               onClick={add}
               disabled={pending || !f.title.trim()}
-              className="flex h-[34px] items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-white hover:bg-ink-700 disabled:opacity-50"
+              className="flex h-[34px] items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
             >
               {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Add item
             </button>
