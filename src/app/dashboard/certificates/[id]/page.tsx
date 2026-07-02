@@ -4,13 +4,16 @@ import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import {
   getCertificate,
   getCertEditFields,
+  getSpecialistCertData,
   CERT_TYPE_META,
   CERT_STATUS_META,
   CERT_OUTCOME_META,
   OBSERVATION_CODE_META,
   type CertObservation,
 } from "@/lib/certificates";
+import { isSpecialistType } from "@/lib/specialist-certs";
 import CertificateEditor from "@/components/dashboard/CertificateEditor";
+import SpecialistCertEditor from "@/components/dashboard/SpecialistCertEditor";
 import RecordLinks from "@/components/dashboard/RecordLinks";
 import { getCertJobLinks } from "@/lib/record-links";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
@@ -65,6 +68,42 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   const statusChip = CERT_STATUS_META[cert.status];
   const outcomeChip = cert.outcome ? CERT_OUTCOME_META[cert.outcome] : null;
   const title = cert.clientName || cert.installationAddress || "Certificate";
+
+  // WEB-298 — specialist certs (PAT / fire alarm / emergency lighting / EV) use the
+  // spec-driven editor + type_data instead of the EICR-shaped sections.
+  if (isSpecialistType(cert.type)) {
+    const typeData = await getSpecialistCertData(ctx, id);
+    return (
+      <div className="h-full overflow-y-auto p-4 sm:p-6">
+        <Link href="/dashboard/certificates" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
+          <ArrowLeft className="h-4 w-4" /> Certificates
+        </Link>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">{title}</h1>
+          <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink">
+            <FileText className="h-3.5 w-3.5 shrink-0 text-faint" />
+            {typeChip.label}
+          </span>
+          <StatusBadge {...statusChip} />
+        </div>
+        <p className="mt-1.5 text-[13px] text-muted">{typeChip.full}</p>
+
+        <div className="mt-7 grid gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            {editFields ? <SpecialistCertEditor id={cert.id} type={cert.type} header={editFields} typeData={typeData} /> : null}
+          </div>
+          <div className="space-y-5">
+            {cert.jobId ? (
+              <Link href={`/dashboard/jobs/${cert.jobId}`} className="flex h-[44px] items-center justify-center rounded-full border border-line text-[13px] font-medium text-ink hover:bg-canvas">
+                View the linked job
+              </Link>
+            ) : null}
+            {links ? <RecordLinks links={links} exclude={["job", "certs"]} /> : null}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full overflow-y-auto p-4 sm:p-6">

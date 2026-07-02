@@ -15,7 +15,7 @@ import {
   type CertStatus,
 } from "@/lib/certificates-types";
 
-const TYPES: CertType[] = ["eicr", "eic", "meiwc"];
+const TYPES: CertType[] = ["eicr", "eic", "meiwc", "pat", "fire_alarm", "emergency_lighting", "ev_charger"];
 const STATUSES: CertStatus[] = ["in_progress", "completed"];
 
 function shortDate(s: string | null): string {

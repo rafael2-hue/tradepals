@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { callGeminiJSON } from "@/lib/gemini";
-import type { CertEditFields, CertObservationInput, CertCircuitInput, CertStatus } from "@/lib/certificates-types";
+import type { CertEditFields, CertObservationInput, CertCircuitInput, CertStatus, CertType } from "@/lib/certificates-types";
+import type { SpecialistTypeData } from "@/lib/specialist-certs";
 
 /** Quick status toggle (WEB-175 row menu) — just the status column, no full save. */
 export async function setCertificateStatus(id: string, status: CertStatus): Promise<{ error: string | null }> {
@@ -95,6 +96,98 @@ export async function saveCertificate(id: string, f: CertEditFields): Promise<{ 
     .eq("id", id)
     .eq("electrician_id", user.id);
   if (error) return { error: error.message };
+
+  revalidatePath(`/dashboard/certificates/${id}`);
+  revalidatePath("/dashboard/certificates");
+  revalidatePath("/dashboard");
+  return { error: null };
+}
+
+/**
+ * WEB-298 — create a blank certificate of any type on web and return its id so the
+ * caller can open its editor. `installation_address` is NOT NULL, so seed it empty.
+ */
+export async function createEmptyCertificate(type: CertType): Promise<{ id?: string; error: string | null }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in" };
+  const { data, error } = await supabase
+    .from("eicr_certificates")
+    .insert({ electrician_id: user.id, certificate_type: type, status: "in_progress", installation_address: "", type_data: {} })
+    .select("id")
+    .single();
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/certificates");
+  return { id: data.id as string, error: null };
+}
+
+/** The header + type_data a specialist certificate editor writes (WEB-298). */
+export type SpecialistCertFields = {
+  status: string;
+  certificate_number: string;
+  client_name: string;
+  client_address: string;
+  client_phone: string;
+  client_email: string;
+  installation_address: string;
+  installation_description: string;
+  installation_occupier: string;
+  contractor_name: string;
+  contractor_registration: string;
+  contractor_phone: string;
+  contractor_email: string;
+  inspector_name: string;
+  inspector_position: string;
+  date_of_inspection: string;
+  date_of_next_inspection: string;
+  overall_comments: string;
+  type_data: SpecialistTypeData;
+};
+
+/**
+ * WEB-298 — save a specialist certificate: the shared header columns (so the list +
+ * PDF read them like any cert) plus the type-specific payload in `type_data`.
+ */
+export async function saveSpecialistCert(id: string, f: SpecialistCertFields): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in" };
+
+  const t = (v: string) => (v.trim() ? v.trim() : null);
+  const completed = f.status === "completed";
+  const { data, error } = await supabase
+    .from("eicr_certificates")
+    .update({
+      status: completed ? "completed" : "in_progress",
+      completed_at: completed ? new Date().toISOString() : null,
+      certificate_number: t(f.certificate_number),
+      client_name: t(f.client_name),
+      client_address: t(f.client_address),
+      client_phone: t(f.client_phone),
+      client_email: t(f.client_email),
+      installation_address: f.installation_address.trim(), // NOT NULL — keep as ""
+      installation_description: t(f.installation_description),
+      installation_occupier: t(f.installation_occupier),
+      contractor_name: t(f.contractor_name),
+      contractor_registration: t(f.contractor_registration),
+      contractor_phone: t(f.contractor_phone),
+      contractor_email: t(f.contractor_email),
+      inspector_name: t(f.inspector_name),
+      inspector_position: t(f.inspector_position),
+      date_of_inspection: t(f.date_of_inspection),
+      date_of_next_inspection: t(f.date_of_next_inspection),
+      overall_comments: t(f.overall_comments),
+      type_data: f.type_data ?? {},
+    })
+    .eq("id", id)
+    .eq("electrician_id", user.id)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data || data.length === 0) return { error: "Couldn't save — not found or no access." };
 
   revalidatePath(`/dashboard/certificates/${id}`);
   revalidatePath("/dashboard/certificates");

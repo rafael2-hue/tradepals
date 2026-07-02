@@ -34,8 +34,9 @@ type CertListRowDb = {
 const LIST_SELECT =
   "id, job_id, status, certificate_type, certificate_number, client_name, installation_address, date_of_inspection, overall_condition, created_at";
 
+const CERT_TYPES = ["eicr", "eic", "meiwc", "pat", "fire_alarm", "emergency_lighting", "ev_charger"] as const;
 function typeOf(certificate_type: string | null): CertType {
-  return certificate_type === "eic" || certificate_type === "meiwc" ? certificate_type : "eicr";
+  return (CERT_TYPES as readonly string[]).includes(certificate_type ?? "") ? (certificate_type as CertType) : "eicr";
 }
 function statusOf(status: string | null): CertStatus {
   return status === "completed" ? "completed" : "in_progress";
@@ -214,4 +215,20 @@ export async function getCertificate(ctx: AuthCtx, id: string): Promise<CertDeta
     createdAt: str("created_at"),
     completedAt: str("completed_at"),
   };
+}
+
+/** Read a specialist certificate's `type_data` payload (WEB-298). Header fields
+ *  come from getCertEditFields; this returns the type-specific details + tables. */
+export async function getSpecialistCertData(
+  ctx: AuthCtx,
+  id: string,
+): Promise<import("@/lib/specialist-certs").SpecialistTypeData> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("eicr_certificates")
+    .select("type_data")
+    .eq("id", id)
+    .eq("electrician_id", ctx.userId)
+    .maybeSingle();
+  return (data?.type_data as import("@/lib/specialist-certs").SpecialistTypeData) ?? {};
 }

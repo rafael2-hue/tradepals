@@ -1,5 +1,6 @@
-/** Client-safe certificate types (WEB-41). Mirrors the app's EICR/EIC/MEIWC model. */
-export type CertType = "eicr" | "eic" | "meiwc";
+/** Client-safe certificate types (WEB-41). EICR/EIC/MEIWC mirror the app's model;
+ *  the specialist types (WEB-298) store their data in the `type_data` jsonb column. */
+export type CertType = "eicr" | "eic" | "meiwc" | "pat" | "fire_alarm" | "emergency_lighting" | "ev_charger";
 export type CertStatus = "in_progress" | "completed";
 export type CertOutcome = "satisfactory" | "unsatisfactory";
 
@@ -9,6 +10,10 @@ export const CERT_TYPE_META: Record<CertType, { label: string; full: string }> =
   eicr: { label: "EICR", full: "Electrical Installation Condition Report" },
   eic: { label: "EIC", full: "Electrical Installation Certificate" },
   meiwc: { label: "MEIWC", full: "Minor Electrical Installation Works Certificate" },
+  pat: { label: "PAT", full: "Portable Appliance Inspection & Test Report" },
+  fire_alarm: { label: "Fire alarm", full: "Fire Detection & Fire Alarm System Certificate (BS 5839-1)" },
+  emergency_lighting: { label: "Em. lighting", full: "Emergency Lighting Certificate (BS 5266-1)" },
+  ev_charger: { label: "EV charger", full: "Electric Vehicle Charging Installation Certificate" },
 };
 
 export const CERT_STATUS_META: Record<CertStatus, { label: string; kind: StatusKind }> = {

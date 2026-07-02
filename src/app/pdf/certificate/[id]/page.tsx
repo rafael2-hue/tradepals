@@ -2,15 +2,17 @@ import { redirect } from "next/navigation";
 import { getAuthContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CERT_TYPE_META, type CertType } from "@/lib/certificates-types";
+import { isSpecialistType, specialistSpec, type SpecialistCertType, type SpecialistTypeData } from "@/lib/specialist-certs";
 import PrintControls from "@/components/PrintControls";
 
 export const dynamic = "force-dynamic";
 
+const CERT_TYPES = ["eicr", "eic", "meiwc", "pat", "fire_alarm", "emergency_lighting", "ev_charger"];
 function fullDate(s: string | null | undefined): string {
   return s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—";
 }
 function typeOf(t: unknown): CertType {
-  return t === "eic" || t === "meiwc" ? t : "eicr";
+  return CERT_TYPES.includes(t as string) ? (t as CertType) : "eicr";
 }
 
 type Row = Record<string, unknown>;
@@ -45,7 +47,8 @@ export default async function CertPdfPage({ params }: { params: Promise<{ id: st
     .eq("id", ctx.userId)
     .maybeSingle();
   const brand = (biz?.invoice_brand_color as string) || "#007aff";
-  const meta = CERT_TYPE_META[typeOf(r.certificate_type)];
+  const type = typeOf(r.certificate_type);
+  const meta = CERT_TYPE_META[type];
   const circuits = Array.isArray(r.circuits) ? (r.circuits as Row[]) : [];
   const observations = Array.isArray(r.observations) ? (r.observations as Row[]) : [];
 
@@ -71,6 +74,10 @@ export default async function CertPdfPage({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
+      {isSpecialistType(type) ? (
+        <SpecialistBody r={r} type={type} brand={brand} />
+      ) : (
+      <>
       <div className="mt-5 grid grid-cols-2 gap-4">
         <Field label="Client" value={r.client_name} />
         <Field label="Installation address" value={r.installation_address} />
@@ -150,6 +157,80 @@ export default async function CertPdfPage({ params }: { params: Promise<{ id: st
           </p>
         ) : null}
       </div>
+      </>
+      )}
     </div>
+  );
+}
+
+/** WEB-298 — specialist cert body (PAT / fire alarm / emergency lighting / EV),
+ *  rendered from the spec + type_data instead of the EICR circuits/observations. */
+function SpecialistBody({ r, type, brand }: { r: Row; type: SpecialistCertType; brand: string }) {
+  const spec = specialistSpec(type);
+  const td = (r.type_data as SpecialistTypeData) ?? {};
+  const details = td.details ?? {};
+  const tables = td.tables ?? {};
+  return (
+    <>
+      <div className="mt-5 grid grid-cols-2 gap-4">
+        <Field label="Client" value={r.client_name} />
+        <Field label="Installation address" value={r.installation_address} />
+        <Field label="Description" value={r.installation_description} />
+        <Field label="Occupier" value={r.installation_occupier} />
+        <Field label="Date" value={fullDate(r.date_of_inspection as string)} />
+        <Field label="Retest / next due" value={fullDate(r.date_of_next_inspection as string)} />
+      </div>
+      <div className="mt-5 grid grid-cols-2 gap-4 border-t pt-4">
+        <Field label="Contractor" value={r.contractor_name} />
+        <Field label="Inspector / tester" value={r.inspector_name} />
+      </div>
+
+      {spec.details.length ? (
+        <div className="mt-5 grid grid-cols-2 gap-4 border-t pt-4">
+          {spec.details.map((f) => (
+            <Field key={f.key} label={f.label} value={details[f.key]} />
+          ))}
+        </div>
+      ) : null}
+
+      {spec.tables.map((tbl) => {
+        const rows = tables[tbl.key] ?? [];
+        if (!rows.length) return null;
+        return (
+          <div key={tbl.key} className="mt-6">
+            <p className="text-xs uppercase tracking-wide text-gray-500">{tbl.label}</p>
+            <table className="mt-1.5 w-full text-left text-[11px]">
+              <thead>
+                <tr className="border-b text-gray-500">
+                  {tbl.columns.map((c) => (
+                    <th key={c.key} className="py-1 pr-2">{c.label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, i) => (
+                  <tr key={i} className="border-b border-gray-100">
+                    {tbl.columns.map((c) => (
+                      <td key={c.key} className="py-1 pr-2">{row[c.key] ? String(row[c.key]) : ""}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+
+      <div className="mt-6 border-t-2 pt-3" style={{ borderColor: brand }}>
+        <p className="text-xs text-gray-700">{spec.declaration}</p>
+        {r.overall_comments ? <p className="mt-2 text-sm text-gray-700">{String(r.overall_comments)}</p> : null}
+        {r.inspector_name ? (
+          <p className="mt-6 text-sm">
+            Signed <span className="font-medium">{String(r.inspector_name)}</span>
+            {r.inspector_position ? `, ${String(r.inspector_position)}` : ""}
+          </p>
+        ) : null}
+      </div>
+    </>
   );
 }

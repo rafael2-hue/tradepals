@@ -79,10 +79,10 @@ const TOOLS: { label: string; href: string; keywords: string; icon: LucideIcon; 
   { label: "R1+R2 calculator", href: "/dashboard/tools/calculators#r1-r2", keywords: "r1 r2 continuity expected resistance calculator", icon: Calculator },
   { label: "RCD disconnection time", href: "/dashboard/tools/calculators#rcd-time", keywords: "rcd disconnection trip time calculator", icon: Calculator },
   { label: "Lighting calculator", href: "/dashboard/tools/calculators#lighting", keywords: "lighting lux lumen method calculator luminaires", icon: Calculator },
-  { label: "PAT testing", href: "/dashboard/tools", keywords: "pat testing portable appliance", icon: ScanLine, soon: true },
-  { label: "Fire alarm (BS 5839)", href: "/dashboard/tools", keywords: "fire alarm bs 5839 detection", icon: Bell, soon: true },
-  { label: "Emergency lighting (BS 5266)", href: "/dashboard/tools", keywords: "emergency lighting bs 5266", icon: Sun, soon: true },
-  { label: "EV charger", href: "/dashboard/tools", keywords: "ev charger electric vehicle charge point", icon: Plug, soon: true },
+  { label: "PAT testing", href: "/dashboard/certificates", keywords: "pat testing portable appliance certificate", icon: ScanLine },
+  { label: "Fire alarm (BS 5839)", href: "/dashboard/certificates", keywords: "fire alarm bs 5839 detection certificate", icon: Bell },
+  { label: "Emergency lighting (BS 5266)", href: "/dashboard/certificates", keywords: "emergency lighting bs 5266 certificate", icon: Sun },
+  { label: "EV charger", href: "/dashboard/certificates", keywords: "ev charger electric vehicle charge point certificate", icon: Plug },
   { label: "RAMS", href: "/dashboard/tools/rams", keywords: "rams risk assessment method statement compliance", icon: Warning },
 ];
 
