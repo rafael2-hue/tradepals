@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Plus } from "@/lib/icons";
 
@@ -23,11 +24,13 @@ export default function AddressField({
 }: {
   value: string;
   placeholder?: string;
-  onSave: (selection: Selection) => Promise<void>;
+  onSave: (selection: Selection) => Promise<{ error: string | null } | void>;
   className?: string;
 }) {
+  const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -46,12 +49,23 @@ export default function AddressField({
 
   function cancel() {
     setDraft(value);
+    setError(null);
     setEditing(false);
   }
 
   function commit(sel: Selection) {
+    setError(null);
     start(async () => {
-      await onSave(sel);
+      const res = await onSave(sel);
+      // A failed write keeps the field open + shows the error — never silently
+      // close on a 0-row / RLS failure, which reads as "it asked me again" (WEB-308).
+      if (res && res.error) {
+        setError(res.error);
+        return;
+      }
+      // refresh() pulls the newly-saved value back in — revalidatePath alone
+      // doesn't reliably update this client field (mirrors InlineField).
+      router.refresh();
       setEditing(false);
     });
   }
@@ -87,8 +101,8 @@ export default function AddressField({
         className="h-[34px] w-full rounded-lg border border-line bg-paper px-2.5 text-[13px] text-ink outline-none focus:border-ink/40"
       />
       <div className="mt-1 flex items-center gap-2 px-0.5">
-        <span className="text-[11px] text-faint">
-          {pending ? "Saving…" : "Pick an address from the list to save it."}
+        <span className={`text-[11px] ${error ? "text-red-600" : "text-faint"}`}>
+          {pending ? "Saving…" : error ? error : "Pick an address from the list to save it."}
         </span>
         {!pending ? (
           <button type="button" onClick={cancel} className="text-[11px] font-medium text-muted hover:text-ink">

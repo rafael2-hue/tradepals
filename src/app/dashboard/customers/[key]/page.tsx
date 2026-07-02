@@ -205,7 +205,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                         placeholder="Add an address"
                         onSave={async (sel) => {
                           "use server";
-                          await updateContactFields(cid, { address: sel.address });
+                          return await updateContactFields(cid, { address: sel.address });
                         }}
                       />
                     </EditRow>

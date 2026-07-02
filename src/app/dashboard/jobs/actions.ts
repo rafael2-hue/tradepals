@@ -270,8 +270,12 @@ export async function updateJobFields(
   }
   payload[which] = next;
 
-  const { error } = await supabase.from("jobs").update(payload).eq("id", jobId);
+  // .select() surfaces a 0-row write (bad id / no access under account RLS) as an
+  // error instead of a silent no-op that reverts in the UI (WEB-308).
+  const { data: updated, error } = await supabase.from("jobs").update(payload).eq("id", jobId).select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0)
+    return { error: "Couldn't save — this job may have been removed, or you don't have access." };
   revalidate(jobId);
   return { error: null };
 }

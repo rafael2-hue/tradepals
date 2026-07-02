@@ -163,12 +163,18 @@ export async function updateContactFields(
   if (patch.vatNumber !== undefined) next.vat_number = patch.vatNumber.trim() || null;
   if (patch.paymentTerms !== undefined) next.payment_terms = patch.paymentTerms.trim() || null;
 
+  const cid = id.startsWith("c:") ? id.slice(2) : id;
   const supabase = await createClient();
-  const { error } = await supabase.from("contacts").update(next).eq("id", id).eq("electrician_id", ctx.userId);
+  // Scope by account via RLS (account_root) — NOT electrician_id, which is too
+  // narrow for team-/guest-created contacts. .select() lets us catch a 0-row
+  // write (bad id / no access) instead of silently "saving" nothing (WEB-308).
+  const { data: updated, error } = await supabase.from("contacts").update(next).eq("id", cid).select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0)
+    return { error: "Couldn't save — this customer may have been removed, or you don't have access." };
   const changed = Object.keys(patch).filter((k) => patch[k as keyof typeof patch] !== undefined);
-  await logContactEvent(supabase, id, "updated", `Updated ${changed.join(", ")}`);
-  revalidatePath(`/dashboard/customers/c:${id}`);
+  await logContactEvent(supabase, cid, "updated", `Updated ${changed.join(", ")}`);
+  revalidatePath(`/dashboard/customers/c:${cid}`);
   revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard/jobs"); // WEB-254 — edits reach linked jobs/projects
   revalidatePath("/dashboard/projects");

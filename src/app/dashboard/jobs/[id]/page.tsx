@@ -259,7 +259,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                         placeholder="Add an address"
                         onSave={async (sel) => {
                           "use server";
-                          await updateJobFields(id, {
+                          return await updateJobFields(id, {
                             customerAddress: sel.address,
                             customerLat: sel.lat,
                             customerLng: sel.lng,
