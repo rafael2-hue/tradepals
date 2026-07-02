@@ -83,7 +83,7 @@ const CATEGORIES: Category[] = [
   {
     title: "Compliance",
     tools: [
-      { name: "RAMS", desc: "Risk assessment and method statement for a job.", icon: Warning, href: null, soon: true },
+      { name: "RAMS", desc: "Risk assessment + method statement pack — fill a standard electrical template and save it as a PDF.", icon: Warning, href: "/dashboard/tools/rams" },
     ],
   },
 ];

@@ -203,3 +203,23 @@ table {
     animation: none;
   }
 }
+
+/* WEB-300 — print a `.print-doc` document on its own page (RAMS, and any future
+   in-page print-to-PDF). Everything else is hidden so the app chrome doesn't print. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-doc,
+  .print-doc * {
+    visibility: visible;
+  }
+  .print-doc {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 24px;
+    background: #ffffff;
+    color: #0d0d0d;
+  }
+}

@@ -16,9 +16,7 @@ import {
   Bell,
   Sun,
   Plug,
-  Layers,
   Warning,
-  Wallet,
   Calculator,
   Settings,
   type LucideIcon,
@@ -85,9 +83,7 @@ const TOOLS: { label: string; href: string; keywords: string; icon: LucideIcon; 
   { label: "Fire alarm (BS 5839)", href: "/dashboard/tools", keywords: "fire alarm bs 5839 detection", icon: Bell, soon: true },
   { label: "Emergency lighting (BS 5266)", href: "/dashboard/tools", keywords: "emergency lighting bs 5266", icon: Sun, soon: true },
   { label: "EV charger", href: "/dashboard/tools", keywords: "ev charger electric vehicle charge point", icon: Plug, soon: true },
-  { label: "Materials / parts list", href: "/dashboard/tools", keywords: "materials parts list bom pricing", icon: Layers, soon: true },
-  { label: "RAMS", href: "/dashboard/tools", keywords: "rams risk assessment method statement", icon: Warning, soon: true },
-  { label: "Expenses & mileage", href: "/dashboard/tools", keywords: "expenses mileage costs receipts", icon: Wallet, soon: true },
+  { label: "RAMS", href: "/dashboard/tools/rams", keywords: "rams risk assessment method statement compliance", icon: Warning },
 ];
 
 export default function GlobalSearch() {
