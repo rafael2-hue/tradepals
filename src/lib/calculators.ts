@@ -1,15 +1,17 @@
 /**
- * Electrician's on-site calculators (WEB-310). Pure logic + BS 7671 / IET On-Site
- * Guide reference values, kept client-safe and data-driven so one UI renders every
- * calculator (and the mobile app can mirror the same specs — SPT-474).
+ * Electrician's on-site calculators (WEB-310, grounded in the sources for WEB-311).
  *
- * The embedded tables are the common single-phase, 70°C thermoplastic (PVC), copper
- * cases with the installation method stated. They're decision aids — the certifying
- * electrician confirms against the current BS 7671 for the actual install conditions.
+ * COPYRIGHT: BS 7671 / IET On-Site Guide tables (cable ratings, mV/A/m, correction
+ * factors, k factors, per-metre resistances) are copyrighted, so this file does NOT
+ * embed them. Each calculator implements the *formula* (formulae aren't copyrightable)
+ * and asks the user to enter the tabulated figure they read from their own copy of the
+ * standard. Regulatory limits that are short facts (RCD times, IR minimum, voltage-drop
+ * % limits) are stated as guidance. Sources: BS 7671:2018+A2, IET On-Site Guide (18th
+ * A2), IET Guidance Note 3 (2022).
  */
 
 export type CalcField =
-  | { kind: "number"; key: string; label: string; unit?: string; default: number; decimals?: number; min?: number }
+  | { kind: "number"; key: string; label: string; unit?: string; default: number; decimals?: number; min?: number; hint?: string }
   | { kind: "select"; key: string; label: string; default: string; options: { value: string; label: string }[] };
 
 export type CalcValues = Record<string, number | string>;
@@ -24,93 +26,42 @@ export type Calculator = {
   compute: (v: CalcValues) => CalcResult[];
 };
 
-// ---- shared reference data -------------------------------------------------
-
-const CSA_ORDER = ["1.0", "1.5", "2.5", "4", "6", "10", "16", "25", "35", "50"];
-const CSA_OPTIONS = CSA_ORDER.map((v) => ({ value: v, label: `${v} mm²` }));
-const STD_CSA = [1, 1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95];
-
-// Voltage drop — mV/A/m, single-phase, 70°C thermoplastic, copper (BS 7671 Table 4D2B).
-const MVAM: Record<string, number> = {
-  "1.0": 44, "1.5": 29, "2.5": 18, "4": 11, "6": 7.3, "10": 4.4, "16": 2.8, "25": 1.75, "35": 1.25, "50": 0.93,
-};
-
-// Conductor resistance mΩ/m at 20°C, copper (IET On-Site Guide Table I1).
-const MOHM_PER_M: Record<string, number> = {
-  "1.0": 18.1, "1.5": 12.1, "2.5": 7.41, "4": 4.61, "6": 3.08, "10": 1.83, "16": 1.15, "25": 0.727, "35": 0.524, "50": 0.387,
-};
-
-// Current-carrying capacity (A), single-phase, 70°C thermoplastic, copper —
-// reference methods A (enclosed in insulated wall), B (in conduit on a wall),
-// C (clipped direct). Representative of BS 7671 Table 4D2A.
-const CAPACITY: Record<string, { A: number; B: number; C: number }> = {
-  "1.0": { A: 11, B: 14, C: 16 },
-  "1.5": { A: 14, B: 18, C: 20 },
-  "2.5": { A: 18.5, B: 24, C: 27 },
-  "4": { A: 25, B: 31, C: 37 },
-  "6": { A: 32, B: 40, C: 47 },
-  "10": { A: 43, B: 54, C: 64 },
-  "16": { A: 57, B: 73, C: 85 },
-  "25": { A: 75, B: 95, C: 112 },
-  "35": { A: 92, B: 117, C: 138 },
-  "50": { A: 110, B: 141, C: 168 },
-};
-
-// ---- helpers ---------------------------------------------------------------
-
 const n = (v: number | string): number => (typeof v === "number" ? v : parseFloat(v) || 0);
 const s = (v: number | string): string => String(v);
 function fmt(x: number, dp = 2): string {
   if (!Number.isFinite(x)) return "—";
   return x.toLocaleString("en-GB", { maximumFractionDigits: dp, minimumFractionDigits: 0 });
 }
-function nextStd(x: number): number {
-  return STD_CSA.find((c) => c >= x) ?? STD_CSA[STD_CSA.length - 1];
-}
-
-// ---- the calculators -------------------------------------------------------
 
 export const CALCULATORS: Calculator[] = [
   {
     id: "cable-size",
     name: "Cable size",
-    blurb: "Design current + correction factors → the smallest copper cable that can carry it.",
-    ref: "BS 7671 Appendix 4, Table 4D2A · 70°C thermoplastic, copper",
+    blurb: "Work out the required tabulated capacity from the design current and your correction factors — then pick a cable whose tabulated rating meets it (from your BS 7671 table).",
+    ref: "BS 7671 reg 523 + Appendix 4 · It = Ib ÷ (Ca·Cg·Ci·Cs)",
     fields: [
       { kind: "number", key: "ib", label: "Design current Ib", unit: "A", default: 32, decimals: 1, min: 0 },
-      {
-        kind: "select", key: "method", label: "Reference method", default: "C",
-        options: [
-          { value: "A", label: "A — enclosed in insulated wall" },
-          { value: "B", label: "B — in conduit on a wall" },
-          { value: "C", label: "C — clipped direct" },
-        ],
-      },
-      { kind: "number", key: "ca", label: "Ambient temp factor Ca", default: 1, decimals: 2, min: 0 },
-      { kind: "number", key: "cg", label: "Grouping factor Cg", default: 1, decimals: 2, min: 0 },
-      { kind: "number", key: "ci", label: "Thermal insulation factor Ci", default: 1, decimals: 2, min: 0 },
+      { kind: "number", key: "ca", label: "Ambient temp factor Ca", default: 1, decimals: 2, min: 0, hint: "BS 7671 Table 4B1" },
+      { kind: "number", key: "cg", label: "Grouping factor Cg", default: 1, decimals: 2, min: 0, hint: "Table 4C1" },
+      { kind: "number", key: "ci", label: "Thermal insulation factor Ci", default: 1, decimals: 2, min: 0, hint: "reg 523.9" },
+      { kind: "number", key: "cs", label: "BS 3036 fuse factor Cs", default: 1, decimals: 2, min: 0, hint: "0.725 with a semi-enclosed fuse, else 1" },
     ],
     compute: (v) => {
-      const ib = n(v.ib);
-      const factors = n(v.ca) * n(v.cg) * n(v.ci);
-      const it = factors > 0 ? ib / factors : Infinity;
-      const method = s(v.method) as "A" | "B" | "C";
-      const pick = CSA_ORDER.find((k) => CAPACITY[k][method] >= it);
+      const factors = n(v.ca) * n(v.cg) * n(v.ci) * n(v.cs);
+      const it = factors > 0 ? n(v.ib) / factors : Infinity;
       return [
-        { label: "Required capacity It", value: `${fmt(it, 1)} A`, hint: "Ib ÷ (Ca·Cg·Ci)" },
-        pick
-          ? { label: "Minimum cable size", value: `${pick} mm²`, good: true, hint: `${fmt(CAPACITY[pick][method])} A tabulated (method ${method})` }
-          : { label: "Minimum cable size", value: "> 50 mm²", warn: true, hint: "Beyond this table — size from full BS 7671 tables" },
+        { label: "Required tabulated capacity Iₜ", value: `${fmt(it, 1)} A`, good: true, hint: "Ib ÷ (Ca·Cg·Ci·Cs)" },
+        { label: "Next step", value: "Pick a cable with Iₜ ≥ this", hint: "from BS 7671 Table 4D1A–4J (your install method)" },
       ];
     },
   },
   {
     id: "voltage-drop",
     name: "Voltage drop",
-    blurb: "mV/A/m × length × current → volts dropped and % against the limit.",
-    ref: "BS 7671 Table 4D2B · single-phase, 70°C thermoplastic, copper",
+    blurb: "Enter the mV/A/m for your cable (read from the BS 7671 table) — the calc does the drop and checks it against the limit.",
+    ref: "BS 7671 App 4 + reg 525 · Vd = (mV/A/m × Ib × L) ÷ 1000",
     fields: [
-      { kind: "select", key: "csa", label: "Conductor size", default: "2.5", options: CSA_OPTIONS },
+      { kind: "number", key: "mvam", label: "mV/A/m for the cable", default: 18, decimals: 2, min: 0, hint: "BS 7671 Table 4D1B–4J (use the single- or 3-phase column to match)" },
       { kind: "number", key: "ib", label: "Current Ib", unit: "A", default: 20, decimals: 1, min: 0 },
       { kind: "number", key: "len", label: "Run length", unit: "m", default: 25, decimals: 1, min: 0 },
       {
@@ -119,19 +70,17 @@ export const CALCULATORS: Calculator[] = [
       },
       {
         kind: "select", key: "limit", label: "Limit", default: "5",
-        options: [{ value: "3", label: "3% — lighting" }, { value: "5", label: "5% — power" }],
+        options: [{ value: "3", label: "3% — lighting" }, { value: "5", label: "5% — other uses" }],
       },
     ],
     compute: (v) => {
-      const three = s(v.phase) === "3";
-      const mvam = (MVAM[s(v.csa)] ?? 0) * (three ? 0.866 : 1);
-      const vd = (mvam * n(v.ib) * n(v.len)) / 1000;
-      const un = three ? 400 : 230;
+      const vd = (n(v.mvam) * n(v.ib) * n(v.len)) / 1000;
+      const un = s(v.phase) === "3" ? 400 : 230;
       const pct = (vd / un) * 100;
       const limit = n(v.limit);
       const limitV = (limit / 100) * un;
       return [
-        { label: "Voltage drop", value: `${fmt(vd, 2)} V` },
+        { label: "Voltage drop", value: `${fmt(vd, 2)} V`, hint: "use the mV/A/m column that matches your phases" },
         { label: "As % of Un", value: `${fmt(pct, 2)} %`, hint: `Un = ${un} V` },
         pct <= limit
           ? { label: `Within ${limit}% limit`, value: `OK (≤ ${fmt(limitV, 1)} V)`, good: true }
@@ -142,69 +91,61 @@ export const CALCULATORS: Calculator[] = [
   {
     id: "max-zs",
     name: "Max Zs",
-    blurb: "Protective device → maximum earth-loop impedance for disconnection.",
-    ref: "BS 7671 Table 41.3 · BS EN 60898 MCBs, U0 = 230 V, 0.4 s",
+    blurb: "Maximum earth-loop impedance for a device, derived from U₀ and the instantaneous trip current — plus the 0.8 rule-of-thumb for a reading taken at ambient temperature.",
+    ref: "BS 7671 Ch 41 · Zs = U₀ ÷ Iₐ (Iₐ = 5/10/20 × In for a Type B/C/D MCB)",
     fields: [
       {
-        kind: "select", key: "type", label: "MCB type", default: "B",
+        kind: "select", key: "type", label: "BS EN 60898 MCB type", default: "B",
         options: [
-          { value: "B", label: "Type B (5 × In)" },
-          { value: "C", label: "Type C (10 × In)" },
-          { value: "D", label: "Type D (20 × In)" },
+          { value: "5", label: "Type B (5 × In)" },
+          { value: "10", label: "Type C (10 × In)" },
+          { value: "20", label: "Type D (20 × In)" },
         ],
       },
       { kind: "number", key: "in", label: "Rating In", unit: "A", default: 32, decimals: 0, min: 1 },
+      { kind: "number", key: "u0", label: "Nominal voltage U₀", unit: "V", default: 230, decimals: 0, min: 1 },
     ],
     compute: (v) => {
-      const mult = { B: 5, C: 10, D: 20 }[s(v.type) as "B" | "C" | "D"];
-      const iA = n(v.in);
-      const trip = mult * iA;
-      const zsTab = trip > 0 ? 230 / trip : Infinity;
+      const mult = n(v.type);
+      const trip = mult * n(v.in);
+      const zsTab = trip > 0 ? n(v.u0) / trip : Infinity;
       return [
-        { label: "Trip current (instantaneous)", value: `${fmt(trip, 0)} A`, hint: `${mult} × ${fmt(iA, 0)} A` },
-        { label: "Max Zs (tabulated)", value: `${fmt(zsTab, 2)} Ω`, good: true, hint: "230 ÷ trip current" },
-        { label: "Max Zs when tested (≈0.8×)", value: `${fmt(zsTab * 0.8, 2)} Ω`, hint: "Rule-of-thumb temperature correction" },
+        { label: "Instantaneous trip current Iₐ", value: `${fmt(trip, 0)} A`, hint: `${fmt(mult, 0)} × ${fmt(n(v.in), 0)} A` },
+        { label: "Max Zs (from U₀ ÷ Iₐ)", value: `${fmt(zsTab, 2)} Ω`, good: true, hint: "compare with BS 7671 Table 41.3" },
+        { label: "Max Zs when tested at ambient (×0.8)", value: `${fmt(zsTab * 0.8, 2)} Ω`, hint: "GN3 rule-of-thumb temperature correction" },
       ];
     },
   },
   {
     id: "adiabatic",
     name: "Adiabatic",
-    blurb: "√(I²t) ÷ k → minimum CPC cross-section for the fault.",
-    ref: "BS 7671 reg 543.1.3",
+    blurb: "Minimum CPC cross-section for a fault. Enter the k factor for your conductor/insulation from the BS 7671 table (e.g. 115 for a 70°C thermoplastic copper CPC, 143 for 90°C thermosetting).",
+    ref: "BS 7671 reg 543.1.3 · S = √(I²·t) ÷ k",
     fields: [
       { kind: "number", key: "i", label: "Fault current I", unit: "A", default: 800, decimals: 0, min: 0 },
       { kind: "number", key: "t", label: "Disconnection time t", unit: "s", default: 0.4, decimals: 2, min: 0 },
-      {
-        kind: "select", key: "k", label: "Conductor (k factor)", default: "115",
-        options: [
-          { value: "115", label: "Copper, 70°C thermoplastic (k 115)" },
-          { value: "143", label: "Copper, 90°C thermosetting (k 143)" },
-          { value: "76", label: "Aluminium, 70°C (k 76)" },
-          { value: "54", label: "Steel (k 54)" },
-        ],
-      },
+      { kind: "number", key: "k", label: "k factor", default: 115, decimals: 0, min: 1, hint: "BS 7671 Tables 54.2–54.6 for your conductor + insulation" },
     ],
     compute: (v) => {
       const k = n(v.k);
       const sVal = k > 0 ? Math.sqrt(n(v.i) * n(v.i) * n(v.t)) / k : Infinity;
       return [
-        { label: "Minimum CPC size S", value: `${fmt(sVal, 2)} mm²`, hint: "√(I²·t) ÷ k" },
-        { label: "Next standard size", value: `${fmt(nextStd(sVal))} mm²`, good: true },
+        { label: "Minimum CPC size S", value: `${fmt(sVal, 2)} mm²`, good: true, hint: "√(I²·t) ÷ k" },
+        { label: "Next step", value: "Use the next standard size ≥ S", hint: "and check it's ≥ any CPC required by the wiring system" },
       ];
     },
   },
   {
     id: "conduit-fill",
     name: "Conduit & trunking fill",
-    blurb: "Cable cross-section against the containment space factor.",
-    ref: "IET space factors · 45% trunking, 40% conduit",
+    blurb: "Space-factor check: total cable cross-section against the recommended fill of the containment (≈45% trunking, ≈40% conduit). For accurate runs, use the On-Site Guide cable/containment factor tables.",
+    ref: "IET On-Site Guide App F · space factor",
     fields: [
       { kind: "number", key: "dia", label: "Cable overall Ø", unit: "mm", default: 4.5, decimals: 1, min: 0 },
       { kind: "number", key: "count", label: "Number of cables", default: 6, decimals: 0, min: 0 },
       {
         kind: "select", key: "type", label: "Containment", default: "trunking",
-        options: [{ value: "trunking", label: "Trunking (45% space factor)" }, { value: "conduit", label: "Conduit (40% space factor)" }],
+        options: [{ value: "trunking", label: "Trunking (≈45%)" }, { value: "conduit", label: "Conduit (≈40%)" }],
       },
       { kind: "number", key: "area", label: "Containment internal area", unit: "mm²", default: 1250, decimals: 0, min: 0 },
     ],
@@ -213,11 +154,10 @@ export const CALCULATORS: Calculator[] = [
       const factor = s(v.type) === "conduit" ? 0.4 : 0.45;
       const allowed = factor * n(v.area);
       const fillPct = n(v.area) > 0 ? (cableArea / n(v.area)) * 100 : Infinity;
-      const ok = cableArea <= allowed;
       return [
         { label: "Cable cross-section", value: `${fmt(cableArea, 0)} mm²`, hint: `${fmt(n(v.count), 0)} × π/4 × Ø²` },
-        { label: "Fill", value: `${fmt(fillPct, 1)} %`, hint: `Allowed ${fmt(factor * 100, 0)} %` },
-        ok
+        { label: "Fill", value: `${fmt(fillPct, 1)} %`, hint: `guide ${fmt(factor * 100, 0)} %` },
+        cableArea <= allowed
           ? { label: "Within space factor", value: `OK (≤ ${fmt(allowed, 0)} mm²)`, good: true }
           : { label: "Over space factor", value: `Too full (> ${fmt(allowed, 0)} mm²)`, warn: true, hint: "Use larger containment or fewer cables" },
       ];
@@ -226,11 +166,11 @@ export const CALCULATORS: Calculator[] = [
   {
     id: "load-diversity",
     name: "Load / diversity",
-    blurb: "Connected load × diversity → assessed maximum demand.",
-    ref: "IET On-Site Guide Appendix A",
+    blurb: "Apply the diversity allowance (from the On-Site Guide table for the installation type) to the connected load to get the assessed maximum demand.",
+    ref: "IET On-Site Guide App A · demand = connected load × allowance",
     fields: [
       { kind: "number", key: "load", label: "Connected load", unit: "A", default: 100, decimals: 1, min: 0 },
-      { kind: "number", key: "div", label: "Diversity applied", unit: "%", default: 60, decimals: 0, min: 0 },
+      { kind: "number", key: "div", label: "Diversity allowance applied", unit: "%", default: 60, decimals: 0, min: 0, hint: "from OSG Table A1 for the load type" },
     ],
     compute: (v) => {
       const demand = (n(v.load) * n(v.div)) / 100;
@@ -242,11 +182,11 @@ export const CALCULATORS: Calculator[] = [
   {
     id: "r1-r2",
     name: "R1+R2 expected",
-    blurb: "Expected line + CPC resistance to sanity-check your test results.",
-    ref: "IET On-Site Guide Table I1 · copper at 20°C",
+    blurb: "Expected line + CPC resistance to sanity-check your continuity reading. Enter the per-metre resistance (mΩ/m) for each conductor from the On-Site Guide table; add the operating-temp multiplier if the circuit is warm.",
+    ref: "IET On-Site Guide App I · (r1 + r2) × length",
     fields: [
-      { kind: "select", key: "line", label: "Line conductor", default: "2.5", options: CSA_OPTIONS },
-      { kind: "select", key: "cpc", label: "CPC conductor", default: "1.5", options: CSA_OPTIONS },
+      { kind: "number", key: "rline", label: "Line mΩ/m", default: 7.41, decimals: 2, min: 0, hint: "OSG Table I1 for the line CSA" },
+      { kind: "number", key: "rcpc", label: "CPC mΩ/m", default: 12.1, decimals: 2, min: 0, hint: "OSG Table I1 for the CPC CSA" },
       { kind: "number", key: "len", label: "Run length", unit: "m", default: 25, decimals: 1, min: 0 },
       {
         kind: "select", key: "temp", label: "Temperature", default: "1",
@@ -254,19 +194,17 @@ export const CALCULATORS: Calculator[] = [
       },
     ],
     compute: (v) => {
-      const rLine = MOHM_PER_M[s(v.line)] ?? 0;
-      const rCpc = MOHM_PER_M[s(v.cpc)] ?? 0;
-      const r = ((rLine + rCpc) * n(v.len) * n(v.temp)) / 1000;
+      const r = ((n(v.rline) + n(v.rcpc)) * n(v.len) * n(v.temp)) / 1000;
       return [
-        { label: "Expected R1+R2", value: `${fmt(r, 3)} Ω`, good: true, hint: `(${fmt(rLine, 2)} + ${fmt(rCpc, 2)}) mΩ/m × ${fmt(n(v.len), 1)} m` },
+        { label: "Expected R1+R2", value: `${fmt(r, 3)} Ω`, good: true, hint: `(${fmt(n(v.rline), 2)} + ${fmt(n(v.rcpc), 2)}) mΩ/m × ${fmt(n(v.len), 1)} m` },
       ];
     },
   },
   {
     id: "rcd-time",
     name: "RCD disconnection time",
-    blurb: "Maximum permitted trip times for the RCD test currents.",
-    ref: "BS 7671 / On-Site Guide Table 3A",
+    blurb: "Maximum permitted trip times for the RCD test currents (regulatory limits).",
+    ref: "BS 7671 reg 411.3.3 / Table 3A · 30 mA RCD for additional protection",
     fields: [
       {
         kind: "select", key: "type", label: "RCD type", default: "general",
@@ -280,10 +218,10 @@ export const CALCULATORS: Calculator[] = [
     compute: (v) => {
       const gen = s(v.type) === "general";
       return [
-        { label: "At ½ IΔn", value: "No trip", hint: "Must NOT operate" },
+        { label: "At ½ IΔn", value: "No trip", hint: "must NOT operate" },
         { label: "At IΔn", value: gen ? "≤ 300 ms" : "130–500 ms", good: true },
-        { label: "At 5 × IΔn", value: gen ? "≤ 40 ms" : "50–150 ms" },
-        { label: "Test button", value: "Operates", hint: "Confirms the mechanism" },
+        { label: "At 5 × IΔn", value: gen ? "≤ 40 ms" : "50–150 ms", hint: "30 mA RCD, additional protection" },
+        { label: "Test button", value: "Operates", hint: "confirms the mechanism" },
       ];
     },
   },
@@ -291,7 +229,7 @@ export const CALCULATORS: Calculator[] = [
     id: "lighting",
     name: "Lighting (lux / lumen)",
     blurb: "Lumen method → how many luminaires for the target lux.",
-    ref: "Lumen method (Scaddan, Ch 10)",
+    ref: "Lumen method · N = (E × A) ÷ (F × UF × MF)",
     fields: [
       { kind: "number", key: "lux", label: "Target illuminance E", unit: "lux", default: 300, decimals: 0, min: 0 },
       { kind: "number", key: "area", label: "Room area A", unit: "m²", default: 40, decimals: 1, min: 0 },
@@ -305,7 +243,7 @@ export const CALCULATORS: Calculator[] = [
       const count = Number.isFinite(exact) ? Math.ceil(exact) : 0;
       return [
         { label: "Luminaires (exact)", value: fmt(exact, 2), hint: "(E × A) ÷ (F × UF × MF)" },
-        { label: "Luminaires needed", value: `${count}`, good: true, hint: "Rounded up — arrange in an even grid" },
+        { label: "Luminaires needed", value: `${count}`, good: true, hint: "rounded up — arrange in an even grid" },
       ];
     },
   },

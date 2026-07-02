@@ -26,12 +26,13 @@ export const CERT_OUTCOME_META: Record<CertOutcome, { label: string; kind: Statu
   unsatisfactory: { label: "Unsatisfactory", kind: "failed" },
 };
 
-/** EICR observation/defect codes (BS 7671) and their severity tone. */
-export const OBSERVATION_CODE_META: Record<string, { tone: string }> = {
-  C1: { tone: "bg-red-50 text-red-700" },
-  C2: { tone: "bg-orange-50 text-orange-700" },
-  C3: { tone: "bg-amber-50 text-amber-700" },
-  FI: { tone: "bg-violet-50 text-violet-700" },
+/** EICR observation/defect classification codes, severity tone + meaning
+ *  (IET Guidance Note 3, 2022 — the wording the inspector records against). */
+export const OBSERVATION_CODE_META: Record<string, { tone: string; meaning: string }> = {
+  C1: { tone: "bg-red-50 text-red-700", meaning: "Danger present. Risk of injury. Immediate remedial action required." },
+  C2: { tone: "bg-orange-50 text-orange-700", meaning: "Potentially dangerous. Urgent remedial action required." },
+  C3: { tone: "bg-amber-50 text-amber-700", meaning: "Improvement recommended." },
+  FI: { tone: "bg-violet-50 text-violet-700", meaning: "Further investigation required without delay." },
 };
 
 export type CertRow = {

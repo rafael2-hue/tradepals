@@ -44,6 +44,7 @@ function Field({
           onChange={(nv) => onChange(nv)}
         />
       )}
+      {field.kind === "number" && field.hint ? <span className="text-[11px] text-faint/80">{field.hint}</span> : null}
     </label>
   );
 }
