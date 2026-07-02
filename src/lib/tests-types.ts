@@ -9,6 +9,24 @@ export type TestType = {
 
 export const TEST_TYPES: TestType[] = [
   {
+    id: "schedule_of_test_results",
+    name: "Schedule of Test Results",
+    desc: "BS 7671 schedule — one row per circuit, with the standard test columns.",
+    columns: [
+      "Circuit",
+      "Continuity R1+R2 (Ω)",
+      "Ring final r1/rn/r2 (Ω)",
+      "Insulation L-L / L-E (MΩ)",
+      "Polarity",
+      "Zs (Ω)",
+      "Ze (Ω)",
+      "PFC (kA)",
+      "RCD trip time (ms)",
+      "Earth electrode (Ω)",
+      "Functional",
+    ],
+  },
+  {
     id: "fire_exit",
     name: "Fire Exit Test",
     desc: "Check fire exits are clear, operational and signed.",

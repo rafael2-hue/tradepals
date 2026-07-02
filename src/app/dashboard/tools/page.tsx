@@ -4,14 +4,12 @@ import {
   Receipt,
   ShieldCheck,
   FlaskConical,
-  Pencil,
   ScanLine,
   Bell,
   Sun,
   Plug,
-  Layers,
   Warning,
-  Wallet,
+  Calculator,
   type LucideIcon,
 } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
@@ -21,9 +19,10 @@ import Page from "@/components/dashboard/Page";
 export const dynamic = "force-dynamic";
 
 /**
- * Tools catalog (WEB-99, WEB-296) — the full electrician toolbox. Live tools open
- * their create flow; not-yet-built ones (`soon`) render greyed with a "Coming soon"
- * badge so users can see what's on the way. Actual builds tracked under WEB-297.
+ * Tools catalog (WEB-99 · WEB-296 · WEB-309) — the electrician's toolbox, grouped
+ * into categories (each tool listed once). Live tools open their flow; not-yet-built
+ * ones (`soon`) render greyed with a "Coming soon" badge. Builds tracked under WEB-297
+ * (certs) and WEB-310 (calculators).
  */
 type Tool = {
   name: string;
@@ -34,69 +33,114 @@ type Tool = {
   soon?: boolean;
 };
 
-const TOOLS: Tool[] = [
-  // Live
-  { name: "Quote", desc: "Build and send a customer quote — manually or by voice.", icon: FileText, href: "/dashboard/quotes/new" },
-  { name: "Invoice", desc: "Create and send an invoice for payment.", icon: Receipt, href: "/dashboard/invoices/new", need: "view_financials" },
-  { name: "EICR", desc: "Electrical Installation Condition Report — inspect and test an existing installation.", icon: ShieldCheck, href: "/dashboard/certificates", need: "certificates" },
-  { name: "EIC", desc: "Electrical Installation Certificate — certify new work or an addition.", icon: ShieldCheck, href: "/dashboard/certificates", need: "certificates" },
-  { name: "Minor Works", desc: "Minor Electrical Installation Works Certificate for a single-circuit job.", icon: ShieldCheck, href: "/dashboard/certificates", need: "certificates" },
-  { name: "Test", desc: "Schedule of Test Results and other test forms — fill by voice, export to Excel.", icon: FlaskConical, href: "/dashboard/tools/tests" },
-  { name: "PDF editor", desc: "Open any PDF, fill it in, date + sign it, then save or export.", icon: Pencil, href: "/dashboard/pdf-editor" },
-  // Coming soon (WEB-297)
-  { name: "PAT testing", desc: "Log portable appliance tests with pass/fail results and labels.", icon: ScanLine, href: null, soon: true },
-  { name: "Fire alarm (BS 5839)", desc: "Design, install and commissioning certificates for fire alarm systems.", icon: Bell, href: null, soon: true },
-  { name: "Emergency lighting (BS 5266)", desc: "Completion and periodic inspection certificates for emergency lighting.", icon: Sun, href: null, soon: true },
-  { name: "EV charger", desc: "Installation certificate for EV charge points (BS 7671 + IET Code of Practice).", icon: Plug, href: null, soon: true },
-  { name: "Materials / parts list", desc: "Build a materials list and price up the parts for a job.", icon: Layers, href: null, soon: true },
-  { name: "RAMS", desc: "Risk assessment and method statement for a job.", icon: Warning, href: null, soon: true },
-  { name: "Expenses & mileage", desc: "Track job expenses and mileage for the books.", icon: Wallet, href: null, soon: true },
+type Category = { title: string; tools: Tool[] };
+
+const CATEGORIES: Category[] = [
+  {
+    title: "Quote & bill",
+    tools: [
+      { name: "Quote", desc: "Build and send a customer quote — manually or by voice.", icon: FileText, href: "/dashboard/quotes/new" },
+      { name: "Invoice", desc: "Create and send an invoice for payment.", icon: Receipt, href: "/dashboard/invoices/new", need: "view_financials" },
+    ],
+  },
+  {
+    title: "Certificates",
+    tools: [
+      { name: "EIC", desc: "Electrical Installation Certificate — certify new work or an addition.", icon: ShieldCheck, href: "/dashboard/certificates", need: "certificates" },
+      { name: "EICR", desc: "Electrical Installation Condition Report — inspect and test an existing installation.", icon: ShieldCheck, href: "/dashboard/certificates", need: "certificates" },
+      { name: "Minor Works", desc: "Minor Electrical Installation Works Certificate for a single-circuit job.", icon: ShieldCheck, href: "/dashboard/certificates", need: "certificates" },
+      { name: "PAT testing", desc: "Log portable appliance tests with pass/fail results and labels.", icon: ScanLine, href: null, soon: true },
+      { name: "Fire alarm (BS 5839)", desc: "Design, install and commissioning certificates for fire alarm systems.", icon: Bell, href: null, soon: true },
+      { name: "Emergency lighting (BS 5266)", desc: "Completion and periodic inspection certificates for emergency lighting.", icon: Sun, href: null, soon: true },
+      { name: "EV charger", desc: "Installation certificate for EV charge points (BS 7671 + IET Code of Practice).", icon: Plug, href: null, soon: true },
+    ],
+  },
+  {
+    title: "Testing",
+    tools: [
+      {
+        name: "Schedule of Test Results",
+        desc: "R1+R2 & ring-final continuity, insulation resistance, polarity, Zs, Ze, PFC, RCD trip time, earth-electrode, functional — fill by voice, export to Excel.",
+        icon: FlaskConical,
+        href: "/dashboard/tools/tests",
+      },
+    ],
+  },
+  {
+    title: "Calculators",
+    tools: [
+      { name: "Cable size", desc: "Design current + correction factors (grouping · ambient · insulation) → cable CSA.", icon: Calculator, href: null, soon: true },
+      { name: "Voltage drop", desc: "mV/A/m × length × current → voltage-drop % against the limit.", icon: Calculator, href: null, soon: true },
+      { name: "Max Zs", desc: "Max permitted earth-loop impedance for a device type + rating (compare to measured).", icon: Calculator, href: null, soon: true },
+      { name: "Adiabatic", desc: "√(I²t) ÷ k → minimum CPC size for the fault current.", icon: Calculator, href: null, soon: true },
+      { name: "Conduit & trunking fill", desc: "Cable factors vs capacity factors → space-factor check.", icon: Calculator, href: null, soon: true },
+      { name: "Load / diversity", desc: "Connected load × diversity → assessed maximum demand.", icon: Calculator, href: null, soon: true },
+      { name: "R1+R2 expected", desc: "Expected R1+R2 from conductor size + length to sanity-check test results.", icon: Calculator, href: null, soon: true },
+      { name: "RCD disconnection time", desc: "Expected disconnection time for an RCD type at IΔn.", icon: Calculator, href: null, soon: true },
+      { name: "Lighting (lux / lumen)", desc: "Lumen method: lux × area ÷ (lumens × UF × MF) → fittings + spacing.", icon: Calculator, href: null, soon: true },
+    ],
+  },
+  {
+    title: "Compliance",
+    tools: [
+      { name: "RAMS", desc: "Risk assessment and method statement for a job.", icon: Warning, href: null, soon: true },
+    ],
+  },
 ];
+
+function ToolTile({ t }: { t: Tool }) {
+  const Icon = t.icon;
+  const inner = (
+    <>
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-canvas text-ink">
+        <Icon className="h-5 w-5" />
+      </div>
+      <div className="mt-3 flex items-center gap-2">
+        <p className="text-[13px] font-semibold text-ink">{t.name}</p>
+        {t.soon ? (
+          <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-faint">Coming soon</span>
+        ) : null}
+      </div>
+      <p className="mt-1 text-[13px] text-muted">{t.desc}</p>
+    </>
+  );
+  return t.href ? (
+    <Link href={t.href} className="rounded-[18px] border border-line bg-paper p-5 transition-colors hover:border-ink/20">
+      {inner}
+    </Link>
+  ) : (
+    <div className="rounded-[18px] border border-line bg-paper p-5 opacity-70">{inner}</div>
+  );
+}
 
 export default async function ToolsPage() {
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
   const access = deriveAccess(ctx);
 
-  const tools = TOOLS.filter((t) => {
+  const canSee = (t: Tool) => {
     if (t.need === "view_financials") return access.can("view_financials");
     if (t.need === "certificates") return access.hasFeature("certificates");
     return true;
-  });
+  };
+
+  const groups = CATEGORIES.map((c) => ({ title: c.title, tools: c.tools.filter(canSee) })).filter(
+    (c) => c.tools.length > 0,
+  );
 
   return (
     <Page breadcrumb={[{ label: "Workspace" }, { label: "Tools" }]} title="Tools">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-        {tools.map((t) => {
-          const Icon = t.icon;
-          const inner = (
-            <>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-canvas text-ink">
-                <Icon className="h-5 w-5" />
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <p className="text-[13px] font-semibold text-ink">{t.name}</p>
-                {t.soon ? (
-                  <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-faint">Coming soon</span>
-                ) : null}
-              </div>
-              <p className="mt-1 text-[13px] text-muted">{t.desc}</p>
-            </>
-          );
-          return t.href ? (
-            <Link
-              key={t.name}
-              href={t.href}
-              className="rounded-[18px] border border-line bg-paper p-5 transition-colors hover:border-ink/20"
-            >
-              {inner}
-            </Link>
-          ) : (
-            <div key={t.name} className="rounded-[18px] border border-line bg-paper p-5 opacity-70">
-              {inner}
+      <div className="space-y-8">
+        {groups.map((c) => (
+          <section key={c.title}>
+            <h2 className="mb-3 text-[12px] font-medium text-faint">{c.title}</h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {c.tools.map((t) => (
+                <ToolTile key={t.name} t={t} />
+              ))}
             </div>
-          );
-        })}
+          </section>
+        ))}
       </div>
     </Page>
   );
