@@ -3,8 +3,9 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Loader2, Pencil } from "@/lib/icons";
-import { saveOfficialQuote } from "@/app/dashboard/quotes/actions";
+import { saveOfficialQuote, type ParsedPart } from "@/app/dashboard/quotes/actions";
 import AmountInput from "./AmountInput";
+import VoiceMaterials from "./VoiceMaterials";
 import type { Quote, LineItem, Material } from "@/lib/types";
 
 function gbp(n: number): string {
@@ -144,6 +145,22 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
       <button onClick={() => setMaterials((arr) => [...arr, { name: "", quantity: 1, estimated_cost: 0 }])} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline">
         <Plus className="h-3.5 w-3.5" /> Add material
       </button>
+
+      {/* WEB-299 — say the parts, AI adds them as priced lines (est_cost = unit × qty). */}
+      <div className="mt-2.5">
+        <VoiceMaterials
+          onAdd={(items: ParsedPart[]) =>
+            setMaterials((arr) => [
+              ...arr,
+              ...items.map((p) => ({
+                name: p.name,
+                quantity: p.quantity,
+                estimated_cost: Math.round(p.unitPrice * p.quantity * 100) / 100,
+              })),
+            ])
+          }
+        />
+      </div>
 
       <label className="mt-4 block">
         <span className="text-[12px] text-faint">Notes</span>

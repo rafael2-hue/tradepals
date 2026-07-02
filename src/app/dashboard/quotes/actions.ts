@@ -145,6 +145,51 @@ export async function generateQuoteDraft(
   return { ok: true, quote };
 }
 
+/** A part parsed from voice/text — feeds the quote's materials + the invoice's lines. */
+export type ParsedPart = { name: string; quantity: number; unitPrice: number };
+
+/**
+ * WEB-299 — parse a spoken/typed list of parts into priced line items, e.g.
+ * "two double sockets, 20m of 2.5 T&E, one 32A RCBO". Unit prices are typical UK
+ * trade prices the electrician can adjust. Reuses the shared Gemini pipeline.
+ */
+export async function parseMaterials(input: {
+  text?: string;
+  audioBase64?: string;
+  audioMime?: string;
+}): Promise<{ ok: true; items: ParsedPart[] } | { ok: false; error: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  if (!input.text?.trim() && !input.audioBase64) {
+    return { ok: false, error: "Say or type the parts first." };
+  }
+
+  const prompt = [
+    "You are helping a UK electrician log the materials/parts used on a job.",
+    input.text?.trim()
+      ? `Parts: ${input.text.trim()}`
+      : "The parts are listed in the attached audio — transcribe and parse them.",
+    "Split into individual line items. Infer quantity (default 1) and a typical UK trade unit price in GBP — per item, or per metre for cable. Keep names short and trade-standard (e.g. 'Double socket 13A', '2.5mm² T&E cable (per m)', '32A RCBO').",
+    'Return ONLY JSON (no markdown): {"items":[{"name":string,"quantity":number,"unitPrice":number}]}.',
+  ].join("\n");
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = await callGeminiJSON({ prompt, audioBase64: input.audioBase64, audioMime: input.audioMime });
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Couldn't read the parts." };
+  }
+
+  const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
+  const items: ParsedPart[] = Array.isArray(parsed.items)
+    ? (parsed.items as Record<string, unknown>[])
+        .map((it) => ({ name: String(it.name ?? "").trim(), quantity: num(it.quantity) || 1, unitPrice: num(it.unitPrice) }))
+        .filter((it) => it.name)
+    : [];
+  if (items.length === 0) return { ok: false, error: "No parts recognised — try again." };
+  return { ok: true, items };
+}
+
 /**
  * Create a new electrician-originated job + quote (WEB-71). Uses the same
  * create_guest_job RPC as the app's saveJob, with the signed-in electrician as

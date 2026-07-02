@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { Plus, Trash2, Loader2, ChevronDown, Send } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { createInvoice, sendInvoice, updateInvoiceDraft } from "@/app/dashboard/invoices/actions";
+import { type ParsedPart } from "@/app/dashboard/quotes/actions";
 import AmountInput from "./AmountInput";
+import VoiceMaterials from "./VoiceMaterials";
 
 /**
  * Full invoice builder (WEB-136). Form on the left, a live WYSIWYG branded-invoice
@@ -249,6 +251,18 @@ export default function InvoiceBuilder({
           >
             <Plus className="h-3.5 w-3.5" /> Add line
           </button>
+
+          {/* WEB-299 — say the parts, AI adds them as priced invoice lines. */}
+          <div className="mt-2.5">
+            <VoiceMaterials
+              onAdd={(items: ParsedPart[]) =>
+                setLines((a) => [
+                  ...a,
+                  ...items.map((p) => ({ description: p.name, quantity: p.quantity, unitPrice: p.unitPrice })),
+                ])
+              }
+            />
+          </div>
 
           <div className="mt-4 space-y-1.5 border-t border-line pt-3 text-[13px]">
             <div className="flex items-center justify-between">
