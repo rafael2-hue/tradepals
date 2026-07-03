@@ -13,7 +13,11 @@ export { INVOICE_STATUS_META } from "@/lib/invoices-types";
  * amount server-side, WEB-15). Scoping matches the Jobs surface.
  */
 
-// Flat platform commission — keep in lockstep with stripe-webhook's PLATFORM_COMMISSION_RATE.
+// Display-only commission rate (used to show the electrician their net on the
+// invoice ledger). SOURCE OF TRUTH: `supabase/functions/_shared/fees.ts` (0.029).
+// That Deno module can't be imported into the Next/Node build, so this is a
+// hand-mirrored copy — keep it in LOCKSTEP: if the fee changes there, change it
+// here in the SAME commit, or the displayed net will drift from what's charged (WEB-324).
 const COMMISSION_RATE = 0.029;
 // Branded pay link (next.config rewrites /p → pay-redirect edge fn).
 const PAY_BASE = "https://tradepals.co/p?token=";

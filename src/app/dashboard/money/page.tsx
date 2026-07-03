@@ -43,8 +43,12 @@ export default async function MoneyPage() {
       breadcrumb={[{ label: "Settings", href: "/dashboard/settings" }, { label: "Money" }]}
       title="Money"
     >
+      {/* WEB-324 — new payments settle direct to the electrician's bank (destination charges),
+          so there's no platform-held balance to cash out for new work. */}
+      <p className="text-[13px] text-muted">Payments go straight to your bank account.</p>
+
       {/* Earnings — money in, your share, available to pay out (no fee line — WEB-60) */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
         <Tile label="Money in" value={gbp(earnings.moneyIn)} sub={`${earnings.paidCount} paid invoices`} />
         <Tile label="Your earnings" value={gbp(earnings.net)} />
         <Tile label="Available to pay out" value={gbp(balance.availableNow)} />

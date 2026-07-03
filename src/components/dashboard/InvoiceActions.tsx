@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Copy, Check } from "@/lib/icons";
 import { markInvoicePaid, sendInvoice } from "@/app/dashboard/invoices/actions";
 import type { InvoiceStatus } from "@/lib/invoices-types";
@@ -20,6 +21,8 @@ export default function InvoiceActions({
   const [pending, start] = useTransition();
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // WEB-324 — when the send fails because the bank isn't connected, link to Settings → Payments.
+  const [needsPayouts, setNeedsPayouts] = useState(false);
 
   function copy() {
     if (!payUrl) return;
@@ -31,6 +34,7 @@ export default function InvoiceActions({
 
   function markPaid() {
     setError(null);
+    setNeedsPayouts(false);
     start(async () => {
       const { error } = await markInvoicePaid(jobId);
       if (error) setError(error);
@@ -40,10 +44,13 @@ export default function InvoiceActions({
 
   function send() {
     setError(null);
+    setNeedsPayouts(false);
     start(async () => {
-      const { error } = await sendInvoice(jobId);
-      if (error) setError(error);
-      else router.refresh();
+      const { error, code } = await sendInvoice(jobId);
+      if (error) {
+        setError(error);
+        setNeedsPayouts(code === "payouts_not_ready");
+      } else router.refresh();
     });
   }
 
@@ -83,7 +90,19 @@ export default function InvoiceActions({
           </button>
         ) : null}
       </div>
-      {error ? <p className="mt-3 text-[13px] text-red-600">{error}</p> : null}
+      {error ? (
+        <div className="mt-3">
+          <p className="text-[13px] text-red-600">{error}</p>
+          {needsPayouts ? (
+            <Link
+              href="/dashboard/settings/billing"
+              className="mt-1 inline-block text-[13px] font-medium text-brand-600 hover:underline"
+            >
+              Connect your bank account in Settings →
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -16,7 +16,7 @@ type MintResponse =
   | { status: "paid" }
   | { status: "refunded" }
   | { status: "not_found" }
-  | { status: "unsendable"; reason?: string }
+  | { status: "unsendable"; reason?: string; businessName?: string }
   | { status: "error"; error?: string };
 
 async function mintPaymentLink(jobId: string): Promise<MintResponse> {
@@ -131,6 +131,22 @@ function Status({ result }: { result: MintResponse }) {
     );
   }
   if (result.status === "unsendable") {
+    // WEB-324 — the electrician hasn't connected their bank yet, so with destination
+    // charges there's nowhere for the money to land. Never surface the raw reason —
+    // point the customer back to the business (by name if the edge fn gives us one).
+    if (result.reason === "payouts_not_ready") {
+      const who = result.businessName?.trim() || "the business";
+      return (
+        <>
+          <h1 style={{ fontSize: 24, fontWeight: 600, color: "#0d0d0d", marginBottom: 8 }}>
+            Payment unavailable
+          </h1>
+          <p style={{ fontSize: 16, color: "#52525b", lineHeight: 1.5 }}>
+            This invoice can&apos;t be paid right now — please contact {who} directly.
+          </p>
+        </>
+      );
+    }
     return (
       <>
         <h1 style={{ fontSize: 24, fontWeight: 600, color: "#0d0d0d", marginBottom: 8 }}>

@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Plus, Trash2, Loader2, ChevronDown, Send } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { createInvoice, sendInvoice, updateInvoiceDraft } from "@/app/dashboard/invoices/actions";
@@ -79,6 +80,8 @@ export default function InvoiceBuilder({
   const [message, setMessage] = useState("");
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // WEB-324 — send blocked because the bank isn't connected → link to Settings → Payments.
+  const [needsPayouts, setNeedsPayouts] = useState(false);
 
   const accent = business.brandColor || "#0d0d0d";
   const lineTotal = (l: Line) => (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0);
@@ -100,6 +103,7 @@ export default function InvoiceBuilder({
       return;
     }
     setError(null);
+    setNeedsPayouts(false);
     start(async () => {
       const payload = {
         name: recip.name,
@@ -134,6 +138,7 @@ export default function InvoiceBuilder({
         const r = await sendInvoice(jobId, { message: message.trim() || undefined });
         if (r.error) {
           setError(r.error);
+          setNeedsPayouts(r.code === "payouts_not_ready");
           return;
         }
       }
@@ -330,7 +335,19 @@ export default function InvoiceBuilder({
           >
             <Send className="h-4 w-4" /> {initialJob ? "Save & send" : "Create & send"}
           </button>
-          {error ? <span className="text-[13px] text-red-600">{error}</span> : null}
+          {error ? (
+            <span className="flex flex-wrap items-center gap-2 text-[13px] text-red-600">
+              {error}
+              {needsPayouts ? (
+                <Link
+                  href="/dashboard/settings/billing"
+                  className="font-medium text-brand-600 hover:underline"
+                >
+                  Connect your bank account in Settings →
+                </Link>
+              ) : null}
+            </span>
+          ) : null}
         </div>
       </div>
 

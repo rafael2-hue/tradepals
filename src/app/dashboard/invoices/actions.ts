@@ -29,7 +29,7 @@ type QuoteAmt = {
 export async function sendInvoice(
   jobId: string,
   opts?: { keepWorkStatus?: boolean; message?: string },
-): Promise<{ error: string | null; emailSent?: boolean; customerEmail?: string | null }> {
+): Promise<{ error: string | null; code?: string; emailSent?: boolean; customerEmail?: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "You're not signed in." };
   if (!deriveAccess(ctx).can("view_financials"))
@@ -116,8 +116,27 @@ export async function sendInvoice(
       pdf_filename: pdfFilename,
     },
   });
-  if (error) return { error: error.message || "Couldn't send the invoice." };
-  if (!data?.success) return { error: data?.error || "Invoice creation failed." };
+  if (error) {
+    // WEB-324 — the not-ready path (no connected bank) comes back HTTP 400
+    // { error, code: 'payouts_not_ready' }. functions.invoke wraps any non-2xx as a
+    // FunctionsHttpError whose `.context` is the raw Response, so read the structured
+    // body and surface its { error, code } to the UI rather than swallowing it into a
+    // generic "couldn't send" (the UI links to Settings → Payments on payouts_not_ready).
+    let body: { error?: string; code?: string } | null = null;
+    const ctxResp = (error as { context?: unknown }).context;
+    if (ctxResp instanceof Response) {
+      try {
+        body = (await ctxResp.clone().json()) as { error?: string; code?: string };
+      } catch {
+        body = null;
+      }
+    }
+    if (body?.error || body?.code) {
+      return { error: body.error || "Couldn't send the invoice.", code: body.code };
+    }
+    return { error: error.message || "Couldn't send the invoice." };
+  }
+  if (!data?.success) return { error: data?.error || "Invoice creation failed.", code: data?.code };
 
   // Post-send write (mirror app storage.markInvoiceSent): don't downgrade a
   // payment that already landed via the Stripe link before this call.
