@@ -217,7 +217,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         />
       ) : null}
       <div
-        style={{ width }}
+        // WEB-322 — the drawer reuses the stored desktop width (up to 400px),
+        // which can swallow a phone screen; clamp it to 85vw on small screens.
+        style={{ width: `min(${width}px, 85vw)` }}
         role="dialog"
         aria-modal="true"
         className={`fixed inset-y-0 left-0 z-50 bg-canvas shadow-lift transition-transform duration-200 ease-out lg:hidden ${
