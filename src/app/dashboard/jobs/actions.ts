@@ -221,8 +221,8 @@ export async function updateJobFields(
     customerPhone?: string;
     customerEmail?: string;
     customerAddress?: string;
-    customerLat?: number;
-    customerLng?: number;
+    customerLat?: number | null;
+    customerLng?: number | null;
     customerAddressVerified?: boolean;
     jobSummary?: string;
     description?: string;

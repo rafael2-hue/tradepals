@@ -8,13 +8,17 @@ import { Plus } from "@/lib/icons";
 // The Mapbox SearchBox is a browser web-component — load it client-only.
 const AddressAutocomplete = dynamic(() => import("@/components/AddressAutocomplete"), { ssr: false });
 
-type Selection = { address: string; lat: number; lng: number };
+type Selection = { address: string; lat: number | null; lng: number | null };
 
 /**
  * Click-to-edit address field for the job detail (WEB-215). Editing opens the
- * Mapbox address search; a value is saved **only when picked from the dropdown**
- * (so it always carries coordinates) — a free-typed value that isn't selected
- * never commits. Escape / Cancel closes without saving.
+ * Mapbox address search; picking from the dropdown saves with coordinates.
+ *
+ * WEB-308 — a free-typed address commits too (Enter or the Save button), with
+ * null coords: requiring a dropdown pick meant "type address → click away"
+ * silently saved nothing, the top address-loss report. Callers clear stale
+ * coords on a typed save; the server-side geocode backfill (BackfillJobGeo)
+ * fills them in from the text later. Escape / Cancel closes without saving.
  */
 export default function AddressField({
   value,
@@ -36,16 +40,19 @@ export default function AddressField({
 
   useEffect(() => setDraft(value), [value]);
 
-  // Escape cancels without saving. (No outside-click close — it would swallow
-  // clicks on the Mapbox suggestion list and break selection.)
+  // Escape cancels without saving; Enter saves the typed draft (WEB-308).
+  // (No outside-click close — it would swallow clicks on the Mapbox
+  // suggestion list and break selection.)
   useEffect(() => {
     if (!editing) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") cancel();
+      if (e.key === "Enter") commitTyped();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [editing]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, draft, pending]);
 
   function cancel() {
     setDraft(value);
@@ -53,7 +60,16 @@ export default function AddressField({
     setEditing(false);
   }
 
+  // Save whatever is typed, without coords (a dropdown pick still wins the
+  // race: once a save is pending, further commits are ignored).
+  function commitTyped() {
+    const typed = draft.trim();
+    if (!typed || typed === value.trim()) return;
+    commit({ address: typed, lat: null, lng: null });
+  }
+
   function commit(sel: Selection) {
+    if (pending) return;
     setError(null);
     start(async () => {
       const res = await onSave(sel);
@@ -102,12 +118,17 @@ export default function AddressField({
       />
       <div className="mt-1 flex items-center gap-2 px-0.5">
         <span className={`text-[11px] ${error ? "text-red-600" : "text-faint"}`}>
-          {pending ? "Saving…" : error ? error : "Pick an address from the list to save it."}
+          {pending ? "Saving…" : error ? error : "Pick from the list — or press Enter to save what you typed."}
         </span>
         {!pending ? (
-          <button type="button" onClick={cancel} className="text-[11px] font-medium text-muted hover:text-ink">
-            Cancel
-          </button>
+          <>
+            <button type="button" onClick={commitTyped} className="text-[11px] font-medium text-muted hover:text-ink">
+              Save
+            </button>
+            <button type="button" onClick={cancel} className="text-[11px] font-medium text-muted hover:text-ink">
+              Cancel
+            </button>
+          </>
         ) : null}
       </div>
     </div>
