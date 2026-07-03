@@ -156,8 +156,14 @@ export async function updateProject(
   if (input.dueOn !== undefined) patch.due_on = input.dueOn || null;
 
   const supabase = await createClient();
-  const { error } = await supabase.from("projects").update(patch).eq("id", id);
+  // .select() surfaces a 0-row write (bad id / no access under account RLS) as
+  // an error instead of a silent no-op — the WEB-308 hardening jobs/contacts
+  // already have; WEB-312 moves project editing inline, so it needs it too.
+  const { data: updated, error } = await supabase.from("projects").update(patch).eq("id", id).select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0) {
+    return { error: "Couldn't save — the project may have been deleted or you don't have access." };
+  }
   revalidate(id);
   return { error: null };
 }
