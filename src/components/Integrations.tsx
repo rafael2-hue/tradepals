@@ -12,7 +12,7 @@ const groups = [
   {
     icon: CreditCard,
     title: "Getting paid",
-    body: "Take card payments on the spot for a flat 2.9% fee.",
+    body: "Take card payments on the spot for a flat 3.9% fee.",
     items: ["Stripe", "Apple Pay", "Google Pay"],
   },
   {

@@ -56,8 +56,8 @@ export default function Terms() {
           <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Invoice payments &amp; commission</h2>
           <p>
             TradePals lets a tradesperson collect payment for their invoices from their customers via Stripe. Payments and
-            payouts are handled through Stripe (including Stripe Connect). We deduct a flat platform commission of 2.9% of
-            each successfully paid invoice; the remainder is paid out to the tradesperson&rsquo;s connected account. We do
+            payouts are handled through Stripe (including Stripe Connect). We deduct a flat platform commission of 3.9% of
+            each successfully paid invoice; the remainder settles directly in the tradesperson&rsquo;s connected account. We do
             not hold customer deposits, and we are not a bank or payment institution — Stripe is the payment processor, and
             your use of payments is also subject to Stripe&rsquo;s terms.
           </p>

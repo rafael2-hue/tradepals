@@ -25,7 +25,7 @@ const faqs = [
   },
   {
     q: "How do payments work?",
-    a: "Send an invoice in a tap. Customers pay by card or Apple Pay through Stripe. You pay a flat 2.9% only when you get paid, and we never hold a deposit, so the money is yours.",
+    a: "Send an invoice in a tap. Customers pay by card or Apple Pay through Stripe. You pay a flat 3.9% only when you get paid, and the money lands straight in your bank account — we never hold it.",
   },
   // WEB-326: the plan-pricing entry (Core/Grow subscriptions) is removed — PAYG
   // has no plans; "How do payments work?" above already covers the only cost.

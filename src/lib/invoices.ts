@@ -14,11 +14,11 @@ export { INVOICE_STATUS_META } from "@/lib/invoices-types";
  */
 
 // Display-only commission rate (used to show the electrician their net on the
-// invoice ledger). SOURCE OF TRUTH: `supabase/functions/_shared/fees.ts` (0.029).
+// invoice ledger). SOURCE OF TRUTH: `supabase/functions/_shared/fees.ts` (PLATFORM_FEE_RATE = 0.039, WEB-305).
 // That Deno module can't be imported into the Next/Node build, so this is a
 // hand-mirrored copy — keep it in LOCKSTEP: if the fee changes there, change it
 // here in the SAME commit, or the displayed net will drift from what's charged (WEB-324).
-const COMMISSION_RATE = 0.029;
+const COMMISSION_RATE = 0.039; // display-only mirror of _shared/fees.ts PLATFORM_FEE_RATE
 // Branded pay link (next.config rewrites /p → pay-redirect edge fn).
 const PAY_BASE = "https://tradepals.co/p?token=";
 
