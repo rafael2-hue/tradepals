@@ -4,7 +4,7 @@ import { COMPANY } from "@/lib/company";
 export const metadata: Metadata = {
   title: "Support | TradePals",
   description:
-    "Get help with TradePals. Contact our support team, manage your subscription, or learn how to quote, invoice and certify.",
+    "Get help with TradePals. Contact our support team, or learn how to quote, invoice and certify.",
 };
 
 export default function Support() {
@@ -34,12 +34,11 @@ export default function Support() {
 
       <div className="mt-12 space-y-8 text-[15px] text-gray-600 leading-relaxed">
         <section>
-          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Subscriptions and billing</h2>
+          {/* WEB-326: PAYG pivot — no subscription plans, nothing to manage or cancel. */}
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Pricing</h2>
           <ul className="list-disc pl-5 mt-2 space-y-1">
-            <li>TradePals offers two plans, Core and Grow, with a free trial to start.</li>
-            <li>Subscriptions are billed through your Apple Account and renew automatically unless cancelled at least 24 hours before the end of the period.</li>
-            <li>To manage, change or cancel your plan, open the Settings app on your iPhone, tap your name, then Subscriptions, and choose TradePals.</li>
-            <li>Restore a purchase from inside the app under Settings if a plan is not showing after reinstalling.</li>
+            <li>TradePals is free to use. There are no subscription plans and nothing to cancel.</li>
+            <li>You pay a small fee only when a customer pays an invoice through the app — it is shown on your invoices and payouts.</li>
           </ul>
         </section>
 

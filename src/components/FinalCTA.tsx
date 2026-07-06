@@ -29,22 +29,15 @@ export default function FinalCTA() {
               Quote, invoice and certify from your phone. Start free and see it
               on your next job.
             </p>
+            {/* WEB-326: "See pricing" (#pricing anchor) + "Cancel anytime" removed — the plans section is gone, PAYG has nothing to cancel. */}
             <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
               <Button variant="primary" size="lg" href={APP_STORE_URL}>
                 Get TradePals
                 <ArrowRight className="h-[18px] w-[18px] transition-transform group-hover:translate-x-0.5" />
               </Button>
-              <Button
-                variant="ghost"
-                size="lg"
-                href="#pricing"
-                className="text-white hover:bg-white/10"
-              >
-                See pricing
-              </Button>
             </div>
             <p className="mt-6 text-[14px] text-white/45">
-              Free to start. Cancel anytime.
+              Free to use. No subscription.
             </p>
           </div>
         </div>

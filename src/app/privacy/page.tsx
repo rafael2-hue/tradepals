@@ -39,7 +39,7 @@ export default function Privacy() {
             <li><strong>Sign-in details:</strong> if you sign in with Apple, Google or Facebook, we receive basic profile information (such as name and email) from that provider.</li>
             <li><strong>Customer &amp; job information:</strong> a customer&rsquo;s name, contact details, job-site address (typed by you or the customer — we do <em>not</em> collect device GPS location), and the job description.</li>
             <li><strong>Photos &amp; voice recordings:</strong> job photos and audio you capture so the AI can produce a quote or help complete a certificate.</li>
-            <li><strong>Payment information:</strong> when an invoice is paid we receive confirmation and limited details (amount, status, payment metadata) from Stripe; subscription purchases are handled by Apple. We never receive or store full card numbers.</li>
+            <li><strong>Payment information:</strong> when an invoice is paid we receive confirmation and limited details (amount, status, payment metadata) from Stripe. We never receive or store full card numbers.</li>
             <li><strong>Usage &amp; device data:</strong> analytics events (screens viewed, features used) and a device/analytics identifier via PostHog, plus basic technical data (app version, device type) needed to run and secure the service.</li>
           </ul>
         </section>
@@ -49,7 +49,7 @@ export default function Privacy() {
           <p>Under UK GDPR we rely on the following legal bases:</p>
           <ul className="list-disc pl-5 mt-2 space-y-1">
             <li>To provide the app — generate quotes, invoices and certificates and manage your account (<em>performance of a contract</em>).</li>
-            <li>To process invoice payments and subscriptions (<em>performance of a contract</em>).</li>
+            <li>To process invoice payments (<em>performance of a contract</em>).</li>
             <li>To secure the service, prevent fraud and understand how features are used (<em>legitimate interests</em>).</li>
             <li>To send service and transactional messages; product updates only where you have agreed (<em>legitimate interests / consent</em>).</li>
             <li>To meet legal and tax obligations (<em>legal obligation</em>).</li>
@@ -73,7 +73,6 @@ export default function Privacy() {
           <ul className="list-disc pl-5 mt-2 space-y-1">
             <li><strong>Supabase</strong> — database, authentication and file storage.</li>
             <li><strong>Stripe</strong> — invoice payments and tradesperson payouts (Stripe Connect).</li>
-            <li><strong>Apple</strong> — subscription billing (in-app purchases).</li>
             <li><strong>Google (Gemini)</strong> and <strong>Deepgram</strong> — AI processing of images and audio for quotes and certificates.</li>
             <li><strong>PostHog</strong> — product analytics.</li>
             <li><strong>Resend</strong> — transactional email delivery.</li>

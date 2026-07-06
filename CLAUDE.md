@@ -59,5 +59,5 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
 - One tab/feature per pass → **In Review**. App work stacks on **`rafaeljvj22/web-317-deployable-branch`** (WEB-317 — the single deployable branch; contains the whole web-32→WEB-311 stack). Marketing-site work (WEB-313+) stacks separately on the `web-315` line.
 - Supabase migrations live **only in the mobile repo** (`~/sitepilot-mobile/supabase/migrations`, the linked project). Never add SQL files under `supabase/` here — the provisional `060_assistant_conversations.sql` was folded into the mobile repo as `20260703000000_…` (WEB-316).
 - Gates before pushing: `tsc --noEmit` + `npx next build`. `next dev` on :3000 for live check (auth-gated — log in with a real account).
-- Gating/access: `src/lib/access.ts` (tiers free / starter=Core / pro=Grow + team tiers) + the SPT-387 role/permission model; route gating via `src/lib/nav.ts`.
+- Gating/access: `src/lib/access.ts` — **no tiers/plans since WEB-326 (PAYG pivot): every feature is available to every account; nothing may gate or render on subscription tier.** The only gating is the SPT-387 role/permission model (owner/admin/employee + per-employee capabilities); route gating via `src/lib/nav.ts`.
 - Reuse the app's edge functions (`send-invoice`, `stripe-webhook`, `extract-*`, etc.) — don't build parallel backends.

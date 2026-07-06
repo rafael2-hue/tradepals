@@ -139,9 +139,9 @@ export function settingsNav(ctx: AuthCtx): NavItem[] {
 
 /**
  * Settings side-navigation (WEB-174) — grouped, searchable. Mixes the new
- * settings sub-pages (Preferences/Profile/Notifications/Billing/Security, under
+ * settings sub-pages (Preferences/Profile/Notifications/Payments/Security, under
  * /dashboard/settings/*) with the existing admin surfaces (Members → Team,
- * Integrations, Money, etc.), gated by the same tier/role access. Profile +
+ * Integrations, Money, etc.), gated by the same role/capability access. Profile +
  * Company will split further with the Workspace ticket (WEB-177).
  */
 export type SettingsLink = { href: string; label: string; icon: LucideIcon };
@@ -164,7 +164,8 @@ export function settingsGroups(ctx: AuthCtx): SettingsGroup[] {
       title: "Company & administration",
       items: [
         ...when(a.isAdmin, { href: "/dashboard/team", label: "Members", icon: Users }),
-        { href: "/dashboard/settings/billing", label: "Billing & plan", icon: CreditCard },
+        // WEB-326: was "Billing & plan" — PAYG has no plans; route kept for existing links.
+        { href: "/dashboard/settings/billing", label: "Payments", icon: CreditCard },
         { href: "/dashboard/settings/security", label: "Security", icon: ShieldCheck },
         ...when(a.can("accounting"), { href: "/dashboard/integrations", label: "Integrations", icon: Plug }),
         ...when(a.isAdmin, { href: "/dashboard/developers", label: "Developers", icon: Code2 }),
