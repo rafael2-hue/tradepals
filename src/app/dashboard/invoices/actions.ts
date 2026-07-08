@@ -266,10 +266,14 @@ export async function createInvoice(input: {
   const supabase = await createClient();
   const jobId = crypto.randomUUID();
   const section = input.sectionHeading?.trim() || "For services rendered";
+  // WEB-327/328 — the invoice builder must NOT clobber the job's own identity or notes.
+  // Derive job_summary from the actual work (first line item), never the section default;
+  // and leave the job's notes empty — the footer note lives only on the invoice (below).
+  const jobSummary = items[0]?.description.trim() || "";
   const quote = {
     customer_name: input.name.trim() || "Customer",
     customer_address: input.address?.trim() || "",
-    job_summary: section,
+    job_summary: jobSummary,
     line_items: items.map((l) => ({
       description: l.description.trim(),
       estimated_hours: Number(l.quantity) || 0,
@@ -287,7 +291,7 @@ export async function createInvoice(input: {
     due_date: input.dueDate || "",
     section_heading: section,
     footer_note: input.footerNote?.trim() || "",
-    notes: input.footerNote?.trim() || "",
+    notes: "",
     urgency: "routine",
     timestamp: new Date().toISOString(),
     customer_description: "",
@@ -387,7 +391,8 @@ export async function updateInvoiceDraft(
     ...base,
     customer_name: input.name.trim() || "Customer",
     customer_address: input.address?.trim() || "",
-    job_summary: section,
+    // WEB-328 — preserve the job's own job_summary (kept via ...base). The invoice must
+    // not rename the job; section_heading below drives the invoice PDF heading instead.
     line_items: items.map((l) => ({
       description: l.description.trim(),
       estimated_hours: Number(l.quantity) || 0,
@@ -405,7 +410,7 @@ export async function updateInvoiceDraft(
     due_date: input.dueDate || "",
     section_heading: section,
     footer_note: input.footerNote?.trim() || "",
-    notes: input.footerNote?.trim() || "",
+    // WEB-327 — don't overwrite the job's notes with the invoice footer (…base keeps them).
   };
 
   const { error } = await supabase
