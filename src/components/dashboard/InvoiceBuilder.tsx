@@ -1,17 +1,19 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Loader2, ChevronDown, Send } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
-import { createInvoice, sendInvoice, updateInvoiceDraft } from "@/app/dashboard/invoices/actions";
+import { createInvoice, previewInvoicePdf, sendInvoice, updateInvoiceDraft } from "@/app/dashboard/invoices/actions";
 import { type ParsedPart } from "@/app/dashboard/quotes/actions";
 import AmountInput from "./AmountInput";
 import VoiceMaterials from "./VoiceMaterials";
 
 /**
- * Full invoice builder (WEB-136). Form on the left, a live WYSIWYG branded-invoice
- * preview on the right (in .force-light so it stays light like the printed doc, #14).
+ * Full invoice builder (WEB-136). Form on the left; on the right a live preview of the
+ * REAL generated invoice PDF (WEB-329) — the same artifact that gets sent/downloaded,
+ * rendered by the shared `renderInvoicePdf` generator via the `previewInvoicePdf`
+ * server action and shown in an iframe (kept light like the printed doc, #14).
  * Business branding auto-fills from Settings; recipient is pickable from a customer
  * or typed; all fields editable; totals derived live. Create → invoice; Create & send
  * → the app's send-invoice pipeline (PDF + Stripe pay link, blue money action #13).
@@ -36,7 +38,6 @@ type InitialJob = {
 const FIELD =
   "h-[40px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 const LABEL = "text-[12px] text-faint";
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const gbp = (n: number) =>
   new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(Number.isFinite(n) ? n : 0);
@@ -45,11 +46,6 @@ function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + days));
   return dt.toISOString().slice(0, 10);
-}
-function fmtDate(iso: string): string {
-  if (!iso) return "—";
-  const [y, m, d] = iso.split("-").map(Number);
-  return `${d} ${MONTHS[m - 1] ?? ""} ${y}`;
 }
 
 export default function InvoiceBuilder({
@@ -80,7 +76,6 @@ export default function InvoiceBuilder({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const accent = business.brandColor || "#0d0d0d";
   const lineTotal = (l: Line) => (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0);
   const subtotal = useMemo(() => lines.reduce((s, l) => s + lineTotal(l), 0), [lines]);
   const tax = (subtotal * (Number(taxRate) || 0)) / 100;
@@ -89,6 +84,73 @@ export default function InvoiceBuilder({
   function setLine(i: number, patch: Partial<Line>) {
     setLines((arr) => arr.map((l, x) => (x === i ? { ...l, ...patch } : l)));
   }
+
+  // ── Real PDF preview (WEB-329) ──────────────────────────────────────────────
+  // Render the current builder state through the same generator that produces the
+  // emailed/downloaded PDF, debounced, and show it in an iframe. Only the fields
+  // that affect the PDF drive re-renders; stale responses are dropped by req id.
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(true);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const pdfUrlRef = useRef<string | null>(null);
+  const reqIdRef = useRef(0);
+
+  const previewKey = JSON.stringify({
+    business,
+    name: recip.name,
+    address: recip.address,
+    lines,
+    taxRate,
+    invoiceNumber,
+    issuedDate,
+    dueDate,
+    sectionHeading,
+    footerNote,
+  });
+
+  useEffect(() => {
+    const handle = setTimeout(() => {
+      const myId = ++reqIdRef.current;
+      setPreviewLoading(true);
+      previewInvoicePdf({
+        business,
+        name: recip.name,
+        address: recip.address,
+        lineItems: lines,
+        taxRate,
+        invoiceNumber,
+        issuedDate,
+        dueDate,
+        sectionHeading,
+        footerNote,
+      })
+        .then((res) => {
+          if (myId !== reqIdRef.current) return; // a newer edit already superseded this
+          if (res.error || !res.pdf) {
+            setPreviewError(res.error || "Couldn't build the preview.");
+            setPreviewLoading(false);
+            return;
+          }
+          const bytes = Uint8Array.from(atob(res.pdf), (c) => c.charCodeAt(0));
+          const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+          if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current);
+          pdfUrlRef.current = url;
+          setPdfUrl(url);
+          setPreviewError(null);
+          setPreviewLoading(false);
+        })
+        .catch(() => {
+          if (myId !== reqIdRef.current) return;
+          setPreviewError("Couldn't build the preview.");
+          setPreviewLoading(false);
+        });
+    }, 500);
+    return () => clearTimeout(handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKey]);
+
+  // Release the last object URL on unmount.
+  useEffect(() => () => { if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current); }, []);
 
   function save(send: boolean) {
     if (!recip.name.trim()) {
@@ -334,73 +396,33 @@ export default function InvoiceBuilder({
         </div>
       </div>
 
-      {/* ── Live preview (always light — print artifact, #14) ───────────────── */}
+      {/* ── Live preview — the REAL generated invoice PDF (WEB-329), the same
+          artifact that gets sent/downloaded. Always light — print artifact (#14). */}
       <div className="lg:sticky lg:top-0 lg:self-start">
-        <div className="force-light overflow-hidden rounded-2xl border border-line bg-paper p-6 text-[#0d0d0d] shadow-soft sm:p-8">
-          <div className="flex items-start justify-between gap-4 border-b-2 pb-4" style={{ borderColor: accent }}>
-            <div className="min-w-0">
-              {business.logo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={business.logo} alt="" className="mb-2 h-10 object-contain" />
-              ) : null}
-              <p className="text-[15px] font-semibold">{business.name || "Your business"}</p>
-              <p className="text-[12px] text-gray-600">{[business.address, business.phone, business.email].filter(Boolean).join(" · ")}</p>
+        <div className="force-light relative overflow-hidden rounded-2xl border border-line bg-paper shadow-soft">
+          {pdfUrl ? (
+            <iframe
+              src={`${pdfUrl}#toolbar=0&navpanes=0&view=FitH`}
+              title="Invoice PDF preview"
+              className="aspect-[210/297] w-full bg-white"
+            />
+          ) : (
+            <div className="flex aspect-[210/297] w-full items-center justify-center bg-white text-[13px] text-gray-500">
+              {previewError ? (
+                <span className="px-6 text-center">{previewError}</span>
+              ) : (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Preparing preview…
+                </span>
+              )}
             </div>
-            <div className="shrink-0 text-right">
-              <p className="text-[20px] font-bold" style={{ color: accent }}>INVOICE</p>
-              <p className="text-[12px] text-gray-600">{invoiceNumber}</p>
-              <p className="mt-1 text-[12px] text-gray-600">Issued {fmtDate(issuedDate)}</p>
-              <p className="text-[12px] text-gray-600">Due {fmtDate(dueDate)}</p>
+          )}
+          {/* Subtle "updating" chip while a fresh PDF renders — the last page stays visible. */}
+          {previewLoading && pdfUrl ? (
+            <div className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[12px] text-gray-600 shadow-soft">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Updating…
             </div>
-          </div>
-
-          <div className="mt-4">
-            <p className="text-[11px] uppercase tracking-wide text-gray-500">Bill to</p>
-            <p className="text-[13px] font-medium">{recip.name || "Customer name"}</p>
-            {recip.address ? <p className="text-[12px] text-gray-700">{recip.address}</p> : null}
-            {recip.email ? <p className="text-[12px] text-gray-700">{recip.email}</p> : null}
-          </div>
-
-          {sectionHeading ? <p className="mt-5 text-[13px] font-medium">{sectionHeading}</p> : null}
-
-          <table className="mt-2 w-full text-left text-[12px]">
-            <thead>
-              <tr className="border-b text-[11px] text-gray-500">
-                <th className="py-1.5 font-medium">Description</th>
-                <th className="py-1.5 text-right font-medium">Qty</th>
-                <th className="py-1.5 text-right font-medium">Unit</th>
-                <th className="py-1.5 text-right font-medium">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.filter((l) => l.description.trim() || l.unitPrice).map((l, i) => (
-                <tr key={i} className="border-b border-gray-100">
-                  <td className="py-1.5">{l.description || "—"}</td>
-                  <td className="py-1.5 text-right text-gray-600">{l.quantity || ""}</td>
-                  <td className="py-1.5 text-right text-gray-600">{l.unitPrice ? gbp(l.unitPrice) : ""}</td>
-                  <td className="py-1.5 text-right">{gbp(lineTotal(l))}</td>
-                </tr>
-              ))}
-              {lines.every((l) => !l.description.trim() && !l.unitPrice) ? (
-                <tr className="border-b border-gray-100">
-                  <td className="py-1.5 text-gray-400" colSpan={4}>Add line items…</td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-
-          <div className="mt-3 flex justify-end">
-            <div className="w-48 space-y-1 text-[12px]">
-              <div className="flex justify-between text-gray-600"><span>Subtotal</span><span>{gbp(subtotal)}</span></div>
-              {taxRate ? <div className="flex justify-between text-gray-600"><span>Tax ({taxRate}%)</span><span>{gbp(tax)}</span></div> : null}
-              <div className="flex justify-between border-t pt-1.5 text-[14px] font-bold" style={{ borderColor: accent }}>
-                <span>Total</span>
-                <span>{gbp(total)}</span>
-              </div>
-            </div>
-          </div>
-
-          {footerNote ? <p className="mt-6 border-t pt-3 text-[12px] text-gray-600">{footerNote}</p> : null}
+          ) : null}
         </div>
       </div>
     </div>

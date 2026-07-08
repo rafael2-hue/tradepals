@@ -6,7 +6,7 @@ import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { resolveCustomerName, resolveCustomerEmail, resolveCustomerPhone } from "@/lib/job-customer";
 import { callGeminiJSON } from "@/lib/gemini";
-import { renderInvoicePdf } from "@/lib/invoice-pdf";
+import { renderInvoicePdf, type InvoicePdfData } from "@/lib/invoice-pdf";
 import { getInvoicePdfDataForJob } from "@/lib/invoice-pdf-server";
 
 type QuoteAmt = {
@@ -225,6 +225,62 @@ export async function generateInvoiceDraft(
 }
 
 export type InvoiceLine = { description: string; quantity: number; unitPrice: number };
+
+/**
+ * Live PDF preview for the invoice builder (WEB-329). Renders the current (unsaved)
+ * builder state through the SAME generator that produces the emailed/downloaded
+ * invoice (`renderInvoicePdf`), so the preview IS the real artifact rather than a
+ * separate HTML mock. Returns the PDF as base64 for the client to show in an iframe.
+ * Nothing is persisted; the pay link (minted at send time) isn't part of a draft
+ * preview, so `paymentUrl` is null here. Gated by view_financials.
+ */
+export async function previewInvoicePdf(input: {
+  business: { name: string; logo: string | null; address: string; email: string; phone: string; brandColor: string };
+  name: string;
+  address?: string;
+  lineItems: InvoiceLine[];
+  taxRate?: number;
+  invoiceNumber?: string;
+  issuedDate?: string;
+  dueDate?: string;
+  sectionHeading?: string;
+  footerNote?: string;
+}): Promise<{ pdf?: string; error?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("view_financials")) return { error: "You don't have permission to preview invoices." };
+
+  try {
+    const data: InvoicePdfData = {
+      business: {
+        name: input.business.name || "",
+        logoUrl: input.business.logo || null,
+        address: input.business.address || "",
+        email: input.business.email || "",
+        phone: input.business.phone || "",
+        brandColor: input.business.brandColor || undefined,
+      },
+      recipient: { name: input.name?.trim() || "Customer", address: input.address?.trim() || "" },
+      invoiceNumber: input.invoiceNumber?.trim() || "",
+      issuedDate: input.issuedDate || undefined,
+      dueDate: input.dueDate || undefined,
+      lineItems: input.lineItems.map((l) => ({
+        description: l.description,
+        quantity: Number(l.quantity) || 0,
+        unitPrice: Number(l.unitPrice) || 0,
+      })),
+      taxRate: Number(input.taxRate) || 0,
+      sectionHeading: input.sectionHeading?.trim() || undefined,
+      footerNote: input.footerNote?.trim() || undefined,
+      paymentUrl: null,
+    };
+    const buf = await renderInvoicePdf(data);
+    return { pdf: buf.toString("base64") };
+  } catch (e) {
+    console.error("[previewInvoicePdf] render failed:", e instanceof Error ? e.message : e);
+    return { error: "Couldn't build the preview." };
+  }
+}
 
 /**
  * Create a full invoice on the web (WEB-72 / WEB-136) — create the job via the
