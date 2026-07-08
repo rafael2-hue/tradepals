@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Plus, Trash2, Loader2, Download } from "@/lib/icons";
 import { saveSpecialistCert, type SpecialistCertFields } from "@/app/dashboard/certificates/actions";
+import CertCustomerLinkCard, { type CertLinkJob } from "./CertCustomerLinkCard";
 import { specialistSpec, type SpecialistCertType, type SpecField, type SpecialistTypeData } from "@/lib/specialist-certs";
 import type { CertEditFields } from "@/lib/certificates-types";
 
@@ -58,11 +59,15 @@ export default function SpecialistCertEditor({
   type,
   header,
   typeData,
+  jobs,
+  linkedJobId,
 }: {
   id: string;
   type: SpecialistCertType;
   header: CertEditFields;
   typeData: SpecialistTypeData;
+  jobs: CertLinkJob[];
+  linkedJobId: string | null;
 }) {
   const spec = specialistSpec(type);
   const [hdr, setHdr] = useState<Record<string, string>>(() =>
@@ -118,6 +123,7 @@ export default function SpecialistCertEditor({
 
   return (
     <div className="space-y-5">
+      <CertCustomerLinkCard certId={id} jobs={jobs} linkedJobId={linkedJobId} />
       <Card title="Certificate details">
         <div className="grid gap-3 sm:grid-cols-2">
           {HEADER_FIELDS.map((f) => (

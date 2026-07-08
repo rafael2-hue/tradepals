@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus, Trash2, Loader2, Pencil, ScanLine } from "@/lib/icons";
 import { saveCertificate, extractCertFromImage } from "@/app/dashboard/certificates/actions";
 import AmountInput from "./AmountInput";
+import CertCustomerLinkCard, { type CertLinkJob } from "./CertCustomerLinkCard";
 import {
   OBSERVATION_CODES,
   OBSERVATION_CODE_META,
@@ -105,7 +106,17 @@ function Card({ id, title, children }: { id: string; title: string; children: Re
  * saved to eicr_certificates. Circuits/inspection-schedule table, scan import
  * and PDF export are follow-ups. Collapsed by default behind an Edit button.
  */
-export default function CertificateEditor({ id, seed }: { id: string; seed: CertEditFields }) {
+export default function CertificateEditor({
+  id,
+  seed,
+  jobs,
+  linkedJobId,
+}: {
+  id: string;
+  seed: CertEditFields;
+  jobs: CertLinkJob[];
+  linkedJobId: string | null;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState<CertEditFields>(seed);
@@ -191,28 +202,32 @@ export default function CertificateEditor({ id, seed }: { id: string; seed: Cert
 
   if (!open) {
     return (
-      <div className="flex flex-wrap items-center gap-2.5">
-        {scanInput}
-        <button
-          onClick={() => setOpen(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper px-4 py-3.5 text-[13px] font-medium text-ink hover:bg-canvas"
-        >
-          <Pencil className="h-4 w-4" /> Edit certificate
-        </button>
-        <button
-          onClick={() => fileRef.current?.click()}
-          disabled={scanning}
-          className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper px-4 py-3.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
-        >
-          {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />} Scan a cert
-        </button>
-        {scanMsg ? <span className={`text-[13px] ${scanMsg.ok ? "text-green-600" : "text-red-600"}`}>{scanMsg.text}</span> : null}
+      <div className="space-y-4">
+        <CertCustomerLinkCard certId={id} jobs={jobs} linkedJobId={linkedJobId} />
+        <div className="flex flex-wrap items-center gap-2.5">
+          {scanInput}
+          <button
+            onClick={() => setOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper px-4 py-3.5 text-[13px] font-medium text-ink hover:bg-canvas"
+          >
+            <Pencil className="h-4 w-4" /> Edit certificate
+          </button>
+          <button
+            onClick={() => fileRef.current?.click()}
+            disabled={scanning}
+            className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper px-4 py-3.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
+          >
+            {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />} Scan a cert
+          </button>
+          {scanMsg ? <span className={`text-[13px] ${scanMsg.ok ? "text-green-600" : "text-red-600"}`}>{scanMsg.text}</span> : null}
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-5">
+      <CertCustomerLinkCard certId={id} jobs={jobs} linkedJobId={linkedJobId} />
       {/* Section nav + save */}
       <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-full border border-line bg-paper/90 px-3 py-2 backdrop-blur">
         {NAV.map((n) => (

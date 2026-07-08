@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { callGeminiJSON } from "@/lib/gemini";
+import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail, type JobCustomerFields } from "@/lib/job-customer";
 import type { CertEditFields, CertObservationInput, CertCircuitInput, CertStatus, CertType } from "@/lib/certificates-types";
 import type { SpecialistTypeData } from "@/lib/specialist-certs";
 
@@ -192,6 +193,116 @@ export async function saveSpecialistCert(id: string, f: SpecialistCertFields): P
   revalidatePath(`/dashboard/certificates/${id}`);
   revalidatePath("/dashboard/certificates");
   revalidatePath("/dashboard");
+  return { error: null };
+}
+
+/** A linked job's shape for the customer-snapshot pull (WEB-351). */
+type CertJobLink = {
+  id: string;
+  project_id: string | null;
+  customer_name: string | null;
+  customer_phone: string | null;
+  customer_email: string | null;
+  quote: { customer_name?: string | null; customer_phone?: string | null; customer_email?: string | null; customer_address?: string | null } | null;
+  official_quote: { customer_name?: string | null; customer_phone?: string | null; customer_email?: string | null; customer_address?: string | null } | null;
+};
+
+/**
+ * WEB-351 — link a certificate to a job/customer from the cert editor and pull the
+ * customer snapshot onto the cert. Sets `eicr_certificates.job_id`, derives
+ * `project_id` from the job, and auto-fills client_name / client_phone / client_email /
+ * client_address + installation_address from the job's resolved customer (the contact
+ * is the source of truth via resolveCustomer*, matching WEB-253/263 for jobs & quotes).
+ *
+ * Additive & idempotent — only writes a field when the job actually has a value for it,
+ * so it NEVER blanks a field the mobile app populated (eicr_certificates is shared with
+ * the app). Re-linking simply re-pulls the current customer snapshot.
+ */
+export async function linkCertToCustomer(certId: string, jobId: string): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in" };
+  if (!jobId) return { error: "Choose a job to link." };
+
+  // RLS scopes the read to the caller's account; derive project + customer snapshot.
+  const { data: job, error: jobErr } = await supabase
+    .from("jobs")
+    .select("id, project_id, customer_name, customer_phone, customer_email, quote, official_quote")
+    .eq("id", jobId)
+    .maybeSingle();
+  if (jobErr) return { error: jobErr.message };
+  if (!job) return { error: "That job wasn't found." };
+
+  const j = job as unknown as CertJobLink;
+  const active = j.official_quote ?? j.quote;
+  const address = active?.customer_address?.trim() || null;
+  const name = resolveCustomerName(j as unknown as JobCustomerFields, "");
+  const phone = resolveCustomerPhone(j as unknown as JobCustomerFields);
+  const email = resolveCustomerEmail(j as unknown as JobCustomerFields);
+
+  const patch: Record<string, string> = { job_id: jobId };
+  if (j.project_id) patch.project_id = j.project_id; // additive — never clears an existing project link
+  if (name) patch.client_name = name;
+  if (phone) patch.client_phone = phone;
+  if (email) patch.client_email = email;
+  if (address) {
+    patch.client_address = address;
+    patch.installation_address = address;
+  }
+
+  const { data, error } = await supabase
+    .from("eicr_certificates")
+    .update(patch)
+    .eq("id", certId)
+    .eq("electrician_id", user.id)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data || data.length === 0) return { error: "Couldn't link — not found or no access." };
+
+  revalidatePath(`/dashboard/certificates/${certId}`);
+  revalidatePath("/dashboard/certificates");
+  revalidatePath(`/dashboard/jobs/${jobId}`);
+  revalidatePath("/dashboard/jobs");
+  revalidatePath("/dashboard/projects"); // a job's cert links surface on its project
+  return { error: null };
+}
+
+/**
+ * WEB-351 — detach a certificate from its job. Mirrors unlinkCertFromJob: clears only
+ * `job_id` and keeps the pulled client snapshot + any project link (never blanks the
+ * app-populated fields).
+ */
+export async function unlinkCertFromCustomer(certId: string): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in" };
+
+  const { data: current } = await supabase
+    .from("eicr_certificates")
+    .select("job_id")
+    .eq("id", certId)
+    .eq("electrician_id", user.id)
+    .maybeSingle();
+
+  const { data, error } = await supabase
+    .from("eicr_certificates")
+    .update({ job_id: null })
+    .eq("id", certId)
+    .eq("electrician_id", user.id)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data || data.length === 0) return { error: "Couldn't unlink — not found or no access." };
+
+  const prevJobId = (current as { job_id: string | null } | null)?.job_id ?? null;
+  revalidatePath(`/dashboard/certificates/${certId}`);
+  revalidatePath("/dashboard/certificates");
+  if (prevJobId) revalidatePath(`/dashboard/jobs/${prevJobId}`);
+  revalidatePath("/dashboard/jobs");
+  revalidatePath("/dashboard/projects");
   return { error: null };
 }
 
