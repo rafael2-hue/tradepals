@@ -10,6 +10,7 @@ import {
   Plug,
   Warning,
   Calculator,
+  Layers,
   type LucideIcon,
 } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
@@ -84,6 +85,12 @@ const CATEGORIES: Category[] = [
     title: "Compliance",
     tools: [
       { name: "RAMS", desc: "Risk assessment + method statement pack — fill a standard electrical template and save it as a PDF.", icon: Warning, href: "/dashboard/tools/rams" },
+    ],
+  },
+  {
+    title: "Handover",
+    tools: [
+      { name: "Handover pack", desc: "Bundle a job's certificates + saved test-result/RAMS files into one branded client O&M PDF.", icon: Layers, href: "/dashboard/tools/handover" },
     ],
   },
 ];
