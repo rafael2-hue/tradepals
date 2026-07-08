@@ -256,9 +256,15 @@ export async function linkJobToProject(projectId: string, jobId: string): Promis
   const supabase = await createClient();
   const { error } = await supabase.from("jobs").update({ project_id: projectId }).eq("id", jobId);
   if (error) return { error: error.message };
+  // Cascade the project onto that job's certificates (WEB-353) so the project's
+  // Certificates section is complete and project-keyed reporting + the WEB-265
+  // cert-retention rules stay correct. Additive; eicr_certificates is shared with
+  // the mobile app, so this only sets project_id and never blanks other fields.
+  await supabase.from("eicr_certificates").update({ project_id: projectId }).eq("job_id", jobId);
   await logEvent(supabase, projectId, ctx.userId, "job_linked", "Job linked");
   revalidate(projectId);
   revalidatePath("/dashboard/jobs");
+  revalidatePath("/dashboard/certificates");
   return { error: null };
 }
 
@@ -268,8 +274,17 @@ export async function unlinkJobFromProject(projectId: string, jobId: string): Pr
   const supabase = await createClient();
   const { error } = await supabase.from("jobs").update({ project_id: null }).eq("id", jobId);
   if (error) return { error: error.message };
+  // Reverse the cascade (WEB-353): drop the project from this job's certs, but ONLY
+  // where they still point at THIS project — never blank a cert that was manually
+  // re-linked to a different project. Reversible + additive for the shared mobile app.
+  await supabase
+    .from("eicr_certificates")
+    .update({ project_id: null })
+    .eq("job_id", jobId)
+    .eq("project_id", projectId);
   revalidate(projectId);
   revalidatePath("/dashboard/jobs");
+  revalidatePath("/dashboard/certificates");
   return { error: null };
 }
 
