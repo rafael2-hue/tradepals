@@ -13,8 +13,10 @@ export { INVOICE_STATUS_META } from "@/lib/invoices-types";
  * amount server-side, WEB-15). Scoping matches the Jobs surface.
  */
 
-// Flat platform commission — keep in lockstep with stripe-webhook's PLATFORM_COMMISSION_RATE.
-const COMMISSION_RATE = 0.029;
+// Flat platform fee (PAYG, WEB-256). Single source of truth is the shared edge-fn
+// constant `supabase/functions/_shared/fees.ts` → PLATFORM_FEE_RATE (0.039); keep
+// this in lockstep with it.
+const PLATFORM_FEE_RATE = 0.039;
 // Branded pay link (next.config rewrites /p → pay-redirect edge fn).
 const PAY_BASE = "https://tradepals.co/p?token=";
 
@@ -71,7 +73,7 @@ function payUrl(j: JobRowDb): string | null {
 }
 
 export function commissionOf(amount: number): number {
-  return Math.round(amount * COMMISSION_RATE * 100) / 100;
+  return Math.round(amount * PLATFORM_FEE_RATE * 100) / 100;
 }
 
 async function fetchAccountJobs(ctx: AuthCtx): Promise<JobRowDb[]> {
