@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X, Paperclip, Download, Toolbox, Plus, Check } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob, markNotificationsRead } from "@/app/dashboard/inbox/actions";
 import {
@@ -27,6 +27,7 @@ import JobSetupModal, { type EmailSeed } from "./JobSetupModal";
 import PageHeader from "./PageHeader";
 import Avatar from "./Avatar";
 import type { InboxSource, InboxThread } from "@/lib/inbox";
+import { INBOX_JOB_PAGE, INBOX_MAX_JOBS } from "@/lib/inbox-window";
 
 const LIST_W_KEY = "tp.inbox.listWidth";
 const LIST_W_MIN = 240;
@@ -165,12 +166,17 @@ export default function InboxView({
   threads,
   unreadCount,
   projectThreads,
+  jobLimit,
+  hasMoreThreads,
 }: {
   threads: InboxThread[];
   unreadCount: number;
   projectThreads: ProjectInboxThread[];
+  jobLimit: number; // current job window size (WEB-331)
+  hasMoreThreads: boolean; // older job threads exist beyond the window (WEB-331)
 }) {
   const router = useRouter();
+  const pathname = usePathname();
 
   // Opening the Inbox clears this user's unread notifications (WEB-268); the
   // notifications realtime UPDATE then drops the nav badge to 0.
@@ -179,6 +185,7 @@ export default function InboxView({
   }, []);
 
   const [pending, start] = useTransition();
+  const [loadingOlder, startOlder] = useTransition(); // "Load older conversations" (WEB-331)
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [draft, setDraft] = useState("");
   const [leftWidth, setLeftWidth] = useState(340); // list pane width (WEB-180, draggable)
@@ -306,6 +313,15 @@ export default function InboxView({
     await loadGmail(q, folderCfg.outgoing);
     router.refresh();
     setRefreshing(false);
+  }
+
+  // Grow the job window (WEB-331) — server re-renders with more threads via the URL,
+  // so the expanded window survives router.refresh (replies, mark-read). Reaches the
+  // "Load older" control only for the internal notes + captured-email streams.
+  const canLoadOlder = hasMoreThreads && jobLimit < INBOX_MAX_JOBS;
+  function loadOlder() {
+    const next = Math.min(jobLimit + INBOX_JOB_PAGE, INBOX_MAX_JOBS);
+    startOlder(() => router.push(`${pathname}?threads=${next}`, { scroll: false }));
   }
 
   // Restore the persisted split width.
@@ -720,6 +736,21 @@ export default function InboxView({
                 );
               })
             )}
+
+            {/* Load older notes + captured emails (WEB-331) — internal streams only
+                (the Inbox folder); Gmail's own list paging lives in the mailbox. */}
+            {folderCfg.showJobs && canLoadOlder ? (
+              <div className="px-4 py-3">
+                <button
+                  onClick={loadOlder}
+                  disabled={loadingOlder}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-line bg-paper px-4 py-2 text-[12px] font-medium text-muted shadow-button transition-colors hover:bg-canvas hover:text-ink disabled:opacity-50"
+                >
+                  {loadingOlder ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Load older conversations
+                </button>
+              </div>
+            ) : null}
           </div>
 
           {/* Connect row — only when not connected (the "Connected" badge lives in the

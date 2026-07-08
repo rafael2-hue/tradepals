@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { type AuthCtx } from "@/lib/access";
 import { resolveCustomerName } from "@/lib/job-customer";
 import { splitNotes } from "@/lib/notes";
+import { INBOX_JOB_PAGE, INBOX_MAX_JOBS } from "@/lib/inbox-window";
 
 /**
  * Inbox data layer (WEB-97 / WEB-164). The inbox is the owner's single pane for
@@ -50,7 +51,12 @@ export type InboxThread = {
 export type Inbox = {
   threads: InboxThread[];
   unreadCount: number;
+  hasMore: boolean; // true when older job threads exist beyond the current window (WEB-331)
 };
+
+// Windowing constants live in a client-safe module (WEB-331) so the client view can
+// import them without pulling in the Supabase server client; re-export for callers.
+export { INBOX_JOB_PAGE, INBOX_MAX_JOBS } from "@/lib/inbox-window";
 
 const TIME_FMT = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -75,18 +81,24 @@ type JobLite = {
   created_at: string | null;
 };
 
-export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
+export async function getInbox(ctx: AuthCtx, opts?: { jobLimit?: number }): Promise<Inbox> {
   const supabase = await createClient();
   const uid = ctx.userId;
+
+  // Job window (WEB-331) — paged so older threads stay reachable. Clamp to the
+  // supported range; fetch one extra row to detect whether more pages exist.
+  const jobLimit = Math.min(Math.max(opts?.jobLimit ?? INBOX_JOB_PAGE, INBOX_JOB_PAGE), INBOX_MAX_JOBS);
 
   const jobsRes = await supabase
     .from("jobs")
     .select("id, customer_name, quote, official_quote, created_at")
     .or(`electrician_id.eq.${uid},assigned_to.eq.${uid}`)
     .order("created_at", { ascending: false })
-    .limit(80);
+    .limit(jobLimit + 1);
 
-  const jobs = (jobsRes.data ?? []) as JobLite[];
+  const allJobs = (jobsRes.data ?? []) as JobLite[];
+  const hasMore = allJobs.length > jobLimit;
+  const jobs = hasMore ? allJobs.slice(0, jobLimit) : allJobs;
   const jobIds = jobs.map((j) => j.id);
   const customerById = new Map(jobs.map((j) => [j.id, resolveCustomerName(j, "Unnamed job")]));
 
@@ -109,7 +121,9 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
         .select("id, job_id, sender_type, body, read, created_at")
         .in("job_id", jobIds)
         .order("created_at", { ascending: false })
-        .limit(100),
+        // Scale with the job window (WEB-331) so a busy thread's older captured
+        // emails aren't dropped by a tiny global cap; bounded to stay lightweight.
+        .limit(Math.min(jobLimit * 50, 4000)),
       supabase
         .from("job_notes")
         .select("id, job_id, author_id, body, created_at")
@@ -187,5 +201,5 @@ export async function getInbox(ctx: AuthCtx): Promise<Inbox> {
     .sort((a, b) => b.lastTs - a.lastTs);
 
   const unreadCount = threads.reduce((s, t) => s + t.unreadCount, 0);
-  return { threads, unreadCount };
+  return { threads, unreadCount, hasMore };
 }
