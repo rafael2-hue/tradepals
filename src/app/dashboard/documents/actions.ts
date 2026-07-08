@@ -22,6 +22,21 @@ export async function addDocument(meta: {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
+  // WEB-337: never index a storage path outside the caller's own account.
+  // Legit paths are prefixed with the uploader's uid (Documents library, PDF
+  // editor, Tests, assistant uploads) OR the job/project OWNER's uid = the
+  // account root (attachments a staff member adds to an account job/project).
+  // Anything else means a client is pointing at another account's object.
+  const firstSeg = (meta.path ?? "").split("/")[0];
+  const { data: acct } = await supabase
+    .from("electricians")
+    .select("account_owner_id")
+    .eq("id", ctx.userId)
+    .maybeSingle();
+  const accountRoot = ((acct?.account_owner_id as string | null) ?? null) || ctx.userId;
+  if (firstSeg !== ctx.userId && firstSeg !== accountRoot) {
+    return { error: "Invalid file path." };
+  }
   const { error } = await supabase.from("documents").insert({
     electrician_id: ctx.userId,
     name: meta.name,
@@ -43,15 +58,29 @@ export async function addDocument(meta: {
 /** Remove a document — the storage object + its index row. */
 export async function deleteDocument(
   id: string,
-  path: string,
+  // The caller passes the file path, but we deliberately IGNORE it for the
+  // storage delete (WEB-337): a client-supplied path let a caller aim
+  // `storage.remove()` at any object. We resolve the path from the OWNED row
+  // instead. Kept in the signature for call-site compatibility.
+  _path: string,
   opts?: { jobId?: string | null; projectId?: string | null },
 ): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  await supabase.storage.from("documents").remove([path]);
+  // WEB-337: verify the caller owns this document row BEFORE touching storage,
+  // and delete the object at the row's OWN stored path — never a caller-chosen
+  // one. Row scope stays `electrician_id = ctx.userId` (unchanged semantics).
+  const { data: row } = await supabase
+    .from("documents")
+    .select("path")
+    .eq("id", id)
+    .eq("electrician_id", ctx.userId)
+    .maybeSingle();
+  if (!row) return { error: "Not found, or you don't have access." };
   const { error } = await supabase.from("documents").delete().eq("id", id).eq("electrician_id", ctx.userId);
   if (error) return { error: error.message };
+  if (row.path) await supabase.storage.from("documents").remove([row.path]);
   revalidatePath("/dashboard/documents");
   if (opts?.jobId) revalidatePath(`/dashboard/jobs/${opts.jobId}`);
   if (opts?.projectId) revalidatePath(`/dashboard/projects/${opts.projectId}`);
