@@ -81,6 +81,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           { table: "projects", filter: `id=eq.${id}` },
           { table: "project_members", filter: `project_id=eq.${id}` },
           { table: "project_comments", filter: `project_id=eq.${id}` },
+          { table: "project_events", filter: `project_id=eq.${id}` },
         ]}
       />
       <RecordDetailsProvider>

@@ -4,6 +4,7 @@ import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { listCertificates } from "@/lib/certificates";
 import CertificatesTable from "@/components/dashboard/CertificatesTable";
 import NewCertificateMenu from "@/components/dashboard/NewCertificateMenu";
+import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ export default async function CertificatesPage() {
         </div>
       }
     >
+      <RealtimeRefresh subs={[{ table: "eicr_certificates" }]} />
       <CertificatesTable rows={rows} />
     </Page>
   );
