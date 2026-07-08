@@ -15,7 +15,7 @@ import { enGB } from "date-fns/locale";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import "react-big-calendar/lib/addons/dragAndDrop/styles.css";
 import "./schedule-calendar.css";
-import { ChevronLeft, ChevronRight, ChevronDown, Calendar, Check, Loader2, X, Warning } from "@/lib/icons";
+import { ChevronLeft, ChevronRight, ChevronDown, Calendar, Check, Loader2, X, Warning, CraneTower, ShieldCheck } from "@/lib/icons";
 import { JOB_STATUS_META, type JobRow, type StaffLite } from "@/lib/jobs-types";
 import { StatusBadge } from "./StatusBadge";
 import { Menu, MenuButton, MenuItems } from "./Menu";
@@ -34,7 +34,23 @@ import { rotateCalendarToken, quickCreateJob } from "@/app/dashboard/schedule/ac
 const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales: { "en-GB": enGB } });
 
-type Evt = { id: string; title: string; start: Date; end: Date; allDay: boolean; conflict: boolean; job: JobRow };
+// A calendar entry is either a job (draggable/editable) or a read-only marker for a
+// project deadline / certificate re-inspection date (WEB-354). `job` is set only for
+// kind === "job"; markers carry a deep-link `href` and are never draggable.
+type EvtKind = "job" | "project" | "cert";
+type Evt = {
+  id: string;
+  title: string;
+  start: Date;
+  end: Date;
+  allDay: boolean;
+  conflict: boolean;
+  kind: EvtKind;
+  job?: JobRow;
+  href?: string;
+};
+type ProjectDeadline = { id: string; name: string; dueOn: string };
+type CertReinspection = { id: string; client: string; date: string };
 type Parsed = { dateISO: string; minutes: number | null };
 
 const DnDCalendar = withDragAndDrop<Evt, object>(RBCalendar as ComponentType<CalendarProps<Evt, object>>);
@@ -107,7 +123,29 @@ function EventMenu({ job }: { job: JobRow }) {
   );
 }
 
+// Read-only marker card (WEB-354) — project deadline / cert re-inspection. Colour-coded
+// with a restrained accent (never blue — blue is money-only, design rule #2).
+const MARKER_TONE = {
+  project: { bar: "bg-amber-400", border: "border-amber-400/60", text: "text-amber-500" },
+  cert: { bar: "bg-violet-400", border: "border-violet-400/60", text: "text-violet-500" },
+} as const;
+function MarkerCard({ event }: { event: Evt }) {
+  const isProject = event.kind === "project";
+  const tone = isProject ? MARKER_TONE.project : MARKER_TONE.cert;
+  const Icon = isProject ? CraneTower : ShieldCheck;
+  return (
+    <div className={`flex h-full overflow-hidden rounded-md border bg-paper ${tone.border}`}>
+      <span className={`w-1 shrink-0 ${tone.bar}`} aria-hidden />
+      <div className="flex min-w-0 flex-1 items-center gap-1 px-1.5 py-1">
+        <Icon className={`h-3 w-3 shrink-0 ${tone.text}`} />
+        <span className="truncate text-[11px] font-medium text-ink">{event.title}</span>
+      </div>
+    </div>
+  );
+}
+
 function EventCard({ event }: { event: Evt }) {
+  if (event.kind !== "job" || !event.job) return <MarkerCard event={event} />;
   const j = event.job;
   const { icon: Icon, tint } = JOB_STATUS_META[j.status];
   const time = event.allDay ? null : `${pad2(event.start.getHours())}:${pad2(event.start.getMinutes())}`;
@@ -211,11 +249,15 @@ export default function ScheduleView({
   staff,
   todayISO,
   feedToken,
+  projectDeadlines = [],
+  certReinspections = [],
 }: {
   jobs: JobRow[];
   staff: StaffLite[];
   todayISO: string;
   feedToken: string | null;
+  projectDeadlines?: ProjectDeadline[];
+  certReinspections?: CertReinspection[];
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
@@ -237,17 +279,17 @@ export default function ScheduleView({
       if (!p) continue;
       if (p.minutes == null) {
         const d = localDate(p.dateISO);
-        out.push({ id: j.id, title: j.customer, start: d, end: d, allDay: true, conflict: false, job: j });
+        out.push({ id: j.id, title: j.customer, start: d, end: d, allDay: true, conflict: false, kind: "job", job: j });
       } else {
         const s = localDateTime(p.dateISO, p.minutes);
         const e = new Date(s.getTime() + (j.estimatedDuration || 60) * 60000);
-        out.push({ id: j.id, title: j.customer, start: s, end: e, allDay: false, conflict: false, job: j });
+        out.push({ id: j.id, title: j.customer, start: s, end: e, allDay: false, conflict: false, kind: "job", job: j });
       }
     }
     // Double-booking detection (WEB-206) — flag overlapping timed jobs on the SAME engineer.
     const byEng = new Map<string, Evt[]>();
     for (const e of out) {
-      if (e.allDay || !e.job.assignedTo) continue;
+      if (e.allDay || !e.job?.assignedTo) continue;
       const arr = byEng.get(e.job.assignedTo);
       if (arr) arr.push(e);
       else byEng.set(e.job.assignedTo, [e]);
@@ -267,12 +309,28 @@ export default function ScheduleView({
   }, [visibleJobs]);
   const unscheduled = useMemo(() => visibleJobs.filter((j) => !j.scheduledAt), [visibleJobs]);
 
+  // Read-only markers (WEB-354): project deadlines + cert re-inspection dates. All-day,
+  // never engineer-filtered (they're account-level, not assigned), deep-link on click.
+  const markers = useMemo<Evt[]>(() => {
+    const out: Evt[] = [];
+    for (const p of projectDeadlines) {
+      const d = localDate(p.dueOn);
+      out.push({ id: `proj-${p.id}`, title: p.name, start: d, end: d, allDay: true, conflict: false, kind: "project", href: `/dashboard/projects/${p.id}` });
+    }
+    for (const c of certReinspections) {
+      const d = localDate(c.date);
+      out.push({ id: `cert-${c.id}`, title: c.client, start: d, end: d, allDay: true, conflict: false, kind: "cert", href: `/dashboard/certificates/${c.id}` });
+    }
+    return out;
+  }, [projectDeadlines, certReinspections]);
+  const allEvents = useMemo(() => [...events, ...markers], [events, markers]);
+
   // Conflict warning banner (WEB-206) — shown when a drop/assign creates an overlap.
   const [warning, setWarning] = useState<string | null>(null);
   function warnIfClash(jobId: string, assignedTo: string | null, startMs: number, endMs: number) {
     if (!assignedTo) return;
     const clash = events.some(
-      (e) => e.job.id !== jobId && !e.allDay && e.job.assignedTo === assignedTo && e.start.getTime() < endMs && e.end.getTime() > startMs,
+      (e) => e.job?.id !== jobId && !e.allDay && e.job?.assignedTo === assignedTo && e.start.getTime() < endMs && e.end.getTime() > startMs,
     );
     if (clash) {
       const name = staff.find((m) => m.id === assignedTo)?.name ?? "This engineer";
@@ -289,6 +347,7 @@ export default function ScheduleView({
   const minutesBetween = (a: Date, b: Date) => Math.max(15, Math.round((b.getTime() - a.getTime()) / 60000));
 
   const onEventDrop: withDragAndDropProps<Evt>["onEventDrop"] = ({ event, start: s, end: e, isAllDay }) => {
+    if (event.kind !== "job" || !event.job) return; // markers are read-only (WEB-354)
     setWarning(null);
     const st = new Date(s as Date);
     if (isAllDay) {
@@ -300,6 +359,7 @@ export default function ScheduleView({
     warnIfClash(event.job.id, event.job.assignedTo, st.getTime(), en.getTime());
   };
   const onEventResize: withDragAndDropProps<Evt>["onEventResize"] = ({ event, start: s, end: e }) => {
+    if (event.kind !== "job" || !event.job) return; // markers are read-only (WEB-354)
     setWarning(null);
     const st = new Date(s as Date);
     const en = new Date(e as Date);
@@ -337,7 +397,7 @@ export default function ScheduleView({
       start(async () => {
         setWarning(null);
         await reassignJob(jobId, staffId);
-        const ev = events.find((x) => x.job.id === jobId);
+        const ev = events.find((x) => x.job?.id === jobId);
         if (ev && !ev.allDay) warnIfClash(jobId, staffId, ev.start.getTime(), ev.end.getTime());
         router.refresh();
       }),
@@ -448,13 +508,29 @@ export default function ScheduleView({
         </div>
       ) : null}
 
+      {/* Marker legend (WEB-354) — project deadlines + cert re-inspections. */}
+      {markers.length > 0 ? (
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {projectDeadlines.length > 0 ? (
+            <span className="flex items-center gap-1.5 text-[11px] text-muted">
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> Project deadline
+            </span>
+          ) : null}
+          {certReinspections.length > 0 ? (
+            <span className="flex items-center gap-1.5 text-[11px] text-muted">
+              <span className="h-2.5 w-2.5 rounded-full bg-violet-400" /> Cert re-inspection
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="flex min-h-0 flex-1 gap-3">
         <div className="min-h-0 min-w-0 flex-1">
           <SchedCtx.Provider value={schedCtx}>
             <DnDCalendar
               localizer={localizer}
               culture="en-GB"
-              events={events}
+              events={allEvents}
               date={anchor}
               onNavigate={(d: Date) => setAnchorISO(fmtDate(d))}
               view={view}
@@ -472,17 +548,20 @@ export default function ScheduleView({
               resizable
               selectable
               onSelectSlot={onSelectSlot}
-              draggableAccessor={() => true}
+              draggableAccessor={(e: Evt) => e.kind === "job"}
+              resizableAccessor={(e: Evt) => e.kind === "job"}
               onEventDrop={onEventDrop}
               onEventResize={onEventResize}
               onDropFromOutside={onDropFromOutside}
               dragFromOutsideItem={
                 (() => {
                   const j = draggedRef.current;
-                  return j ? { id: j.id, title: j.customer, start: new Date(), end: new Date(), allDay: false, conflict: false, job: j } : null;
+                  return j ? { id: j.id, title: j.customer, start: new Date(), end: new Date(), allDay: false, conflict: false, kind: "job", job: j } : null;
                 }) as () => Evt
               }
-              onSelectEvent={(e: Evt) => router.push(`/dashboard/jobs/${e.job.id}`)}
+              onSelectEvent={(e: Evt) =>
+                router.push(e.kind === "job" && e.job ? `/dashboard/jobs/${e.job.id}` : e.href ?? "/dashboard/schedule")
+              }
               style={{ height: "100%" }}
             />
           </SchedCtx.Provider>
