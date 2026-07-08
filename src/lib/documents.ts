@@ -132,6 +132,26 @@ export async function listJobAttachments(jobId: string): Promise<DocItem[]> {
   return ((data ?? []) as DocRow[]).map(mapDoc);
 }
 
+/**
+ * A customer's documents (WEB-252) — the union of files linked directly to the
+ * contact (contact_id) and files linked to any of the customer's jobs (job_id).
+ * Uses LIST_COLS so each row carries its job/customer link for display. RLS scopes
+ * to the owner; a row matching both conditions is still returned once.
+ */
+export async function listCustomerAttachments(contactId: string, jobIds: string[]): Promise<DocItem[]> {
+  const supabase = await createClient();
+  const orClause =
+    jobIds.length > 0
+      ? `contact_id.eq.${contactId},job_id.in.(${jobIds.join(",")})`
+      : `contact_id.eq.${contactId}`;
+  const { data } = await supabase
+    .from("documents")
+    .select(LIST_COLS)
+    .or(orClause)
+    .order("created_at", { ascending: false });
+  return ((data ?? []) as unknown as DocRow[]).map(mapDoc);
+}
+
 /** Files attached to a specific project (WEB-223). */
 export async function listProjectAttachments(projectId: string): Promise<DocItem[]> {
   const supabase = await createClient();
