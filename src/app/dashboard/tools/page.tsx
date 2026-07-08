@@ -10,6 +10,7 @@ import {
   Plug,
   Warning,
   Calculator,
+  Wrench,
   type LucideIcon,
 } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
@@ -78,6 +79,17 @@ const CATEGORIES: Category[] = [
       { name: "R1+R2 expected", desc: "Expected R1+R2 from conductor size + length to sanity-check test results.", icon: Calculator, href: "/dashboard/tools/calculators#r1-r2" },
       { name: "RCD disconnection time", desc: "Max permitted disconnection times for an RCD type at IΔn.", icon: Calculator, href: "/dashboard/tools/calculators#rcd-time" },
       { name: "Lighting (lux / lumen)", desc: "Lumen method: lux × area ÷ (lumens × UF × MF) → fittings + spacing.", icon: Calculator, href: "/dashboard/tools/calculators#lighting" },
+    ],
+  },
+  {
+    title: "Reports",
+    tools: [
+      {
+        name: "Service / callout report",
+        desc: "Reactive-visit report — fault, findings, work done, parts & recommendations by voice, save a PDF to Documents.",
+        icon: Wrench,
+        href: "/dashboard/tools/service-report",
+      },
     ],
   },
   {
