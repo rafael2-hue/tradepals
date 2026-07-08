@@ -16,7 +16,13 @@ export default function OAuthButtons() {
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+        // WEB-330 — Google silently reuses the browser's active Google session, so
+        // after signing out you couldn't switch to a different Google account. Force
+        // the account chooser every time. (Apple's flow has no equivalent param.)
+        ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : {}),
+      },
     });
     if (error) setBusy(null);
   }
