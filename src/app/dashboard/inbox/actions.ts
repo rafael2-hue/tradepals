@@ -5,7 +5,16 @@ import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 import { addJobNote } from "@/lib/job-notes-actions";
 
-/** Mark a whole thread (one job's messages) read — fired when it's opened. */
+/**
+ * Mark a whole thread (one job's messages) read — fired when it's opened.
+ *
+ * WEB-266: scope by the thread's `job_id` only, NOT by `electrician_id`. Post-WEB-267
+ * `messages` are job-keyed shared inbound customer emails whose `electrician_id` is the
+ * capturing owner, not the viewer, so filtering on `ctx.userId` made an assignee's open
+ * match zero rows and their unread badge never cleared. RLS still scopes the update to
+ * this account's rows. `messages.read` is a single boolean, so this is a shared/account
+ * read flag (one staffer reading clears it for all) — same as job_notes.
+ */
 export async function markThreadRead(jobId: string): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
@@ -14,7 +23,6 @@ export async function markThreadRead(jobId: string): Promise<{ error: string | n
   const { error } = await supabase
     .from("messages")
     .update({ read: true })
-    .eq("electrician_id", ctx.userId)
     .eq("job_id", jobId)
     .eq("read", false);
   if (error) return { error: error.message };
@@ -37,7 +45,15 @@ export async function markNotificationsRead(): Promise<{ error: string | null }>
   return { error: null };
 }
 
-/** Clear the whole unread queue. */
+/**
+ * Clear the whole unread queue for the account.
+ *
+ * WEB-266: drop the `electrician_id` filter and mark the account's unread shared
+ * messages read — RLS scopes the update to this account. Same reason as markThreadRead:
+ * these are shared job-keyed emails, so an `electrician_id = ctx.userId` filter matched
+ * zero rows for a non-capturing staffer and left their badge stuck. Shared/account-level
+ * read semantics (one staffer clears it for all).
+ */
 export async function markAllRead(): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
@@ -45,7 +61,6 @@ export async function markAllRead(): Promise<{ error: string | null }> {
   const { error } = await supabase
     .from("messages")
     .update({ read: true })
-    .eq("electrician_id", ctx.userId)
     .eq("read", false);
   if (error) return { error: error.message };
   revalidatePath("/dashboard/inbox");
