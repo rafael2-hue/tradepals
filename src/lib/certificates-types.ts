@@ -1,6 +1,16 @@
 /** Client-safe certificate types (WEB-41). EICR/EIC/MEIWC mirror the app's model;
  *  the specialist types (WEB-298) store their data in the `type_data` jsonb column. */
-export type CertType = "eicr" | "eic" | "meiwc" | "pat" | "fire_alarm" | "emergency_lighting" | "ev_charger";
+export type CertType =
+  | "eicr"
+  | "eic"
+  | "meiwc"
+  | "pat"
+  | "fire_alarm"
+  | "emergency_lighting"
+  | "ev_charger"
+  | "solar_pv"
+  | "battery_storage"
+  | "dno_notification";
 export type CertStatus = "in_progress" | "completed";
 export type CertOutcome = "satisfactory" | "unsatisfactory";
 
@@ -14,6 +24,9 @@ export const CERT_TYPE_META: Record<CertType, { label: string; full: string }> =
   fire_alarm: { label: "Fire alarm", full: "Fire Detection & Fire Alarm System Certificate (BS 5839-1)" },
   emergency_lighting: { label: "Em. lighting", full: "Emergency Lighting Certificate (BS 5266-1)" },
   ev_charger: { label: "EV charger", full: "Electric Vehicle Charging Installation Certificate" },
+  solar_pv: { label: "Solar PV", full: "Solar Photovoltaic Installation Certificate (BS 7671 · MCS)" },
+  battery_storage: { label: "Battery storage", full: "Electrical Energy Storage System Certificate (BS 7671 · IET CoP)" },
+  dno_notification: { label: "G98/G99 DNO", full: "DNO Connection Notification (EREC G98 / G99)" },
 };
 
 export const CERT_STATUS_META: Record<CertStatus, { label: string; kind: StatusKind }> = {

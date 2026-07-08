@@ -99,6 +99,8 @@ import {
   ListChecks as _ListChecks,
   ArrowCounterClockwise as _ArrowCounterClockwise,
   ChatCircleText as _ChatCircleText,
+  BatteryCharging as _BatteryCharging,
+  Broadcast as _Broadcast,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -213,3 +215,5 @@ export const Eraser = reg(_Eraser);
 export const TextT = reg(_TextT);
 export const ListChecks = reg(_ListChecks);
 export const ArrowCounterClockwise = reg(_ArrowCounterClockwise);
+export const BatteryCharging = reg(_BatteryCharging);
+export const Broadcast = reg(_Broadcast);

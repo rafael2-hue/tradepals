@@ -10,7 +10,14 @@
  */
 import type { CertType } from "@/lib/certificates-types";
 
-export type SpecialistCertType = "pat" | "fire_alarm" | "emergency_lighting" | "ev_charger";
+export type SpecialistCertType =
+  | "pat"
+  | "fire_alarm"
+  | "emergency_lighting"
+  | "ev_charger"
+  | "solar_pv"
+  | "battery_storage"
+  | "dno_notification";
 
 export type SpecField = {
   key: string;
@@ -36,7 +43,15 @@ export type SpecialistTypeData = {
   tables?: Record<string, Array<Record<string, string>>>;
 };
 
-export const SPECIALIST_TYPES: SpecialistCertType[] = ["pat", "fire_alarm", "emergency_lighting", "ev_charger"];
+export const SPECIALIST_TYPES: SpecialistCertType[] = [
+  "pat",
+  "fire_alarm",
+  "emergency_lighting",
+  "ev_charger",
+  "solar_pv",
+  "battery_storage",
+  "dno_notification",
+];
 
 export function isSpecialistType(t: CertType): t is SpecialistCertType {
   return (SPECIALIST_TYPES as string[]).includes(t);
@@ -145,6 +160,121 @@ export const SPECIALIST_SPECS: Record<SpecialistCertType, SpecialistSpec> = {
     tables: [],
     declaration:
       "The EV charging installation described above has been designed, installed and tested in accordance with BS 7671:2018+A2 Section 722. NOTE — the IET CoP for EV charging is now on its 5th edition (2023); the 2012 edition is superseded. Current key rules: each point needs 30 mA RCD (≤ 40 ms at 5×IΔn) PLUS DC-fault protection — a Type B RCD or a Type A + 6 mA RDC-DD (BS EN 62955); on a PME supply outside a building use a dedicated TT electrode (≤ 200 Ω), an open-PEN protection device (722.411.4.1), or an isolating transformer; notify the DNO via the ENA within one calendar month for supplies ≤ 100 A. New builds are also covered by Approved Document S (2021).",
+  },
+  solar_pv: {
+    type: "solar_pv",
+    details: [
+      { key: "system_type", label: "System type", type: "select", options: ["Grid-tied", "Grid-tied + storage", "Off-grid"] },
+      { key: "array_kwp", label: "Array size (kWp)", type: "number" },
+      { key: "module_make_model", label: "PV module make / model" },
+      { key: "module_count", label: "Number of modules", type: "number" },
+      { key: "mounting", label: "Mounting", type: "select", options: ["On-roof", "In-roof (integrated)", "Flat roof (ballasted)", "Ground-mount"] },
+      { key: "inverter_make_model", label: "Inverter make / model" },
+      { key: "inverter_rating", label: "Inverter AC rating (kW)", type: "number" },
+      { key: "generation_meter", label: "Generation meter fitted", type: "select", options: ["Yes", "No"] },
+      { key: "array_earthing", label: "Array earthing / equipotential bonding" },
+      { key: "isolation", label: "DC + AC isolation provided", type: "select", options: ["Yes", "No"] },
+      { key: "mcs_number", label: "MCS certificate / installer number (confirm against the current published form)" },
+      { key: "dno_reference", label: "DNO notification ref (EREC G98 / G99)" },
+      { key: "commissioning_date", label: "Commissioning date", type: "date" },
+      { key: "variations", label: "Departures from BS 7671 Section 712", type: "textarea" },
+    ],
+    tables: [
+      {
+        key: "dc_strings",
+        label: "DC string test results",
+        columns: [
+          { key: "string", label: "String ref" },
+          { key: "modules", label: "Modules" },
+          { key: "voc", label: "Voc (V)" },
+          { key: "isc", label: "Isc (A)" },
+          { key: "polarity", label: "Polarity" },
+          { key: "insulation_pos", label: "Ins. +ve–earth (MΩ)" },
+          { key: "insulation_neg", label: "Ins. −ve–earth (MΩ)" },
+          { key: "result", label: "Result" },
+        ],
+      },
+      {
+        key: "ac_connection",
+        label: "AC connection & protection",
+        columns: [
+          { key: "circuit", label: "Circuit" },
+          { key: "ocpd", label: "OCPD type / rating" },
+          { key: "rcd", label: "RCD type" },
+          { key: "zs", label: "Zs (Ω)" },
+          { key: "result", label: "Result" },
+        ],
+      },
+    ],
+    declaration:
+      "The solar photovoltaic installation described above has been designed, installed and tested in accordance with BS 7671:2018+A2 (Section 712 — solar PV supply systems) and, where the installation is registered, the Microgeneration Certification Scheme (MCS). The DNO has been notified under EREC G98 (≤ 16 A/phase) or G99 (> 16 A/phase) as applicable. Confirm the MCS certificate and DNO notification against the current published forms.",
+  },
+  battery_storage: {
+    type: "battery_storage",
+    details: [
+      { key: "system_config", label: "System configuration", type: "select", options: ["AC-coupled", "DC-coupled", "Hybrid inverter"] },
+      { key: "battery_make_model", label: "Battery make / model" },
+      { key: "usable_capacity", label: "Usable capacity (kWh)", type: "number" },
+      { key: "rated_power", label: "Rated power (kW)", type: "number" },
+      { key: "chemistry", label: "Cell chemistry", type: "select", options: ["Lithium iron phosphate (LFP)", "Lithium-ion (NMC)", "Lead-acid", "Other"] },
+      { key: "inverter_make_model", label: "Inverter / PCS make & model" },
+      { key: "location", label: "Location", type: "select", options: ["Garage", "Loft", "Outbuilding", "Plant room", "External wall", "Habitable room"] },
+      { key: "fire_separation", label: "Fire separation / thermal-runaway measures", type: "textarea" },
+      { key: "ventilation", label: "Ventilation provision" },
+      { key: "isolation", label: "Isolation & emergency shutdown provided", type: "select", options: ["Yes", "No"] },
+      { key: "dno_reference", label: "DNO notification ref (EREC G98 / G99)" },
+      { key: "commissioning_date", label: "Commissioning date", type: "date" },
+      { key: "variations", label: "Departures from BS 7671 / IET CoP for EESS", type: "textarea" },
+    ],
+    tables: [
+      {
+        key: "dc_tests",
+        label: "Battery / DC circuit tests",
+        columns: [
+          { key: "circuit", label: "Circuit" },
+          { key: "insulation", label: "Insulation (MΩ)" },
+          { key: "polarity", label: "Polarity" },
+          { key: "result", label: "Result" },
+        ],
+      },
+      {
+        key: "ac_connection",
+        label: "AC connection & protection",
+        columns: [
+          { key: "circuit", label: "Circuit" },
+          { key: "ocpd", label: "OCPD type / rating" },
+          { key: "rcd", label: "RCD type" },
+          { key: "zs", label: "Zs (Ω)" },
+          { key: "result", label: "Result" },
+        ],
+      },
+    ],
+    declaration:
+      "The electrical energy storage system (EESS) described above has been designed, installed and tested in accordance with BS 7671:2018+A2 and the IET Code of Practice for Electrical Energy Storage Systems. The installation location, fire separation and ventilation follow the manufacturer's instructions and the applicable guidance. The DNO has been notified under EREC G98 / G99 as applicable — confirm against the current published forms.",
+  },
+  dno_notification: {
+    type: "dno_notification",
+    details: [
+      { key: "notification_type", label: "Notification standard", type: "select", options: ["EREC G98 (≤ 16 A/phase)", "EREC G99 (> 16 A/phase)", "G98 multiple", "G99 fast-track"] },
+      { key: "stage", label: "Stage", type: "select", options: ["Pre-connection application", "Post-commissioning notification"] },
+      { key: "dno_name", label: "Distribution Network Operator" },
+      { key: "mpan", label: "MPAN (supply number)" },
+      { key: "generation_type", label: "Generation / storage type", type: "select", options: ["Solar PV", "Battery storage", "PV + storage", "Wind", "CHP", "Other"] },
+      { key: "device_make_model", label: "Inverter / device make & model" },
+      { key: "type_test_ref", label: "Type-test verification ref (EREC G98/G99 register)" },
+      { key: "phases", label: "Connection", type: "select", options: ["Single-phase", "Three-phase"] },
+      { key: "rated_output", label: "Total rated output (kW)", type: "number" },
+      { key: "current_per_phase", label: "Output current per phase (A)", type: "number" },
+      { key: "export_limitation", label: "Export limitation device fitted", type: "select", options: ["Yes", "No", "N/A"] },
+      { key: "export_limit", label: "Export limit (kW, if limited)" },
+      { key: "g100_ref", label: "G100 export-limitation scheme ref (if applicable)" },
+      { key: "dno_reference", label: "DNO reference / application number" },
+      { key: "date_energised", label: "Date first energised", type: "date" },
+      { key: "notes", label: "Notes", type: "textarea" },
+    ],
+    tables: [],
+    declaration:
+      "This notification records the connection of a small-scale generator / energy-storage device to the distribution network under the Energy Networks Association Engineering Recommendations G98 (Type Tested micro-generators ≤ 16 A per phase) or G99 (> 16 A per phase). G98 installations may be notified within 28 days of commissioning; G99 installations generally require an application and DNO agreement before connection. Where export is limited, EREC G100 applies. Confirm all fields and submit on the DNO's current published EREC G98 / G99 form.",
   },
 };
 

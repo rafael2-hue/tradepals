@@ -10,6 +10,8 @@ import {
   Plug,
   Warning,
   Calculator,
+  BatteryCharging,
+  Broadcast,
   type LucideIcon,
 } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
@@ -53,6 +55,9 @@ const CATEGORIES: Category[] = [
       { name: "Fire alarm (BS 5839)", desc: "Fire detection & alarm system certificate — design/install/commission/periodic.", icon: Bell, href: "/dashboard/certificates" },
       { name: "Emergency lighting (BS 5266)", desc: "Emergency lighting completion & periodic inspection certificate.", icon: Sun, href: "/dashboard/certificates" },
       { name: "EV charger", desc: "EV charging installation certificate (BS 7671 + IET Code of Practice).", icon: Plug, href: "/dashboard/certificates" },
+      { name: "Solar PV", desc: "Solar photovoltaic installation certificate — DC string tests, inverter, MCS & DNO refs.", icon: Sun, href: "/dashboard/certificates", need: "certificates" },
+      { name: "Battery storage", desc: "Electrical energy storage system certificate — capacity, chemistry, location & protection.", icon: BatteryCharging, href: "/dashboard/certificates", need: "certificates" },
+      { name: "G98/G99 DNO notification", desc: "Notify the DNO of a generator / storage connection under EREC G98 / G99.", icon: Broadcast, href: "/dashboard/certificates", need: "certificates" },
     ],
   },
   {
