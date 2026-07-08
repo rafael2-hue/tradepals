@@ -10,6 +10,7 @@ import {
   Plug,
   Warning,
   Calculator,
+  LayoutTemplate,
   type LucideIcon,
 } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
@@ -63,6 +64,12 @@ const CATEGORIES: Category[] = [
         desc: "R1+R2 & ring-final continuity, insulation resistance, polarity, Zs, Ze, PFC, RCD trip time, earth-electrode, functional — fill by voice, export to Excel.",
         icon: FlaskConical,
         href: "/dashboard/tools/tests",
+      },
+      {
+        name: "Circuit schedule",
+        desc: "Consumer-unit / distribution-board door legend — fill the circuit table by voice, print to PDF or save to Documents.",
+        icon: LayoutTemplate,
+        href: "/dashboard/tools/circuit-schedule",
       },
     ],
   },
