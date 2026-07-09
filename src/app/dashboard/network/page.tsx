@@ -3,6 +3,7 @@ import { ArrowRight } from "@/lib/icons";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { listOutgoingReferrals, listIncomingReferrals, getReferralEarnings } from "@/lib/referrals";
 import OutgoingReferrals from "@/components/dashboard/OutgoingReferrals";
+import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 import Page from "@/components/dashboard/Page";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export default async function NetworkPage() {
       breadcrumb={[{ label: "Settings", href: "/dashboard/settings" }, { label: "Referrals" }]}
       title="Network"
     >
+      <RealtimeRefresh subs={[{ table: "referrals" }]} />
       <div className="grid gap-4 sm:grid-cols-3">
         <Tile label="Referral earnings" value={gbp(earnings.paid)} sub="paid out to you" />
         <Tile label="Pending" value={gbp(earnings.pending)} sub="awaiting the job being paid" />
