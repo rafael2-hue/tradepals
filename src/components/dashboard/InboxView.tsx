@@ -16,7 +16,16 @@ import {
   type GmailAction,
 } from "@/app/dashboard/inbox/gmail-actions";
 import { readFileAsAttachment, downloadBase64, formatBytes, type OutgoingAttachment } from "@/lib/attachment-utils";
-import { listLinkableJobs, linkEmailToJob } from "@/app/dashboard/inbox/link-actions";
+import {
+  listLinkableJobs,
+  linkEmailToJob,
+  syncInboundEmailLinks,
+  bulkLinkEmailsToJob,
+  type EmailLinkState,
+  type InboundEmail,
+} from "@/app/dashboard/inbox/link-actions";
+import { Menu, MenuButton, MenuItems } from "./Menu";
+import { Link as LinkIcon } from "@/lib/icons";
 import { addProjectComment } from "@/app/dashboard/projects/comment-actions";
 import type { ProjectInboxThread } from "@/lib/project-comments";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email";
@@ -74,6 +83,32 @@ function SourceTag({ source, time, author }: { source: InboxSource; time?: strin
   );
 }
 
+/** Auto-link status pill on an email row (WEB-257) — neutral when linked, amber when
+ *  it needs manual linking. Never blue (money-only). */
+function LinkBadge({ state }: { state?: EmailLinkState }) {
+  if (!state || state.state === "none") return null;
+  if (state.state === "linked") {
+    return (
+      <span
+        title={state.jobLabel ? `Linked to ${state.jobLabel}` : "Linked to a job"}
+        className="ml-auto flex shrink-0 items-center gap-1 rounded-full bg-canvas px-1.5 py-0.5 text-[10px] font-medium text-muted"
+      >
+        <LinkIcon className="h-2.5 w-2.5" />
+        <span className="max-w-[90px] truncate">{state.jobLabel ?? "Linked"}</span>
+      </span>
+    );
+  }
+  return (
+    <span
+      title="From a known customer — link it to a job"
+      className="ml-auto flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700"
+    >
+      <LinkIcon className="h-2.5 w-2.5" />
+      Needs linking
+    </span>
+  );
+}
+
 const REPLY_INPUT =
   "h-[40px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 const SEND_BTN =
@@ -122,6 +157,9 @@ type UiThread = {
   threadId?: string;
   msgIds?: string[]; // email: the inbox message ids in this thread (WEB-186)
   starred?: boolean; // email: any message in the thread starred (WEB-186)
+  fromEmail?: string; // email: latest sender address, for auto-link matching (WEB-257)
+  subject?: string; // email: latest subject (WEB-257)
+  snippet?: string; // email: latest snippet (WEB-257)
 };
 
 // Folders (WEB-192) — each maps to a Gmail `q`; `outgoing` shows the recipient
@@ -156,6 +194,9 @@ function groupEmails(msgs: GmailMsg[], outgoing = false): UiThread[] {
       unreadCount: list.filter((m) => m.unread).length,
       msgIds: list.map((m) => m.id),
       starred: list.some((m) => m.starred),
+      fromEmail: emailOf(latest.from),
+      subject: latest.subject,
+      snippet: (latest.snippet || latest.subject || "").slice(0, 2000),
     });
   }
   return out;
@@ -201,6 +242,9 @@ export default function InboxView({
   const replyFileRef = useRef<HTMLInputElement>(null);
   const [linkJobs, setLinkJobs] = useState<{ id: string; label: string }[]>([]); // "Link to job" picker (WEB-190)
   const [jobSetup, setJobSetup] = useState<EmailSeed | null>(null); // guided "create job from email" (WEB-190)
+  // Auto-link + orphan recovery (WEB-257): per-thread link status + a "needs linking" filter.
+  const [linkMap, setLinkMap] = useState<Record<string, EmailLinkState>>({});
+  const [needsLinkingOnly, setNeedsLinkingOnly] = useState(false);
 
   const jobItems: UiThread[] = useMemo(
     () =>
@@ -255,10 +299,20 @@ export default function InboxView({
     if (allItems.length && !allItems.some((t) => t.key === activeKey)) setActiveKey(allItems[0].key);
   }, [allItems, activeKey]);
 
-  const visible = useMemo(
-    () => (filter === "unread" ? allItems.filter((t) => t.unreadCount > 0) : allItems),
-    [allItems, filter],
-  );
+  // "Needs linking" (WEB-257) — email threads whose sender is a known contact but
+  // couldn't be auto-attached to a single open job. Count feeds the filter chip.
+  const needsLinkingKeys = useMemo(() => {
+    const s = new Set<string>();
+    for (const t of emailThreads) if (t.threadId && linkMap[t.threadId]?.state === "needs_linking") s.add(t.key);
+    return s;
+  }, [emailThreads, linkMap]);
+  const needsLinkingCount = needsLinkingKeys.size;
+
+  const visible = useMemo(() => {
+    let list = filter === "unread" ? allItems.filter((t) => t.unreadCount > 0) : allItems;
+    if (needsLinkingOnly) list = list.filter((t) => t.kind === "email" && needsLinkingKeys.has(t.key));
+    return list;
+  }, [allItems, filter, needsLinkingOnly, needsLinkingKeys]);
   const active = allItems.find((t) => t.key === activeKey) ?? null;
 
   // The canonical unread indicator is the sidebar nav badge (WEB-182) — signal it
@@ -297,6 +351,33 @@ export default function InboxView({
     setSearching(true);
     void loadGmail(q, folderCfg.outgoing).finally(() => setSearching(false));
   }, [folderCfg.q, folderCfg.outgoing, debouncedQuery, loadGmail]);
+
+  // Auto-link inbound emails on load (WEB-257) — resolve sender → contact → open job,
+  // persist the unambiguous ones, and badge the rest as "needs linking". Inbox folder
+  // only (inbound). Best-effort; failures leave the list untouched.
+  useEffect(() => {
+    if (folder !== "inbox" || emailThreads.length === 0) return;
+    const batch: InboundEmail[] = emailThreads
+      .filter((t) => t.threadId && (t.msgIds?.length ?? 0) > 0)
+      .map((t) => ({
+        messageId: t.msgIds![t.msgIds!.length - 1],
+        threadId: t.threadId!,
+        fromEmail: t.fromEmail ?? "",
+        subject: t.subject,
+        snippet: t.snippet,
+      }));
+    if (batch.length === 0) return;
+    let cancelled = false;
+    syncInboundEmailLinks(batch)
+      .then((states) => {
+        if (cancelled) return;
+        setLinkMap(Object.fromEntries(states.map((s) => [s.threadId, s])));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [emailThreads, folder]);
 
   // Pull newly-arrived email + notes without a full page reload (WEB-185): re-fetch
   // Gmail (current folder + query) + revalidate the server-rendered notes.
@@ -438,6 +519,30 @@ export default function InboxView({
     runGmail(targets, action);
   }
 
+  // Bulk-link selected emails to one job (WEB-257) — the orphan-recovery action.
+  function bulkLinkTo(jobId: string) {
+    const targets = emailThreads.filter((t) => selectedEmails.has(t.key) && t.threadId && (t.msgIds?.length ?? 0) > 0);
+    if (targets.length === 0) return;
+    const batch: InboundEmail[] = targets.map((t) => ({
+      messageId: t.msgIds![t.msgIds!.length - 1],
+      threadId: t.threadId!,
+      fromEmail: t.fromEmail ?? "",
+      subject: t.subject,
+      snippet: t.snippet,
+    }));
+    const label = linkJobs.find((j) => j.id === jobId)?.label;
+    setSelectedEmails(new Set());
+    setLinkMap((prev) => {
+      const next = { ...prev };
+      for (const t of targets) next[t.threadId!] = { threadId: t.threadId!, state: "linked", jobId, jobLabel: label };
+      return next;
+    });
+    start(async () => {
+      await bulkLinkEmailsToJob(batch, jobId);
+      router.refresh();
+    });
+  }
+
   const emailItems = useMemo(() => visible.filter((t) => t.kind === "email"), [visible]);
   const allEmailsSelected = emailItems.length > 0 && emailItems.every((t) => selectedEmails.has(t.key));
   function toggleEmailSelect(key: string) {
@@ -527,6 +632,7 @@ export default function InboxView({
       onClick={() => {
         setFolder(f.key);
         setSelectedEmails(new Set());
+        setNeedsLinkingOnly(false);
       }}
       className={`rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors ${
         folder === f.key ? "bg-canvas text-ink" : "text-muted hover:text-ink"
@@ -571,6 +677,20 @@ export default function InboxView({
                 ) : null}
               </div>
               <div className="flex items-center rounded-full bg-paper p-0.5 shadow-button">{FOLDERS.map(folderSeg)}</div>
+              {/* Needs-linking filter (WEB-257) — inbox only, shown once there's a queue. */}
+              {gmailStatus === "connected" && folder === "inbox" && (needsLinkingCount > 0 || needsLinkingOnly) ? (
+                <button
+                  onClick={() => setNeedsLinkingOnly((v) => !v)}
+                  title="Emails from a known customer we couldn't auto-attach to a job"
+                  className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                    needsLinkingOnly ? "bg-amber-500/15 text-amber-700" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  <LinkIcon className="h-3.5 w-3.5" />
+                  Needs linking
+                  <span className="rounded-full bg-amber-500/20 px-1.5 text-[11px] text-amber-700">{needsLinkingCount}</span>
+                </button>
+              ) : null}
               <button onClick={refresh} disabled={refreshing} aria-label="Refresh inbox" title="Refresh" className={HEADER_ICON_BTN}>
                 <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
               </button>
@@ -650,6 +770,27 @@ export default function InboxView({
               <button onClick={() => bulkAction("trash")} title="Delete" className={BULK_BTN}>
                 <Trash2 className="h-4 w-4" />
               </button>
+              {/* Bulk-link selected emails to a job (WEB-257). */}
+              <Menu>
+                <MenuButton title="Link to job" className={BULK_BTN}>
+                  <LinkIcon className="h-4 w-4" />
+                </MenuButton>
+                <MenuItems align="start" width={220} className="max-h-64 overflow-y-auto">
+                  {linkJobs.length === 0 ? (
+                    <div className="px-4 py-2 text-[13px] text-faint">No jobs yet</div>
+                  ) : (
+                    linkJobs.map((j) => (
+                      <button
+                        key={j.id}
+                        onClick={() => bulkLinkTo(j.id)}
+                        className="flex w-full items-center px-4 py-2 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"
+                      >
+                        <span className="truncate">{j.label}</span>
+                      </button>
+                    ))
+                  )}
+                </MenuItems>
+              </Menu>
               <button
                 onClick={() => setSelectedEmails(new Set())}
                 className="ml-auto rounded-md px-2 py-1 text-[12px] text-muted hover:text-ink"
@@ -661,11 +802,13 @@ export default function InboxView({
           <div className="min-h-0 flex-1 overflow-y-auto py-1">
             {visible.length === 0 ? (
               <p className="px-4 py-6 text-center text-[13px] text-faint">
-                {debouncedQuery
-                  ? `No results for "${debouncedQuery}".`
-                  : filter === "unread"
-                    ? "No unread conversations."
-                    : "No conversations yet."}
+                {needsLinkingOnly
+                  ? "Nothing needs linking — every customer email is attached to a job."
+                  : debouncedQuery
+                    ? `No results for "${debouncedQuery}".`
+                    : filter === "unread"
+                      ? "No unread conversations."
+                      : "No conversations yet."}
               </p>
             ) : (
               visible.map((t) => {
@@ -714,6 +857,7 @@ export default function InboxView({
                           <span className="text-faint">{sm.label}</span>
                           {t.preview ? ` · ${t.preview}` : ""}
                         </span>
+                        {t.kind === "email" && t.threadId ? <LinkBadge state={linkMap[t.threadId]} /> : null}
                       </div>
                     </div>
                   </div>
