@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthContext } from "@/lib/auth";
+import { deriveAccess } from "@/lib/access";
 import type { StaffCapability } from "@/lib/team-types";
 
 /**
@@ -34,8 +36,21 @@ export async function inviteStaff(
   return { error: null };
 }
 
-/** Cancel an unclaimed invite (admin-only via the RLS delete policy). */
+/**
+ * Cancel an unclaimed invite. The RLS delete policy (migration 048) already
+ * scopes this to `is_account_admin(auth.uid())` + same account + unclaimed, so
+ * that stays the real boundary. WEB-340 adds a server-side admin check on top
+ * so this refuses non-admins explicitly — matching the server-guarded
+ * remove_staff / set_staff_role RPCs beside it, rather than trusting RLS alone.
+ * `isAdmin` (owner|admin) mirrors the policy's `is_account_admin` exactly, so
+ * no legitimate admin is ever blocked.
+ */
 export async function cancelStaffInvite(inviteId: string): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).isAdmin)
+    return { error: "You don't have permission to cancel invites." };
+
   const supabase = await createClient();
   const { error } = await supabase.from("staff_invites").delete().eq("id", inviteId);
   if (error) return { error: error.message };

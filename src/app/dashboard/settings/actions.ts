@@ -48,12 +48,15 @@ export async function updateBranding(input: {
   invoice_secondary_color: string;
   invoice_button_text: string;
 }): Promise<{ error: string | null }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "Not signed in" };
+  // WEB-340: gate invoice branding server-side (was UI-only). Owners/admins
+  // always pass (canCapability short-circuits on role); employees need the
+  // invoice_branding grant — matching the profile page's `canBranding` gate.
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("invoice_branding"))
+    return { error: "You don't have permission to edit invoice branding." };
 
+  const supabase = await createClient();
   const { error } = await supabase
     .from("electricians")
     .update({
@@ -61,7 +64,7 @@ export async function updateBranding(input: {
       invoice_secondary_color: input.invoice_secondary_color || null,
       invoice_button_text: input.invoice_button_text.trim() || null,
     })
-    .eq("id", user.id);
+    .eq("id", ctx.userId);
   if (error) return { error: error.message };
 
   revalidatePath("/dashboard/settings");
