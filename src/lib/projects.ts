@@ -154,13 +154,22 @@ export async function listLinkableJobs(_ctx: AuthCtx): Promise<{ id: string; nam
   return ((data ?? []) as any[]).map((j) => ({ id: j.id, name: j.customer_name || j.contacts?.name || "Job" }));
 }
 
-/** Certificates linked to a project (WEB-223). */
+/**
+ * Certificates linked to a project (WEB-223) — either directly (project_id) OR
+ * through one of the project's jobs (WEB-353). A cert attached to a job that
+ * belongs to the project should surface here even if its project_id was never
+ * set manually, so the project's Certificates section is complete.
+ */
 export async function listProjectCerts(projectId: string): Promise<{ id: string; type: string; status: string | null }[]> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("eicr_certificates")
-    .select("id, certificate_type, status")
-    .eq("project_id", projectId);
+  const { data: jobRows } = await supabase.from("jobs").select("id").eq("project_id", projectId);
+  const jobIds = ((jobRows ?? []) as { id: string }[]).map((j) => j.id);
+
+  let query = supabase.from("eicr_certificates").select("id, certificate_type, status");
+  query = jobIds.length
+    ? query.or(`project_id.eq.${projectId},job_id.in.(${jobIds.join(",")})`)
+    : query.eq("project_id", projectId);
+  const { data } = await query;
   return ((data ?? []) as { id: string; certificate_type: string | null; status: string | null }[]).map((c) => ({
     id: c.id,
     type: (c.certificate_type ?? "cert").toUpperCase(),
