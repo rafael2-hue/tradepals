@@ -119,12 +119,24 @@ export async function linkDocument(
   if (!ctx) return { error: "Not signed in" };
   const col = type === "job" ? "job_id" : type === "project" ? "project_id" : "contact_id";
   const supabase = await createClient();
-  const { error } = await supabase
+  // WEB-339: when attaching (recordId != null) prove the target record resolves to
+  // a row the caller may access (RLS-scoped read) before writing the FK — otherwise
+  // a caller could point their own document at another business's job/project/contact.
+  if (recordId) {
+    const targetTable = type === "job" ? "jobs" : type === "project" ? "projects" : "contacts";
+    const { data: target } = await supabase.from(targetTable).select("id").eq("id", recordId).maybeSingle();
+    if (!target) return { error: "Record not found" };
+  }
+  // Mutated document stays owner-scoped; require a row back so an RLS-blocked /
+  // foreign document is denied explicitly rather than silently no-op'ing.
+  const { data: updated, error } = await supabase
     .from("documents")
     .update({ [col]: recordId })
     .eq("id", id)
-    .eq("electrician_id", ctx.userId);
+    .eq("electrician_id", ctx.userId)
+    .select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0) return { error: "Document not found" };
   revalidatePath("/dashboard/documents");
   return { error: null };
 }

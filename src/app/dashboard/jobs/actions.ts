@@ -132,8 +132,21 @@ export async function linkCertToJob(jobId: string, certId: string): Promise<{ er
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  const { error } = await supabase.from("eicr_certificates").update({ job_id: jobId }).eq("id", certId);
+  // WEB-339: prove the target job resolves to a row the caller may access (RLS
+  // scopes jobs to owner OR assignee) before pointing a cert at it — otherwise a
+  // caller could attach their cert to another business's job (cross-record IDOR).
+  const { data: job } = await supabase.from("jobs").select("id").eq("id", jobId).maybeSingle();
+  if (!job) return { error: "Job not found" };
+  // Scope the mutated cert to the caller (certs are owner-scoped) and require a
+  // row to come back, so an RLS-blocked / foreign cert is denied explicitly.
+  const { data: updated, error } = await supabase
+    .from("eicr_certificates")
+    .update({ job_id: jobId })
+    .eq("id", certId)
+    .eq("electrician_id", ctx.userId)
+    .select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0) return { error: "Certificate not found" };
   revalidate(jobId);
   revalidatePath("/dashboard/certificates");
   revalidatePath("/dashboard/projects"); // WEB-254 — a job's cert links show on its project
@@ -144,8 +157,15 @@ export async function unlinkCertFromJob(jobId: string, certId: string): Promise<
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  const { error } = await supabase.from("eicr_certificates").update({ job_id: null }).eq("id", certId);
+  // WEB-339: scope the write to a cert the caller owns; deny explicitly if none.
+  const { data: updated, error } = await supabase
+    .from("eicr_certificates")
+    .update({ job_id: null })
+    .eq("id", certId)
+    .eq("electrician_id", ctx.userId)
+    .select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0) return { error: "Certificate not found" };
   revalidate(jobId);
   revalidatePath("/dashboard/certificates");
   revalidatePath("/dashboard/projects"); // WEB-254 — a job's cert links show on its project

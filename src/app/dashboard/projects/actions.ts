@@ -254,8 +254,20 @@ export async function linkJobToProject(projectId: string, jobId: string): Promis
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  const { error } = await supabase.from("jobs").update({ project_id: projectId }).eq("id", jobId);
+  // WEB-339: prove the target project resolves to a caller-visible row (RLS scopes
+  // projects to creator + account admins + members) before pointing a job at it —
+  // otherwise a caller could file their job under another business's project.
+  const { data: proj } = await supabase.from("projects").select("id").eq("id", projectId).maybeSingle();
+  if (!proj) return { error: "Project not found" };
+  // Scope the mutated job to a row the caller may update (RLS: owner OR assignee)
+  // and require a row back, so an RLS-blocked / foreign job is denied explicitly.
+  const { data: updated, error } = await supabase
+    .from("jobs")
+    .update({ project_id: projectId })
+    .eq("id", jobId)
+    .select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0) return { error: "Job not found" };
   // Cascade the project onto that job's certificates (WEB-353) so the project's
   // Certificates section is complete and project-keyed reporting + the WEB-265
   // cert-retention rules stay correct. Additive; eicr_certificates is shared with
@@ -272,8 +284,15 @@ export async function unlinkJobFromProject(projectId: string, jobId: string): Pr
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  const { error } = await supabase.from("jobs").update({ project_id: null }).eq("id", jobId);
+  // WEB-339: scope the write to a job the caller may update (RLS: owner OR
+  // assignee); deny explicitly if no such row.
+  const { data: updated, error } = await supabase
+    .from("jobs")
+    .update({ project_id: null })
+    .eq("id", jobId)
+    .select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0) return { error: "Job not found" };
   // Reverse the cascade (WEB-353): drop the project from this job's certs, but ONLY
   // where they still point at THIS project — never blank a cert that was manually
   // re-linked to a different project. Reversible + additive for the shared mobile app.
@@ -294,8 +313,20 @@ export async function linkCertToProject(projectId: string, certId: string): Prom
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  const { error } = await supabase.from("eicr_certificates").update({ project_id: projectId }).eq("id", certId);
+  // WEB-339: target project must resolve to a caller-visible row (RLS-scoped)
+  // before a cert is filed under it.
+  const { data: proj } = await supabase.from("projects").select("id").eq("id", projectId).maybeSingle();
+  if (!proj) return { error: "Project not found" };
+  // Scope the mutated cert to the caller (certs are owner-scoped); require a row
+  // back so an RLS-blocked / foreign cert is denied explicitly.
+  const { data: updated, error } = await supabase
+    .from("eicr_certificates")
+    .update({ project_id: projectId })
+    .eq("id", certId)
+    .eq("electrician_id", ctx.userId)
+    .select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0) return { error: "Certificate not found" };
   await logEvent(supabase, projectId, ctx.userId, "cert_linked", "Certificate linked");
   revalidate(projectId);
   revalidatePath("/dashboard/certificates");
@@ -306,8 +337,15 @@ export async function unlinkCertFromProject(projectId: string, certId: string): 
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  const { error } = await supabase.from("eicr_certificates").update({ project_id: null }).eq("id", certId);
+  // WEB-339: scope the write to a cert the caller owns; deny explicitly if none.
+  const { data: updated, error } = await supabase
+    .from("eicr_certificates")
+    .update({ project_id: null })
+    .eq("id", certId)
+    .eq("electrician_id", ctx.userId)
+    .select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0) return { error: "Certificate not found" };
   revalidate(projectId);
   revalidatePath("/dashboard/certificates");
   return { error: null };
