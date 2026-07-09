@@ -8,6 +8,8 @@ import {
   resolveCustomerEmail,
   type JobCustomerFields,
 } from "@/lib/job-customer";
+import { getLinkedEmailsForJobs, type LinkedEmail } from "@/lib/email-links";
+import { listCustomerAttachments, type DocItem } from "@/lib/documents";
 
 export type { Customer } from "@/lib/customers-types";
 
@@ -193,6 +195,9 @@ export type CustomerDetail = {
   certs: LinkedCert[];
   invoices: CustomerInvoiceRow[];
   quotes: CustomerQuoteRow[];
+  // Records already linked to the customer, surfaced on the 360 view (WEB-252).
+  emails: LinkedEmail[];
+  documents: DocItem[];
 };
 
 async function buildDetail(
@@ -247,7 +252,14 @@ async function buildDetail(
     }));
   }
 
-  return { customer, isContact, history, certs, invoices, quotes };
+  // Emails + documents already linked to the customer, never surfaced before (WEB-252).
+  // Read-only joins — emails via the customer's job ids, documents via contact_id ∪ job_id.
+  const [emails, documents] = await Promise.all([
+    getLinkedEmailsForJobs(jobIds),
+    customer.contactId ? listCustomerAttachments(customer.contactId, jobIds) : Promise.resolve([] as DocItem[]),
+  ]);
+
+  return { customer, isContact, history, certs, invoices, quotes, emails, documents };
 }
 
 export async function getCustomer(ctx: AuthCtx, key: string): Promise<CustomerDetail | null> {

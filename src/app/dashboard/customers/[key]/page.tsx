@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShieldCheck } from "@/lib/icons";
+import { ShieldCheck, Mail } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getCustomer, listContactsLite, findContactDuplicates } from "@/lib/customers";
@@ -23,6 +23,7 @@ import CustomerTags from "@/components/dashboard/CustomerTags";
 import DuplicateWarning from "@/components/dashboard/DuplicateWarning";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 import ContactNotes from "@/components/dashboard/ContactNotes";
+import CustomerDocuments from "@/components/dashboard/CustomerDocuments";
 import JobActivity from "@/components/dashboard/JobActivity";
 
 export const dynamic = "force-dynamic";
@@ -55,7 +56,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     );
   }
 
-  const { customer: c, history, certs, invoices, quotes } = detail;
+  const { customer: c, history, certs, invoices, quotes, emails, documents } = detail;
   const cid = c.contactId; // first-class contact → inline-editable (WEB-242)
   const displayName = c.name.trim() || "New customer"; // breadcrumb/title; the heading stays empty → placeholder (WEB-250)
   const [others, staff, contactNotes, contactEvents, duplicates] = await Promise.all([
@@ -404,6 +405,44 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                       </span>
                     ))}
                   </div>
+                </CollapsibleCard>
+              ) : null}
+
+              {/* Emails already linked to the customer's jobs (WEB-252) — read-only,
+                  each opens the Inbox thread like the Job record's linked-emails card. */}
+              {emails.length > 0 ? (
+                <CollapsibleCard title="Linked emails" count={emails.length}>
+                  <div className="space-y-2.5">
+                    {emails.map((e) => (
+                      <Link
+                        key={e.id}
+                        href="/dashboard/inbox"
+                        className="block rounded-xl border border-line bg-paper px-3.5 py-2.5 transition-colors hover:border-ink/20"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <Mail className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+                            <span className="truncate text-[13px] font-medium text-ink">{e.subject || "(no subject)"}</span>
+                          </span>
+                          {e.createdAt ? (
+                            <span className="shrink-0 text-[11px] text-faint">
+                              {new Date(e.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                            </span>
+                          ) : null}
+                        </div>
+                        {e.fromEmail ? <p className="mt-0.5 truncate text-[12px] text-muted">{e.fromEmail}</p> : null}
+                        {e.snippet ? <p className="mt-1 line-clamp-2 text-[12px] text-faint">{e.snippet}</p> : null}
+                      </Link>
+                    ))}
+                  </div>
+                </CollapsibleCard>
+              ) : null}
+
+              {/* Documents linked to the customer or their jobs (WEB-252) — read-only,
+                  click opens the file via a signed URL. */}
+              {documents.length > 0 ? (
+                <CollapsibleCard title="Documents" count={documents.length}>
+                  <CustomerDocuments docs={documents} />
                 </CollapsibleCard>
               ) : null}
 
