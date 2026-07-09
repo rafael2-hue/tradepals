@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Copy, Trash2, Star, Archive, Link, ArrowUpDown } from "@/lib/icons";
 import { deleteContact, duplicateContact, setContactFavourite, setContactArchived } from "@/app/dashboard/customers/actions";
@@ -8,6 +8,8 @@ import { RowMenu, RowDots, CMItem, CMSep } from "./ContextMenu";
 import { LabelChip } from "./StatusBadge";
 import { useAuth } from "./AuthProvider";
 import { useCustomersFilter } from "./CustomersFilter";
+import DisplayProperties from "./DisplayProperties";
+import { useColumnVisibility, type ColumnDef } from "@/lib/use-column-visibility";
 
 function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", {
@@ -38,9 +40,26 @@ export default function CustomersTable() {
       router.refresh();
     });
 
+  // Column picker (WEB-179) — value column only exists when the user can see money.
+  const columns = useMemo<ColumnDef[]>(
+    () => [
+      { key: "customer", label: "Customer", always: true },
+      { key: "contact", label: "Contact" },
+      { key: "address", label: "Address" },
+      { key: "jobs", label: "Jobs" },
+      ...(canViewMoney ? [{ key: "value", label: "Lifetime value" } as ColumnDef] : []),
+    ],
+    [canViewMoney],
+  );
+  const { isVisible, toggle, reset } = useColumnVisibility("customers", columns);
+
   return (
-    <div className="-mx-5">
+    <div>
+      <div className="mb-3 flex justify-end">
+        <DisplayProperties columns={columns} isVisible={isVisible} toggle={toggle} reset={reset} />
+      </div>
       {/* -mx-5 offsets the px-5 cells so content aligns to the shared gutter (#15). */}
+      <div className="-mx-5">
       <table className="w-full text-left">
         <thead>
           <tr className="text-[12px] text-faint">
@@ -49,14 +68,16 @@ export default function CustomersTable() {
                 Customer <ArrowUpDown className="h-3 w-3" />
               </button>
             </th>
-            <th className="hidden px-5 py-3 font-medium md:table-cell">Contact</th>
-            <th className="hidden px-5 py-3 font-medium lg:table-cell">Address</th>
-            <th className="px-5 py-3 text-right font-medium">
-              <button onClick={() => toggleSort("jobs")} className="ml-auto flex items-center gap-1 hover:text-ink">
-                Jobs <ArrowUpDown className="h-3 w-3" />
-              </button>
-            </th>
-            {canViewMoney ? (
+            {isVisible("contact") ? <th className="hidden px-5 py-3 font-medium md:table-cell">Contact</th> : null}
+            {isVisible("address") ? <th className="hidden px-5 py-3 font-medium lg:table-cell">Address</th> : null}
+            {isVisible("jobs") ? (
+              <th className="px-5 py-3 text-right font-medium">
+                <button onClick={() => toggleSort("jobs")} className="ml-auto flex items-center gap-1 hover:text-ink">
+                  Jobs <ArrowUpDown className="h-3 w-3" />
+                </button>
+              </th>
+            ) : null}
+            {canViewMoney && isVisible("value") ? (
               <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">
                 <button onClick={() => toggleSort("value")} className="ml-auto flex items-center gap-1 hover:text-ink">
                   Lifetime <ArrowUpDown className="h-3 w-3" />
@@ -129,10 +150,16 @@ export default function CustomersTable() {
                         </span>
                       ) : null}
                     </td>
-                    <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">{c.email || c.phone || "—"}</td>
-                    <td className="hidden px-5 py-3.5 text-[13px] text-muted lg:table-cell">{c.address || "—"}</td>
-                    <td className="px-5 py-3.5 text-right text-[13px] text-ink">{c.jobCount}</td>
-                    {canViewMoney ? (
+                    {isVisible("contact") ? (
+                      <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">{c.email || c.phone || "—"}</td>
+                    ) : null}
+                    {isVisible("address") ? (
+                      <td className="hidden px-5 py-3.5 text-[13px] text-muted lg:table-cell">{c.address || "—"}</td>
+                    ) : null}
+                    {isVisible("jobs") ? (
+                      <td className="px-5 py-3.5 text-right text-[13px] text-ink">{c.jobCount}</td>
+                    ) : null}
+                    {canViewMoney && isVisible("value") ? (
                       <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">
                         {c.lifetimeValue ? gbp(c.lifetimeValue) : "—"}
                       </td>
@@ -147,6 +174,7 @@ export default function CustomersTable() {
           )}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

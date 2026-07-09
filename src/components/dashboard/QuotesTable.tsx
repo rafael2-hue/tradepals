@@ -6,8 +6,17 @@ import { Search, Download, ArrowRight, Copy } from "@/lib/icons";
 import { QUOTE_STAGE_META, type QuoteRow, type QuoteStage } from "@/lib/quotes-types";
 import { StatusBadge } from "./StatusBadge";
 import { RowMenu, RowDots, CMItem } from "./ContextMenu";
+import DisplayProperties from "./DisplayProperties";
+import { useColumnVisibility, type ColumnDef } from "@/lib/use-column-visibility";
 
 const STAGES: QuoteStage[] = ["estimate", "official"];
+
+const QUOTE_COLUMNS: ColumnDef[] = [
+  { key: "customer", label: "Customer", always: true },
+  { key: "stage", label: "Stage" },
+  { key: "value", label: "Value" },
+  { key: "date", label: "Date" },
+];
 
 function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n);
@@ -53,6 +62,8 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
     ...STAGES.map((s) => ({ key: s, label: QUOTE_STAGE_META[s].label })),
   ];
 
+  const { isVisible, toggle, reset } = useColumnVisibility("quotes", QUOTE_COLUMNS);
+
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2.5">
@@ -73,9 +84,12 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
             </button>
           ))}
         </div>
-        <button onClick={exportCsv} className="ml-auto flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink">
-          <Download className="h-4 w-4" /> Export
-        </button>
+        <div className="ml-auto flex items-center gap-2.5">
+          <DisplayProperties columns={QUOTE_COLUMNS} isVisible={isVisible} toggle={toggle} reset={reset} />
+          <button onClick={exportCsv} className="flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink">
+            <Download className="h-4 w-4" /> Export
+          </button>
+        </div>
       </div>
 
       <div className="mt-4">
@@ -83,9 +97,9 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
           <thead>
             <tr className="text-[12px] text-faint">
               <th className="px-5 py-3 font-medium">Customer</th>
-              <th className="px-5 py-3 font-medium">Stage</th>
-              <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Value</th>
-              <th className="hidden px-5 py-3 text-right font-medium md:table-cell">Date</th>
+              {isVisible("stage") ? <th className="px-5 py-3 font-medium">Stage</th> : null}
+              {isVisible("value") ? <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Value</th> : null}
+              {isVisible("date") ? <th className="hidden px-5 py-3 text-right font-medium md:table-cell">Date</th> : null}
               <th className="w-8 px-2" />
             </tr>
           </thead>
@@ -109,12 +123,18 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
                   <RowMenu key={r.id} menu={rowMenu} width={210}>
                   <tr onClick={() => router.push(`/dashboard/quotes/${r.id}`)} className="group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
                     <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
-                    <td className="px-5 py-3.5">
-                      <StatusBadge {...chip} />
-                      {r.invoiced ? <StatusBadge kind="done" label="Invoiced" size="sm" className="ml-3" /> : null}
-                    </td>
-                    <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">{r.value ? gbp(r.value) : "—"}</td>
-                    <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">{r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}</td>
+                    {isVisible("stage") ? (
+                      <td className="px-5 py-3.5">
+                        <StatusBadge {...chip} />
+                        {r.invoiced ? <StatusBadge kind="done" label="Invoiced" size="sm" className="ml-3" /> : null}
+                      </td>
+                    ) : null}
+                    {isVisible("value") ? (
+                      <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">{r.value ? gbp(r.value) : "—"}</td>
+                    ) : null}
+                    {isVisible("date") ? (
+                      <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">{r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}</td>
+                    ) : null}
                     <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                       <RowDots menu={rowMenu} />
                     </td>

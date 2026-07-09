@@ -8,11 +8,22 @@ import { updateProjectStatus, deleteProject, duplicateProject, setProjectFavouri
 import { StatusBadge } from "./StatusBadge";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
 import { useAuth } from "./AuthProvider";
+import DisplayProperties from "./DisplayProperties";
+import { useColumnVisibility, type ColumnDef } from "@/lib/use-column-visibility";
 
 /** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
 function copyLink(path: string) {
   void navigator.clipboard?.writeText(window.location.origin + path);
 }
+
+const PROJECT_COLUMNS: ColumnDef[] = [
+  { key: "project", label: "Project", always: true },
+  { key: "customer", label: "Customer" },
+  { key: "status", label: "Status" },
+  { key: "jobs", label: "Jobs" },
+  { key: "members", label: "Members" },
+  { key: "updated", label: "Updated" },
+];
 
 /** Projects list (WEB-98). Borderless table (#7), mirrors JobsTable. */
 export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
@@ -42,8 +53,13 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
     setSort((s) => (s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: key === "name" ? 1 : -1 }));
   }
 
+  const { isVisible, toggle, reset } = useColumnVisibility("projects", PROJECT_COLUMNS);
+
   return (
     <div>
+      <div className="mb-3 flex justify-end">
+        <DisplayProperties columns={PROJECT_COLUMNS} isVisible={isVisible} toggle={toggle} reset={reset} />
+      </div>
       <div className="-mx-5">
         <table className="w-full text-left">
           <thead>
@@ -53,15 +69,17 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                   Project <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
-              <th className="hidden px-5 py-3 font-medium md:table-cell">Customer</th>
-              <th className="px-5 py-3 font-medium">Status</th>
-              <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Jobs</th>
-              <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Members</th>
-              <th className="hidden px-5 py-3 text-right font-medium md:table-cell">
-                <button onClick={() => toggleSort("date")} className="ml-auto flex items-center gap-1 hover:text-ink">
-                  Updated <ArrowUpDown className="h-3 w-3" />
-                </button>
-              </th>
+              {isVisible("customer") ? <th className="hidden px-5 py-3 font-medium md:table-cell">Customer</th> : null}
+              {isVisible("status") ? <th className="px-5 py-3 font-medium">Status</th> : null}
+              {isVisible("jobs") ? <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Jobs</th> : null}
+              {isVisible("members") ? <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Members</th> : null}
+              {isVisible("updated") ? (
+                <th className="hidden px-5 py-3 text-right font-medium md:table-cell">
+                  <button onClick={() => toggleSort("date")} className="ml-auto flex items-center gap-1 hover:text-ink">
+                    Updated <ArrowUpDown className="h-3 w-3" />
+                  </button>
+                </th>
+              ) : null}
               <th className="w-8 px-2" />
             </tr>
           </thead>
@@ -129,15 +147,25 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                       <div className="text-[13px] font-medium text-ink">{r.name}</div>
                       {r.clientCompany ? <div className="text-[12px] text-faint">{r.clientCompany}</div> : null}
                     </td>
-                    <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">{r.customerName || "—"}</td>
-                    <td className="px-5 py-3.5">
-                      <StatusBadge {...chip} />
-                    </td>
-                    <td className="hidden px-5 py-3.5 text-right text-[13px] text-muted sm:table-cell">{r.jobCount}</td>
-                    <td className="hidden px-5 py-3.5 text-right text-[13px] text-muted sm:table-cell">{r.memberCount}</td>
-                    <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">
-                      {new Date(r.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
-                    </td>
+                    {isVisible("customer") ? (
+                      <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">{r.customerName || "—"}</td>
+                    ) : null}
+                    {isVisible("status") ? (
+                      <td className="px-5 py-3.5">
+                        <StatusBadge {...chip} />
+                      </td>
+                    ) : null}
+                    {isVisible("jobs") ? (
+                      <td className="hidden px-5 py-3.5 text-right text-[13px] text-muted sm:table-cell">{r.jobCount}</td>
+                    ) : null}
+                    {isVisible("members") ? (
+                      <td className="hidden px-5 py-3.5 text-right text-[13px] text-muted sm:table-cell">{r.memberCount}</td>
+                    ) : null}
+                    {isVisible("updated") ? (
+                      <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">
+                        {new Date(r.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                      </td>
+                    ) : null}
                     <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                       <RowDots menu={rowMenu} />
                     </td>

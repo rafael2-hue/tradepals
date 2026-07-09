@@ -10,6 +10,8 @@ import { Menu, MenuButton, MenuItems } from "./Menu";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep, useCMClose } from "./ContextMenu";
 import Avatar from "./Avatar";
 import { useJobsFilter } from "./JobsFilter";
+import DisplayProperties from "./DisplayProperties";
+import { useColumnVisibility, type ColumnDef } from "@/lib/use-column-visibility";
 
 const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 const PRIORITIES: { label: string; level: PriorityLevel }[] = [
@@ -131,6 +133,21 @@ export default function JobsTable() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, startBulk] = useTransition();
   const [dragId, setDragId] = useState<string | null>(null);
+
+  // Column picker (WEB-179) — Assigned/Value only exist for the right roles.
+  const columns = useMemo<ColumnDef[]>(
+    () => [
+      { key: "job", label: "Job", always: true },
+      { key: "customer", label: "Customer" },
+      { key: "address", label: "Address" },
+      { key: "status", label: "Status" },
+      ...(isAdmin ? [{ key: "assigned", label: "Assigned" } as ColumnDef] : []),
+      ...(canViewMoney ? [{ key: "value", label: "Value" } as ColumnDef] : []),
+      { key: "date", label: "Date" },
+    ],
+    [isAdmin, canViewMoney],
+  );
+  const { isVisible, toggle, reset } = useColumnVisibility("jobs", columns);
 
   const sorted = useMemo(() => {
     const out = [...filtered];
@@ -309,6 +326,10 @@ export default function JobsTable() {
         </div>
       ) : (
         <>
+          {/* Column picker (WEB-179) — list view only (the board has no columns). */}
+          <div className="mb-3 flex justify-end">
+            <DisplayProperties columns={columns} isVisible={isVisible} toggle={toggle} reset={reset} />
+          </div>
           {/* -mx-5 offsets the cells' px-5 so content aligns to the shared gutter (#15). */}
           <div className="-mx-5">
             <table className="w-full text-left">
@@ -330,22 +351,24 @@ export default function JobsTable() {
                       Job <ArrowUpDown className="h-3 w-3" />
                     </button>
                   </th>
-                  <th className="hidden px-5 py-3 font-medium md:table-cell">Customer</th>
-                  <th className="hidden px-5 py-3 font-medium lg:table-cell">Address</th>
-                  <th className="px-5 py-3 font-medium">Status</th>
-                  {isAdmin ? <th className="hidden px-5 py-3 font-medium md:table-cell">Assigned</th> : null}
-                  {canViewMoney ? (
+                  {isVisible("customer") ? <th className="hidden px-5 py-3 font-medium md:table-cell">Customer</th> : null}
+                  {isVisible("address") ? <th className="hidden px-5 py-3 font-medium lg:table-cell">Address</th> : null}
+                  {isVisible("status") ? <th className="px-5 py-3 font-medium">Status</th> : null}
+                  {isAdmin && isVisible("assigned") ? <th className="hidden px-5 py-3 font-medium md:table-cell">Assigned</th> : null}
+                  {canViewMoney && isVisible("value") ? (
                     <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">
                       <button onClick={() => toggleSort("value")} className="ml-auto flex items-center gap-1 hover:text-ink">
                         Value <ArrowUpDown className="h-3 w-3" />
                       </button>
                     </th>
                   ) : null}
-                  <th className="hidden px-5 py-3 text-right font-medium md:table-cell">
-                    <button onClick={() => toggleSort("date")} className="ml-auto flex items-center gap-1 hover:text-ink">
-                      Date <ArrowUpDown className="h-3 w-3" />
-                    </button>
-                  </th>
+                  {isVisible("date") ? (
+                    <th className="hidden px-5 py-3 text-right font-medium md:table-cell">
+                      <button onClick={() => toggleSort("date")} className="ml-auto flex items-center gap-1 hover:text-ink">
+                        Date <ArrowUpDown className="h-3 w-3" />
+                      </button>
+                    </th>
+                  ) : null}
                   <th className="w-8 px-2" />
                 </tr>
               </thead>
@@ -456,24 +479,30 @@ export default function JobsTable() {
                             <span className="mt-0.5 block truncate text-[12px] text-muted md:hidden">{r.customer}</span>
                           ) : null}
                         </td>
-                        <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">{r.customer || "—"}</td>
-                        <td className="hidden px-5 py-3.5 text-[13px] text-muted lg:table-cell">{r.address || "—"}</td>
-                        <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
-                          <Menu>
-                            <MenuButton className="rounded-full p-0.5 transition-colors hover:bg-paper data-[open]:bg-paper">
-                              <StatusBadge {...chip} />
-                            </MenuButton>
-                            <MenuItems align="start" width={190} className="max-h-72 overflow-y-auto">
-                              {pickableStatuses(canViewMoney).map((s) => (
-                                <button key={s} onClick={() => run(() => setJobStatus(r.id, s))} className={PICK_ITEM}>
-                                  <StatusBadge {...JOB_STATUS_META[s]} size="sm" />
-                                  {r.status === s ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
-                                </button>
-                              ))}
-                            </MenuItems>
-                          </Menu>
-                        </td>
-                        {isAdmin ? (
+                        {isVisible("customer") ? (
+                          <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">{r.customer || "—"}</td>
+                        ) : null}
+                        {isVisible("address") ? (
+                          <td className="hidden px-5 py-3.5 text-[13px] text-muted lg:table-cell">{r.address || "—"}</td>
+                        ) : null}
+                        {isVisible("status") ? (
+                          <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
+                            <Menu>
+                              <MenuButton className="rounded-full p-0.5 transition-colors hover:bg-paper data-[open]:bg-paper">
+                                <StatusBadge {...chip} />
+                              </MenuButton>
+                              <MenuItems align="start" width={190} className="max-h-72 overflow-y-auto">
+                                {pickableStatuses(canViewMoney).map((s) => (
+                                  <button key={s} onClick={() => run(() => setJobStatus(r.id, s))} className={PICK_ITEM}>
+                                    <StatusBadge {...JOB_STATUS_META[s]} size="sm" />
+                                    {r.status === s ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                                  </button>
+                                ))}
+                              </MenuItems>
+                            </Menu>
+                          </td>
+                        ) : null}
+                        {isAdmin && isVisible("assigned") ? (
                           <td className="hidden px-5 py-3.5 md:table-cell" onClick={(e) => e.stopPropagation()}>
                             <Menu>
                               <MenuButton className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-muted transition-colors hover:bg-paper hover:text-ink data-[open]:bg-paper">
@@ -494,16 +523,18 @@ export default function JobsTable() {
                             </Menu>
                           </td>
                         ) : null}
-                        {canViewMoney ? (
+                        {canViewMoney && isVisible("value") ? (
                           <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">
                             {r.value ? gbp(r.value) : "—"}
                           </td>
                         ) : null}
-                        <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">
-                          {r.createdAt
-                            ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
-                            : "—"}
-                        </td>
+                        {isVisible("date") ? (
+                          <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">
+                            {r.createdAt
+                              ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+                              : "—"}
+                          </td>
+                        ) : null}
                         <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                           <RowDots menu={rowMenu} />
                         </td>
