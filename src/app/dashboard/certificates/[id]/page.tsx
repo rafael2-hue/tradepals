@@ -14,8 +14,10 @@ import {
 import { isSpecialistType } from "@/lib/specialist-certs";
 import CertificateEditor from "@/components/dashboard/CertificateEditor";
 import SpecialistCertEditor from "@/components/dashboard/SpecialistCertEditor";
+import type { CertLinkJob } from "@/components/dashboard/CertCustomerLinkCard";
 import RecordLinks from "@/components/dashboard/RecordLinks";
 import { getCertJobLinks } from "@/lib/record-links";
+import { listJobs } from "@/lib/jobs";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 
 export const dynamic = "force-dynamic";
@@ -48,11 +50,19 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 
-  const [cert, editFields, links] = await Promise.all([
+  const [cert, editFields, links, allJobs] = await Promise.all([
     getCertificate(ctx, id),
     getCertEditFields(ctx, id),
     getCertJobLinks(id),
+    listJobs(ctx),
   ]);
+
+  // WEB-351 — a lightweight job list for the "Link to job / customer" picker.
+  const jobOptions: CertLinkJob[] = allJobs.map((jb) => {
+    const hint = jb.address?.trim() || jb.jobSummary?.trim() || "";
+    return { id: jb.id, label: hint ? `${jb.customer} — ${hint}` : jb.customer };
+  });
+
   if (!cert) {
     return (
       <div className="px-6 py-10 sm:px-10">
@@ -90,7 +100,17 @@ export default async function CertificateDetailPage({ params }: { params: Promis
 
         <div className="mt-7 grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            {editFields ? <SpecialistCertEditor id={cert.id} type={cert.type} header={editFields} typeData={typeData} /> : null}
+            {editFields ? (
+              <SpecialistCertEditor
+                key={cert.jobId ?? "nolink"}
+                id={cert.id}
+                type={cert.type}
+                header={editFields}
+                typeData={typeData}
+                jobs={jobOptions}
+                linkedJobId={cert.jobId}
+              />
+            ) : null}
           </div>
           <div className="space-y-5">
             {cert.jobId ? (
@@ -127,7 +147,15 @@ export default async function CertificateDetailPage({ params }: { params: Promis
 
       <div className="mt-7 grid gap-6 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
-          {editFields ? <CertificateEditor id={cert.id} seed={editFields} /> : null}
+          {editFields ? (
+            <CertificateEditor
+              key={cert.jobId ?? "nolink"}
+              id={cert.id}
+              seed={editFields}
+              jobs={jobOptions}
+              linkedJobId={cert.jobId}
+            />
+          ) : null}
           <Section title="Installation">
             <dl className="grid gap-3 sm:grid-cols-2">
               <Field label="Client" value={cert.clientName} />
