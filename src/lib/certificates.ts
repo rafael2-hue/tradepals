@@ -34,7 +34,7 @@ type CertListRowDb = {
 const LIST_SELECT =
   "id, job_id, status, certificate_type, certificate_number, client_name, installation_address, date_of_inspection, overall_condition, created_at";
 
-const CERT_TYPES = ["eicr", "eic", "meiwc", "pat", "fire_alarm", "emergency_lighting", "ev_charger"] as const;
+const CERT_TYPES = ["eicr", "eic", "meiwc", "pat", "fire_alarm", "emergency_lighting", "ev_charger", "solar_pv", "battery_storage", "dno_notification"] as const;
 function typeOf(certificate_type: string | null): CertType {
   return (CERT_TYPES as readonly string[]).includes(certificate_type ?? "") ? (certificate_type as CertType) : "eicr";
 }

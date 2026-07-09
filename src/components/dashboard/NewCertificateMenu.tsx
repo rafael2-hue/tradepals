@@ -14,6 +14,8 @@ import { CERT_TYPE_META, type CertType } from "@/lib/certificates-types";
  */
 const STANDARD: CertType[] = ["eicr", "eic", "meiwc"];
 const SPECIALIST: CertType[] = ["pat", "fire_alarm", "emergency_lighting", "ev_charger"];
+// Renewables + grid notification (WEB-356) — same spec-driven editor.
+const RENEWABLES: CertType[] = ["solar_pv", "battery_storage", "dno_notification"];
 
 export default function NewCertificateMenu() {
   const router = useRouter();
@@ -39,6 +41,8 @@ export default function NewCertificateMenu() {
         {STANDARD.map((t) => <Item key={t} type={t} onPick={create} />)}
         <p className="px-3 pb-1 pt-2 text-[11px] font-medium text-faint">Specialist</p>
         {SPECIALIST.map((t) => <Item key={t} type={t} onPick={create} />)}
+        <p className="px-3 pb-1 pt-2 text-[11px] font-medium text-faint">Renewables & DNO</p>
+        {RENEWABLES.map((t) => <Item key={t} type={t} onPick={create} />)}
       </MenuItems>
     </Menu>
   );
