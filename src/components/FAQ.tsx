@@ -25,11 +25,11 @@ const faqs = [
   },
   {
     q: "How do payments work?",
-    a: "Send an invoice in a tap. Customers pay by card or Apple Pay through Stripe. You pay a flat 2.9% only when you get paid, and we never hold a deposit, so the money is yours.",
+    a: "Send an invoice in a tap. Customers pay by card or Apple Pay through Stripe. You pay a flat 3.9% only when you get paid, and we never hold a deposit, so the money is yours.",
   },
   {
     q: "How much does it cost?",
-    a: "Core is £19.99 a month and Grow is £39.99 a month, with a cheaper yearly option. Both start with a free trial. The 2.9% on payments is the only other cost.",
+    a: "Core is £19.99 a month and Grow is £39.99 a month, with a cheaper yearly option. Both start with a free trial. The 3.9% on payments is the only other cost.",
   },
   {
     q: "Is my data safe?",

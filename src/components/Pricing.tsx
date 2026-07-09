@@ -16,7 +16,7 @@ const plans = [
       "AI voice and photo quoting",
       "Your own customer quote link",
       "Invoices with card and Apple Pay",
-      "Flat 2.9% on payments, no monthly fee",
+      "Flat 3.9% on payments, no monthly fee",
       "Accounting sync with FreeAgent, Xero and QuickBooks",
       "Lead passing on the Network",
     ],
@@ -50,7 +50,7 @@ export default function Pricing() {
             Simple pricing. Free to try.
           </h2>
           <p className="mt-4 text-[18px] leading-relaxed text-muted">
-            Start with a free trial. No card needed. You only pay the 2.9% when a
+            Start with a free trial. No card needed. You only pay the 3.9% when a
             customer pays you.
           </p>
 

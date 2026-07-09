@@ -6,7 +6,7 @@ const stats = [
     label: "From a voice note to a quote your customer can accept.",
   },
   {
-    value: "2.9%",
+    value: "3.9%",
     label: "Flat fee on card payments. No monthly card machine charges.",
   },
   {
