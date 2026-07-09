@@ -11,6 +11,7 @@ import {
   Warning,
   Calculator,
   LayoutTemplate,
+  StickyNote,
   type LucideIcon,
 } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
@@ -91,6 +92,7 @@ const CATEGORIES: Category[] = [
     title: "Compliance",
     tools: [
       { name: "RAMS", desc: "Risk assessment + method statement pack — fill a standard electrical template and save it as a PDF.", icon: Warning, href: "/dashboard/tools/rams" },
+      { name: "Danger notification", desc: "Electrical Danger Notification (BS 7671 / GN3) — issue a formal notice for a C1/C2 dangerous condition, print or save to Documents.", icon: StickyNote, href: "/dashboard/tools/edn" },
     ],
   },
 ];
