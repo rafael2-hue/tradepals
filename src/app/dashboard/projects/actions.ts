@@ -26,6 +26,28 @@ async function logEvent(supabase: any, projectId: string, userId: string, type: 
   }
 }
 
+type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * WEB-338 — app-layer ownership gate for Projects mutations (defense-in-depth,
+ * parallel to the jobs fix in WEB-279). Confirms the caller can actually reach
+ * the project before we touch its members / snags / events or link resources to
+ * it, instead of trusting a client-supplied id and leaning on RLS alone.
+ *
+ * Returns true when the project is visible to the caller — their own project, an
+ * account admin's org project, or one they're a member of (exactly what the
+ * projects SELECT policies allow) — and false when it isn't (wrong account /
+ * deleted). Deliberately NOT filtered by `electrician_id = ctx.userId`: the
+ * "Account admins update org projects" RLS policy lets an admin manage a team
+ * member's project, so a hard owner filter would block legitimate in-account
+ * access. The write itself is still RLS-scoped; this just refuses obviously
+ * out-of-account ids up front.
+ */
+async function canAccessProject(supabase: SupabaseServerClient, projectId: string): Promise<boolean> {
+  const { data } = await supabase.from("projects").select("id").eq("id", projectId).maybeSingle();
+  return Boolean(data);
+}
+
 export async function createProject(input: {
   name: string;
   clientCompany?: string;
@@ -94,6 +116,9 @@ export async function duplicateProject(projectId: string): Promise<{ error: stri
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
+  // WEB-338: this read is RLS-scoped (own / admin org / member-visible project),
+  // so a cross-account id returns no row → "Project not found"; the copy is then
+  // always inserted under the caller's own electrician_id below.
   const { data: src } = await supabase
     .from("projects")
     .select("name, client_company, contact_id, site_address, description, starts_on, due_on")
@@ -156,8 +181,14 @@ export async function updateProject(
   if (input.dueOn !== undefined) patch.due_on = input.dueOn || null;
 
   const supabase = await createClient();
-  const { error } = await supabase.from("projects").update(patch).eq("id", id);
+  // WEB-338: scope by RLS (own / account-admin org project) and treat a 0-row
+  // write as "not yours" — surfaces a cross-account id instead of silently
+  // no-op'ing. Not `.eq(electrician_id)`: that would block account admins who
+  // legitimately edit a team member's project.
+  const { data: updated, error } = await supabase.from("projects").update(patch).eq("id", id).select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0)
+    return { error: "Couldn't save — this project may have been removed, or you don't have access to it." };
   revalidate(id);
   return { error: null };
 }
@@ -166,11 +197,15 @@ export async function updateProjectStatus(id: string, status: ProjectStatus): Pr
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  const { error } = await supabase
+  // WEB-338: verify the row is ours (own / admin org project) before logging.
+  const { data: updated, error } = await supabase
     .from("projects")
     .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0)
+    return { error: "Couldn't update — this project may have been removed, or you don't have access to it." };
   await logEvent(supabase, id, ctx.userId, "status", `Marked ${status.replace(/_/g, " ")}`);
   revalidate(id);
   return { error: null };
@@ -180,8 +215,17 @@ export async function deleteProject(id: string): Promise<{ error: string | null 
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  const { error } = await supabase.from("projects").delete().eq("id", id);
+  // WEB-338: delete is owner-only at the DB (no admin-delete policy), so scope
+  // explicitly by electrician_id to mirror that and detect a 0-row (denied) delete.
+  const { data: deleted, error } = await supabase
+    .from("projects")
+    .delete()
+    .eq("id", id)
+    .eq("electrician_id", ctx.userId)
+    .select("id");
   if (error) return { error: error.message };
+  if (!deleted || deleted.length === 0)
+    return { error: "Couldn't delete — this project may have been removed, or you don't have access to it." };
   revalidate();
   return { error: null };
 }
@@ -191,8 +235,11 @@ export async function setProjectFavourite(id: string, favourite: boolean): Promi
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  const { error } = await supabase.from("projects").update({ favourite }).eq("id", id);
+  // WEB-338: RLS-scoped write + 0-row denial detection (own / admin org project).
+  const { data: updated, error } = await supabase.from("projects").update({ favourite }).eq("id", id).select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0)
+    return { error: "Couldn't update — this project may have been removed, or you don't have access to it." };
   revalidate(id);
   return { error: null };
 }
@@ -201,8 +248,11 @@ export async function setProjectArchived(id: string, archived: boolean): Promise
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  const { error } = await supabase.from("projects").update({ archived }).eq("id", id);
+  // WEB-338: RLS-scoped write + 0-row denial detection (own / admin org project).
+  const { data: updated, error } = await supabase.from("projects").update({ archived }).eq("id", id).select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0)
+    return { error: "Couldn't update — this project may have been removed, or you don't have access to it." };
   revalidate(id);
   return { error: null };
 }
@@ -224,6 +274,10 @@ export async function addProjectMember(
     return { error: "Pick a staff member or enter a name." };
 
   const supabase = await createClient();
+  // WEB-338: confirm the project is one the caller can reach before adding a
+  // member for a client-supplied projectId (RLS WITH CHECK still backstops the write).
+  if (!(await canAccessProject(supabase, projectId)))
+    return { error: "Couldn't find that project, or you don't have access to it." };
   const { error } = await supabase.from("project_members").insert({
     project_id: projectId,
     electrician_id: input.electricianId || null,
@@ -244,6 +298,10 @@ export async function removeProjectMember(projectId: string, memberId: string): 
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
+  // WEB-338: confirm the project is one the caller can reach before removing a
+  // member for a client-supplied projectId (RLS still backstops the delete).
+  if (!(await canAccessProject(supabase, projectId)))
+    return { error: "Couldn't find that project, or you don't have access to it." };
   const { error } = await supabase.from("project_members").delete().eq("id", memberId).eq("project_id", projectId);
   if (error) return { error: error.message };
   revalidate(projectId);
@@ -254,11 +312,11 @@ export async function linkJobToProject(projectId: string, jobId: string): Promis
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  // WEB-339: prove the target project resolves to a caller-visible row (RLS scopes
-  // projects to creator + account admins + members) before pointing a job at it —
+  // WEB-338/339: prove the target project resolves to a caller-visible row before
+  // pointing a job at it (defense-in-depth, matches the other project mutations) —
   // otherwise a caller could file their job under another business's project.
-  const { data: proj } = await supabase.from("projects").select("id").eq("id", projectId).maybeSingle();
-  if (!proj) return { error: "Project not found" };
+  if (!(await canAccessProject(supabase, projectId)))
+    return { error: "Couldn't find that project, or you don't have access to it." };
   // Scope the mutated job to a row the caller may update (RLS: owner OR assignee)
   // and require a row back, so an RLS-blocked / foreign job is denied explicitly.
   const { data: updated, error } = await supabase
@@ -313,10 +371,10 @@ export async function linkCertToProject(projectId: string, certId: string): Prom
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
   const supabase = await createClient();
-  // WEB-339: target project must resolve to a caller-visible row (RLS-scoped)
-  // before a cert is filed under it.
-  const { data: proj } = await supabase.from("projects").select("id").eq("id", projectId).maybeSingle();
-  if (!proj) return { error: "Project not found" };
+  // WEB-338/339: target project must resolve to a caller-visible row before a cert
+  // is filed under it and an event logged against it.
+  if (!(await canAccessProject(supabase, projectId)))
+    return { error: "Couldn't find that project, or you don't have access to it." };
   // Scope the mutated cert to the caller (certs are owner-scoped); require a row
   // back so an RLS-blocked / foreign cert is denied explicitly.
   const { data: updated, error } = await supabase
@@ -372,11 +430,16 @@ async function readSnags(supabase: any, projectId: string): Promise<SnagItem[]> 
 
 async function writeSnags(projectId: string, snags: SnagItem[]): Promise<{ error: string | null }> {
   const supabase = await createClient();
-  const { error } = await supabase
+  // WEB-338: gate the snag write on a project the caller can actually update
+  // (RLS: own / admin org project). A 0-row result means it isn't theirs.
+  const { data: updated, error } = await supabase
     .from("projects")
     .update({ snags, updated_at: new Date().toISOString() })
-    .eq("id", projectId);
+    .eq("id", projectId)
+    .select("id");
   if (error) return { error: error.message };
+  if (!updated || updated.length === 0)
+    return { error: "Couldn't save — this project may have been removed, or you don't have access to it." };
   revalidate(projectId);
   return { error: null };
 }
