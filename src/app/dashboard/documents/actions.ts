@@ -16,6 +16,7 @@ export async function addDocument(meta: {
   mime: string;
   jobId?: string | null;
   projectId?: string | null;
+  contactId?: string | null;
   kind?: string | null;
   folderId?: string | null;
 }): Promise<{ error: string | null }> {
@@ -45,6 +46,7 @@ export async function addDocument(meta: {
     mime: meta.mime,
     job_id: meta.jobId ?? null,
     project_id: meta.projectId ?? null,
+    contact_id: meta.contactId ?? null,
     kind: meta.kind ?? null,
     folder_id: meta.folderId ?? null,
   });
