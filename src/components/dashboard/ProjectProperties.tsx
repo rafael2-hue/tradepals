@@ -7,6 +7,7 @@ import { Menu, MenuButton, MenuItems } from "./Menu";
 import { StatusBadge } from "./StatusBadge";
 import { updateProjectStatus, updateProject } from "@/app/dashboard/projects/actions";
 import { PROJECT_STATUS_META, PROJECT_STATUSES, type ProjectStatus } from "@/lib/projects-types";
+import RepeatControl from "./RepeatControl";
 
 const ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 
@@ -176,6 +177,10 @@ export default function ProjectProperties({
           onChange={(e) => run(() => updateProject(projectId, { dueOn: e.target.value || null }))}
           className="rounded-md border border-line bg-canvas px-1.5 py-0.5 text-[13px] text-ink outline-none focus:border-ink/40"
         />
+      </Row>
+      {/* Repeat (WEB-208) — self-contained RRULE control; anchor = Starts / Due. */}
+      <Row label="Repeat">
+        <RepeatControl entity="project" id={projectId} />
       </Row>
     </dl>
   );

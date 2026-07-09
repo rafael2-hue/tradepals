@@ -14,6 +14,7 @@ import {
 } from "@/app/dashboard/jobs/actions";
 import { JOB_STATUS_META, pickableStatuses, type JobStatus, type StaffLite } from "@/lib/jobs-types";
 import { StatusBadge, PriorityBadge, LabelChip, type PriorityLevel } from "./StatusBadge";
+import RepeatControl from "./RepeatControl";
 
 /**
  * Editable record Properties (WEB-115 / WEB-127). Linear-style inline edit: every
@@ -268,6 +269,11 @@ export default function JobProperties({
             ))}
           </MenuItems>
         </Menu>
+      </Row>
+
+      {/* Repeat (WEB-208) — self-contained RRULE control; anchor = the Scheduled date. */}
+      <Row label="Repeat">
+        <RepeatControl entity="job" id={jobId} />
       </Row>
 
       {/* Assignee */}
