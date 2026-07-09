@@ -69,6 +69,38 @@ export async function listCertificates(ctx: AuthCtx): Promise<CertRow[]> {
   }));
 }
 
+/** A certificate whose next-inspection date falls in the future (WEB-354). */
+export type CertReinspection = { id: string; client: string; date: string };
+
+/**
+ * Certs with an upcoming re-inspection date (WEB-354) — plotted on the Schedule
+ * alongside jobs. Scoped to the electrician's own certs like listCertificates.
+ * `date_of_next_inspection` is a date-only string; filter to today-or-later.
+ */
+export async function listCertReinspections(ctx: AuthCtx): Promise<CertReinspection[]> {
+  const supabase = await createClient();
+  const today = new Date().toISOString().slice(0, 10);
+  const { data } = await supabase
+    .from("eicr_certificates")
+    .select("id, client_name, installation_address, date_of_next_inspection")
+    .eq("electrician_id", ctx.userId)
+    .not("date_of_next_inspection", "is", null)
+    .gte("date_of_next_inspection", today)
+    .order("date_of_next_inspection", { ascending: true });
+  return ((data ?? []) as {
+    id: string;
+    client_name: string | null;
+    installation_address: string | null;
+    date_of_next_inspection: string | null;
+  }[])
+    .map((c) => ({
+      id: c.id,
+      client: c.client_name?.trim() || c.installation_address?.trim() || "Certificate",
+      date: (c.date_of_next_inspection ?? "").slice(0, 10),
+    }))
+    .filter((c) => c.date >= today);
+}
+
 export type CertObservation = {
   code?: string;
   description?: string;
