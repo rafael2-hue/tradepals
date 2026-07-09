@@ -77,6 +77,7 @@ import {
   Sun as _Sun,
   Moon as _Moon,
   Desktop as _Desktop,
+  DeviceMobile as _DeviceMobile,
   List as _List,
   Toolbox as _Toolbox,
   Truck as _Truck,
@@ -192,6 +193,7 @@ export const Paperclip = reg(_Paperclip);
 export const Sun = reg(_Sun);
 export const Moon = reg(_Moon);
 export const Desktop = reg(_Desktop);
+export const DeviceMobile = reg(_DeviceMobile);
 export const List = reg(_List);
 export const Toolbox = reg(_Toolbox);
 export const Truck = reg(_Truck);
