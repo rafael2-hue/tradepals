@@ -1,15 +1,17 @@
 import { redirect } from "next/navigation";
 import { requireTabAccess } from "@/lib/auth";
-import { createEmptyCertificate } from "@/app/dashboard/certificates/actions";
+import { createClient } from "@/lib/supabase/server";
 import { CERT_TYPE_META, type CertType } from "@/lib/certificates-types";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Direct certificate creation (WEB-366). A Tools tile links straight here with
- * ?type=<cert type>; we create an empty cert of that type server-side and land on
- * its editor — no list, no re-pick. Reuses `createEmptyCertificate` (exactly as
- * NewCertificateMenu does) so there's a single insert path.
+ * ?type=<cert type>; we insert an empty cert of that type and land on its editor —
+ * no list, no re-pick. The insert is done inline (mirroring createEmptyCertificate)
+ * rather than via that server action, because the action calls revalidatePath, which
+ * Next.js forbids during a render. We redirect straight to the new editor, so
+ * revalidating the list here isn't needed.
  */
 const VALID = new Set(Object.keys(CERT_TYPE_META));
 
@@ -21,6 +23,18 @@ export default async function NewCertificatePage({
   await requireTabAccess("/dashboard/certificates");
   const { type } = await searchParams;
   const certType: CertType = type && VALID.has(type) ? (type as CertType) : "eicr";
-  const res = await createEmptyCertificate(certType);
-  redirect(res.id ? `/dashboard/certificates/${res.id}` : "/dashboard/certificates");
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/dashboard/certificates");
+
+  const { data, error } = await supabase
+    .from("eicr_certificates")
+    .insert({ electrician_id: user.id, certificate_type: certType, status: "in_progress", installation_address: "", type_data: {} })
+    .select("id")
+    .single();
+
+  redirect(error || !data ? "/dashboard/certificates" : `/dashboard/certificates/${data.id}`);
 }
