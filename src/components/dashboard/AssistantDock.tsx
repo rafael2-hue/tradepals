@@ -170,7 +170,8 @@ export default function AssistantDock() {
   // Docked: a persistent right-side column (no backdrop).
   if (docked) {
     return (
-      <aside className="fixed right-0 top-0 z-40 flex h-full w-[380px] flex-col border-l border-line bg-paper shadow-soft">
+      // WEB-322 — max-w clamps so the docked column never swallows a phone screen
+      <aside className="fixed right-0 top-0 z-40 flex h-full w-[380px] max-w-[85vw] flex-col border-l border-line bg-paper shadow-soft">
         {header}
         <div className="min-h-0 flex-1">
           {activeId ? <AssistantChat key={activeId} conversationId={activeId} onPersist={refreshLocal} /> : null}

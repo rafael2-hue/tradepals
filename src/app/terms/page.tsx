@@ -43,13 +43,12 @@ export default function Terms() {
         </section>
 
         <section>
-          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Subscriptions &amp; billing</h2>
+          {/* WEB-326: PAYG pivot — no subscription plans. */}
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Pricing</h2>
           <p>
-            Paid plans (Core £19.99/month, Grow £39.99/month, or the equivalent annual plans) are sold as auto-renewing
-            subscriptions through Apple&rsquo;s App Store. Payment is charged to your Apple ID, and the subscription renews
-            automatically unless you cancel at least 24 hours before the end of the current period. You can manage or cancel
-            anytime in your Apple ID settings. Refunds for App Store purchases are handled by Apple under their terms. Prices
-            may change, and we&rsquo;ll give notice of any change before it applies to you.
+            TradePals is free to use — there are no subscription plans, recurring charges or usage limits. You pay only
+            when a customer pays an invoice through the app (see &ldquo;Invoice payments &amp; commission&rdquo; below).
+            Pricing may change, and we&rsquo;ll give notice of any change before it applies to you.
           </p>
         </section>
 
@@ -58,7 +57,7 @@ export default function Terms() {
           <p>
             TradePals lets a tradesperson collect payment for their invoices from their customers via Stripe. Payments and
             payouts are handled through Stripe (including Stripe Connect). We deduct a flat platform commission of 3.9% of
-            each successfully paid invoice; the remainder is paid out to the tradesperson&rsquo;s connected account. We do
+            each successfully paid invoice; the remainder settles directly in the tradesperson&rsquo;s connected account. We do
             not hold customer deposits, and we are not a bank or payment institution — Stripe is the payment processor, and
             your use of payments is also subject to Stripe&rsquo;s terms.
           </p>

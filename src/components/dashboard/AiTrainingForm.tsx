@@ -41,6 +41,15 @@ function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
   );
 }
 
+// WEB-304 — same comma rules as AmountInput, for the string-typed rate fields:
+// a lone "," with 1-2 trailing digits is a decimal ("12,50"); else thousands.
+function resolveCommas(s: string): string {
+  if (!s.includes(",")) return s;
+  const lone = s.indexOf(",") === s.lastIndexOf(",");
+  if (lone && !s.includes(".") && /,\d{1,2}$/.test(s)) return s.replace(",", ".");
+  return s.replace(/,/g, "");
+}
+
 const RATE_FIELDS: { k: keyof AiTraining; label: string }[] = [
   { k: "hourly_rate", label: "Hourly rate" },
   { k: "out_of_hours_rate", label: "Out-of-hours rate" },
@@ -100,7 +109,8 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                 <input
                   inputMode="decimal"
                   value={t[f.k] as string}
-                  onChange={(e) => set(f.k, e.target.value.replace(/[^0-9.]/g, "") as AiTraining[typeof f.k])}
+                  onChange={(e) => set(f.k, e.target.value.replace(/[^0-9.,]/g, "") as AiTraining[typeof f.k])}
+                  onBlur={() => set(f.k, resolveCommas(t[f.k] as string) as AiTraining[typeof f.k])}
                   placeholder="e.g. 65"
                   className={`${FIELD} pl-7`}
                 />

@@ -125,9 +125,15 @@ export default function GlobalSearch() {
       return;
     }
     const lc = term.toLowerCase();
-    const pages: Result[] = COMMANDS.filter(
-      (c) => c.label.toLowerCase().includes(lc) || c.keywords.includes(lc),
-    ).map((c) => ({
+    // WEB-301 — token-wise matching: every word of the query must appear in
+    // the label+keywords blob, so "cable calc" finds "Cable size calculator"
+    // (contiguous-substring matching missed multi-word queries).
+    const words = lc.split(/\s+/).filter(Boolean);
+    const matches = (label: string, keywords: string) => {
+      const blob = `${label.toLowerCase()} ${keywords}`;
+      return words.every((w) => blob.includes(w));
+    };
+    const pages: Result[] = COMMANDS.filter((c) => matches(c.label, c.keywords)).map((c) => ({
       kind: "Page" as const,
       id: c.href,
       title: c.label,
@@ -135,9 +141,7 @@ export default function GlobalSearch() {
       href: c.href,
       icon: NAV_ICON[c.href] ?? Settings,
     }));
-    const tools: Result[] = TOOLS.filter(
-      (t) => t.label.toLowerCase().includes(lc) || t.keywords.includes(lc),
-    ).map((t) => ({
+    const tools: Result[] = TOOLS.filter((t) => matches(t.label, t.keywords)).map((t) => ({
       kind: "Tool" as const,
       id: t.label,
       title: t.label,
@@ -146,11 +150,17 @@ export default function GlobalSearch() {
       icon: t.icon,
     }));
 
+    // WEB-301 — tools + pages are local: commit them immediately so they show
+    // instantly and can never be taken down by a failed/slow DB fetch (the old
+    // code only setResults after the awaited queries — one rejection and
+    // tools/pages vanished with the spinner stuck).
+    setResults([...tools, ...pages]);
     setLoading(true);
     const handle = setTimeout(async () => {
-      const supabase = createClient();
-      const safe = term.replace(/[%,()*\\:]/g, " ").trim();
-      const like = `*${safe}*`;
+      try {
+        const supabase = createClient();
+        const safe = term.replace(/[%,()*\\:]/g, " ").trim();
+        const like = `*${safe}*`;
       const jobsQuery = supabase.from("jobs").select("id, customer_name, source, quote, official_quote").limit(6);
       const contactsQuery = supabase.from("contacts").select("id, name, email, phone, address").limit(6);
       const [jobs, contacts, certs] = await Promise.all([
@@ -212,8 +222,13 @@ export default function GlobalSearch() {
         })),
       ];
 
-      setResults([...data, ...tools, ...pages]);
-      setLoading(false);
+        setResults([...data, ...tools, ...pages]);
+      } catch {
+        // DB search failed (expired session / network blip) — the local tool
+        // + page results committed above stay on screen instead of vanishing.
+      } finally {
+        setLoading(false);
+      }
     }, 220);
     return () => clearTimeout(handle);
   }, [q]);

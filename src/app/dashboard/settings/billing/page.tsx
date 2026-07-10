@@ -1,11 +1,14 @@
 import { getAuthContext } from "@/lib/auth";
-import { deriveAccess, TIER_LABEL, type SubscriptionTier } from "@/lib/access";
+import { deriveAccess } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 import { SettingsShell, SettingsSection, SettingRow } from "@/components/dashboard/SettingsShell";
 import ConnectOnboarding from "@/components/dashboard/ConnectOnboarding";
 
 export const dynamic = "force-dynamic";
 
+// WEB-326 (PAYG pivot): no plans/subscriptions any more — this page is purely
+// the payment setup surface (Stripe Connect + bank + payouts). Route kept at
+// /settings/billing so existing "connect your bank" links keep working.
 export default async function BillingPage() {
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
@@ -14,28 +17,17 @@ export default async function BillingPage() {
   const supabase = await createClient();
   const { data: row } = await supabase
     .from("electricians")
-    .select("subscription_tier, quotes_used_this_period, stripe_charges_enabled, stripe_payouts_enabled, bank_last4, verification_status")
+    .select("stripe_charges_enabled, stripe_payouts_enabled, bank_last4, verification_status")
     .eq("id", ctx.userId)
     .maybeSingle();
   if (!row) return null;
 
-  const tier = (row.subscription_tier as SubscriptionTier) ?? "free";
   const canBank = access.can("bank_details");
   const yes = (v: string) => <span className="text-[13px] font-medium text-green-700">{v}</span>;
   const no = (v: string) => <span className="text-[13px] text-faint">{v}</span>;
 
   return (
-    <SettingsShell title="Billing & plan" description="Your subscription and payment setup.">
-      <SettingsSection title="Plan">
-        <SettingRow
-          label={TIER_LABEL[tier]}
-          description={`${row.quotes_used_this_period ?? 0} quotes used this period`}
-          divided={false}
-        >
-          <span className="text-[12px] text-faint">Upgrades billed in the app for now</span>
-        </SettingRow>
-      </SettingsSection>
-
+    <SettingsShell title="Payments" description="Card payments, payouts and your bank account.">
       <SettingsSection title="Payments & payouts">
         <SettingRow label="Card payments" description="Take card payments on invoices">
           {row.stripe_charges_enabled ? yes("Ready") : no("Not set up")}

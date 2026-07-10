@@ -51,7 +51,7 @@ export async function getAuthContext(): Promise<AuthState> {
 }
 
 /**
- * Route-level gate for a gated tab. Enforces the same tier/role visibility as
+ * Route-level gate for a gated tab. Enforces the same role/capability visibility as
  * the sidebar so a hidden tab can't be reached by typing its URL — redirects
  * to /login (no session) or /dashboard (not entitled).
  */

@@ -4,7 +4,16 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "@/lib/icons";
 
-const gbp = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n);
+// WEB-304 — keep pence: "£12.50" must not re-render as "£13" after a save
+// (the truncation read as "the field rejected my decimal"). Whole pounds
+// still show clean ("£450", not "£450.00").
+const gbp = (n: number) =>
+  new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency: "GBP",
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(n);
 
 /**
  * Click-to-edit field (WEB-212) — Linear-style inline edit in place. Click the value
@@ -46,9 +55,17 @@ export function InlineField({
   }
   function commit() {
     setEditing(false);
-    if (draft.trim() === value.trim()) return;
+    let out = draft.trim();
+    // WEB-304 — same comma rules as AmountInput: a lone "," with 1-2 trailing
+    // digits is a decimal ("12,50"); otherwise commas are thousands ("1,250").
+    if (money && out.includes(",")) {
+      const lone = out.indexOf(",") === out.lastIndexOf(",");
+      if (lone && !out.includes(".") && /,\d{1,2}$/.test(out)) out = out.replace(",", ".");
+      else out = out.replace(/,/g, "");
+    }
+    if (out === value.trim()) return;
     start(async () => {
-      await onSave(draft.trim());
+      await onSave(out);
       router.refresh();
     });
   }
@@ -74,7 +91,7 @@ export function InlineField({
         type={money ? "text" : inputType}
         inputMode={money ? "decimal" : undefined}
         value={draft}
-        onChange={(e) => setDraft(money ? e.target.value.replace(/[^0-9.]/g, "") : e.target.value)}
+        onChange={(e) => setDraft(money ? e.target.value.replace(/[^0-9.,]/g, "") : e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();

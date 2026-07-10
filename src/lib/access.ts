@@ -11,6 +11,9 @@
  */
 
 // ── Subscription tiers (DB literals: free | starter | pro) ──────────────────
+// WEB-326 (PAYG pivot): there are NO plans any more — every feature is available
+// to every account. The tier type + DB column plumbing stay so existing rows and
+// the mobile app keep compiling/reading, but nothing may gate or render on tier.
 export type SubscriptionTier = "free" | "starter" | "pro";
 
 export const TIER_RANK: Record<SubscriptionTier, number> = {
@@ -19,7 +22,7 @@ export const TIER_RANK: Record<SubscriptionTier, number> = {
   pro: 2,
 };
 
-/** Display names: free → Free, starter → Core, pro → Grow (SPT-365). */
+/** Legacy display names (SPT-365) — kept only so old imports compile; never render these (WEB-326). */
 export const TIER_LABEL: Record<SubscriptionTier, string> = {
   free: "Free",
   starter: "Core",
@@ -37,18 +40,20 @@ export type Feature =
   | "instant_cashout"
   | "certificates";
 
+// WEB-326: every feature is "free" — PAYG has no plans, nothing is tier-gated.
 const FEATURE_MIN_TIER: Record<Feature, SubscriptionTier> = {
   official_quotes: "free",
   invoicing: "free",
   push_notifications: "free",
-  ai_training: "starter",
-  customer_link: "starter",
-  live_quote_session: "starter",
-  activity_timeline: "starter",
-  instant_cashout: "starter",
-  certificates: "pro",
+  ai_training: "free",
+  customer_link: "free",
+  live_quote_session: "free",
+  activity_timeline: "free",
+  instant_cashout: "free",
+  certificates: "free",
 };
 
+/** Always true since WEB-326 (PAYG — no plans). Signature kept for callers. */
 export function hasFeatureAccess(tier: SubscriptionTier, feature: Feature): boolean {
   return TIER_RANK[tier] >= TIER_RANK[FEATURE_MIN_TIER[feature]];
 }

@@ -50,6 +50,10 @@ export default function MoneyTools({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // WEB-324 — new payments no longer accrue a platform balance (destination charges land
+  // direct in the bank). Cash-out is now LEGACY-only: show it solely while there's still an
+  // eligible balance from before the cutover; hide it entirely once that balance is zero.
+  const hasBalance = availableNow > 0;
   const canCashOut = availableNow >= minPounds;
 
   function cashOut() {
@@ -89,14 +93,16 @@ export default function MoneyTools({
   return (
     <div className="mt-4">
       <div className="flex flex-col gap-2.5">
-        <button
-          onClick={cashOut}
-          disabled={pending || !canCashOut}
-          className="flex h-[44px] items-center justify-center gap-2 rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
-        >
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          {canCashOut ? `Cash out ${gbp(availableNow)}` : "Cash out"}
-        </button>
+        {hasBalance ? (
+          <button
+            onClick={cashOut}
+            disabled={pending || !canCashOut}
+            className="flex h-[44px] items-center justify-center gap-2 rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+          >
+            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {canCashOut ? `Cash out ${gbp(availableNow)}` : "Cash out"}
+          </button>
+        ) : null}
         <button
           onClick={exportCsv}
           className="flex h-[44px] items-center justify-center gap-2 rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas"
@@ -104,7 +110,7 @@ export default function MoneyTools({
           <Download className="h-4 w-4" /> Export ledger (CSV)
         </button>
       </div>
-      {!canCashOut ? (
+      {hasBalance && !canCashOut ? (
         <p className="mt-3 text-[12px] text-faint">Minimum cash-out is {gbp(minPounds)}.</p>
       ) : null}
       {msg ? (

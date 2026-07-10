@@ -259,11 +259,13 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                         placeholder="Add an address"
                         onSave={async (sel) => {
                           "use server";
+                          // WEB-308: a typed save has null coords — clear the old
+                          // ones (BackfillJobGeo re-geocodes from the new text).
                           return await updateJobFields(id, {
                             customerAddress: sel.address,
                             customerLat: sel.lat,
                             customerLng: sel.lng,
-                            customerAddressVerified: true,
+                            customerAddressVerified: sel.lat != null,
                           });
                         }}
                       />

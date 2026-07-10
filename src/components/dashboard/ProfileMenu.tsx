@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useTransition } from "react";
 import { ChevronDown } from "@/lib/icons";
-import { TIER_LABEL } from "@/lib/access";
 import { TYPE } from "@/lib/type-scale";
 import { useAuth } from "./AuthProvider";
 import { signOut } from "@/app/dashboard/actions";
@@ -72,9 +71,7 @@ export default function ProfileMenu() {
           <p className="truncate text-[13px] font-semibold text-ink">{ctx.businessName}</p>
           <p className="truncate text-[12px] text-faint">{ctx.email}</p>
           <div className="mt-2 flex gap-1.5">
-            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700">
-              {TIER_LABEL[ctx.tier]} plan
-            </span>
+            {/* WEB-326: plan badge removed — PAYG has no plans. Role badge stays. */}
             <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-faint">
               {isAdmin ? (ctx.role === "owner" ? "Owner" : "Admin") : "Employee"}
             </span>

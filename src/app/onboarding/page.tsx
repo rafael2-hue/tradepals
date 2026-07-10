@@ -56,7 +56,7 @@ export default function OnboardingPage() {
           <button
             type="submit"
             disabled={loading}
-            className="mt-1 inline-flex h-[52px] items-center justify-center rounded-full bg-brand-500 text-[16px] font-medium text-white shadow-soft transition-colors hover:bg-brand-600 disabled:opacity-60"
+            className="mt-1 inline-flex h-[52px] items-center justify-center rounded-full bg-ink text-[16px] font-medium text-paper transition-colors hover:bg-ink-700 disabled:opacity-60"
           >
             {loading ? "Saving…" : "Continue"}
           </button>

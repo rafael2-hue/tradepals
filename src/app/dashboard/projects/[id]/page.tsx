@@ -12,11 +12,15 @@ import {
   PROJECT_STATUS_META,
 } from "@/lib/projects";
 import { listProjectAttachments } from "@/lib/documents";
+import { updateProject } from "@/app/dashboard/projects/actions";
 import Panel from "@/components/dashboard/Panel";
 import PageHeader from "@/components/dashboard/PageHeader";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
+import { InlineField } from "@/components/dashboard/InlineField";
+import AddressField from "@/components/dashboard/AddressField";
+import JobActivity from "@/components/dashboard/JobActivity";
 import ProjectProperties from "@/components/dashboard/ProjectProperties";
 import ProjectMembers from "@/components/dashboard/ProjectMembers";
 import ProjectLinkedJobs from "@/components/dashboard/ProjectLinkedJobs";
@@ -34,10 +38,6 @@ function fmt(d: string | null): string {
   return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function fmtEvent(d: string): string {
-  if (!d) return "";
-  return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-}
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -107,15 +107,37 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 sm:gap-5">
           <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-5">
-            {/* Main panel */}
+            {/* Main panel — everything inline-editable, mirroring the Jobs detail (WEB-312) */}
             <Panel className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto">
               <div className="space-y-6 p-5 sm:p-6">
-                {project.description ? (
-                  <section>
-                    <h2 className="text-[13px] font-semibold text-ink">Overview</h2>
-                    <p className="mt-3 text-[13px] text-muted">{project.description}</p>
-                  </section>
-                ) : null}
+                {/* The heading IS the canonical project name — editing it propagates to
+                    the breadcrumb and Properties (same mechanic as the job title, WEB-214). */}
+                <InlineField
+                  id="project-title"
+                  value={project.name ?? ""}
+                  placeholder="Add a name"
+                  addIcon={false}
+                  onSave={async (v) => {
+                    "use server";
+                    return await updateProject(id, { name: v });
+                  }}
+                  className="-ml-1 text-[22px] font-medium tracking-[-0.02em] text-ink"
+                />
+
+                {/* Overview — inline-editable; always present (was read-only + hidden when empty) */}
+                <section>
+                  <h2 className="mb-2 text-[13px] font-semibold text-ink">Overview</h2>
+                  <InlineField
+                    value={project.description ?? ""}
+                    placeholder="Add an overview"
+                    multiline
+                    onSave={async (v) => {
+                      "use server";
+                      return await updateProject(id, { description: v });
+                    }}
+                    className="-ml-1 w-full text-[13px] text-muted"
+                  />
+                </section>
 
                 {/* Proof of Work — directly under the Overview (WEB-220, was "Snaglist" in the aside). */}
                 <section>
@@ -125,13 +147,37 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   </div>
                 </section>
 
+                {/* Details — editable in place like the Jobs Customer section. Customer is a
+                    linked contact and Timeline is owned by Properties — both stay read-only here. */}
                 <section>
-                  <h2 className="text-[13px] font-semibold text-ink">Details</h2>
-                  <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <Field label="Client / contractor" value={project.clientCompany || "—"} />
-                    <Field label="Customer" value={project.customerName || "—"} />
-                    <Field label="Site address" value={project.siteAddress || "—"} />
-                    <Field label="Timeline" value={timeline} />
+                  <h2 className="mb-2 text-[13px] font-semibold text-ink">Details</h2>
+                  <dl className="grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2">
+                    <EditRow label="Client">
+                      <InlineField
+                        value={project.clientCompany ?? ""}
+                        placeholder="Add a client / contractor"
+                        onSave={async (v) => {
+                          "use server";
+                          return await updateProject(id, { clientCompany: v });
+                        }}
+                      />
+                    </EditRow>
+                    <EditRow label="Customer">
+                      <span className={project.customerName ? "" : "text-faint"}>{project.customerName || "—"}</span>
+                    </EditRow>
+                    <EditRow label="Address">
+                      <AddressField
+                        value={project.siteAddress ?? ""}
+                        placeholder="Add a site address"
+                        onSave={async (sel) => {
+                          "use server";
+                          return await updateProject(id, { siteAddress: sel.address });
+                        }}
+                      />
+                    </EditRow>
+                    <EditRow label="Timeline">
+                      <span className={timeline === "—" ? "text-faint" : ""}>{timeline}</span>
+                    </EditRow>
                   </dl>
                 </section>
 
@@ -172,18 +218,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 </CollapsibleCard>
 
                 <CollapsibleCard title="Activity" count={events.length}>
-                  {events.length ? (
-                    <ul className="space-y-2.5">
-                      {events.map((e) => (
-                        <li key={e.id} className="flex items-baseline justify-between gap-3">
-                          <span className="text-[13px] text-ink">{e.title}</span>
-                          <span className="shrink-0 text-[12px] text-faint">{fmtEvent(e.occurredAt)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-[13px] text-faint">No activity yet.</p>
-                  )}
+                  {/* WEB-312 — reuse the Jobs activity timeline (tone dots + show-more)
+                      instead of the hand-rolled list. */}
+                  <JobActivity events={events.map((e) => ({ ...e, body: null }))} />
                 </CollapsibleCard>
                 <CollapsibleCard title="Comments" count={comments.length}>
                   <ProjectComments projectId={project.id} comments={comments} />
@@ -197,11 +234,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+// Same row primitive as the Jobs detail's editable Customer grid (WEB-312).
+function EditRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div>
-      <dt className="text-[12px] text-faint">{label}</dt>
-      <dd className="text-[13px] text-ink">{value}</dd>
+    <div className="flex items-center gap-2 py-0.5">
+      <dt className="w-16 shrink-0 text-[12px] text-faint">{label}</dt>
+      <dd className="min-w-0 flex-1 text-[13px] text-ink">{children}</dd>
     </div>
   );
 }

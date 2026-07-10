@@ -13,9 +13,10 @@ export { INVOICE_STATUS_META } from "@/lib/invoices-types";
  * amount server-side, WEB-15). Scoping matches the Jobs surface.
  */
 
-// Flat platform fee (PAYG, WEB-256). Single source of truth is the shared edge-fn
-// constant `supabase/functions/_shared/fees.ts` → PLATFORM_FEE_RATE (0.039); keep
-// this in lockstep with it.
+// Flat platform fee (PAYG, WEB-256/305/324). Single source of truth is the shared
+// edge-fn constant `supabase/functions/_shared/fees.ts` → PLATFORM_FEE_RATE (0.039);
+// keep this display-only mirror in LOCKSTEP — if the fee changes there, change it here
+// in the SAME commit or the displayed net will drift from what's charged.
 const PLATFORM_FEE_RATE = 0.039;
 // Branded pay link (next.config rewrites /p → pay-redirect edge fn).
 const PAY_BASE = "https://tradepals.co/p?token=";

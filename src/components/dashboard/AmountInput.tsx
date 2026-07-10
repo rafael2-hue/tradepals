@@ -53,7 +53,10 @@ export default function AmountInput({
   const allowDecimal = decimals !== 0;
 
   function sanitize(raw: string): string {
-    let s = raw.replace(/[^0-9.\-]/g, ""); // drop £, commas, spaces, letters
+    // WEB-304 — commas stay VISIBLE while typing (stripping them per keystroke
+    // read as "the field rejects ,"); they're resolved to thousands/decimal at
+    // commit. Only £, spaces and letters are dropped as you type.
+    let s = raw.replace(/[^0-9.,\-]/g, "");
     if (allowNegative) {
       const neg = s.startsWith("-");
       s = (neg ? "-" : "") + s.replace(/-/g, "");
@@ -61,7 +64,7 @@ export default function AmountInput({
       s = s.replace(/-/g, "");
     }
     if (!allowDecimal) {
-      s = s.replace(/\./g, "");
+      s = s.replace(/[.,]/g, "");
     } else {
       const dot = s.indexOf(".");
       if (dot !== -1) s = s.slice(0, dot + 1) + s.slice(dot + 1).replace(/\./g, "");
@@ -71,8 +74,15 @@ export default function AmountInput({
 
   function commit() {
     editing.current = false;
-    const raw = text.trim();
-    if (raw === "" || raw === "-" || raw === ".") {
+    let raw = text.trim();
+    // Resolve commas: alongside a "." (or repeated) they're thousands
+    // separators; a lone "," with 1-2 trailing digits is a decimal ("12,50").
+    if (raw.includes(",")) {
+      const lone = raw.indexOf(",") === raw.lastIndexOf(",");
+      if (lone && !raw.includes(".") && /,\d{1,2}$/.test(raw)) raw = raw.replace(",", ".");
+      else raw = raw.replace(/,/g, "");
+    }
+    if (raw === "" || raw === "-" || raw === "." || raw === ",") {
       setText("");
       onChange(keepEmpty ? NaN : 0);
       return;

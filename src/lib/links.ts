@@ -13,3 +13,12 @@
 export const APP_STORE_URL = "https://apps.apple.com/gb/app/tradepals/id6759353111";
 export const PLAY_STORE_URL =
   "https://play.google.com/store/apps/details?id=com.quotepilot.app";
+
+/**
+ * WEB-319 — the front door routes into the control center on its own
+ * subdomain. The proxy serves /login + /signup on any host, but the apex
+ * always hands off to app.* so the app lives on one clean origin.
+ */
+export const APP_ORIGIN = "https://app.tradepals.co";
+export const APP_LOGIN_URL = `${APP_ORIGIN}/login`;
+export const APP_SIGNUP_URL = `${APP_ORIGIN}/signup`;

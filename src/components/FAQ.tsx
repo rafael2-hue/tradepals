@@ -25,12 +25,10 @@ const faqs = [
   },
   {
     q: "How do payments work?",
-    a: "Send an invoice in a tap. Customers pay by card or Apple Pay through Stripe. You pay a flat 3.9% only when you get paid, and we never hold a deposit, so the money is yours.",
+    a: "Send an invoice in a tap. Customers pay by card or Apple Pay through Stripe. You pay a flat 3.9% only when you get paid, and the money lands straight in your bank account — we never hold it.",
   },
-  {
-    q: "How much does it cost?",
-    a: "Core is £19.99 a month and Grow is £39.99 a month, with a cheaper yearly option. Both start with a free trial. The 3.9% on payments is the only other cost.",
-  },
+  // WEB-326: the plan-pricing entry (Core/Grow subscriptions) is removed — PAYG
+  // has no plans; "How do payments work?" above already covers the only cost.
   {
     q: "Is my data safe?",
     a: "Yes. Your data is encrypted and handled under UK GDPR. You can export or delete your account from inside the app at any time.",
