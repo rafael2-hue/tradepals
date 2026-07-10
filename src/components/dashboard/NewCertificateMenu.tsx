@@ -36,7 +36,7 @@ export default function NewCertificateMenu() {
       >
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} New certificate
       </MenuButton>
-      <MenuItems align="end" width={280} className="p-1.5">
+      <MenuItems align="end" width={280} portal className="p-1.5">
         <p className="px-3 pb-1 pt-1.5 text-[11px] font-medium text-faint">Standard</p>
         {STANDARD.map((t) => <Item key={t} type={t} onPick={create} />)}
         <p className="px-3 pb-1 pt-2 text-[11px] font-medium text-faint">Specialist</p>

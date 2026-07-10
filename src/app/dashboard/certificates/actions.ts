@@ -76,7 +76,7 @@ export async function saveCertificate(id: string, f: CertEditFields): Promise<{ 
       client_address: t(f.client_address),
       client_phone: t(f.client_phone),
       client_email: t(f.client_email),
-      installation_address: t(f.installation_address),
+      installation_address: f.installation_address.trim(), // NOT NULL — keep as "" (mirror saveSpecialistCert)
       installation_description: t(f.installation_description),
       installation_occupier: t(f.installation_occupier),
       contractor_name: t(f.contractor_name),
