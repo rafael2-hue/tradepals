@@ -53,8 +53,13 @@ const fmtDate = (iso?: string) => {
 
 const styles = StyleSheet.create({
   page: { paddingVertical: 44, paddingHorizontal: 48, fontSize: 10, color: INK, fontFamily: "Helvetica", lineHeight: 1.5 },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", borderBottomWidth: 2, paddingBottom: 18, marginBottom: 24 },
-  logo: { maxHeight: 40, maxWidth: 160, marginBottom: 8, objectFit: "contain" },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", borderBottomWidth: 2, paddingBottom: 22, marginBottom: 32 },
+  headerLeft: { flexGrow: 1, paddingRight: 24 },
+  headerRight: { alignItems: "flex-end" },
+  // alignSelf flex-start pins the logo to the LEFT edge of the header (WEB-361) —
+  // otherwise react-pdf centres a contained image inside its stretched flex box,
+  // so it drifted right. Mirrors the mobile PDF's `display:block` logo.
+  logo: { maxHeight: 40, maxWidth: 160, marginBottom: 12, objectFit: "contain", alignSelf: "flex-start" },
   bizName: { fontSize: 18, fontFamily: "Helvetica-Bold", color: INK },
   bizMeta: { fontSize: 9, color: FAINT, marginTop: 2 },
   invoiceTitle: { fontSize: 18, fontFamily: "Helvetica-Bold", color: INK, letterSpacing: 1 },
@@ -99,12 +104,12 @@ function InvoiceDocument({ data }: { data: InvoicePdfData }) {
     <Document title={`Invoice ${data.invoiceNumber}`}>
       <Page size="A4" style={styles.page}>
         <View style={[styles.header, { borderColor: accent }]}>
-          <View>
+          <View style={styles.headerLeft}>
             {data.business.logoUrl ? <Image style={styles.logo} src={data.business.logoUrl} /> : null}
             <Text style={styles.bizName}>{data.business.name || "Your business"}</Text>
             {bizMeta ? <Text style={styles.bizMeta}>{bizMeta}</Text> : null}
           </View>
-          <View>
+          <View style={styles.headerRight}>
             <Text style={[styles.invoiceTitle, { color: accent }]}>INVOICE</Text>
             <Text style={styles.invoiceNo}>{data.invoiceNumber}</Text>
           </View>
