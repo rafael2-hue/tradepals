@@ -112,7 +112,7 @@ export default async function NewInvoicePage({
 
   const label = initialJob ? "Edit invoice" : "New invoice";
   return (
-    <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label }]} title={label}>
+    <Page breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label }]} title={label}>
       <InvoiceBuilder
         business={business}
         customers={customers}

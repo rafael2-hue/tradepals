@@ -64,7 +64,7 @@ export default function InvoiceActions({
           <button
             onClick={send}
             disabled={pending}
-            className="h-[44px] rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+            className="h-[44px] rounded-full bg-ink text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
           >
             {pending ? "Working…" : payUrl ? "Resend invoice" : "Send invoice"}
           </button>

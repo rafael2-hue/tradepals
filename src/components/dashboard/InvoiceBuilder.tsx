@@ -383,17 +383,20 @@ export default function InvoiceBuilder({
         </section>
 
         <div className="flex flex-wrap items-center gap-3">
+          {/* Save draft = utility (secondary); Create & send = onyx primary (#13).
+              Sending an invoice is a "send", not a payment, so it is NOT blue —
+              blue stays reserved for the customer's Pay action (WEB-360). */}
           <button
             onClick={() => save(false)}
             disabled={pending}
-            className="flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
+            className="flex h-[44px] items-center gap-2 rounded-full border border-line bg-paper px-5 text-[13px] font-medium text-ink shadow-button hover:bg-canvas disabled:opacity-50"
           >
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save invoice
           </button>
           <button
             onClick={() => save(true)}
             disabled={pending}
-            className="flex h-[44px] items-center gap-2 rounded-full bg-brand-500 px-5 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+            className="flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
           >
             <Send className="h-4 w-4" /> {initialJob ? "Save & send" : "Create & send"}
           </button>

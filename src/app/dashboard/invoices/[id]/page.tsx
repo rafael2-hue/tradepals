@@ -27,7 +27,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const links = await getJobLinks(id);
   if (!inv) {
     return (
-      <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "Invoice" }]} title="Invoice">
+      <Page
+        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Invoices", href: "/dashboard/invoices" }]}
+        title="Invoice"
+      >
         <p className="text-[13px] text-muted">Invoice not found.</p>
       </Page>
     );
@@ -36,13 +39,17 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const chip = INVOICE_STATUS_META[inv.status];
 
   return (
-    <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "Invoice" }]} title="Invoice">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">{inv.customer}</h1>
-        <StatusBadge {...chip} />
-      </div>
-
-      <div className="mt-7 grid gap-6 lg:grid-cols-3">
+    <Page
+      breadcrumb={[
+        { label: "Workspace" },
+        { label: "Tools", href: "/dashboard/tools" },
+        { label: "Invoices", href: "/dashboard/invoices" },
+        { label: inv.customer },
+      ]}
+      title={inv.customer}
+      titleAccessory={<StatusBadge {...chip} />}
+    >
+      <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-5">
           <section className="rounded-[18px] border border-line bg-paper p-5">
             <p className="text-[13px] text-faint">Invoice amount</p>

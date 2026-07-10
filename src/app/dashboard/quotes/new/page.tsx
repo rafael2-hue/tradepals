@@ -19,7 +19,7 @@ export default async function NewQuotePage({
 
   return (
     <Page
-      breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "New quote" }]}
+      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "New quote" }]}
       title="New quote"
     >
       <div className="max-w-3xl">

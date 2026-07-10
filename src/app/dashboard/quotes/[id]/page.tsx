@@ -80,7 +80,10 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
   const links = await getJobLinks(id);
   if (!detail) {
     return (
-      <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "Quote" }]} title="Quote">
+      <Page
+        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Quotes", href: "/dashboard/quotes" }]}
+        title="Quote"
+      >
         <p className="text-[13px] text-muted">Quote not found.</p>
       </Page>
     );
@@ -89,14 +92,22 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
   const chip = QUOTE_STAGE_META[detail.stage];
 
   return (
-    <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "Quote" }]} title="Quote">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-[20px] font-medium tracking-[-0.02em] text-ink">{detail.customer}</h1>
-        <StatusBadge {...chip} />
-        {detail.invoiced ? <StatusBadge kind="done" label="Invoiced" /> : null}
-      </div>
-
-      <div className="mt-7 grid gap-6 lg:grid-cols-3">
+    <Page
+      breadcrumb={[
+        { label: "Workspace" },
+        { label: "Tools", href: "/dashboard/tools" },
+        { label: "Quotes", href: "/dashboard/quotes" },
+        { label: detail.customer },
+      ]}
+      title={detail.customer}
+      titleAccessory={
+        <span className="flex items-center gap-2">
+          <StatusBadge {...chip} />
+          {detail.invoiced ? <StatusBadge kind="done" label="Invoiced" /> : null}
+        </span>
+      }
+    >
+      <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-5">
           <QuoteEditor jobId={detail.id} seed={detail.official ?? detail.estimate ?? null} />
           {detail.official ? <QuoteCard title="Official quote" q={detail.official} /> : null}
@@ -116,22 +127,28 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
               <div><dt className="text-[12px] text-faint">Phone</dt><dd className="text-[13px] text-ink">{detail.phone || "—"}</dd></div>
             </dl>
           </section>
+          {/* Send is the single onyx primary (#13). The forward-workflow + utility
+              actions are white utility buttons — blue is money-only, so "Convert to
+              invoice" (a create/nav action, not a payment) is NOT blue (WEB-360). */}
           <div className="flex flex-col gap-2">
             <QuoteSend jobId={detail.id} hasEmail={!!detail.email} />
-            <Link href={`/dashboard/jobs/${detail.id}`} className="flex h-[44px] items-center justify-center rounded-full border border-line text-[13px] font-medium text-ink hover:bg-canvas">
-              View the job
-            </Link>
             <Link
               href={detail.invoiced ? `/dashboard/invoices/${detail.id}` : "/dashboard/invoices"}
-              className="flex h-[44px] items-center justify-center rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600"
+              className="flex h-[44px] items-center justify-center rounded-full border border-line bg-paper text-[13px] font-medium text-ink shadow-button hover:bg-canvas"
             >
               {detail.invoiced ? "View invoice" : "Convert to invoice"}
+            </Link>
+            <Link
+              href={`/dashboard/jobs/${detail.id}`}
+              className="flex h-[44px] items-center justify-center rounded-full border border-line bg-paper text-[13px] font-medium text-ink shadow-button hover:bg-canvas"
+            >
+              View the job
             </Link>
             <a
               href={`/pdf/quote/${detail.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-[44px] items-center justify-center rounded-full border border-line text-[13px] font-medium text-ink hover:bg-canvas"
+              className="flex h-[44px] items-center justify-center rounded-full border border-line bg-paper text-[13px] font-medium text-ink shadow-button hover:bg-canvas"
             >
               Download PDF
             </a>
