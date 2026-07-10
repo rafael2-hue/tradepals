@@ -22,6 +22,7 @@ import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import PageHeader from "@/components/dashboard/PageHeader";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
+import { ToolAssistProvider, ToolAssistButtons } from "@/components/dashboard/ToolAssist";
 import type { Crumb } from "@/components/dashboard/Breadcrumb";
 
 export const dynamic = "force-dynamic";
@@ -113,7 +114,12 @@ export default async function CertificateDetailPage({ params }: { params: Promis
           {outcomeChip ? <StatusBadge {...outcomeChip} /> : null}
         </div>
       }
-      actions={<OpenDetailsToggle />}
+      actions={
+        <>
+          <ToolAssistButtons />
+          <OpenDetailsToggle />
+        </>
+      }
     />
   );
 
@@ -137,6 +143,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
     const typeData = await getSpecialistCertData(ctx, id);
     return (
       <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+        <ToolAssistProvider>
         <RecordDetailsProvider storageKey="tp.cert.details">
           {header}
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 lg:flex-row lg:gap-5">
@@ -162,12 +169,14 @@ export default async function CertificateDetailPage({ params }: { params: Promis
             </RecordAside>
           </div>
         </RecordDetailsProvider>
+        </ToolAssistProvider>
       </div>
     );
   }
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+      <ToolAssistProvider>
       <RecordDetailsProvider storageKey="tp.cert.details">
         {header}
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 lg:flex-row lg:gap-5">
@@ -264,6 +273,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
           </RecordAside>
         </div>
       </RecordDetailsProvider>
+      </ToolAssistProvider>
     </div>
   );
 }
