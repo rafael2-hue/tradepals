@@ -2,6 +2,7 @@ import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import InvoiceBuilder from "@/components/dashboard/InvoiceBuilder";
 import Page from "@/components/dashboard/Page";
+import { ToolAssistProvider, ToolAssistButtons } from "@/components/dashboard/ToolAssist";
 
 export const dynamic = "force-dynamic";
 
@@ -112,14 +113,20 @@ export default async function NewInvoicePage({
 
   const label = initialJob ? "Edit invoice" : "New invoice";
   return (
-    <Page breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label }]} title={label}>
-      <InvoiceBuilder
-        business={business}
-        customers={customers}
-        nextNumber={nextNumber}
-        today={today}
-        initialJob={initialJob}
-      />
-    </Page>
+    <ToolAssistProvider>
+      <Page
+        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label }]}
+        title={label}
+        actions={<ToolAssistButtons />}
+      >
+        <InvoiceBuilder
+          business={business}
+          customers={customers}
+          nextNumber={nextNumber}
+          today={today}
+          initialJob={initialJob}
+        />
+      </Page>
+    </ToolAssistProvider>
   );
 }

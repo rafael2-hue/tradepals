@@ -2,9 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Mic, Square, Sparkles, Plus, Trash2, Loader2 } from "@/lib/icons";
-import { useMicRecorder, type AudioCapture } from "@/lib/useMicRecorder";
+import { Plus, Trash2, Loader2 } from "@/lib/icons";
 import { generateQuoteDraft, createQuote } from "@/app/dashboard/quotes/actions";
+import { useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 import AmountInput from "./AmountInput";
 import type { LineItem, Material } from "@/lib/types";
 
@@ -25,7 +25,6 @@ export default function NewQuote({
   initial?: { name?: string; email?: string; phone?: string; address?: string; description?: string };
 } = {}) {
   const router = useRouter();
-  const mic = useMicRecorder();
   const [c, setC] = useState({
     name: initial?.name ?? "",
     phone: initial?.phone ?? "",
@@ -39,43 +38,32 @@ export default function NewQuote({
   const [materials, setMaterials] = useState<Material[]>([]);
   const [total, setTotal] = useState(0);
   const [urgency, setUrgency] = useState("routine");
-  const [generating, setGenerating] = useState(false);
   const [saving, startSave] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  async function generate(audio?: AudioCapture) {
-    setError(null);
-    setGenerating(true);
+  // WEB-369 — the header's Record voice / Autofill with AI / Scan-photo cluster drafts
+  // the quote (spoken/typed description, or a photo of the fault / a handwritten note).
+  const autofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
     const res = await generateQuoteDraft({
       ...c,
       description,
-      audioBase64: audio?.base64,
-      audioMime: audio?.mime,
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
     });
-    setGenerating(false);
-    if (!res.ok) {
-      setError(res.error);
-      return;
+    if (res.ok) {
+      const q = res.quote;
+      setSummary(q.job_summary || "");
+      setNotes(q.notes || "");
+      setItems(q.line_items || []);
+      setMaterials(q.materials || []);
+      setTotal(q.total_estimate_high || q.total_estimate_low || 0);
+      setUrgency(q.urgency || "routine");
     }
-    const q = res.quote;
-    setSummary(q.job_summary || "");
-    setNotes(q.notes || "");
-    setItems(q.line_items || []);
-    setMaterials(q.materials || []);
-    setTotal(q.total_estimate_high || q.total_estimate_low || 0);
-    setUrgency(q.urgency || "routine");
-  }
-
-  async function micToggle() {
-    if (mic.recording) {
-      const audio = await mic.stop();
-      if (audio) await generate(audio);
-      else setError("No audio captured — try again or type the description.");
-    } else {
-      setError(null);
-      mic.start();
-    }
-  }
+    return res.ok ? { ok: true } : { ok: false, error: res.error };
+  };
+  useRegisterToolAssist(autofill, { camera: true });
 
   function setItem(i: number, patch: Partial<LineItem>) {
     setItems((arr) => arr.map((it, x) => (x === i ? { ...it, ...patch } : it)));
@@ -133,10 +121,13 @@ export default function NewQuote({
         </div>
       </section>
 
-      {/* Describe + AI/voice */}
+      {/* Describe the job — drafted from the header's Record voice / Autofill / Scan */}
       <section className="rounded-[18px] border border-line bg-paper p-5">
         <h2 className="text-[13px] font-semibold text-ink">Describe the job</h2>
-        <p className="mt-0.5 text-[13px] text-faint">Type it or record a voice note — AI drafts the line items, then edit below.</p>
+        <p className="mt-0.5 text-[13px] text-faint">
+          Type it here, or use <span className="text-ink">Record voice</span> / <span className="text-ink">Scan / Photo</span> at the
+          top-right — then <span className="text-ink">Autofill with AI</span> drafts the line items to edit below.
+        </p>
         <textarea
           className={`${FIELD} mt-3 h-auto py-2.5`}
           rows={3}
@@ -144,30 +135,6 @@ export default function NewQuote({
           onChange={(e) => setDescription(e.target.value)}
           placeholder="e.g. Replace consumer unit + add two double sockets in the kitchen"
         />
-        <div className="mt-3 flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={() => generate()}
-            disabled={generating || mic.recording}
-            className="inline-flex h-[42px] items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
-          >
-            {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            Generate with AI
-          </button>
-          {mic.supported ? (
-            <button
-              onClick={micToggle}
-              disabled={generating}
-              className={`inline-flex h-[42px] items-center gap-2 rounded-full border px-4 text-[13px] font-medium disabled:opacity-60 ${
-                mic.recording ? "border-red-300 bg-red-50 text-red-700" : "border-line bg-paper text-ink hover:bg-canvas"
-              }`}
-            >
-              {mic.recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              {mic.recording ? "Stop & generate" : "Record voice"}
-            </button>
-          ) : null}
-          {generating ? <span className="text-[13px] text-faint">Thinking…</span> : null}
-        </div>
-        {mic.error ? <p className="mt-2 text-[13px] text-red-600">{mic.error}</p> : null}
       </section>
 
       {/* Line-item editor */}

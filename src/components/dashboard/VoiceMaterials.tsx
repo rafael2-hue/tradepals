@@ -11,7 +11,14 @@ import { parseMaterials, type ParsedPart } from "@/app/dashboard/quotes/actions"
  * appends to the quote's materials or the invoice's lines. Not a standalone tool —
  * it lives inside the quote + invoice builders.
  */
-export default function VoiceMaterials({ onAdd }: { onAdd: (items: ParsedPart[]) => void }) {
+export default function VoiceMaterials({
+  onAdd,
+  hideMic = false,
+}: {
+  onAdd: (items: ParsedPart[]) => void;
+  /** Hide the inline mic when voice/scan lives in the page header (WEB-369). */
+  hideMic?: boolean;
+}) {
   const mic = useMicRecorder();
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +57,7 @@ export default function VoiceMaterials({ onAdd }: { onAdd: (items: ParsedPart[])
   return (
     <div className="rounded-xl border border-line bg-canvas p-2.5">
       <div className="flex items-center gap-2">
-        {mounted && mic.supported ? (
+        {mounted && !hideMic && mic.supported ? (
           <button
             type="button"
             onClick={toggleMic}
@@ -72,7 +79,13 @@ export default function VoiceMaterials({ onAdd }: { onAdd: (items: ParsedPart[])
               run({ text });
             }
           }}
-          placeholder={mic.recording ? "Listening… tap the square to add" : "…or type: 2 double sockets, 20m 2.5 T&E"}
+          placeholder={
+            mic.recording
+              ? "Listening… tap the square to add"
+              : hideMic
+                ? "Type parts: 2 double sockets, 20m 2.5 T&E"
+                : "…or type: 2 double sockets, 20m 2.5 T&E"
+          }
           className="h-9 flex-1 rounded-lg border border-line bg-paper px-2.5 text-[13px] text-ink outline-none focus:border-ink/40"
         />
         <button
@@ -88,7 +101,11 @@ export default function VoiceMaterials({ onAdd }: { onAdd: (items: ParsedPart[])
       {error ? <p className="mt-1.5 px-1 text-[12px] text-red-600">{error}</p> : mic.error ? (
         <p className="mt-1.5 px-1 text-[12px] text-red-600">{mic.error}</p>
       ) : (
-        <p className="mt-1.5 px-1 text-[11px] text-faint">Speak the parts and prices — the AI adds them as priced line items you can edit.</p>
+        <p className="mt-1.5 px-1 text-[11px] text-faint">
+          {hideMic
+            ? "Type the parts, or use Record voice / Scan-photo at the top-right — added as priced lines you can edit."
+            : "Speak the parts and prices — the AI adds them as priced line items you can edit."}
+        </p>
       )}
     </div>
   );

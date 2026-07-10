@@ -3,7 +3,8 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Loader2, Pencil, ScanLine } from "@/lib/icons";
-import { saveCertificate, extractCertFromImage } from "@/app/dashboard/certificates/actions";
+import { saveCertificate, extractCertFromImage, autofillCertificate } from "@/app/dashboard/certificates/actions";
+import { useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 import AmountInput from "./AmountInput";
 import CertCustomerLinkCard, { type CertLinkJob } from "./CertCustomerLinkCard";
 import {
@@ -177,6 +178,23 @@ export default function CertificateEditor({
       return next;
     });
   }
+  // WEB-369 — the header's Record voice / Autofill with AI / Scan-photo cluster fills
+  // the cert (spoken description, or a photo of a paper cert / consumer-unit board).
+  const assistAutofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
+    const res = await autofillCertificate({
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
+    });
+    if (res.ok) {
+      applyScan(res.fields);
+      setOpen(true);
+    }
+    return res.ok ? { ok: true } : { ok: false, error: res.error };
+  };
+  useRegisterToolAssist(assistAutofill, { camera: true });
+
   async function onScanFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";

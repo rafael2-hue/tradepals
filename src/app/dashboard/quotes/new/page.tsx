@@ -1,6 +1,7 @@
 import { getAuthContext } from "@/lib/auth";
 import NewQuote from "@/components/dashboard/NewQuote";
 import Page from "@/components/dashboard/Page";
+import { ToolAssistProvider, ToolAssistButtons } from "@/components/dashboard/ToolAssist";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +19,14 @@ export default async function NewQuotePage({
   const initial = { name: str(sp.name), email: str(sp.email), description: str(sp.description) };
 
   return (
-    <Page
-      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "New quote" }]}
-      title="New quote"
-    >
-      <div className="max-w-3xl">
+    <ToolAssistProvider>
+      <Page
+        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "New quote" }]}
+        title="New quote"
+        actions={<ToolAssistButtons />}
+      >
         <NewQuote initial={initial} />
-      </div>
-    </Page>
+      </Page>
+    </ToolAssistProvider>
   );
 }

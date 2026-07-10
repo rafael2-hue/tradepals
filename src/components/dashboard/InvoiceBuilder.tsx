@@ -6,7 +6,8 @@ import Link from "next/link";
 import { Plus, Trash2, Loader2, ChevronDown, Send } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { createInvoice, previewInvoicePdf, sendInvoice, updateInvoiceDraft } from "@/app/dashboard/invoices/actions";
-import { type ParsedPart } from "@/app/dashboard/quotes/actions";
+import { parseMaterials, type ParsedPart } from "@/app/dashboard/quotes/actions";
+import { useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 import AmountInput from "./AmountInput";
 import VoiceMaterials from "./VoiceMaterials";
 
@@ -87,6 +88,23 @@ export default function InvoiceBuilder({
   function setLine(i: number, patch: Partial<Line>) {
     setLines((arr) => arr.map((l, x) => (x === i ? { ...l, ...patch } : l)));
   }
+
+  const addParts = (items: ParsedPart[]) =>
+    setLines((a) => [...a, ...items.map((p) => ({ description: p.name, quantity: p.quantity, unitPrice: p.unitPrice }))]);
+
+  // WEB-369 — the header's Record voice / Autofill / Scan cluster adds priced invoice
+  // lines from spoken parts or a photographed supplier receipt.
+  const assistAutofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
+    const res = await parseMaterials({
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
+    });
+    if (res.ok) addParts(res.items);
+    return res.ok ? { ok: true } : { ok: false, error: res.error };
+  };
+  useRegisterToolAssist(assistAutofill, { camera: true });
 
   // ── Real PDF preview (WEB-329) ──────────────────────────────────────────────
   // Render the current builder state through the same generator that produces the
@@ -319,16 +337,10 @@ export default function InvoiceBuilder({
             <Plus className="h-3.5 w-3.5" /> Add line
           </button>
 
-          {/* WEB-299 — say the parts, AI adds them as priced invoice lines. */}
+          {/* WEB-299/WEB-369 — type the parts here, or Record voice / Scan a receipt
+              from the page header; all add priced invoice lines. */}
           <div className="mt-2.5">
-            <VoiceMaterials
-              onAdd={(items: ParsedPart[]) =>
-                setLines((a) => [
-                  ...a,
-                  ...items.map((p) => ({ description: p.name, quantity: p.quantity, unitPrice: p.unitPrice })),
-                ])
-              }
-            />
+            <VoiceMaterials hideMic onAdd={addParts} />
           </div>
 
           <div className="mt-4 space-y-1.5 border-t border-line pt-3 text-[13px]">

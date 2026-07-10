@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { Plus, Trash2, Loader2, Download } from "@/lib/icons";
-import { saveSpecialistCert, type SpecialistCertFields } from "@/app/dashboard/certificates/actions";
+import { saveSpecialistCert, autofillSpecialistCert, type SpecialistCertFields } from "@/app/dashboard/certificates/actions";
+import { useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 import CertCustomerLinkCard, { type CertLinkJob } from "./CertCustomerLinkCard";
 import { specialistSpec, type SpecialistCertType, type SpecField, type SpecialistTypeData } from "@/lib/specialist-certs";
 import type { CertEditFields } from "@/lib/certificates-types";
@@ -91,6 +92,32 @@ export default function SpecialistCertEditor({
   const addRow = (tableKey: string) => setTables((prev) => ({ ...prev, [tableKey]: [...prev[tableKey], {}] }));
   const removeRow = (tableKey: string, i: number) =>
     setTables((prev) => ({ ...prev, [tableKey]: prev[tableKey].filter((_, x) => x !== i) }));
+
+  // WEB-369 — the header's Record voice / Autofill with AI / Scan-photo cluster fills
+  // the shared header + this type's detail fields & tables (voice, or a photo of an
+  // existing cert / panel chart / appliance label / rating plate).
+  const assistAutofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
+    const res = await autofillSpecialistCert({
+      type,
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
+    });
+    if (!res.ok) return { ok: false, error: res.error };
+    setHdr((prev) => ({ ...prev, ...res.header }));
+    setDetails((prev) => ({ ...prev, ...res.details }));
+    setTables((prev) => {
+      const next = { ...prev };
+      for (const t of spec.tables) {
+        const rows = res.tables[t.key];
+        if (rows && rows.length) next[t.key] = [...(prev[t.key] ?? []), ...rows];
+      }
+      return next;
+    });
+    return { ok: true };
+  };
+  useRegisterToolAssist(assistAutofill, { camera: true });
 
   function save() {
     setMsg(null);

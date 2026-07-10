@@ -14,6 +14,8 @@ export type GenerateTestInput = {
   description: string;
   audioBase64?: string;
   audioMime?: string;
+  imageBase64?: string;
+  imageMime?: string;
 };
 
 export async function generateTestRows(
@@ -21,22 +23,32 @@ export async function generateTestRows(
 ): Promise<{ ok: true; rows: string[][] } | { ok: false; error: string }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { ok: false, error: "Not signed in" };
-  if (!input.description.trim() && !input.audioBase64) {
-    return { ok: false, error: "Describe the results or record a voice note first." };
+  if (!input.description.trim() && !input.audioBase64 && !input.imageBase64) {
+    return { ok: false, error: "Describe the results, record a voice note, or photograph the test sheet first." };
   }
 
   const prompt = [
     `You are helping a UK electrician fill in a "${input.testName}" results table.`,
     `The table columns, in order, are: ${input.columns.join(" | ")}.`,
-    input.description.trim()
-      ? `Spoken/typed results: ${input.description.trim()}`
-      : "The results are in the attached audio — transcribe it.",
+    input.description.trim() ? `Spoken/typed results: ${input.description.trim()}` : null,
+    input.audioBase64 ? "Results are in the attached audio — transcribe it." : null,
+    input.imageBase64
+      ? "Results are in the attached photo of a handwritten test sheet / MFT instrument screen — read the values from it."
+      : null,
     `Return ONLY JSON (no markdown): {"rows": string[][]} where each inner array is ONE row with exactly ${input.columns.length} cells in the column order above. Use "" for any cell you don't know. Keep results concise (e.g. "Pass", "Fail", a value).`,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   let parsed: Record<string, unknown>;
   try {
-    parsed = await callGeminiJSON({ prompt, audioBase64: input.audioBase64, audioMime: input.audioMime });
+    parsed = await callGeminiJSON({
+      prompt,
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
+    });
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "AI generation failed." };
   }

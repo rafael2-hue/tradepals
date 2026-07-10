@@ -1,0 +1,235 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { Mic, Square, Sparkles, ScanLine, Loader2 } from "@/lib/icons";
+import { useMicRecorder } from "@/lib/useMicRecorder";
+
+/**
+ * Universal tool-interaction control (WEB-369). The founder's "Emergency Lighting
+ * Test" pattern, generalised into the shared PageHeader cluster for every typing
+ * tool:
+ *   [🎤 Record voice]     — capture + HOLD a spoken note
+ *   [✨ Autofill with AI] — send the held audio (or the tool's typed text) to Gemini
+ *   [📷 Scan / Photo]     — capture an image and autofill from it (camera=true only)
+ *
+ * The provider owns the mic (useMicRecorder) + busy/status; the tool's editor owns
+ * turning the AI result into its fields/table by registering a per-tool autofill via
+ * useRegisterToolAssist(). Autofill/voice/camera never use blue — blue is money-only
+ * (CLAUDE.md #2/#13); the recording state is red.
+ */
+export type ToolAssistInput = {
+  audioBase64?: string;
+  audioMime?: string;
+  imageBase64?: string;
+  imageMime?: string;
+};
+
+export type ToolAssistResult = { ok: boolean; error?: string };
+export type ToolAssistFn = (input: ToolAssistInput) => Promise<ToolAssistResult>;
+
+type Registration = { autofill: ToolAssistFn; camera: boolean } | null;
+
+type Ctx = {
+  register: (r: Registration) => void;
+  active: boolean;
+  camera: boolean;
+  recording: boolean;
+  micSupported: boolean;
+  held: boolean;
+  busy: boolean;
+  status: { ok: boolean; text: string } | null;
+  toggleRecord: () => void;
+  autofill: () => void;
+  scan: (file: File) => void;
+};
+
+const ToolAssistCtx = createContext<Ctx | null>(null);
+
+async function fileToBase64(file: File): Promise<{ base64: string; mime: string }> {
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return { base64: btoa(bin), mime: file.type || "image/jpeg" };
+}
+
+export function ToolAssistProvider({ children }: { children: ReactNode }) {
+  const mic = useMicRecorder();
+  const regRef = useRef<Registration>(null);
+  const [active, setActive] = useState(false);
+  const [camera, setCamera] = useState(false);
+  const [heldAudio, setHeldAudio] = useState<{ base64: string; mime: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const register = useCallback((r: Registration) => {
+    regRef.current = r;
+    setActive(!!r);
+    setCamera(!!r?.camera);
+  }, []);
+
+  const run = useCallback(async (input: ToolAssistInput) => {
+    const reg = regRef.current;
+    if (!reg) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      const res = await reg.autofill(input);
+      setStatus(res.ok ? { ok: true, text: "Filled — review below." } : { ok: false, text: res.error || "Couldn't autofill." });
+    } catch (e) {
+      setStatus({ ok: false, text: e instanceof Error ? e.message : "Autofill failed." });
+    }
+    setBusy(false);
+  }, []);
+
+  const toggleRecord = useCallback(async () => {
+    if (mic.recording) {
+      const audio = await mic.stop();
+      if (audio) {
+        setHeldAudio(audio);
+        setStatus({ ok: true, text: "Voice captured — tap Autofill." });
+      } else {
+        setStatus({ ok: false, text: "No audio captured — try again or type it." });
+      }
+    } else {
+      setStatus(null);
+      setHeldAudio(null);
+      mic.start();
+    }
+  }, [mic]);
+
+  const autofill = useCallback(async () => {
+    const input: ToolAssistInput = heldAudio ? { audioBase64: heldAudio.base64, audioMime: heldAudio.mime } : {};
+    await run(input);
+    setHeldAudio(null);
+  }, [heldAudio, run]);
+
+  const scan = useCallback(
+    async (file: File) => {
+      const { base64, mime } = await fileToBase64(file);
+      await run({ imageBase64: base64, imageMime: mime });
+    },
+    [run],
+  );
+
+  return (
+    <ToolAssistCtx.Provider
+      value={{
+        register,
+        active,
+        camera,
+        recording: mic.recording,
+        micSupported: mic.supported,
+        held: !!heldAudio,
+        busy,
+        status: mic.error ? { ok: false, text: mic.error } : status,
+        toggleRecord,
+        autofill,
+        scan,
+      }}
+    >
+      {children}
+    </ToolAssistCtx.Provider>
+  );
+}
+
+function useToolAssistCtx() {
+  const c = useContext(ToolAssistCtx);
+  if (!c) throw new Error("<ToolAssistButtons> must be used inside <ToolAssistProvider>");
+  return c;
+}
+
+/**
+ * The tool's editor registers its per-tool autofill (and whether a physical artifact
+ * makes a camera useful). The handler is kept in a ref so it always sees the tool's
+ * live state without re-registering on every keystroke.
+ */
+export function useRegisterToolAssist(autofill: ToolAssistFn, opts: { camera?: boolean } = {}) {
+  const ctx = useContext(ToolAssistCtx);
+  const fnRef = useRef(autofill);
+  fnRef.current = autofill;
+  const camera = !!opts.camera;
+  useEffect(() => {
+    if (!ctx) return;
+    ctx.register({ autofill: (input) => fnRef.current(input), camera });
+    return () => ctx.register(null);
+  }, [ctx, camera]);
+}
+
+const PILL =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium shadow-button transition-colors disabled:opacity-60";
+
+/** The header cluster: Record voice · Autofill with AI · (Scan/Photo). Renders
+ *  nothing until a tool registers (e.g. Tests before a test type is picked). */
+export function ToolAssistButtons() {
+  const a = useToolAssistCtx();
+  const fileRef = useRef<HTMLInputElement>(null);
+  if (!a.active) return null;
+
+  return (
+    <div className="flex items-center gap-2">
+      {a.status ? (
+        <span
+          className={`hidden max-w-[220px] truncate text-[12px] lg:inline ${a.status.ok ? "text-faint" : "text-red-600"}`}
+        >
+          {a.busy ? "Thinking…" : a.status.text}
+        </span>
+      ) : null}
+
+      {a.micSupported ? (
+        <button
+          type="button"
+          onClick={a.toggleRecord}
+          disabled={a.busy}
+          title={a.recording ? "Stop recording" : "Record voice"}
+          aria-label={a.recording ? "Stop recording" : "Record voice"}
+          className={`${PILL} ${a.recording ? "bg-red-50 text-red-700" : "bg-paper text-muted hover:text-ink"}`}
+        >
+          {a.recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+          <span className="hidden sm:inline">{a.recording ? "Stop" : "Record voice"}</span>
+        </button>
+      ) : null}
+
+      <button
+        type="button"
+        onClick={a.autofill}
+        disabled={a.busy || a.recording}
+        title="Autofill with AI"
+        aria-label="Autofill with AI"
+        className={`${PILL} bg-paper text-muted hover:text-ink`}
+      >
+        {a.busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+        <span className="hidden sm:inline">Autofill with AI</span>
+        {a.held ? <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden /> : null}
+      </button>
+
+      {a.camera ? (
+        <>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) a.scan(f);
+            }}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={a.busy || a.recording}
+            title="Scan or photograph"
+            aria-label="Scan or photograph"
+            className={`${PILL} bg-paper text-muted hover:text-ink`}
+          >
+            <ScanLine className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Scan / Photo</span>
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
+}
