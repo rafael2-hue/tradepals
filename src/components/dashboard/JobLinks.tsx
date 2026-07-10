@@ -22,6 +22,7 @@ const ADD = "inline-flex items-center gap-1.5 text-[13px] font-medium text-muted
 export default function JobLinks({
   jobId,
   ownerId,
+  hasQuote,
   showInvoice,
   certs,
   linkableCerts,
@@ -31,6 +32,7 @@ export default function JobLinks({
 }: {
   jobId: string;
   ownerId: string;
+  hasQuote: boolean;
   showInvoice: boolean;
   certs: { id: string; type: string; status: string | null }[];
   linkableCerts: { id: string; type: string }[];
@@ -49,10 +51,15 @@ export default function JobLinks({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2.5">
-        {/* Auto, read-only — the job owns these */}
-        <Link href="/dashboard/quotes" className={CHIP}>
-          <FileText className="h-4 w-4" strokeWidth={2} /> Quote
-        </Link>
+        {/* Auto, read-only — the job owns these. WEB-359: the Quote chip only appears
+            once the job actually has a quote (an estimate value), mirroring how the
+            Invoice chip waits for an invoice. An empty/new job seeds a zero-value quote
+            JSONB, so it must NOT surface a Quote link automatically. */}
+        {hasQuote ? (
+          <Link href="/dashboard/quotes" className={CHIP}>
+            <FileText className="h-4 w-4" strokeWidth={2} /> Quote
+          </Link>
+        ) : null}
         {showInvoice ? (
           <Link href="/dashboard/invoices" className={CHIP}>
             <Receipt className="h-4 w-4" strokeWidth={2} /> Invoice
