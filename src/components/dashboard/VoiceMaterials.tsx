@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Mic, Square, Plus, Loader2 } from "@/lib/icons";
 import { useMicRecorder } from "@/lib/useMicRecorder";
 import { parseMaterials, type ParsedPart } from "@/app/dashboard/quotes/actions";
@@ -16,6 +16,11 @@ export default function VoiceMaterials({ onAdd }: { onAdd: (items: ParsedPart[])
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // mic.supported reads browser-only APIs (Web Speech / MediaRecorder), so it's
+  // false during SSR and true after mount — gate on a client flag so the server
+  // and first client render agree and React doesn't throw a hydration mismatch.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   function run(input: { text?: string; audioBase64?: string; audioMime?: string }) {
     setError(null);
@@ -45,7 +50,7 @@ export default function VoiceMaterials({ onAdd }: { onAdd: (items: ParsedPart[])
   return (
     <div className="rounded-xl border border-line bg-canvas p-2.5">
       <div className="flex items-center gap-2">
-        {mic.supported ? (
+        {mounted && mic.supported ? (
           <button
             type="button"
             onClick={toggleMic}
