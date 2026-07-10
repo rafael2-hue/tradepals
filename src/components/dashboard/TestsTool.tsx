@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Mic, Square, Sparkles, Plus, Trash2, Loader2, Download, FlaskConical, ChevronLeft, Check } from "@/lib/icons";
-import { useMicRecorder, type AudioCapture } from "@/lib/useMicRecorder";
+import { Plus, Trash2, Loader2, Download, FlaskConical, ChevronLeft, Check } from "@/lib/icons";
 import { createClient } from "@/lib/supabase/client";
 import { addDocument } from "@/app/dashboard/documents/actions";
 import { generateTestRows } from "@/app/dashboard/tools/tests/actions";
+import { useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "@/components/dashboard/ToolAssist";
 import { TEST_TYPES, getTestType, type TestType } from "@/lib/tests-types";
 
 const FIELD =
@@ -62,11 +62,9 @@ function Editor({
   today: string;
   onBack: () => void;
 }) {
-  const mic = useMicRecorder();
   const [meta, setMeta] = useState({ site: "", date: today, engineer, customer: "" });
   const [rows, setRows] = useState<string[][]>([type.columns.map(() => "")]);
   const [description, setDescription] = useState("");
-  const [generating, setGenerating] = useState(false);
   const [busy, startBusy] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -86,40 +84,28 @@ function Editor({
     setRows((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== r) : prev));
   }
 
-  async function generate(audio?: AudioCapture) {
-    setError(null);
-    setGenerating(true);
+  // WEB-369 — the header's Record voice / Autofill with AI / Scan-photo cluster fills
+  // the results table (from a spoken/typed note or a photographed test sheet / MFT screen).
+  const autofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
     const res = await generateTestRows({
       testName: type.name,
       columns: type.columns,
       description,
-      audioBase64: audio?.base64,
-      audioMime: audio?.mime,
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
     });
-    setGenerating(false);
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
-    if (res.rows.length) {
+    if (res.ok && res.rows.length) {
       // Replace empty starter rows, else append.
       setRows((prev) => {
         const existing = prev.filter((row) => row.some((c) => c.trim()));
         return [...existing, ...res.rows];
       });
     }
-  }
-
-  async function micToggle() {
-    if (mic.recording) {
-      const audio = await mic.stop();
-      if (audio) await generate(audio);
-      else setError("No audio captured — try again or type it.");
-    } else {
-      setError(null);
-      mic.start();
-    }
-  }
+    return res.ok ? { ok: true } : { ok: false, error: res.error };
+  };
+  useRegisterToolAssist(autofill, { camera: true });
 
   async function buildBuffer(): Promise<ArrayBuffer> {
     const ExcelJS = (await import("exceljs")).default;
@@ -210,8 +196,11 @@ function Editor({
       </section>
 
       <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
-        <h3 className="text-[13px] font-medium text-ink-700">Fill by voice or AI</h3>
-        <p className="mt-0.5 text-[13px] text-faint">Dictate or type the results — AI fills the rows, then edit below.</p>
+        <h3 className="text-[13px] font-medium text-ink-700">Describe the results</h3>
+        <p className="mt-0.5 text-[13px] text-faint">
+          Type the results here, or use <span className="text-ink">Record voice</span> / <span className="text-ink">Scan / Photo</span> at the
+          top-right — then <span className="text-ink">Autofill with AI</span> fills the rows to edit below.
+        </p>
         <textarea
           className={`${FIELD} mt-3 h-auto py-2.5`}
           rows={2}
@@ -219,29 +208,6 @@ function Editor({
           onChange={(e) => setDescription(e.target.value)}
           placeholder='e.g. "Main entrance fire exit operational, signage clear, emergency light working. Rear exit blocked by stock."'
         />
-        <div className="mt-3 flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={() => generate()}
-            disabled={generating || mic.recording}
-            className="inline-flex h-[40px] items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
-          >
-            {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Autofill with AI
-          </button>
-          {mic.supported ? (
-            <button
-              onClick={micToggle}
-              disabled={generating}
-              className={`inline-flex h-[40px] items-center gap-2 rounded-full px-4 text-[13px] font-medium disabled:opacity-60 ${
-                mic.recording ? "border border-red-300 bg-red-50 text-red-700" : "bg-paper text-ink shadow-button hover:bg-canvas"
-              }`}
-            >
-              {mic.recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              {mic.recording ? "Stop & autofill" : "Record voice"}
-            </button>
-          ) : null}
-          {generating ? <span className="text-[13px] text-faint">Thinking…</span> : null}
-        </div>
-        {mic.error ? <p className="mt-2 text-[13px] text-red-600">{mic.error}</p> : null}
       </section>
 
       <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">

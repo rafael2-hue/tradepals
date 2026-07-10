@@ -6,8 +6,8 @@ import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { callGeminiJSON } from "@/lib/gemini";
 import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail, type JobCustomerFields } from "@/lib/job-customer";
-import type { CertEditFields, CertObservationInput, CertCircuitInput, CertStatus, CertType } from "@/lib/certificates-types";
-import type { SpecialistTypeData } from "@/lib/specialist-certs";
+import { CERT_TYPE_META, type CertEditFields, type CertObservationInput, type CertCircuitInput, type CertStatus, type CertType } from "@/lib/certificates-types";
+import { specialistSpec, type SpecialistTypeData, type SpecialistCertType } from "@/lib/specialist-certs";
 
 /** Quick status toggle (WEB-175 row menu) — just the status column, no full save. */
 export async function setCertificateStatus(id: string, status: CertStatus): Promise<{ error: string | null }> {
@@ -306,33 +306,9 @@ export async function unlinkCertFromCustomer(certId: string): Promise<{ error: s
   return { error: null };
 }
 
-/**
- * Scan-import (WEB-61): extract certificate fields from an uploaded image via the
- * Gemini proxy (multimodal) and return them to prefill the editor. Web-only — no
- * dependency on the app's blueprint/template system; the electrician reviews +
- * saves with saveCertificate.
- */
-export async function extractCertFromImage(
-  imageBase64: string,
-  imageMime: string,
-): Promise<{ ok: true; fields: Partial<CertEditFields> } | { ok: false; error: string }> {
-  const { ctx } = await getAuthContext();
-  if (!ctx) return { ok: false, error: "Not signed in" };
-  if (!imageBase64) return { ok: false, error: "Choose an image to scan." };
-
-  const prompt = [
-    "Extract the fields from this UK electrical certificate (EICR/EIC/MEIWC) image.",
-    "Return ONLY a JSON object (no markdown) with any of these keys you can read; OMIT keys you can't:",
-    '{"certificate_number": string, "certification_body": string, "overall_condition": "satisfactory"|"unsatisfactory", "client_name": string, "client_address": string, "installation_address": string, "installation_description": string, "contractor_name": string, "contractor_registration": string, "inspector_name": string, "supply_type": string, "earthing_type": string, "date_of_inspection": "YYYY-MM-DD", "date_of_next_inspection": "YYYY-MM-DD", "overall_comments": string, "observations": [{"code": "C1"|"C2"|"C3"|"FI", "description": string, "location": string, "recommendation": string}], "circuits": [{"circuitNumber": number, "circuitDesignation": string, "typeOfWiring": string, "overcurrentDevice": string, "overcurrentRating": number, "zs": number, "insulationResistanceLN": number, "rcdTripTime": number, "polarity": boolean}]}',
-  ].join("\n");
-
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = await callGeminiJSON({ prompt, imageBase64, imageMime });
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Scan failed." };
-  }
-
+/** Shared parse of a Gemini cert-extraction payload → the editable field subset.
+ *  Private helper (not a server action) reused by the scan + voice/AI autofill. */
+function parseCertEditFields(parsed: Record<string, unknown>): Partial<CertEditFields> {
   const str = (k: string) => (typeof parsed[k] === "string" && (parsed[k] as string).trim() ? (parsed[k] as string).trim() : undefined);
   const num = (v: unknown) => (v == null || v === "" ? undefined : Number(v));
   const fields: Partial<CertEditFields> = {};
@@ -387,7 +363,178 @@ export async function extractCertFromImage(
       observations: String(c.observations ?? ""),
     }));
   }
-  return { ok: true, fields };
+  return fields;
+}
+
+/**
+ * Multimodal cert autofill (WEB-369) — fill an EICR/EIC/MEIWC from a spoken/typed
+ * description AND/OR a photo (paper cert, consumer-unit board, circuit labels) via
+ * the Gemini proxy. Returns a partial CertEditFields to merge into the editor. The
+ * generalised form of the old image-only scan; extractCertFromImage delegates here.
+ */
+export async function autofillCertificate(input: {
+  text?: string;
+  audioBase64?: string;
+  audioMime?: string;
+  imageBase64?: string;
+  imageMime?: string;
+}): Promise<{ ok: true; fields: Partial<CertEditFields> } | { ok: false; error: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  if (!input.text?.trim() && !input.audioBase64 && !input.imageBase64) {
+    return { ok: false, error: "Record a description, type it, or photograph the cert / board first." };
+  }
+
+  const prompt = [
+    "Extract the fields of a UK electrical certificate (EICR/EIC/MEIWC) from the sources below.",
+    input.text?.trim() ? `Spoken/typed details: ${input.text.trim()}` : null,
+    input.audioBase64 ? "Details are in the attached audio — transcribe it." : null,
+    input.imageBase64
+      ? "Details are in the attached photo of a paper certificate / consumer-unit board / circuit labels — read them."
+      : null,
+    "Return ONLY a JSON object (no markdown) with any of these keys you can determine; OMIT keys you can't:",
+    '{"certificate_number": string, "certification_body": string, "overall_condition": "satisfactory"|"unsatisfactory", "client_name": string, "client_address": string, "installation_address": string, "installation_description": string, "contractor_name": string, "contractor_registration": string, "inspector_name": string, "supply_type": string, "earthing_type": string, "date_of_inspection": "YYYY-MM-DD", "date_of_next_inspection": "YYYY-MM-DD", "overall_comments": string, "observations": [{"code": "C1"|"C2"|"C3"|"FI", "description": string, "location": string, "recommendation": string}], "circuits": [{"circuitNumber": number, "circuitDesignation": string, "typeOfWiring": string, "overcurrentDevice": string, "overcurrentRating": number, "zs": number, "insulationResistanceLN": number, "rcdTripTime": number, "polarity": boolean}]}',
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = await callGeminiJSON({
+      prompt,
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
+    });
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Autofill failed." };
+  }
+  return { ok: true, fields: parseCertEditFields(parsed) };
+}
+
+/**
+ * Scan-import (WEB-61): extract certificate fields from an uploaded image. Kept as
+ * the in-editor Scan button's entry point; delegates to the multimodal autofill.
+ */
+export async function extractCertFromImage(
+  imageBase64: string,
+  imageMime: string,
+): Promise<{ ok: true; fields: Partial<CertEditFields> } | { ok: false; error: string }> {
+  if (!imageBase64) return { ok: false, error: "Choose an image to scan." };
+  return autofillCertificate({ imageBase64, imageMime });
+}
+
+/**
+ * Specialist-cert autofill (WEB-369) — PAT / fire alarm / emergency lighting / EV
+ * charger etc. Fills the shared header fields + the spec-driven detail fields and
+ * repeating tables from a spoken/typed description AND/OR a photo. The spec tells
+ * Gemini exactly which keys/columns to return so it round-trips into type_data.
+ */
+export async function autofillSpecialistCert(input: {
+  type: SpecialistCertType;
+  text?: string;
+  audioBase64?: string;
+  audioMime?: string;
+  imageBase64?: string;
+  imageMime?: string;
+}): Promise<
+  | {
+      ok: true;
+      header: Record<string, string>;
+      details: Record<string, string>;
+      tables: Record<string, Array<Record<string, string>>>;
+    }
+  | { ok: false; error: string }
+> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  if (!input.text?.trim() && !input.audioBase64 && !input.imageBase64) {
+    return { ok: false, error: "Record a description, type it, or photograph the cert / label first." };
+  }
+  const spec = specialistSpec(input.type);
+  const meta = CERT_TYPE_META[input.type];
+
+  const headerKeys = [
+    "client_name",
+    "client_address",
+    "client_phone",
+    "client_email",
+    "installation_address",
+    "installation_description",
+    "installation_occupier",
+    "contractor_name",
+    "contractor_registration",
+    "inspector_name",
+    "inspector_position",
+    "certificate_number",
+    "date_of_inspection",
+    "date_of_next_inspection",
+  ];
+  const detailShape = spec.details
+    .map((d) => `"${d.key}": string${d.options ? ` (one of: ${d.options.join(", ")})` : ""} — ${d.label}`)
+    .join(", ");
+  const tableShape = spec.tables
+    .map((t) => `"${t.key}": array of rows, each {${t.columns.map((c) => `"${c.key}": string`).join(", ")}} (${t.label})`)
+    .join("; ");
+
+  const prompt = [
+    `You are helping a UK electrician fill a "${meta.full}".`,
+    input.text?.trim() ? `Spoken/typed details: ${input.text.trim()}` : null,
+    input.audioBase64 ? "Details are in the attached audio — transcribe it." : null,
+    input.imageBase64
+      ? "Details are in the attached photo (existing cert, panel/zone chart, appliance label, rating plate) — read them."
+      : null,
+    `Return ONLY a JSON object (no markdown): {"header": {...}, "details": {...}, "tables": {...}}.`,
+    `header keys (include only those you can determine): ${headerKeys.join(", ")}. Dates as YYYY-MM-DD.`,
+    detailShape ? `details keys: ${detailShape}.` : `details: {} (none).`,
+    tableShape ? `tables: ${tableShape}.` : `tables: {} (none).`,
+    "Omit anything you can't determine; never invent values.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = await callGeminiJSON({
+      prompt,
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
+    });
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Autofill failed." };
+  }
+
+  const strMap = (v: unknown): Record<string, string> => {
+    const out: Record<string, string> = {};
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+        if (val == null) continue;
+        const s = String(val).trim();
+        if (s) out[k] = s;
+      }
+    }
+    return out;
+  };
+
+  const header = strMap(parsed.header);
+  const details = strMap(parsed.details);
+  const tables: Record<string, Array<Record<string, string>>> = {};
+  const rawTables = parsed.tables;
+  if (rawTables && typeof rawTables === "object" && !Array.isArray(rawTables)) {
+    for (const t of spec.tables) {
+      const rows = (rawTables as Record<string, unknown>)[t.key];
+      if (Array.isArray(rows)) {
+        tables[t.key] = rows
+          .map((r) => strMap(r))
+          .filter((r) => Object.keys(r).length > 0);
+      }
+    }
+  }
+
+  return { ok: true, header, details, tables };
 }
 
 /**

@@ -80,6 +80,8 @@ export type GenerateQuoteInput = {
   description: string;
   audioBase64?: string;
   audioMime?: string;
+  imageBase64?: string;
+  imageMime?: string;
 };
 
 /**
@@ -92,23 +94,33 @@ export async function generateQuoteDraft(
 ): Promise<{ ok: true; quote: Quote } | { ok: false; error: string }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { ok: false, error: "Not signed in" };
-  if (!input.description.trim() && !input.audioBase64) {
-    return { ok: false, error: "Describe the job or record a voice note first." };
+  if (!input.description.trim() && !input.audioBase64 && !input.imageBase64) {
+    return { ok: false, error: "Describe the job, record a voice note, or photograph the fault/note first." };
   }
 
   const prompt = [
     "You are an expert UK electrical estimator producing a quote for a professional electrician.",
     `Customer: ${input.name?.trim() || "(unknown)"}${input.address?.trim() ? `, ${input.address.trim()}` : ""}.`,
-    input.description.trim()
-      ? `Job description: ${input.description.trim()}`
-      : "The job is described in the attached audio — transcribe it and base the quote on it.",
+    input.description.trim() ? `Job description: ${input.description.trim()}` : null,
+    input.audioBase64 ? "The job is described in the attached audio — transcribe it and base the quote on it." : null,
+    input.imageBase64
+      ? "The attached photo shows the fault / a handwritten job note — read it and base the quote on it."
+      : null,
     "Produce a realistic UK electrical quote; all costs in GBP.",
     'Return ONLY a JSON object (no markdown) with exactly these keys: {"job_summary": string, "line_items": [{"description": string, "estimated_hours": number, "estimated_cost": number}], "materials": [{"name": string, "quantity": number, "estimated_cost": number}], "total_estimate_low": number, "total_estimate_high": number, "notes": string, "urgency": "routine" | "soon" | "urgent"}.',
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   let parsed: Record<string, unknown>;
   try {
-    parsed = await callGeminiJSON({ prompt, audioBase64: input.audioBase64, audioMime: input.audioMime });
+    parsed = await callGeminiJSON({
+      prompt,
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
+    });
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "AI generation failed." };
   }
@@ -157,25 +169,35 @@ export async function parseMaterials(input: {
   text?: string;
   audioBase64?: string;
   audioMime?: string;
+  imageBase64?: string;
+  imageMime?: string;
 }): Promise<{ ok: true; items: ParsedPart[] } | { ok: false; error: string }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { ok: false, error: "Not signed in" };
-  if (!input.text?.trim() && !input.audioBase64) {
-    return { ok: false, error: "Say or type the parts first." };
+  if (!input.text?.trim() && !input.audioBase64 && !input.imageBase64) {
+    return { ok: false, error: "Say, type, or photograph the parts/receipt first." };
   }
 
   const prompt = [
     "You are helping a UK electrician log the materials/parts used on a job.",
-    input.text?.trim()
-      ? `Parts: ${input.text.trim()}`
-      : "The parts are listed in the attached audio — transcribe and parse them.",
+    input.text?.trim() ? `Parts: ${input.text.trim()}` : null,
+    input.audioBase64 ? "The parts are listed in the attached audio — transcribe and parse them." : null,
+    input.imageBase64 ? "The attached photo is a supplier receipt / invoice — read the line items off it." : null,
     "Split into individual line items. Infer quantity (default 1) and a typical UK trade unit price in GBP — per item, or per metre for cable. Keep names short and trade-standard (e.g. 'Double socket 13A', '2.5mm² T&E cable (per m)', '32A RCBO').",
     'Return ONLY JSON (no markdown): {"items":[{"name":string,"quantity":number,"unitPrice":number}]}.',
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   let parsed: Record<string, unknown>;
   try {
-    parsed = await callGeminiJSON({ prompt, audioBase64: input.audioBase64, audioMime: input.audioMime });
+    parsed = await callGeminiJSON({
+      prompt,
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
+    });
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Couldn't read the parts." };
   }
