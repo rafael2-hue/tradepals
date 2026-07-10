@@ -40,22 +40,19 @@ export type Feature =
   | "instant_cashout"
   | "certificates";
 
-// WEB-326: every feature is "free" — PAYG has no plans, nothing is tier-gated.
-const FEATURE_MIN_TIER: Record<Feature, SubscriptionTier> = {
-  official_quotes: "free",
-  invoicing: "free",
-  push_notifications: "free",
-  ai_training: "free",
-  customer_link: "free",
-  live_quote_session: "free",
-  activity_timeline: "free",
-  instant_cashout: "free",
-  certificates: "free",
-};
-
-/** Always true since WEB-326 (PAYG — no plans). Signature kept for callers. */
-export function hasFeatureAccess(tier: SubscriptionTier, feature: Feature): boolean {
-  return TIER_RANK[tier] >= TIER_RANK[FEATURE_MIN_TIER[feature]];
+/**
+ * Always true since WEB-326 (PAYG — no plans; every feature is available to every
+ * account). Signature kept for callers.
+ *
+ * WEB-362: must NOT derive from `TIER_RANK[tier]` — a legacy / unrecognised
+ * `subscription_tier` value (anything outside free|starter|pro) makes that lookup
+ * `undefined`, and `undefined >= 0` is `false`, which silently re-gated every
+ * feature. That hid the Certificates tab from `visibleNav`, so `requireTabAccess`
+ * bounced every Certificates tool tile back to the Inbox (`/dashboard`). Returning
+ * a constant `true` matches the PAYG rule and is immune to bad tier data.
+ */
+export function hasFeatureAccess(_tier: SubscriptionTier, _feature: Feature): boolean {
+  return true;
 }
 
 // ── Account roles + capabilities ────────────────────────────────────────────
