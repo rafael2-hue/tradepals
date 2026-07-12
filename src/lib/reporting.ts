@@ -16,28 +16,47 @@ export type { ReportData, SeriesPoint, FunnelStage, StaffPerf, Granularity, Rang
  * Finances. Revenue is gross money-in — no commission is surfaced (WEB-60).
  * The revenue series buckets over a chosen range + granularity; WEB-64 also adds
  * average time-to-paid.
+ *
+ * WEB-258 Phase 3 — money reads now come from the real `invoices` / `payments` /
+ * `quotes` tables (kept in exact sync with jobs by the Phase 2 trigger), embedded
+ * off the jobs fetch. Scoping still comes from `jobs` (RLS on the jobs fetch,
+ * unchanged), and `amount_held` / `assigned_to` / `completed_at` stay on jobs — they
+ * have no table equivalent. Every derivation keeps its legacy logic, so each series
+ * point / funnel count / total stays byte-identical:
+ *   jobs.invoice_status  → invoices.status   · jobs.invoice_amount → invoices.amount
+ *   jobs.invoice_paid_at → invoices.paid_at  · jobs.invoice_sent_at → invoices.sent_at
+ *   jobs.payment_status  → payments.status
+ *   jobs.quote / official_quote != null → a quotes row with stage 'estimate' / 'final'
  */
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY_MS = 86_400_000;
 
+// Embedded table rows off the jobs fetch. invoices/payments are one-per-job (payments
+// only exists for paid/refunded/released); quotes has a row per stage the job has.
+type InvoiceEmbed = { status: string | null; amount: number | null; sent_at: string | null; paid_at: string | null };
+type PaymentEmbed = { status: string | null };
+type QuoteEmbed = { stage: string | null };
+
 type Job = {
   id: string;
-  payment_status: string | null;
-  invoice_status: string | null;
-  invoice_amount: number | null;
   amount_held: number | null;
-  invoice_paid_at: string | null;
-  invoice_sent_at: string | null;
-  quote: unknown | null;
-  official_quote: unknown | null;
   assigned_to: string | null;
   completed_at: string | null;
+  invoices: InvoiceEmbed[] | null;
+  payments: PaymentEmbed[] | null;
+  quotes: QuoteEmbed[] | null;
 };
 
-const amount = (j: Job): number => j.invoice_amount ?? j.amount_held ?? 0;
-const isPaid = (j: Job): boolean => j.payment_status === "paid";
-const isUnpaidSent = (j: Job): boolean => j.invoice_status === "sent" && j.payment_status !== "paid";
+const inv = (j: Job): InvoiceEmbed | undefined => j.invoices?.[0];
+const pay = (j: Job): PaymentEmbed | undefined => j.payments?.[0];
+
+const amount = (j: Job): number => inv(j)?.amount ?? j.amount_held ?? 0;
+const isPaid = (j: Job): boolean => pay(j)?.status === "paid";
+const isUnpaidSent = (j: Job): boolean => inv(j)?.status === "sent" && pay(j)?.status !== "paid";
+// Funnel "Quoted" == old `j.quote != null || j.official_quote != null`: a quotes row
+// exists iff the job has that quote, so this is any estimate/final row.
+const hasQuote = (j: Job): boolean => (j.quotes ?? []).some((q) => q.stage === "estimate" || q.stage === "final");
 
 /** Start-of-day for the beginning of the requested range. */
 function rangeStart(range: RangeKey, now: Date): Date {
@@ -100,13 +119,13 @@ export async function getReportData(
     supabase
       .from("jobs")
       .select(
-        "id, payment_status, invoice_status, invoice_amount, amount_held, invoice_paid_at, invoice_sent_at, quote, official_quote, assigned_to, completed_at",
+        "id, amount_held, assigned_to, completed_at, invoices(status, amount, sent_at, paid_at), payments(status), quotes(stage)",
       ),
     supabase.from("eicr_certificates").select("id, status"),
     access.isAdmin ? supabase.rpc("list_account_staff") : Promise.resolve({ data: [] as unknown[] }),
   ]);
 
-  const jobs = (jobsRes.data ?? []) as Job[];
+  const jobs = (jobsRes.data ?? []) as unknown as Job[];
   const certs = (certsRes.data ?? []) as { status: string | null }[];
 
   // ── Revenue series over the chosen range + granularity ──────────────────────
@@ -114,18 +133,19 @@ export async function getReportData(
   const buckets = buildBuckets(rangeStart(range, now), granularity, now);
   const series: SeriesPoint[] = buckets.map((b) => ({ label: b.label, revenue: 0 }));
   for (const j of jobs) {
-    if (!isPaid(j) || !j.invoice_paid_at) continue;
-    const t = new Date(j.invoice_paid_at).getTime();
+    const paidAt = inv(j)?.paid_at;
+    if (!isPaid(j) || !paidAt) continue;
+    const t = new Date(paidAt).getTime();
     const idx = buckets.findIndex((b) => t >= b.start && t < b.end);
     if (idx !== -1) series[idx].revenue += amount(j);
   }
 
   // ── Avg time-to-paid (days from invoice sent → paid) ────────────────────────
-  const paidWithDates = jobs.filter((j) => isPaid(j) && j.invoice_paid_at && j.invoice_sent_at);
+  const paidWithDates = jobs.filter((j) => isPaid(j) && inv(j)?.paid_at && inv(j)?.sent_at);
   const avgTimeToPaidDays = paidWithDates.length
     ? Math.round(
         paidWithDates.reduce(
-          (s, j) => s + (new Date(j.invoice_paid_at!).getTime() - new Date(j.invoice_sent_at!).getTime()),
+          (s, j) => s + (new Date(inv(j)!.paid_at!).getTime() - new Date(inv(j)!.sent_at!).getTime()),
           0,
         ) /
           paidWithDates.length /
@@ -138,16 +158,16 @@ export async function getReportData(
   const totals = {
     moneyIn: jobs.filter(isPaid).reduce((s, j) => s + amount(j), 0),
     thisMonth: jobs
-      .filter((j) => isPaid(j) && j.invoice_paid_at && new Date(j.invoice_paid_at).getTime() >= monthStart)
+      .filter((j) => isPaid(j) && inv(j)?.paid_at && new Date(inv(j)!.paid_at!).getTime() >= monthStart)
       .reduce((s, j) => s + amount(j), 0),
-    outstanding: jobs.filter(isUnpaidSent).reduce((s, j) => s + (j.invoice_amount ?? 0), 0),
+    outstanding: jobs.filter(isUnpaidSent).reduce((s, j) => s + (inv(j)?.amount ?? 0), 0),
     paidCount: jobs.filter(isPaid).length,
   };
 
   // ── Conversion funnel ────────────────────────────────────────────────────────
   const funnel = [
-    { key: "quoted", label: "Quoted", count: jobs.filter((j) => j.quote != null || j.official_quote != null).length },
-    { key: "invoiced", label: "Invoiced", count: jobs.filter((j) => j.invoice_status === "sent" || isPaid(j)).length },
+    { key: "quoted", label: "Quoted", count: jobs.filter(hasQuote).length },
+    { key: "invoiced", label: "Invoiced", count: jobs.filter((j) => inv(j)?.status === "sent" || isPaid(j)).length },
     { key: "paid", label: "Paid", count: totals.paidCount },
   ];
 

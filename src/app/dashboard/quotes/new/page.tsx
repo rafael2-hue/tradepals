@@ -1,7 +1,6 @@
 import { getAuthContext } from "@/lib/auth";
 import NewQuote from "@/components/dashboard/NewQuote";
-import Page from "@/components/dashboard/Page";
-import { ToolAssistProvider, ToolAssistButtons } from "@/components/dashboard/ToolAssist";
+import { ToolAssistProvider } from "@/components/dashboard/ToolAssist";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +17,10 @@ export default async function NewQuotePage({
   const str = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   const initial = { name: str(sp.name), email: str(sp.email), description: str(sp.description) };
 
+  // NewQuote owns its <Page> so "Create quote" sits in the header cluster (rule #16).
   return (
     <ToolAssistProvider>
-      <Page
-        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "New quote" }]}
-        title="New quote"
-        actions={<ToolAssistButtons />}
-      >
-        <NewQuote initial={initial} />
-      </Page>
+      <NewQuote initial={initial} />
     </ToolAssistProvider>
   );
 }

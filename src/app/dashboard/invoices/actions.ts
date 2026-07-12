@@ -75,9 +75,15 @@ export async function sendInvoice(
   // if generation fails, the email still sends (just without the attachment).
   let pdfBase64: string | null = null;
   let pdfFilename: string | null = null;
+  // WEB-389 — the structured lines drive the itemised breakdown rendered inline in the
+  // email body (so it reads even without opening the PDF attachment).
+  let emailLineItems: { description: string; quantity: number; unitPrice: number }[] = [];
+  let emailTaxRate = 0;
   try {
     const pdfData = await getInvoicePdfDataForJob(jobId);
     if (pdfData) {
+      emailLineItems = pdfData.lineItems.filter((l) => l.description.trim());
+      emailTaxRate = Number(pdfData.taxRate) || 0;
       const buf = await renderInvoicePdf(pdfData);
       pdfBase64 = buf.toString("base64");
       pdfFilename = `${pdfData.invoiceNumber || `Invoice-${jobId.slice(0, 8)}`}.pdf`;
@@ -114,6 +120,9 @@ export async function sendInvoice(
       // WEB-290 — the branded invoice PDF, attached to the email.
       pdf_base64: pdfBase64,
       pdf_filename: pdfFilename,
+      // WEB-389 — the itemised breakdown, rendered inline in the email body.
+      line_items: emailLineItems,
+      tax_rate: emailTaxRate,
     },
   });
   if (error) {
@@ -192,40 +201,39 @@ export async function markInvoicePaid(jobId: string): Promise<{ error: string | 
   return { error: null };
 }
 
-export type GenerateInvoiceInput = {
-  name: string;
-  description: string;
-  audioBase64?: string;
-  audioMime?: string;
-};
-
-export type InvoiceDraft = {
-  amount: number;
-  summary: string;
-  lineItems: { description: string; estimated_cost: number }[];
-};
+/** An invoice line drafted by the AI — matches the builder's `Line` shape. */
+export type InvoiceDraftLine = { description: string; quantity: number; unitPrice: number };
+export type InvoiceDraftBillTo = { name?: string; email?: string; phone?: string; address?: string };
 
 /**
- * Voice/AI autofill for invoice creation (WEB-72): extract amount + line items
- * from a text description and/or browser-mic recording via the Gemini proxy.
+ * WEB-376 — draft a WHOLE invoice from a spoken/typed description (mirrors
+ * `generateQuoteDraft`). Returns priced line items (labour AND materials, each a
+ * separate line) plus any bill-to details the electrician mentioned, to prefill the
+ * builder. Voice/typed only — no image path (an invoice has no artifact to photograph
+ * per WEB-375). Reuses the shared Gemini proxy.
  */
-export async function generateInvoiceDraft(
-  input: GenerateInvoiceInput,
-): Promise<{ ok: true; draft: InvoiceDraft } | { ok: false; error: string }> {
+export async function generateInvoiceDraft(input: {
+  description?: string;
+  audioBase64?: string;
+  audioMime?: string;
+}): Promise<{ ok: true; lines: InvoiceDraftLine[]; billTo: InvoiceDraftBillTo } | { ok: false; error: string }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { ok: false, error: "Not signed in" };
-  if (!input.description.trim() && !input.audioBase64) {
-    return { ok: false, error: "Describe the work or record a voice note first." };
+  if (!input.description?.trim() && !input.audioBase64) {
+    return { ok: false, error: "Describe the work and parts, or record a voice note first." };
   }
 
   const prompt = [
-    "You are helping a UK electrician raise an invoice for completed work.",
-    `Customer: ${input.name?.trim() || "(unknown)"}.`,
-    input.description.trim()
-      ? `Work done: ${input.description.trim()}`
-      : "The work is described in the attached audio — transcribe it.",
-    'Return ONLY JSON (no markdown): {"job_summary": string, "line_items": [{"description": string, "estimated_cost": number}], "amount": number}. amount = the total GBP to invoice.',
-  ].join("\n");
+    "You are helping a UK electrician draft an invoice from their notes.",
+    input.description?.trim() ? `The job: ${input.description.trim()}` : null,
+    input.audioBase64 ? "The job is described in the attached audio — transcribe it and base the invoice on it." : null,
+    "Return ONLY a JSON object (no markdown) with exactly these keys:",
+    '{"billTo": {"name": string, "email": string, "phone": string, "address": string}, "lineItems": [{"description": string, "quantity": number, "unitPrice": number}]}',
+    "lineItems = every billable line, LABOUR and MATERIALS both, each as its own line with a quantity and a unit price in GBP (typical UK trade prices the electrician can adjust). Keep descriptions short and trade-standard.",
+    "billTo = only the customer details actually mentioned; use \"\" for anything not stated. Do not invent a customer.",
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   let parsed: Record<string, unknown>;
   try {
@@ -233,14 +241,25 @@ export async function generateInvoiceDraft(
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "AI generation failed." };
   }
+
   const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
-  const lineItems = Array.isArray(parsed.line_items)
-    ? (parsed.line_items as Record<string, unknown>[]).map((li) => ({
-        description: String(li.description ?? ""),
-        estimated_cost: num(li.estimated_cost),
-      }))
+  const lines: InvoiceDraftLine[] = Array.isArray(parsed.lineItems)
+    ? (parsed.lineItems as Record<string, unknown>[])
+        .map((l) => ({ description: String(l.description ?? "").trim(), quantity: num(l.quantity) || 1, unitPrice: num(l.unitPrice) }))
+        .filter((l) => l.description)
     : [];
-  return { ok: true, draft: { amount: num(parsed.amount), summary: String(parsed.job_summary ?? ""), lineItems } };
+
+  const billTo: InvoiceDraftBillTo = {};
+  const b = (parsed.billTo && typeof parsed.billTo === "object" ? parsed.billTo : {}) as Record<string, unknown>;
+  for (const k of ["name", "email", "phone", "address"] as const) {
+    const v = typeof b[k] === "string" ? (b[k] as string).trim() : "";
+    if (v) billTo[k] = v;
+  }
+
+  if (lines.length === 0 && Object.keys(billTo).length === 0) {
+    return { ok: false, error: "Couldn't draft an invoice from that — try adding more detail." };
+  }
+  return { ok: true, lines, billTo };
 }
 
 export type InvoiceLine = { description: string; quantity: number; unitPrice: number };
@@ -341,14 +360,15 @@ export async function createInvoice(input: {
   const supabase = await createClient();
   const jobId = crypto.randomUUID();
   const section = input.sectionHeading?.trim() || "For services rendered";
-  // WEB-327/328 — the invoice builder must NOT clobber the job's own identity or notes.
-  // Derive job_summary from the actual work (first line item), never the section default;
-  // and leave the job's notes empty — the footer note lives only on the invoice (below).
-  const jobSummary = items[0]?.description.trim() || "";
+  // WEB-385 — the invoice builder must NOT set the job's title. Only the explicit job-title
+  // input sets job_summary; a line item, the section heading, and the "For services rendered"
+  // default are all WRONG sources for the job's name (they were the "Labour" / "For services
+  // rendered" job names in the bug report). Leave it empty → the job reads as "Untitled job"
+  // until titled. The invoice's own heading lives on `section_heading` below; notes stay empty.
   const quote = {
     customer_name: input.name.trim() || "Customer",
     customer_address: input.address?.trim() || "",
-    job_summary: jobSummary,
+    job_summary: "",
     line_items: items.map((l) => ({
       description: l.description.trim(),
       estimated_hours: Number(l.quantity) || 0,

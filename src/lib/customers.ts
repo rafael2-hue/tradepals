@@ -21,14 +21,19 @@ export type { Customer } from "@/lib/customers-types";
  * and becomes editable. Scoping matches the Jobs surface.
  */
 
-type Quote = {
-  customer_name?: string | null;
-  customer_phone?: string | null;
-  customer_email?: string | null;
-  customer_address?: string;
-  total_estimate_low?: number;
-  total_estimate_high?: number;
-} | null;
+// WEB-258 Phase 3 — quote/invoice/payment data is now read from the real `quotes` /
+// `invoices` / `payments` tables (embedded off the jobs fetch, kept in exact sync with the
+// legacy jobs columns by the dual-write trigger), NOT the jobs quote/official_quote JSONB or
+// the invoice_*/payment_* columns. Ownership/scoping still comes from jobs. `amount_held`
+// stays a jobs column (no table equivalent — payments only carries amount_pence) and is still
+// read as the last jobValue fallback. 'estimate' ← the old jobs.quote, 'final' ← official_quote.
+type QuoteEmbed = {
+  stage: "estimate" | "final";
+  total_estimate_low: number | null;
+  total_estimate_high: number | null;
+};
+type InvoiceEmbed = { status: string | null; amount: number | null };
+type PaymentEmbed = { status: string | null };
 
 type JobRowDb = {
   id: string;
@@ -36,15 +41,12 @@ type JobRowDb = {
   customer_phone: string | null;
   customer_email: string | null;
   contact_id: string | null;
-  payment_status: string | null;
-  invoice_status: string | null;
-  invoice_amount: number | null;
   amount_held: number | null;
-  quote: Quote;
-  official_quote: Quote;
-  quote_stage: string | null;
   work_status: string | null;
   created_at: string | null;
+  quotes: QuoteEmbed[] | null;
+  invoices: InvoiceEmbed[] | null;
+  payments: PaymentEmbed[] | null;
 };
 
 type ContactRow = {
@@ -69,21 +71,38 @@ type ContactRow = {
 };
 
 const SELECT =
-  "id, customer_name, customer_phone, customer_email, contact_id, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, created_at";
+  "id, customer_name, customer_phone, customer_email, contact_id, amount_held, work_status, created_at, " +
+  "quotes(stage, total_estimate_low, total_estimate_high), " +
+  "invoices(status, amount), " +
+  "payments(status)";
+
+/** The job's single embedded invoice / payment row (one per job). */
+function jobInvoice(j: JobRowDb): InvoiceEmbed | undefined {
+  return j.invoices?.[0] ?? undefined;
+}
+function jobPayment(j: JobRowDb): PaymentEmbed | undefined {
+  return j.payments?.[0] ?? undefined;
+}
+/** The job's quote row for a stage ('estimate' ← jobs.quote, 'final' ← official_quote). */
+function quoteRow(j: JobRowDb, stage: "estimate" | "final"): QuoteEmbed | undefined {
+  return (j.quotes ?? []).find((q) => q.stage === stage);
+}
 
 function jobValue(j: JobRowDb): number {
+  const est = quoteRow(j, "estimate");
+  const fin = quoteRow(j, "final");
   return (
-    j.invoice_amount ??
-    j.official_quote?.total_estimate_high ??
-    j.quote?.total_estimate_high ??
-    j.quote?.total_estimate_low ??
+    jobInvoice(j)?.amount ??
+    fin?.total_estimate_high ??
+    est?.total_estimate_high ??
+    est?.total_estimate_low ??
     j.amount_held ??
     0
   );
 }
 
 function isPaid(j: JobRowDb): boolean {
-  return j.payment_status === "paid" || j.invoice_status === "paid";
+  return jobPayment(j)?.status === "paid" || jobInvoice(j)?.status === "paid";
 }
 
 /** Stable grouping key for a job's customer (resolved like the app — WEB-59). */
@@ -108,7 +127,7 @@ async function fetchAccountJobs(ctx: AuthCtx): Promise<JobRowDb[]> {
     supabase.from("referrals").select("job_id").eq("referrer_id", uid).in("status", ["active", "paid"]),
   ]);
   const passedAway = new Set((refsRes.data ?? []).map((r: { job_id: string }) => r.job_id));
-  return ((jobsRes.data ?? []) as JobRowDb[]).filter((j) => !passedAway.has(j.id));
+  return ((jobsRes.data ?? []) as unknown as JobRowDb[]).filter((j) => !passedAway.has(j.id));
 }
 
 async function fetchContacts(ctx: AuthCtx): Promise<ContactRow[]> {
@@ -208,18 +227,28 @@ async function buildDetail(
 ): Promise<CustomerDetail> {
   const history: CustomerHistoryRow[] = mine.map((j) => ({
     id: j.id,
-    status: effectiveStatus(j),
+    // effectiveStatus only cares about the "paid" comparison — feed it the derived
+    // invoice/payment statuses off the tables (kept in sync with the old jobs columns).
+    status: effectiveStatus({
+      work_status: j.work_status,
+      payment_status: jobPayment(j)?.status ?? null,
+      invoice_status: jobInvoice(j)?.status ?? null,
+    }),
     value: jobValue(j),
     paid: isPaid(j),
     createdAt: j.created_at,
   }));
 
-  // Invoices + Quotes derived from the customer's jobs (WEB-244) — no schema change.
+  // Invoices + Quotes derived from the customer's jobs (WEB-244), now off the
+  // invoices / quotes tables (WEB-258 Phase 3) — same logic, same outputs.
   const invoices: CustomerInvoiceRow[] = mine
-    .filter((j) => j.invoice_amount != null || isPaid(j) || (!!j.invoice_status && j.invoice_status !== "none" && j.invoice_status !== "unpaid"))
+    .filter((j) => {
+      const inv = jobInvoice(j);
+      return inv?.amount != null || isPaid(j) || (!!inv?.status && inv.status !== "none" && inv.status !== "unpaid");
+    })
     .map((j) => ({
       jobId: j.id,
-      amount: j.invoice_amount ?? jobValue(j),
+      amount: jobInvoice(j)?.amount ?? jobValue(j),
       paid: isPaid(j),
       status: isPaid(j) ? "Paid" : "Invoiced",
       createdAt: j.created_at,
@@ -227,11 +256,12 @@ async function buildDetail(
 
   const quotes: CustomerQuoteRow[] = mine
     .map((j) => {
-      const q = j.official_quote ?? j.quote;
+      const fin = quoteRow(j, "final");
+      const q = fin ?? quoteRow(j, "estimate");
       return {
         jobId: j.id,
         estimate: q?.total_estimate_high ?? q?.total_estimate_low ?? 0,
-        official: !!j.official_quote,
+        official: !!fin,
         createdAt: j.created_at,
       };
     })

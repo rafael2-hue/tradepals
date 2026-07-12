@@ -4,7 +4,15 @@ import { useState, useTransition } from "react";
 import { Plus, Trash2, Loader2, Download } from "@/lib/icons";
 import { saveSpecialistCert, autofillSpecialistCert, type SpecialistCertFields } from "@/app/dashboard/certificates/actions";
 import { useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
+import { HeaderSlot } from "./HeaderSlot";
+import { toast } from "@/lib/toast";
 import CertCustomerLinkCard, { type CertLinkJob } from "./CertCustomerLinkCard";
+
+// Header action pills (rule #16 · #13) — Save + Download live in the pinned PageHeader.
+const HBTN_PRIMARY =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+const HBTN_UTIL =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
 import { specialistSpec, type SpecialistCertType, type SpecField, type SpecialistTypeData } from "@/lib/specialist-certs";
 import type { CertEditFields } from "@/lib/certificates-types";
 
@@ -81,7 +89,6 @@ export default function SpecialistCertEditor({
     return seed;
   });
   const [status, setStatus] = useState(header.status === "completed" ? "completed" : "in_progress");
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
 
   const setRow = (tableKey: string, i: number, colKey: string, v: string) =>
@@ -120,7 +127,6 @@ export default function SpecialistCertEditor({
   useRegisterToolAssist(assistAutofill, { camera: true });
 
   function save() {
-    setMsg(null);
     start(async () => {
       const payload: SpecialistCertFields = {
         status,
@@ -144,12 +150,22 @@ export default function SpecialistCertEditor({
         type_data: { details, tables },
       };
       const { error } = await saveSpecialistCert(id, payload);
-      setMsg(error ? { ok: false, text: error } : { ok: true, text: "Saved." });
+      if (error) toast.error(error);
+      else toast.success("Certificate saved");
     });
   }
 
   return (
     <div className="space-y-5">
+      {/* WEB-377 — Save + Download PDF live in the pinned PageHeader (portaled). */}
+      <HeaderSlot>
+        <button onClick={save} disabled={pending} title="Save certificate" className={HBTN_PRIMARY}>
+          {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Save
+        </button>
+        <a href={`/pdf/certificate/${id}`} target="_blank" rel="noopener noreferrer" title="Download PDF" className={HBTN_UTIL}>
+          <Download className="h-3.5 w-3.5" /> Download PDF
+        </a>
+      </HeaderSlot>
       <CertCustomerLinkCard certId={id} jobs={jobs} linkedJobId={linkedJobId} />
       <Card title="Certificate details">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -221,26 +237,18 @@ export default function SpecialistCertEditor({
         <p className="mt-3 rounded-lg bg-canvas px-3 py-2 text-[12px] text-muted">{spec.declaration}</p>
       </Card>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button onClick={save} disabled={pending} className="inline-flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60">
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save
-        </button>
-        <label className="flex items-center gap-2 text-[13px] text-ink">
-          <input type="checkbox" checked={status === "completed"} onChange={(e) => setStatus(e.target.checked ? "completed" : "in_progress")} className="h-4 w-4 accent-brand-500" />
-          Mark completed
-        </label>
-        <a href={`/pdf/certificate/${id}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-[44px] items-center gap-2 rounded-full border border-line px-5 text-[13px] font-medium text-ink hover:bg-canvas">
-          <Download className="h-4 w-4" /> Download PDF
-        </a>
-        {msg ? <span className={`text-[13px] ${msg.ok ? "text-emerald-600" : "text-red-600"}`}>{msg.text}</span> : null}
-      </div>
+      {/* Mark-completed is a form control (not a page action) — stays in the body (#16). */}
+      <label className="flex items-center gap-2 text-[13px] text-ink">
+        <input type="checkbox" checked={status === "completed"} onChange={(e) => setStatus(e.target.checked ? "completed" : "in_progress")} className="h-4 w-4 accent-brand-500" />
+        Mark completed
+      </label>
     </div>
   );
 }
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-[18px] border border-line bg-paper p-5">
+    <section>
       <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
       <div className="mt-3">{children}</div>
     </section>

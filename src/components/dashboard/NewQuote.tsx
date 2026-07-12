@@ -4,17 +4,19 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Loader2 } from "@/lib/icons";
 import { generateQuoteDraft, createQuote } from "@/app/dashboard/quotes/actions";
-import { useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
+import { toast } from "@/lib/toast";
+import Page from "./Page";
+import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 import AmountInput from "./AmountInput";
 import type { LineItem, Material } from "@/lib/types";
-
-function gbp(n: number): string {
-  return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n);
-}
 
 const FIELD =
   "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
 const LABEL = "text-[12px] text-faint";
+
+// Header action pill (rule #16 · #13) — primary (non-money) = onyx.
+const HBTN_PRIMARY =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
 
 /** Originate a quote on the web (WEB-71): customer + AI/voice generate + manual
  *  line-item editor → create_guest_job. */
@@ -39,18 +41,15 @@ export default function NewQuote({
   const [total, setTotal] = useState(0);
   const [urgency, setUrgency] = useState("routine");
   const [saving, startSave] = useTransition();
-  const [error, setError] = useState<string | null>(null);
 
-  // WEB-369 — the header's Record voice / Autofill with AI / Scan-photo cluster drafts
-  // the quote (spoken/typed description, or a photo of the fault / a handwritten note).
+  // WEB-369 — the header's Record voice / Autofill with AI cluster drafts the quote from
+  // the spoken/typed description. WEB-375: no Scan/Photo (a quote has no artifact to shoot).
   const autofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
     const res = await generateQuoteDraft({
       ...c,
       description,
       audioBase64: input.audioBase64,
       audioMime: input.audioMime,
-      imageBase64: input.imageBase64,
-      imageMime: input.imageMime,
     });
     if (res.ok) {
       const q = res.quote;
@@ -63,7 +62,8 @@ export default function NewQuote({
     }
     return res.ok ? { ok: true } : { ok: false, error: res.error };
   };
-  useRegisterToolAssist(autofill, { camera: true });
+  // WEB-375 — Quote has no physical artifact to photograph: voice + AI only, no Scan.
+  useRegisterToolAssist(autofill, { camera: false });
 
   function setItem(i: number, patch: Partial<LineItem>) {
     setItems((arr) => arr.map((it, x) => (x === i ? { ...it, ...patch } : it)));
@@ -75,7 +75,6 @@ export default function NewQuote({
   const canSave = c.name.trim().length > 0 && (items.length > 0 || total > 0);
 
   function save() {
-    setError(null);
     startSave(async () => {
       const res = await createQuote({
         name: c.name,
@@ -103,15 +102,32 @@ export default function NewQuote({
           customer_description: description.trim(),
         },
       });
-      if (res.error) setError(res.error);
-      else if (res.jobId) router.push(`/dashboard/quotes/${res.jobId}`);
+      if (res.error) toast.error(res.error);
+      else if (res.jobId) {
+        toast.success("Quote created");
+        router.push(`/dashboard/quotes/${res.jobId}`);
+      }
     });
   }
 
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      <ToolAssistButtons />
+      <button onClick={save} disabled={saving || !canSave} title="Create quote" className={HBTN_PRIMARY}>
+        {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Create quote
+      </button>
+    </div>
+  );
+
   return (
-    <div className="space-y-5">
+    <Page
+      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "New quote" }]}
+      title="New quote"
+      actions={headerActions}
+    >
+      <div className="space-y-5">
       {/* Customer */}
-      <section className="rounded-[18px] border border-line bg-paper p-5">
+      <section>
         <h2 className="text-[13px] font-semibold text-ink">Customer</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1"><span className={LABEL}>Name</span><input className={FIELD} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} /></label>
@@ -121,12 +137,12 @@ export default function NewQuote({
         </div>
       </section>
 
-      {/* Describe the job — drafted from the header's Record voice / Autofill / Scan */}
-      <section className="rounded-[18px] border border-line bg-paper p-5">
+      {/* Describe the job — drafted from the header's Record voice / Autofill */}
+      <section>
         <h2 className="text-[13px] font-semibold text-ink">Describe the job</h2>
         <p className="mt-0.5 text-[13px] text-faint">
-          Type it here, or use <span className="text-ink">Record voice</span> / <span className="text-ink">Scan / Photo</span> at the
-          top-right — then <span className="text-ink">Autofill with AI</span> drafts the line items to edit below.
+          Type it here, or use <span className="text-ink">Record voice</span> at the top-right — then{" "}
+          <span className="text-ink">Autofill with AI</span> drafts the line items to edit below.
         </p>
         <textarea
           className={`${FIELD} mt-3 h-auto py-2.5`}
@@ -138,7 +154,7 @@ export default function NewQuote({
       </section>
 
       {/* Line-item editor */}
-      <section className="rounded-[18px] border border-line bg-paper p-5">
+      <section>
         <h2 className="text-[13px] font-semibold text-ink">Quote</h2>
         <label className="mt-3 block">
           <span className={LABEL}>Summary</span>
@@ -180,17 +196,7 @@ export default function NewQuote({
         </div>
       </section>
 
-      <div className="flex items-center gap-3">
-        <button
-          onClick={save}
-          disabled={saving || !canSave}
-          className="flex h-[46px] items-center gap-2 rounded-full bg-ink px-6 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
-        >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Create quote
-        </button>
-        <span className="text-[13px] text-faint">Total {gbp(Number(total) || 0)}</span>
-        {error ? <span className="text-[13px] text-red-600">{error}</span> : null}
       </div>
-    </div>
+    </Page>
   );
 }

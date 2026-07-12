@@ -1,6 +1,6 @@
 import { getAuthContext } from "@/lib/auth";
-import Page from "@/components/dashboard/Page";
 import EdnTool from "@/components/dashboard/EdnTool";
+import { ToolAssistProvider } from "@/components/dashboard/ToolAssist";
 
 export const dynamic = "force-dynamic";
 
@@ -12,12 +12,10 @@ export default async function EdnPage() {
   const today = nowD.toISOString().slice(0, 10);
   const now = nowD.toTimeString().slice(0, 5);
 
+  // The tool owns its <Page> so Save-as-PDF / Save actions sit in the header (rule #16).
   return (
-    <Page
-      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Danger notification" }]}
-      title="Danger notification"
-    >
+    <ToolAssistProvider>
       <EdnTool business={ctx.businessName} contractor={ctx.contactName || ""} today={today} now={now} />
-    </Page>
+    </ToolAssistProvider>
   );
 }

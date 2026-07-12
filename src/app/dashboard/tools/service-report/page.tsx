@@ -1,6 +1,6 @@
 import { getAuthContext } from "@/lib/auth";
 import { listLinkTargets } from "@/lib/documents";
-import Page from "@/components/dashboard/Page";
+import { ToolAssistProvider } from "@/components/dashboard/ToolAssist";
 import ServiceReportTool from "@/components/dashboard/ServiceReportTool";
 
 export const dynamic = "force-dynamic";
@@ -11,11 +11,10 @@ export default async function ServiceReportPage() {
   const today = new Date().toISOString().slice(0, 10);
   const targets = await listLinkTargets(ctx);
 
+  // The tool component owns its <Page> so the Save/Export actions can live in the
+  // header cluster alongside the voice/AI buttons (rule #16 · WEB-377).
   return (
-    <Page
-      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Service report" }]}
-      title="Service report"
-    >
+    <ToolAssistProvider>
       <ServiceReportTool
         userId={ctx.userId}
         business={ctx.businessName}
@@ -23,6 +22,6 @@ export default async function ServiceReportPage() {
         today={today}
         targets={targets}
       />
-    </Page>
+    </ToolAssistProvider>
   );
 }

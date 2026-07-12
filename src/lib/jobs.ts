@@ -31,47 +31,66 @@ export {
 } from "@/lib/jobs-types";
 export type { JobStatus, JobRow, JobDetail, JobEvent, LinkedCert, StaffLite } from "@/lib/jobs-types";
 
-type Quote = {
-  customer_name?: string | null;
-  customer_phone?: string | null;
-  customer_email?: string | null;
-  customer_address?: string;
-  customer_description?: string | null;
-  job_summary?: string | null;
-  notes?: string | null;
-  total_estimate_low?: number;
-  total_estimate_high?: number;
-  priority?: string | null;
-  target_date?: string | null;
-  scheduled_at?: string | null;
-  labels?: string[] | null;
-} | null;
+// WEB-258 Phase 3 — the quote content + value come from the quotes/invoices tables;
+// scheduling comes from the relocated jobs columns. payment_status/invoice_status stay on
+// jobs (effectiveStatus reads them — that shared derivation moves in the step-7 status pass).
+type QuoteEmbed = {
+  stage: "estimate" | "final";
+  customer_name: string | null;
+  customer_address: string | null;
+  customer_description: string | null;
+  job_summary: string | null;
+  notes: string | null;
+  total_estimate_low: number | null;
+  total_estimate_high: number | null;
+};
 
 type JobRowDb = {
   id: string;
   customer_name: string | null;
+  customer_phone?: string | null;
+  customer_email?: string | null;
   payment_status: string | null;
   invoice_status: string | null;
-  invoice_amount: number | null;
-  amount_held: number | null;
-  quote: Quote;
-  official_quote: Quote;
-  quote_stage: string | null;
   work_status: string | null;
+  amount_held: number | null;
   estimated_duration: number | null;
   source: string | null;
   assigned_to: string | null;
   completed_at: string | null;
   created_at: string | null;
   favourite?: boolean | null;
+  // relocated scheduling columns (WEB-258 Phase 4a)
+  scheduled_at: string | null;
+  target_date: string | null;
+  priority: string | null;
+  labels: string[] | null;
+  // embedded from the new tables
+  quotes: QuoteEmbed[] | null;
+  invoices: { amount: number | null; status: string | null }[] | null;
 };
+
+const qFinal = (j: JobRowDb) => (j.quotes ?? []).find((q) => q.stage === "final");
+const qEstimate = (j: JobRowDb) => (j.quotes ?? []).find((q) => q.stage === "estimate");
+const qActive = (j: JobRowDb) => qFinal(j) ?? qEstimate(j);
+
+/** {customer_name, quote, official_quote} shape the resolveCustomer* helpers expect. */
+function cf(j: JobRowDb) {
+  return {
+    customer_name: j.customer_name,
+    customer_phone: j.customer_phone ?? null,
+    customer_email: j.customer_email ?? null,
+    quote: { customer_name: qEstimate(j)?.customer_name ?? null },
+    official_quote: { customer_name: qFinal(j)?.customer_name ?? null },
+  };
+}
 
 function jobValue(j: JobRowDb): number {
   return (
-    j.invoice_amount ??
-    j.official_quote?.total_estimate_high ??
-    j.quote?.total_estimate_high ??
-    j.quote?.total_estimate_low ??
+    j.invoices?.[0]?.amount ??
+    qFinal(j)?.total_estimate_high ??
+    qEstimate(j)?.total_estimate_high ??
+    qEstimate(j)?.total_estimate_low ??
     j.amount_held ??
     0
   );
@@ -108,7 +127,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
     supabase
       .from("jobs")
       .select(
-        "id, customer_name, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, estimated_duration, source, assigned_to, completed_at, created_at, favourite",
+        "id, customer_name, payment_status, invoice_status, work_status, amount_held, estimated_duration, source, assigned_to, completed_at, created_at, favourite, scheduled_at, target_date, priority, labels, quotes(stage, customer_name, customer_address, customer_description, job_summary, notes, total_estimate_low, total_estimate_high), invoices(amount, status)",
       )
       .or(`electrician_id.eq.${uid},assigned_to.eq.${uid}`)
       .eq("archived", false)
@@ -123,29 +142,26 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
 
   return ((jobsRes.data ?? []) as JobRowDb[])
     .filter((row) => !passedAway.has(row.id))
-    .map((j) => {
-      const q = j.official_quote ?? j.quote;
-      return {
-        id: j.id,
-        jobSummary: q?.job_summary?.trim() || "",
-        customer: resolveCustomerName(j, "Unnamed job"),
-        address: j.quote?.customer_address || "",
-        status: effectiveStatus(j),
-        paid: j.payment_status === "paid" || j.invoice_status === "paid",
-        value: jobValue(j),
-        assignedTo: j.assigned_to,
-        assignedName: j.assigned_to ? nameById.get(j.assigned_to) ?? "Assigned" : "Unassigned",
-        assignedAvatar: j.assigned_to ? avatarById.get(j.assigned_to) ?? null : null,
-        source: j.source || "—",
-        createdAt: j.created_at,
-        scheduledAt: q?.scheduled_at ?? null,
-        estimatedDuration: j.estimated_duration ?? 60,
-        priority: q?.priority ?? null,
-        targetDate: q?.target_date ?? null,
-        labels: Array.isArray(q?.labels) ? q.labels : [],
-        favourite: j.favourite ?? false,
-      };
-    });
+    .map((j) => ({
+      id: j.id,
+      jobSummary: qActive(j)?.job_summary?.trim() || "",
+      customer: resolveCustomerName(cf(j), "Unnamed job"),
+      address: qEstimate(j)?.customer_address || "",
+      status: effectiveStatus(j),
+      paid: j.payment_status === "paid" || j.invoice_status === "paid",
+      value: jobValue(j),
+      assignedTo: j.assigned_to,
+      assignedName: j.assigned_to ? nameById.get(j.assigned_to) ?? "Assigned" : "Unassigned",
+      assignedAvatar: j.assigned_to ? avatarById.get(j.assigned_to) ?? null : null,
+      source: j.source || "—",
+      createdAt: j.created_at,
+      scheduledAt: j.scheduled_at ?? null,
+      estimatedDuration: j.estimated_duration ?? 60,
+      priority: j.priority ?? null,
+      targetDate: j.target_date ?? null,
+      labels: Array.isArray(j.labels) ? j.labels : [],
+      favourite: j.favourite ?? false,
+    }));
 }
 
 export async function getJob(id: string): Promise<JobDetail | null> {
@@ -153,7 +169,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
   const { data: j } = await supabase
     .from("jobs")
     .select(
-      "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, proof_of_work, project_id, payment_status, invoice_status, invoice_amount, amount_held, quote, official_quote, quote_stage, work_status, estimated_duration, source, assigned_to, completed_at, created_at",
+      "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, proof_of_work, project_id, payment_status, invoice_status, work_status, amount_held, estimated_duration, source, assigned_to, completed_at, created_at, scheduled_at, target_date, priority, labels, quotes(stage, customer_name, customer_address, customer_description, job_summary, notes, total_estimate_low, total_estimate_high), invoices(amount, status)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -166,7 +182,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
     customer_lng: number | null;
     customer_photos: string[] | null;
   };
-  const active = row.official_quote ?? row.quote;
+  const active = qActive(row);
   const signMedia = async (p: string | null) => {
     if (!p) return null;
     const { data } = await supabase.storage.from("project-media").createSignedUrl(p, 3600);
@@ -193,10 +209,10 @@ export async function getJob(id: string): Promise<JobDetail | null> {
   return {
     id: row.id,
     // Raw (no "Unnamed" fallback) so inline edit shows empty → placeholder (WEB-212).
-    customer: resolveCustomerName(row, ""),
-    phone: resolveCustomerPhone(row),
-    email: resolveCustomerEmail(row),
-    address: (active?.customer_address as string | undefined) || "",
+    customer: resolveCustomerName(cf(row), ""),
+    phone: resolveCustomerPhone(cf(row)),
+    email: resolveCustomerEmail(cf(row)),
+    address: active?.customer_address || "",
     status: effectiveStatus(row),
     completed: Boolean(row.completed_at),
     value: jobValue(row),
@@ -207,11 +223,11 @@ export async function getJob(id: string): Promise<JobDetail | null> {
     lat: row.customer_lat,
     lng: row.customer_lng,
     notes: splitNotes(active?.notes),
-    priority: active?.priority ?? null,
-    targetDate: active?.target_date ?? null,
-    scheduledAt: active?.scheduled_at ?? null,
+    priority: row.priority ?? null,
+    targetDate: row.target_date ?? null,
+    scheduledAt: row.scheduled_at ?? null,
     estimatedDuration: row.estimated_duration ?? 60,
-    labels: Array.isArray(active?.labels) ? active.labels : [],
+    labels: Array.isArray(row.labels) ? row.labels : [],
     description: active?.customer_description?.trim() || null,
     jobSummary: active?.job_summary?.trim() || null,
     photos: (row.customer_photos ?? []).filter(

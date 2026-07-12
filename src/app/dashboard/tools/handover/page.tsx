@@ -1,5 +1,4 @@
 import { getAuthContext } from "@/lib/auth";
-import Page from "@/components/dashboard/Page";
 import HandoverTool from "@/components/dashboard/HandoverTool";
 import { listCertificates } from "@/lib/certificates";
 import { listDocuments, listLinkTargets } from "@/lib/documents";
@@ -39,19 +38,15 @@ export default async function HandoverPage() {
     customerLinkIds: d.links.filter((l) => l.type === "customer").map((l) => l.id),
   }));
 
+  // The tool owns its <Page> so "Build pack" sits in the header cluster (rule #16).
   return (
-    <Page
-      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Handover pack" }]}
-      title="Handover pack"
-    >
-      <HandoverTool
-        certs={certs}
-        documents={documents}
-        customers={targets.customers}
-        jobs={targets.jobs}
-        today={today}
-        preparedBy={ctx.contactName || ctx.businessName}
-      />
-    </Page>
+    <HandoverTool
+      certs={certs}
+      documents={documents}
+      customers={targets.customers}
+      jobs={targets.jobs}
+      today={today}
+      preparedBy={ctx.contactName || ctx.businessName}
+    />
   );
 }

@@ -1,8 +1,16 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Download, Loader2, Check, ShieldCheck, FileText, Layers } from "@/lib/icons";
+import { Download, Loader2, ShieldCheck, FileText, Layers } from "@/lib/icons";
 import { buildHandoverPack } from "@/app/dashboard/tools/handover/actions";
+import { toast } from "@/lib/toast";
+import Page from "./Page";
+
+// Header action pills (rule #16 · #13) — primary (non-money) = onyx; utility = white.
+const HBTN_PRIMARY =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+const HBTN_UTIL =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
 
 /**
  * Handover / O&M pack builder (WEB-345) — pick a customer/job, tick the
@@ -79,7 +87,6 @@ export default function HandoverTool({
   const [docSel, setDocSel] = useState<Set<string>>(initial.docSel);
 
   const [building, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ name: string; url: string | null; skipped: string[] } | null>(null);
 
   const recipientName = useMemo(() => {
@@ -107,7 +114,6 @@ export default function HandoverTool({
   const totalSelected = certSel.size + docSel.size;
 
   function build() {
-    setError(null);
     setResult(null);
     start(async () => {
       const res = await buildHandoverPack({
@@ -121,22 +127,47 @@ export default function HandoverTool({
         documentIds: [...docSel],
       });
       if (!res.ok) {
-        setError(res.error);
+        toast.error(res.error);
         return;
       }
       setResult({ name: res.name, url: res.url, skipped: res.skipped });
+      toast.success("Handover pack saved to Documents");
     });
   }
 
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      <button onClick={build} disabled={building || totalSelected === 0} title="Build pack" className={HBTN_PRIMARY}>
+        {building ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Layers className="h-3.5 w-3.5" />}
+        Build pack ({totalSelected})
+      </button>
+      {result?.url ? (
+        <a href={result.url} target="_blank" rel="noopener noreferrer" title="Download pack" className={HBTN_UTIL}>
+          <Download className="h-3.5 w-3.5" /> Download pack
+        </a>
+      ) : null}
+    </div>
+  );
+
   return (
-    <div className="space-y-5">
+    <Page
+      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Handover pack" }]}
+      title="Handover pack"
+      actions={headerActions}
+    >
+      <div className="space-y-6">
       <p className="text-[13px] text-muted">
         Bundle the certificates and saved files for a job into one branded PDF you can hand to the client.
       </p>
+      {result?.skipped.length ? (
+        <p className="text-[12px] text-faint">
+          Listed in contents but not merged (unsupported file type): {result.skipped.join(", ")}
+        </p>
+      ) : null}
 
       {/* Pack details */}
-      <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
-        <h2 className="text-[14px] font-medium text-ink">Pack details</h2>
+      <section>
+        <h2 className="text-[13px] font-semibold text-ink">Pack details</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 sm:col-span-2">
             <span className={LABEL}>Prepared for</span>
@@ -221,39 +252,8 @@ export default function HandoverTool({
         })}
       </PickSection>
 
-      {/* Build */}
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          onClick={build}
-          disabled={building || totalSelected === 0}
-          className="flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
-        >
-          {building ? <Loader2 className="h-4 w-4 animate-spin" /> : <Layers className="h-4 w-4" />}
-          Build pack ({totalSelected})
-        </button>
-        {result?.url ? (
-          <a
-            href={result.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex h-[44px] items-center gap-2 rounded-full bg-paper px-5 text-[13px] font-medium text-ink shadow-button hover:bg-canvas"
-          >
-            <Download className="h-4 w-4" /> Download pack
-          </a>
-        ) : null}
-        {result ? (
-          <span className="inline-flex items-center gap-1 text-[13px] text-green-600">
-            <Check className="h-4 w-4" /> Saved to Documents
-          </span>
-        ) : null}
-        {error ? <span className="text-[13px] text-red-600">{error}</span> : null}
       </div>
-      {result?.skipped.length ? (
-        <p className="text-[12px] text-faint">
-          Listed in contents but not merged (unsupported file type): {result.skipped.join(", ")}
-        </p>
-      ) : null}
-    </div>
+    </Page>
   );
 }
 
@@ -275,9 +275,9 @@ function PickSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
+    <section>
       <div className="flex items-center justify-between">
-        <h3 className="flex items-center gap-2 text-[13px] font-medium text-ink-700">
+        <h3 className="flex items-center gap-2 text-[13px] font-semibold text-ink">
           <span className="text-faint">{icon}</span> {title}
         </h3>
         {show ? (

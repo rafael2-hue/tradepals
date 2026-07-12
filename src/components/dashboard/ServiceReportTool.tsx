@@ -1,18 +1,28 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Mic, Square, Sparkles, Loader2, Download, Check } from "@/lib/icons";
-import { useMicRecorder, type AudioCapture } from "@/lib/useMicRecorder";
+import { Loader2, Download } from "@/lib/icons";
 import { createClient } from "@/lib/supabase/client";
 import { addDocument } from "@/app/dashboard/documents/actions";
 import { generateServiceReport } from "@/app/dashboard/tools/service-report/actions";
+import Page from "./Page";
+import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
+import { toast } from "@/lib/toast";
 import type { LinkTargets, DocLinkType } from "@/lib/documents";
 
+// Header action pills (rule #16 · #13) — sit in the PageHeader cluster next to the
+// voice/AI buttons. Primary (non-money) = onyx; utility = white pill + faint shadow.
+const HBTN_PRIMARY =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+const HBTN_UTIL =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
+
 /**
- * Service / Callout / Maintenance report tool (WEB-357) — fill a reactive-visit
- * report (manually or by voice/AI), then export a PDF or save it into the Document
- * Folder. Mirrors the Tests tool's voice-fill + save-to-documents pattern; the PDF
- * is generated client-side with pdf-lib and uploaded to the `documents` bucket.
+ * Service / Callout / Maintenance report tool (WEB-357 · header WEB-372 · canvas
+ * WEB-380) — fill a reactive-visit report (manually or by voice/AI/photo), then export
+ * a PDF or save it into the Document Folder. The Record voice / Autofill with AI /
+ * Scan-photo cluster lives in the shared PageHeader (WEB-369 ToolAssist); content sits
+ * directly on the canvas (no inner cards, #17). PDF via pdf-lib.
  */
 const FIELD =
   "h-[40px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
@@ -62,7 +72,6 @@ export default function ServiceReportTool({
   today: string;
   targets: LinkTargets;
 }) {
-  const mic = useMicRecorder();
   const [date, setDate] = useState(today);
   const [site, setSite] = useState("");
   const [reference, setReference] = useState("");
@@ -78,10 +87,7 @@ export default function ServiceReportTool({
   });
 
   const [description, setDescription] = useState("");
-  const [generating, setGenerating] = useState(false);
   const [busy, startBusy] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   const allTargets = useMemo(
     () => [...targets.jobs, ...targets.projects, ...targets.customers],
@@ -94,7 +100,6 @@ export default function ServiceReportTool({
   );
 
   function setField(k: FieldKey, v: string) {
-    setSaved(false);
     setFields((prev) => ({ ...prev, [k]: v }));
   }
 
@@ -106,35 +111,29 @@ export default function ServiceReportTool({
     if (match && !site.trim()) setSite(match.name);
   }
 
-  async function generate(audio?: AudioCapture) {
-    setError(null);
-    setGenerating(true);
-    const res = await generateServiceReport({ description, audioBase64: audio?.base64, audioMime: audio?.mime });
-    setGenerating(false);
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
-    // Only overwrite a field the AI actually filled — never blank existing edits.
-    setFields((prev) => {
-      const next = { ...prev };
-      (Object.keys(res.fields) as FieldKey[]).forEach((k) => {
-        if (res.fields[k]?.trim()) next[k] = res.fields[k];
-      });
-      return next;
+  // WEB-372 — the header's Record voice / Autofill with AI / Scan-photo cluster fills
+  // the report from the typed notes, a spoken note, or a photo of the fault.
+  const autofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
+    const res = await generateServiceReport({
+      description,
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
     });
-  }
-
-  async function micToggle() {
-    if (mic.recording) {
-      const audio = await mic.stop();
-      if (audio) await generate(audio);
-      else setError("No audio captured — try again or type it.");
-    } else {
-      setError(null);
-      mic.start();
+    if (res.ok) {
+      // Only overwrite a field the AI actually filled — never blank existing edits.
+      setFields((prev) => {
+        const next = { ...prev };
+        (Object.keys(res.fields) as FieldKey[]).forEach((k) => {
+          if (res.fields[k]?.trim()) next[k] = res.fields[k];
+        });
+        return next;
+      });
     }
-  }
+    return res.ok ? { ok: true } : { ok: false, error: res.error };
+  };
+  useRegisterToolAssist(autofill, { camera: true });
 
   async function buildPdfBlob(): Promise<Blob> {
     const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
@@ -239,7 +238,6 @@ export default function ServiceReportTool({
   }
 
   async function downloadPdf() {
-    setError(null);
     startBusy(async () => {
       try {
         const blob = await buildPdfBlob();
@@ -250,14 +248,12 @@ export default function ServiceReportTool({
         a.click();
         URL.revokeObjectURL(url);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Export failed.");
+        toast.error(e instanceof Error ? e.message : "Export failed.");
       }
     });
   }
 
   function saveToDocuments() {
-    setError(null);
-    setSaved(false);
     startBusy(async () => {
       try {
         const blob = await buildPdfBlob();
@@ -265,7 +261,7 @@ export default function ServiceReportTool({
         const path = `${userId}/service-reports/${Date.now()}.pdf`;
         const { error: upErr } = await supabase.storage.from("documents").upload(path, blob, { upsert: true });
         if (upErr) {
-          setError("Couldn't save to Documents.");
+          toast.error("Couldn't save to Documents.");
           return;
         }
         const [type, id] = linkValue ? (linkValue.split(":") as [DocLinkType, string]) : [null, null];
@@ -280,20 +276,37 @@ export default function ServiceReportTool({
           contactId: type === "customer" ? id : null,
         });
         if (res.error) {
-          setError(res.error);
+          toast.error(res.error);
           return;
         }
-        setSaved(true);
+        toast.success("Saved to Documents");
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Save failed.");
+        toast.error(e instanceof Error ? e.message : "Save failed.");
       }
     });
   }
 
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      <ToolAssistButtons />
+      <button onClick={downloadPdf} disabled={busy} title="Download PDF" className={HBTN_PRIMARY}>
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Download PDF
+      </button>
+      <button onClick={saveToDocuments} disabled={busy} title="Save to Documents" className={HBTN_UTIL}>
+        Save
+      </button>
+    </div>
+  );
+
   return (
-    <div className="space-y-5">
-      <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
-        <h2 className="text-[14px] font-medium text-ink">Visit details</h2>
+    <Page
+      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Service report" }]}
+      title="Service report"
+      actions={headerActions}
+    >
+      <div className="space-y-6">
+      <section>
+        <h2 className="text-[13px] font-semibold text-ink">Visit details</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
           <label className="flex flex-col gap-1">
             <span className={LABEL}>Attendance date</span>
@@ -339,9 +352,12 @@ export default function ServiceReportTool({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
-        <h3 className="text-[13px] font-medium text-ink-700">Fill by voice or AI</h3>
-        <p className="mt-0.5 text-[13px] text-faint">Dictate or type what happened on the visit — AI splits it into the report fields below, then edit.</p>
+      <section>
+        <h2 className="text-[13px] font-semibold text-ink">Describe the visit</h2>
+        <p className="mt-0.5 text-[13px] text-faint">
+          Type it here, or use <span className="text-ink">Record voice</span> / <span className="text-ink">Scan / Photo</span> at the
+          top-right — then <span className="text-ink">Autofill with AI</span> splits it into the report fields below to edit.
+        </p>
         <textarea
           className={`${AREA} mt-3`}
           rows={2}
@@ -349,32 +365,9 @@ export default function ServiceReportTool({
           onChange={(e) => setDescription(e.target.value)}
           placeholder='e.g. "Customer reported tripping RCD in the kitchen. Found a faulty dishwasher element. Isolated the circuit, advised replacement, fitted a new 20A RCBO. Recommend replacing the dishwasher."'
         />
-        <div className="mt-3 flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={() => generate()}
-            disabled={generating || mic.recording}
-            className="inline-flex h-[40px] items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
-          >
-            {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Autofill with AI
-          </button>
-          {mic.supported ? (
-            <button
-              onClick={micToggle}
-              disabled={generating}
-              className={`inline-flex h-[40px] items-center gap-2 rounded-full px-4 text-[13px] font-medium disabled:opacity-60 ${
-                mic.recording ? "border border-red-300 bg-red-50 text-red-700" : "bg-paper text-ink shadow-button hover:bg-canvas"
-              }`}
-            >
-              {mic.recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              {mic.recording ? "Stop & autofill" : "Record voice"}
-            </button>
-          ) : null}
-          {generating ? <span className="text-[13px] text-faint">Thinking…</span> : null}
-        </div>
-        {mic.error ? <p className="mt-2 text-[13px] text-red-600">{mic.error}</p> : null}
       </section>
 
-      <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
+      <section>
         <div className="space-y-4">
           {SECTIONS.map((s) => (
             <label key={s.key} className="flex flex-col gap-1">
@@ -391,28 +384,7 @@ export default function ServiceReportTool({
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          onClick={downloadPdf}
-          disabled={busy}
-          className="flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
-        >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download PDF
-        </button>
-        <button
-          onClick={saveToDocuments}
-          disabled={busy}
-          className="flex h-[44px] items-center gap-2 rounded-full bg-paper px-5 text-[13px] font-medium text-ink shadow-button hover:bg-canvas disabled:opacity-50"
-        >
-          Save to Documents
-        </button>
-        {saved ? (
-          <span className="inline-flex items-center gap-1 text-[13px] text-green-600">
-            <Check className="h-4 w-4" /> Saved to Documents
-          </span>
-        ) : null}
-        {error ? <span className="text-[13px] text-red-600">{error}</span> : null}
       </div>
-    </div>
+    </Page>
   );
 }

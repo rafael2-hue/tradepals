@@ -1,19 +1,27 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Mic, Square, Sparkles, Plus, Trash2, Loader2, Download, Check } from "@/lib/icons";
-import { useMicRecorder, type AudioCapture } from "@/lib/useMicRecorder";
+import { Plus, Trash2, Loader2, Download } from "@/lib/icons";
 import { createClient } from "@/lib/supabase/client";
 import { addDocument } from "@/app/dashboard/documents/actions";
 import { generateCircuits } from "@/app/dashboard/tools/circuit-schedule/actions";
+import { toast } from "@/lib/toast";
+import Page from "./Page";
+import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 import type { CertCircuitInput } from "@/lib/certificates-types";
 
+// Header action pills (rule #16 · #13) — primary (non-money) = onyx; utility = white.
+const HBTN_PRIMARY =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+const HBTN_UTIL =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
+
 /**
- * Consumer-unit / Distribution-board circuit schedule (WEB-344) — the printable
- * door-legend chart. Header (board reference · phases · main switch) + a repeating
- * circuit table reusing the certificate `CertCircuitInput` field shape. Fill by
- * voice/AI (Gemini), print to PDF (like RAMS), or save an .xlsx into Documents
- * (like the Tests tool). Self-contained — no persistence table.
+ * Consumer-unit / Distribution-board circuit schedule (WEB-344 · header WEB-371 ·
+ * canvas WEB-380) — the printable door-legend chart. Board header + a repeating circuit
+ * table reusing `CertCircuitInput`. Fill by voice/AI/photo of the board (the Record
+ * voice / Autofill with AI / Scan-photo cluster lives in the shared PageHeader —
+ * WEB-369 ToolAssist); content sits directly on the canvas (#17).
  */
 const FIELD =
   "h-[38px] w-full rounded-lg border border-line bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
@@ -52,7 +60,6 @@ export default function CircuitScheduleTool({
   preparedBy: string;
   today: string;
 }) {
-  const mic = useMicRecorder();
   const [board, setBoard] = useState("");
   const [location, setLocation] = useState("");
   const [phases, setPhases] = useState("Single-phase");
@@ -62,10 +69,7 @@ export default function CircuitScheduleTool({
   const [rows, setRows] = useState<CertCircuitInput[]>([emptyCircuit(1), emptyCircuit(2), emptyCircuit(3)]);
 
   const [description, setDescription] = useState("");
-  const [generating, setGenerating] = useState(false);
   const [busy, startBusy] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   const filename = useMemo(
     () => `Circuit schedule${board ? ` ${board}` : ""}${date ? ` ${date}` : ""}.xlsx`.replace(/[\\/:*?"<>|]/g, "-"),
@@ -77,16 +81,17 @@ export default function CircuitScheduleTool({
   const addRow = () => setRows((arr) => [...arr, emptyCircuit(arr.length + 1)]);
   const removeRow = (i: number) => setRows((arr) => (arr.length > 1 ? arr.filter((_, x) => x !== i) : arr));
 
-  async function generate(audio?: AudioCapture) {
-    setError(null);
-    setGenerating(true);
-    const res = await generateCircuits({ description, audioBase64: audio?.base64, audioMime: audio?.mime });
-    setGenerating(false);
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
-    if (res.circuits.length) {
+  // WEB-371 — the header's Record voice / Autofill with AI / Scan-photo cluster fills
+  // the circuit table from the typed walk-through, a spoken note, or a photo of the board.
+  const autofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
+    const res = await generateCircuits({
+      description,
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
+    });
+    if (res.ok && res.circuits.length) {
       setRows((prev) => {
         const existing = prev.filter((r) => r.circuitDesignation.trim() || r.overcurrentDevice.trim());
         const start = existing.length;
@@ -94,18 +99,9 @@ export default function CircuitScheduleTool({
         return [...existing, ...incoming];
       });
     }
-  }
-
-  async function micToggle() {
-    if (mic.recording) {
-      const audio = await mic.stop();
-      if (audio) await generate(audio);
-      else setError("No audio captured — try again or type it.");
-    } else {
-      setError(null);
-      mic.start();
-    }
-  }
+    return res.ok ? { ok: true } : { ok: false, error: res.error };
+  };
+  useRegisterToolAssist(autofill, { camera: true });
 
   async function buildBuffer(): Promise<ArrayBuffer> {
     const ExcelJS = (await import("exceljs")).default;
@@ -139,8 +135,6 @@ export default function CircuitScheduleTool({
   }
 
   function saveToDocuments() {
-    setError(null);
-    setSaved(false);
     startBusy(async () => {
       try {
         const buf = await buildBuffer();
@@ -149,38 +143,47 @@ export default function CircuitScheduleTool({
         const path = `${userId}/circuit-schedules/schedule-${Date.now()}.xlsx`;
         const { error: upErr } = await supabase.storage.from("documents").upload(path, blob, { upsert: true });
         if (upErr) {
-          setError("Couldn't save to Documents.");
+          toast.error("Couldn't save to Documents.");
           return;
         }
         const res = await addDocument({ name: filename, path, size: blob.size, mime: XLSX_MIME, kind: "document" });
         if (res.error) {
-          setError(res.error);
+          toast.error(res.error);
           return;
         }
-        setSaved(true);
+        toast.success("Saved to Documents");
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Save failed.");
+        toast.error(e instanceof Error ? e.message : "Save failed.");
       }
     });
   }
 
   return (
-    <div>
+    <>
       {/* ---- editor (hidden when printing) ------------------------------- */}
-      <div className="space-y-5 print:hidden">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[13px] text-muted">Fill the board legend by voice or by hand, then print it or save it to Documents.</p>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex h-[40px] shrink-0 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700"
-          >
-            <Download className="h-4 w-4" /> Save as PDF
-          </button>
-        </div>
+      <Page
+        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Circuit schedule" }]}
+        title="Circuit schedule"
+        actions={
+          <div className="flex items-center gap-2">
+            <ToolAssistButtons />
+            <button type="button" onClick={() => window.print()} title="Save as PDF" className={HBTN_PRIMARY}>
+              <Download className="h-3.5 w-3.5" /> Save as PDF
+            </button>
+            <button onClick={saveToDocuments} disabled={busy} title="Save to Documents" className={HBTN_UTIL}>
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Save
+            </button>
+          </div>
+        }
+      >
+      <div className="space-y-6 print:hidden">
+        <p className="text-[13px] text-muted">
+          Fill the board legend by hand, or use <span className="text-ink">Record voice</span> /{" "}
+          <span className="text-ink">Scan / Photo</span> at the top-right to fill the table below.
+        </p>
 
-        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
-          <h2 className="text-[14px] font-medium text-ink">Board details</h2>
+        <section>
+          <h2 className="text-[13px] font-semibold text-ink">Board details</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1"><span className={LABEL}>Board reference</span><input className={FIELD} value={board} onChange={(e) => setBoard(e.target.value)} placeholder="e.g. DB1" /></label>
             <label className="flex flex-col gap-1"><span className={LABEL}>Location</span><input className={FIELD} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Hallway cupboard" /></label>
@@ -196,9 +199,11 @@ export default function CircuitScheduleTool({
           </div>
         </section>
 
-        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
-          <h3 className="text-[13px] font-medium text-ink-700">Fill by voice or AI</h3>
-          <p className="mt-0.5 text-[13px] text-faint">Talk through the board way by way — AI fills the table, then edit below.</p>
+        <section>
+          <h2 className="text-[13px] font-semibold text-ink">Describe the board</h2>
+          <p className="mt-0.5 text-[13px] text-faint">
+            Talk through the board way by way (or type it), then <span className="text-ink">Autofill with AI</span> fills the table below.
+          </p>
           <textarea
             className={`${FIELD} mt-3 h-auto py-2.5`}
             rows={2}
@@ -206,32 +211,9 @@ export default function CircuitScheduleTool({
             onChange={(e) => setDescription(e.target.value)}
             placeholder='e.g. "Way one, 32 amp type B RCBO, ground floor sockets, 2.5 twin and earth. Way two, 6 amp, upstairs lights, 1.0mm."'
           />
-          <div className="mt-3 flex flex-wrap items-center gap-2.5">
-            <button
-              onClick={() => generate()}
-              disabled={generating || mic.recording}
-              className="inline-flex h-[40px] items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
-            >
-              {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Autofill with AI
-            </button>
-            {mic.supported ? (
-              <button
-                onClick={micToggle}
-                disabled={generating}
-                className={`inline-flex h-[40px] items-center gap-2 rounded-full px-4 text-[13px] font-medium disabled:opacity-60 ${
-                  mic.recording ? "border border-red-300 bg-red-50 text-red-700" : "bg-paper text-ink shadow-button hover:bg-canvas"
-                }`}
-              >
-                {mic.recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                {mic.recording ? "Stop & autofill" : "Record voice"}
-              </button>
-            ) : null}
-            {generating ? <span className="text-[13px] text-faint">Thinking…</span> : null}
-          </div>
-          {mic.error ? <p className="mt-2 text-[13px] text-red-600">{mic.error}</p> : null}
         </section>
 
-        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
+        <section>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
               <thead>
@@ -271,23 +253,8 @@ export default function CircuitScheduleTool({
             <Plus className="h-3.5 w-3.5" /> Add circuit
           </button>
         </section>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={saveToDocuments}
-            disabled={busy}
-            className="flex h-[44px] items-center gap-2 rounded-full bg-paper px-5 text-[13px] font-medium text-ink shadow-button hover:bg-canvas disabled:opacity-50"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save to Documents
-          </button>
-          {saved ? (
-            <span className="inline-flex items-center gap-1 text-[13px] text-green-600">
-              <Check className="h-4 w-4" /> Saved to Documents
-            </span>
-          ) : null}
-          {error ? <span className="text-[13px] text-red-600">{error}</span> : null}
-        </div>
       </div>
+      </Page>
 
       {/* ---- printable document (only this prints) ----------------------- */}
       <div className="print-doc hidden print:block text-[11px] text-black">
@@ -329,7 +296,7 @@ export default function CircuitScheduleTool({
           </tbody>
         </table>
       </div>
-    </div>
+    </>
   );
 }
 

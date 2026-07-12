@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Download, Loader2, Check } from "@/lib/icons";
+import { Download, Loader2 } from "@/lib/icons";
 import {
   DANGER_CODE_META,
   ISOLATION_OPTIONS,
@@ -9,12 +9,23 @@ import {
   type DangerCode,
   type EdnFields,
 } from "@/lib/edn";
-import { saveEdnToDocuments } from "@/app/dashboard/tools/edn/actions";
+import { saveEdnToDocuments, generateEdn } from "@/app/dashboard/tools/edn/actions";
+import Page from "./Page";
+import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
+import { toast } from "@/lib/toast";
+
+// Header action pills (rule #16 · #13) — primary (non-money) = onyx; utility = white.
+const HBTN_PRIMARY =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+const HBTN_UTIL =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
 
 /**
- * Electrical Danger Notification tool (WEB-343) — modelled on RamsTool. Fill the
- * one-page notice, print it to PDF, or save a branded PDF into the Document
- * Folder. The editor and the printable document render from the same state.
+ * Electrical Danger Notification tool (WEB-343 · header voice/AI WEB-371 · canvas
+ * WEB-380) — fill the one-page notice (manually or by voice/AI/photo of the defect),
+ * print it to PDF, or save a branded PDF into the Document Folder. The Record voice /
+ * Autofill with AI / Scan-photo cluster lives in the shared PageHeader (WEB-369
+ * ToolAssist); content sits directly on the canvas (#17).
  */
 const FIELD =
   "h-[38px] w-full rounded-lg border border-line bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
@@ -29,49 +40,83 @@ const codeChip: Record<DangerCode, string> = {
 
 export default function EdnTool({ business, contractor, today, now }: { business: string; contractor: string; today: string; now: string }) {
   const [f, setF] = useState<EdnFields>(() => emptyEdn({ contractorName: contractor || business, date: today, time: now }));
+  const [description, setDescription] = useState("");
   const [busy, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<{ url: string | null } | null>(null);
 
   const set = (patch: Partial<EdnFields>) => {
     setF((prev) => ({ ...prev, ...patch }));
-    setSaved(null);
   };
 
+  // WEB-371 — the header's Record voice / Autofill with AI / Scan-photo cluster fills
+  // the danger fields from the typed notes, a spoken note, or a photo of the defect.
+  const autofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
+    const res = await generateEdn({
+      description,
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
+    });
+    if (res.ok) set(res.fields);
+    return res.ok ? { ok: true } : { ok: false, error: res.error };
+  };
+  useRegisterToolAssist(autofill, { camera: true });
+
   function save() {
-    setError(null);
-    setSaved(null);
     start(async () => {
       const res = await saveEdnToDocuments(f);
       if (!res.ok) {
-        setError(res.error);
+        toast.error(res.error);
         return;
       }
-      setSaved({ url: res.url });
+      toast.success("Saved to Documents", res.url ? { action: { label: "Download", onClick: () => window.open(res.url!, "_blank") } } : undefined);
     });
   }
 
   const code = DANGER_CODE_META[f.dangerCode];
 
-  return (
-    <div>
-      {/* ---- editor (hidden when printing) ------------------------------- */}
-      <div className="space-y-5 print:hidden">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[13px] text-muted">
-            Issue a formal notice when an installation is left in a dangerous or potentially dangerous condition.
-          </p>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex h-[40px] shrink-0 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700"
-          >
-            <Download className="h-4 w-4" /> Save as PDF
-          </button>
-        </div>
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      <ToolAssistButtons />
+      <button type="button" onClick={() => window.print()} title="Save as PDF" className={HBTN_PRIMARY}>
+        <Download className="h-3.5 w-3.5" /> Save as PDF
+      </button>
+      <button onClick={save} disabled={busy} title="Save to Documents" className={HBTN_UTIL}>
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Save
+      </button>
+    </div>
+  );
 
-        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
-          <h2 className="text-[14px] font-medium text-ink">Classification</h2>
+  return (
+    <>
+      {/* ---- editor (hidden when printing) ------------------------------- */}
+      <Page
+        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Danger notification" }]}
+        title="Danger notification"
+        actions={headerActions}
+      >
+      <div className="space-y-6 print:hidden">
+        <p className="text-[13px] text-muted">
+          Issue a formal notice when an installation is left in a dangerous condition — or describe it below and use{" "}
+          <span className="text-ink">Record voice</span> / <span className="text-ink">Scan / Photo</span> at the top-right to draft it.
+        </p>
+
+        <section>
+          <h2 className="text-[13px] font-semibold text-ink">Describe the danger</h2>
+          <p className="mt-0.5 text-[13px] text-faint">
+            Type it here, then <span className="text-ink">Autofill with AI</span> fills the notice below to review.
+          </p>
+          <textarea
+            className={`${AREA} mt-3`}
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder='e.g. "Exposed live tails at the consumer unit in the hallway, no main earth. Made safe, isolated at the main switch. Occupier advised urgent remedial work."'
+          />
+        </section>
+
+        <section>
+          <h2 className="text-[13px] font-semibold text-ink">Classification</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {(Object.keys(DANGER_CODE_META) as DangerCode[]).map((c) => {
               const on = f.dangerCode === c;
@@ -90,8 +135,8 @@ export default function EdnTool({ business, contractor, today, now }: { business
           <p className="mt-2 text-[12px] text-faint">{code.meaning}</p>
         </section>
 
-        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
-          <h2 className="text-[14px] font-medium text-ink">Notice details</h2>
+        <section>
+          <h2 className="text-[13px] font-semibold text-ink">Notice details</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1"><span className={LABEL}>Reference</span><input className={FIELD} value={f.reference} onChange={(e) => set({ reference: e.target.value })} placeholder="e.g. EDN-001" /></label>
             <div className="grid grid-cols-2 gap-3">
@@ -110,8 +155,8 @@ export default function EdnTool({ business, contractor, today, now }: { business
           </div>
         </section>
 
-        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
-          <h2 className="text-[14px] font-medium text-ink">Issued by</h2>
+        <section>
+          <h2 className="text-[13px] font-semibold text-ink">Issued by</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1"><span className={LABEL}>Contractor</span><input className={FIELD} value={f.contractorName} onChange={(e) => set({ contractorName: e.target.value })} /></label>
             <label className="flex flex-col gap-1"><span className={LABEL}>Registration / scheme</span><input className={FIELD} value={f.contractorRegistration} onChange={(e) => set({ contractorRegistration: e.target.value })} placeholder="e.g. NICEIC 000000" /></label>
@@ -120,8 +165,8 @@ export default function EdnTool({ business, contractor, today, now }: { business
           </div>
         </section>
 
-        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
-          <h2 className="text-[14px] font-medium text-ink">Received by</h2>
+        <section>
+          <h2 className="text-[13px] font-semibold text-ink">Received by</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1"><span className={LABEL}>Name</span><input className={FIELD} value={f.recipientName} onChange={(e) => set({ recipientName: e.target.value })} /></label>
             <label className="flex flex-col gap-1"><span className={LABEL}>Role</span><input className={FIELD} value={f.recipientRole} onChange={(e) => set({ recipientRole: e.target.value })} /></label>
@@ -129,27 +174,8 @@ export default function EdnTool({ business, contractor, today, now }: { business
           </div>
         </section>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={save}
-            disabled={busy}
-            className="flex h-[44px] items-center gap-2 rounded-full bg-paper px-5 text-[13px] font-medium text-ink shadow-button hover:bg-canvas disabled:opacity-50"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save to Documents
-          </button>
-          {saved?.url ? (
-            <a href={saved.url} target="_blank" rel="noopener noreferrer" className="flex h-[44px] items-center gap-2 rounded-full bg-paper px-5 text-[13px] font-medium text-ink shadow-button hover:bg-canvas">
-              <Download className="h-4 w-4" /> Download PDF
-            </a>
-          ) : null}
-          {saved ? (
-            <span className="inline-flex items-center gap-1 text-[13px] text-green-600">
-              <Check className="h-4 w-4" /> Saved to Documents
-            </span>
-          ) : null}
-          {error ? <span className="text-[13px] text-red-600">{error}</span> : null}
-        </div>
       </div>
+      </Page>
 
       {/* ---- printable document (only this prints) ----------------------- */}
       <div className="print-doc hidden print:block text-[12px] text-black">
@@ -199,7 +225,7 @@ export default function EdnTool({ business, contractor, today, now }: { business
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 

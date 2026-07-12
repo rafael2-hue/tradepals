@@ -23,6 +23,7 @@ import PageHeader from "@/components/dashboard/PageHeader";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
 import { ToolAssistProvider, ToolAssistButtons } from "@/components/dashboard/ToolAssist";
+import { HeaderSlotProvider, HeaderSlotTarget } from "@/components/dashboard/HeaderSlot";
 import type { Crumb } from "@/components/dashboard/Breadcrumb";
 
 export const dynamic = "force-dynamic";
@@ -117,6 +118,8 @@ export default async function CertificateDetailPage({ params }: { params: Promis
       actions={
         <>
           <ToolAssistButtons />
+          {/* WEB-377 — the editor's Save/Download portal into here (pinned header). */}
+          <HeaderSlotTarget />
           <OpenDetailsToggle />
         </>
       }
@@ -143,6 +146,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
     const typeData = await getSpecialistCertData(ctx, id);
     return (
       <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+        <HeaderSlotProvider>
         <ToolAssistProvider>
         <RecordDetailsProvider storageKey="tp.cert.details">
           {header}
@@ -170,12 +174,14 @@ export default async function CertificateDetailPage({ params }: { params: Promis
           </div>
         </RecordDetailsProvider>
         </ToolAssistProvider>
+        </HeaderSlotProvider>
       </div>
     );
   }
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+      <HeaderSlotProvider>
       <ToolAssistProvider>
       <RecordDetailsProvider storageKey="tp.cert.details">
         {header}
@@ -274,6 +280,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
         </div>
       </RecordDetailsProvider>
       </ToolAssistProvider>
+      </HeaderSlotProvider>
     </div>
   );
 }

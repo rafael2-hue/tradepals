@@ -223,3 +223,72 @@ table {
     color: #0d0d0d;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Global toast (WEB-390 · rule #18) — sonner styled to the design system: a neutral
+   near-square card (radius token #8, theme-aware tokens #14, restrained lift shadow)
+   at bottom-right. A thin darker progress line counts down over the dismiss duration
+   and freezes on hover, in lockstep with sonner's built-in hover-pause. Never blue.
+   Durations are fixed per type in lib/toast.ts (success/info 5s, error 8s), so the
+   line's animation-duration below matches. Selectors are scoped under the toaster so
+   they beat sonner's own injected defaults.
+   ───────────────────────────────────────────────────────────── */
+[data-sonner-toaster] {
+  --width: 356px;
+}
+[data-sonner-toaster] .tp-toast {
+  position: relative;
+  overflow: hidden;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lift);
+  font-family: var(--font-sans);
+}
+[data-sonner-toaster] .tp-toast [data-title] {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+[data-sonner-toaster] .tp-toast [data-description] {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+[data-sonner-toaster] .tp-toast [data-close-button] {
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  color: var(--color-faint);
+  border-radius: var(--radius-sm);
+}
+[data-sonner-toaster] .tp-toast [data-close-button]:hover {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+/* Progress line — the "diffuser" countdown. */
+[data-sonner-toaster] .tp-toast::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  transform-origin: left;
+  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+  animation: tp-toast-progress linear forwards;
+  animation-duration: 5000ms;
+}
+[data-sonner-toaster] .tp-toast[data-type="error"]::after {
+  animation-duration: 8000ms;
+  background: color-mix(in srgb, #dc2626 65%, transparent);
+}
+/* Hover ANY toast → freeze every progress line (matches sonner pausing the timers). */
+[data-sonner-toaster]:hover .tp-toast::after {
+  animation-play-state: paused;
+}
+@keyframes tp-toast-progress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}

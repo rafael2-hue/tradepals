@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { DotsThree, Pencil, Copy, Link as LinkIcon, Trash2, Loader2 } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { duplicateJob, deleteJob } from "@/app/dashboard/jobs/actions";
+import { toast } from "@/lib/toast";
 
 /**
  * Record-level action overflow on the job detail (WEB-213) — the kebab in the header
@@ -20,6 +21,7 @@ export default function JobRecordMenu({ jobId }: { jobId: string }) {
 
   function copyLink() {
     void navigator.clipboard?.writeText(`${window.location.origin}/dashboard/jobs/${jobId}`);
+    toast.success("Link copied");
   }
   function edit() {
     document.getElementById("job-title")?.click();

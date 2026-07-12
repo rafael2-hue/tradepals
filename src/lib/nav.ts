@@ -60,6 +60,16 @@ const NAV: NavItem[] = [
   { href: "/dashboard/projects", label: "Projects", icon: CraneTower, ticket: "WEB-98", section: "workspace" },
   { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace" },
   { href: "/dashboard/tools", label: "Tools", icon: Screwdriver, ticket: "WEB-99", section: "workspace" },
+  // Certificates is a first-class Workspace destination (WEB-379) — the full certs list,
+  // not only reachable via Tools. hasFeature is always true under PAYG (WEB-326).
+  {
+    href: "/dashboard/certificates",
+    label: "Certificates",
+    icon: ShieldCheck,
+    ticket: "WEB-379",
+    section: "workspace",
+    show: (a) => a.hasFeature("certificates"),
+  },
   // Reached via the "+ Use a template" button on Jobs/Projects, not the sidebar (WEB-260).
   { href: "/dashboard/templates", label: "Templates", icon: LayoutTemplate, ticket: "WEB-209", section: "workspace", hidden: true },
   { href: "/dashboard/documents", label: "Documents", icon: Folder, ticket: "WEB-128", section: "workspace" },
@@ -95,15 +105,6 @@ const NAV: NavItem[] = [
   { href: "/dashboard/network", label: "Referrals", icon: Share2, ticket: "WEB-33", section: "settings", show: (a) => a.can("pass_leads") },
 
   // ── Gated routes folded into Tools / records (not rendered) ─────────────────
-  {
-    href: "/dashboard/certificates",
-    label: "Certificates",
-    icon: ShieldCheck,
-    ticket: "WEB-41",
-    section: "settings",
-    hidden: true,
-    show: (a) => a.hasFeature("certificates"),
-  },
   { href: "/dashboard/quotes", label: "Quotes", icon: FileText, ticket: "WEB-33", section: "workspace", hidden: true },
   {
     href: "/dashboard/invoices",

@@ -10,6 +10,7 @@ import { Menu, MenuButton, MenuItems } from "./Menu";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep, useCMClose } from "./ContextMenu";
 import Avatar from "./Avatar";
 import { useJobsFilter } from "./JobsFilter";
+import { toast } from "@/lib/toast";
 import DisplayProperties from "./DisplayProperties";
 import { useColumnVisibility, type ColumnDef } from "@/lib/use-column-visibility";
 
@@ -23,9 +24,10 @@ const PRIORITIES: { label: string; level: PriorityLevel }[] = [
 
 type SortKey = "date" | "job" | "value";
 
-/** The row's primary identifier — the job's one-liner, customer/Untitled fallback (WEB-187). */
+/** The row's primary identifier — the job's TITLE only (WEB-385). The customer name is
+ *  NOT a title fallback; it shows as the subtitle underneath. Empty title → "Untitled job". */
 function jobTitle(r: JobRow): string {
-  return r.jobSummary || r.customer || "Untitled job";
+  return r.jobSummary || "Untitled job";
 }
 
 function gbp(n: number): string {
@@ -39,6 +41,7 @@ function gbp(n: number): string {
 /** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
 function copyLink(path: string) {
   void navigator.clipboard?.writeText(window.location.origin + path);
+  toast.success("Link copied");
 }
 
 /** A "Target date" picker submenu — shows the current date; closes once a date is chosen. */
@@ -297,7 +300,7 @@ export default function JobsTable() {
                       className="cursor-pointer rounded-xl border border-line bg-paper p-3 transition-colors hover:border-ink/20"
                     >
                       <p className="truncate text-[13px] font-medium text-ink">{jobTitle(r)}</p>
-                      {r.jobSummary && r.customer ? (
+                      {r.customer ? (
                         <p className="mt-0.5 truncate text-[12px] text-muted">{r.customer}</p>
                       ) : r.address ? (
                         <p className="mt-0.5 truncate text-[12px] text-muted">{r.address}</p>
@@ -330,23 +333,24 @@ export default function JobsTable() {
           <div className="mb-3 flex justify-end">
             <DisplayProperties columns={columns} isVisible={isVisible} toggle={toggle} reset={reset} />
           </div>
-          {/* -mx-5 offsets the cells' px-5 so content aligns to the shared gutter (#15). */}
-          <div className="-mx-5">
+          {/* WEB-383 — no -mx-5 gutter bleed: it pushed the leading select column into the
+              clipped bleed so the checkbox never showed. Sits in-flow, matching Certificates. */}
+          <div>
             <table className="w-full text-left">
               <thead>
                 <tr className="group text-[12px] text-faint">
-                  {/* Customer is the first column (no separate checkbox column) so it aligns
-                      to the gutter; the select-all sits in the gutter bleed, hover-revealed. */}
-                  <th className="relative px-5 py-3 font-medium">
+                  {/* WEB-383 — dedicated leading checkbox column (matches Projects/Customers/
+                      Certificates), always visible so the select affordance is obvious. */}
+                  <th className="w-9 px-2 py-3">
                     <input
                       type="checkbox"
                       checked={allSelected}
                       onChange={toggleAll}
-                      aria-label="Select all"
-                      className={`absolute left-0.5 top-1/2 h-4 w-4 -translate-y-1/2 cursor-pointer accent-ink transition-opacity ${
-                        hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                      }`}
+                      aria-label="Select all jobs"
+                      className="h-3.5 w-3.5 cursor-pointer accent-ink align-middle"
                     />
+                  </th>
+                  <th className="px-5 py-3 font-medium">
                     <button onClick={() => toggleSort("job")} className="flex items-center gap-1 hover:text-ink">
                       Job <ArrowUpDown className="h-3 w-3" />
                     </button>
@@ -375,7 +379,7 @@ export default function JobsTable() {
               <tbody>
                 {sorted.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-5 py-12 text-center text-[13px] text-faint">
+                    <td colSpan={9} className="px-5 py-12 text-center text-[13px] text-faint">
                       No jobs match these filters.
                     </td>
                   </tr>
@@ -463,19 +467,20 @@ export default function JobsTable() {
                           selected.has(r.id) ? "bg-brand-50" : ""
                         }`}
                       >
-                        <td className="relative px-5 py-3.5 text-[13px] text-ink">
+                        <td className="w-9 px-2 py-3.5" onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             checked={selected.has(r.id)}
                             onChange={() => toggleRow(r.id)}
-                            onClick={(e) => e.stopPropagation()}
                             aria-label={`Select ${r.customer}`}
-                            className={`absolute left-0.5 top-1/2 h-4 w-4 -translate-y-1/2 cursor-pointer accent-ink transition-opacity ${
+                            className={`h-3.5 w-3.5 cursor-pointer accent-ink align-middle transition-opacity ${
                               selected.has(r.id) || hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                             }`}
                           />
+                        </td>
+                        <td className="px-5 py-3.5 text-[13px] text-ink">
                           <span className="font-medium">{jobTitle(r)}</span>
-                          {r.jobSummary && r.customer ? (
+                          {r.customer ? (
                             <span className="mt-0.5 block truncate text-[12px] text-muted md:hidden">{r.customer}</span>
                           ) : null}
                         </td>

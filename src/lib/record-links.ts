@@ -16,21 +16,27 @@ export type JobLinks = {
   certs: { id: string; type: string | null }[];
 };
 
+// WEB-258 Phase 3 — presence flags now read the promoted `quotes` / `invoices` /
+// `payments` tables (embedded off the jobs fetch), kept in exact sync with jobs by the
+// dual-write trigger, instead of the jobs quote JSONB + invoice_*/payment_* columns.
+// hasQuote  = any quotes row (stage 'estimate' ← job.quote, 'final' ← job.official_quote)
+//             ⟺ the old `official_quote || quote`.
+// isInvoiced= invoices.status sent/paid OR a paid payments row — the old `payment_status`
+//             "invoiced" state is promoted as invoices.status "sent"; matches quotes.ts.
 type JobLinksRow = {
   id: string;
   contact_id: string | null;
   project_id: string | null;
-  invoice_status: string | null;
-  payment_status: string | null;
-  official_quote: unknown;
-  quote: unknown;
+  quotes: { stage: string | null }[] | null;
+  invoices: { status: string | null }[] | null;
+  payments: { status: string | null }[] | null;
 };
 
 export async function getJobLinks(jobId: string): Promise<JobLinks | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("jobs")
-    .select("id, contact_id, project_id, invoice_status, payment_status, official_quote, quote")
+    .select("id, contact_id, project_id, quotes(stage), invoices(status), payments(status)")
     .eq("id", jobId)
     .maybeSingle();
   if (!data) return null;
@@ -55,12 +61,11 @@ export async function getJobLinks(jobId: string): Promise<JobLinks | null> {
     jobId: job.id,
     contactId: job.contact_id,
     contactName,
-    hasQuote: !!(job.official_quote || job.quote),
+    hasQuote: (job.quotes ?? []).length > 0,
     isInvoiced:
-      job.invoice_status === "sent" ||
-      job.invoice_status === "paid" ||
-      job.payment_status === "invoiced" ||
-      job.payment_status === "paid",
+      job.invoices?.[0]?.status === "sent" ||
+      job.invoices?.[0]?.status === "paid" ||
+      job.payments?.[0]?.status === "paid",
     projectId: job.project_id,
     projectName,
     certs: ((certs ?? []) as { id: string; certificate_type: string | null }[]).map((c) => ({

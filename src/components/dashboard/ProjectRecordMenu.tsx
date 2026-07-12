@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { DotsThree, Pencil, Copy, Link as LinkIcon, Trash2, Loader2 } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { duplicateProject, deleteProject } from "@/app/dashboard/projects/actions";
+import { toast } from "@/lib/toast";
 
 /**
  * Project detail record-actions overflow (WEB-250 Round 2) — mirrors JobRecordMenu
@@ -19,6 +20,7 @@ export default function ProjectRecordMenu({ projectId }: { projectId: string }) 
 
   function copyLink() {
     void navigator.clipboard?.writeText(`${window.location.origin}/dashboard/projects/${projectId}`);
+    toast.success("Link copied");
   }
   function edit() {
     document.getElementById("project-name")?.click();

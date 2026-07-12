@@ -70,7 +70,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     );
   }
 
-  const displayName = job.customer || job.jobSummary || "Untitled job";
+  // WEB-385 — the job's name is its title (job_summary) ONLY; the customer name must
+  // never stand in as the title (it shows in the Customer block instead).
+  const displayName = job.jobSummary || "Untitled job";
   // Linked project (WEB-222) — derive the name from the projects list.
   const linkedProject = job.projectId
     ? { id: job.projectId, name: projects.find((p) => p.id === job.projectId)?.name ?? "Project" }
@@ -137,16 +139,19 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   <div className={`space-y-6 ${hasGeo && MAPBOX_TOKEN ? "pr-[196px]" : ""}`}>
                     {/* Summary — title + value */}
                     <div className="space-y-2">
-                      {/* The heading IS the canonical job name (customer_name) — WEB-214. Editing it
-                          propagates to the breadcrumb, Customer block, Properties and the Schedule. */}
+                      {/* The heading IS the job's TITLE (job_summary) — WEB-385 (reverses WEB-214,
+                          which bound this to customer_name). ONLY this input sets the job's name;
+                          the customer's name/phone/email/address live in the Customer block below
+                          and never become the title. Editing this propagates to the breadcrumb +
+                          the Schedule. Empty → "Add a title" (the job reads as "Untitled job"). */}
                       <InlineField
                         id="job-title"
-                        value={job.customer}
-                        placeholder="Add a name"
+                        value={job.jobSummary ?? ""}
+                        placeholder="Add a title"
                         addIcon={false}
                         onSave={async (v) => {
                           "use server";
-                          await updateJobFields(id, { customerName: v });
+                          await updateJobFields(id, { jobSummary: v });
                         }}
                         className="-ml-1 text-[22px] font-medium tracking-[-0.02em] text-ink"
                       />

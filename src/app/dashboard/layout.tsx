@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getAuthContext } from "@/lib/auth";
 import { AuthProvider } from "@/components/dashboard/AuthProvider";
 import AppShell from "@/components/dashboard/AppShell";
+import AppToaster from "@/components/dashboard/AppToaster";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,8 @@ export default async function DashboardLayout({
           electricians row, refresh so getAuthContext re-derives access — no re-login. */}
       <RealtimeRefresh subs={[{ table: "electricians", filter: `id=eq.${ctx.userId}` }]} />
       <AppShell>{children}</AppShell>
+      {/* WEB-390 — one global toast surface for the whole dashboard (rule #18). */}
+      <AppToaster />
     </AuthProvider>
   );
 }

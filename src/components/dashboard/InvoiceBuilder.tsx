@@ -5,11 +5,18 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Plus, Trash2, Loader2, ChevronDown, Send } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
-import { createInvoice, previewInvoicePdf, sendInvoice, updateInvoiceDraft } from "@/app/dashboard/invoices/actions";
-import { parseMaterials, type ParsedPart } from "@/app/dashboard/quotes/actions";
-import { useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
+import { createInvoice, previewInvoicePdf, sendInvoice, updateInvoiceDraft, generateInvoiceDraft } from "@/app/dashboard/invoices/actions";
+import Page from "./Page";
+import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
+import { toast } from "@/lib/toast";
 import AmountInput from "./AmountInput";
-import VoiceMaterials from "./VoiceMaterials";
+
+// Header action pills (rule #16 · #13) — Save = utility (white); Create & send = onyx
+// primary (a "send", NOT a payment, so never blue — blue is the customer Pay only).
+const HBTN_PRIMARY =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+const HBTN_UTIL =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
 
 /**
  * Full invoice builder (WEB-136). Form on the left; on the right a live preview of the
@@ -89,22 +96,36 @@ export default function InvoiceBuilder({
     setLines((arr) => arr.map((l, x) => (x === i ? { ...l, ...patch } : l)));
   }
 
-  const addParts = (items: ParsedPart[]) =>
-    setLines((a) => [...a, ...items.map((p) => ({ description: p.name, quantity: p.quantity, unitPrice: p.unitPrice }))]);
-
-  // WEB-369 — the header's Record voice / Autofill / Scan cluster adds priced invoice
-  // lines from spoken parts or a photographed supplier receipt.
+  // WEB-376 — the header's Record voice / Autofill with AI cluster drafts the WHOLE
+  // invoice (labour + materials line items, plus any bill-to details mentioned) from a
+  // spoken or typed description. No Scan/Photo — an invoice has no artifact to shoot.
+  const [description, setDescription] = useState("");
   const assistAutofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
-    const res = await parseMaterials({
+    const res = await generateInvoiceDraft({
+      description,
       audioBase64: input.audioBase64,
       audioMime: input.audioMime,
-      imageBase64: input.imageBase64,
-      imageMime: input.imageMime,
     });
-    if (res.ok) addParts(res.items);
+    if (res.ok) {
+      if (res.lines.length) {
+        // Drop the empty placeholder line, keep any real ones, then append the draft.
+        setLines((prev) => {
+          const existing = prev.filter((l) => l.description.trim() || l.unitPrice);
+          return [...existing, ...res.lines];
+        });
+      }
+      if (Object.keys(res.billTo).length) {
+        setRecip((r) => ({
+          name: res.billTo.name ?? r.name,
+          email: res.billTo.email ?? r.email,
+          phone: res.billTo.phone ?? r.phone,
+          address: res.billTo.address ?? r.address,
+        }));
+      }
+    }
     return res.ok ? { ok: true } : { ok: false, error: res.error };
   };
-  useRegisterToolAssist(assistAutofill, { camera: true });
+  useRegisterToolAssist(assistAutofill, { camera: false });
 
   // ── Real PDF preview (WEB-329) ──────────────────────────────────────────────
   // Render the current builder state through the same generator that produces the
@@ -222,17 +243,61 @@ export default function InvoiceBuilder({
           return;
         }
       }
+      toast.success(send ? "Invoice sent" : initialJob ? "Invoice saved" : "Invoice created");
       router.push(`/dashboard/invoices/${jobId}`);
     });
   }
 
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      <ToolAssistButtons />
+      <button onClick={() => save(false)} disabled={pending} title="Save invoice" className={HBTN_UTIL}>
+        {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Save invoice
+      </button>
+      <button onClick={() => save(true)} disabled={pending} title={initialJob ? "Save & send" : "Create & send"} className={HBTN_PRIMARY}>
+        <Send className="h-3.5 w-3.5" /> {initialJob ? "Save & send" : "Create & send"}
+      </button>
+    </div>
+  );
+
+  const pageLabel = initialJob ? "Edit invoice" : "New invoice";
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <Page
+      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: pageLabel }]}
+      title={pageLabel}
+      actions={headerActions}
+    >
+      {error ? (
+        <p className="mb-4 flex flex-wrap items-center gap-2 text-[13px] text-red-600">
+          {error}
+          {needsPayouts ? (
+            <Link href="/dashboard/settings/billing" className="font-medium text-brand-600 hover:underline">
+              Connect your bank account in Settings →
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
+      <div className="grid gap-6 lg:grid-cols-2">
       {/* ── Form ───────────────────────────────────────────────────────────── */}
-      <div className="space-y-5">
-        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
+      <div className="space-y-6">
+        <section>
+          <h2 className="text-[13px] font-semibold text-ink">Describe the invoice</h2>
+          <p className="mt-0.5 text-[13px] text-faint">
+            Type the work and parts here, or use <span className="text-ink">Record voice</span> at the top-right — then{" "}
+            <span className="text-ink">Autofill with AI</span> drafts the line items (and bill-to) below to edit.
+          </p>
+          <textarea
+            className={`${FIELD} mt-3 h-auto py-2.5`}
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder='e.g. "2 hours labour, replaced a 32A RCBO and fitted two double sockets for Jane Doe at 14 Elm Road."'
+          />
+        </section>
+
+        <section>
           <div className="flex items-center justify-between">
-            <h2 className="text-[13px] font-medium text-ink-700">Bill to</h2>
+            <h2 className="text-[13px] font-semibold text-ink">Bill to</h2>
             {customers.length > 0 ? (
               <Menu>
                 <MenuButton className="flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-muted hover:bg-canvas hover:text-ink">
@@ -273,8 +338,8 @@ export default function InvoiceBuilder({
           </div>
         </section>
 
-        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
-          <h2 className="text-[13px] font-medium text-ink-700">Invoice details</h2>
+        <section>
+          <h2 className="text-[13px] font-semibold text-ink">Invoice details</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1">
               <span className={LABEL}>Invoice no.</span>
@@ -295,8 +360,8 @@ export default function InvoiceBuilder({
           </label>
         </section>
 
-        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
-          <h2 className="text-[13px] font-medium text-ink-700">Line items</h2>
+        <section>
+          <h2 className="text-[13px] font-semibold text-ink">Line items</h2>
           <div className="mt-3 space-y-2">
             {lines.map((l, i) => (
               <div key={i} className="flex items-center gap-2">
@@ -337,12 +402,6 @@ export default function InvoiceBuilder({
             <Plus className="h-3.5 w-3.5" /> Add line
           </button>
 
-          {/* WEB-299/WEB-369 — type the parts here, or Record voice / Scan a receipt
-              from the page header; all add priced invoice lines. */}
-          <div className="mt-2.5">
-            <VoiceMaterials hideMic onAdd={addParts} />
-          </div>
-
           <div className="mt-4 space-y-1.5 border-t border-line pt-3 text-[13px]">
             <div className="flex items-center justify-between">
               <span className="text-muted">Subtotal</span>
@@ -368,7 +427,7 @@ export default function InvoiceBuilder({
           </div>
         </section>
 
-        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
+        <section>
           <label className="flex flex-col gap-1">
             <span className={LABEL}>Footer note</span>
             <textarea
@@ -381,7 +440,7 @@ export default function InvoiceBuilder({
         </section>
 
         {/* WEB-281 — the email copy (distinct from the invoice footer note above). */}
-        <section className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
+        <section>
           <label className="flex flex-col gap-1">
             <span className={LABEL}>Message to customer (in the email)</span>
             <textarea
@@ -394,38 +453,6 @@ export default function InvoiceBuilder({
           </label>
         </section>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Save draft = utility (secondary); Create & send = onyx primary (#13).
-              Sending an invoice is a "send", not a payment, so it is NOT blue —
-              blue stays reserved for the customer's Pay action (WEB-360). */}
-          <button
-            onClick={() => save(false)}
-            disabled={pending}
-            className="flex h-[44px] items-center gap-2 rounded-full border border-line bg-paper px-5 text-[13px] font-medium text-ink shadow-button hover:bg-canvas disabled:opacity-50"
-          >
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save invoice
-          </button>
-          <button
-            onClick={() => save(true)}
-            disabled={pending}
-            className="flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
-          >
-            <Send className="h-4 w-4" /> {initialJob ? "Save & send" : "Create & send"}
-          </button>
-          {error ? (
-            <span className="flex flex-wrap items-center gap-2 text-[13px] text-red-600">
-              {error}
-              {needsPayouts ? (
-                <Link
-                  href="/dashboard/settings/billing"
-                  className="font-medium text-brand-600 hover:underline"
-                >
-                  Connect your bank account in Settings →
-                </Link>
-              ) : null}
-            </span>
-          ) : null}
-        </div>
       </div>
 
       {/* ── Live preview — the REAL generated invoice PDF (WEB-329), the same
@@ -457,6 +484,7 @@ export default function InvoiceBuilder({
           ) : null}
         </div>
       </div>
-    </div>
+      </div>
+    </Page>
   );
 }

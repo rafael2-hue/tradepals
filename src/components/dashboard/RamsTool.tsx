@@ -10,12 +10,21 @@ import {
   riskBand,
   type RiskRow,
 } from "@/lib/rams";
+import { generateRams } from "@/app/dashboard/tools/rams/actions";
+import Page from "./Page";
+import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
+
+// Header action pill (rule #16 · #13) — the tool's primary action sits in the
+// PageHeader cluster next to the voice/AI buttons. Primary (non-money) = onyx.
+const HBTN_PRIMARY =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
 
 /**
- * RAMS tool (WEB-300) — fill a standard electrical Risk Assessment + Method
- * Statement and print it to PDF. Self-contained (no persistence): the editor and
- * the printable document render from the same state; "Save as PDF" opens the
- * browser print dialog and only the `.print-doc` prints (globals.css).
+ * RAMS tool (WEB-300 · header voice/AI WEB-371 · canvas WEB-380) — fill a standard
+ * electrical Risk Assessment + Method Statement (manually, or tailored to the works by
+ * voice/AI) and print it to PDF. The Record voice / Autofill with AI cluster lives in
+ * the shared PageHeader (WEB-369 ToolAssist); no camera (a RAMS is authored from the
+ * job description, not a physical artifact). Content sits directly on the canvas (#17).
  */
 const FIELD =
   "h-[38px] w-full rounded-lg border border-line bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-ink/40";
@@ -44,22 +53,47 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
   const togglePpe = (item: string) =>
     setPpe((arr) => (arr.includes(item) ? arr.filter((p) => p !== item) : [...arr, item]));
 
-  return (
-    <div>
-      {/* ---- editor (hidden when printing) ------------------------------- */}
-      <div className="space-y-6 print:hidden">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[13px] text-muted">Fill in the pack, tailor the hazards to the job, then save it as a PDF.</p>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex h-[40px] shrink-0 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700"
-          >
-            <Download className="h-4 w-4" /> Save as PDF
-          </button>
-        </div>
+  // WEB-371 — the header's Record voice / Autofill with AI cluster tailors the RAMS to
+  // the works (spoken or from the "Description of works" field). No camera (no artifact).
+  const autofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
+    const res = await generateRams({ description, audioBase64: input.audioBase64, audioMime: input.audioMime });
+    if (res.ok) {
+      const g = res.fields;
+      if (g.hazards.length) setHazards(g.hazards);
+      if (g.method.length) setMethod(g.method);
+      if (g.ppe.length) setPpe(g.ppe);
+      if (g.emergency) setEmergency(g.emergency);
+      if (g.description && !description.trim()) setDescription(g.description);
+    }
+    return res.ok ? { ok: true } : { ok: false, error: res.error };
+  };
+  useRegisterToolAssist(autofill, { camera: false });
 
-        <section className="rounded-[18px] border border-line bg-paper p-5">
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      <ToolAssistButtons />
+      <button type="button" onClick={() => window.print()} title="Save as PDF" className={HBTN_PRIMARY}>
+        <Download className="h-3.5 w-3.5" /> Save as PDF
+      </button>
+    </div>
+  );
+
+  return (
+    <>
+      {/* ---- editor (hidden when printing) ------------------------------- */}
+      <Page
+        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "RAMS" }]}
+        title="RAMS"
+        actions={headerActions}
+      >
+      <div className="space-y-6 print:hidden">
+        <p className="text-[13px] text-muted">
+          Fill in the pack and tailor the hazards, or set <span className="text-ink">Description of works</span> below and use{" "}
+          <span className="text-ink">Record voice</span> / <span className="text-ink">Autofill with AI</span> at the top-right to draft
+          it, then edit.
+        </p>
+
+        <section>
           <h2 className="text-[13px] font-semibold text-ink">Job details</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Labeled label="Site / address"><input className={FIELD} value={site} onChange={(e) => setSite(e.target.value)} /></Labeled>
@@ -71,7 +105,7 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
           </div>
         </section>
 
-        <section className="rounded-[18px] border border-line bg-paper p-5">
+        <section>
           <div className="flex items-center justify-between">
             <h2 className="text-[13px] font-semibold text-ink">Risk assessment</h2>
             <span className="text-[12px] text-faint">Risk = likelihood × severity (1–5 each)</span>
@@ -119,7 +153,7 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
           </button>
         </section>
 
-        <section className="rounded-[18px] border border-line bg-paper p-5">
+        <section>
           <h2 className="text-[13px] font-semibold text-ink">Method statement</h2>
           <div className="mt-3 space-y-2">
             {method.map((step, i) => (
@@ -137,7 +171,7 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
           </button>
         </section>
 
-        <section className="rounded-[18px] border border-line bg-paper p-5">
+        <section>
           <h2 className="text-[13px] font-semibold text-ink">PPE required</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {DEFAULT_PPE.map((item) => {
@@ -154,6 +188,7 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
           </Labeled>
         </section>
       </div>
+      </Page>
 
       {/* ---- printable document (only this prints) ----------------------- */}
       <div className="print-doc hidden print:block text-[12px] text-black">
@@ -206,7 +241,7 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
           <div>Date: {date}</div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 

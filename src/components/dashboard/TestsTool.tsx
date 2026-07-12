@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { Mic, Square, Sparkles, Plus, Trash2, Loader2, Download, FlaskConical, Check } from "@/lib/icons";
-import { useMicRecorder, type AudioCapture } from "@/lib/useMicRecorder";
+import { Plus, Trash2, Loader2, Download, FlaskConical } from "@/lib/icons";
 import { createClient } from "@/lib/supabase/client";
 import { addDocument } from "@/app/dashboard/documents/actions";
 import { generateTestRows } from "@/app/dashboard/tools/tests/actions";
+import { toast } from "@/lib/toast";
 import { TEST_TYPES, getTestType, type TestType } from "@/lib/tests-types";
 import Page from "./Page";
+import { ToolAssistProvider, ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 
 const FIELD =
   "h-[40px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
@@ -21,6 +22,12 @@ const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 
 const TOOLS_HREF = "/dashboard/tools";
 const TESTS_HREF = "/dashboard/tools/tests";
+
+// Header action pills (rule #16 · #13) — primary (non-money) = onyx; utility = white.
+const HBTN_PRIMARY =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+const HBTN_UTIL =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
 
 /**
  * Tests tool (WEB-83 · redesign WEB-363). Pick a test type → fill the results table
@@ -50,7 +57,11 @@ export default function TestsTool({
       </Page>
     );
   }
-  return <Editor key={type.id} type={type} userId={userId} engineer={engineer} today={today} />;
+  return (
+    <ToolAssistProvider>
+      <Editor key={type.id} type={type} userId={userId} engineer={engineer} today={today} />
+    </ToolAssistProvider>
+  );
 }
 
 function TypePicker() {
@@ -87,14 +98,9 @@ function Editor({
   engineer: string;
   today: string;
 }) {
-  const mic = useMicRecorder();
-  const [audio, setAudio] = useState<AudioCapture | null>(null);
   const [meta, setMeta] = useState({ site: "", date: today, engineer, customer: "" });
   const [rows, setRows] = useState<string[][]>([type.columns.map(() => "")]);
-  const [generating, setGenerating] = useState(false);
   const [busy, startBusy] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   const filename = useMemo(
     () => `${type.name}${meta.date ? ` ${meta.date}` : ""}.xlsx`.replace(/[\\/:*?"<>|]/g, "-"),
@@ -111,45 +117,28 @@ function Editor({
     setRows((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== r) : prev));
   }
 
-  // Two-step voice flow (WEB-363): the mic captures + holds the recording; Autofill
-  // then sends it (with the labelled columns) to Gemini and drops the parsed rows in.
-  async function micToggle() {
-    if (mic.recording) {
-      const captured = await mic.stop();
-      if (captured) setAudio(captured);
-      else setError("No audio captured — try again or type into the table.");
-    } else {
-      setError(null);
-      setSaved(false);
-      setAudio(null);
-      mic.start();
-    }
-  }
-
-  async function autofill() {
-    if (!audio || generating) return;
-    setError(null);
-    setGenerating(true);
+  // WEB-375 — the shared header cluster (Record voice / Autofill with AI / Scan-photo)
+  // fills the results table from a spoken note or a photo of the handwritten test sheet
+  // / MFT instrument screen. Existing filled rows are kept; the AI's rows are appended.
+  const assistAutofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
     const res = await generateTestRows({
       testName: type.name,
       columns: type.columns,
       description: "",
-      audioBase64: audio.base64,
-      audioMime: audio.mime,
+      audioBase64: input.audioBase64,
+      audioMime: input.audioMime,
+      imageBase64: input.imageBase64,
+      imageMime: input.imageMime,
     });
-    setGenerating(false);
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
-    if (res.rows.length) {
-      // Keep any rows the electrician already filled, then append the AI's rows.
+    if (res.ok && res.rows.length) {
       setRows((prev) => {
         const existing = prev.filter((row) => row.some((c) => c.trim()));
         return [...existing, ...res.rows];
       });
     }
-  }
+    return res.ok ? { ok: true } : { ok: false, error: res.error };
+  };
+  useRegisterToolAssist(assistAutofill, { camera: true });
 
   async function buildBuffer(): Promise<ArrayBuffer> {
     const ExcelJS = (await import("exceljs")).default;
@@ -169,7 +158,6 @@ function Editor({
   }
 
   async function exportXlsx() {
-    setError(null);
     startBusy(async () => {
       try {
         const buf = await buildBuffer();
@@ -180,14 +168,12 @@ function Editor({
         a.click();
         URL.revokeObjectURL(url);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Export failed.");
+        toast.error(e instanceof Error ? e.message : "Export failed.");
       }
     });
   }
 
   function saveToDocuments() {
-    setError(null);
-    setSaved(false);
     startBusy(async () => {
       try {
         const buf = await buildBuffer();
@@ -196,57 +182,20 @@ function Editor({
         const path = `${userId}/tests/${type.id}-${Date.now()}.xlsx`;
         const { error: upErr } = await supabase.storage.from("documents").upload(path, blob, { upsert: true });
         if (upErr) {
-          setError("Couldn't save to Documents.");
+          toast.error("Couldn't save to Documents.");
           return;
         }
         const res = await addDocument({ name: filename, path, size: blob.size, mime: XLSX_MIME });
         if (res.error) {
-          setError(res.error);
+          toast.error(res.error);
           return;
         }
-        setSaved(true);
+        toast.success("Saved to Documents");
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Save failed.");
+        toast.error(e instanceof Error ? e.message : "Save failed.");
       }
     });
   }
-
-  // Voice status line (mirrors the header buttons' state).
-  const status: { tone: "faint" | "ink" | "recording" | "busy"; text: string } | null = mic.recording
-    ? { tone: "recording", text: "Recording… tap Stop when you're finished." }
-    : generating
-      ? { tone: "busy", text: "Reading your notes and filling the table…" }
-      : audio
-        ? { tone: "ink", text: "Voice captured — tap Autofill with AI to fill the table." }
-        : mic.supported
-          ? { tone: "faint", text: "Tip: record your voice, then Autofill with AI reads your labelled table and fills it in." }
-          : null;
-
-  const headerActions = mic.supported ? (
-    <>
-      <button
-        onClick={micToggle}
-        disabled={generating}
-        title={mic.recording ? "Stop recording" : "Record voice"}
-        className={`inline-flex h-[40px] items-center gap-2 rounded-full px-4 text-[13px] font-medium transition-colors disabled:opacity-60 ${
-          mic.recording
-            ? "border border-red-300 bg-red-50 text-red-700"
-            : "border border-line bg-paper text-ink shadow-button hover:bg-canvas"
-        }`}
-      >
-        {mic.recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-        {mic.recording ? "Stop" : audio ? "Re-record" : "Record voice"}
-      </button>
-      <button
-        onClick={autofill}
-        disabled={!audio || mic.recording || generating}
-        title={audio ? "Fill the table from your recording" : "Record your voice first"}
-        className="inline-flex h-[40px] items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-40"
-      >
-        {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Autofill with AI
-      </button>
-    </>
-  ) : null;
 
   return (
     <Page
@@ -257,29 +206,19 @@ function Editor({
         { label: type.name },
       ]}
       title={type.name}
-      actions={headerActions}
+      actions={
+        <div className="flex items-center gap-2">
+          <ToolAssistButtons />
+          <button onClick={exportXlsx} disabled={busy} title="Export Excel" className={HBTN_PRIMARY}>
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Export Excel
+          </button>
+          <button onClick={saveToDocuments} disabled={busy} title="Save to Documents" className={HBTN_UTIL}>
+            Save
+          </button>
+        </div>
+      }
     >
       <div className="space-y-6">
-        {/* Voice status — reflects the two-step header flow. */}
-        {status ? (
-          <div
-            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] ${
-              status.tone === "recording"
-                ? "bg-red-50 text-red-700"
-                : status.tone === "ink"
-                  ? "bg-canvas text-ink"
-                  : status.tone === "busy"
-                    ? "bg-canvas text-muted"
-                    : "bg-canvas text-faint"
-            }`}
-          >
-            {status.tone === "recording" ? <span className="h-2 w-2 animate-pulse rounded-full bg-red-600" /> : null}
-            {status.tone === "busy" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            {status.text}
-          </div>
-        ) : null}
-        {mic.error ? <p className="text-[13px] text-red-600">{mic.error}</p> : null}
-
         {/* Details — titled with the test name (WEB-363). */}
         <section>
           <h2 className="mb-3 text-[13px] font-semibold text-ink">{type.name}</h2>
@@ -347,30 +286,6 @@ function Editor({
             <Plus className="h-3.5 w-3.5" /> Add row
           </button>
         </section>
-
-        {/* Output */}
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={exportXlsx}
-            disabled={busy}
-            className="flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export Excel
-          </button>
-          <button
-            onClick={saveToDocuments}
-            disabled={busy}
-            className="flex h-[44px] items-center gap-2 rounded-full border border-line bg-paper px-5 text-[13px] font-medium text-ink shadow-button hover:bg-canvas disabled:opacity-50"
-          >
-            Save to Documents
-          </button>
-          {saved ? (
-            <span className="inline-flex items-center gap-1 text-[13px] text-green-600">
-              <Check className="h-4 w-4" /> Saved to Documents
-            </span>
-          ) : null}
-          {error ? <span className="text-[13px] text-red-600">{error}</span> : null}
-        </div>
       </div>
     </Page>
   );

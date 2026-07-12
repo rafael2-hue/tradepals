@@ -22,7 +22,8 @@ function exportRows(list: JobRow[], canViewMoney: boolean) {
   const headers = ["Job", "Customer", "Address", "Status", "Assigned to", "Value", "Date"];
   const lines = list.map((r) =>
     [
-      r.jobSummary || r.customer || "Untitled job",
+      // WEB-385 — the Job column is the title only; Customer is its own column beside it.
+      r.jobSummary || "Untitled job",
       r.customer,
       r.address,
       JOB_STATUS_META[r.status].label,

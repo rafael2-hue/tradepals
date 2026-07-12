@@ -28,6 +28,31 @@ export async function setCertificateStatus(id: string, status: CertStatus): Prom
 }
 
 /**
+ * Delete a certificate (WEB-370) — the certs list had no delete path at all. Scoped
+ * to the owner by the explicit `electrician_id` filter (+ RLS), mirroring the other
+ * cert writes; `.select` confirms a row was actually removed so the UI can surface a
+ * not-found/no-access miss instead of silently succeeding.
+ */
+export async function deleteCertificate(id: string): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in" };
+  const { data, error } = await supabase
+    .from("eicr_certificates")
+    .delete()
+    .eq("id", id)
+    .eq("electrician_id", user.id)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data || data.length === 0) return { error: "Couldn't delete — not found or no access." };
+  revalidatePath("/dashboard/certificates");
+  revalidatePath("/dashboard");
+  return { error: null };
+}
+
+/**
  * Save the editable header + observations of a certificate (WEB-61). Writes the
  * same `eicr_certificates` columns the app reads, so a web edit shows up in the
  * app. RLS + the explicit electrician_id filter scope the write to the owner.

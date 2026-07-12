@@ -1,12 +1,18 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Loader2, Pencil, ScanLine } from "@/lib/icons";
-import { saveCertificate, extractCertFromImage, autofillCertificate } from "@/app/dashboard/certificates/actions";
+import { Plus, Trash2, Loader2 } from "@/lib/icons";
+import { saveCertificate, autofillCertificate } from "@/app/dashboard/certificates/actions";
 import { useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
+import { HeaderSlot } from "./HeaderSlot";
+import { toast } from "@/lib/toast";
 import AmountInput from "./AmountInput";
 import CertCustomerLinkCard, { type CertLinkJob } from "./CertCustomerLinkCard";
+
+// Header action pill (rule #16 · #13) — the Save lives in the pinned PageHeader.
+const HBTN_PRIMARY =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
 import {
   OBSERVATION_CODES,
   OBSERVATION_CODE_META,
@@ -83,19 +89,9 @@ const TEXT_SECTIONS: { id: string; title: string; fields: TextField[] }[] = [
   },
 ];
 
-const NAV = [
-  { id: "cert", label: "Certificate" },
-  { id: "client", label: "Client" },
-  { id: "contractor", label: "Contractor" },
-  { id: "supply", label: "Supply" },
-  { id: "circuits", label: "Circuits" },
-  { id: "observations", label: "Observations" },
-  { id: "comments", label: "Comments" },
-];
-
 function Card({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-24 rounded-[18px] border border-line bg-paper p-5">
+    <section id={id} className="scroll-mt-24">
       <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
       <div className="mt-3">{children}</div>
     </section>
@@ -119,13 +115,8 @@ export default function CertificateEditor({
   linkedJobId: string | null;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const [f, setF] = useState<CertEditFields>(seed);
   const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [scanning, setScanning] = useState(false);
-  const [scanMsg, setScanMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   function set<K extends keyof CertEditFields>(key: K, value: CertEditFields[K]) {
     setF((prev) => ({ ...prev, [key]: value }));
@@ -144,24 +135,16 @@ export default function CertificateEditor({
   }
 
   function save() {
-    setMsg(null);
     start(async () => {
       const { error } = await saveCertificate(id, f);
-      if (error) setMsg({ ok: false, text: error });
+      if (error) toast.error(error);
       else {
-        setMsg({ ok: true, text: "Certificate saved." });
+        toast.success("Certificate saved");
         router.refresh();
       }
     });
   }
 
-  async function fileToBase64(file: File): Promise<{ base64: string; mime: string }> {
-    const buf = await file.arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    let bin = "";
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return { base64: btoa(bin), mime: file.type || "image/jpeg" };
-  }
   function applyScan(fields: Partial<CertEditFields>) {
     setF((prev) => {
       const next: CertEditFields = { ...prev };
@@ -187,90 +170,22 @@ export default function CertificateEditor({
       imageBase64: input.imageBase64,
       imageMime: input.imageMime,
     });
-    if (res.ok) {
-      applyScan(res.fields);
-      setOpen(true);
-    }
+    if (res.ok) applyScan(res.fields);
     return res.ok ? { ok: true } : { ok: false, error: res.error };
   };
   useRegisterToolAssist(assistAutofill, { camera: true });
 
-  async function onScanFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setScanMsg(null);
-    setScanning(true);
-    setOpen(true);
-    try {
-      const { base64, mime } = await fileToBase64(file);
-      const res = await extractCertFromImage(base64, mime);
-      if (!res.ok) setScanMsg({ ok: false, text: res.error });
-      else {
-        applyScan(res.fields);
-        setScanMsg({ ok: true, text: "Scanned — review the fields and save." });
-      }
-    } catch {
-      setScanMsg({ ok: false, text: "Couldn't read that image." });
-    }
-    setScanning(false);
-  }
-
-  const scanInput = <input ref={fileRef} type="file" accept="image/*" onChange={onScanFile} className="hidden" />;
-
-  if (!open) {
-    return (
-      <div className="space-y-4">
-        <CertCustomerLinkCard certId={id} jobs={jobs} linkedJobId={linkedJobId} />
-        <div className="flex flex-wrap items-center gap-2.5">
-          {scanInput}
-          <button
-            onClick={() => setOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper px-4 py-3.5 text-[13px] font-medium text-ink hover:bg-canvas"
-          >
-            <Pencil className="h-4 w-4" /> Edit certificate
-          </button>
-          <button
-            onClick={() => fileRef.current?.click()}
-            disabled={scanning}
-            className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-dashed border-line bg-paper px-4 py-3.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
-          >
-            {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />} Scan a cert
-          </button>
-          {scanMsg ? <span className={`text-[13px] ${scanMsg.ok ? "text-green-600" : "text-red-600"}`}>{scanMsg.text}</span> : null}
-        </div>
-      </div>
-    );
-  }
-
+  // WEB-378 — the standard EIC/EICR/MEIWC editor renders editable immediately (no "Edit
+  // certificate" gate). WEB-377 — the Save lives in the pinned PageHeader (portaled),
+  // and Scan is the header's ToolAssist Scan button — no in-content Save/Scan bar.
   return (
     <div className="space-y-5">
+      <HeaderSlot>
+        <button onClick={save} disabled={pending} title="Save certificate" className={HBTN_PRIMARY}>
+          {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Save certificate
+        </button>
+      </HeaderSlot>
       <CertCustomerLinkCard certId={id} jobs={jobs} linkedJobId={linkedJobId} />
-      {/* Section nav + save */}
-      <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-full border border-line bg-paper/90 px-3 py-2 backdrop-blur">
-        {NAV.map((n) => (
-          <a key={n.id} href={`#${n.id}`} className="rounded-full px-2.5 py-1 text-[12px] font-medium text-muted hover:bg-canvas hover:text-ink">
-            {n.label}
-          </a>
-        ))}
-        <button
-          onClick={() => fileRef.current?.click()}
-          disabled={scanning}
-          className="ml-auto inline-flex h-[36px] items-center gap-2 rounded-full border border-line bg-paper px-3 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
-        >
-          {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />} Scan
-        </button>
-        <button
-          onClick={save}
-          disabled={pending}
-          className="flex h-[36px] items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
-        >
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save
-        </button>
-      </div>
-      {scanInput}
-      {scanMsg ? <p className={`text-[13px] ${scanMsg.ok ? "text-green-600" : "text-red-600"}`}>{scanMsg.text}</p> : null}
-      {msg ? <p className={`text-[13px] ${msg.ok ? "text-green-600" : "text-red-600"}`}>{msg.text}</p> : null}
 
       {/* Certificate */}
       <Card id="cert" title="Certificate">
@@ -488,19 +403,6 @@ export default function CertificateEditor({
         />
       </Card>
 
-      <div className="flex items-center gap-3">
-        <button
-          onClick={save}
-          disabled={pending}
-          className="flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
-        >
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save certificate
-        </button>
-        <button onClick={() => setOpen(false)} className="text-[13px] text-muted hover:text-ink">
-          Close editor
-        </button>
-        {msg ? <span className={`text-[13px] ${msg.ok ? "text-green-600" : "text-red-600"}`}>{msg.text}</span> : null}
-      </div>
     </div>
   );
 }

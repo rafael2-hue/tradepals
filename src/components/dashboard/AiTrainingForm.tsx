@@ -10,7 +10,13 @@ import {
   type AiTraining,
 } from "@/lib/ai-training-types";
 import { saveAiTraining } from "@/app/dashboard/ai-training/actions";
+import { HeaderSlot } from "./HeaderSlot";
+import { toast } from "@/lib/toast";
 import AmountInput from "./AmountInput";
+
+// Header action pill (rule #16 · #13) — "Save changes" lives in the pinned header.
+const HBTN_PRIMARY =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
 
 const FIELD =
   "h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
@@ -60,39 +66,33 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
   const router = useRouter();
   const [t, setT] = useState<AiTraining>(initial);
   const [pending, start] = useTransition();
-  const [state, setState] = useState<"idle" | "saved" | string>("idle");
 
   const dirty = useMemo(() => JSON.stringify(t) !== JSON.stringify(initial), [t, initial]);
 
   function set<K extends keyof AiTraining>(k: K, v: AiTraining[K]) {
     setT((p) => ({ ...p, [k]: v }));
-    setState("idle");
   }
   function toggleService(s: string) {
     setT((p) => ({ ...p, services_offered: { ...p.services_offered, [s]: !p.services_offered[s] } }));
-    setState("idle");
   }
   function setServicePrice(i: number, patch: Partial<AiTraining["services"][number]>) {
     setT((p) => ({ ...p, services: p.services.map((s, x) => (x === i ? { ...s, ...patch } : s)) }));
-    setState("idle");
   }
   function addServicePrice() {
     setT((p) => ({ ...p, services: [...p.services, { name: "", price_low: 0, price_high: 0, duration_hours: 0 }] }));
-    setState("idle");
   }
   function removeServicePrice(i: number) {
     setT((p) => ({ ...p, services: p.services.filter((_, x) => x !== i) }));
-    setState("idle");
   }
 
   function save() {
     start(async () => {
       const { error } = await saveAiTraining(t);
       if (error) {
-        setState(error);
+        toast.error(error);
         return;
       }
-      setState("saved");
+      toast.success("AI training saved");
       router.refresh();
     });
   }
@@ -280,17 +280,13 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
         </label>
       </Section>
 
-      <div className="sticky bottom-0 flex items-center gap-3 border-t border-line bg-canvas py-3">
-        <button
-          onClick={save}
-          disabled={pending || !dirty}
-          className="inline-flex h-[46px] items-center justify-center rounded-full bg-ink px-6 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
-        >
+      {/* WEB-377 — "Save changes" lives in the pinned PageHeader (portaled), not a
+          sticky bottom bar; status shows inline below the header. */}
+      <HeaderSlot>
+        <button onClick={save} disabled={pending || !dirty} title="Save changes" className={HBTN_PRIMARY}>
           {pending ? "Saving…" : "Save changes"}
         </button>
-        {state === "saved" ? <span className="text-[13px] text-green-600">Saved ✓</span> : null}
-        {state !== "idle" && state !== "saved" ? <span className="text-[13px] text-red-600">{state}</span> : null}
-      </div>
+      </HeaderSlot>
     </div>
   );
 }

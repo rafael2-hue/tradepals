@@ -8,6 +8,15 @@ import { resolveCustomerName } from "@/lib/job-customer";
  * fallbacks (`invoice_amount ?? amount_held`), same day/month boundaries.
  *
  * Parity ref: sitepilot-mobile `src/screens/HomeScreen.tsx` (stats + statSeries).
+ *
+ * WEB-258 Phase 3 — the invoice/payment DATA (amount / status / sent+paid dates)
+ * now reads from the real `invoices` + `payments` tables, embedded off the jobs
+ * fetch and kept in exact sync with the old jobs columns by the Phase-2 trigger.
+ * The derivations below are unchanged (byte-identical) — only their source column
+ * moved: `invoice_amount → invoices.amount`, `invoice_status → invoices.status`,
+ * `invoice_sent_at → invoices.sent_at`, `invoice_paid_at → invoices.paid_at`,
+ * `payment_status → payments.status`. `amount_held`, `quote(_stage)` and
+ * `official_quote` stay on jobs unchanged. Scoping (RLS) is unchanged.
  */
 
 // Sun..Sat initials, indexed by Date.getDay().
@@ -15,21 +24,29 @@ const WEEKDAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"];
 const DAY_MS = 86_400_000;
 const OVERDUE_DAYS = 14;
 
+// WEB-258: invoice/payment DATA embedded off jobs (one invoices row per job; a
+// payments row exists only for paid/refunded/released jobs — so both are read
+// defensively as `?.[0]`, matching quotes.ts / invoices.ts).
+type InvoiceEmbed = {
+  amount: number | null;
+  status: string | null;
+  sent_at: string | null;
+  paid_at: string | null;
+};
+type PaymentEmbed = { status: string | null };
+
 type Job = {
   id: string;
   customer_name: string | null;
-  payment_status: string | null;
-  invoice_status: string | null;
-  invoice_amount: number | null;
   amount_held: number | null;
-  invoice_paid_at: string | null;
-  invoice_sent_at: string | null;
   quote_stage: string | null;
   quote: { customer_name?: string | null } | null;
   official_quote: { customer_name?: string | null } | null;
   assigned_to: string | null;
   created_at: string | null;
   completed_at: string | null;
+  invoices: InvoiceEmbed[] | null;
+  payments: PaymentEmbed[] | null;
 };
 
 export type PipelineKey = "new" | "quoted" | "invoiced" | "paid";
@@ -60,14 +77,24 @@ export type DashboardData = {
 };
 
 const ms = (t: string | null): number => (t ? new Date(t).getTime() : 0);
-const amount = (j: Job): number => j.invoice_amount ?? j.amount_held ?? 0;
-const isPaid = (j: Job): boolean => j.payment_status === "paid";
+
+// WEB-258: read the former jobs columns off the embedded invoices/payments rows.
+const inv = (j: Job): InvoiceEmbed | undefined => j.invoices?.[0];
+const pay = (j: Job): PaymentEmbed | undefined => j.payments?.[0];
+const invoiceAmount = (j: Job): number | null => inv(j)?.amount ?? null;
+const invoiceStatus = (j: Job): string | null => inv(j)?.status ?? null;
+const invoicePaidAt = (j: Job): string | null => inv(j)?.paid_at ?? null;
+const invoiceSentAt = (j: Job): string | null => inv(j)?.sent_at ?? null;
+const paymentStatus = (j: Job): string | null => pay(j)?.status ?? null;
+
+const amount = (j: Job): number => invoiceAmount(j) ?? j.amount_held ?? 0;
+const isPaid = (j: Job): boolean => paymentStatus(j) === "paid";
 const isUnpaidSent = (j: Job): boolean =>
-  j.invoice_status === "sent" && j.payment_status !== "paid";
+  invoiceStatus(j) === "sent" && paymentStatus(j) !== "paid";
 
 function pipelineOf(j: Job): PipelineKey {
   if (isPaid(j)) return "paid";
-  if (j.invoice_status === "sent") return "invoiced";
+  if (invoiceStatus(j) === "sent") return "invoiced";
   if (j.quote_stage === "final" || j.official_quote != null) return "quoted";
   return "new";
 }
@@ -80,7 +107,7 @@ export async function getDashboardData(ctx: AuthCtx): Promise<DashboardData> {
     supabase
       .from("jobs")
       .select(
-        "id, customer_name, payment_status, invoice_status, invoice_amount, amount_held, invoice_paid_at, invoice_sent_at, quote_stage, quote, official_quote, assigned_to, created_at, completed_at",
+        "id, customer_name, amount_held, quote_stage, quote, official_quote, assigned_to, created_at, completed_at, invoices(amount, status, sent_at, paid_at), payments(status)",
       )
       .order("created_at", { ascending: false }),
     supabase.from("eicr_certificates").select("id, status"),
@@ -89,7 +116,7 @@ export async function getDashboardData(ctx: AuthCtx): Promise<DashboardData> {
       : Promise.resolve({ data: [] as unknown[] }),
   ]);
 
-  const jobs = (jobsRes.data ?? []) as Job[];
+  const jobs = (jobsRes.data ?? []) as unknown as Job[];
   const certs = (certsRes.data ?? []) as { status: string | null }[];
 
   // ── Money tiles (mirror HomeScreen.stats) ─────────────────────────────────
@@ -103,15 +130,15 @@ export async function getDashboardData(ctx: AuthCtx): Promise<DashboardData> {
 
   const money = {
     today: jobs
-      .filter((j) => isPaid(j) && ms(j.invoice_paid_at) >= todayMs)
+      .filter((j) => isPaid(j) && ms(invoicePaidAt(j)) >= todayMs)
       .reduce((s, j) => s + amount(j), 0),
     awaitingCount: jobs.filter(isUnpaidSent).length,
     thisMonth: jobs
-      .filter((j) => isPaid(j) && ms(j.invoice_paid_at) >= monthMs)
+      .filter((j) => isPaid(j) && ms(invoicePaidAt(j)) >= monthMs)
       .reduce((s, j) => s + amount(j), 0),
     outstanding: jobs
       .filter(isUnpaidSent)
-      .reduce((s, j) => s + (j.invoice_amount ?? 0), 0),
+      .reduce((s, j) => s + (invoiceAmount(j) ?? 0), 0),
   };
 
   // ── 7-day sparkline series (mirror HomeScreen.statSeries) ──────────────────
@@ -140,13 +167,13 @@ export async function getDashboardData(ctx: AuthCtx): Promise<DashboardData> {
     let run = 0;
     return arr.map((v) => (run += v));
   };
-  const incomeDaily = bucket(isPaid, amount, (j) => ms(j.invoice_paid_at));
+  const incomeDaily = bucket(isPaid, amount, (j) => ms(invoicePaidAt(j)));
   const series = {
     labels,
     today: incomeDaily,
     awaiting: bucket(isUnpaidSent, () => 1, (j) => ms(j.created_at)),
     thisMonth: cumulative(incomeDaily),
-    outstanding: cumulative(bucket(isUnpaidSent, (j) => j.invoice_amount ?? 0, (j) => ms(j.created_at))),
+    outstanding: cumulative(bucket(isUnpaidSent, (j) => invoiceAmount(j) ?? 0, (j) => ms(j.created_at))),
   };
 
   // ── Pipeline snapshot ──────────────────────────────────────────────────────
@@ -156,7 +183,7 @@ export async function getDashboardData(ctx: AuthCtx): Promise<DashboardData> {
   // ── Alerts ─────────────────────────────────────────────────────────────────
   const overdueBefore = Date.now() - OVERDUE_DAYS * DAY_MS;
   const alerts = {
-    overdueInvoices: jobs.filter((j) => isUnpaidSent(j) && ms(j.invoice_sent_at) > 0 && ms(j.invoice_sent_at) < overdueBefore).length,
+    overdueInvoices: jobs.filter((j) => isUnpaidSent(j) && ms(invoiceSentAt(j)) > 0 && ms(invoiceSentAt(j)) < overdueBefore).length,
     certsOutstanding: certs.filter((c) => c.status !== "completed").length,
     unassignedJobs: jobs.filter((j) => !j.completed_at && !j.assigned_to).length,
   };
@@ -169,7 +196,7 @@ export async function getDashboardData(ctx: AuthCtx): Promise<DashboardData> {
       id: j.id,
       customer: resolveCustomerName(j, "Unnamed job"),
       status: pipelineOf(j),
-      value: amount(j) || (j.invoice_amount ?? 0),
+      value: amount(j) || (invoiceAmount(j) ?? 0),
       createdAt: j.created_at,
     }));
 

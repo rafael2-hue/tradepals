@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { DotsThree, Pencil, Copy, Link as LinkIcon, Merge, Trash2, Loader2 } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { duplicateContact, deleteContact, mergeContacts } from "@/app/dashboard/customers/actions";
+import { toast } from "@/lib/toast";
 
 /**
  * Customer detail record-actions overflow (WEB-250 Round 2) — mirrors JobRecordMenu
@@ -30,6 +31,7 @@ export default function CustomerRecordMenu({
 
   function copyLink() {
     void navigator.clipboard?.writeText(`${window.location.origin}/dashboard/customers/c:${contactId}`);
+    toast.success("Link copied");
   }
   function edit() {
     document.getElementById("customer-name")?.click();

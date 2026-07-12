@@ -10,7 +10,7 @@ import AmountInput from "./AmountInput";
  * styling; green marks a pass, red a fail (never blue — Design.md).
  */
 const INPUT =
-  "h-[38px] w-full rounded-lg border border-line bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-ink/40";
+  "h-[38px] w-full rounded-lg border border-line bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 
 function Field({
   field,

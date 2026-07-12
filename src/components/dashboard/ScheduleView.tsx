@@ -160,7 +160,9 @@ function EventCard({ event }: { event: Evt }) {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1.5 py-1">
         <div className="flex items-center gap-1">
           <Icon className={`h-3 w-3 shrink-0 ${tint}`} />
-          <span className="truncate text-[11px] font-medium text-ink">{j.customer}</span>
+          {/* WEB-385 — label by the job's title; fall back to the customer only so a calendar
+              block stays identifiable when untitled (never customer-as-title in the Jobs list). */}
+          <span className="truncate text-[11px] font-medium text-ink">{j.jobSummary || j.customer}</span>
           {event.conflict ? <Warning className="ml-auto h-3 w-3 shrink-0 text-amber-500" /> : null}
         </div>
         <div className="flex items-center justify-between gap-1">
@@ -185,7 +187,7 @@ function RailCard({ j, onDragStart }: { j: JobRow; onDragStart: (j: JobRow) => v
       onClick={() => router.push(`/dashboard/jobs/${j.id}`)}
       className="cursor-pointer rounded-lg border border-line bg-paper p-2.5 transition-colors hover:border-ink/20 active:opacity-60"
     >
-      <p className="truncate text-[12px] font-medium text-ink">{j.customer}</p>
+      <p className="truncate text-[12px] font-medium text-ink">{j.jobSummary || j.customer}</p>
       <div className="mt-2 flex items-center justify-between gap-2">
         <StatusBadge {...JOB_STATUS_META[j.status]} size="sm" />
         <Avatar name={j.assignedName} size="xs" />
@@ -279,11 +281,11 @@ export default function ScheduleView({
       if (!p) continue;
       if (p.minutes == null) {
         const d = localDate(p.dateISO);
-        out.push({ id: j.id, title: j.customer, start: d, end: d, allDay: true, conflict: false, kind: "job", job: j });
+        out.push({ id: j.id, title: j.jobSummary || j.customer, start: d, end: d, allDay: true, conflict: false, kind: "job", job: j });
       } else {
         const s = localDateTime(p.dateISO, p.minutes);
         const e = new Date(s.getTime() + (j.estimatedDuration || 60) * 60000);
-        out.push({ id: j.id, title: j.customer, start: s, end: e, allDay: false, conflict: false, kind: "job", job: j });
+        out.push({ id: j.id, title: j.jobSummary || j.customer, start: s, end: e, allDay: false, conflict: false, kind: "job", job: j });
       }
     }
     // Double-booking detection (WEB-206) — flag overlapping timed jobs on the SAME engineer.
@@ -556,7 +558,7 @@ export default function ScheduleView({
               dragFromOutsideItem={
                 (() => {
                   const j = draggedRef.current;
-                  return j ? { id: j.id, title: j.customer, start: new Date(), end: new Date(), allDay: false, conflict: false, kind: "job", job: j } : null;
+                  return j ? { id: j.id, title: j.jobSummary || j.customer, start: new Date(), end: new Date(), allDay: false, conflict: false, kind: "job", job: j } : null;
                 }) as () => Evt
               }
               onSelectEvent={(e: Evt) =>
