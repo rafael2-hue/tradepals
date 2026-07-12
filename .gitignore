@@ -11,4 +11,9 @@ waitlist.json
 
 # Machine-local config (never commit)
 .vercel
-.claude/
+
+# .claude: ignore machine-local (settings.local.json etc.), but SHARE the hook config (no secrets)
+.claude/*
+!.claude/settings.json
+!.claude/design-rules-digest.md
+!.claude/hooks/
