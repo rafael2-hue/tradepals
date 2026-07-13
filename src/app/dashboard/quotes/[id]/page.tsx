@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getAuthContext } from "@/lib/auth";
+import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { getQuote, QUOTE_STAGE_META } from "@/lib/quotes";
 import type { Quote } from "@/lib/types";
 import QuoteEditor from "@/components/dashboard/QuoteEditor";
@@ -73,6 +73,7 @@ function QuoteCard({ title, q }: { title: string; q: Quote }) {
 
 export default async function QuoteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await requireTabAccess("/dashboard/quotes"); // WEB-413 — quotes reveal money → create_quotes
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 

@@ -1,4 +1,4 @@
-import { getAuthContext } from "@/lib/auth";
+import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import NewQuote from "@/components/dashboard/NewQuote";
 import { ToolAssistProvider } from "@/components/dashboard/ToolAssist";
 
@@ -9,6 +9,7 @@ export default async function NewQuotePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireTabAccess("/dashboard/quotes"); // WEB-413 — the Quote tool needs create_quotes
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 

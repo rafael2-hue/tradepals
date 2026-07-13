@@ -35,7 +35,11 @@ type Tool = {
   desc: string;
   icon: LucideIcon;
   href: string | null;
-  need?: "view_financials" | "certificates";
+  // WEB-413 — the employee/owner layer gate. `create_quotes` + `view_financials`
+  // (Quote/Invoice) are owner-only by default; `certificates` maps to the
+  // `use_certificates` capability (ON for employees by default). No `need` = the
+  // employee-safe field layer (calculators, tests, RAMS…), visible to everyone.
+  need?: "create_quotes" | "view_financials" | "certificates";
   soon?: boolean;
 };
 
@@ -45,7 +49,7 @@ const CATEGORIES: Category[] = [
   {
     title: "Quote & bill",
     tools: [
-      { name: "Quote", desc: "Build and send a customer quote — manually or by voice.", icon: FileText, href: "/dashboard/quotes/new" },
+      { name: "Quote", desc: "Build and send a customer quote — manually or by voice.", icon: FileText, href: "/dashboard/quotes/new", need: "create_quotes" },
       { name: "Invoice", desc: "Create and send an invoice for payment.", icon: Receipt, href: "/dashboard/invoices/new", need: "view_financials" },
     ],
   },
@@ -55,10 +59,10 @@ const CATEGORIES: Category[] = [
       { name: "EIC", desc: "Electrical Installation Certificate — certify new work or an addition.", icon: ShieldCheck, href: "/dashboard/certificates/new?type=eic", need: "certificates" },
       { name: "EICR", desc: "Electrical Installation Condition Report — inspect and test an existing installation.", icon: ShieldCheck, href: "/dashboard/certificates/new?type=eicr", need: "certificates" },
       { name: "Minor Works", desc: "Minor Electrical Installation Works Certificate for a single-circuit job.", icon: ShieldCheck, href: "/dashboard/certificates/new?type=meiwc", need: "certificates" },
-      { name: "PAT testing", desc: "Portable appliance inspection & test report — appliance register with pass/fail.", icon: ScanLine, href: "/dashboard/certificates/new?type=pat" },
-      { name: "Fire alarm (BS 5839)", desc: "Fire detection & alarm system certificate — design/install/commission/periodic.", icon: Bell, href: "/dashboard/certificates/new?type=fire_alarm" },
-      { name: "Emergency lighting (BS 5266)", desc: "Emergency lighting completion & periodic inspection certificate.", icon: Sun, href: "/dashboard/certificates/new?type=emergency_lighting" },
-      { name: "EV charger", desc: "EV charging installation certificate (BS 7671 + IET Code of Practice).", icon: Plug, href: "/dashboard/certificates/new?type=ev_charger" },
+      { name: "PAT testing", desc: "Portable appliance inspection & test report — appliance register with pass/fail.", icon: ScanLine, href: "/dashboard/certificates/new?type=pat", need: "certificates" },
+      { name: "Fire alarm (BS 5839)", desc: "Fire detection & alarm system certificate — design/install/commission/periodic.", icon: Bell, href: "/dashboard/certificates/new?type=fire_alarm", need: "certificates" },
+      { name: "Emergency lighting (BS 5266)", desc: "Emergency lighting completion & periodic inspection certificate.", icon: Sun, href: "/dashboard/certificates/new?type=emergency_lighting", need: "certificates" },
+      { name: "EV charger", desc: "EV charging installation certificate (BS 7671 + IET Code of Practice).", icon: Plug, href: "/dashboard/certificates/new?type=ev_charger", need: "certificates" },
       { name: "Solar PV", desc: "Solar photovoltaic installation certificate — DC string tests, inverter, MCS & DNO refs.", icon: Sun, href: "/dashboard/certificates/new?type=solar_pv", need: "certificates" },
       { name: "Battery storage", desc: "Electrical energy storage system certificate — capacity, chemistry, location & protection.", icon: BatteryCharging, href: "/dashboard/certificates/new?type=battery_storage", need: "certificates" },
       { name: "G98/G99 DNO notification", desc: "Notify the DNO of a generator / storage connection under EREC G98 / G99.", icon: Broadcast, href: "/dashboard/certificates/new?type=dno_notification", need: "certificates" },
@@ -151,9 +155,13 @@ export default async function ToolsPage() {
   if (!ctx) return null;
   const access = deriveAccess(ctx);
 
+  // WEB-413 — two-layer Tools. The money tools (Quote/Invoice) are owner-only by
+  // default; certificates follow the `use_certificates` capability (ON by default
+  // for employees). Everything without a `need` is the employee-safe field layer.
   const canSee = (t: Tool) => {
+    if (t.need === "create_quotes") return access.can("create_quotes");
     if (t.need === "view_financials") return access.can("view_financials");
-    if (t.need === "certificates") return access.hasFeature("certificates");
+    if (t.need === "certificates") return access.can("use_certificates");
     return true;
   };
 

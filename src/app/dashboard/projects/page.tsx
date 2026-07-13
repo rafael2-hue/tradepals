@@ -1,4 +1,4 @@
-import { getAuthContext } from "@/lib/auth";
+import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { listProjects } from "@/lib/projects";
 import Page from "@/components/dashboard/Page";
 import ProjectsTable from "@/components/dashboard/ProjectsTable";
@@ -9,6 +9,7 @@ import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 export const dynamic = "force-dynamic";
 
 export default async function ProjectsPage() {
+  await requireTabAccess("/dashboard/projects"); // WEB-413 — owner/admin-only
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 

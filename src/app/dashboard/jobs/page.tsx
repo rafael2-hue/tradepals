@@ -1,4 +1,4 @@
-import { getAuthContext } from "@/lib/auth";
+import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { listJobs, listStaff, JOB_STATUS_ORDER, type JobStatus } from "@/lib/jobs";
 import JobsTable from "@/components/dashboard/JobsTable";
@@ -16,6 +16,7 @@ export default async function JobsPage({
 }: {
   searchParams: Promise<{ status?: string; assignee?: string }>;
 }) {
+  await requireTabAccess("/dashboard/jobs"); // WEB-413 — the full Jobs list is owner/admin-only
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
   const access = deriveAccess(ctx);

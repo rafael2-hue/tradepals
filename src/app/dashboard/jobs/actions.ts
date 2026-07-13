@@ -36,6 +36,12 @@ function revalidate(jobId: string) {
  * inline-editable (WEB-212), so the blank job is immediately fillable.
  */
 export async function createEmptyJob(): Promise<{ error: string | null; jobId?: string }> {
+  // WEB-413 — creating a whole job is owner/admin-only; employees change existing
+  // jobs (status/photos/details) but never create them. The Jobs surface is already
+  // admin-gated in nav, this is the server-side backstop.
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).isAdmin) return { error: "You don't have permission to create jobs." };
   return createQuote({
     name: "",
     phone: "",
@@ -332,6 +338,9 @@ export async function setJobArchived(jobId: string, archived: boolean): Promise<
  * "(copy)" appended to the title, unscheduled. Returns the new id so the UI can open it.
  */
 export async function duplicateJob(jobId: string): Promise<{ jobId: string | null }> {
+  // WEB-413 — duplicating creates a whole job → owner/admin-only (see createEmptyJob).
+  const { ctx } = await getAuthContext();
+  if (!ctx || !deriveAccess(ctx).isAdmin) return { jobId: null };
   const supabase = await createClient();
   const { data } = await supabase
     .from("jobs")

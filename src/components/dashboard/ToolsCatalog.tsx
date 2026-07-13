@@ -25,7 +25,7 @@ type Tool = {
   desc: string;
   icon: LucideIcon;
   href: string | null;
-  need?: "view_financials" | "certificates";
+  need?: "create_quotes" | "view_financials" | "certificates";
   soon?: boolean;
 };
 
@@ -35,7 +35,7 @@ const CATEGORIES: Category[] = [
   {
     title: "Quote & bill",
     tools: [
-      { name: "Quote", desc: "Build and send a customer quote — manually or by voice.", icon: FileText, href: "/dashboard/quotes/new" },
+      { name: "Quote", desc: "Build and send a customer quote — manually or by voice.", icon: FileText, href: "/dashboard/quotes/new", need: "create_quotes" },
       { name: "Invoice", desc: "Create and send an invoice for payment.", icon: Receipt, href: "/dashboard/invoices/new", need: "view_financials" },
     ],
   },
@@ -111,8 +111,9 @@ function ToolTile({ t }: { t: Tool }) {
 
 export default function ToolsCatalogView({ access }: { access: ReturnType<typeof deriveAccess> }) {
   const canSee = (t: Tool) => {
+    if (t.need === "create_quotes") return access.can("create_quotes");
     if (t.need === "view_financials") return access.can("view_financials");
-    if (t.need === "certificates") return access.hasFeature("certificates");
+    if (t.need === "certificates") return access.can("use_certificates");
     return true;
   };
 

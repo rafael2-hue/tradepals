@@ -20,7 +20,7 @@ export async function patchOfficialQuote(
 ): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
-  if (!deriveAccess(ctx).can("view_financials")) return { error: "You don't have permission to edit quotes." };
+  if (!deriveAccess(ctx).can("create_quotes")) return { error: "You don't have permission to edit quotes." }; // WEB-413
   if (!patch || typeof patch !== "object" || Object.keys(patch).length === 0) return { error: "Nothing to change." };
 
   const supabase = await createClient();
@@ -48,11 +48,10 @@ export async function patchOfficialQuote(
  * those client-side with no shared edge fn to reuse yet.)
  */
 export async function saveOfficialQuote(jobId: string, quote: Quote): Promise<{ error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  if (!deriveAccess(ctx).can("create_quotes")) return { error: "You don't have permission to edit quotes." }; // WEB-413
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "Not signed in" };
   if (!quote.line_items?.length && !quote.total_estimate_high) {
     return { error: "Add at least a total or a line item." };
   }
@@ -234,6 +233,9 @@ export async function createQuote(input: {
 }): Promise<{ error: string | null; jobId?: string }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
+  // WEB-413 — creating a quote creates a job; quote/job creation is owner-only for
+  // employees (gated by create_quotes; owner/admin always pass via isAdmin).
+  if (!deriveAccess(ctx).can("create_quotes")) return { error: "You don't have permission to create quotes." };
   const supabase = await createClient();
   const jobId = crypto.randomUUID();
   const { error } = await supabase.rpc("create_guest_job", {

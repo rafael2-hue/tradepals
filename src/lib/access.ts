@@ -58,29 +58,34 @@ export function hasFeatureAccess(_tier: SubscriptionTier, _feature: Feature): bo
 // ── Account roles + capabilities ────────────────────────────────────────────
 export type AccountRole = "owner" | "admin" | "employee";
 
-/** Per-employee capability grants. Owner/admin implicitly have all of these. */
-export type StaffCapability =
-  | "view_financials"
-  | "view_payouts"
-  | "pass_leads"
-  | "train_ai"
-  | "invoice_branding"
-  | "bank_details"
-  | "accounting"
-  | "cert_templates";
+/**
+ * Per-employee capability grants (WEB-413). Owner/admin implicitly have all of
+ * them; employees fall back to the default **Employee bundle** for any key that
+ * isn't explicitly set. The union + bundle live in `team-types` (client-safe) and
+ * are re-exported here so gating code has one import site.
+ */
+import { EMPLOYEE_BUNDLE, type StaffCapability } from "@/lib/team-types";
+export type { StaffCapability };
 
 /** Owners and admins are dispatchers; employees are not (mirror AuthContext.isAdmin). */
 export function isAdminRole(role: AccountRole): boolean {
   return role === "owner" || role === "admin";
 }
 
-/** Capability check — owner/admin always true; employees only where granted. */
+/**
+ * Capability check — owner/admin always true; employees use their explicit grant,
+ * falling back to the Employee bundle default when the key is absent (so
+ * certificates are ON out of the box and money stays OFF). This is the shared
+ * gate behind `deriveAccess().can()`, `visibleNav`, and every server-action guard.
+ */
 export function canCapability(
   role: AccountRole,
   permissions: Record<string, boolean> | null | undefined,
   capability: StaffCapability,
 ): boolean {
-  return isAdminRole(role) || permissions?.[capability] === true;
+  if (isAdminRole(role)) return true;
+  const explicit = permissions?.[capability];
+  return typeof explicit === "boolean" ? explicit : EMPLOYEE_BUNDLE[capability] === true;
 }
 
 // ── Serializable auth context passed from server → client ───────────────────
