@@ -36,7 +36,6 @@ import JobSetupModal, { type EmailSeed } from "./JobSetupModal";
 import PageHeader from "./PageHeader";
 import Avatar from "./Avatar";
 import type { InboxSource, InboxThread } from "@/lib/inbox";
-import { INBOX_JOB_PAGE, INBOX_MAX_JOBS } from "@/lib/inbox-window";
 
 const LIST_W_KEY = "tp.inbox.listWidth";
 const LIST_W_MIN = 240;
@@ -207,14 +206,16 @@ export default function InboxView({
   threads,
   unreadCount,
   projectThreads,
-  jobLimit,
-  hasMoreThreads,
+  hasMore,
+  nextCursor,
+  query: serverQuery,
 }: {
   threads: InboxThread[];
   unreadCount: number;
   projectThreads: ProjectInboxThread[];
-  jobLimit: number; // current job window size (WEB-331)
-  hasMoreThreads: boolean; // older job threads exist beyond the window (WEB-331)
+  hasMore: boolean; // older threads exist beyond the activity cursor (WEB-414)
+  nextCursor: number | null; // ?before=<n> to reveal the next page (WEB-414)
+  query: string; // active server-side search from the URL (WEB-414)
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -239,8 +240,11 @@ export default function InboxView({
   const [connecting, startConnect] = useTransition();
   const [selectedEmails, setSelectedEmails] = useState<Set<string>>(new Set()); // bulk select (WEB-186)
   const [composing, setComposing] = useState(false); // compose modal (WEB-186)
-  const [query, setQuery] = useState(""); // inbox search (WEB-191)
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  // Inbox search (WEB-191) — message/note search runs server-side across all pages
+  // (WEB-414), seeded from + reflected into the URL (`?q`). Gmail search stays its own
+  // server call (`listGmail`).
+  const [query, setQuery] = useState(serverQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(serverQuery);
   const [searching, setSearching] = useState(false);
   const [folder, setFolder] = useState<FolderKey>("inbox"); // Sent/Archived folders (WEB-192)
   const folderCfg = FOLDERS.find((f) => f.key === folder)!;
@@ -286,18 +290,20 @@ export default function InboxView({
     [projectThreads],
   );
 
-  // Internal streams (job notes + project comments) show in the Inbox folder only;
-  // search filters them client-side. Email threads are the server-side Gmail results.
+  // Internal streams (job/message/note threads + project comments) show in the Inbox
+  // folder only. Job threads arrive ALREADY filtered by the server (WEB-414) so the
+  // search spans every page, not just the loaded window; project comments are a small
+  // in-app stream, still filtered client-side. Email threads are the Gmail results.
   const allItems = useMemo(() => {
     const qq = debouncedQuery.toLowerCase();
-    const internal = folderCfg.showJobs ? [...jobItems, ...projectItems] : [];
-    const filtered = qq
-      ? internal.filter((t) => {
-          const bodies = (t.job?.entries ?? t.project?.entries ?? []).map((e) => e.body);
+    const projects = qq
+      ? projectItems.filter((t) => {
+          const bodies = (t.project?.entries ?? []).map((e) => e.body);
           return [t.customer, t.preview, ...bodies].join(" ").toLowerCase().includes(qq);
         })
-      : internal;
-    return [...filtered, ...emailThreads].sort((a, b) => b.lastTs - a.lastTs);
+      : projectItems;
+    const internal = folderCfg.showJobs ? [...jobItems, ...projects] : [];
+    return [...internal, ...emailThreads].sort((a, b) => b.lastTs - a.lastTs);
   }, [jobItems, projectItems, emailThreads, debouncedQuery, folderCfg.showJobs]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   // Keep a valid selection — pick the first item when none is selected or the current
@@ -353,6 +359,17 @@ export default function InboxView({
     const id = setTimeout(() => setDebouncedQuery(query.trim()), 300);
     return () => clearTimeout(id);
   }, [query]);
+  // Reflect the debounced search into the URL (WEB-414) so the server re-queries the
+  // message/note threads across ALL pages (not just the loaded window). Resets the
+  // "load older" cursor (`before`) — a search shows every match. Skip when already in
+  // sync with what the server rendered, to avoid a navigation loop.
+  useEffect(() => {
+    if (debouncedQuery === serverQuery) return;
+    const params = new URLSearchParams();
+    if (debouncedQuery) params.set("q", debouncedQuery);
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [debouncedQuery, serverQuery, pathname, router]);
   useEffect(() => {
     const q = [folderCfg.q, debouncedQuery].filter(Boolean).join(" ").trim() || undefined;
     setSearching(true);
@@ -396,13 +413,15 @@ export default function InboxView({
     setRefreshing(false);
   }
 
-  // Grow the job window (WEB-331) — server re-renders with more threads via the URL,
-  // so the expanded window survives router.refresh (replies, mark-read). Reaches the
-  // "Load older" control only for the internal notes + captured-email streams.
-  const canLoadOlder = hasMoreThreads && jobLimit < INBOX_MAX_JOBS;
+  // Walk the activity cursor back a page (WEB-414) — the server re-renders every
+  // thread newer than `before` via the URL, so the accumulated depth survives
+  // router.refresh (replies, mark-read). Only for the internal message/note streams
+  // (Gmail's own list paging lives in the mailbox); hidden while searching (a search
+  // already spans every page).
+  const canLoadOlder = hasMore && nextCursor != null && !debouncedQuery;
   function loadOlder() {
-    const next = Math.min(jobLimit + INBOX_JOB_PAGE, INBOX_MAX_JOBS);
-    startOlder(() => router.push(`${pathname}?threads=${next}`, { scroll: false }));
+    if (nextCursor == null) return;
+    startOlder(() => router.push(`${pathname}?before=${nextCursor}`, { scroll: false }));
   }
 
   // Restore the persisted split width.

@@ -1,29 +1,42 @@
 import { getAuthContext } from "@/lib/auth";
-import { getInbox, INBOX_JOB_PAGE, INBOX_MAX_JOBS } from "@/lib/inbox";
+import { getInbox } from "@/lib/inbox";
 import { getProjectInboxThreads } from "@/lib/project-comments";
 import InboxView from "@/components/dashboard/InboxView";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
 export const dynamic = "force-dynamic";
 
-export default async function InboxPage({ searchParams }: { searchParams: Promise<{ threads?: string }> }) {
+export default async function InboxPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ before?: string; q?: string }>;
+}) {
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
-  // "Load older conversations" grows the job window via ?threads=<n> (WEB-331).
+  // Pagination (WEB-414): `?before=<epoch-ms>` walks the activity cursor back a page
+  // at a time ("Load older"); `?q` runs the message/note search server-side across
+  // every page. Both live in the URL so router.refresh (reply, mark-read) preserves
+  // the loaded depth + active search.
   const sp = await searchParams;
-  const jobLimit = Math.min(Math.max(Number(sp.threads) || INBOX_JOB_PAGE, INBOX_JOB_PAGE), INBOX_MAX_JOBS);
-  const [inbox, projectThreads] = await Promise.all([getInbox(ctx, { jobLimit }), getProjectInboxThreads(ctx.userId)]);
+  const before = sp.before && Number.isFinite(Number(sp.before)) ? Number(sp.before) : null;
+  const query = (sp.q ?? "").trim();
+  const [inbox, projectThreads] = await Promise.all([
+    getInbox(ctx, { before, query }),
+    getProjectInboxThreads(ctx.userId),
+  ]);
 
   return (
     <>
-      {/* Email is Gmail-backed (no postgres table); this surfaces in-app project comments live. */}
-      <RealtimeRefresh subs={[{ table: "messages" }, { table: "project_comments" }]} />
+      {/* Email is Gmail-backed (no postgres table); this surfaces in-app messages,
+          job-notes and project comments live. */}
+      <RealtimeRefresh subs={[{ table: "messages" }, { table: "job_notes" }, { table: "project_comments" }]} />
       <InboxView
         threads={inbox.threads}
         unreadCount={inbox.unreadCount}
         projectThreads={projectThreads}
-        jobLimit={jobLimit}
-        hasMoreThreads={inbox.hasMore}
+        hasMore={inbox.hasMore}
+        nextCursor={inbox.nextCursor}
+        query={query}
       />
     </>
   );
