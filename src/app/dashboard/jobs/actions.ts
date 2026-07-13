@@ -204,23 +204,15 @@ export async function updateJobMeta(
   },
 ): Promise<{ error: string | null }> {
   const supabase = await createClient();
-  const { data, error: readErr } = await supabase
-    .from("jobs")
-    .select("official_quote, quote")
-    .eq("id", jobId)
-    .maybeSingle();
-  if (readErr) return { error: readErr.message };
-
-  const which = data?.official_quote ? "official_quote" : "quote";
-  const current = (data?.[which] ?? {}) as Record<string, unknown>;
-  const next: Record<string, unknown> = { ...current };
-  if (patch.priority !== undefined) next.priority = patch.priority;
-  if (patch.targetDate !== undefined) next.target_date = patch.targetDate;
-  if (patch.scheduledAt !== undefined) next.scheduled_at = patch.scheduledAt;
-  if (patch.labels !== undefined) next.labels = patch.labels;
-
-  const payload: Record<string, unknown> = { [which]: next };
+  // WEB-258 Phase 6 — scheduling + duration are real jobs columns now (relocated out of the
+  // quote JSONB in Phase 4a); write them directly, no quote read/merge.
+  const payload: Record<string, unknown> = {};
+  if (patch.priority !== undefined) payload.priority = patch.priority;
+  if (patch.targetDate !== undefined) payload.target_date = patch.targetDate;
+  if (patch.scheduledAt !== undefined) payload.scheduled_at = patch.scheduledAt;
+  if (patch.labels !== undefined) payload.labels = patch.labels;
   if (patch.estimatedDuration !== undefined) payload.estimated_duration = patch.estimatedDuration;
+  if (Object.keys(payload).length === 0) return { error: null };
 
   const { error } = await supabase.from("jobs").update(payload).eq("id", jobId);
   if (error) return { error: error.message };
@@ -288,14 +280,22 @@ export async function updateJobFields(
     next.total_estimate_high = patch.value;
     next.total_estimate_low = patch.value;
   }
-  payload[which] = next;
+  // WEB-258 Phase 6 — quote content → the quotes table via the RPC (reverse-sync mirrors it
+  // back to jobs.official_quote/quote); the scalar customer/location columns stay on jobs.
+  // The RPC raises on bad id / no access (owner/assignee/admin), so it covers the guard the
+  // .select("id") check gave for the pure-scalar case too.
+  const stage = which === "official_quote" ? "final" : "estimate";
+  const { error: rpcErr } = await supabase.rpc("web258_write_quote", { p_job_id: jobId, p_stage: stage, p_content: next });
+  if (rpcErr) return { error: rpcErr.message };
 
-  // .select() surfaces a 0-row write (bad id / no access under account RLS) as an
-  // error instead of a silent no-op that reverts in the UI (WEB-308).
-  const { data: updated, error } = await supabase.from("jobs").update(payload).eq("id", jobId).select("id");
-  if (error) return { error: error.message };
-  if (!updated || updated.length === 0)
-    return { error: "Couldn't save — this job may have been removed, or you don't have access." };
+  if (Object.keys(payload).length > 0) {
+    // .select() surfaces a 0-row write (bad id / no access under account RLS) as an
+    // error instead of a silent no-op that reverts in the UI (WEB-308).
+    const { data: updated, error } = await supabase.from("jobs").update(payload).eq("id", jobId).select("id");
+    if (error) return { error: error.message };
+    if (!updated || updated.length === 0)
+      return { error: "Couldn't save — this job may have been removed, or you don't have access." };
+  }
   revalidate(jobId);
   return { error: null };
 }
@@ -387,12 +387,17 @@ export async function setJobContact(
   const supabase = await createClient();
   const { data } = await supabase.from("jobs").select("official_quote, quote").eq("id", jobId).maybeSingle();
   const which = data?.official_quote ? "official_quote" : "quote";
+  const stage = which === "official_quote" ? "final" : "estimate";
   const current = (data?.[which] ?? {}) as Record<string, unknown>;
-  const next = { ...current, customer_name: name };
-  const { error } = await supabase
-    .from("jobs")
-    .update({ contact_id: contactId, customer_name: name, [which]: next })
-    .eq("id", jobId);
+  // WEB-258 Phase 6 — customer_name on the quote → quotes table via the RPC (reverse-sync
+  // mirrors it to jobs); contact_id + the scalar customer_name column stay on jobs.
+  const { error: rpcErr } = await supabase.rpc("web258_write_quote", {
+    p_job_id: jobId,
+    p_stage: stage,
+    p_content: { ...current, customer_name: name },
+  });
+  if (rpcErr) return { error: rpcErr.message };
+  const { error } = await supabase.from("jobs").update({ contact_id: contactId, customer_name: name }).eq("id", jobId);
   if (error) return { error: error.message };
   revalidate(jobId);
   return { error: null };

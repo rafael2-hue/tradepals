@@ -29,7 +29,10 @@ export async function patchOfficialQuote(
   const base = ((job.official_quote ?? job.quote) ?? {}) as Record<string, unknown>;
   const merged = deepMerge(base, patch);
 
-  const { error } = await supabase.from("jobs").update({ official_quote: merged }).eq("id", jobId);
+  // WEB-258 Phase 6 — write the merged quote to the quotes table (reverse-sync mirrors it
+  // to jobs.official_quote). Invoice-only keys aren't quote columns — patch those via the
+  // invoice actions, not here.
+  const { error } = await supabase.rpc("web258_write_quote", { p_job_id: jobId, p_stage: "final", p_content: merged });
   if (error) return { error: error.message };
   revalidatePath(`/dashboard/quotes/${jobId}`);
   revalidatePath(`/dashboard/jobs/${jobId}`);
@@ -54,11 +57,16 @@ export async function saveOfficialQuote(jobId: string, quote: Quote): Promise<{ 
     return { error: "Add at least a total or a line item." };
   }
 
-  const { error } = await supabase
-    .from("jobs")
-    .update({ official_quote: quote, quote_stage: "final", work_status: "quoted" })
-    .eq("id", jobId);
+  // WEB-258 Phase 6 — write the quote CONTENT to the quotes table (RPC preserves the
+  // owner/assignee/admin permission of the legacy jobs write); the reverse-sync mirrors it
+  // back to jobs.official_quote. quote_stage/work_status stay real jobs columns.
+  const { error } = await supabase.rpc("web258_write_quote", {
+    p_job_id: jobId,
+    p_stage: "final",
+    p_content: quote,
+  });
   if (error) return { error: error.message };
+  await supabase.from("jobs").update({ quote_stage: "final", work_status: "quoted" }).eq("id", jobId);
 
   await supabase.rpc("append_job_event", {
     p_job_id: jobId,

@@ -31,13 +31,15 @@ export async function saveJobNotes(
     quote: Record<string, unknown> | null;
     official_quote: Record<string, unknown> | null;
   };
-  const target = row.official_quote ? "official_quote" : "quote";
-  const base = (row[target] ?? {}) as Record<string, unknown>;
-
-  const { error } = await supabase
-    .from("jobs")
-    .update({ [target]: { ...base, notes: joinNotes(notes) } })
-    .eq("id", jobId);
+  // WEB-258 Phase 6 — notes live on the quote; write the right stage's quotes row via the
+  // RPC (reverse-sync mirrors it back to jobs). Official quote if one exists, else estimate.
+  const stage = row.official_quote ? "final" : "estimate";
+  const base = (row.official_quote ?? row.quote ?? {}) as Record<string, unknown>;
+  const { error } = await supabase.rpc("web258_write_quote", {
+    p_job_id: jobId,
+    p_stage: stage,
+    p_content: { ...base, notes: joinNotes(notes) },
+  });
   if (error) return { ok: false, error: error.message };
 
   revalidatePath(`/dashboard/jobs/${jobId}`);
