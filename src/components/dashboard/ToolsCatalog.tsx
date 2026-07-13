@@ -1,0 +1,137 @@
+import Link from "next/link";
+import {
+  FileText,
+  Receipt,
+  ShieldCheck,
+  FlaskConical,
+  ScanLine,
+  Bell,
+  Sun,
+  Plug,
+  Warning,
+  Calculator,
+  type LucideIcon,
+} from "@/lib/icons";
+import type { deriveAccess } from "@/lib/access";
+
+/**
+ * Tools catalog content (WEB-99 · WEB-296 · WEB-309), extracted from the
+ * dashboard page so the public live demo (WEB-325) renders the identical
+ * catalog from fixtures. Live tools open their flow; not-yet-built ones
+ * (`soon`) render greyed with a "Coming soon" badge.
+ */
+type Tool = {
+  name: string;
+  desc: string;
+  icon: LucideIcon;
+  href: string | null;
+  need?: "view_financials" | "certificates";
+  soon?: boolean;
+};
+
+type Category = { title: string; tools: Tool[] };
+
+const CATEGORIES: Category[] = [
+  {
+    title: "Quote & bill",
+    tools: [
+      { name: "Quote", desc: "Build and send a customer quote — manually or by voice.", icon: FileText, href: "/dashboard/quotes/new" },
+      { name: "Invoice", desc: "Create and send an invoice for payment.", icon: Receipt, href: "/dashboard/invoices/new", need: "view_financials" },
+    ],
+  },
+  {
+    title: "Certificates",
+    tools: [
+      { name: "EIC", desc: "Electrical Installation Certificate — certify new work or an addition.", icon: ShieldCheck, href: "/dashboard/certificates", need: "certificates" },
+      { name: "EICR", desc: "Electrical Installation Condition Report — inspect and test an existing installation.", icon: ShieldCheck, href: "/dashboard/certificates", need: "certificates" },
+      { name: "Minor Works", desc: "Minor Electrical Installation Works Certificate for a single-circuit job.", icon: ShieldCheck, href: "/dashboard/certificates", need: "certificates" },
+      { name: "PAT testing", desc: "Portable appliance inspection & test report — appliance register with pass/fail.", icon: ScanLine, href: "/dashboard/certificates" },
+      { name: "Fire alarm (BS 5839)", desc: "Fire detection & alarm system certificate — design/install/commission/periodic.", icon: Bell, href: "/dashboard/certificates" },
+      { name: "Emergency lighting (BS 5266)", desc: "Emergency lighting completion & periodic inspection certificate.", icon: Sun, href: "/dashboard/certificates" },
+      { name: "EV charger", desc: "EV charging installation certificate (BS 7671 + IET Code of Practice).", icon: Plug, href: "/dashboard/certificates" },
+    ],
+  },
+  {
+    title: "Testing",
+    tools: [
+      {
+        name: "Schedule of Test Results",
+        desc: "R1+R2 & ring-final continuity, insulation resistance, polarity, Zs, Ze, PFC, RCD trip time, earth-electrode, functional — fill by voice, export to Excel.",
+        icon: FlaskConical,
+        href: "/dashboard/tools/tests",
+      },
+    ],
+  },
+  {
+    title: "Calculators",
+    tools: [
+      { name: "Cable size", desc: "Design current + correction factors (grouping · ambient · insulation) → cable CSA.", icon: Calculator, href: "/dashboard/tools/calculators#cable-size" },
+      { name: "Voltage drop", desc: "mV/A/m × length × current → voltage-drop % against the limit.", icon: Calculator, href: "/dashboard/tools/calculators#voltage-drop" },
+      { name: "Max Zs", desc: "Max permitted earth-loop impedance for a device type + rating (compare to measured).", icon: Calculator, href: "/dashboard/tools/calculators#max-zs" },
+      { name: "Adiabatic", desc: "√(I²t) ÷ k → minimum CPC size for the fault current.", icon: Calculator, href: "/dashboard/tools/calculators#adiabatic" },
+      { name: "Conduit & trunking fill", desc: "Cable cross-section against the containment space factor.", icon: Calculator, href: "/dashboard/tools/calculators#conduit-fill" },
+      { name: "Load / diversity", desc: "Connected load × diversity → assessed maximum demand.", icon: Calculator, href: "/dashboard/tools/calculators#load-diversity" },
+      { name: "R1+R2 expected", desc: "Expected R1+R2 from conductor size + length to sanity-check test results.", icon: Calculator, href: "/dashboard/tools/calculators#r1-r2" },
+      { name: "RCD disconnection time", desc: "Max permitted disconnection times for an RCD type at IΔn.", icon: Calculator, href: "/dashboard/tools/calculators#rcd-time" },
+      { name: "Lighting (lux / lumen)", desc: "Lumen method: lux × area ÷ (lumens × UF × MF) → fittings + spacing.", icon: Calculator, href: "/dashboard/tools/calculators#lighting" },
+    ],
+  },
+  {
+    title: "Compliance",
+    tools: [
+      { name: "RAMS", desc: "Risk assessment + method statement pack — fill a standard electrical template and save it as a PDF.", icon: Warning, href: "/dashboard/tools/rams" },
+    ],
+  },
+];
+
+function ToolTile({ t }: { t: Tool }) {
+  const Icon = t.icon;
+  const inner = (
+    <>
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-canvas text-ink">
+        <Icon className="h-5 w-5" />
+      </div>
+      <div className="mt-3 flex items-center gap-2">
+        <p className="text-[13px] font-semibold text-ink">{t.name}</p>
+        {t.soon ? (
+          <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-faint">Coming soon</span>
+        ) : null}
+      </div>
+      <p className="mt-1 text-[13px] text-muted">{t.desc}</p>
+    </>
+  );
+  return t.href ? (
+    <Link href={t.href} className="rounded-[18px] border border-line bg-paper p-5 transition-colors hover:border-ink/20">
+      {inner}
+    </Link>
+  ) : (
+    <div className="rounded-[18px] border border-line bg-paper p-5 opacity-70">{inner}</div>
+  );
+}
+
+export default function ToolsCatalogView({ access }: { access: ReturnType<typeof deriveAccess> }) {
+  const canSee = (t: Tool) => {
+    if (t.need === "view_financials") return access.can("view_financials");
+    if (t.need === "certificates") return access.hasFeature("certificates");
+    return true;
+  };
+
+  const groups = CATEGORIES.map((c) => ({ title: c.title, tools: c.tools.filter(canSee) })).filter(
+    (c) => c.tools.length > 0,
+  );
+
+  return (
+    <div className="space-y-8">
+      {groups.map((c) => (
+        <section key={c.title}>
+          <h2 className="mb-3 text-[12px] font-medium text-faint">{c.title}</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {c.tools.map((t) => (
+              <ToolTile key={t.name} t={t} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}

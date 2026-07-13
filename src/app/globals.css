@@ -70,10 +70,14 @@
    intentionally NOT overridden — blue stays blue. Active states use the
    grey `line` highlight, which darkens here too (not blue).
    ───────────────────────────────────────────────────────────── */
-:root.dark {
+:root.dark,
+.force-dark {
   /* :root.dark (not plain .dark) — a plain .dark ties with @theme's :root
      vars (both specificity 0,1,0) and silently loses in Tailwind v4, so the
-     theme never swaps. :root.dark (0,2,0) wins the cascade. */
+     theme never swaps. :root.dark (0,2,0) wins the cascade.
+     `.force-dark` is the subtree twin (WEB-325): vars set on a wrapper shadow
+     the inherited :root ones, so the marketing site can go night mode without
+     touching the html class or the app's own theme. */
   --color-paper: #161719; /* canvas + card surface */
   --color-canvas: #0b0b0d; /* page / gutter (darkest) */
   --color-elevated: #1f1f23;

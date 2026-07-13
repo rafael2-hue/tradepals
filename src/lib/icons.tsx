@@ -62,6 +62,8 @@ import {
   Star as _Star,
   Archive as _Archive,
   ArrowSquareOut as _ArrowSquareOut,
+  CornersOut as _CornersOut,
+  CornersIn as _CornersIn,
   Gear as _Settings,
   ShareNetwork as _Share2,
   Sparkle as _Sparkles,
@@ -179,6 +181,9 @@ export const Send = reg(_Send);
 export const Star = reg(_Star);
 export const Archive = reg(_Archive);
 export const ArrowSquareOut = reg(_ArrowSquareOut);
+// WEB-325 — demo full-screen toggle (marketing/demo grafts).
+export const CornersOut = reg(_CornersOut);
+export const CornersIn = reg(_CornersIn);
 export const Settings = reg(_Settings);
 export const Share2 = reg(_Share2);
 export const Sparkles = reg(_Sparkles);

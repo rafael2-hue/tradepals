@@ -69,6 +69,15 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // WEB-325 — the public live demo (/demo mirrors /dashboard with seeded
+  // fixtures, no auth). Mark the browser so the real app's own /dashboard/*
+  // links keep working inside the demo (remapped below instead of → /login).
+  if (pathname === "/demo" || pathname.startsWith("/demo/")) {
+    const res = NextResponse.next();
+    res.cookies.set("tp_demo", "1", { path: "/", maxAge: 60 * 60, sameSite: "lax" });
+    return res;
+  }
+
   // Control-center surface: keep the auth session fresh, gate members-only routes.
   if (AUTH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     const { response, user, error } = await updateSession(req);
@@ -86,6 +95,12 @@ export async function proxy(req: NextRequest) {
         (error.status === undefined || error.status === 0 || error.name === "AuthRetryableFetchError");
       if (!(hasSessionCookie && networkBlip)) {
         const url = req.nextUrl.clone();
+        // Demo visitors (WEB-325): a /dashboard/* link clicked inside the demo
+        // bounces into the /demo mirror (or its sign-up card) instead of /login.
+        if (pathname.startsWith("/dashboard") && req.cookies.get("tp_demo")?.value === "1") {
+          url.pathname = pathname.replace(/^\/dashboard/, "/demo");
+          return NextResponse.redirect(url);
+        }
         url.pathname = "/login";
         url.search = "";
         return NextResponse.redirect(url);
