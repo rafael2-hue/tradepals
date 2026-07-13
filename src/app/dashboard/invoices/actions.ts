@@ -8,6 +8,7 @@ import { resolveCustomerName, resolveCustomerEmail, resolveCustomerPhone } from 
 import { callGeminiJSON } from "@/lib/gemini";
 import { renderInvoicePdf, type InvoicePdfData } from "@/lib/invoice-pdf";
 import { getInvoicePdfDataForJob } from "@/lib/invoice-pdf-server";
+import { trackServer } from "@/lib/analytics/server";
 
 type QuoteAmt = {
   customer_name?: string | null;
@@ -166,6 +167,9 @@ export async function sendInvoice(
     p_title: "Invoice sent",
   });
 
+  // WEB-407 — analytics: invoice sent to the customer (amount is server-derived above).
+  await trackServer(ctx.userId, "invoice_sent", { invoice_id: jobId, amount });
+
   revalidatePath(`/dashboard/invoices/${jobId}`);
   revalidatePath(`/dashboard/jobs/${jobId}`);
   revalidatePath("/dashboard/invoices");
@@ -195,6 +199,18 @@ export async function markInvoicePaid(jobId: string): Promise<{ error: string | 
     p_title: "Marked as paid",
     p_occurred_at: paidAt,
   });
+
+  // WEB-407 — analytics: invoice paid (manual/out-of-band path). Card payments fire the
+  // authoritative invoice_paid from the Stripe webhook (mobile repo — follow-up). Include the
+  // 3.9% PAYG fee as the revenue signal (gap #5).
+  const { data: paidJob } = await supabase.from("jobs").select("invoice_amount").eq("id", jobId).maybeSingle();
+  const paidAmount = (paidJob as { invoice_amount: number | null } | null)?.invoice_amount ?? undefined;
+  await trackServer(ctx.userId, "invoice_paid", {
+    invoice_id: jobId,
+    amount: paidAmount,
+    fee: paidAmount != null ? Math.round(paidAmount * 0.039 * 100) / 100 : undefined,
+  });
+
   revalidatePath(`/dashboard/invoices/${jobId}`);
   revalidatePath("/dashboard/invoices");
   revalidatePath("/dashboard");

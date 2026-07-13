@@ -28,6 +28,8 @@
     "ics": "^3.12.0",
     "next": "latest",
     "pdf-lib": "^1.17.1",
+    "posthog-js": "^1.399.2",
+    "posthog-node": "^5.41.0",
     "react": "latest",
     "react-big-calendar": "^1.20.0",
     "react-dom": "latest",

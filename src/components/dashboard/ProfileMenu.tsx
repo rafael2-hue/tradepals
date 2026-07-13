@@ -6,6 +6,7 @@ import { ChevronDown } from "@/lib/icons";
 import { TYPE } from "@/lib/type-scale";
 import { useAuth } from "./AuthProvider";
 import { signOut } from "@/app/dashboard/actions";
+import { resetAnalytics } from "@/lib/analytics/client";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 
 /**
@@ -23,6 +24,7 @@ function LogoutButton() {
       onClick={(e) => {
         e.stopPropagation();
         start(async () => {
+          resetAnalytics(); // WEB-407 — clear PostHog identity so the next session isn't attributed to them
           await signOut();
         });
       }}

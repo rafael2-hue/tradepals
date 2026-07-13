@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { callRpc, callEdgeFn } from '@/lib/supabase';
+import { trackServer } from '@/lib/analytics/server';
 import type { BookJobInput } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -91,6 +92,15 @@ export async function POST(req: NextRequest) {
     data: { jobId },
   }).catch(() => {
     /* push failure is non-fatal */
+  });
+
+  // WEB-407 — analytics: a Path-B lead (anonymous customer self-quote) was received. No user
+  // session here, so distinctId is a per-lead id; the receiving business rides as a property.
+  await trackServer(input.customer_email || `lead_${jobId}`, "lead_received", {
+    service_category: input.quote.service_category,
+    estimate_low: input.quote.total_estimate_low,
+    estimate_high: input.quote.total_estimate_high,
+    electrician_id: input.electrician_id,
   });
 
   return NextResponse.json({ jobId });

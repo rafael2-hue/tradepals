@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { trackServer } from "@/lib/analytics/server";
 
 function slugify(name: string): string {
   return name
@@ -160,6 +161,10 @@ export async function bootstrapAccount(): Promise<{ ok: boolean; needsProfile: b
     if (justCreated) await seedSampleWorkspace(supabase, user.id);
   }
 
+  // WEB-407 — analytics: a brand-new account was created (convergent point for password,
+  // OAuth, and email-confirm signups). Fires once per account.
+  if (justCreated) await trackServer(user.id, "signup_completed", { source: "web", plan: "payg" });
+
   return { ok: true, needsProfile: !row };
 }
 
@@ -194,5 +199,7 @@ export async function completeProfile(
   }
   // WEB-320 — same sample-workspace seed as bootstrapAccount's fresh-insert path.
   await seedSampleWorkspace(supabase, user.id);
+  // WEB-407 — analytics: signup completed via the onboarding profile step.
+  await trackServer(user.id, "signup_completed", { source: "web", plan: "payg" });
   return { error: null };
 }

@@ -8,6 +8,19 @@ import { callGeminiJSON } from "@/lib/gemini";
 import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail, type JobCustomerFields } from "@/lib/job-customer";
 import { CERT_TYPE_META, type CertEditFields, type CertObservationInput, type CertCircuitInput, type CertStatus, type CertType } from "@/lib/certificates-types";
 import { specialistSpec, type SpecialistTypeData, type SpecialistCertType } from "@/lib/specialist-certs";
+import { trackServer } from "@/lib/analytics/server";
+
+/** WEB-407 — fetch the cert type and fire certificate_completed for a just-completed cert. */
+async function trackCertCompleted(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  id: string,
+): Promise<void> {
+  const { data: cert } = await supabase.from("eicr_certificates").select("certificate_type").eq("id", id).maybeSingle();
+  await trackServer(userId, "certificate_completed", {
+    cert_type: (cert as { certificate_type?: string | null } | null)?.certificate_type ?? undefined,
+  });
+}
 
 /** Quick status toggle (WEB-175 row menu) — just the status column, no full save. */
 export async function setCertificateStatus(id: string, status: CertStatus): Promise<{ error: string | null }> {
@@ -22,6 +35,7 @@ export async function setCertificateStatus(id: string, status: CertStatus): Prom
     .eq("id", id)
     .eq("electrician_id", user.id);
   if (error) return { error: error.message };
+  if (status === "completed") await trackCertCompleted(supabase, user.id, id);
   revalidatePath("/dashboard/certificates");
   revalidatePath("/dashboard");
   return { error: null };
@@ -122,6 +136,7 @@ export async function saveCertificate(id: string, f: CertEditFields): Promise<{ 
     .eq("id", id)
     .eq("electrician_id", user.id);
   if (error) return { error: error.message };
+  if (completed) await trackCertCompleted(supabase, user.id, id);
 
   revalidatePath(`/dashboard/certificates/${id}`);
   revalidatePath("/dashboard/certificates");
@@ -214,6 +229,7 @@ export async function saveSpecialistCert(id: string, f: SpecialistCertFields): P
     .select("id");
   if (error) return { error: error.message };
   if (!data || data.length === 0) return { error: "Couldn't save — not found or no access." };
+  if (completed) await trackCertCompleted(supabase, user.id, id);
 
   revalidatePath(`/dashboard/certificates/${id}`);
   revalidatePath("/dashboard/certificates");

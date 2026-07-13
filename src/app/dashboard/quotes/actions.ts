@@ -6,6 +6,7 @@ import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { deepMerge } from "@/lib/deep-merge";
 import { callGeminiJSON } from "@/lib/gemini";
+import { trackServer } from "@/lib/analytics/server";
 import type { Quote, LineItem, Material } from "@/lib/types";
 
 /**
@@ -249,6 +250,11 @@ export async function createQuote(input: {
     console.error("[createQuote] create_guest_job failed:", error.message);
     return { error: "Couldn't save the quote just now — please try again." };
   }
+  // WEB-407 — analytics: a quote/estimate was created in the control center.
+  await trackServer(ctx.userId, "quote_created", {
+    job_id: jobId,
+    total: input.quote.total_estimate_high ?? input.quote.total_estimate_low,
+  });
   revalidatePath("/dashboard/quotes");
   revalidatePath("/dashboard/jobs");
   revalidatePath("/dashboard");
@@ -286,6 +292,8 @@ export async function sendQuote(jobId: string): Promise<{ ok: boolean; error?: s
   const data = (await res.json().catch(() => ({}))) as { error?: string; quoteUrl?: string };
   if (!res.ok || data.error) return { ok: false, error: data.error || `Send failed (${res.status})` };
 
+  // WEB-407 — analytics: the official quote was sent to the customer.
+  await trackServer(ctx.userId, "quote_sent", { job_id: jobId });
   revalidatePath(`/dashboard/quotes/${jobId}`);
   revalidatePath(`/dashboard/jobs/${jobId}`);
   return { ok: true, quoteUrl: data.quoteUrl };
