@@ -27,6 +27,8 @@ import { rotateCalendarToken, quickCreateJob } from "@/app/dashboard/schedule/ac
  * Schedule calendar (WEB-204) — react-big-calendar (NOT hand-rolled). Day/Week are a
  * full-day time-grid with the now-line + precise minute placement; drag to move,
  * drag the bottom edge to set duration (WEB-203), drag a rail job in to schedule.
+ * Slots snap to 15 min; dragging a rail job in shows a live START–END target preview
+ * and placed blocks read their START–END from the job's duration (WEB-415).
  * Jobs are our custom event card; the toolbar + engineer filter (WEB-201) are ours.
  * Dates are wall-clock (`scheduled_at` is a JSONB string, date-only = all-day).
  */
@@ -48,6 +50,7 @@ type Evt = {
   kind: EvtKind;
   job?: JobRow;
   href?: string;
+  preview?: boolean; // WEB-415 — the live drag-from-outside placeholder (snapped target time)
 };
 type ProjectDeadline = { id: string; name: string; dueOn: string };
 type CertReinspection = { id: string; client: string; date: string };
@@ -65,6 +68,7 @@ function engineerColor(id: string | null): string {
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
+const fmtHM = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; // WEB-415
 function parseSched(s: string | null): Parsed | null {
   if (!s) return null;
   const dateISO = s.slice(0, 10);
@@ -144,13 +148,29 @@ function MarkerCard({ event }: { event: Evt }) {
   );
 }
 
+// Live target indicator (WEB-415) — the floating placeholder shown while a rail job is
+// dragged over the time grid. RBC re-times this preview event to the hovered slot (snapped
+// to 15 min) as the cursor moves, so we surface the exact START–END the drop will land on.
+function PreviewCard({ event }: { event: Evt }) {
+  return (
+    <div className="flex h-full flex-col justify-center overflow-hidden rounded-md border border-dashed border-ink/60 bg-canvas/95 px-1.5 py-1 shadow-soft">
+      <span className="text-[11px] font-semibold tabular-nums leading-tight text-ink">
+        {fmtHM(event.start)} – {fmtHM(event.end)}
+      </span>
+      <span className="truncate text-[10px] text-muted">{event.title}</span>
+    </div>
+  );
+}
+
 function EventCard({ event }: { event: Evt }) {
+  if (event.preview) return <PreviewCard event={event} />;
   if (event.kind !== "job" || !event.job) return <MarkerCard event={event} />;
   const j = event.job;
   // WEB-416 — a plain coloured status dot (grey / orange / green), no icon.
   const { kind, tint } = JOB_STATUS_META[j.status];
   const tone = statusTone(kind, tint);
-  const time = event.allDay ? null : `${pad2(event.start.getHours())}:${pad2(event.start.getMinutes())}`;
+  // Show START–END from the job's duration, not just the start (WEB-415).
+  const time = event.allDay ? null : `${fmtHM(event.start)} – ${fmtHM(event.end)}`;
   return (
     <div
       className={`flex h-full overflow-hidden rounded-md border bg-paper ${
@@ -168,7 +188,7 @@ function EventCard({ event }: { event: Evt }) {
           {event.conflict ? <Warning className="ml-auto h-3 w-3 shrink-0 text-amber-500" /> : null}
         </div>
         <div className="flex items-center justify-between gap-1">
-          {time ? <span className="text-[10px] text-faint">{time}</span> : <span />}
+          {time ? <span className="truncate text-[10px] tabular-nums text-faint">{time}</span> : <span />}
           <EventMenu job={j} />
         </div>
       </div>
@@ -376,12 +396,14 @@ export default function ScheduleView({
     draggedRef.current = null;
     if (!j) return;
     const st = new Date(s as Date);
+    // A freshly-dropped lead defaults to a 60-min block (WEB-415) — drives the end time.
+    const dur = j.estimatedDuration || 60;
     if (allDay) {
-      persist(j.id, fmtDate(st), j.estimatedDuration);
+      persist(j.id, fmtDate(st), dur);
       return;
     }
-    persist(j.id, fmtDateTime(st), j.estimatedDuration);
-    warnIfClash(j.id, j.assignedTo, st.getTime(), st.getTime() + (j.estimatedDuration || 60) * 60000);
+    persist(j.id, fmtDateTime(st), dur);
+    warnIfClash(j.id, j.assignedTo, st.getTime(), st.getTime() + dur * 60000);
   };
   // Quick-create on an empty slot (WEB-207) — month = all-day, else day+time(+drag range = duration).
   const onSelectSlot = ({ start: s, end: e }: { start: Date; end: Date }) => {
@@ -546,8 +568,8 @@ export default function ScheduleView({
               min={min}
               max={max}
               scrollToTime={scrollToTime}
-              step={30}
-              timeslots={2}
+              step={15}
+              timeslots={4}
               dayLayoutAlgorithm="no-overlap"
               resizable
               selectable
@@ -560,7 +582,12 @@ export default function ScheduleView({
               dragFromOutsideItem={
                 (() => {
                   const j = draggedRef.current;
-                  return j ? { id: j.id, title: j.jobSummary || j.customer, start: new Date(), end: new Date(), allDay: false, conflict: false, kind: "job", job: j } : null;
+                  if (!j) return null;
+                  // Encode the default 60-min duration so RBC's live preview spans the real
+                  // block and shows the exact snapped START–END target (WEB-415). RBC replaces
+                  // `start` with the hovered slot and derives `end` from this duration.
+                  const base = new Date(0);
+                  return { id: j.id, title: j.jobSummary || j.customer, start: base, end: new Date(base.getTime() + (j.estimatedDuration || 60) * 60000), allDay: false, conflict: false, kind: "job", job: j, preview: true };
                 }) as () => Evt
               }
               onSelectEvent={(e: Evt) =>
