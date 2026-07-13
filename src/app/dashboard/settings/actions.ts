@@ -12,10 +12,13 @@ import { deriveAccess } from "@/lib/access";
  */
 export async function updateProfile(input: {
   business_name: string;
-  contact_name: string;
+  company_email: string;
+  company_number: string;
+  based_city: string;
+  operating_city: string;
+  first_name: string;
+  last_name: string;
   phone: string;
-  email: string;
-  service_area: string;
 }): Promise<{ error: string | null }> {
   const supabase = await createClient();
   const {
@@ -24,16 +27,27 @@ export async function updateProfile(input: {
   if (!user) return { error: "Not signed in" };
 
   const business_name = input.business_name.trim();
-  if (!business_name) return { error: "Business name is required" };
+  if (!business_name) return { error: "Company name is required" };
+
+  // WEB-412 — company-based profile. contact_name is kept in sync with the
+  // owner's first + last name so the rest of the app (avatars, headers, the
+  // customer portal) that still reads contact_name stays correct.
+  const first_name = input.first_name.trim();
+  const last_name = input.last_name.trim();
+  const contact_name = `${first_name} ${last_name}`.trim();
 
   const { error } = await supabase
     .from("electricians")
     .update({
       business_name,
-      contact_name: input.contact_name.trim(),
+      first_name: first_name || null,
+      last_name: last_name || null,
+      contact_name,
+      company_email: input.company_email.trim() || null,
+      company_number: input.company_number.trim() || null,
+      based_city: input.based_city.trim() || null,
+      operating_city: input.operating_city.trim() || null,
       phone: input.phone.trim() || null,
-      email: input.email.trim(),
-      service_area: input.service_area.trim() || null,
     })
     .eq("id", user.id);
   if (error) return { error: error.message };

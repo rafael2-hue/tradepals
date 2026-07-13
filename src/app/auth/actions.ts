@@ -2,12 +2,21 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { trackServer } from "@/lib/analytics/server";
+import { isConsumerEmailDomain, COMPANY_EMAIL_ERROR } from "@/lib/consumer-domains";
 
 function slugify(name: string): string {
   return name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+}
+
+/** Split a full contact name into first + last (everything after the first token). */
+function splitName(full: string): { first: string; last: string } {
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { first: "", last: "" };
+  if (parts.length === 1) return { first: parts[0], last: "" };
+  return { first: parts[0], last: parts.slice(1).join(" ") };
 }
 
 /**
@@ -131,15 +140,27 @@ export async function bootstrapAccount(): Promise<{ ok: boolean; needsProfile: b
       (meta.name as string) ||
       user.email?.split("@")[0] ||
       "";
-    const contactName =
-      (meta.full_name as string) || (meta.name as string) || businessName;
+    const fullName = (meta.full_name as string) || (meta.name as string) || "";
+    const derived = splitName(fullName);
+    // WEB-412 — company-first: prefer the explicit first/last from company signup,
+    // fall back to splitting the OAuth/full name.
+    const first = ((meta.first_name as string) || derived.first || "").trim();
+    const last = ((meta.last_name as string) || derived.last || "").trim();
+    const contactName = fullName || `${first} ${last}`.trim() || businessName;
+    // Company email defaults to the auth email; company signups also stash it explicitly.
+    const companyEmail = ((meta.company_email as string) || user.email || "").trim();
+    const companyPhone = ((meta.company_phone as string) || "").trim();
 
     if (businessName) {
       const { error } = await supabase.from("electricians").insert({
         id: user.id,
         business_name: businessName,
         contact_name: contactName,
+        first_name: first || null,
+        last_name: last || null,
         email: user.email ?? "",
+        company_email: companyEmail || null,
+        phone: companyPhone || null,
         slug: `${slugify(businessName)}-${Date.now().toString(36)}`,
       });
       if (!error) {
@@ -168,6 +189,101 @@ export async function bootstrapAccount(): Promise<{ ok: boolean; needsProfile: b
   return { ok: true, needsProfile: !row };
 }
 
+export type CompanySignupInput = {
+  firstName: string;
+  lastName: string;
+  companyName: string;
+  companyEmail: string;
+  companyPhone: string;
+  password: string;
+  redirectTo: string;
+};
+
+/**
+ * WEB-412 — company-first signup. Validates the company email domain
+ * SERVER-SIDE (the authoritative half of the shared consumer-domain denylist —
+ * the form does the same check for instant feedback) then calls Supabase
+ * signUp, stashing the company + owner fields in user_metadata so
+ * `bootstrapAccount` can create the company row after email verification.
+ *
+ * Returns needsVerification=true when email confirmation is on (no session yet)
+ * — the caller then shows the code-entry step and calls `verifyCompanySignup`.
+ */
+export async function signUpCompany(
+  input: CompanySignupInput,
+): Promise<{ error: string | null; needsVerification: boolean }> {
+  const firstName = input.firstName.trim();
+  const lastName = input.lastName.trim();
+  const companyName = input.companyName.trim();
+  const companyPhone = input.companyPhone.trim();
+  const email = input.companyEmail.trim().toLowerCase();
+
+  if (!firstName || !lastName) return { error: "Enter your first and last name.", needsVerification: false };
+  if (!companyName) return { error: "Enter your company name.", needsVerification: false };
+  if (!email) return { error: "Enter your company email.", needsVerification: false };
+  if (isConsumerEmailDomain(email)) return { error: COMPANY_EMAIL_ERROR, needsVerification: false };
+  if (input.password.length < 6)
+    return { error: "Password must be at least 6 characters.", needsVerification: false };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password: input.password,
+    options: {
+      // Stash company + owner fields so bootstrapAccount can build the profile
+      // after verification, even though there's no session yet.
+      data: {
+        business_name: companyName,
+        full_name: `${firstName} ${lastName}`.trim(),
+        first_name: firstName,
+        last_name: lastName,
+        company_email: email,
+        company_phone: companyPhone,
+      },
+      emailRedirectTo: input.redirectTo,
+    },
+  });
+  if (error) return { error: error.message, needsVerification: false };
+
+  // Email confirmation disabled → session already live, create the profile now.
+  if (data.session) {
+    await bootstrapAccount();
+    return { error: null, needsVerification: false };
+  }
+  return { error: null, needsVerification: true };
+}
+
+/**
+ * WEB-412 — verify the emailed signup code (reusing Supabase's existing
+ * confirmation email / OTP). On success the session is established (cookies set
+ * by the SSR client) and the company profile is bootstrapped.
+ */
+export async function verifyCompanySignup(
+  email: string,
+  token: string,
+): Promise<{ error: string | null }> {
+  const code = token.replace(/\s/g, "");
+  if (code.length < 6) return { error: "Enter the 6-digit code from your email." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({
+    email: email.trim().toLowerCase(),
+    token: code,
+    type: "signup",
+  });
+  if (error) return { error: error.message };
+
+  await bootstrapAccount();
+  return { error: null };
+}
+
+/** WEB-412 — resend the signup verification email. */
+export async function resendSignupCode(email: string): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resend({ type: "signup", email: email.trim().toLowerCase() });
+  return { error: error?.message ?? null };
+}
+
 /** Complete a profile for a signed-in user who has no electricians row yet. */
 export async function completeProfile(
   businessName: string,
@@ -183,11 +299,19 @@ export async function completeProfile(
   const cn = contactName.trim() || bn;
   if (!bn) return { error: "Business name is required" };
 
+  // WEB-412 — split the contact name into first/last and default the company
+  // email to the auth email, so a profile completed here matches the company
+  // shape new signups get. (No consumer-domain reject here: this is the
+  // OAuth/complete-profile fallback, exempt like the OAuth buttons.)
+  const { first, last } = splitName(cn);
   const { error } = await supabase.from("electricians").insert({
     id: user.id,
     business_name: bn,
     contact_name: cn,
+    first_name: first || null,
+    last_name: last || null,
     email: user.email ?? "",
+    company_email: user.email ?? "",
     slug: `${slugify(bn)}-${Date.now().toString(36)}`,
   });
   if (error) return { error: error.message };

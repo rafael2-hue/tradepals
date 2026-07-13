@@ -7,10 +7,13 @@ import { updateProfile, updateBranding } from "@/app/dashboard/settings/actions"
 
 type Initial = {
   business_name: string;
-  contact_name: string;
+  company_email: string;
+  company_number: string;
+  based_city: string;
+  operating_city: string;
+  first_name: string;
+  last_name: string;
   phone: string;
-  email: string;
-  service_area: string;
   invoice_brand_color: string;
   invoice_secondary_color: string;
   invoice_button_text: string;
@@ -35,13 +38,16 @@ export default function SettingsForm({
   const router = useRouter();
   const quoteUrl = `tradepals.co/${initial.slug}`;
 
-  // Profile
+  // Profile — company-based (WEB-412)
   const [p, setP] = useState({
     business_name: initial.business_name,
-    contact_name: initial.contact_name,
+    company_email: initial.company_email,
+    company_number: initial.company_number,
+    based_city: initial.based_city,
+    operating_city: initial.operating_city,
+    first_name: initial.first_name,
+    last_name: initial.last_name,
     phone: initial.phone,
-    email: initial.email,
-    service_area: initial.service_area,
   });
   const [pPending, pStart] = useTransition();
   const [pState, setPState] = useState<"idle" | "saved" | string>("idle");
@@ -85,30 +91,42 @@ export default function SettingsForm({
 
   return (
     <div className="space-y-5">
-      {/* Business profile */}
+      {/* Company profile (WEB-412) */}
       <form onSubmit={saveProfile} className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-        <h2 className="text-[14px] font-semibold text-ink">Business profile</h2>
+        <h2 className="text-[14px] font-semibold text-ink">Company profile</h2>
         <p className="mt-0.5 text-[13px] text-faint">Shown on your quotes, invoices and customer portal.</p>
         <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Business name</span>
+          <label className="flex flex-col gap-1.5 sm:col-span-2">
+            <span className={LABEL}>Company name</span>
             <input className={FIELD} value={p.business_name} onChange={(e) => setP({ ...p, business_name: e.target.value })} />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Contact name</span>
-            <input className={FIELD} value={p.contact_name} onChange={(e) => setP({ ...p, contact_name: e.target.value })} />
+            <span className={LABEL}>Company email</span>
+            <input className={FIELD} type="email" value={p.company_email} onChange={(e) => setP({ ...p, company_email: e.target.value })} />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Phone</span>
+            <span className={LABEL}>Company phone</span>
             <input className={FIELD} value={p.phone} onChange={(e) => setP({ ...p, phone: e.target.value })} />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Email</span>
-            <input className={FIELD} type="email" value={p.email} onChange={(e) => setP({ ...p, email: e.target.value })} />
+            <span className={LABEL}>Company number</span>
+            <input className={FIELD} value={p.company_number} onChange={(e) => setP({ ...p, company_number: e.target.value })} placeholder="Optional" />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={LABEL}>City based in</span>
+            <input className={FIELD} value={p.based_city} onChange={(e) => setP({ ...p, based_city: e.target.value })} placeholder="e.g. Manchester" />
           </label>
           <label className="flex flex-col gap-1.5 sm:col-span-2">
-            <span className={LABEL}>Service area</span>
-            <input className={FIELD} value={p.service_area} onChange={(e) => setP({ ...p, service_area: e.target.value })} placeholder="e.g. South London" />
+            <span className={LABEL}>City / area operated in</span>
+            <input className={FIELD} value={p.operating_city} onChange={(e) => setP({ ...p, operating_city: e.target.value })} placeholder="e.g. Greater Manchester" />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={LABEL}>Your first name</span>
+            <input className={FIELD} value={p.first_name} onChange={(e) => setP({ ...p, first_name: e.target.value })} />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={LABEL}>Your last name</span>
+            <input className={FIELD} value={p.last_name} onChange={(e) => setP({ ...p, last_name: e.target.value })} />
           </label>
         </div>
         <div className="mt-4 flex items-center gap-3">

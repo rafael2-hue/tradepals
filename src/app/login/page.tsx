@@ -3,9 +3,15 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import AuthShell from "@/components/auth/AuthShell";
+import OAuthButtons from "@/components/dashboard/OAuthButtons";
 import { createClient } from "@/lib/supabase/client";
 import { bootstrapAccount } from "@/app/auth/actions";
-import OAuthButtons from "@/components/dashboard/OAuthButtons";
+
+const FIELD =
+  "h-[50px] w-full rounded-xl border border-line bg-canvas px-4 text-[15px] text-ink outline-none transition-colors focus:border-ink/40 focus:bg-paper";
+const BTN =
+  "mt-1 inline-flex h-[50px] w-full items-center justify-center rounded-xl bg-ink text-[15px] font-medium text-paper transition-colors hover:bg-ink-700 disabled:opacity-60";
 
 function LoginForm() {
   const router = useRouter();
@@ -34,15 +40,11 @@ function LoginForm() {
   }
 
   return (
-    <section className="w-full max-w-sm rounded-2xl border border-line bg-paper p-8 shadow-soft sm:p-10">
-      <div className="flex flex-col items-center text-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.svg" alt="TradePals" className="h-9 w-auto" />
-        <h1 className="mt-7 text-[24px] font-medium tracking-[-0.02em] text-ink">Sign in</h1>
-        <p className="mt-1.5 text-[15px] text-muted">Your TradePals business, on the big screen.</p>
-      </div>
+    <div>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink">Sign in</h1>
+      <p className="mt-1.5 text-[14px] text-muted">Your TradePals business, on the big screen.</p>
 
-      <div className="mt-8">
+      <div className="mt-7">
         <OAuthButtons />
       </div>
 
@@ -59,8 +61,8 @@ function LoginForm() {
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@business.co.uk"
-          className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
+          placeholder="you@yourcompany.co.uk"
+          className={FIELD}
         />
         <input
           type="password"
@@ -69,18 +71,14 @@ function LoginForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Password"
-          className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
+          className={FIELD}
         />
 
         {error ? (
           <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[13px] text-red-600">{error}</p>
         ) : null}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="mt-1 inline-flex h-[52px] items-center justify-center rounded-full bg-ink text-[16px] font-medium text-paper transition-colors hover:bg-ink-700 disabled:opacity-60"
-        >
+        <button type="submit" disabled={loading} className={BTN}>
           {loading ? "Signing in…" : "Sign in"}
         </button>
       </form>
@@ -93,16 +91,16 @@ function LoginForm() {
           Create account
         </Link>
       </div>
-    </section>
+    </div>
   );
 }
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-5 py-12">
+    <AuthShell>
       <Suspense>
         <LoginForm />
       </Suspense>
-    </main>
+    </AuthShell>
   );
 }

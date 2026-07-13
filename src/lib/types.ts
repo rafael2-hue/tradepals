@@ -7,6 +7,13 @@ export type Electrician = {
   slug: string;
   logo_url: string | null;
   service_area: string | null;
+  // WEB-412 — company-based account fields (all nullable; new signups populate them).
+  first_name?: string | null;
+  last_name?: string | null;
+  company_email?: string | null;
+  company_number?: string | null;
+  based_city?: string | null;
+  operating_city?: string | null;
 };
 
 export type LineItem = {
