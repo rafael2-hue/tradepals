@@ -43,6 +43,15 @@ This is an app, not a marketing site. **No H1 page title or descriptive subheadl
 - `CollapsibleCard` — a flat titled section (no card chrome); used inside the record-view context panel, separated by `divide-y divide-line`.
 - Content components (`JobActions`, `PassLead`, `JobNotes`, `CustomerForm` with `flat`) render flat so they sit cleanly inside a panel — no nested card chrome (no white-on-white).
 
+## Auth surfaces — the 40/60 split (WEB-412)
+
+Signup, login, onboarding and forgot-password all render through one shared shell, `components/auth/AuthShell.tsx`:
+
+- **LEFT 40%** is an **onyx `#0D0D0D` brand panel** — logo top-left, the slogan "The workflow tool for electricians" in the middle, the "TradePals" wordmark bottom-left. It is a **fixed brand lockup**: unlike the rest of the app it does **NOT** invert by theme — it always renders onyx with white text (explicit `bg-[#0d0d0d]` + `text-white`, not the semantic ink/paper tokens that flip). Same rationale as the force-light print artifacts. Hidden below `lg` (the form goes full-width).
+- **RIGHT 60%** is the interactive column: OAuth (Google + Apple) at the top, then the fields. Signup's verification-code entry is **step 2 in the same right panel** (not a new page). The primary CTA is **onyx** (`bg-ink` / `text-paper`) — never blue (blue stays money-only). Inputs + buttons use the tight `rounded-xl` radius, not pills.
+
+Signup is **company-first**: First/Last name · Company name · Company email · Company phone · Password. **Company email hard-rejects free/personal domains** (`lib/consumer-domains.ts`, shared client + server). OAuth is exempt from that check.
+
 ## AI assistant chat — non-modal companion
 
 The Ask-AI chat (`AssistantDock` → `AssistantChat`) is a **non-modal companion**, an explicit exception to the popover rule (CLAUDE.md #10). It renders **no backdrop**: the whole app stays interactive while the chat is open, the user can navigate and click around freely, and when the agent opens a record the page loads **live** behind the chat (no freeze). It closes **only via the X** — never on outside-click, navigation, or Escape. Don't add a backdrop or an outside-click/Escape close (that reintroduces the navigate-behind-a-frozen-screen bug, WEB-165). The post-action "open the record" navigation is gated on the agent's `openAfter` flag, so it only happens when the user asked. Menu/dropdown popovers (`Menu.tsx`) stay modal — #10 still applies to them.

@@ -346,7 +346,7 @@ function buildPrompt(
     "- delete_document — { id, path } (DESTRUCTIVE — find it first with search kind:documents to get the id + path)",
     "- invite_staff — { email, role:'admin'|'employee' }   ·   cancel_staff_invite — { inviteId }",
     "- set_staff_role — { staffId, role:'admin'|'employee' }   ·   set_staff_permission — { staffId, key, value:true|false }",
-    "- edit_company_profile — { business_name, contact_name, phone, email, service_area } (provide ALL — replaces the profile)",
+    "- edit_company_profile — { business_name, company_email, company_number, based_city, operating_city, first_name, last_name, phone } (provide ALL — replaces the profile)",
     "- edit_invoice_branding — { invoice_brand_color, invoice_secondary_color, invoice_button_text }",
     "- disconnect_integration — { provider:'freeagent'|'xero'|'quickbooks' }   ·   cancel_referral — { id }",
     "- request_payout — { } (⚠️ LIVE MONEY — pays the eligible balance to the electrician's bank; only when clearly asked, with a strong confirm)",
@@ -1165,12 +1165,19 @@ export async function runAssistantTool(
         return { ok: true, message: `Permission ${key} ${value ? "granted" : "removed"}.`, gotoPath: "/dashboard/team" };
       }
       case "edit_company_profile": {
+        // WEB-412 — company-based profile fields. Split a contact/full name if the
+        // model passes one instead of explicit first/last.
+        const rawName = str(args.contact_name ?? args.contactName ?? args.name);
+        const nameParts = rawName.trim().split(/\s+/).filter(Boolean);
         const r = await updateProfile({
-          business_name: str(args.business_name ?? args.businessName),
-          contact_name: str(args.contact_name ?? args.contactName),
+          business_name: str(args.business_name ?? args.businessName ?? args.company_name ?? args.companyName),
+          company_email: str(args.company_email ?? args.companyEmail ?? args.email),
+          company_number: str(args.company_number ?? args.companyNumber),
+          based_city: str(args.based_city ?? args.basedCity),
+          operating_city: str(args.operating_city ?? args.operatingCity ?? args.service_area ?? args.serviceArea),
+          first_name: str(args.first_name ?? args.firstName ?? nameParts[0]),
+          last_name: str(args.last_name ?? args.lastName ?? (nameParts.length > 1 ? nameParts.slice(1).join(" ") : "")),
           phone: str(args.phone),
-          email: str(args.email),
-          service_area: str(args.service_area ?? args.serviceArea),
         });
         if (r.error) return { ok: false, message: r.error };
         return { ok: true, message: "Company profile updated.", gotoPath: "/dashboard/settings" };

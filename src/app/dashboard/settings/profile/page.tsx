@@ -17,7 +17,7 @@ export default async function ProfilePage() {
   const { data: row } = await supabase
     .from("electricians")
     .select(
-      "business_name, contact_name, phone, email, service_area, slug, avatar_url, logo_url, invoice_logo_url, invoice_brand_color, invoice_secondary_color, invoice_button_text",
+      "business_name, contact_name, first_name, last_name, phone, email, company_email, company_number, based_city, operating_city, service_area, slug, avatar_url, logo_url, invoice_logo_url, invoice_brand_color, invoice_secondary_color, invoice_button_text",
     )
     .eq("id", ctx.userId)
     .maybeSingle();
@@ -36,10 +36,13 @@ export default async function ProfilePage() {
       <SettingsForm
         initial={{
           business_name: row.business_name ?? "",
-          contact_name: row.contact_name ?? "",
+          company_email: row.company_email ?? row.email ?? "",
+          company_number: row.company_number ?? "",
+          based_city: row.based_city ?? "",
+          operating_city: row.operating_city ?? "",
+          first_name: row.first_name ?? "",
+          last_name: row.last_name ?? "",
           phone: row.phone ?? "",
-          email: row.email ?? "",
-          service_area: row.service_area ?? "",
           invoice_brand_color: row.invoice_brand_color ?? "",
           invoice_secondary_color: row.invoice_secondary_color ?? "",
           invoice_button_text: row.invoice_button_text ?? "",

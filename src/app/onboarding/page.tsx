@@ -2,8 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import AuthShell from "@/components/auth/AuthShell";
 import { completeProfile } from "@/app/auth/actions";
 import { signOut } from "@/app/dashboard/actions";
+
+const FIELD =
+  "h-[50px] w-full rounded-xl border border-line bg-canvas px-4 text-[15px] text-ink outline-none transition-colors focus:border-ink/40 focus:bg-paper";
+const BTN =
+  "mt-1 inline-flex h-[50px] w-full items-center justify-center rounded-xl bg-ink text-[15px] font-medium text-paper transition-colors hover:bg-ink-700 disabled:opacity-60";
 
 /**
  * Complete-profile step (WEB-32). Reached when a signed-in user has no
@@ -11,7 +17,7 @@ import { signOut } from "@/app/dashboard/actions";
  */
 export default function OnboardingPage() {
   const router = useRouter();
-  const [businessName, setBusinessName] = useState("");
+  const [companyName, setCompanyName] = useState("");
   const [contactName, setContactName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -20,7 +26,7 @@ export default function OnboardingPage() {
     e.preventDefault();
     setError(null);
     setLoading(true);
-    const { error } = await completeProfile(businessName, contactName);
+    const { error } = await completeProfile(companyName, contactName);
     if (error) {
       setError(error);
       setLoading(false);
@@ -31,43 +37,41 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-5 py-12">
-      <section className="w-full max-w-sm rounded-[26px] border border-line bg-paper p-8 shadow-soft sm:p-10">
-        <h1 className="text-[24px] font-medium tracking-[-0.02em] text-ink">Finish setting up</h1>
-        <p className="mt-1.5 text-[15px] text-muted">Tell us your business name to get started.</p>
+    <AuthShell>
+      <div>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink">Finish setting up</h1>
+        <p className="mt-1.5 text-[14px] text-muted">Tell us your company name to get started.</p>
 
         <form onSubmit={onSubmit} className="mt-7 flex flex-col gap-3.5">
           <input
             required
-            value={businessName}
-            onChange={(e) => setBusinessName(e.target.value)}
-            placeholder="Business name"
-            className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            autoComplete="organization"
+            value={companyName}
+            onChange={(e) => setCompanyName(e.target.value)}
+            placeholder="Company name"
+            className={FIELD}
           />
           <input
+            autoComplete="name"
             value={contactName}
             onChange={(e) => setContactName(e.target.value)}
             placeholder="Your name"
-            className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            className={FIELD}
           />
           {error ? (
             <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[13px] text-red-600">{error}</p>
           ) : null}
-          <button
-            type="submit"
-            disabled={loading}
-            className="mt-1 inline-flex h-[52px] items-center justify-center rounded-full bg-ink text-[16px] font-medium text-paper transition-colors hover:bg-ink-700 disabled:opacity-60"
-          >
+          <button type="submit" disabled={loading} className={BTN}>
             {loading ? "Saving…" : "Continue"}
           </button>
         </form>
 
-        <form action={signOut} className="mt-5 text-center">
+        <form action={signOut} className="mt-5">
           <button type="submit" className="text-[13px] text-faint hover:text-ink">
             Sign out
           </button>
         </form>
-      </section>
-    </main>
+      </div>
+    </AuthShell>
   );
 }
