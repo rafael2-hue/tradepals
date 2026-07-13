@@ -6,6 +6,8 @@ import Link from "next/link";
 import { UserPlus, X, Briefcase, Trash2, ChevronDown, Users } from "@/lib/icons";
 import {
   STAFF_CAPABILITIES,
+  CAPABILITY_GROUPS,
+  EMPLOYEE_BUNDLE,
   ROLE_META,
   type StaffMember,
   type StaffInvite,
@@ -34,17 +36,28 @@ function StatusPill({ tone, children }: { tone: "active" | "invited" | "expired"
   );
 }
 
-function Switch({ on, busy, onToggle }: { on: boolean; busy: boolean; onToggle: () => void }) {
+/**
+ * Access toggle (WEB-413). Onyx when on (blue stays money-only — design rule #2),
+ * not blue. Knob fix: pinned at `left-[2px]` and travels a fixed 18px
+ * (track 42 − knob 20 − 2×2 gap), so it sits flush inside the track in BOTH
+ * states — the old build used an unpinned knob + a 20px shift that overshot the
+ * right edge. Knob is `bg-paper` so it stays visible against the onyx track in
+ * dark mode too.
+ */
+function Switch({ on, busy, onToggle, label }: { on: boolean; busy: boolean; onToggle: () => void; label?: string }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
+      aria-label={label}
       disabled={busy}
       onClick={onToggle}
-      className={`relative h-[24px] w-[42px] shrink-0 rounded-full transition-colors disabled:opacity-50 ${on ? "bg-brand-500" : "bg-line"}`}
+      className={`relative h-[24px] w-[42px] shrink-0 rounded-full transition-colors disabled:opacity-50 ${on ? "bg-ink" : "bg-line"}`}
     >
-      <span className={`absolute top-[2px] h-[20px] w-[20px] rounded-full bg-white transition-transform ${on ? "translate-x-[20px]" : "translate-x-[2px]"}`} />
+      <span
+        className={`absolute left-[2px] top-[2px] h-[20px] w-[20px] rounded-full bg-paper shadow-sm transition-transform ${on ? "translate-x-[18px]" : "translate-x-0"}`}
+      />
     </button>
   );
 }
@@ -76,7 +89,11 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
   }
 
   function toggle(key: StaffCapability) {
-    const next = !perms[key];
+    // Effective value honours the Employee bundle default when unset (certificates
+    // are ON out of the box), so the first tap flips the *shown* state, not a stale
+    // `undefined` (WEB-413).
+    const current = perms[key] ?? EMPLOYEE_BUNDLE[key];
+    const next = !current;
     setErr(null);
     setBusyKey(key);
     setPerms((p) => ({ ...p, [key]: next }));
@@ -187,17 +204,37 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
         <tr className="bg-canvas">
           <td colSpan={6} className="px-5 pb-4 pt-1">
             <div className="rounded-xl border border-line bg-paper p-4">
-              <p className="text-[12px] font-medium text-faint">Access</p>
-              <div className="mt-2.5 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                {STAFF_CAPABILITIES.map((cap) => (
-                  <div key={cap.key} className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[13px] text-ink">{cap.label}</p>
-                      <p className="text-[12px] text-faint">{cap.description}</p>
+              {/* The Employee bundle (WEB-413) — what every employee gets by default. */}
+              <p className="text-[13px] font-medium text-ink">Employee access</p>
+              <p className="mt-0.5 text-[12px] text-faint">
+                Standard field access — Inbox, Schedule (their assigned jobs, with the value hidden), Tools and Documents.
+                Money, quotes and invoices stay off unless you grant them below.
+              </p>
+              {/* Fine-grained overrides, grouped by area. */}
+              <div className="mt-4 space-y-4">
+                {CAPABILITY_GROUPS.map((group) => {
+                  const caps = STAFF_CAPABILITIES.filter((c) => c.group === group.key);
+                  if (caps.length === 0) return null;
+                  return (
+                    <div key={group.key}>
+                      <p className="text-[11px] font-medium text-faint">{group.title}</p>
+                      <div className="mt-2 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                        {caps.map((cap) => {
+                          const on = perms[cap.key] ?? EMPLOYEE_BUNDLE[cap.key];
+                          return (
+                            <div key={cap.key} className="flex items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="text-[13px] text-ink">{cap.label}</p>
+                                <p className="text-[12px] text-faint">{cap.description}</p>
+                              </div>
+                              <Switch on={on} busy={busyKey === cap.key} onToggle={() => toggle(cap.key)} label={cap.label} />
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <Switch on={!!perms[cap.key]} busy={busyKey === cap.key} onToggle={() => toggle(cap.key)} />
-                  </div>
-                ))}
+                  );
+                })}
               </div>
               {err ? <p className="mt-3 text-[13px] text-red-600">{err}</p> : null}
             </div>
@@ -305,7 +342,8 @@ export default function TeamManager({
         </form>
         {msg ? <p className={`mt-3 text-[13px] ${msg.kind === "ok" ? "text-green-600" : "text-red-600"}`}>{msg.text}</p> : null}
         <p className="mt-2 text-[12px] text-faint">
-          Employees start with no access — grant capabilities per person from their row below. Admins get full access.
+          Employees get the standard field access — Inbox, Schedule, Tools and Documents, with certificates on and money hidden.
+          Fine-tune each person from their row below. Admins get full access.
         </p>
       </section>
 

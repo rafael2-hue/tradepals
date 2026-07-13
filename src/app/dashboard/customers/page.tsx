@@ -1,4 +1,4 @@
-import { getAuthContext } from "@/lib/auth";
+import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { listCustomers } from "@/lib/customers";
 import CustomersTable from "@/components/dashboard/CustomersTable";
@@ -11,6 +11,7 @@ import Page from "@/components/dashboard/Page";
 export const dynamic = "force-dynamic";
 
 export default async function CustomersPage() {
+  await requireTabAccess("/dashboard/customers"); // WEB-413 — owner/admin-only
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
   const customers = await listCustomers(ctx);

@@ -369,8 +369,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   <JobLinks
                     jobId={job.id}
                     ownerId={job.electricianId}
-                    hasQuote={job.value > 0}
-                    showInvoice={job.status === "invoiced" || job.status === "paid"}
+                    hasQuote={access.can("create_quotes") && job.value > 0}
+                    showInvoice={access.can("view_financials") && (job.status === "invoiced" || job.status === "paid")}
                     certs={certs}
                     linkableCerts={linkableCerts}
                     linkedProject={linkedProject}

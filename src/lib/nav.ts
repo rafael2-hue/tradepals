@@ -56,19 +56,24 @@ const NAV: NavItem[] = [
   },
 
   // ── Workspace ─────────────────────────────────────────────────────────────
-  { href: "/dashboard/jobs", label: "Jobs", icon: Toolbox, ticket: "WEB-33", section: "workspace" },
-  { href: "/dashboard/projects", label: "Projects", icon: CraneTower, ticket: "WEB-98", section: "workspace" },
-  { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace" },
+  // WEB-413: the full Jobs / Projects / Customers tabs are owner/admin-only. An
+  // employee sees only their ASSIGNED work through Schedule (money hidden) and opens
+  // a job from there — they never get the whole-account list or the create surface.
+  { href: "/dashboard/jobs", label: "Jobs", icon: Toolbox, ticket: "WEB-33", section: "workspace", show: (a) => a.isAdmin },
+  { href: "/dashboard/projects", label: "Projects", icon: CraneTower, ticket: "WEB-98", section: "workspace", show: (a) => a.isAdmin },
+  { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace", show: (a) => a.isAdmin },
   { href: "/dashboard/tools", label: "Tools", icon: Screwdriver, ticket: "WEB-99", section: "workspace" },
   // Certificates is a first-class Workspace destination (WEB-379) — the full certs list,
-  // not only reachable via Tools. hasFeature is always true under PAYG (WEB-326).
+  // also reachable via Tools. WEB-413: gated by the `use_certificates` capability (ON by
+  // default for employees) so cert-enabled staff can create + see their certs, while it
+  // can be turned off per person. Also gates the /certificates/* routes (requireTabAccess).
   {
     href: "/dashboard/certificates",
     label: "Certificates",
     icon: ShieldCheck,
     ticket: "WEB-379",
     section: "workspace",
-    show: (a) => a.hasFeature("certificates"),
+    show: (a) => a.can("use_certificates"),
   },
   // Reached via the "+ Use a template" button on Jobs/Projects, not the sidebar (WEB-260).
   { href: "/dashboard/templates", label: "Templates", icon: LayoutTemplate, ticket: "WEB-209", section: "workspace", hidden: true },
@@ -91,7 +96,7 @@ const NAV: NavItem[] = [
     icon: Sparkles,
     ticket: "WEB-44",
     section: "settings",
-    show: (a) => a.hasFeature("ai_training") && a.can("train_ai"),
+    show: (a) => a.can("train_ai"),
   },
   {
     href: "/dashboard/integrations",
@@ -105,7 +110,9 @@ const NAV: NavItem[] = [
   { href: "/dashboard/network", label: "Referrals", icon: Share2, ticket: "WEB-33", section: "settings", show: (a) => a.can("pass_leads") },
 
   // ── Gated routes folded into Tools / records (not rendered) ─────────────────
-  { href: "/dashboard/quotes", label: "Quotes", icon: FileText, ticket: "WEB-33", section: "workspace", hidden: true },
+  // WEB-413: Quotes reveal money (line prices + totals) → gated by `create_quotes`
+  // (owner-only for employees by default). Gates /quotes/* via requireTabAccess.
+  { href: "/dashboard/quotes", label: "Quotes", icon: FileText, ticket: "WEB-33", section: "workspace", hidden: true, show: (a) => a.can("create_quotes") },
   {
     href: "/dashboard/invoices",
     label: "Invoices",
@@ -175,10 +182,10 @@ export function settingsGroups(ctx: AuthCtx): SettingsGroup[] {
     {
       title: "Business",
       items: [
-        ...when(a.hasFeature("ai_training") && a.can("train_ai"), { href: "/dashboard/ai-training", label: "AI training", icon: Sparkles }),
+        ...when(a.can("train_ai"), { href: "/dashboard/ai-training", label: "AI training", icon: Sparkles }),
         ...when(a.can("view_payouts"), { href: "/dashboard/money", label: "Money & payouts", icon: Wallet }),
         ...when(a.isAdmin, { href: "/dashboard/reporting", label: "Reporting", icon: BarChart3 }),
-        ...when(a.hasFeature("certificates"), { href: "/dashboard/certificates/templates", label: "Certificate templates", icon: LayoutTemplate }),
+        ...when(a.can("cert_templates"), { href: "/dashboard/certificates/templates", label: "Certificate templates", icon: LayoutTemplate }),
         ...when(a.can("pass_leads"), { href: "/dashboard/network", label: "Referrals", icon: Share2 }),
       ],
     },

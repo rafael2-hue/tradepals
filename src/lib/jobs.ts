@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getAuthContext } from "@/lib/auth";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
 import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail } from "@/lib/job-customer";
 import { splitNotes } from "@/lib/notes";
@@ -119,16 +120,32 @@ export async function listAccountMembers(): Promise<StaffLite[]> {
   }));
 }
 
+/**
+ * WEB-413 — money-hiding is server-side. When the caller can't view financials
+ * (a default employee), we DON'T even SELECT the money columns (quote totals,
+ * invoice amount, amount_held), so a job's value never reaches the server payload,
+ * the client, or logs — not just the UI. `jobValue` then resolves to 0 and callers
+ * hide the field. `view_financials` is the single money-READ gate (mirrors the
+ * job-detail + Schedule UI gates and the app's isAdmin/can rules).
+ */
+function jobSelect(canMoney: boolean): string {
+  const quoteCols = canMoney
+    ? "quotes(stage, customer_name, customer_address, customer_description, job_summary, notes, total_estimate_low, total_estimate_high)"
+    : "quotes(stage, customer_name, customer_address, customer_description, job_summary, notes)";
+  const base =
+    "id, customer_name, payment_status, invoice_status, work_status, estimated_duration, source, assigned_to, completed_at, created_at, favourite, scheduled_at, target_date, priority, labels";
+  return canMoney ? `${base}, amount_held, ${quoteCols}, invoices(amount, status)` : `${base}, ${quoteCols}`;
+}
+
 export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
   const supabase = await createClient();
   const uid = ctx.userId;
+  const canMoney = deriveAccess(ctx).can("view_financials");
 
   const [jobsRes, refsRes, staff] = await Promise.all([
     supabase
       .from("jobs")
-      .select(
-        "id, customer_name, payment_status, invoice_status, work_status, amount_held, estimated_duration, source, assigned_to, completed_at, created_at, favourite, scheduled_at, target_date, priority, labels, quotes(stage, customer_name, customer_address, customer_description, job_summary, notes, total_estimate_low, total_estimate_high), invoices(amount, status)",
-      )
+      .select(jobSelect(canMoney))
       .or(`electrician_id.eq.${uid},assigned_to.eq.${uid}`)
       .eq("archived", false)
       .order("created_at", { ascending: false }),
@@ -140,7 +157,9 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
   const nameById = new Map(staff.map((s) => [s.id, s.isSelf ? `${s.name} (you)` : s.name]));
   const avatarById = new Map(staff.map((s) => [s.id, s.avatarUrl ?? null]));
 
-  return ((jobsRes.data ?? []) as JobRowDb[])
+  // `unknown` bridge: a computed (non-literal) select string types `.data` as
+  // GenericStringError[], so we assert the shape we selected (WEB-413).
+  return ((jobsRes.data ?? []) as unknown as JobRowDb[])
     .filter((row) => !passedAway.has(row.id))
     .map((j) => ({
       id: j.id,
@@ -149,7 +168,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
       address: qEstimate(j)?.customer_address || "",
       status: effectiveStatus(j),
       paid: j.payment_status === "paid" || j.invoice_status === "paid",
-      value: jobValue(j),
+      value: canMoney ? jobValue(j) : 0, // WEB-413 — money hidden server-side for money-blind staff
       assignedTo: j.assigned_to,
       assignedName: j.assigned_to ? nameById.get(j.assigned_to) ?? "Assigned" : "Unassigned",
       assignedAvatar: j.assigned_to ? avatarById.get(j.assigned_to) ?? null : null,
@@ -166,15 +185,23 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
 
 export async function getJob(id: string): Promise<JobDetail | null> {
   const supabase = await createClient();
-  const { data: j } = await supabase
-    .from("jobs")
-    .select(
-      "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, proof_of_work, project_id, payment_status, invoice_status, work_status, amount_held, estimated_duration, source, assigned_to, completed_at, created_at, scheduled_at, target_date, priority, labels, quotes(stage, customer_name, customer_address, customer_description, job_summary, notes, total_estimate_low, total_estimate_high), invoices(amount, status)",
-    )
-    .eq("id", id)
-    .maybeSingle();
+  // WEB-413 — resolve the caller's money access and omit the money columns from the
+  // read entirely when they can't view financials, so a job's value is never fetched
+  // server-side for a money-blind employee (the detail UI already hides the field).
+  const { ctx } = await getAuthContext();
+  const canMoney = ctx ? deriveAccess(ctx).can("view_financials") : false;
+  const detailBase =
+    "id, electrician_id, customer_name, customer_phone, customer_email, customer_lat, customer_lng, customer_photos, proof_of_work, project_id, payment_status, invoice_status, work_status, estimated_duration, source, assigned_to, completed_at, created_at, scheduled_at, target_date, priority, labels";
+  const detailQuote = canMoney
+    ? "quotes(stage, customer_name, customer_address, customer_description, job_summary, notes, total_estimate_low, total_estimate_high)"
+    : "quotes(stage, customer_name, customer_address, customer_description, job_summary, notes)";
+  const detailSelect = canMoney
+    ? `${detailBase}, amount_held, ${detailQuote}, invoices(amount, status)`
+    : `${detailBase}, ${detailQuote}`;
+  const { data: j } = await supabase.from("jobs").select(detailSelect).eq("id", id).maybeSingle();
   if (!j) return null;
-  const row = j as JobRowDb & {
+  // `unknown` bridge — computed select string (see listJobs) (WEB-413).
+  const row = j as unknown as JobRowDb & {
     electrician_id: string;
     customer_phone: string | null;
     customer_email: string | null;
@@ -215,7 +242,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
     address: active?.customer_address || "",
     status: effectiveStatus(row),
     completed: Boolean(row.completed_at),
-    value: jobValue(row),
+    value: canMoney ? jobValue(row) : 0, // WEB-413 — never expose value to money-blind staff
     source: row.source || "—",
     createdAt: row.created_at,
     assignedTo: row.assigned_to,

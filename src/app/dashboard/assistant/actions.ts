@@ -221,11 +221,15 @@ export async function askAssistant(
   let summary: Record<string, unknown> = {};
   try {
     const d = await getDashboardData(ctx);
+    // WEB-413 — a job's value is money: only include it (in recent + the money
+    // tiles) when the caller can view financials, so the assistant never surfaces
+    // amounts to a money-blind employee.
+    const money = access.can("view_financials");
     summary = {
       pipeline: d.pipeline,
       alerts: d.alerts,
-      recent: d.recent.map((r) => ({ customer: r.customer, status: r.status, value: r.value })),
-      ...(access.can("view_financials") ? { money: d.money } : {}),
+      recent: d.recent.map((r) => ({ customer: r.customer, status: r.status, ...(money ? { value: r.value } : {}) })),
+      ...(money ? { money: d.money } : {}),
     };
   } catch {
     /* best-effort snapshot */
