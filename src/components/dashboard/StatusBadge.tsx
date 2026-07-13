@@ -1,31 +1,56 @@
-import { Circle, CircleDashed, CircleHalf, CheckCircle, XCircle, type LucideIcon } from "@/lib/icons";
+import type { LucideIcon } from "@/lib/icons";
 import type { StatusKind, PriorityLevel } from "@/lib/status";
 
 /**
- * Status & property display (WEB-176). Statuses render as a small **semantic
- * coloured icon + plain text** — the tinted-pill chips are retired. Status/property
- * icons MAY be coloured (the colour carries meaning); nav/UI icons stay neutral.
- * **Blue stays money-only** — done/paid use green or onyx, never blue.
- *
- * Vocabulary (Linear's meaning, our style): backlog dotted-grey · todo empty-grey ·
- * in-progress half-amber · in-review half-green · done/paid green filled-check ·
- * cancelled grey × · failed red ×.
+ * Status & property display (WEB-176 → WEB-416). A status renders as a **plain
+ * coloured dot + label** — no icons (the semantic icons were removed as noise).
+ * The palette is deliberately narrow: **grey / orange / green** (+ red for a true
+ * failure), matching the mock (docs/site-mockup/one-pager/01-home-jobs.html):
+ *   grey   = neutral / new / waiting   (dot #b9b9c0, muted label)
+ *   orange = in progress / on the way  (var(--amber) #d97706)
+ *   green  = done / paid / satisfied   (var(--green) #16a34a)
+ * **Blue is never a status colour** — it stays money-only (CLAUDE.md #2).
  */
 export type { StatusKind, PriorityLevel } from "@/lib/status";
 
-const KIND: Record<StatusKind, { Icon: LucideIcon; tint: string; weight?: string }> = {
-  backlog: { Icon: CircleDashed, tint: "text-zinc-400" },
-  todo: { Icon: Circle, tint: "text-zinc-400" },
-  in_progress: { Icon: CircleHalf, tint: "text-amber-500", weight: "fill" },
-  in_review: { Icon: CircleHalf, tint: "text-green-600", weight: "fill" },
-  done: { Icon: CheckCircle, tint: "text-green-600", weight: "fill" },
-  cancelled: { Icon: XCircle, tint: "text-zinc-400" },
-  failed: { Icon: XCircle, tint: "text-red-600" },
+type Tone = "grey" | "orange" | "green" | "red";
+
+const TONE: Record<Tone, { dot: string; text: string }> = {
+  grey: { dot: "bg-zinc-400", text: "text-muted" },
+  orange: { dot: "bg-amber-600", text: "text-amber-600" },
+  green: { dot: "bg-green-600", text: "text-green-600" },
+  red: { dot: "bg-red-500", text: "text-red-600" },
 };
 
-export function StatusIcon({ kind, className = "" }: { kind: StatusKind; className?: string }) {
-  const m = KIND[kind];
-  return <m.Icon className={`${className || "h-4 w-4"} shrink-0 ${m.tint}`} {...(m.weight ? { weight: m.weight } : {})} />;
+/** Derive the tone from an explicit tint colour class when present (job stages
+ *  carry a per-stage tint so grey "Scheduled" is told apart from orange "On site"),
+ *  else from the semantic kind. */
+function toneFromTint(tint?: string): Tone | null {
+  if (!tint) return null;
+  if (/amber|orange|yellow/.test(tint)) return "orange";
+  if (/green|emerald|teal|lime/.test(tint)) return "green";
+  if (/red|rose/.test(tint)) return "red";
+  if (/zinc|slate|gray|grey|neutral|stone/.test(tint)) return "grey";
+  return null;
+}
+function toneFromKind(kind: StatusKind): Tone {
+  switch (kind) {
+    case "in_progress":
+      return "orange";
+    case "in_review":
+    case "done":
+      return "green";
+    case "failed":
+      return "red";
+    default:
+      return "grey"; // backlog · todo · cancelled
+  }
+}
+
+/** The dot + text classes for a status — shared so non-badge surfaces (e.g. the
+ *  Schedule event cards) render the exact same coloured dot. */
+export function statusTone(kind: StatusKind, tint?: string): { dot: string; text: string } {
+  return TONE[toneFromTint(tint) ?? toneFromKind(kind)];
 }
 
 export function StatusBadge({
@@ -33,23 +58,23 @@ export function StatusBadge({
   label,
   size = "md",
   className = "",
-  icon: Icon,
   tint,
 }: {
   kind: StatusKind;
   label: string;
   size?: "sm" | "md";
   className?: string;
-  // Optional explicit icon (WEB-188 job stages) — distinct semantic icons beyond the
-  // 7 kinds; falls back to the kind icon when omitted.
+  // `icon` is still accepted so `{...JOB_STATUS_META[s]}` spreads type-check, but it
+  // is intentionally UNUSED — statuses are dot-only now (WEB-416). `tint` sets the tone.
   icon?: LucideIcon;
   tint?: string;
 }) {
-  const dim = size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4";
+  const tone = statusTone(kind, tint);
+  const dot = size === "sm" ? "h-1.5 w-1.5" : "h-[7px] w-[7px]";
   const text = size === "sm" ? "text-[11px]" : "text-[13px]";
   return (
-    <span className={`inline-flex items-center gap-1.5 ${text} font-medium text-ink ${className}`}>
-      {Icon ? <Icon className={`${dim} shrink-0 ${tint ?? "text-zinc-400"}`} /> : <StatusIcon kind={kind} className={dim} />}
+    <span className={`inline-flex items-center gap-1.5 ${text} font-medium ${tone.text} ${className}`}>
+      <span className={`${dot} shrink-0 rounded-full ${tone.dot}`} aria-hidden />
       {label}
     </span>
   );

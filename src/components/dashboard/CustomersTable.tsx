@@ -18,6 +18,7 @@ import { useCustomersFilter } from "./CustomersFilter";
 import { toast } from "@/lib/toast";
 import DisplayProperties from "./DisplayProperties";
 import { useColumnVisibility, type ColumnDef } from "@/lib/use-column-visibility";
+import { T_TABLE, TH, TD, ICON_CELL, rowClass } from "@/lib/table";
 
 function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", {
@@ -200,10 +201,10 @@ export default function CustomersTable() {
       ) : null}
       {/* WEB-383 — no -mx-5 gutter bleed (it clipped the leading select column); in-flow like Certificates. */}
       <div>
-      <table className="w-full text-left">
+      <table className={T_TABLE}>
         <thead>
-          <tr className="text-[12px] text-faint">
-            <th className="w-9 px-2 py-3">
+          <tr className="text-faint">
+            <th className={`${ICON_CELL} w-9`}>
               <input
                 type="checkbox"
                 checked={allSelected}
@@ -212,22 +213,22 @@ export default function CustomersTable() {
                 className="h-3.5 w-3.5 cursor-pointer accent-ink align-middle"
               />
             </th>
-            <th className="px-5 py-3 font-medium">
+            <th className={TH}>
               <button onClick={() => toggleSort("name")} className="flex items-center gap-1 hover:text-ink">
                 Customer <ArrowUpDown className="h-3 w-3" />
               </button>
             </th>
-            {isVisible("contact") ? <th className="hidden px-5 py-3 font-medium md:table-cell">Contact</th> : null}
-            {isVisible("address") ? <th className="hidden px-5 py-3 font-medium lg:table-cell">Address</th> : null}
+            {isVisible("contact") ? <th className={`${TH} hidden md:table-cell`}>Contact</th> : null}
+            {isVisible("address") ? <th className={`${TH} hidden lg:table-cell`}>Address</th> : null}
             {isVisible("jobs") ? (
-              <th className="px-5 py-3 text-right font-medium">
+              <th className={`${TH} text-right`}>
                 <button onClick={() => toggleSort("jobs")} className="ml-auto flex items-center gap-1 hover:text-ink">
                   Jobs <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
             ) : null}
             {canViewMoney && isVisible("value") ? (
-              <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">
+              <th className={`${TH} hidden text-right sm:table-cell`}>
                 <button onClick={() => toggleSort("value")} className="ml-auto flex items-center gap-1 hover:text-ink">
                   Lifetime <ArrowUpDown className="h-3 w-3" />
                 </button>
@@ -288,9 +289,9 @@ export default function CustomersTable() {
                 <RowMenu key={c.key} menu={rowMenu} width={210}>
                   <tr
                     onClick={() => router.push(`/dashboard/customers/${encodeURIComponent(c.key)}`)}
-                    className="group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
+                    className={rowClass(isSel)}
                   >
-                    <td className="w-9 px-2 py-3.5" onClick={(e) => e.stopPropagation()}>
+                    <td className={`${ICON_CELL} w-9`} onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={isSel}
@@ -301,7 +302,7 @@ export default function CustomersTable() {
                         }`}
                       />
                     </td>
-                    <td className="px-5 py-3.5 text-[13px] text-ink">
+                    <td className={`${TD} text-ink`}>
                       <span>{c.name}</span>
                       {(c.tags ?? []).length ? (
                         <span className="mt-1 flex flex-wrap gap-1">
@@ -312,20 +313,20 @@ export default function CustomersTable() {
                       ) : null}
                     </td>
                     {isVisible("contact") ? (
-                      <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">{c.email || c.phone || "—"}</td>
+                      <td className={`${TD} text-muted hidden md:table-cell`}>{c.email || c.phone || "—"}</td>
                     ) : null}
                     {isVisible("address") ? (
-                      <td className="hidden px-5 py-3.5 text-[13px] text-muted lg:table-cell">{c.address || "—"}</td>
+                      <td className={`${TD} text-muted hidden lg:table-cell`}>{c.address || "—"}</td>
                     ) : null}
                     {isVisible("jobs") ? (
-                      <td className="px-5 py-3.5 text-right text-[13px] text-ink">{c.jobCount}</td>
+                      <td className={`${TD} text-right text-ink tabular-nums`}>{c.jobCount}</td>
                     ) : null}
                     {canViewMoney && isVisible("value") ? (
-                      <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">
+                      <td className={`${TD} text-right text-ink tabular-nums hidden sm:table-cell`}>
                         {c.lifetimeValue ? gbp(c.lifetimeValue) : "—"}
                       </td>
                     ) : null}
-                    <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                    <td className={`${ICON_CELL} text-right`} onClick={(e) => e.stopPropagation()}>
                       <RowDots menu={rowMenu} />
                     </td>
                   </tr>

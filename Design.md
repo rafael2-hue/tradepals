@@ -61,15 +61,28 @@ White / **Onyx `#0D0D0D`** / **Blue `#007AFF`**. Blue (`brand-500`) is reserved 
 
 "Unread / something-new" indicators on nav items use **`NavBadge`** — a **red true circle** (white count, equal width & height, `99+` past two digits) or a small red **dot** when no count is needed. Red here is a notification indicator only — never money-blue. The canonical **Inbox unread count lives on the sidebar nav next to "Inbox"**, not in the Inbox panel header; it counts unread **emails + notes** and clears as they're read (the Inbox fires the `inbox:unread-changed` event — `lib/inbox-events.ts` — and `DashboardNav` listens + refetches). Reusable for any nav item that gains "new" items.
 
-## Status & property icons (WEB-176)
+## Status → coloured dot + label (WEB-416, supersedes the WEB-176 icons)
 
-Statuses and properties render as a **small semantic icon + plain text** — the old coloured-text-on-tinted-pill chips are **retired**. Shared component: `StatusBadge` (`components/dashboard/StatusBadge.tsx`); the `StatusKind` vocabulary lives in `lib/status.ts`. Each entity's `*_STATUS_META` tags its values with a `kind`, and the component maps kind → icon, so a status is one source of truth, rendered the same in tables, property panels and pickers.
+A status renders as a **plain coloured dot + label — no icon** (the semantic status icons were removed as visual noise). Shared component: `StatusBadge` (`components/dashboard/StatusBadge.tsx`); the `StatusKind` vocabulary lives in `lib/status.ts`. Each entity's `*_STATUS_META` tags its values with a `kind` (+ an optional per-stage `tint`), and `StatusBadge` maps that — via `statusTone()` — to a **deliberately narrow palette: grey / orange / green** (+ red for a true failure). One source of truth, rendered the same in tables, property panels, pickers and the Schedule cards. Reference mock: `docs/site-mockup/one-pager/01-home-jobs.html` (+ `02-schedule.html`, `03-customers.html`).
 
-- **Status / property icons MAY be coloured** — the colour is the meaning. This is the one exception to the neutral-icon rule: **nav / UI / action icons stay neutral** (onyx/grey).
-- **Blue is never a status colour.** Blue (`brand-500`) stays money-only — Done / Paid / Complete use a **green** filled check (or onyx), never blue.
+- **grey** = neutral / new / waiting — dot `bg-zinc-400`, muted label · **orange** = in progress / on the way — `amber-600` (the mock's `--amber` #d97706) · **green** = done / paid / satisfied — `green-600` (mock `--green` #16a34a). **red** stays reserved for a genuine failure (e.g. an Unsatisfactory certificate).
+- The tone comes from the stage's `tint` when present (so grey "Scheduled" and orange "On site" are told apart even though both carry the `in_progress` kind), else from the `kind`. Mapping: `backlog` / `todo` / `cancelled` → grey · `in_progress` → orange · `in_review` / `done` → green · `failed` → red.
+- **Status colour carries meaning** — the one exception to the neutral-icon rule: **nav / UI / action icons stay neutral** (onyx/grey).
+- **Blue is never a status colour.** Blue (`brand-500`) stays money-only — Done / Paid / Complete are **green**, never blue.
+- **Schedule** event + rail cards use the exact same coloured dot (no icon), sharing `statusTone()` so they can't drift.
 - **Third-party brand logos are a deliberate exception** — the Inbox source mark for Gmail is the real **colourful Google icon** (`public/icons/google.svg`, via `SourceIcon` in `InboxView`), not a tinted Lucide glyph (WEB-193). The connected-account indicator is a **top-right "[Google] Connected" badge** in the Inbox header (tooltip = the email), not a row at the foot of the list.
 
-Vocabulary (`StatusKind`): `backlog` = dotted grey circle · `todo` = empty grey circle · `in_progress` = half-filled amber · `in_review` = half-filled green · `done` = green filled check · `cancelled` = grey ⊗ · `failed` = red ⊗.
+## Table density (WEB-416)
+
+Every dashboard list (Jobs · Customers · Projects · Certificates · Invoices · Quotes) composes from **one set of density tokens in `src/lib/table.ts`**, so they all match the mock (`docs/site-mockup/one-pager/01-home-jobs.html`) and can't drift:
+
+- `T_TABLE` — `w-full text-left`.
+- `TH` — header cell: `px-2.5 pb-2 pt-1 text-[11.5px] font-medium text-faint` (mock th: 11.5px faint, 4/10/8 padding). Append `text-right` + any responsive `hidden …:table-cell`.
+- `TD` — body-cell density: `px-2.5 py-2 text-[13px]` (mock td: 8/10 padding). Append the text colour (`text-ink` / `text-muted` / `text-faint`), `text-right tabular-nums` for numbers, and responsive modifiers.
+- `ICON_CELL` — the narrow leading-checkbox / trailing-⋯ cell: `px-2 py-2` (same row height).
+- `rowClass(selected)` — the row: pointer + **cleanly-rounded ends** (`[&>td:first/last-child]:rounded-l/r-lg`) + a neutral highlight — `hover:bg-canvas` when idle, a **thin rounded NEUTRAL grey** (`bg-line/60`) when selected. This replaces the old blue `bg-brand-50` selected tint (blue is money-only).
+
+Tables stay **borderless** — no row-divider lines, no header underline (rule #7); the only in-canvas line is the page-header divider. Body cells follow the app's table baseline weight (500, via the global `table { font-weight: 500 }`), which already sits inside the mock's 480–540 range.
 
 Properties: **Priority** is a 3-bar set (`PriorityBadge`) — no-priority = faint bars, low/medium/high fill 1/2/3 onyx bars, urgent = 3 amber bars. **Labels** are a coloured dot + name (`LabelChip`), the dot hashed from the label name (never blue). **Every property shows its icon even when unset** (e.g. "No priority" dashes) for at-a-glance scanning.
 
