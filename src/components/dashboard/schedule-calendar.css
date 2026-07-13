@@ -76,12 +76,23 @@
   height: 2px;
 }
 
-/* Slot sizing + subtle lines. */
+/* Slot sizing (WEB-415: step=15 → an hour is 4 slots) + subtle sub-hour gridlines.
+   The solid group border is the hour line; faint lines mark :15/:30/:45 so 15-min
+   target slots are legible during a drag — thin, never clutter. */
 .rbc-timeslot-group {
-  min-height: 48px;
+  min-height: 60px;
 }
+/* Quarter-hour lines (:15 / :45) — faintest. */
 .rbc-day-slot .rbc-time-slot {
-  border-top: 1px dotted color-mix(in srgb, var(--color-line) 70%, transparent);
+  border-top: 1px dotted color-mix(in srgb, var(--color-line) 50%, transparent);
+}
+/* Top of the hour — the solid group border already draws it; avoid a doubled line. */
+.rbc-day-slot .rbc-timeslot-group .rbc-time-slot:first-child {
+  border-top: 0;
+}
+/* Half-hour (:30) reads a touch stronger than the quarter lines. */
+.rbc-day-slot .rbc-timeslot-group .rbc-time-slot:nth-child(3) {
+  border-top: 1px dashed color-mix(in srgb, var(--color-line) 85%, transparent);
 }
 .rbc-time-slot:first-child .rbc-label {
   color: var(--color-muted);
