@@ -50,11 +50,14 @@ export default function ProfileMenu() {
       <MenuButton className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-paper">
         {(open) => (
           <>
+            {/* WEB-416 — a rounded-square onyx tile (matches the mock's profile mark),
+                not a blue circle (blue is money-only, CLAUDE.md #2). `bg-ink`/`text-paper`
+                invert together so it stays high-contrast in dark mode (WEB-307). */}
             {ctx.avatarUrl ?? ctx.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={(ctx.avatarUrl ?? ctx.logoUrl) as string} alt="" className="h-7 w-7 rounded-full bg-canvas object-cover" />
+              <img src={(ctx.avatarUrl ?? ctx.logoUrl) as string} alt="" className="h-6 w-6 rounded-lg bg-canvas object-cover" />
             ) : (
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-500 text-[12px] font-medium text-white">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-ink text-[11px] font-semibold text-paper">
                 {initial}
               </span>
             )}

@@ -13,6 +13,7 @@ import { useJobsFilter } from "./JobsFilter";
 import { toast } from "@/lib/toast";
 import DisplayProperties from "./DisplayProperties";
 import { useColumnVisibility, type ColumnDef } from "@/lib/use-column-visibility";
+import { T_TABLE, TH, TD, ICON_CELL, rowClass } from "@/lib/table";
 
 const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 const PRIORITIES: { label: string; level: PriorityLevel }[] = [
@@ -336,12 +337,12 @@ export default function JobsTable() {
           {/* WEB-383 — no -mx-5 gutter bleed: it pushed the leading select column into the
               clipped bleed so the checkbox never showed. Sits in-flow, matching Certificates. */}
           <div>
-            <table className="w-full text-left">
+            <table className={T_TABLE}>
               <thead>
-                <tr className="group text-[12px] text-faint">
+                <tr className="text-faint">
                   {/* WEB-383 — dedicated leading checkbox column (matches Projects/Customers/
                       Certificates), always visible so the select affordance is obvious. */}
-                  <th className="w-9 px-2 py-3">
+                  <th className={`${ICON_CELL} w-9`}>
                     <input
                       type="checkbox"
                       checked={allSelected}
@@ -350,24 +351,24 @@ export default function JobsTable() {
                       className="h-3.5 w-3.5 cursor-pointer accent-ink align-middle"
                     />
                   </th>
-                  <th className="px-5 py-3 font-medium">
+                  <th className={TH}>
                     <button onClick={() => toggleSort("job")} className="flex items-center gap-1 hover:text-ink">
                       Job <ArrowUpDown className="h-3 w-3" />
                     </button>
                   </th>
-                  {isVisible("customer") ? <th className="hidden px-5 py-3 font-medium md:table-cell">Customer</th> : null}
-                  {isVisible("address") ? <th className="hidden px-5 py-3 font-medium lg:table-cell">Address</th> : null}
-                  {isVisible("status") ? <th className="px-5 py-3 font-medium">Status</th> : null}
-                  {isAdmin && isVisible("assigned") ? <th className="hidden px-5 py-3 font-medium md:table-cell">Assigned</th> : null}
+                  {isVisible("customer") ? <th className={`${TH} hidden md:table-cell`}>Customer</th> : null}
+                  {isVisible("address") ? <th className={`${TH} hidden lg:table-cell`}>Address</th> : null}
+                  {isVisible("status") ? <th className={TH}>Status</th> : null}
+                  {isAdmin && isVisible("assigned") ? <th className={`${TH} hidden md:table-cell`}>Assigned</th> : null}
                   {canViewMoney && isVisible("value") ? (
-                    <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">
+                    <th className={`${TH} hidden text-right sm:table-cell`}>
                       <button onClick={() => toggleSort("value")} className="ml-auto flex items-center gap-1 hover:text-ink">
                         Value <ArrowUpDown className="h-3 w-3" />
                       </button>
                     </th>
                   ) : null}
                   {isVisible("date") ? (
-                    <th className="hidden px-5 py-3 text-right font-medium md:table-cell">
+                    <th className={`${TH} hidden text-right md:table-cell`}>
                       <button onClick={() => toggleSort("date")} className="ml-auto flex items-center gap-1 hover:text-ink">
                         Date <ArrowUpDown className="h-3 w-3" />
                       </button>
@@ -463,11 +464,9 @@ export default function JobsTable() {
                       <RowMenu key={r.id} menu={rowMenu} width={210}>
                       <tr
                         onClick={() => router.push(`/dashboard/jobs/${r.id}`)}
-                        className={`group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg ${
-                          selected.has(r.id) ? "bg-brand-50" : ""
-                        }`}
+                        className={rowClass(selected.has(r.id))}
                       >
-                        <td className="w-9 px-2 py-3.5" onClick={(e) => e.stopPropagation()}>
+                        <td className={`${ICON_CELL} w-9`} onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             checked={selected.has(r.id)}
@@ -478,20 +477,20 @@ export default function JobsTable() {
                             }`}
                           />
                         </td>
-                        <td className="px-5 py-3.5 text-[13px] text-ink">
+                        <td className={`${TD} text-ink`}>
                           <span className="font-medium">{jobTitle(r)}</span>
                           {r.customer ? (
                             <span className="mt-0.5 block truncate text-[12px] text-muted md:hidden">{r.customer}</span>
                           ) : null}
                         </td>
                         {isVisible("customer") ? (
-                          <td className="hidden px-5 py-3.5 text-[13px] text-muted md:table-cell">{r.customer || "—"}</td>
+                          <td className={`${TD} text-muted hidden md:table-cell`}>{r.customer || "—"}</td>
                         ) : null}
                         {isVisible("address") ? (
-                          <td className="hidden px-5 py-3.5 text-[13px] text-muted lg:table-cell">{r.address || "—"}</td>
+                          <td className={`${TD} text-muted hidden lg:table-cell`}>{r.address || "—"}</td>
                         ) : null}
                         {isVisible("status") ? (
-                          <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
+                          <td className={TD} onClick={(e) => e.stopPropagation()}>
                             <Menu>
                               <MenuButton className="rounded-full p-0.5 transition-colors hover:bg-paper data-[open]:bg-paper">
                                 <StatusBadge {...chip} />
@@ -508,7 +507,7 @@ export default function JobsTable() {
                           </td>
                         ) : null}
                         {isAdmin && isVisible("assigned") ? (
-                          <td className="hidden px-5 py-3.5 md:table-cell" onClick={(e) => e.stopPropagation()}>
+                          <td className={`${TD} hidden md:table-cell`} onClick={(e) => e.stopPropagation()}>
                             <Menu>
                               <MenuButton className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-muted transition-colors hover:bg-paper hover:text-ink data-[open]:bg-paper">
                                 <Avatar name={r.assignedName} src={r.assignedAvatar} size="xs" />
@@ -529,18 +528,18 @@ export default function JobsTable() {
                           </td>
                         ) : null}
                         {canViewMoney && isVisible("value") ? (
-                          <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">
+                          <td className={`${TD} text-right text-ink tabular-nums hidden sm:table-cell`}>
                             {r.value ? gbp(r.value) : "—"}
                           </td>
                         ) : null}
                         {isVisible("date") ? (
-                          <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">
+                          <td className={`${TD} text-right text-faint tabular-nums hidden md:table-cell`}>
                             {r.createdAt
                               ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
                               : "—"}
                           </td>
                         ) : null}
-                        <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                        <td className={`${ICON_CELL} text-right`} onClick={(e) => e.stopPropagation()}>
                           <RowDots menu={rowMenu} />
                         </td>
                       </tr>

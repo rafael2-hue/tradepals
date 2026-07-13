@@ -8,6 +8,7 @@ import { StatusBadge } from "./StatusBadge";
 import { RowMenu, RowDots, CMItem } from "./ContextMenu";
 import DisplayProperties from "./DisplayProperties";
 import { useColumnVisibility, type ColumnDef } from "@/lib/use-column-visibility";
+import { T_TABLE, TH, TD, ICON_CELL, rowClass } from "@/lib/table";
 
 const STAGES: QuoteStage[] = ["estimate", "official"];
 
@@ -93,13 +94,13 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
       </div>
 
       <div className="mt-4">
-        <table className="w-full text-left">
+        <table className={T_TABLE}>
           <thead>
-            <tr className="text-[12px] text-faint">
-              <th className="px-5 py-3 font-medium">Customer</th>
-              {isVisible("stage") ? <th className="px-5 py-3 font-medium">Stage</th> : null}
-              {isVisible("value") ? <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Value</th> : null}
-              {isVisible("date") ? <th className="hidden px-5 py-3 text-right font-medium md:table-cell">Date</th> : null}
+            <tr className="text-faint">
+              <th className={TH}>Customer</th>
+              {isVisible("stage") ? <th className={TH}>Stage</th> : null}
+              {isVisible("value") ? <th className={`${TH} hidden text-right sm:table-cell`}>Value</th> : null}
+              {isVisible("date") ? <th className={`${TH} hidden text-right md:table-cell`}>Date</th> : null}
               <th className="w-8 px-2" />
             </tr>
           </thead>
@@ -121,21 +122,21 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
                 );
                 return (
                   <RowMenu key={r.id} menu={rowMenu} width={210}>
-                  <tr onClick={() => router.push(`/dashboard/quotes/${r.id}`)} className="group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg">
-                    <td className="px-5 py-3.5 text-[13px] text-ink">{r.customer}</td>
+                  <tr onClick={() => router.push(`/dashboard/quotes/${r.id}`)} className={rowClass()}>
+                    <td className={`${TD} text-ink`}>{r.customer}</td>
                     {isVisible("stage") ? (
-                      <td className="px-5 py-3.5">
+                      <td className={TD}>
                         <StatusBadge {...chip} />
                         {r.invoiced ? <StatusBadge kind="done" label="Invoiced" size="sm" className="ml-3" /> : null}
                       </td>
                     ) : null}
                     {isVisible("value") ? (
-                      <td className="hidden px-5 py-3.5 text-right text-[13px] text-ink sm:table-cell">{r.value ? gbp(r.value) : "—"}</td>
+                      <td className={`${TD} text-right text-ink tabular-nums hidden sm:table-cell`}>{r.value ? gbp(r.value) : "—"}</td>
                     ) : null}
                     {isVisible("date") ? (
-                      <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">{r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}</td>
+                      <td className={`${TD} text-right text-faint tabular-nums hidden md:table-cell`}>{r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}</td>
                     ) : null}
-                    <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                    <td className={`${ICON_CELL} text-right`} onClick={(e) => e.stopPropagation()}>
                       <RowDots menu={rowMenu} />
                     </td>
                   </tr>

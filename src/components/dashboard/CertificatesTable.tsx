@@ -9,6 +9,7 @@ import { setCertificateStatus, deleteCertificate } from "@/app/dashboard/certifi
 import { toast } from "@/lib/toast";
 import { useCertsFilter } from "./CertificatesFilter";
 import { CERT_TYPE_META, CERT_STATUS_META, CERT_OUTCOME_META, type CertStatus } from "@/lib/certificates-types";
+import { T_TABLE, TH, TD, ICON_CELL, rowClass } from "@/lib/table";
 
 function shortDate(s: string | null): string {
   return s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -121,10 +122,10 @@ export default function CertificatesTable() {
           </button>
         </div>
       ) : null}
-      <table className="w-full text-left">
+      <table className={T_TABLE}>
         <thead>
-          <tr className="text-[12px] text-faint">
-            <th className="w-9 px-2 py-3">
+          <tr className="text-faint">
+            <th className={`${ICON_CELL} w-9`}>
               <input
                 type="checkbox"
                 checked={allSelected}
@@ -133,11 +134,11 @@ export default function CertificatesTable() {
                 className="h-3.5 w-3.5 cursor-pointer accent-ink align-middle"
               />
             </th>
-            <th className="px-5 py-3 font-medium">Client</th>
-            {isVisible("type") ? <th className="px-5 py-3 font-medium">Type</th> : null}
-            {isVisible("status") ? <th className="px-5 py-3 font-medium">Status</th> : null}
+            <th className={TH}>Client</th>
+            {isVisible("type") ? <th className={TH}>Type</th> : null}
+            {isVisible("status") ? <th className={TH}>Status</th> : null}
             {isVisible("inspection") ? (
-              <th className="hidden px-5 py-3 text-right font-medium md:table-cell">Inspection</th>
+              <th className={`${TH} hidden text-right md:table-cell`}>Inspection</th>
             ) : null}
             <th className="w-8 px-2" />
           </tr>
@@ -189,9 +190,9 @@ export default function CertificatesTable() {
                 <RowMenu key={r.id} menu={rowMenu} width={210}>
                   <tr
                     onClick={() => router.push(`/dashboard/certificates/${r.id}`)}
-                    className="group cursor-pointer transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
+                    className={rowClass(isSel)}
                   >
-                    <td className="w-9 px-2 py-3.5" onClick={(e) => e.stopPropagation()}>
+                    <td className={`${ICON_CELL} w-9`} onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={isSel}
@@ -202,14 +203,14 @@ export default function CertificatesTable() {
                         }`}
                       />
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className={TD}>
                       <div className="text-[13px] text-ink">{r.client}</div>
                       {r.address && r.address !== r.client ? (
                         <div className="text-[13px] text-faint">{r.address}</div>
                       ) : null}
                     </td>
                     {isVisible("type") ? (
-                      <td className="px-5 py-3.5">
+                      <td className={TD}>
                         <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink">
                           <FileText className="h-3.5 w-3.5 shrink-0 text-faint" />
                           {typeChip.label}
@@ -217,17 +218,17 @@ export default function CertificatesTable() {
                       </td>
                     ) : null}
                     {isVisible("status") ? (
-                      <td className="px-5 py-3.5">
+                      <td className={TD}>
                         <StatusBadge {...statusChip} />
                         {outcomeChip ? <StatusBadge {...outcomeChip} size="sm" className="ml-2" /> : null}
                       </td>
                     ) : null}
                     {isVisible("inspection") ? (
-                      <td className="hidden px-5 py-3.5 text-right text-[13px] text-faint md:table-cell">
+                      <td className={`${TD} text-right text-faint tabular-nums hidden md:table-cell`}>
                         {shortDate(r.inspectionDate)}
                       </td>
                     ) : null}
-                    <td className="px-2 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                    <td className={`${ICON_CELL} text-right`} onClick={(e) => e.stopPropagation()}>
                       <RowDots menu={rowMenu} />
                     </td>
                   </tr>

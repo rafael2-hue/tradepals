@@ -17,7 +17,7 @@ import "react-big-calendar/lib/addons/dragAndDrop/styles.css";
 import "./schedule-calendar.css";
 import { ChevronLeft, ChevronRight, ChevronDown, Calendar, Check, Loader2, X, Warning, CraneTower, ShieldCheck } from "@/lib/icons";
 import { JOB_STATUS_META, type JobRow, type StaffLite } from "@/lib/jobs-types";
-import { StatusBadge } from "./StatusBadge";
+import { StatusBadge, statusTone } from "./StatusBadge";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import Avatar from "./Avatar";
 import { updateJobMeta, reassignJob } from "@/app/dashboard/jobs/actions";
@@ -147,7 +147,9 @@ function MarkerCard({ event }: { event: Evt }) {
 function EventCard({ event }: { event: Evt }) {
   if (event.kind !== "job" || !event.job) return <MarkerCard event={event} />;
   const j = event.job;
-  const { icon: Icon, tint } = JOB_STATUS_META[j.status];
+  // WEB-416 — a plain coloured status dot (grey / orange / green), no icon.
+  const { kind, tint } = JOB_STATUS_META[j.status];
+  const tone = statusTone(kind, tint);
   const time = event.allDay ? null : `${pad2(event.start.getHours())}:${pad2(event.start.getMinutes())}`;
   return (
     <div
@@ -159,7 +161,7 @@ function EventCard({ event }: { event: Evt }) {
       <span className={`w-1 shrink-0 ${engineerColor(j.assignedTo)}`} aria-hidden />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1.5 py-1">
         <div className="flex items-center gap-1">
-          <Icon className={`h-3 w-3 shrink-0 ${tint}`} />
+          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} aria-hidden />
           {/* WEB-385 — label by the job's title; fall back to the customer only so a calendar
               block stays identifiable when untitled (never customer-as-title in the Jobs list). */}
           <span className="truncate text-[11px] font-medium text-ink">{j.jobSummary || j.customer}</span>

@@ -120,7 +120,7 @@ export default function DashboardNav() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`mt-3 flex w-full items-center justify-between px-3 pb-1 ${TYPE.navSection} text-faint hover:text-muted`}
+        className={`mt-3 flex w-full items-center justify-between px-2 pb-1 ${TYPE.navSection} text-faint hover:text-muted`}
       >
         <span>Workspace</span>
         <ChevronDown className={`h-3 w-3 transition-transform ${open ? "" : "-rotate-90"}`} />
@@ -136,7 +136,7 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
   return (
     <Link
       href={href}
-      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 ${TYPE.navItem} transition-colors ${
+      className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 ${TYPE.navItem} transition-colors ${
         active ? "bg-line text-ink" : "text-muted hover:bg-line hover:text-ink"
       }`}
     >
