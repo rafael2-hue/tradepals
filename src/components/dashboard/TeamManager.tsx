@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { UserPlus, X, Briefcase, Trash2, ChevronDown, Users } from "@/lib/icons";
+import { UserPlus, X, Trash2, ChevronDown, Users } from "@/lib/icons";
 import {
   STAFF_CAPABILITIES,
   CAPABILITY_GROUPS,
@@ -121,10 +121,28 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
     });
   }
 
+  // Access summary (WEB-422) — derived from the REAL WEB-413 capability model, not
+  // invented roles. Owner/Admin have everything; an employee's summary is built from
+  // the effective capabilities (live `perms` state, so it updates as toggles flip).
+  // Uses `has()` = permissions override ?? EMPLOYEE_BUNDLE default.
+  const has = (k: StaffCapability) => perms[k] ?? EMPLOYEE_BUNDLE[k];
+  const accessSummary =
+    member.account_role === "owner"
+      ? "Full access · billing"
+      : member.account_role === "admin"
+        ? "Full access"
+        : [
+            "Jobs",
+            ...(has("use_certificates") ? ["Certs"] : []),
+            "Schedule",
+            ...(has("create_quotes") ? ["Quotes"] : []),
+            ...(has("view_financials") ? ["Money"] : []),
+          ].join(" · ");
+
   return (
     <>
-      <tr className="group border-t border-line transition-colors hover:bg-canvas first:border-t-0">
-        <td className="px-5 py-3">
+      <tr className="group transition-colors hover:bg-canvas">
+        <td className="px-5 py-2.5">
           <div className="flex items-center gap-3">
             {isEmployee ? (
               <button
@@ -138,24 +156,29 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
               <span className="h-5 w-5 shrink-0" />
             )}
             <Avatar name={member.contact_name || member.email} src={member.avatar_url} size="md" />
-            <div className="min-w-0">
-              <p className="truncate text-[13px] font-medium text-ink">
-                {member.contact_name || member.email}
-                {member.is_self ? <span className="ml-1.5 text-[12px] font-normal text-faint">you</span> : null}
-              </p>
-              <p className="truncate text-[12px] text-muted">{member.email}</p>
-            </div>
+            <p className="min-w-0 truncate text-[13px] font-medium text-ink">
+              {member.contact_name || member.email}
+              {member.is_self ? <span className="ml-1.5 text-[12px] font-normal text-faint">you</span> : null}
+            </p>
           </div>
         </td>
-        <td className="px-5 py-3">
-          {member.account_role === "owner" || member.is_self ? (
-            <span className="text-[12px] font-medium text-muted">{role.label}</span>
+        {/* Role pill (WEB-422) — Owner in onyx; other roles keep the working
+            role <select> (WEB-413), pill-styled. Owner/self are static pills. */}
+        <td className="px-5 py-2.5">
+          {member.account_role === "owner" ? (
+            <span className="inline-flex items-center rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-paper">
+              Owner
+            </span>
+          ) : member.is_self ? (
+            <span className="inline-flex items-center rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-ink">
+              {role.label}
+            </span>
           ) : (
             <select
               value={member.account_role}
               disabled={roleBusy}
               onChange={(e) => changeRole(e.target.value as "admin" | "employee")}
-              className="rounded-full border border-line bg-paper px-2.5 py-1 text-[12px] font-medium text-ink outline-none focus:border-brand-400 disabled:opacity-50"
+              className="rounded-full border border-line bg-paper px-2.5 py-0.5 text-[11px] font-medium text-ink outline-none focus:border-brand-400 disabled:opacity-50"
               aria-label="Change role"
             >
               <option value="employee">Employee</option>
@@ -163,31 +186,32 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
             </select>
           )}
         </td>
-        <td className="px-5 py-3">
-          <StatusPill tone="active">Active</StatusPill>
+        <td className="hidden px-5 py-2.5 text-[13px] text-muted md:table-cell">
+          <span className="block max-w-[240px] truncate">{member.email}</span>
         </td>
-        <td className="hidden px-5 py-3 sm:table-cell">
-          <Link
-            href={`/dashboard/jobs?assignee=${member.id}`}
-            className="inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-ink"
-          >
-            <Briefcase className="h-3.5 w-3.5" />
-            {active} {active === 1 ? "job" : "jobs"}
-          </Link>
-        </td>
-        <td className="hidden px-5 py-3 md:table-cell">
-          <span className="flex items-center gap-2 text-[13px]">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${presence?.currentJob ? "bg-amber-500" : "bg-green-500"}`} aria-hidden />
-            {presence?.currentJob ? (
-              <Link href={`/dashboard/jobs/${presence.currentJob.id}`} className="min-w-0 truncate text-ink hover:underline">
-                On a job · {presence.currentJob.customer}
-              </Link>
-            ) : (
-              <span className="text-muted">Available</span>
-            )}
+        <td className="hidden px-5 py-2.5 text-[13px] text-muted sm:table-cell">{accessSummary}</td>
+        <td className="px-5 py-2.5">
+          <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-green-600">
+            <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-green-600" aria-hidden />
+            Active
           </span>
         </td>
-        <td className="px-2 py-3 text-right">
+        {/* Mock's "Last active" is a heartbeat we don't capture web-side yet
+            (team-types.ts) — show live activity as the closest real signal. */}
+        <td className="hidden px-5 py-2.5 text-[13px] lg:table-cell">
+          {presence?.currentJob ? (
+            <Link href={`/dashboard/jobs/${presence.currentJob.id}`} className="text-muted hover:text-ink">
+              On a job
+            </Link>
+          ) : active > 0 ? (
+            <span className="text-muted">
+              {active} active {active === 1 ? "job" : "jobs"}
+            </span>
+          ) : (
+            <span className="text-faint">Available</span>
+          )}
+        </td>
+        <td className="px-2 py-2.5 text-right">
           {canRemove ? (
             <button
               onClick={remove}
@@ -202,7 +226,7 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
       </tr>
       {isEmployee && open ? (
         <tr className="bg-canvas">
-          <td colSpan={6} className="px-5 pb-4 pt-1">
+          <td colSpan={7} className="px-5 pb-4 pt-1">
             <div className="rounded-xl border border-line bg-paper p-4">
               {/* The Employee bundle (WEB-413) — what every employee gets by default. */}
               <p className="text-[13px] font-medium text-ink">Employee access</p>
@@ -242,7 +266,7 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
         </tr>
       ) : err ? (
         <tr>
-          <td colSpan={6} className="px-5 pb-2 text-[13px] text-red-600">
+          <td colSpan={7} className="px-5 pb-2 text-[13px] text-red-600">
             {err}
           </td>
         </tr>
@@ -391,21 +415,32 @@ export default function TeamManager({
 
       {/* Roster */}
       <section>
-        <h2 className="mb-1 px-0.5 text-[13px] font-semibold text-ink">
-          Team <span className="text-faint">· {staff.length}</span>
-        </h2>
-        <p className="mb-3 px-0.5 text-[12px] text-faint">
-          Status is derived from job assignment. Live presence (travelling / off) and location arrive from the app.
-        </p>
+        {/* Seatbar (WEB-422, 19-members.html) — member/invite counts + the PAYG
+            "Unlimited seats" pill (accurate: pay-as-you-go has no per-seat charge). */}
+        <div className="mb-3 flex flex-wrap items-center gap-2 px-0.5 text-[12px] text-muted">
+          <span>
+            Team · <span className="font-semibold text-ink">{staff.length}</span>{" "}
+            {staff.length === 1 ? "member" : "members"}
+            {invites.length ? (
+              <>
+                , {invites.length} invite{invites.length === 1 ? "" : "s"} pending
+              </>
+            ) : null}
+          </span>
+          <span className="inline-flex items-center rounded-full border border-green-600/40 px-2 py-0.5 text-[11px] font-semibold text-green-600">
+            Unlimited seats on Pay-as-you-go
+          </span>
+        </div>
         <div className="-mx-5">
           <table className="w-full text-left">
             <thead>
-              <tr className="text-[12px] text-faint">
-                <th className="px-5 py-2.5 font-medium">Member</th>
-                <th className="px-5 py-2.5 font-medium">Role</th>
-                <th className="px-5 py-2.5 font-medium">Status</th>
-                <th className="hidden px-5 py-2.5 font-medium sm:table-cell">Active jobs</th>
-                <th className="hidden px-5 py-2.5 font-medium md:table-cell">Presence</th>
+              <tr className="text-[11.5px] text-faint">
+                <th className="px-5 py-2 font-medium">Member</th>
+                <th className="px-5 py-2 font-medium">Role</th>
+                <th className="hidden px-5 py-2 font-medium md:table-cell">Email</th>
+                <th className="hidden px-5 py-2 font-medium sm:table-cell">Access</th>
+                <th className="px-5 py-2 font-medium">Status</th>
+                <th className="hidden px-5 py-2 font-medium lg:table-cell">Activity</th>
                 <th className="w-8 px-2" />
               </tr>
             </thead>

@@ -74,6 +74,17 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const timeline =
     project.startsOn || project.dueOn ? `${fmt(project.startsOn) || "—"} → ${fmt(project.dueOn) || "—"}` : "—";
 
+  // WEB-422 — record header meta + overall progress (22-project-detail.html). The
+  // mock's "· £value" is NOT included: projects carry no stored value and the loader
+  // doesn't aggregate job totals (data change — deferred, flagged). Progress is a
+  // status proxy (only "completed" is a true 100%). Phase-timeline card OMITTED.
+  const headerMeta = [
+    project.clientCompany || project.customerName,
+    project.siteAddress,
+    `${project.jobCount} ${project.jobCount === 1 ? "job" : "jobs"}`,
+  ].filter(Boolean) as string[];
+  const isComplete = project.status === "completed";
+
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
       <RealtimeRefresh
@@ -123,6 +134,32 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   }}
                   className="-ml-1 text-[22px] font-medium tracking-[-0.02em] text-ink"
                 />
+
+                {/* WEB-422 — record meta ("client · address · N jobs") + overall progress
+                    bar, matching 22-project-detail.html. Phase-timeline card intentionally
+                    OMITTED (founder). £value + a true % need a data change (flagged). */}
+                <div className="-mt-4 space-y-2.5">
+                  {headerMeta.length ? (
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+                      {headerMeta.map((part, i) => (
+                        <span key={i} className="flex items-center gap-2">
+                          {i > 0 ? <span className="text-line">·</span> : null}
+                          <span className={i === 0 ? "font-medium text-ink" : ""}>{part}</span>
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="flex items-center gap-3">
+                    <span className="inline-block h-1.5 w-[220px] overflow-hidden rounded-full bg-line align-middle">
+                      <span
+                        className="block h-full rounded-full bg-ink"
+                        style={{ width: isComplete ? "100%" : "0%" }}
+                      />
+                    </span>
+                    <span className="text-[12px] font-medium text-ink">{isComplete ? "100%" : "—"}</span>
+                    <span className="text-[12px] text-faint">{chip.label}</span>
+                  </div>
+                </div>
 
                 {/* Overview — inline-editable; always present (was read-only + hidden when empty) */}
                 <section>

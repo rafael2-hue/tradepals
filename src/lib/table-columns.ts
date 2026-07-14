@@ -39,12 +39,18 @@ export function customersColumns(canViewMoney: boolean): ColumnDef[] {
   ];
 }
 
-/** Projects default columns. */
+/** Projects default columns (WEB-422, 12-projects.html order):
+ *  Project · Customer · Stage · Jobs · Progress · (Members) · (Updated).
+ *  The mock's Value + Lead columns are NOT wired — projects carry no stored value
+ *  and the list loader doesn't fetch the lead member; both need a data-loader change
+ *  (deferred, flagged). Progress is a status proxy (only "completed" is a true 100%).
+ *  Members + Updated stay available (real data) as toggleable columns. */
 export const PROJECT_COLUMNS: ColumnDef[] = [
   { key: "project", label: "Project", always: true },
   { key: "customer", label: "Customer" },
-  { key: "status", label: "Status" },
+  { key: "status", label: "Stage" },
   { key: "jobs", label: "Jobs" },
+  { key: "progress", label: "Progress" },
   { key: "members", label: "Members" },
   { key: "updated", label: "Updated" },
 ];
