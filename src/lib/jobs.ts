@@ -35,7 +35,7 @@ export type { JobStatus, JobRow, JobDetail, JobEvent, LinkedCert, StaffLite } fr
 // WEB-258 Phase 3 — the quote content + value come from the quotes/invoices tables;
 // scheduling comes from the relocated jobs columns. payment_status/invoice_status stay on
 // jobs (effectiveStatus reads them — that shared derivation moves in the step-7 status pass).
-type QuoteEmbed = {
+export type QuoteEmbed = {
   stage: "estimate" | "final";
   customer_name: string | null;
   customer_address: string | null;
@@ -46,7 +46,7 @@ type QuoteEmbed = {
   total_estimate_high: number | null;
 };
 
-type JobRowDb = {
+export type JobRowDb = {
   id: string;
   customer_name: string | null;
   customer_phone?: string | null;
@@ -73,10 +73,10 @@ type JobRowDb = {
 
 const qFinal = (j: JobRowDb) => (j.quotes ?? []).find((q) => q.stage === "final");
 const qEstimate = (j: JobRowDb) => (j.quotes ?? []).find((q) => q.stage === "estimate");
-const qActive = (j: JobRowDb) => qFinal(j) ?? qEstimate(j);
+export const qActive = (j: JobRowDb) => qFinal(j) ?? qEstimate(j);
 
 /** {customer_name, quote, official_quote} shape the resolveCustomer* helpers expect. */
-function cf(j: JobRowDb) {
+export function cf(j: JobRowDb) {
   return {
     customer_name: j.customer_name,
     customer_phone: j.customer_phone ?? null,
@@ -86,7 +86,7 @@ function cf(j: JobRowDb) {
   };
 }
 
-function jobValue(j: JobRowDb): number {
+export function jobValue(j: JobRowDb): number {
   return (
     j.invoices?.[0]?.amount ??
     qFinal(j)?.total_estimate_high ??
@@ -128,13 +128,33 @@ export async function listAccountMembers(): Promise<StaffLite[]> {
  * hide the field. `view_financials` is the single money-READ gate (mirrors the
  * job-detail + Schedule UI gates and the app's isAdmin/can rules).
  */
-function jobSelect(canMoney: boolean): string {
+export function jobSelect(canMoney: boolean): string {
   const quoteCols = canMoney
     ? "quotes(stage, customer_name, customer_address, customer_description, job_summary, notes, total_estimate_low, total_estimate_high)"
     : "quotes(stage, customer_name, customer_address, customer_description, job_summary, notes)";
   const base =
     "id, customer_name, payment_status, invoice_status, work_status, estimated_duration, source, assigned_to, completed_at, created_at, favourite, scheduled_at, target_date, priority, labels";
   return canMoney ? `${base}, amount_held, ${quoteCols}, invoices(amount, status)` : `${base}, ${quoteCols}`;
+}
+
+/**
+ * Assignee name + avatar lookup maps from a staff list (WEB-426). The single
+ * source for turning a job's `assigned_to` id into a display name/avatar; shared
+ * by the Jobs list and the project detail's mini jobs table so they never drift.
+ */
+export function buildStaffMaps(staff: StaffLite[]): {
+  nameById: Map<string, string>;
+  avatarById: Map<string, string | null>;
+} {
+  return {
+    nameById: new Map(staff.map((s) => [s.id, s.isSelf ? `${s.name} (you)` : s.name])),
+    avatarById: new Map(staff.map((s) => [s.id, s.avatarUrl ?? null])),
+  };
+}
+
+/** Assignee lookup maps for the caller's account (WEB-426) — `buildStaffMaps` over `listStaff`. */
+export async function staffMaps(ctx: AuthCtx) {
+  return buildStaffMaps(await listStaff(ctx));
 }
 
 export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
@@ -154,8 +174,7 @@ export async function listJobs(ctx: AuthCtx): Promise<JobRow[]> {
   ]);
 
   const passedAway = new Set((refsRes.data ?? []).map((r: { job_id: string }) => r.job_id));
-  const nameById = new Map(staff.map((s) => [s.id, s.isSelf ? `${s.name} (you)` : s.name]));
-  const avatarById = new Map(staff.map((s) => [s.id, s.avatarUrl ?? null]));
+  const { nameById, avatarById } = buildStaffMaps(staff);
 
   // `unknown` bridge: a computed (non-literal) select string types `.data` as
   // GenericStringError[], so we assert the shape we selected (WEB-413).

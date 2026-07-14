@@ -1,5 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
-import { type AuthCtx } from "@/lib/access";
+import { deriveAccess, type AuthCtx } from "@/lib/access";
+import { resolveCustomerName } from "@/lib/job-customer";
+import { qActive, cf, jobValue, jobSelect, staffMaps, type JobRowDb } from "@/lib/jobs";
+import { effectiveStatus, type JobStatus } from "@/lib/jobs-types";
 import { type ProjectRow, type ProjectDetail, type ProjectMember, type ProjectStatus, type Snag } from "@/lib/projects-types";
 
 export { PROJECT_STATUS_META, PROJECT_STATUSES } from "@/lib/projects-types";
@@ -124,34 +127,74 @@ export async function getProject(id: string): Promise<ProjectDetail | null> {
   };
 }
 
-export type ProjectJobLite = { id: string; name: string; status: string; createdAt: string };
+export type ProjectJobLite = {
+  id: string;
+  title: string; // WEB-426 — the job's one-line title (active quote's job_summary), NOT the customer
+  customer: string; // subtitle under the title ("" when unknown)
+  status: JobStatus; // effective status (mirrors the Jobs tab)
+  scheduledAt: string | null;
+  value: number; // money-gated — 0 for money-blind staff (WEB-413)
+  assignedName: string;
+  assignedAvatar: string | null;
+  createdAt: string;
+};
 
-/** Jobs already linked to this project. */
-export async function listProjectJobs(projectId: string): Promise<ProjectJobLite[]> {
+/**
+ * Jobs already linked to this project (WEB-426). Mirrors the Jobs-tab list loader
+ * (`listJobs`) exactly — same quote embed, same `qActive`/`resolveCustomerName`/
+ * `effectiveStatus`/`jobValue` helpers and the same money gate — so the project's
+ * mini jobs table shows the identical title/status/value/assignee as the Jobs tab.
+ * Titled by the active quote's `job_summary` (fallback "Untitled job"); the customer
+ * name is the subtitle, never the title. Scoped to this project by `project_id`.
+ */
+export async function listProjectJobs(ctx: AuthCtx, projectId: string): Promise<ProjectJobLite[]> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("jobs")
-    .select("id, customer_name, invoice_status, payment_status, created_at, contacts!contact_id(name)")
-    .eq("project_id", projectId)
-    .order("created_at", { ascending: false });
-  return ((data ?? []) as any[]).map((j) => ({
+  const canMoney = deriveAccess(ctx).can("view_financials"); // WEB-413 — the money-READ gate
+  const [jobsRes, maps] = await Promise.all([
+    supabase
+      .from("jobs")
+      .select(jobSelect(canMoney)) // omits money columns entirely when money-blind (WEB-413)
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: false }),
+    staffMaps(ctx),
+  ]);
+  const { nameById, avatarById } = maps;
+  // `unknown` bridge — a computed (non-literal) select string types `.data` as
+  // GenericStringError[], so we assert the shape we selected (WEB-413), as `listJobs` does.
+  return ((jobsRes.data ?? []) as unknown as JobRowDb[]).map((j) => ({
     id: j.id,
-    name: j.customer_name || j.contacts?.name || "Job",
-    status: j.invoice_status || j.payment_status || "—",
-    createdAt: j.created_at,
+    title: qActive(j)?.job_summary?.trim() || "Untitled job",
+    customer: resolveCustomerName(cf(j), ""),
+    status: effectiveStatus(j),
+    scheduledAt: j.scheduled_at ?? null,
+    value: canMoney ? jobValue(j) : 0, // WEB-413 — money hidden server-side for money-blind staff
+    assignedName: j.assigned_to ? nameById.get(j.assigned_to) ?? "Assigned" : "Unassigned",
+    assignedAvatar: j.assigned_to ? avatarById.get(j.assigned_to) ?? null : null,
+    createdAt: j.created_at ?? "",
   }));
 }
 
-/** Org jobs not yet attached to any project — the link picker source. */
+/**
+ * Org jobs not yet attached to any project — the "+ Add job" picker source.
+ * Labelled by the active quote's `job_summary` (WEB-426) so the picker matches the
+ * mini-table's Job column, falling back to the customer name, then "Untitled job".
+ */
 export async function listLinkableJobs(_ctx: AuthCtx): Promise<{ id: string; name: string }[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("jobs")
-    .select("id, customer_name, created_at, contacts!contact_id(name)")
+    .select("id, customer_name, created_at, quotes(stage, job_summary, customer_name), contacts!contact_id(name)")
     .is("project_id", null)
     .order("created_at", { ascending: false })
     .limit(100);
-  return ((data ?? []) as any[]).map((j) => ({ id: j.id, name: j.customer_name || j.contacts?.name || "Job" }));
+  return ((data ?? []) as any[]).map((j) => {
+    const quotes = Array.isArray(j.quotes) ? j.quotes : [];
+    const active =
+      quotes.find((q: any) => q.stage === "final") ?? quotes.find((q: any) => q.stage === "estimate");
+    const title = active?.job_summary?.trim();
+    const customer = j.customer_name || active?.customer_name || j.contacts?.name;
+    return { id: j.id, name: title || customer || "Untitled job" };
+  });
 }
 
 /**

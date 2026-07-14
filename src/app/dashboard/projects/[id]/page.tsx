@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { getAuthContext } from "@/lib/auth";
+import { deriveAccess } from "@/lib/access";
 import {
   getProject,
   getProjectEvents,
   listProjectJobs,
+  listLinkableJobs,
   listProjectCerts,
   PROJECT_STATUS_META,
-  type ProjectJobLite,
 } from "@/lib/projects";
 import { listProjectAttachments } from "@/lib/documents";
 import type { DocItem } from "@/lib/documents";
@@ -19,6 +20,7 @@ import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
 import { InlineField } from "@/components/dashboard/InlineField";
 import JobActivity from "@/components/dashboard/JobActivity";
+import ProjectLinkedJobs from "@/components/dashboard/ProjectLinkedJobs";
 import ProjectRecordMenu from "@/components/dashboard/ProjectRecordMenu";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
@@ -27,6 +29,10 @@ export const dynamic = "force-dynamic";
 function fmt(d: string | null): string {
   if (!d) return "—";
   return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function gbp(n: number): string {
+  return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n);
 }
 
 /**
@@ -58,7 +64,7 @@ function RawStatus({ value }: { value: string | null }) {
   );
 }
 
-/* One row of the static Properties card (mock 22-project-detail.html). */
+/* One row of the read-only Properties card (mock 22-project-detail.html). */
 function PropRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 py-[6px] text-[13px]">
@@ -68,14 +74,26 @@ function PropRow({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
+/* An editable Properties row — the label plus a right-aligned InlineField (WEB-426). */
+function EditPropRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-[3px] text-[13px]">
+      <span className="shrink-0 text-muted">{label}</span>
+      <div className="flex min-w-0 justify-end">{children}</div>
+    </div>
+  );
+}
+
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
+  const canMoney = deriveAccess(ctx).can("view_financials"); // WEB-413 — money-READ gate
 
-  const [project, jobs, events, projectCerts, projectDocs] = await Promise.all([
+  const [project, jobs, linkableJobs, events, projectCerts, projectDocs] = await Promise.all([
     getProject(id),
-    listProjectJobs(id),
+    listProjectJobs(ctx, id),
+    listLinkableJobs(ctx),
     getProjectEvents(id),
     listProjectCerts(id),
     listProjectAttachments(id),
@@ -96,15 +114,18 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const displayName = project.name?.trim() || "Untitled project"; // empty new project (WEB-250)
   const client = project.clientCompany || project.customerName || null;
   const lead = project.members.find((m) => m.role === "lead")?.name ?? null;
+  const projectType = typeof project.meta?.type === "string" ? project.meta.type : "";
 
-  // ── WEB-423 — record header meta line: "Client · Address · N jobs · £Value".
-  // Projects carry no stored value and the job list isn't cost-aggregated, so the
-  // value slot renders "—" (FLAGGED: needs a data change to populate).
-  const metaParts: { text: string; strong?: boolean }[] = [];
+  // WEB-426 — project value = sum of the linked jobs' value (money-gated; each job's
+  // value is already 0 for money-blind staff, so the sum is naturally hidden).
+  const projectValue = canMoney ? jobs.reduce((sum, j) => sum + (j.value || 0), 0) : 0;
+
+  // ── WEB-423/426 — record header meta line: "Client · Address · N jobs · £Value".
+  const metaParts: { text: string; strong?: boolean; money?: boolean }[] = [];
   if (client) metaParts.push({ text: client, strong: true });
   if (project.siteAddress) metaParts.push({ text: project.siteAddress });
   metaParts.push({ text: `${project.jobCount} ${project.jobCount === 1 ? "job" : "jobs"}` });
-  metaParts.push({ text: "—", strong: true }); // £value — no data source (flagged)
+  if (canMoney) metaParts.push({ text: projectValue > 0 ? gbp(projectValue) : "—", money: true });
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
@@ -157,16 +178,18 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   {metaParts.map((p, i) => (
                     <span key={i} className="flex items-center gap-2">
                       {i > 0 ? <span className="text-line">·</span> : null}
-                      <span className={p.strong ? "font-medium text-ink" : ""}>{p.text}</span>
+                      <span className={p.money ? "font-medium text-brand-500" : p.strong ? "font-medium text-ink" : ""}>
+                        {p.text}
+                      </span>
                     </span>
                   ))}
                 </div>
 
-                {/* Jobs in this project · N */}
-                <div className="mt-6 mb-2 text-[11.5px] font-medium text-faint">
-                  Jobs in this project · {jobs.length}
+                {/* Jobs in this project — real, editable mini table (add/unlink + populated
+                    columns) with the same title/status/value/assignee as the Jobs tab (WEB-426). */}
+                <div className="mt-6">
+                  <ProjectLinkedJobs projectId={id} jobs={jobs} linkable={linkableJobs} canMoney={canMoney} />
                 </div>
-                <JobsTable jobs={jobs} />
               </div>
             </Panel>
 
@@ -175,14 +198,81 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               <div className="flex shrink-0 flex-col gap-4 lg:w-[360px] lg:min-h-0 lg:overflow-y-auto">
                 <CollapsibleCard title="Properties">
                   <div className="-mt-1">
-                    <PropRow label="Client">{client ?? "—"}</PropRow>
-                    <PropRow label="Address">{project.siteAddress ?? "—"}</PropRow>
+                    {/* Editable inline fields — same InlineField + "use server" wrapper the
+                        project title uses; each calls updateProject(id, {...}) (WEB-426). */}
+                    <EditPropRow label="Client">
+                      <InlineField
+                        value={project.clientCompany ?? ""}
+                        placeholder="Add client"
+                        addIcon={false}
+                        onSave={async (v) => {
+                          "use server";
+                          return await updateProject(id, { clientCompany: v });
+                        }}
+                        className="font-medium text-ink"
+                      />
+                    </EditPropRow>
+                    <EditPropRow label="Address">
+                      <InlineField
+                        value={project.siteAddress ?? ""}
+                        placeholder="Add address"
+                        addIcon={false}
+                        onSave={async (v) => {
+                          "use server";
+                          return await updateProject(id, { siteAddress: v });
+                        }}
+                        className="font-medium text-ink"
+                      />
+                    </EditPropRow>
+                    {/* Lead is members-based (set via the members UI) — read-only here (FLAGGED). */}
                     <PropRow label="Lead">{lead ?? "—"}</PropRow>
-                    <PropRow label="Value">—</PropRow>
+                    {/* Value — computed sum of linked jobs' value (money-gated); read-only, blue. */}
+                    {canMoney ? (
+                      <PropRow label="Value">
+                        {projectValue > 0 ? <span className="text-brand-500">{gbp(projectValue)}</span> : "—"}
+                      </PropRow>
+                    ) : null}
                     <PropRow label="Jobs">{project.jobCount}</PropRow>
-                    <PropRow label="Type">—</PropRow>
-                    <PropRow label="Started">{fmt(project.startsOn)}</PropRow>
-                    <PropRow label="Target handover">{fmt(project.dueOn)}</PropRow>
+                    <EditPropRow label="Type">
+                      <InlineField
+                        value={projectType}
+                        placeholder="Add type"
+                        addIcon={false}
+                        onSave={async (v) => {
+                          "use server";
+                          return await updateProject(id, { meta: { type: v.trim() } });
+                        }}
+                        className="font-medium text-ink"
+                      />
+                    </EditPropRow>
+                    <EditPropRow label="Started">
+                      <InlineField
+                        value={project.startsOn ? project.startsOn.slice(0, 10) : ""}
+                        display={fmt(project.startsOn)}
+                        placeholder="Set date"
+                        inputType="date"
+                        addIcon={false}
+                        onSave={async (v) => {
+                          "use server";
+                          return await updateProject(id, { startsOn: v || null });
+                        }}
+                        className="font-medium text-ink"
+                      />
+                    </EditPropRow>
+                    <EditPropRow label="Target handover">
+                      <InlineField
+                        value={project.dueOn ? project.dueOn.slice(0, 10) : ""}
+                        display={fmt(project.dueOn)}
+                        placeholder="Set date"
+                        inputType="date"
+                        addIcon={false}
+                        onSave={async (v) => {
+                          "use server";
+                          return await updateProject(id, { dueOn: v || null });
+                        }}
+                        className="font-medium text-ink"
+                      />
+                    </EditPropRow>
                   </div>
                 </CollapsibleCard>
 
@@ -198,55 +288,6 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           </div>
         </div>
       </RecordDetailsProvider>
-    </div>
-  );
-}
-
-/**
- * Jobs table (mock: Job · Phase · Status · Scheduled · Value · Assignee).
- * Only Job + Status have a data source in the loaded ProjectJobLite; Phase,
- * Scheduled, Value and Assignee render "—" (FLAGGED — the loader would need to
- * select those columns, a data change that is out of scope for this presentation
- * pass). Rows link to the job (presentation affordance, not invented data).
- */
-function JobsTable({ jobs }: { jobs: ProjectJobLite[] }) {
-  if (jobs.length === 0) {
-    return <p className="text-[13px] text-faint">No jobs in this project yet.</p>;
-  }
-  const th = "px-2.5 pb-2 pt-1 text-left text-[11.5px] font-medium text-faint";
-  const td = "px-2.5 py-2 text-[13px] text-ink";
-  return (
-    <div className="-mx-2.5 overflow-x-auto">
-      <table className="w-full border-collapse">
-        <thead>
-          <tr>
-            <th className={`${th} w-[30%]`}>Job</th>
-            <th className={`${th} w-[15%]`}>Phase</th>
-            <th className={`${th} w-[14%]`}>Status</th>
-            <th className={`${th} w-[13%]`}>Scheduled</th>
-            <th className={`${th} w-[10%] text-right`}>Value</th>
-            <th className={`${th} w-[18%] pl-6`}>Assignee</th>
-          </tr>
-        </thead>
-        <tbody>
-          {jobs.map((j) => (
-            <tr key={j.id} className="group">
-              <td className={`${td} rounded-l-lg group-hover:bg-canvas`}>
-                <Link href={`/dashboard/jobs/${j.id}`} className="font-medium text-ink hover:underline">
-                  {j.name}
-                </Link>
-              </td>
-              <td className={`${td} text-muted group-hover:bg-canvas`}>—</td>
-              <td className={`${td} group-hover:bg-canvas`}>
-                <RawStatus value={j.status} />
-              </td>
-              <td className={`${td} text-muted group-hover:bg-canvas`}>—</td>
-              <td className={`${td} text-right tabular-nums group-hover:bg-canvas`}>—</td>
-              <td className={`${td} rounded-r-lg pl-6 text-muted group-hover:bg-canvas`}>—</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }

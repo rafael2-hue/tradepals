@@ -32,6 +32,7 @@ export function InlineField({
   inputClassName = "",
   addIcon = true,
   id,
+  display,
 }: {
   value: string;
   placeholder: string;
@@ -43,6 +44,9 @@ export function InlineField({
   inputClassName?: string;
   addIcon?: boolean;
   id?: string;
+  // WEB-426 — what to SHOW when not editing (e.g. a formatted date) while the input
+  // still edits the raw `value` (e.g. YYYY-MM-DD for a date picker). Defaults to `value`.
+  display?: string;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -112,7 +116,7 @@ export function InlineField({
       className={`rounded-md px-1 py-0.5 text-left transition-colors hover:bg-canvas ${pending ? "opacity-50" : ""} ${className}`}
     >
       {value ? (
-        money ? gbp(Number(String(value).replace(/,/g, "")) || 0) : value
+        money ? gbp(Number(String(value).replace(/,/g, "")) || 0) : (display ?? value)
       ) : addIcon ? (
         // Match the Properties "+ Add …" affordance (WEB-217).
         <span className="flex items-center gap-1.5 text-faint">

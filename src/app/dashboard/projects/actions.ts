@@ -166,10 +166,13 @@ export async function updateProject(
     description: string;
     startsOn: string | null;
     dueOn: string | null;
+    meta: Record<string, unknown>; // WEB-426 — shallow-merged into projects.meta jsonb (e.g. { type })
   }>,
 ): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
+
+  const supabase = await createClient();
 
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (input.name !== undefined) patch.name = input.name.trim() || null;
@@ -179,8 +182,17 @@ export async function updateProject(
   if (input.description !== undefined) patch.description = input.description.trim() || null;
   if (input.startsOn !== undefined) patch.starts_on = input.startsOn || null;
   if (input.dueOn !== undefined) patch.due_on = input.dueOn || null;
+  // WEB-426 — Type lives in projects.meta jsonb (no migration; column already exists).
+  // Shallow-merge onto the current meta so we never clobber sibling keys.
+  if (input.meta !== undefined) {
+    const { data: cur } = await supabase.from("projects").select("meta").eq("id", id).maybeSingle();
+    const existing =
+      cur && typeof (cur as { meta?: unknown }).meta === "object" && (cur as { meta?: unknown }).meta !== null
+        ? ((cur as { meta: Record<string, unknown> }).meta)
+        : {};
+    patch.meta = { ...existing, ...input.meta };
+  }
 
-  const supabase = await createClient();
   // WEB-338: scope by RLS (own / account-admin org project) and treat a 0-row
   // write as "not yours" — surfaces a cross-account id instead of silently
   // no-op'ing. Not `.eq(electrician_id)`: that would block account admins who
