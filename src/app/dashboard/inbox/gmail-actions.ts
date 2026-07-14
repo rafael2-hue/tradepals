@@ -41,15 +41,31 @@ export async function gmailConnectUrl(ret: string): Promise<{ ok: boolean; url?:
   return { ok: true, url: d.url };
 }
 
-/** Inbox list (normalized emails) for the connected Gmail account; `q` is a Gmail search (WEB-191) — default in:inbox. */
+/**
+ * Inbox list (normalized emails) for the connected Gmail account; `q` is a Gmail search
+ * (WEB-191) — default in:inbox. `pageToken` walks the mailbox back a page for "load older"
+ * (WEB-421); the returned `nextPageToken` is the cursor for the next (older) page, or null
+ * at the end. The Gmail pagination cursor is opaque — OAuth tokens stay server-side (WEB-16).
+ */
 export async function listGmail(
   q?: string,
-): Promise<{ ok: boolean; error?: string; account?: string | null; messages?: GmailMsg[] }> {
-  const { data, error } = await invoke(q ? `gmail-messages?q=${encodeURIComponent(q)}` : "gmail-messages");
+  pageToken?: string,
+): Promise<{ ok: boolean; error?: string; account?: string | null; messages?: GmailMsg[]; nextPageToken?: string | null }> {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (pageToken) params.set("pageToken", pageToken);
+  const qs = params.toString();
+  const { data, error } = await invoke(qs ? `gmail-messages?${qs}` : "gmail-messages");
   if (error) return { ok: false, error: "request_failed" };
-  const d = (data ?? {}) as { ok?: boolean; error?: string; account?: string | null; messages?: GmailMsg[] };
+  const d = (data ?? {}) as {
+    ok?: boolean;
+    error?: string;
+    account?: string | null;
+    messages?: GmailMsg[];
+    nextPageToken?: string | null;
+  };
   if (d.ok === false) return { ok: false, error: d.error ?? "error" };
-  return { ok: true, account: d.account ?? null, messages: d.messages ?? [] };
+  return { ok: true, account: d.account ?? null, messages: d.messages ?? [], nextPageToken: d.nextPageToken ?? null };
 }
 
 /** Full thread (oldest → newest) for the conversation pane. */

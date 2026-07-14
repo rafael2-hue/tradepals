@@ -202,6 +202,24 @@ function groupEmails(msgs: GmailMsg[], outgoing = false): UiThread[] {
   return out;
 }
 
+// "Load older" (WEB-421) — append an older Gmail page onto the current list. Keeps the
+// already-loaded (newer) threads and their in-place state (read/star mutations), only
+// adding threads not already shown; if a thread straddles the page boundary its older
+// message ids are merged in. Final display order is re-sorted by `lastTs` in `allItems`.
+function mergeOlderEmails(existing: UiThread[], older: UiThread[]): UiThread[] {
+  const byKey = new Map(existing.map((t) => [t.key, t]));
+  for (const t of older) {
+    const cur = byKey.get(t.key);
+    if (cur) {
+      const ids = Array.from(new Set([...(cur.msgIds ?? []), ...(t.msgIds ?? [])]));
+      byKey.set(t.key, { ...cur, msgIds: ids });
+    } else {
+      byKey.set(t.key, t);
+    }
+  }
+  return Array.from(byKey.values());
+}
+
 export default function InboxView({
   threads,
   unreadCount,
@@ -237,6 +255,9 @@ export default function InboxView({
   const [gmailAccount, setGmailAccount] = useState<string | null>(null);
   const [emailThreads, setEmailThreads] = useState<UiThread[]>([]);
   const [emailMsgs, setEmailMsgs] = useState<Record<string, GmailMsg[]>>({});
+  // "Load older emails" (WEB-421) — Gmail's own mailbox paging cursor + a fetch flag.
+  const [gmailNextToken, setGmailNextToken] = useState<string | null>(null);
+  const [loadingOlderEmails, setLoadingOlderEmails] = useState(false);
   const [connecting, startConnect] = useTransition();
   const [selectedEmails, setSelectedEmails] = useState<Set<string>>(new Set()); // bulk select (WEB-186)
   const [composing, setComposing] = useState(false); // compose modal (WEB-186)
@@ -341,16 +362,29 @@ export default function InboxView({
   // Load Gmail for the current view — `q` is a Gmail search/folder filter; `outgoing`
   // shows recipients (Sent). undefined q = inbox.
   const [refreshing, setRefreshing] = useState(false);
-  const loadGmail = useCallback(async (q?: string, outgoing = false) => {
-    const r = await listGmail(q);
+  // `pageToken` set = "load older" (WEB-421): append the older page instead of replacing,
+  // and don't tip the whole view into an error state if just the extra page fails.
+  const loadGmail = useCallback(async (q?: string, outgoing = false, pageToken?: string) => {
+    const r = await listGmail(q, pageToken);
     if (!r.ok) {
-      setGmailStatus(r.error === "not_connected" ? "off" : "error");
+      if (!pageToken) setGmailStatus(r.error === "not_connected" ? "off" : "error");
       return;
     }
     setGmailStatus("connected");
     setGmailAccount(r.account ?? null);
-    setEmailThreads(groupEmails(r.messages ?? [], outgoing));
+    setGmailNextToken(r.nextPageToken ?? null);
+    const grouped = groupEmails(r.messages ?? [], outgoing);
+    setEmailThreads((prev) => (pageToken ? mergeOlderEmails(prev, grouped) : grouped));
   }, []);
+
+  // Fetch + append the next (older) mailbox page for the active folder + search (WEB-421).
+  async function loadOlderEmails() {
+    if (!gmailNextToken) return;
+    const q = [folderCfg.q, debouncedQuery].filter(Boolean).join(" ").trim() || undefined;
+    setLoadingOlderEmails(true);
+    await loadGmail(q, folderCfg.outgoing, gmailNextToken);
+    setLoadingOlderEmails(false);
+  }
 
   // Debounce the search box, then (re)load emails for the active folder + query. The
   // folder's `q` (in:sent / archived) is ANDed with the search; "" = that folder's
@@ -911,6 +945,22 @@ export default function InboxView({
                 >
                   {loadingOlder ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                   Load older conversations
+                </button>
+              </div>
+            ) : null}
+
+            {/* Load older emails (WEB-421) — walks Gmail's own mailbox paging for the
+                active folder + search; appends the older page. Shown whenever the
+                connected mailbox reports another (older) page to fetch. */}
+            {gmailStatus === "connected" && gmailNextToken ? (
+              <div className="px-4 py-3">
+                <button
+                  onClick={loadOlderEmails}
+                  disabled={loadingOlderEmails}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-line bg-paper px-4 py-2 text-[12px] font-medium text-muted shadow-button transition-colors hover:bg-canvas hover:text-ink disabled:opacity-50"
+                >
+                  {loadingOlderEmails ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Load older emails
                 </button>
               </div>
             ) : null}
