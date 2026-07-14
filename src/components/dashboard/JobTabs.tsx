@@ -1,0 +1,64 @@
+"use client";
+
+import { useState } from "react";
+
+/**
+ * Job-detail tabbed view (WEB-425). Replaces the previous visual-only tab strip
+ * on the job record. Each panel is server-rendered on the page and passed in as a
+ * node prop; this client shell just tracks which one is shown. Overview is the
+ * default. Design tokens mirror docs/site-mockup/one-pager/15-job-detail.html
+ * (.tabs / .tab): a hairline underline strip, onyx active tab, muted rest.
+ */
+const TABS = ["Overview", "Quote", "Invoice", "Certificate", "Photos", "Activity"] as const;
+type Tab = (typeof TABS)[number];
+
+export default function JobTabs({
+  overview,
+  quote,
+  invoice,
+  certificate,
+  photos,
+  activity,
+}: {
+  overview: React.ReactNode;
+  quote: React.ReactNode;
+  invoice: React.ReactNode;
+  certificate: React.ReactNode;
+  photos: React.ReactNode;
+  activity: React.ReactNode;
+}) {
+  const [active, setActive] = useState<Tab>("Overview");
+  const panels: Record<Tab, React.ReactNode> = {
+    Overview: overview,
+    Quote: quote,
+    Invoice: invoice,
+    Certificate: certificate,
+    Photos: photos,
+    Activity: activity,
+  };
+
+  return (
+    <div>
+      <div role="tablist" aria-label="Job sections" className="flex gap-0.5 overflow-x-auto border-b border-line">
+        {TABS.map((t) => {
+          const on = active === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setActive(t)}
+              className={`-mb-px shrink-0 border-b-2 px-3 py-[7px] text-[13px] font-medium transition-colors ${
+                on ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"
+              }`}
+            >
+              {t}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4">{panels[active]}</div>
+    </div>
+  );
+}

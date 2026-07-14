@@ -1,9 +1,13 @@
 import Link from "next/link";
-import { Mail, Star, Check } from "@/lib/icons";
+import { Mail, Star, ShieldCheck } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getJob, getJobEvents, getLinkedCerts, listStaff, listAccountMembers, listLinkableCerts } from "@/lib/jobs";
-import { JOB_STATUS_META, type JobStatus } from "@/lib/jobs-types";
+import { JOB_STATUS_META } from "@/lib/jobs-types";
+import { getQuote, QUOTE_STAGE_META } from "@/lib/quotes";
+import { getInvoice, INVOICE_STATUS_META } from "@/lib/invoices";
+import { CERT_TYPE_META, type CertType } from "@/lib/certificates-types";
+import type { Quote } from "@/lib/types";
 import { listProjects } from "@/lib/projects";
 import { listJobAttachments } from "@/lib/documents";
 import { geocodeAddress } from "@/lib/geocode";
@@ -25,6 +29,8 @@ import JobRecordMenu from "@/components/dashboard/JobRecordMenu";
 import { InlineField } from "@/components/dashboard/InlineField";
 import BackfillJobGeo from "@/components/dashboard/BackfillJobGeo";
 import JobLinks from "@/components/dashboard/JobLinks";
+import JobProofOfWork from "@/components/dashboard/JobProofOfWork";
+import JobTabs from "@/components/dashboard/JobTabs";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
 export const dynamic = "force-dynamic";
@@ -39,68 +45,39 @@ function staticMapUrl(lat: number, lng: number): string {
   );
 }
 
-// ── Lifecycle flow (mock 15-job-detail.html): Enquiry · Quoted · Accepted ·
-// Scheduled · In progress · Invoice · Paid. Derived from the stored work_status;
-// "Accepted" has no distinct status so it's inferred from Scheduled-and-later
-// (FLAGGED — an approximation, not a new data source).
-const FLOW_STEPS = ["Enquiry", "Quoted", "Accepted", "Scheduled", "In progress", "Invoice", "Paid"] as const;
-function flowIndex(status: JobStatus): number {
-  switch (status) {
-    case "new":
-      return 0;
-    case "quoted":
-      return 1;
-    case "scheduled":
-      return 3;
-    case "on_the_way":
-    case "on_site":
-    case "in_progress":
-    case "awaiting_parts":
-    case "completed":
-      return 4;
-    case "invoiced":
-      return 5;
-    case "paid":
-      return 6;
-    default:
-      return 0; // cancelled — off-pipeline
-  }
+function gbp(n: number): string {
+  return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(n);
 }
 
-function FlowStepper({ status }: { status: JobStatus }) {
-  const cur = flowIndex(status);
-  return (
-    <div className="flex items-center pb-1 pt-4">
-      {FLOW_STEPS.map((label, i) => {
-        const done = i < cur;
-        const current = i === cur;
-        const circle = done
-          ? "border-green-600 bg-green-600 text-paper"
-          : current
-            ? "border-amber-600 bg-amber-600 text-paper"
-            : "border-line bg-paper text-faint";
-        const text = done ? "text-green-600" : current ? "text-amber-600" : "text-faint";
-        return (
-          <div key={label} className="flex items-center" style={i === 0 ? undefined : { flex: 1 }}>
-            {i > 0 ? (
-              <span className={`h-[1.6px] flex-1 ${i <= cur ? "bg-green-600" : "bg-line"}`} />
-            ) : null}
-            <span className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-medium ${text}`}>
-              <span className={`flex h-4 w-4 items-center justify-center rounded-full border-[1.6px] ${circle}`}>
-                {done ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : null}
-              </span>
-              {label}
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
+function fmtDate(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 }
 
-// Static tab strip (mock). Overview is the live page; the others are visual only
-// on this pass (FLAGGED — no tab routing wired here). Rendered as inert spans.
-const TABS = ["Overview", "Quote", "Invoice", "Certificate", "Photos", "Activity"] as const;
+// A quote stores a low/high estimate band. Show a range when the two differ, else
+// a single figure — matches the quotes page's `totalLabel`.
+function quoteTotalLabel(q: Quote): string {
+  const lo = q.total_estimate_low ?? 0;
+  const hi = q.total_estimate_high ?? lo;
+  return lo && hi && lo !== hi ? `${gbp(lo)} – ${gbp(hi)}` : gbp(hi || lo);
+}
+
+function quoteTotal(q: Quote): number {
+  return q.total_estimate_high || q.total_estimate_low || 0;
+}
+
+// The linked-certificate status (raw eicr_certificates.status) → display chip.
+// We only have the one status field per cert, so "what's outstanding" is derived
+// from it (no granular per-check data source on this page).
+function certStatusMeta(status: string | null): { label: string; kind: "todo" | "in_progress" | "done" } {
+  if (status === "completed") return { label: "Completed", kind: "done" };
+  if (status === "in_progress") return { label: "In progress", kind: "in_progress" };
+  return { label: "Pending", kind: "todo" };
+}
+function certOutstanding(status: string | null): string {
+  if (status === "completed") return "Issued and complete — nothing outstanding.";
+  if (status === "in_progress") return "In progress — testing schedule and client sign-off still to complete.";
+  return "Not started — inspection, testing schedule and sign-off outstanding.";
+}
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -164,6 +141,31 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   const appleMapsUrl = `https://maps.apple.com/?q=${encodeURIComponent(deepLinkQuery)}`;
   const showMap = hasGeo && !!MAPBOX_TOKEN;
   const canViewMoney = access.can("view_financials");
+
+  // Quote + Invoice tab content (read-only). WEB-413 — money is hidden server-side:
+  // only fetch these when the caller can view financials, so pricing never reaches a
+  // money-blind employee's payload. Both are existing read helpers (no new fetch path).
+  const [quoteDetail, invoiceDetail] = canViewMoney
+    ? await Promise.all([getQuote(ctx, id), getInvoice(ctx, id)])
+    : [null, null];
+  const quoteForDisplay: Quote | null = quoteDetail?.official ?? quoteDetail?.estimate ?? null;
+  const quoteLineItems = quoteForDisplay?.line_items ?? [];
+  const quoteMaterials = quoteForDisplay?.materials ?? [];
+  // Invoice amount: the real invoice row when one exists, else the job's quoted value
+  // shown as the draft amount due (mirrors the mock's "Draft" invoice state).
+  const invoiceAmount = invoiceDetail?.amount ?? job.value;
+  const invoiceStatusMeta = invoiceDetail
+    ? INVOICE_STATUS_META[invoiceDetail.status]
+    : { label: "Draft", kind: "todo" as const };
+  const invoiceSettled = invoiceDetail?.status === "paid" || invoiceDetail?.status === "refunded";
+  const quoteSubtitle = quoteDetail
+    ? `${QUOTE_STAGE_META[quoteDetail.stage].label}${quoteDetail.createdAt ? ` · created ${fmtDate(quoteDetail.createdAt)}` : ""}`
+    : "";
+  const invoiceSubtitle = invoiceDetail
+    ? [invoiceDetail.sentAt ? `Sent ${fmtDate(invoiceDetail.sentAt)}` : "Not sent yet", invoiceDetail.paidAt ? `paid ${fmtDate(invoiceDetail.paidAt)}` : null]
+        .filter(Boolean)
+        .join(" · ")
+    : "Draft · not sent yet";
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
@@ -268,55 +270,237 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   ) : null}
                 </div>
 
-                {/* Lifecycle flow — reintroduced from the mock (reverses WEB-210). */}
-                <FlowStepper status={job.status} />
+                {/* Functional tabs (WEB-425) — each panel is server-rendered here with
+                    real job data and toggled client-side by <JobTabs>. The record header
+                    above (title/status/value/actions/map) stays fixed across tabs. */}
+                <JobTabs
+                  overview={
+                    <div className="space-y-4">
+                      {/* Job description — inline-editable, renders as text (reuses job.description). */}
+                      <section className="rounded-xl border border-line p-4">
+                        <h4 className="mb-2.5 text-[12px] font-semibold text-muted">Job description</h4>
+                        <InlineField
+                          value={job.description ?? ""}
+                          placeholder="Add a description of the work"
+                          multiline
+                          onSave={async (v) => {
+                            "use server";
+                            await updateJobFields(id, { description: v });
+                          }}
+                          className="block w-full whitespace-pre-wrap text-[13px] leading-relaxed text-ink"
+                        />
+                      </section>
 
-                {/* Tab strip — Overview is live; the rest are visual only on this pass. */}
-                <div className="flex gap-0.5 border-b border-line">
-                  {TABS.map((t, i) => (
-                    <span
-                      key={t}
-                      className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-medium ${
-                        i === 0 ? "border-ink text-ink" : "border-transparent text-muted"
-                      }`}
-                    >
-                      {t}
-                    </span>
-                  ))}
-                </div>
-
-                {/* Job description — inline-editable, renders as text (reuses job.description). */}
-                <section className="rounded-xl border border-line p-4">
-                  <h4 className="mb-2.5 text-[12px] font-semibold text-muted">Job description</h4>
-                  <InlineField
-                    value={job.description ?? ""}
-                    placeholder="Add a description of the work"
-                    multiline
-                    onSave={async (v) => {
-                      "use server";
-                      await updateJobFields(id, { description: v });
-                    }}
-                    className="block w-full whitespace-pre-wrap text-[13px] leading-relaxed text-ink"
-                  />
-                </section>
-
-                {/* Line items — the mock shows the accepted quote's line items. This page
-                    doesn't load the quote breakdown (FLAGGED — data change out of scope);
-                    the single Total below is the job's stored value where visible. */}
-                <section className="rounded-xl border border-line p-4">
-                  <h4 className="mb-2.5 text-[12px] font-semibold text-muted">Line items</h4>
-                  <p className="text-[13px] text-faint">
-                    Individual line items aren&apos;t loaded on this page — see the linked Quote.
-                  </p>
-                  {canViewMoney && job.value > 0 ? (
-                    <div className="mt-2 flex items-center justify-between border-t border-line pt-2.5 text-[13px] font-semibold text-ink">
-                      <span>Total (inc. VAT)</span>
-                      <span className="tabular-nums">
-                        {new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(job.value)}
-                      </span>
+                      {/* Line items — the job's quote breakdown (read-only). Money-gated. */}
+                      {canViewMoney ? (
+                        <section className="rounded-xl border border-line p-4">
+                          <h4 className="mb-2.5 text-[12px] font-semibold text-muted">Line items</h4>
+                          {quoteLineItems.length > 0 ? (
+                            <>
+                              {quoteLineItems.map((li, i) => (
+                                <div key={i} className="flex items-center justify-between gap-3 py-1.5 text-[13px]">
+                                  <span className="min-w-0 truncate text-ink">{li.description}</span>
+                                  <span className="shrink-0 tabular-nums font-medium text-ink">
+                                    {li.estimated_cost ? gbp(li.estimated_cost) : "—"}
+                                  </span>
+                                </div>
+                              ))}
+                              {quoteForDisplay ? (
+                                <div className="mt-2 flex items-center justify-between border-t border-line pt-2.5 text-[13px] font-semibold text-ink">
+                                  <span>Total</span>
+                                  <span className="tabular-nums">{quoteTotalLabel(quoteForDisplay)}</span>
+                                </div>
+                              ) : null}
+                            </>
+                          ) : job.value > 0 ? (
+                            <div className="flex items-center justify-between text-[13px] font-semibold text-ink">
+                              <span>Total</span>
+                              <span className="tabular-nums">{gbp(job.value)}</span>
+                            </div>
+                          ) : (
+                            <p className="text-[13px] text-faint">No line items on this job yet — see the linked Quote.</p>
+                          )}
+                        </section>
+                      ) : null}
                     </div>
-                  ) : null}
-                </section>
+                  }
+                  quote={
+                    !canViewMoney ? (
+                      <p className="text-[13px] text-faint">Quote pricing isn&apos;t available on your account.</p>
+                    ) : quoteForDisplay && quoteDetail ? (
+                      <section className="rounded-xl border border-line p-4">
+                        <div className="mb-3 flex items-start justify-between gap-3 border-b border-line pb-3">
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-semibold text-ink">Quote</div>
+                            <div className="mt-0.5 text-[11.5px] text-muted">{quoteSubtitle}</div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <StatusBadge {...QUOTE_STAGE_META[quoteDetail.stage]} />
+                            {quoteDetail.invoiced ? <StatusBadge kind="done" label="Invoiced" /> : null}
+                          </div>
+                        </div>
+
+                        {quoteForDisplay.job_summary ? (
+                          <p className="mb-3 text-[13px] text-muted">{quoteForDisplay.job_summary}</p>
+                        ) : null}
+
+                        {quoteLineItems.length > 0 ? (
+                          <div>
+                            <p className="mb-1 text-[11.5px] font-medium text-faint">Labour</p>
+                            {quoteLineItems.map((li, i) => (
+                              <div key={i} className="flex items-center justify-between gap-3 py-1.5 text-[13px]">
+                                <span className="min-w-0 truncate text-ink">{li.description}</span>
+                                <span className="flex shrink-0 items-center gap-4">
+                                  <span className="text-faint">{li.estimated_hours ? `${li.estimated_hours}h` : ""}</span>
+                                  <span className="tabular-nums font-medium text-ink">{li.estimated_cost ? gbp(li.estimated_cost) : "—"}</span>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+
+                        {quoteMaterials.length > 0 ? (
+                          <div className="mt-3">
+                            <p className="mb-1 text-[11.5px] font-medium text-faint">Materials</p>
+                            {quoteMaterials.map((m, i) => (
+                              <div key={i} className="flex items-center justify-between gap-3 py-1.5 text-[13px]">
+                                <span className="min-w-0 truncate text-ink">{m.name}</span>
+                                <span className="flex shrink-0 items-center gap-4">
+                                  <span className="text-faint">{m.quantity ? `×${m.quantity}` : ""}</span>
+                                  <span className="tabular-nums font-medium text-ink">{m.estimated_cost ? gbp(m.estimated_cost) : "—"}</span>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+
+                        <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5 text-[13px] font-semibold text-ink">
+                          <span>Total</span>
+                          <span className="tabular-nums">{quoteTotalLabel(quoteForDisplay)}</span>
+                        </div>
+
+                        {quoteForDisplay.notes ? (
+                          <p className="mt-3 border-t border-line pt-3 text-[13px] text-muted">{quoteForDisplay.notes}</p>
+                        ) : null}
+
+                        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                          <Link href={`/dashboard/quotes/${id}`} className="rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas">
+                            Open full quote
+                          </Link>
+                          <a href={`/pdf/quote/${id}`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas">
+                            View PDF
+                          </a>
+                        </div>
+                      </section>
+                    ) : (
+                      <p className="text-[13px] text-faint">No quote on this job yet.</p>
+                    )
+                  }
+                  invoice={
+                    !canViewMoney ? (
+                      <p className="text-[13px] text-faint">Invoice details aren&apos;t available on your account.</p>
+                    ) : (
+                      <section className="rounded-xl border border-line p-4">
+                        <div className="mb-3 flex items-start justify-between gap-3 border-b border-line pb-3">
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-semibold text-ink">Invoice</div>
+                            <div className="mt-0.5 text-[11.5px] text-muted">{invoiceSubtitle}</div>
+                          </div>
+                          <StatusBadge {...invoiceStatusMeta} />
+                        </div>
+
+                        {/* Amount due — money figure in the blue accent (money-only), per the mock. */}
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-[13px] text-faint">Amount due</span>
+                          <span className="text-[22px] font-semibold tracking-[-0.02em] text-brand-600 tabular-nums">{gbp(invoiceAmount)}</span>
+                        </div>
+                        {invoiceDetail?.payUrl ? (
+                          <p className="mt-1 text-right text-[11.5px] text-faint">Pay link active</p>
+                        ) : null}
+
+                        {/* Send affordance — money-moving, blue. Navigates to the existing
+                            invoice editor; this tab performs no mutation itself. */}
+                        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                          {invoiceSettled ? (
+                            <Link href={`/dashboard/invoices/${id}`} className="rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas">
+                              View invoice
+                            </Link>
+                          ) : (
+                            <Link href={`/dashboard/invoices/new?job=${id}`} className="rounded-lg bg-brand-500 px-4 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-brand-600">
+                              {invoiceDetail ? "Resend invoice" : "Send invoice"}
+                            </Link>
+                          )}
+                          {invoiceDetail ? (
+                            <a href={`/dashboard/invoices/${id}/pdf`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas">
+                              Download PDF
+                            </a>
+                          ) : null}
+                        </div>
+                      </section>
+                    )
+                  }
+                  certificate={
+                    certs.length > 0 ? (
+                      <div className="space-y-4">
+                        {certs.map((c) => {
+                          const meta = CERT_TYPE_META[c.type.toLowerCase() as CertType];
+                          const st = certStatusMeta(c.status);
+                          return (
+                            <section key={c.id} className="rounded-xl border border-line p-4">
+                              <div className="mb-3 flex items-start justify-between gap-3 border-b border-line pb-3">
+                                <div className="min-w-0">
+                                  <div className="text-[13px] font-semibold text-ink">{meta?.label ?? c.type} · Certificate</div>
+                                  <div className="mt-0.5 text-[11.5px] text-muted">{meta?.full ?? "Electrical certificate"}</div>
+                                </div>
+                                <StatusBadge kind={st.kind} label={st.label} />
+                              </div>
+                              <p className="text-[10.5px] font-semibold uppercase tracking-[0.03em] text-faint">Outstanding before issue</p>
+                              <p className="mt-1.5 text-[13px] text-muted">{certOutstanding(c.status)}</p>
+                              <div className="mt-4 border-t border-line pt-3">
+                                <Link href={`/dashboard/certificates/${c.id}`} className="rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas">
+                                  Open certificate
+                                </Link>
+                              </div>
+                            </section>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-line p-6 text-center">
+                        <ShieldCheck className="mx-auto mb-2 h-5 w-5 text-faint" strokeWidth={1.7} />
+                        <p className="text-[13px] font-medium text-ink">No certificate linked yet</p>
+                        <p className="mt-1 text-[12px] text-faint">Attach one from the Linked panel on the right.</p>
+                      </div>
+                    )
+                  }
+                  photos={
+                    <div className="space-y-5">
+                      {job.photos.length > 0 ? (
+                        <div>
+                          <p className="mb-2.5 text-[11.5px] font-medium text-faint">Site photos · {job.photos.length}</p>
+                          <div className="grid grid-cols-3 gap-3">
+                            {job.photos.map((src, i) => (
+                              <a key={i} href={src} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl border border-line">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={src} alt={`Job photo ${i + 1}`} className="aspect-[4/3] w-full object-cover" />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
+                      <div>
+                        <p className="mb-2.5 text-[11.5px] font-medium text-faint">Proof of work</p>
+                        <JobProofOfWork jobId={job.id} entries={job.proofOfWork} />
+                      </div>
+                    </div>
+                  }
+                  activity={
+                    <section className="rounded-xl border border-line p-4">
+                      <h4 className="mb-2.5 text-[12px] font-semibold text-muted">Activity</h4>
+                      <JobActivity events={events} />
+                    </section>
+                  }
+                />
 
                 {/* Persist geocoded coords for address-only jobs (invisible). */}
                 {backfill ? <BackfillJobGeo jobId={id} lat={backfill.lat} lng={backfill.lng} /> : null}
