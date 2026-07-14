@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpDown, ArrowRight, Circle, Copy, Trash2, Check, Star, Archive, Link, Download, X } from "@/lib/icons";
-import { PROJECT_STATUS_META, PROJECT_STATUSES, type ProjectRow, type ProjectStatus } from "@/lib/projects-types";
+import { PROJECT_STATUS_META, PROJECT_STATUSES, type ProjectRow } from "@/lib/projects-types";
 import { updateProjectStatus, deleteProject, duplicateProject, setProjectFavourite, setProjectArchived } from "@/app/dashboard/projects/actions";
 import { StatusBadge } from "./StatusBadge";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
@@ -25,26 +25,10 @@ const BULK_BTN =
   "inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50";
 
 /**
- * Progress cell (WEB-422, 12-projects.html — onyx bar + %). Projects have NO stored
- * progress field, so this is a STATUS PROXY: only "completed" is a truthful 100%;
- * every other stage shows an empty track + "—" rather than a fabricated percentage.
- * A real 0–100 needs either a `progress` column or per-status job-count aggregation
- * in the loader (a data change — deferred, flagged).
- */
-function ProjectProgress({ status }: { status: ProjectStatus }) {
-  const done = status === "completed";
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="inline-block h-[5px] w-[66px] overflow-hidden rounded-full bg-line align-middle">
-        <span className="block h-full rounded-full bg-ink" style={{ width: done ? "100%" : "0%" }} />
-      </span>
-      <span className="text-[12px] tabular-nums text-faint">{done ? "100%" : "—"}</span>
-    </span>
-  );
-}
-
-/**
  * Projects list (WEB-98). Borderless table (#7), mirrors JobsTable.
+ *
+ * WEB-423 — the Progress column was removed (misleading placeholder: projects have
+ * no stored progress and it was a status proxy, not real data).
  *
  * WEB-383/384 — hover single-select + multi-select (Set-based, mirrors JobsTable), with a
  * bulk-action bar (set status · archive · delete · export) wired to the existing per-project
@@ -135,7 +119,6 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
       isVisible("customer"),
       isVisible("status"),
       isVisible("jobs"),
-      isVisible("progress"),
       isVisible("members"),
       isVisible("updated"),
     ].filter(Boolean).length +
@@ -212,7 +195,6 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
               {isVisible("customer") ? <th className={`${TH} hidden md:table-cell`}>Customer</th> : null}
               {isVisible("status") ? <th className={TH}>Stage</th> : null}
               {isVisible("jobs") ? <th className={`${TH} hidden text-right sm:table-cell`}>Jobs</th> : null}
-              {isVisible("progress") ? <th className={`${TH} hidden md:table-cell`}>Progress</th> : null}
               {isVisible("members") ? <th className={`${TH} hidden text-right sm:table-cell`}>Members</th> : null}
               {isVisible("updated") ? (
                 <th className={`${TH} hidden text-right md:table-cell`}>
@@ -329,11 +311,6 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                     ) : null}
                     {isVisible("jobs") ? (
                       <td className={`${TD} text-right text-muted tabular-nums hidden sm:table-cell`}>{r.jobCount}</td>
-                    ) : null}
-                    {isVisible("progress") ? (
-                      <td className={`${TD} hidden md:table-cell`}>
-                        <ProjectProgress status={r.status} />
-                      </td>
                     ) : null}
                     {isVisible("members") ? (
                       <td className={`${TD} text-right text-muted tabular-nums hidden sm:table-cell`}>{r.memberCount}</td>

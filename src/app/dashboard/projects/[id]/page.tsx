@@ -96,7 +96,6 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const displayName = project.name?.trim() || "Untitled project"; // empty new project (WEB-250)
   const client = project.clientCompany || project.customerName || null;
   const lead = project.members.find((m) => m.role === "lead")?.name ?? null;
-  const isComplete = project.status === "completed";
 
   // ── WEB-423 — record header meta line: "Client · Address · N jobs · £Value".
   // Projects carry no stored value and the job list isn't cost-aggregated, so the
@@ -161,16 +160,6 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                       <span className={p.strong ? "font-medium text-ink" : ""}>{p.text}</span>
                     </span>
                   ))}
-                </div>
-
-                {/* overall progress — status proxy (only "completed" is a true 100%).
-                    A real % + phase label need job-phase data (FLAGGED, not loaded). */}
-                <div className="mt-3 flex items-center gap-3">
-                  <span className="inline-block h-1.5 w-[220px] overflow-hidden rounded-full bg-canvas align-middle">
-                    <span className="block h-full rounded-full bg-ink" style={{ width: isComplete ? "100%" : "0%" }} />
-                  </span>
-                  <span className="text-[12px] font-medium text-ink">{isComplete ? "100%" : "—"}</span>
-                  <span className="text-[12px] text-faint">{chip.label}</span>
                 </div>
 
                 {/* Jobs in this project · N */}
