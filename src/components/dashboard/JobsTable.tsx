@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Download, ArrowUpDown, X, Check, ArrowRight, Circle, Users, BarChart3, Calendar, Copy, Tag, Star, Archive, Link, Trash2 } from "@/lib/icons";
+import { ArrowUpDown, X, Check, ArrowRight, Circle, Users, BarChart3, Calendar, Copy, Tag, Star, Archive, Link, Trash2 } from "@/lib/icons";
 import { JOB_STATUS_META, JOB_STATUS_ORDER, pickableStatuses, type JobRow, type JobStatus } from "@/lib/jobs-types";
 import { StatusBadge, PriorityBadge, LabelChip, type PriorityLevel } from "./StatusBadge";
 import { markComplete, markPaid, reassignJob, setJobStatus, updateJobMeta, duplicateJob, deleteJob, setJobFavourite, setJobArchived } from "@/app/dashboard/jobs/actions";
@@ -11,9 +11,9 @@ import { RowMenu, RowDots, CMItem, CMSub, CMSep, useCMClose } from "./ContextMen
 import Avatar from "./Avatar";
 import { useJobsFilter } from "./JobsFilter";
 import { toast } from "@/lib/toast";
-import DisplayProperties from "./DisplayProperties";
-import { useColumnVisibility, type ColumnDef } from "@/lib/use-column-visibility";
-import { T_TABLE, TH, TD, ICON_CELL, rowClass } from "@/lib/table";
+import { useColumnVisibility } from "@/lib/use-column-visibility";
+import { jobsColumns } from "@/lib/table-columns";
+import { T_TABLE, TH, TD, ICON_CELL, SEL_CELL, CHECKBOX, rowClass } from "@/lib/table";
 
 const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 const PRIORITIES: { label: string; level: PriorityLevel }[] = [
@@ -23,7 +23,7 @@ const PRIORITIES: { label: string; level: PriorityLevel }[] = [
   { label: "Low", level: "low" },
 ];
 
-type SortKey = "date" | "job" | "value";
+type SortKey = "date" | "job" | "value" | "scheduled";
 
 /** The row's primary identifier — the job's TITLE only (WEB-385). The customer name is
  *  NOT a title fallback; it shows as the subtitle underneath. Empty title → "Untitled job". */
@@ -37,6 +37,28 @@ function gbp(n: number): string {
     currency: "GBP",
     maximumFractionDigits: 0,
   }).format(n);
+}
+
+/**
+ * "Scheduled" cell (WEB-418) — when the job is due, in the mock's style: "Today 08:00",
+ * "Tomorrow 08:00", "Thu 13:00" (this week), an absolute "12 Jun" further out, "—" if
+ * unscheduled. Relative to "now" so it's rendered client-side (suppressHydrationWarning
+ * on the cell guards the SSR/client boundary).
+ */
+function formatScheduled(iso: string | null): string {
+  if (!iso) return "—";
+  const target = new Date(iso);
+  if (Number.isNaN(+target)) return "—";
+  const now = new Date();
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((+startOfDay(target) - +startOfDay(now)) / 86_400_000);
+  const time = target.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (days === 0) return `Today ${time}`;
+  if (days === 1) return `Tomorrow ${time}`;
+  if (days === -1) return `Yesterday ${time}`;
+  if (days >= 2 && days <= 6) return `${target.toLocaleDateString("en-GB", { weekday: "short" })} ${time}`;
+  if (days <= -2 && days >= -6) return `${target.toLocaleDateString("en-GB", { weekday: "short" })} ${time}`;
+  return target.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
 /** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
@@ -138,20 +160,10 @@ export default function JobsTable() {
   const [pending, startBulk] = useTransition();
   const [dragId, setDragId] = useState<string | null>(null);
 
-  // Column picker (WEB-179) — Assigned/Value only exist for the right roles.
-  const columns = useMemo<ColumnDef[]>(
-    () => [
-      { key: "job", label: "Job", always: true },
-      { key: "customer", label: "Customer" },
-      { key: "address", label: "Address" },
-      { key: "status", label: "Status" },
-      ...(isAdmin ? [{ key: "assigned", label: "Assigned" } as ColumnDef] : []),
-      ...(canViewMoney ? [{ key: "value", label: "Value" } as ColumnDef] : []),
-      { key: "date", label: "Date" },
-    ],
-    [isAdmin, canViewMoney],
-  );
-  const { isVisible, toggle, reset } = useColumnVisibility("jobs", columns);
+  // Column picker (WEB-179/418) — mock order, Value/Assignee role-gated. Shared with
+  // the header's View sliders toggle (JobsToolbar) via the per-table store.
+  const columns = useMemo(() => jobsColumns(isAdmin, canViewMoney), [isAdmin, canViewMoney]);
+  const { isVisible } = useColumnVisibility("jobs", columns);
 
   const sorted = useMemo(() => {
     const out = [...filtered];
@@ -159,6 +171,8 @@ export default function JobsTable() {
       let cmp = 0;
       if (sort.key === "job") cmp = jobTitle(a).localeCompare(jobTitle(b));
       else if (sort.key === "value") cmp = a.value - b.value;
+      else if (sort.key === "scheduled")
+        cmp = (a.scheduledAt ? +new Date(a.scheduledAt) : 0) - (b.scheduledAt ? +new Date(b.scheduledAt) : 0);
       else cmp = (a.createdAt ? +new Date(a.createdAt) : 0) - (b.createdAt ? +new Date(b.createdAt) : 0);
       return cmp * sort.dir;
     });
@@ -166,7 +180,9 @@ export default function JobsTable() {
   }, [filtered, sort]);
 
   function toggleSort(key: SortKey) {
-    setSort((s) => (s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: key === "job" ? 1 : -1 }));
+    setSort((s) =>
+      s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: key === "job" || key === "scheduled" ? 1 : -1 },
+    );
   }
 
   function exportRows(list: JobRow[], filename: string) {
@@ -330,27 +346,27 @@ export default function JobsTable() {
         </div>
       ) : (
         <>
-          {/* Column picker (WEB-179) — list view only (the board has no columns). */}
-          <div className="mb-3 flex justify-end">
-            <DisplayProperties columns={columns} isVisible={isVisible} toggle={toggle} reset={reset} />
-          </div>
-          {/* WEB-383 — no -mx-5 gutter bleed: it pushed the leading select column into the
+          {/* WEB-418 — the standalone "Display" pill is gone; its column options now live
+              in the header's View sliders toggle (JobsToolbar). The table hugs the card's
+              top hairline with nothing between it and the header divider.
+              WEB-383 — no -mx-5 gutter bleed: it pushed the leading select column into the
               clipped bleed so the checkbox never showed. Sits in-flow, matching Certificates. */}
           <div>
             <table className={T_TABLE}>
               <thead>
                 <tr className="text-faint">
-                  {/* WEB-383 — dedicated leading checkbox column (matches Projects/Customers/
-                      Certificates), always visible so the select affordance is obvious. */}
-                  <th className={`${ICON_CELL} w-9`}>
+                  {/* WEB-383/418 — narrow leading checkbox column (matches Projects/Customers/
+                      Certificates), hugging the left edge like the mock. */}
+                  <th className={SEL_CELL}>
                     <input
                       type="checkbox"
                       checked={allSelected}
                       onChange={toggleAll}
                       aria-label="Select all jobs"
-                      className="h-3.5 w-3.5 cursor-pointer accent-ink align-middle"
+                      className={CHECKBOX}
                     />
                   </th>
+                  {/* Mock order (WEB-418): Job · Customer · Address · Status · Scheduled · Value · Assignee. */}
                   <th className={TH}>
                     <button onClick={() => toggleSort("job")} className="flex items-center gap-1 hover:text-ink">
                       Job <ArrowUpDown className="h-3 w-3" />
@@ -359,7 +375,13 @@ export default function JobsTable() {
                   {isVisible("customer") ? <th className={`${TH} hidden md:table-cell`}>Customer</th> : null}
                   {isVisible("address") ? <th className={`${TH} hidden lg:table-cell`}>Address</th> : null}
                   {isVisible("status") ? <th className={TH}>Status</th> : null}
-                  {isAdmin && isVisible("assigned") ? <th className={`${TH} hidden md:table-cell`}>Assigned</th> : null}
+                  {isVisible("scheduled") ? (
+                    <th className={`${TH} hidden md:table-cell`}>
+                      <button onClick={() => toggleSort("scheduled")} className="flex items-center gap-1 hover:text-ink">
+                        Scheduled <ArrowUpDown className="h-3 w-3" />
+                      </button>
+                    </th>
+                  ) : null}
                   {canViewMoney && isVisible("value") ? (
                     <th className={`${TH} hidden text-right sm:table-cell`}>
                       <button onClick={() => toggleSort("value")} className="ml-auto flex items-center gap-1 hover:text-ink">
@@ -367,13 +389,7 @@ export default function JobsTable() {
                       </button>
                     </th>
                   ) : null}
-                  {isVisible("date") ? (
-                    <th className={`${TH} hidden text-right md:table-cell`}>
-                      <button onClick={() => toggleSort("date")} className="ml-auto flex items-center gap-1 hover:text-ink">
-                        Date <ArrowUpDown className="h-3 w-3" />
-                      </button>
-                    </th>
-                  ) : null}
+                  {isAdmin && isVisible("assigned") ? <th className={`${TH} hidden md:table-cell`}>Assignee</th> : null}
                   <th className="w-8 px-2" />
                 </tr>
               </thead>
@@ -466,13 +482,13 @@ export default function JobsTable() {
                         onClick={() => router.push(`/dashboard/jobs/${r.id}`)}
                         className={rowClass(selected.has(r.id))}
                       >
-                        <td className={`${ICON_CELL} w-9`} onClick={(e) => e.stopPropagation()}>
+                        <td className={SEL_CELL} onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             checked={selected.has(r.id)}
                             onChange={() => toggleRow(r.id)}
                             aria-label={`Select ${r.customer}`}
-                            className={`h-3.5 w-3.5 cursor-pointer accent-ink align-middle transition-opacity ${
+                            className={`${CHECKBOX} transition-opacity ${
                               selected.has(r.id) || hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                             }`}
                           />
@@ -506,6 +522,16 @@ export default function JobsTable() {
                             </Menu>
                           </td>
                         ) : null}
+                        {isVisible("scheduled") ? (
+                          <td className={`${TD} text-muted hidden md:table-cell`} suppressHydrationWarning>
+                            {formatScheduled(r.scheduledAt)}
+                          </td>
+                        ) : null}
+                        {canViewMoney && isVisible("value") ? (
+                          <td className={`${TD} text-right text-ink tabular-nums hidden sm:table-cell`}>
+                            {r.value ? gbp(r.value) : "—"}
+                          </td>
+                        ) : null}
                         {isAdmin && isVisible("assigned") ? (
                           <td className={`${TD} hidden md:table-cell`} onClick={(e) => e.stopPropagation()}>
                             <Menu>
@@ -525,18 +551,6 @@ export default function JobsTable() {
                                 ))}
                               </MenuItems>
                             </Menu>
-                          </td>
-                        ) : null}
-                        {canViewMoney && isVisible("value") ? (
-                          <td className={`${TD} text-right text-ink tabular-nums hidden sm:table-cell`}>
-                            {r.value ? gbp(r.value) : "—"}
-                          </td>
-                        ) : null}
-                        {isVisible("date") ? (
-                          <td className={`${TD} text-right text-faint tabular-nums hidden md:table-cell`}>
-                            {r.createdAt
-                              ? new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
-                              : "—"}
                           </td>
                         ) : null}
                         <td className={`${ICON_CELL} text-right`} onClick={(e) => e.stopPropagation()}>

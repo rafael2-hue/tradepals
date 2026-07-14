@@ -34,6 +34,15 @@ export const TD = "px-2.5 py-2 text-[13px]";
 /** Narrow leading (checkbox) / trailing (⋯) cell — matches the row height. */
 export const ICON_CELL = "px-2 py-2";
 
+/** Leading multi-select cell (WEB-418) — a tight, left-hugging column so the first
+ *  data column sits close to the card's left edge like the mock (no wide reserved
+ *  gutter). Pairs with a small `h-3 w-3` checkbox, vertically centred in the row. */
+export const SEL_CELL = "w-6 pl-1 pr-1 py-2 align-middle";
+
+/** The multi-select checkbox itself — small + understated (mock has no heavy control),
+ *  onyx accent (never blue — money-only, rule #2). Append the opacity/hover logic. */
+export const CHECKBOX = "h-3 w-3 cursor-pointer accent-ink align-middle";
+
 /** Row base — pointer + the rounded row ends (the highlight is cleanly rounded). */
 export const ROW =
   "group cursor-pointer transition-colors [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg";

@@ -104,7 +104,8 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-2.5">
-          <DisplayProperties columns={INVOICE_COLUMNS} isVisible={isVisible} toggle={toggle} reset={reset} />
+          {/* WEB-418 — icon-only sliders toggle (no standalone "Display" text pill). */}
+          <DisplayProperties columns={INVOICE_COLUMNS} isVisible={isVisible} toggle={toggle} reset={reset} label={false} />
           <button
             onClick={exportCsv}
             className="flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"

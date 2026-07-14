@@ -16,9 +16,9 @@ import { LabelChip } from "./StatusBadge";
 import { useAuth } from "./AuthProvider";
 import { useCustomersFilter } from "./CustomersFilter";
 import { toast } from "@/lib/toast";
-import DisplayProperties from "./DisplayProperties";
-import { useColumnVisibility, type ColumnDef } from "@/lib/use-column-visibility";
-import { T_TABLE, TH, TD, ICON_CELL, rowClass } from "@/lib/table";
+import { useColumnVisibility } from "@/lib/use-column-visibility";
+import { customersColumns } from "@/lib/table-columns";
+import { T_TABLE, TH, TD, ICON_CELL, SEL_CELL, CHECKBOX, rowClass } from "@/lib/table";
 
 function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", {
@@ -141,18 +141,10 @@ export default function CustomersTable() {
     URL.revokeObjectURL(url);
   }
 
-  // Column picker (WEB-179) — value column only exists when the user can see money.
-  const columns = useMemo<ColumnDef[]>(
-    () => [
-      { key: "customer", label: "Customer", always: true },
-      { key: "contact", label: "Contact" },
-      { key: "address", label: "Address" },
-      { key: "jobs", label: "Jobs" },
-      ...(canViewMoney ? [{ key: "value", label: "Lifetime value" } as ColumnDef] : []),
-    ],
-    [canViewMoney],
-  );
-  const { isVisible, toggle, reset } = useColumnVisibility("customers", columns);
+  // Column picker (WEB-179/418) — value column only exists when the user can see money.
+  // Shared with the header's Filter & view sliders toggle (CustomersActions).
+  const columns = useMemo(() => customersColumns(canViewMoney), [canViewMoney]);
+  const { isVisible } = useColumnVisibility("customers", columns);
   const colCount =
     2 +
     [isVisible("contact"), isVisible("address"), isVisible("jobs"), canViewMoney && isVisible("value")].filter(Boolean)
@@ -161,9 +153,8 @@ export default function CustomersTable() {
 
   return (
     <div>
-      <div className="mb-3 flex justify-end">
-        <DisplayProperties columns={columns} isVisible={isVisible} toggle={toggle} reset={reset} />
-      </div>
+      {/* WEB-418 — the standalone "Display" pill is gone; column options live in the
+          header's Filter & view sliders toggle (CustomersActions). Table hugs the top. */}
       {/* Bulk-action bar (WEB-384) — appears when ≥1 row is selected. */}
       {hasSelection ? (
         <div className="mb-3 flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-canvas px-4 py-2.5">
@@ -204,13 +195,13 @@ export default function CustomersTable() {
       <table className={T_TABLE}>
         <thead>
           <tr className="text-faint">
-            <th className={`${ICON_CELL} w-9`}>
+            <th className={SEL_CELL}>
               <input
                 type="checkbox"
                 checked={allSelected}
                 onChange={toggleAll}
                 aria-label="Select all customers"
-                className="h-3.5 w-3.5 cursor-pointer accent-ink align-middle"
+                className={CHECKBOX}
               />
             </th>
             <th className={TH}>
@@ -291,13 +282,13 @@ export default function CustomersTable() {
                     onClick={() => router.push(`/dashboard/customers/${encodeURIComponent(c.key)}`)}
                     className={rowClass(isSel)}
                   >
-                    <td className={`${ICON_CELL} w-9`} onClick={(e) => e.stopPropagation()}>
+                    <td className={SEL_CELL} onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={isSel}
                         onChange={() => toggleRow(c.key)}
                         aria-label={`Select ${c.name}`}
-                        className={`h-3.5 w-3.5 cursor-pointer accent-ink align-middle transition-opacity ${
+                        className={`${CHECKBOX} transition-opacity ${
                           isSel || hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                         }`}
                       />
