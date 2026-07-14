@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Mail } from "@/lib/icons";
+import { Mail, Star, Check } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getJob, getJobEvents, getLinkedCerts, listStaff, listAccountMembers, listLinkableCerts } from "@/lib/jobs";
+import { JOB_STATUS_META, type JobStatus } from "@/lib/jobs-types";
 import { listProjects } from "@/lib/projects";
 import { listJobAttachments } from "@/lib/documents";
 import { geocodeAddress } from "@/lib/geocode";
@@ -17,13 +18,12 @@ import PassLead from "@/components/dashboard/PassLead";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import Panel from "@/components/dashboard/Panel";
 import PageHeader from "@/components/dashboard/PageHeader";
+import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
 import JobProperties from "@/components/dashboard/JobProperties";
 import JobRecordMenu from "@/components/dashboard/JobRecordMenu";
 import { InlineField } from "@/components/dashboard/InlineField";
-import AddressField from "@/components/dashboard/AddressField";
 import BackfillJobGeo from "@/components/dashboard/BackfillJobGeo";
-import JobProofOfWork from "@/components/dashboard/JobProofOfWork";
 import JobLinks from "@/components/dashboard/JobLinks";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
@@ -38,6 +38,69 @@ function staticMapUrl(lat: number, lng: number): string {
     `?access_token=${MAPBOX_TOKEN}`
   );
 }
+
+// ── Lifecycle flow (mock 15-job-detail.html): Enquiry · Quoted · Accepted ·
+// Scheduled · In progress · Invoice · Paid. Derived from the stored work_status;
+// "Accepted" has no distinct status so it's inferred from Scheduled-and-later
+// (FLAGGED — an approximation, not a new data source).
+const FLOW_STEPS = ["Enquiry", "Quoted", "Accepted", "Scheduled", "In progress", "Invoice", "Paid"] as const;
+function flowIndex(status: JobStatus): number {
+  switch (status) {
+    case "new":
+      return 0;
+    case "quoted":
+      return 1;
+    case "scheduled":
+      return 3;
+    case "on_the_way":
+    case "on_site":
+    case "in_progress":
+    case "awaiting_parts":
+    case "completed":
+      return 4;
+    case "invoiced":
+      return 5;
+    case "paid":
+      return 6;
+    default:
+      return 0; // cancelled — off-pipeline
+  }
+}
+
+function FlowStepper({ status }: { status: JobStatus }) {
+  const cur = flowIndex(status);
+  return (
+    <div className="flex items-center pb-1 pt-4">
+      {FLOW_STEPS.map((label, i) => {
+        const done = i < cur;
+        const current = i === cur;
+        const circle = done
+          ? "border-green-600 bg-green-600 text-paper"
+          : current
+            ? "border-amber-600 bg-amber-600 text-paper"
+            : "border-line bg-paper text-faint";
+        const text = done ? "text-green-600" : current ? "text-amber-600" : "text-faint";
+        return (
+          <div key={label} className="flex items-center" style={i === 0 ? undefined : { flex: 1 }}>
+            {i > 0 ? (
+              <span className={`h-[1.6px] flex-1 ${i <= cur ? "bg-green-600" : "bg-line"}`} />
+            ) : null}
+            <span className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-medium ${text}`}>
+              <span className={`flex h-4 w-4 items-center justify-center rounded-full border-[1.6px] ${circle}`}>
+                {done ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : null}
+              </span>
+              {label}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// Static tab strip (mock). Overview is the live page; the others are visual only
+// on this pass (FLAGGED — no tab routing wired here). Rendered as inert spans.
+const TABS = ["Overview", "Quote", "Invoice", "Certificate", "Photos", "Activity"] as const;
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -70,9 +133,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     );
   }
 
-  // WEB-385 — the job's name is its title (job_summary) ONLY; the customer name must
-  // never stand in as the title (it shows in the Customer block instead).
+  // WEB-385 — the job's name is its title (job_summary) ONLY.
   const displayName = job.jobSummary || "Untitled job";
+  const statusMeta = JOB_STATUS_META[job.status];
   // Linked project (WEB-222) — derive the name from the projects list.
   const linkedProject = job.projectId
     ? { id: job.projectId, name: projects.find((p) => p.id === job.projectId)?.name ?? "Project" }
@@ -82,9 +145,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   const assigneeName = assignedMember?.name ?? "Unassigned";
   const assigneeAvatar = assignedMember?.avatarUrl ?? null;
 
-  // Location (WEB-215). Prefer the stored coords; if a job has an address but no
-  // coords (older free-typed addresses, e.g. manual jobs), geocode it server-side
-  // so the map renders now — and persist the result once via <BackfillJobGeo>.
+  // Location (WEB-215) — prefer stored coords; geocode an address-only job so the
+  // map renders now, and persist the result once via <BackfillJobGeo>.
   let geoLat = job.lat;
   let geoLng = job.lng;
   let backfill: { lat: number; lng: number } | null = null;
@@ -97,11 +159,11 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     }
   }
   const hasGeo = geoLat != null && geoLng != null;
-  // Open-in-Maps deep links use the street ADDRESS (Round 2) — sending coords makes
-  // Google show raw lat/lng. lat/lng stay only for the static map image (the pin).
   const deepLinkQuery = job.address || (hasGeo ? `${geoLat},${geoLng}` : "");
   const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(deepLinkQuery)}`;
   const appleMapsUrl = `https://maps.apple.com/?q=${encodeURIComponent(deepLinkQuery)}`;
+  const showMap = hasGeo && !!MAPBOX_TOKEN;
+  const canViewMoney = access.can("view_financials");
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
@@ -124,26 +186,21 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             </>
           }
         />
-        {/* No lifecycle stepper (WEB-210) — Status is owned by the Properties panel (WEB-188). */}
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 sm:gap-5">
           <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-5">
-            {/* Main panel — everything inline-editable (WEB-212) */}
+            {/* Main panel — rebuilt to 15-job-detail.html. The map (WEB-215) and the
+                money actions (Mark paid / Send invoice) are retained real features that
+                the static mock doesn't depict. */}
             <Panel className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto">
-              <div className="space-y-6 p-5 sm:p-6">
-                {/* Header region — title + value + actions, with a self-contained location
-                    map in the top-right white space. The map is absolutely positioned (out
-                    of flow, fixed footprint) so its size never reflows the text; the text
-                    reserves right padding to clear it, and min-height keeps it from
-                    overlapping the section below (WEB-215). */}
-                <div className={`relative ${hasGeo && MAPBOX_TOKEN ? "min-h-[154px]" : ""}`}>
-                  <div className={`space-y-6 ${hasGeo && MAPBOX_TOKEN ? "pr-[196px]" : ""}`}>
-                    {/* Summary — title + value */}
-                    <div className="space-y-2">
-                      {/* The heading IS the job's TITLE (job_summary) — WEB-385 (reverses WEB-214,
-                          which bound this to customer_name). ONLY this input sets the job's name;
-                          the customer's name/phone/email/address live in the Customer block below
-                          and never become the title. Editing this propagates to the breadcrumb +
-                          the Schedule. Empty → "Add a title" (the job reads as "Untitled job"). */}
+              <div className="space-y-5 p-5 sm:p-6">
+                {/* Header region — title/status/star + value + actions; the location map
+                    sits in the top-right white space (absolute, fixed footprint). */}
+                <div className={`relative ${showMap ? "min-h-[154px]" : ""}`}>
+                  <div className={`space-y-4 ${showMap ? "pr-[196px]" : ""}`}>
+                    {/* rec-top — title (inline-editable, renders as text) + status chip +
+                        favourite star. Favourite state isn't loaded on the job detail, so
+                        the star is a muted placeholder (FLAGGED, not invented). */}
+                    <div className="flex items-center gap-3">
                       <InlineField
                         id="job-title"
                         value={job.jobSummary ?? ""}
@@ -153,33 +210,34 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                           "use server";
                           await updateJobFields(id, { jobSummary: v });
                         }}
-                        className="-ml-1 text-[22px] font-medium tracking-[-0.02em] text-ink"
+                        className="-ml-1 text-[17px] font-semibold tracking-[-0.01em] text-ink"
                       />
-                      {access.can("view_financials") ? (
-                        <div className="flex items-center gap-2">
-                          <span className="text-[12px] text-faint">Value</span>
-                          <InlineField
-                            value={job.value ? String(job.value) : ""}
-                            placeholder="Add a value"
-                            inputType="number"
-                            money
-                            onSave={async (v) => {
-                              "use server";
-                              await updateJobFields(id, { value: Number(v) || 0 });
-                            }}
-                            className="text-[18px] font-medium text-ink"
-                          />
-                        </div>
-                      ) : null}
+                      <StatusBadge kind={statusMeta.kind} label={statusMeta.label} tint={statusMeta.tint} />
+                      <Star className="h-3.5 w-3.5 shrink-0 text-faint" aria-hidden />
                     </div>
 
-                    {/* Actions — Refer aligns to the buttons' top baseline (items-start), not
-                        centered against the buttons + helper-text column (WEB-224). */}
+                    {canViewMoney ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[12px] text-faint">Value</span>
+                        <InlineField
+                          value={job.value ? String(job.value) : ""}
+                          placeholder="Add a value"
+                          inputType="number"
+                          money
+                          onSave={async (v) => {
+                            "use server";
+                            await updateJobFields(id, { value: Number(v) || 0 });
+                          }}
+                          className="text-[18px] font-medium text-ink"
+                        />
+                      </div>
+                    ) : null}
+
                     <div className="flex flex-wrap items-start gap-2">
                       <JobActions
                         jobId={job.id}
-                        canMarkPaid={access.can("view_financials")}
-                        canSendInvoice={access.can("view_financials") && job.value > 0 && job.status !== "paid"}
+                        canMarkPaid={canViewMoney}
+                        canSendInvoice={canViewMoney && job.value > 0 && job.status !== "paid"}
                         invoiceSent={job.status === "invoiced"}
                         isPaid={job.status === "paid"}
                         isCompleted={job.completed}
@@ -188,7 +246,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                     </div>
                   </div>
 
-                  {hasGeo && MAPBOX_TOKEN ? (
+                  {showMap ? (
                     <div className="absolute right-0 top-0">
                       <div className="relative h-[150px] w-[180px] overflow-hidden rounded-xl border border-line shadow-button">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -198,22 +256,10 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                           className="h-full w-full object-cover"
                         />
                         <div className="absolute bottom-1 left-1 flex gap-1">
-                          <a
-                            href={googleMapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Open in Google Maps"
-                            className="rounded-md border border-line bg-paper/95 px-2 py-0.5 text-[11px] font-medium text-ink shadow-button backdrop-blur-sm transition-colors hover:bg-canvas"
-                          >
+                          <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" title="Open in Google Maps" className="rounded-md border border-line bg-paper/95 px-2 py-0.5 text-[11px] font-medium text-ink shadow-button backdrop-blur-sm transition-colors hover:bg-canvas">
                             Google
                           </a>
-                          <a
-                            href={appleMapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Open in Apple Maps"
-                            className="rounded-md border border-line bg-paper/95 px-2 py-0.5 text-[11px] font-medium text-ink shadow-button backdrop-blur-sm transition-colors hover:bg-canvas"
-                          >
+                          <a href={appleMapsUrl} target="_blank" rel="noopener noreferrer" title="Open in Apple Maps" className="rounded-md border border-line bg-paper/95 px-2 py-0.5 text-[11px] font-medium text-ink shadow-button backdrop-blur-sm transition-colors hover:bg-canvas">
                             Apple
                           </a>
                         </div>
@@ -222,65 +268,26 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   ) : null}
                 </div>
 
-                {/* Customer — editable */}
-                <section>
-                  <h2 className="mb-2 text-[13px] font-semibold text-ink">Customer</h2>
-                  <dl className="grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2">
-                    <EditRow label="Name">
-                      <InlineField
-                        value={job.customer}
-                        placeholder="Add a name"
-                        onSave={async (v) => {
-                          "use server";
-                          await updateJobFields(id, { customerName: v });
-                        }}
-                      />
-                    </EditRow>
-                    <EditRow label="Phone">
-                      <InlineField
-                        value={job.phone ?? ""}
-                        placeholder="Add a phone"
-                        inputType="tel"
-                        onSave={async (v) => {
-                          "use server";
-                          await updateJobFields(id, { customerPhone: v });
-                        }}
-                      />
-                    </EditRow>
-                    <EditRow label="Email">
-                      <InlineField
-                        value={job.email ?? ""}
-                        placeholder="Add an email"
-                        inputType="email"
-                        onSave={async (v) => {
-                          "use server";
-                          await updateJobFields(id, { customerEmail: v });
-                        }}
-                      />
-                    </EditRow>
-                    <EditRow label="Address">
-                      <AddressField
-                        value={job.address}
-                        placeholder="Add an address"
-                        onSave={async (sel) => {
-                          "use server";
-                          // WEB-308: a typed save has null coords — clear the old
-                          // ones (BackfillJobGeo re-geocodes from the new text).
-                          return await updateJobFields(id, {
-                            customerAddress: sel.address,
-                            customerLat: sel.lat,
-                            customerLng: sel.lng,
-                            customerAddressVerified: sel.lat != null,
-                          });
-                        }}
-                      />
-                    </EditRow>
-                  </dl>
-                </section>
+                {/* Lifecycle flow — reintroduced from the mock (reverses WEB-210). */}
+                <FlowStepper status={job.status} />
 
-                {/* Job details / original request — editable */}
-                <section>
-                  <h2 className="mb-2 text-[13px] font-semibold text-ink">Job details</h2>
+                {/* Tab strip — Overview is live; the rest are visual only on this pass. */}
+                <div className="flex gap-0.5 border-b border-line">
+                  {TABS.map((t, i) => (
+                    <span
+                      key={t}
+                      className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-medium ${
+                        i === 0 ? "border-ink text-ink" : "border-transparent text-muted"
+                      }`}
+                    >
+                      {t}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Job description — inline-editable, renders as text (reuses job.description). */}
+                <section className="rounded-xl border border-line p-4">
+                  <h4 className="mb-2.5 text-[12px] font-semibold text-muted">Job description</h4>
                   <InlineField
                     value={job.description ?? ""}
                     placeholder="Add a description of the work"
@@ -289,24 +296,34 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                       "use server";
                       await updateJobFields(id, { description: v });
                     }}
-                    className="block w-full whitespace-pre-wrap text-[13px] text-muted"
+                    className="block w-full whitespace-pre-wrap text-[13px] leading-relaxed text-ink"
                   />
                 </section>
 
-                {/* Proof of work — before/after photos + what was done, under Job details (WEB-216) */}
-                <section>
-                  <h2 className="mb-2 text-[13px] font-semibold text-ink">Proof of work</h2>
-                  <JobProofOfWork jobId={job.id} entries={job.proofOfWork} />
+                {/* Line items — the mock shows the accepted quote's line items. This page
+                    doesn't load the quote breakdown (FLAGGED — data change out of scope);
+                    the single Total below is the job's stored value where visible. */}
+                <section className="rounded-xl border border-line p-4">
+                  <h4 className="mb-2.5 text-[12px] font-semibold text-muted">Line items</h4>
+                  <p className="text-[13px] text-faint">
+                    Individual line items aren&apos;t loaded on this page — see the linked Quote.
+                  </p>
+                  {canViewMoney && job.value > 0 ? (
+                    <div className="mt-2 flex items-center justify-between border-t border-line pt-2.5 text-[13px] font-semibold text-ink">
+                      <span>Total (inc. VAT)</span>
+                      <span className="tabular-nums">
+                        {new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(job.value)}
+                      </span>
+                    </div>
+                  ) : null}
                 </section>
 
-                {/* The map is the header thumbnail + its expand modal (Round 2) — no
-                    duplicate Location block here. This invisible trigger just persists
-                    geocoded coords for address-only jobs. */}
+                {/* Persist geocoded coords for address-only jobs (invisible). */}
                 {backfill ? <BackfillJobGeo jobId={id} lat={backfill.lat} lng={backfill.lng} /> : null}
               </div>
             </Panel>
 
-            {/* Context — collapsible cards. Properties owns Status + the single Assignee. */}
+            {/* Context — Properties · Linked · Notes · Activity (functional cards). */}
             <RecordAside>
               <div className="flex shrink-0 flex-col gap-4 lg:w-[360px] lg:min-h-0 lg:overflow-y-auto">
                 <CollapsibleCard title="Properties">
@@ -317,7 +334,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                     assigneeName={assigneeName}
                     assigneeAvatar={assigneeAvatar}
                     status={job.status}
-                    canViewMoney={access.can("view_financials")}
+                    canViewMoney={canViewMoney}
                     customer={job.customer}
                     contacts={contacts}
                     priority={job.priority}
@@ -370,7 +387,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                     jobId={job.id}
                     ownerId={job.electricianId}
                     hasQuote={access.can("create_quotes") && job.value > 0}
-                    showInvoice={access.can("view_financials") && (job.status === "invoiced" || job.status === "paid")}
+                    showInvoice={canViewMoney && (job.status === "invoiced" || job.status === "paid")}
                     certs={certs}
                     linkableCerts={linkableCerts}
                     linkedProject={linkedProject}
@@ -391,15 +408,6 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           </div>
         </div>
       </RecordDetailsProvider>
-    </div>
-  );
-}
-
-function EditRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 py-0.5">
-      <dt className="w-16 shrink-0 text-[12px] text-faint">{label}</dt>
-      <dd className="min-w-0 flex-1 text-[13px] text-ink">{children}</dd>
     </div>
   );
 }
