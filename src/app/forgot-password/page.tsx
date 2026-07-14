@@ -20,8 +20,8 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setError(null);
     setLoading(true);
-    // WEB-53 — branded reset email via the send-password-reset edge fn (not Supabase's
-    // generic default). The link still routes through /auth/callback → /auth/reset.
+    // WEB-417 — sends the recovery email; the link routes through
+    // /auth/callback → /auth/reset to set a new password.
     const { error } = await requestPasswordReset(email, window.location.origin);
     if (error) {
       setError(error);

@@ -45,10 +45,11 @@ This is an app, not a marketing site. **No H1 page title or descriptive subheadl
 
 ## Auth surfaces — the 40/60 split (WEB-412)
 
-Signup, login, onboarding and forgot-password all render through one shared shell, `components/auth/AuthShell.tsx`:
+Signup, login, onboarding, forgot-password and reset all render through one shared shell, `components/auth/AuthShell.tsx`:
 
-- **LEFT 40%** is an **onyx `#0D0D0D` brand panel** — logo top-left, the slogan "The workflow tool for electricians" in the middle, the "TradePals" wordmark bottom-left. It is a **fixed brand lockup**: unlike the rest of the app it does **NOT** invert by theme — it always renders onyx with white text (explicit `bg-[#0d0d0d]` + `text-white`, not the semantic ink/paper tokens that flip). Same rationale as the force-light print artifacts. Hidden below `lg` (the form goes full-width).
-- **RIGHT 60%** is the interactive column: OAuth (Google + Apple) at the top, then the fields. Signup's verification-code entry is **step 2 in the same right panel** (not a new page). The primary CTA is **onyx** (`bg-ink` / `text-paper`) — never blue (blue stays money-only). Inputs + buttons use the tight `rounded-xl` radius, not pills.
+- **LEFT 40%** is an **onyx `#0D0D0D` brand panel** — the slogan "The workflow tool for electricians" in the middle and the **brand lockup (logo + "TradePals" wordmark, together) bottom-left** (WEB-417 moved the logo down beside the wordmark; it is no longer a separate top-left mark). It is a **fixed brand lockup**: unlike the rest of the app it does **NOT** invert by theme — it always renders onyx with white text (explicit `bg-[#0d0d0d]` + `text-white`, not the semantic ink/paper tokens that flip). Same rationale as the force-light print artifacts. Hidden below `lg` (the form goes full-width).
+- **RIGHT 60%** is the interactive column: OAuth (Google + Apple) at the top, then the fields. Signup's verification-code entry is **step 2 in the same right panel** (not a new page). The primary CTA is **onyx** (`bg-ink` / `text-paper`) — never blue (blue stays money-only). Inputs + buttons use the tight `rounded-xl` radius, not pills. Password fields carry a neutral **show/hide eye toggle** (`components/auth/PasswordField.tsx`). Signup + login close with on-brand legal fine print — "By continuing, you agree to TradePals's [Terms of Service] and [Privacy Policy]." — linking the real `/terms` + `/privacy` routes (`AuthLegal`, neutral, never money-blue).
+- **Forgot / reset**: login shows a "Forgot password?" link under the password field → `/forgot-password` (native `resetPasswordForEmail`) → emailed link routes through `/auth/callback?next=/auth/reset` → the on-brand `/auth/reset` set-new-password screen.
 
 Signup is **company-first**: First/Last name · Company name · Company email · Company phone · Password. **Company email hard-rejects free/personal domains** (`lib/consumer-domains.ts`, shared client + server). OAuth is exempt from that check.
 

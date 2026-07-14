@@ -104,6 +104,8 @@ import {
   ChatCircleText as _ChatCircleText,
   BatteryCharging as _BatteryCharging,
   Broadcast as _Broadcast,
+  Eye as _Eye,
+  EyeSlash as _EyeSlash,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -224,3 +226,5 @@ export const ListChecks = reg(_ListChecks);
 export const ArrowCounterClockwise = reg(_ArrowCounterClockwise);
 export const BatteryCharging = reg(_BatteryCharging);
 export const Broadcast = reg(_Broadcast);
+export const Eye = reg(_Eye);
+export const EyeSlash = reg(_EyeSlash);

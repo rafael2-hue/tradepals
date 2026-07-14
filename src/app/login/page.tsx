@@ -3,7 +3,8 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import AuthShell from "@/components/auth/AuthShell";
+import AuthShell, { AuthLegal } from "@/components/auth/AuthShell";
+import PasswordField from "@/components/auth/PasswordField";
 import OAuthButtons from "@/components/dashboard/OAuthButtons";
 import { createClient } from "@/lib/supabase/client";
 import { bootstrapAccount } from "@/app/auth/actions";
@@ -64,15 +65,20 @@ function LoginForm() {
           placeholder="you@yourcompany.co.uk"
           className={FIELD}
         />
-        <input
-          type="password"
-          required
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password"
-          className={FIELD}
-        />
+        <div>
+          <PasswordField
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Password"
+          />
+          <div className="mt-2 text-right">
+            <Link href="/forgot-password" className="text-[13px] text-muted hover:text-ink">
+              Forgot password?
+            </Link>
+          </div>
+        </div>
 
         {error ? (
           <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[13px] text-red-600">{error}</p>
@@ -83,14 +89,14 @@ function LoginForm() {
         </button>
       </form>
 
-      <div className="mt-5 flex items-center justify-between text-[13px]">
-        <Link href="/forgot-password" className="text-muted hover:text-ink">
-          Forgot password?
-        </Link>
+      <p className="mt-5 text-[13px] text-faint">
+        New to TradePals?{" "}
         <Link href="/signup" className="font-medium text-ink hover:underline">
           Create account
         </Link>
-      </div>
+      </p>
+
+      <AuthLegal />
     </div>
   );
 }

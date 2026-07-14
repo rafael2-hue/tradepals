@@ -2,11 +2,17 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import AuthShell from "@/components/auth/AuthShell";
+import PasswordField from "@/components/auth/PasswordField";
 import { createClient } from "@/lib/supabase/client";
 
+const BTN =
+  "mt-1 inline-flex h-[50px] w-full items-center justify-center rounded-xl bg-ink text-[15px] font-medium text-paper transition-colors hover:bg-ink-700 disabled:opacity-60";
+
 /**
- * Set a new password (WEB-32). Reached from the reset email via /auth/callback,
- * which establishes a recovery session first, so here we just update the user.
+ * Set a new password (WEB-32 / WEB-417). Reached from the reset email via
+ * /auth/callback, which establishes a recovery session first, so here we just
+ * update the user. Rendered on-brand through the shared 40/60 AuthShell.
  */
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -34,33 +40,27 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-5 py-12">
-      <section className="w-full max-w-sm rounded-[26px] border border-line bg-paper p-8 shadow-soft sm:p-10">
-        <h1 className="text-[24px] font-medium tracking-[-0.02em] text-ink">Set a new password</h1>
-        <p className="mt-1.5 text-[15px] text-muted">Choose a new password for your account.</p>
+    <AuthShell>
+      <div>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink">Set a new password</h1>
+        <p className="mt-1.5 text-[14px] text-muted">Choose a new password for your account.</p>
 
         <form onSubmit={onSubmit} className="mt-7 flex flex-col gap-3.5">
-          <input
-            type="password"
+          <PasswordField
             required
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="New password"
-            className="h-[50px] rounded-2xl border border-line bg-canvas px-4 text-[16px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            placeholder="New password (min 6 characters)"
           />
           {error ? (
             <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[13px] text-red-600">{error}</p>
           ) : null}
-          <button
-            type="submit"
-            disabled={loading}
-            className="mt-1 inline-flex h-[52px] items-center justify-center rounded-full bg-ink text-[16px] font-medium text-paper transition-colors hover:bg-ink-700 disabled:opacity-60"
-          >
+          <button type="submit" disabled={loading} className={BTN}>
             {loading ? "Saving…" : "Save password"}
           </button>
         </form>
-      </section>
-    </main>
+      </div>
+    </AuthShell>
   );
 }

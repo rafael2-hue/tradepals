@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import AuthShell from "@/components/auth/AuthShell";
+import AuthShell, { AuthLegal } from "@/components/auth/AuthShell";
+import PasswordField from "@/components/auth/PasswordField";
 import OAuthButtons from "@/components/dashboard/OAuthButtons";
 import { signUpCompany, verifyCompanySignup, resendSignupCode } from "@/app/auth/actions";
 import { isConsumerEmailDomain, COMPANY_EMAIL_ERROR } from "@/lib/consumer-domains";
@@ -203,14 +204,12 @@ export default function SignupPage() {
             placeholder="Company phone"
             className={FIELD}
           />
-          <input
-            type="password"
+          <PasswordField
             required
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Password (min 6 characters)"
-            className={FIELD}
           />
 
           {error ? (
@@ -228,6 +227,8 @@ export default function SignupPage() {
             Sign in
           </Link>
         </p>
+
+        <AuthLegal />
       </div>
     </AuthShell>
   );
