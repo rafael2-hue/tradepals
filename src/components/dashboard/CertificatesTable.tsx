@@ -9,7 +9,7 @@ import { setCertificateStatus, deleteCertificate } from "@/app/dashboard/certifi
 import { toast } from "@/lib/toast";
 import { useCertsFilter } from "./CertificatesFilter";
 import { CERT_TYPE_META, CERT_STATUS_META, CERT_OUTCOME_META, type CertStatus } from "@/lib/certificates-types";
-import { T_TABLE, TH, TD, ICON_CELL, rowClass } from "@/lib/table";
+import { T_TABLE, TH, TD, ICON_CELL, SEL_CELL, CHECKBOX, rowClass } from "@/lib/table";
 
 function shortDate(s: string | null): string {
   return s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -125,13 +125,13 @@ export default function CertificatesTable() {
       <table className={T_TABLE}>
         <thead>
           <tr className="text-faint">
-            <th className={`${ICON_CELL} w-9`}>
+            <th className={SEL_CELL}>
               <input
                 type="checkbox"
                 checked={allSelected}
                 onChange={toggleAll}
                 aria-label="Select all certificates"
-                className="h-3.5 w-3.5 cursor-pointer accent-ink align-middle"
+                className={CHECKBOX}
               />
             </th>
             <th className={TH}>Client</th>
@@ -192,13 +192,13 @@ export default function CertificatesTable() {
                     onClick={() => router.push(`/dashboard/certificates/${r.id}`)}
                     className={rowClass(isSel)}
                   >
-                    <td className={`${ICON_CELL} w-9`} onClick={(e) => e.stopPropagation()}>
+                    <td className={SEL_CELL} onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={isSel}
                         onChange={() => toggleRow(r.id)}
                         aria-label={`Select ${r.client}`}
-                        className={`h-3.5 w-3.5 cursor-pointer accent-ink align-middle transition-opacity ${
+                        className={`${CHECKBOX} transition-opacity ${
                           isSel || hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                         }`}
                       />

@@ -1,9 +1,13 @@
 "use client";
 
+import { useMemo } from "react";
 import { Filter, SlidersHorizontal, Download } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { useJobsFilter, type JobsView } from "./JobsFilter";
 import { JOB_STATUS_META, JOB_STATUS_ORDER, type JobRow, type JobStatus } from "@/lib/jobs-types";
+import { ColumnOptions } from "./DisplayProperties";
+import { useColumnVisibility } from "@/lib/use-column-visibility";
+import { jobsColumns } from "@/lib/table-columns";
 
 /**
  * Jobs header action cluster (WEB-113): Filter + View/Display round buttons that
@@ -45,6 +49,10 @@ function exportRows(list: JobRow[], canViewMoney: boolean) {
 
 export default function JobsToolbar() {
   const f = useJobsFilter();
+  // Column show/hide (WEB-418) — shared with the table via the per-table store, so
+  // toggling here reflects in the list body live.
+  const columns = useMemo(() => jobsColumns(f.isAdmin, f.canViewMoney), [f.isAdmin, f.canViewMoney]);
+  const { isVisible, toggle, reset } = useColumnVisibility("jobs", columns);
   return (
     <>
       <Menu>
@@ -105,9 +113,9 @@ export default function JobsToolbar() {
         <MenuButton title="View" aria-label="View options" className={ROUND}>
           <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />
         </MenuButton>
-        <MenuItems align="end" width={210} closeOnClick={false} className="p-2">
+        <MenuItems align="end" width={220} closeOnClick={false} className="p-2">
           <p className="px-2 pb-1 text-[11px] font-medium text-faint">Layout</p>
-          <div className="flex gap-1.5 px-1 pb-2">
+          <div className="flex gap-1.5 px-1 pb-1">
             {(["list", "board"] as JobsView[]).map((v) => (
               <button
                 key={v}
@@ -120,9 +128,12 @@ export default function JobsToolbar() {
               </button>
             ))}
           </div>
+          {/* Display / column options (WEB-418) — folded into this sliders toggle
+              instead of a separate floating "Display" pill. List view only. */}
+          {f.view === "list" ? <ColumnOptions columns={columns} isVisible={isVisible} toggle={toggle} reset={reset} /> : null}
           <button
             onClick={() => exportRows(f.filtered, f.canViewMoney)}
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink"
+            className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink"
           >
             <Download className="h-4 w-4" strokeWidth={2} /> Export CSV
           </button>

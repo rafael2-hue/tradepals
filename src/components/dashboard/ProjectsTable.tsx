@@ -10,9 +10,9 @@ import { RowMenu, RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { toast } from "@/lib/toast";
 import { useAuth } from "./AuthProvider";
-import DisplayProperties from "./DisplayProperties";
-import { useColumnVisibility, type ColumnDef } from "@/lib/use-column-visibility";
-import { T_TABLE, TH, TD, ICON_CELL, rowClass } from "@/lib/table";
+import { useColumnVisibility } from "@/lib/use-column-visibility";
+import { PROJECT_COLUMNS } from "@/lib/table-columns";
+import { T_TABLE, TH, TD, ICON_CELL, SEL_CELL, CHECKBOX, rowClass } from "@/lib/table";
 
 /** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
 function copyLink(path: string) {
@@ -23,15 +23,6 @@ function copyLink(path: string) {
 // Bulk-bar button — utility style, rounded to match JobsTable's bar (CLAUDE.md #13).
 const BULK_BTN =
   "inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50";
-
-const PROJECT_COLUMNS: ColumnDef[] = [
-  { key: "project", label: "Project", always: true },
-  { key: "customer", label: "Customer" },
-  { key: "status", label: "Status" },
-  { key: "jobs", label: "Jobs" },
-  { key: "members", label: "Members" },
-  { key: "updated", label: "Updated" },
-];
 
 /**
  * Projects list (WEB-98). Borderless table (#7), mirrors JobsTable.
@@ -116,7 +107,9 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
     URL.revokeObjectURL(url);
   }
 
-  const { isVisible, toggle, reset } = useColumnVisibility("projects", PROJECT_COLUMNS);
+  // Column visibility (WEB-179/418) — shared with the header's Display sliders toggle
+  // (ProjectsToolbar) via the per-table store.
+  const { isVisible } = useColumnVisibility("projects", PROJECT_COLUMNS);
   const colCount =
     2 +
     [isVisible("customer"), isVisible("status"), isVisible("jobs"), isVisible("members"), isVisible("updated")].filter(
@@ -126,9 +119,8 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
 
   return (
     <div>
-      <div className="mb-3 flex justify-end">
-        <DisplayProperties columns={PROJECT_COLUMNS} isVisible={isVisible} toggle={toggle} reset={reset} />
-      </div>
+      {/* WEB-418 — the standalone "Display" pill is gone; column options live in the
+          header's Display sliders toggle (ProjectsToolbar). Table hugs the top. */}
       {/* Bulk-action bar (WEB-384) — appears when ≥1 row is selected. */}
       {hasSelection ? (
         <div className="mb-3 flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-canvas px-4 py-2.5">
@@ -179,13 +171,13 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
         <table className={T_TABLE}>
           <thead>
             <tr className="text-faint">
-              <th className={`${ICON_CELL} w-9`}>
+              <th className={SEL_CELL}>
                 <input
                   type="checkbox"
                   checked={allSelected}
                   onChange={toggleAll}
                   aria-label="Select all projects"
-                  className="h-3.5 w-3.5 cursor-pointer accent-ink align-middle"
+                  className={CHECKBOX}
                 />
               </th>
               <th className={TH}>
@@ -268,13 +260,13 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                     onClick={() => router.push(`/dashboard/projects/${r.id}`)}
                     className={rowClass(isSel)}
                   >
-                    <td className={`${ICON_CELL} w-9`} onClick={(e) => e.stopPropagation()}>
+                    <td className={SEL_CELL} onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={isSel}
                         onChange={() => toggleRow(r.id)}
                         aria-label={`Select ${r.name}`}
-                        className={`h-3.5 w-3.5 cursor-pointer accent-ink align-middle transition-opacity ${
+                        className={`${CHECKBOX} transition-opacity ${
                           isSel || hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                         }`}
                       />
