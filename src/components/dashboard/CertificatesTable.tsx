@@ -9,7 +9,7 @@ import { setCertificateStatus, deleteCertificate } from "@/app/dashboard/certifi
 import { toast } from "@/lib/toast";
 import { useCertsFilter } from "./CertificatesFilter";
 import { CERT_TYPE_META, CERT_STATUS_META, CERT_OUTCOME_META, type CertStatus } from "@/lib/certificates-types";
-import { T_TABLE, TH, TD, ICON_CELL, SEL_CELL, CHECKBOX, rowClass } from "@/lib/table";
+import { T_TABLE, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
 
 function shortDate(s: string | null): string {
   return s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -124,17 +124,17 @@ export default function CertificatesTable() {
       ) : null}
       <table className={T_TABLE}>
         <thead>
-          <tr className="text-faint">
+          <tr className="group text-faint">
             <th className={SEL_CELL}>
               <input
                 type="checkbox"
                 checked={allSelected}
                 onChange={toggleAll}
                 aria-label="Select all certificates"
-                className={CHECKBOX}
+                className={checkboxClass(hasSelection)}
               />
             </th>
-            <th className={TH}>Client</th>
+            <th className={TH_LEAD}>Client</th>
             {isVisible("type") ? <th className={TH}>Type</th> : null}
             {isVisible("status") ? <th className={TH}>Status</th> : null}
             {isVisible("inspection") ? (
@@ -198,12 +198,10 @@ export default function CertificatesTable() {
                         checked={isSel}
                         onChange={() => toggleRow(r.id)}
                         aria-label={`Select ${r.client}`}
-                        className={`${CHECKBOX} transition-opacity ${
-                          isSel || hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                        }`}
+                        className={checkboxClass(isSel || hasSelection)}
                       />
                     </td>
-                    <td className={TD}>
+                    <td className={TD_LEAD}>
                       <div className="text-[13px] text-ink">{r.client}</div>
                       {r.address && r.address !== r.client ? (
                         <div className="text-[13px] text-faint">{r.address}</div>

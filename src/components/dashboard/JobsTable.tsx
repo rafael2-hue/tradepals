@@ -13,7 +13,7 @@ import { useJobsFilter } from "./JobsFilter";
 import { toast } from "@/lib/toast";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
 import { jobsColumns } from "@/lib/table-columns";
-import { T_TABLE, TH, TD, ICON_CELL, SEL_CELL, CHECKBOX, rowClass } from "@/lib/table";
+import { T_TABLE, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
 
 const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 const PRIORITIES: { label: string; level: PriorityLevel }[] = [
@@ -354,20 +354,20 @@ export default function JobsTable() {
           <div>
             <table className={T_TABLE}>
               <thead>
-                <tr className="text-faint">
-                  {/* WEB-383/418 — narrow leading checkbox column (matches Projects/Customers/
-                      Certificates), hugging the left edge like the mock. */}
+                <tr className="group text-faint">
+                  {/* WEB-419 — tight leading checkbox column; the select-all is invisible until
+                      the header is hovered (or once any row is selected), like the mock. */}
                   <th className={SEL_CELL}>
                     <input
                       type="checkbox"
                       checked={allSelected}
                       onChange={toggleAll}
                       aria-label="Select all jobs"
-                      className={CHECKBOX}
+                      className={checkboxClass(hasSelection)}
                     />
                   </th>
                   {/* Mock order (WEB-418): Job · Customer · Address · Status · Scheduled · Value · Assignee. */}
-                  <th className={TH}>
+                  <th className={TH_LEAD}>
                     <button onClick={() => toggleSort("job")} className="flex items-center gap-1 hover:text-ink">
                       Job <ArrowUpDown className="h-3 w-3" />
                     </button>
@@ -488,13 +488,14 @@ export default function JobsTable() {
                             checked={selected.has(r.id)}
                             onChange={() => toggleRow(r.id)}
                             aria-label={`Select ${r.customer}`}
-                            className={`${CHECKBOX} transition-opacity ${
-                              selected.has(r.id) || hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                            }`}
+                            className={checkboxClass(selected.has(r.id) || hasSelection)}
                           />
                         </td>
-                        <td className={`${TD} text-ink`}>
-                          <span className="font-medium">{jobTitle(r)}</span>
+                        <td className={`${TD_LEAD} text-ink`}>
+                          <span className="flex items-center gap-1.5">
+                            {r.favourite ? <Star className="h-3 w-3 shrink-0 text-amber-600" /> : null}
+                            <span className="truncate font-medium">{jobTitle(r)}</span>
+                          </span>
                           {r.customer ? (
                             <span className="mt-0.5 block truncate text-[12px] text-muted md:hidden">{r.customer}</span>
                           ) : null}

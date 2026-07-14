@@ -24,14 +24,18 @@ export function jobsColumns(isAdmin: boolean, canViewMoney: boolean): ColumnDef[
   ];
 }
 
-/** Customers default columns — Lifetime value is money-gated. */
+/** Customers default columns in the mock's exact order (WEB-419, 03-customers.html):
+ *  Customer · Contact (email · phone) · Address · Tag (pill) · Jobs · Lifetime value ·
+ *  Last activity. Lifetime value is money-gated. */
 export function customersColumns(canViewMoney: boolean): ColumnDef[] {
   return [
     { key: "customer", label: "Customer", always: true },
     { key: "contact", label: "Contact" },
     { key: "address", label: "Address" },
+    { key: "tag", label: "Tag" },
     { key: "jobs", label: "Jobs" },
     ...(canViewMoney ? [{ key: "value", label: "Lifetime value" } as ColumnDef] : []),
+    { key: "activity", label: "Last activity" },
   ];
 }
 

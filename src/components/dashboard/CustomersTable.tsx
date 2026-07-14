@@ -12,13 +12,12 @@ import {
   mergeContacts,
 } from "@/app/dashboard/customers/actions";
 import { RowMenu, RowDots, CMItem, CMSep } from "./ContextMenu";
-import { LabelChip } from "./StatusBadge";
 import { useAuth } from "./AuthProvider";
 import { useCustomersFilter } from "./CustomersFilter";
 import { toast } from "@/lib/toast";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
 import { customersColumns } from "@/lib/table-columns";
-import { T_TABLE, TH, TD, ICON_CELL, SEL_CELL, CHECKBOX, rowClass } from "@/lib/table";
+import { T_TABLE, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
 
 function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", {
@@ -26,6 +25,36 @@ function gbp(n: number): string {
     currency: "GBP",
     maximumFractionDigits: 0,
   }).format(n);
+}
+
+/** "Last activity" (WEB-419) in the mock's style — Today / Yesterday / N days ago /
+ *  N week(s)/month(s) ago, an absolute "12 Jun" further out, "—" if never. Relative to
+ *  "now" so it renders client-side (the cell carries suppressHydrationWarning). */
+function formatRelativePast(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(+d)) return "—";
+  const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const days = Math.round((+startOfDay(new Date()) - +startOfDay(d)) / 86_400_000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  if (days < 14) return "1 week ago";
+  if (days < 28) return `${Math.floor(days / 7)} weeks ago`;
+  if (days < 60) return "1 month ago";
+  if (days < 365) return `${Math.floor(days / 30)} months ago`;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** The customer "Tag" (segment) pill (WEB-419) — a neutral outlined rounded pill, exactly
+ *  like the mock (03-customers.html: 1px line border, 11px muted, radius 99px). Neutral
+ *  only — never a status colour or blue (money-only, rule #2). */
+function TagPill({ name }: { name: string }) {
+  return (
+    <span className="inline-flex items-center rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-muted">
+      {name}
+    </span>
+  );
 }
 
 /** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
@@ -119,15 +148,26 @@ export default function CustomersTable() {
     });
   }
   function exportSelected() {
-    const headers = ["Customer", "Email", "Phone", "Address", "Jobs", ...(canViewMoney ? ["Lifetime value"] : [])];
+    const headers = [
+      "Customer",
+      "Email",
+      "Phone",
+      "Address",
+      "Tag",
+      "Jobs",
+      ...(canViewMoney ? ["Lifetime value"] : []),
+      "Last activity",
+    ];
     const lines = selectedRows.map((c) =>
       [
         c.name,
         c.email ?? "",
         c.phone ?? "",
         c.address ?? "",
+        (c.tags ?? []).join("; "),
         c.jobCount,
         ...(canViewMoney ? [c.lifetimeValue ?? 0] : []),
+        c.lastActivity ? new Date(c.lastActivity).toLocaleDateString("en-GB") : "",
       ]
         .map((x) => `"${String(x).replace(/"/g, '""')}"`)
         .join(","),
@@ -147,8 +187,14 @@ export default function CustomersTable() {
   const { isVisible } = useColumnVisibility("customers", columns);
   const colCount =
     2 +
-    [isVisible("contact"), isVisible("address"), isVisible("jobs"), canViewMoney && isVisible("value")].filter(Boolean)
-      .length +
+    [
+      isVisible("contact"),
+      isVisible("address"),
+      isVisible("tag"),
+      isVisible("jobs"),
+      canViewMoney && isVisible("value"),
+      isVisible("activity"),
+    ].filter(Boolean).length +
     1;
 
   return (
@@ -194,26 +240,27 @@ export default function CustomersTable() {
       <div>
       <table className={T_TABLE}>
         <thead>
-          <tr className="text-faint">
+          <tr className="group text-faint">
             <th className={SEL_CELL}>
               <input
                 type="checkbox"
                 checked={allSelected}
                 onChange={toggleAll}
                 aria-label="Select all customers"
-                className={CHECKBOX}
+                className={checkboxClass(hasSelection)}
               />
             </th>
-            <th className={TH}>
+            <th className={TH_LEAD}>
               <button onClick={() => toggleSort("name")} className="flex items-center gap-1 hover:text-ink">
                 Customer <ArrowUpDown className="h-3 w-3" />
               </button>
             </th>
             {isVisible("contact") ? <th className={`${TH} hidden md:table-cell`}>Contact</th> : null}
             {isVisible("address") ? <th className={`${TH} hidden lg:table-cell`}>Address</th> : null}
+            {isVisible("tag") ? <th className={`${TH} hidden sm:table-cell`}>Tag</th> : null}
             {isVisible("jobs") ? (
-              <th className={`${TH} text-right`}>
-                <button onClick={() => toggleSort("jobs")} className="ml-auto flex items-center gap-1 hover:text-ink">
+              <th className={TH}>
+                <button onClick={() => toggleSort("jobs")} className="flex items-center gap-1 hover:text-ink">
                   Jobs <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
@@ -221,9 +268,12 @@ export default function CustomersTable() {
             {canViewMoney && isVisible("value") ? (
               <th className={`${TH} hidden text-right sm:table-cell`}>
                 <button onClick={() => toggleSort("value")} className="ml-auto flex items-center gap-1 hover:text-ink">
-                  Lifetime <ArrowUpDown className="h-3 w-3" />
+                  Lifetime value <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
+            ) : null}
+            {isVisible("activity") ? (
+              <th className={`${TH} hidden pl-[22px] lg:table-cell`}>Last activity</th>
             ) : null}
             <th className="w-8 px-2" />
           </tr>
@@ -288,33 +338,47 @@ export default function CustomersTable() {
                         checked={isSel}
                         onChange={() => toggleRow(c.key)}
                         aria-label={`Select ${c.name}`}
-                        className={`${CHECKBOX} transition-opacity ${
-                          isSel || hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                        }`}
+                        className={checkboxClass(isSel || hasSelection)}
                       />
                     </td>
-                    <td className={`${TD} text-ink`}>
-                      <span>{c.name}</span>
-                      {(c.tags ?? []).length ? (
-                        <span className="mt-1 flex flex-wrap gap-1">
-                          {(c.tags ?? []).map((t) => (
-                            <LabelChip key={t} name={t} size="sm" />
-                          ))}
-                        </span>
-                      ) : null}
+                    <td className={`${TD_LEAD} text-ink`}>
+                      <span className="flex items-center gap-1.5">
+                        {c.favourite ? <Star className="h-3 w-3 shrink-0 text-amber-600" /> : null}
+                        <span className="truncate font-medium">{c.name}</span>
+                      </span>
                     </td>
                     {isVisible("contact") ? (
-                      <td className={`${TD} text-muted hidden md:table-cell`}>{c.email || c.phone || "—"}</td>
+                      <td className={`${TD} text-muted hidden md:table-cell`}>
+                        {[c.email, c.phone].filter(Boolean).join(" · ") || "—"}
+                      </td>
                     ) : null}
                     {isVisible("address") ? (
                       <td className={`${TD} text-muted hidden lg:table-cell`}>{c.address || "—"}</td>
                     ) : null}
+                    {isVisible("tag") ? (
+                      <td className={`${TD} hidden sm:table-cell`}>
+                        {(c.tags ?? []).length ? (
+                          <span className="flex flex-wrap gap-1">
+                            {(c.tags ?? []).map((t) => (
+                              <TagPill key={t} name={t} />
+                            ))}
+                          </span>
+                        ) : (
+                          <span className="text-faint">—</span>
+                        )}
+                      </td>
+                    ) : null}
                     {isVisible("jobs") ? (
-                      <td className={`${TD} text-right text-ink tabular-nums`}>{c.jobCount}</td>
+                      <td className={`${TD} text-muted tabular-nums`}>{c.jobCount}</td>
                     ) : null}
                     {canViewMoney && isVisible("value") ? (
                       <td className={`${TD} text-right text-ink tabular-nums hidden sm:table-cell`}>
                         {c.lifetimeValue ? gbp(c.lifetimeValue) : "—"}
+                      </td>
+                    ) : null}
+                    {isVisible("activity") ? (
+                      <td className={`${TD} text-muted hidden pl-[22px] lg:table-cell`} suppressHydrationWarning>
+                        {formatRelativePast(c.lastActivity)}
                       </td>
                     ) : null}
                     <td className={`${ICON_CELL} text-right`} onClick={(e) => e.stopPropagation()}>

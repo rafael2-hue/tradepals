@@ -12,7 +12,7 @@ import { toast } from "@/lib/toast";
 import { useAuth } from "./AuthProvider";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
 import { PROJECT_COLUMNS } from "@/lib/table-columns";
-import { T_TABLE, TH, TD, ICON_CELL, SEL_CELL, CHECKBOX, rowClass } from "@/lib/table";
+import { T_TABLE, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
 
 /** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
 function copyLink(path: string) {
@@ -170,17 +170,17 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
       <div>
         <table className={T_TABLE}>
           <thead>
-            <tr className="text-faint">
+            <tr className="group text-faint">
               <th className={SEL_CELL}>
                 <input
                   type="checkbox"
                   checked={allSelected}
                   onChange={toggleAll}
                   aria-label="Select all projects"
-                  className={CHECKBOX}
+                  className={checkboxClass(hasSelection)}
                 />
               </th>
-              <th className={TH}>
+              <th className={TH_LEAD}>
                 <button onClick={() => toggleSort("name")} className="flex items-center gap-1 hover:text-ink">
                   Project <ArrowUpDown className="h-3 w-3" />
                 </button>
@@ -266,12 +266,10 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                         checked={isSel}
                         onChange={() => toggleRow(r.id)}
                         aria-label={`Select ${r.name}`}
-                        className={`${CHECKBOX} transition-opacity ${
-                          isSel || hasSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                        }`}
+                        className={checkboxClass(isSel || hasSelection)}
                       />
                     </td>
-                    <td className={TD}>
+                    <td className={TD_LEAD}>
                       <div className="text-[13px] font-medium text-ink">{r.name}</div>
                       {r.clientCompany ? <div className="text-[12px] text-faint">{r.clientCompany}</div> : null}
                     </td>

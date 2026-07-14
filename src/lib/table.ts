@@ -31,17 +31,34 @@ export const TH = "px-2.5 pb-2 pt-1 text-[11.5px] font-medium text-faint";
  *  numbers, and any responsive modifiers. */
 export const TD = "px-2.5 py-2 text-[13px]";
 
+/** Header / body cell for the FIRST (identifier) column — same as TH/TD but with NO
+ *  left padding (WEB-419). The tight leading SEL_CELL supplies the only left inset, so
+ *  the star + text hug the card's left edge like the mock instead of floating behind a
+ *  wide reserved checkbox gutter. */
+export const TH_LEAD = "pr-2.5 pb-2 pt-1 text-[11.5px] font-medium text-faint";
+export const TD_LEAD = "pr-2.5 py-2 text-[13px]";
+
 /** Narrow leading (checkbox) / trailing (⋯) cell — matches the row height. */
 export const ICON_CELL = "px-2 py-2";
 
-/** Leading multi-select cell (WEB-418) — a tight, left-hugging column so the first
- *  data column sits close to the card's left edge like the mock (no wide reserved
- *  gutter). Pairs with a small `h-3 w-3` checkbox, vertically centred in the row. */
-export const SEL_CELL = "w-6 pl-1 pr-1 py-2 align-middle";
+/** Leading multi-select cell (WEB-419) — collapsed to just the small checkbox's width
+ *  with a hair of left inset, so the first data column hugs the card's left edge like
+ *  the mock (the checkbox reveals in that tight space on hover — no wide reserved
+ *  gutter). Pairs with a small `h-2.5 w-2.5` checkbox, vertically centred in the row. */
+export const SEL_CELL = "w-4 pl-1 pr-0 py-2 align-middle";
 
 /** The multi-select checkbox itself — small + understated (mock has no heavy control),
- *  onyx accent (never blue — money-only, rule #2). Append the opacity/hover logic. */
-export const CHECKBOX = "h-3 w-3 cursor-pointer accent-ink align-middle";
+ *  onyx accent (never blue — money-only, rule #2). Use `checkboxClass()` to add the
+ *  hover-reveal opacity logic rather than hand-writing it per table. */
+export const CHECKBOX = "h-2.5 w-2.5 cursor-pointer accent-ink align-middle";
+
+/** Multi-select checkbox className with the mock's hover-reveal (WEB-419): invisible by
+ *  default, fades in on row/header hover (`group-hover`), and stays solid while `visible`
+ *  (a row is selected, or — for the header — any row is selected). The header/row `<tr>`
+ *  must carry `group` for the hover reveal to key off it. */
+export function checkboxClass(visible: boolean): string {
+  return `${CHECKBOX} transition-opacity ${visible ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`;
+}
 
 /** Row base — pointer + the rounded row ends (the highlight is cleanly rounded). */
 export const ROW =

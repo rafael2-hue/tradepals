@@ -22,9 +22,18 @@ export default function CustomersActions() {
   const { isVisible, toggle, reset } = useColumnVisibility("customers", columns);
 
   function exportCsv() {
-    const headers = ["Name", "Email", "Phone", "Address", "Jobs", "Lifetime value"];
+    const headers = ["Name", "Email", "Phone", "Address", "Tag", "Jobs", "Lifetime value", "Last activity"];
     const lines = customers.map((c) =>
-      [c.name, c.email ?? "", c.phone ?? "", c.address, c.jobCount, canViewMoney ? c.lifetimeValue : ""]
+      [
+        c.name,
+        c.email ?? "",
+        c.phone ?? "",
+        c.address,
+        (c.tags ?? []).join("; "),
+        c.jobCount,
+        canViewMoney ? c.lifetimeValue : "",
+        c.lastActivity ? new Date(c.lastActivity).toLocaleDateString("en-GB") : "",
+      ]
         .map((v) => `"${String(v).replace(/"/g, '""')}"`)
         .join(","),
     );
