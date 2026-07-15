@@ -57,6 +57,16 @@ Right-click / two-finger-click (and a hover `⋯` button) on any list row opens 
 
 White / **Onyx `#0D0D0D`** / **Blue `#007AFF`**. Blue (`brand-500`) is reserved for money-moving / payment actions (Send invoice, Mark as paid, primary CTAs). Tokens: `canvas` (tinted bg), `paper` (panel white), `ink` (text), `muted`/`faint` (secondary text), `line` (borders). **Onyx buttons pair `bg-ink` with `text-paper`** (both invert by theme) — never `text-white`: in dark mode `ink` flips to near-white and a fixed white label vanishes on the button (WEB-307). **Statuses no longer use tinted pills** — the only place an icon carries colour is a semantic status/property (see *Status & property icons*); blue is never used for a status.
 
+### Exception — certificate editor header actions (WEB-428)
+
+The **certificate editor's four header actions** (`components/dashboard/CertHeaderActions.tsx`, portaled into the `PageHeader` via `HeaderSlot`) deliberately break the flat three-style button rule (CLAUDE.md #2/#13), on the founder's explicit override, so the cert surface reads at a glance:
+
+- **Autofill with AI** + **Photo Capture with AI** → a **violet→indigo gradient** (`bg-gradient-to-r from-violet-600 to-indigo-600 text-white`). The gradient marks them as the AI actions; it appears **only** on these two buttons, nowhere else in the app.
+- **Download certificate** → a **distinct highlighted blue** (`bg-brand-500`) so the primary output stands out. (This is the one sanctioned non-money use of blue — cert download, not a payment.)
+- **Save certificate** → standard **onyx** (`bg-ink` / `text-paper`), the normal primary.
+
+This exception is **scoped to the cert editor header only** — do not spread the gradient or the blue-download treatment to other surfaces. Download triggers a **real file download** via a hidden-iframe print-to-PDF of `/pdf/certificate/[id]` (never opens the preview tab).
+
 ## Notification badges (WEB-182)
 
 "Unread / something-new" indicators on nav items use **`NavBadge`** — a **red true circle** (white count, equal width & height, `99+` past two digits) or a small red **dot** when no count is needed. Red here is a notification indicator only — never money-blue. The canonical **Inbox unread count lives on the sidebar nav next to "Inbox"**, not in the Inbox panel header; it counts unread **emails + notes** and clears as they're read (the Inbox fires the `inbox:unread-changed` event — `lib/inbox-events.ts` — and `DashboardNav` listens + refetches). Reusable for any nav item that gains "new" items.

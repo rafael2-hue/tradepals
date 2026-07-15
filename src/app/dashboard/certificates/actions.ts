@@ -419,10 +419,12 @@ export async function autofillCertificate(input: {
   audioMime?: string;
   imageBase64?: string;
   imageMime?: string;
+  images?: { base64: string; mime?: string }[]; // WEB-428 — multi-photo capture
 }): Promise<{ ok: true; fields: Partial<CertEditFields> } | { ok: false; error: string }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { ok: false, error: "Not signed in" };
-  if (!input.text?.trim() && !input.audioBase64 && !input.imageBase64) {
+  const imageCount = (input.imageBase64 ? 1 : 0) + (input.images?.length ?? 0);
+  if (!input.text?.trim() && !input.audioBase64 && imageCount === 0) {
     return { ok: false, error: "Record a description, type it, or photograph the cert / board first." };
   }
 
@@ -430,8 +432,8 @@ export async function autofillCertificate(input: {
     "Extract the fields of a UK electrical certificate (EICR/EIC/MEIWC) from the sources below.",
     input.text?.trim() ? `Spoken/typed details: ${input.text.trim()}` : null,
     input.audioBase64 ? "Details are in the attached audio — transcribe it." : null,
-    input.imageBase64
-      ? "Details are in the attached photo of a paper certificate / consumer-unit board / circuit labels — read them."
+    imageCount > 0
+      ? `Details are in the ${imageCount} attached photo(s) of a paper certificate / consumer-unit board / circuit labels / equipment — read every photo and combine them.`
       : null,
     "Return ONLY a JSON object (no markdown) with any of these keys you can determine; OMIT keys you can't:",
     '{"certificate_number": string, "certification_body": string, "overall_condition": "satisfactory"|"unsatisfactory", "client_name": string, "client_address": string, "installation_address": string, "installation_description": string, "contractor_name": string, "contractor_registration": string, "inspector_name": string, "supply_type": string, "earthing_type": string, "date_of_inspection": "YYYY-MM-DD", "date_of_next_inspection": "YYYY-MM-DD", "overall_comments": string, "observations": [{"code": "C1"|"C2"|"C3"|"FI", "description": string, "location": string, "recommendation": string}], "circuits": [{"circuitNumber": number, "circuitDesignation": string, "typeOfWiring": string, "overcurrentDevice": string, "overcurrentRating": number, "zs": number, "insulationResistanceLN": number, "rcdTripTime": number, "polarity": boolean}]}',
@@ -447,6 +449,7 @@ export async function autofillCertificate(input: {
       audioMime: input.audioMime,
       imageBase64: input.imageBase64,
       imageMime: input.imageMime,
+      images: input.images,
     });
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Autofill failed." };
@@ -479,6 +482,7 @@ export async function autofillSpecialistCert(input: {
   audioMime?: string;
   imageBase64?: string;
   imageMime?: string;
+  images?: { base64: string; mime?: string }[]; // WEB-428 — multi-photo capture
 }): Promise<
   | {
       ok: true;
@@ -490,7 +494,8 @@ export async function autofillSpecialistCert(input: {
 > {
   const { ctx } = await getAuthContext();
   if (!ctx) return { ok: false, error: "Not signed in" };
-  if (!input.text?.trim() && !input.audioBase64 && !input.imageBase64) {
+  const imageCount = (input.imageBase64 ? 1 : 0) + (input.images?.length ?? 0);
+  if (!input.text?.trim() && !input.audioBase64 && imageCount === 0) {
     return { ok: false, error: "Record a description, type it, or photograph the cert / label first." };
   }
   const spec = specialistSpec(input.type);
@@ -523,8 +528,8 @@ export async function autofillSpecialistCert(input: {
     `You are helping a UK electrician fill a "${meta.full}".`,
     input.text?.trim() ? `Spoken/typed details: ${input.text.trim()}` : null,
     input.audioBase64 ? "Details are in the attached audio — transcribe it." : null,
-    input.imageBase64
-      ? "Details are in the attached photo (existing cert, panel/zone chart, appliance label, rating plate) — read them."
+    imageCount > 0
+      ? `Details are in the ${imageCount} attached photo(s) (existing cert, panel/zone chart, appliance labels, rating plates, equipment) — read every photo and use the cert's table titles to populate the schedule rows.`
       : null,
     `Return ONLY a JSON object (no markdown): {"header": {...}, "details": {...}, "tables": {...}}.`,
     `header keys (include only those you can determine): ${headerKeys.join(", ")}. Dates as YYYY-MM-DD.`,
@@ -543,6 +548,7 @@ export async function autofillSpecialistCert(input: {
       audioMime: input.audioMime,
       imageBase64: input.imageBase64,
       imageMime: input.imageMime,
+      images: input.images,
     });
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Autofill failed." };
