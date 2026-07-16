@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { JOB_TABS, useJobTabs, type JobTab } from "./JobTabsContext";
 
 /**
  * Job-detail tabbed view (WEB-425). Replaces the previous visual-only tab strip
@@ -8,9 +9,13 @@ import { useState } from "react";
  * node prop; this client shell just tracks which one is shown. Overview is the
  * default. Design tokens mirror docs/site-mockup/one-pager/15-job-detail.html
  * (.tabs / .tab): a hairline underline strip, onyx active tab, muted rest.
+ *
+ * WEB-441 — the active tab is shared via <JobTabsContext> so the right-panel
+ * previews can jump straight to the Quote/Invoice tab; falls back to local state
+ * when rendered without a provider.
  */
-const TABS = ["Overview", "Quote", "Invoice", "Certificate", "Photos", "Activity"] as const;
-type Tab = (typeof TABS)[number];
+const TABS = JOB_TABS;
+type Tab = JobTab;
 
 export default function JobTabs({
   overview,
@@ -27,7 +32,10 @@ export default function JobTabs({
   photos: React.ReactNode;
   activity: React.ReactNode;
 }) {
-  const [active, setActive] = useState<Tab>("Overview");
+  const ctx = useJobTabs();
+  const [localActive, setLocalActive] = useState<Tab>("Overview");
+  const active = ctx?.active ?? localActive;
+  const setActive = ctx?.setActive ?? setLocalActive;
   const panels: Record<Tab, React.ReactNode> = {
     Overview: overview,
     Quote: quote,
