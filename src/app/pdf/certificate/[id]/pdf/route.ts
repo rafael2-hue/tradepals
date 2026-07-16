@@ -111,8 +111,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const page = await browser.newPage();
     if (cookies.length) await page.setCookie(...cookies);
     await page.goto(pageUrl, { waitUntil: "networkidle0", timeout: 45_000 });
+    // NB: do NOT set `format` — it overrides `preferCSSPageSize`, forcing every page to
+    // A4 portrait and ignoring the named `@page` sizes. With `preferCSSPageSize: true`
+    // and no `format`, Chrome honours the CSS `@page` rules: form pages A4 portrait,
+    // `.schedule-page` sheets A4 landscape (WEB-443).
     const pdf = await page.pdf({
-      format: "a4",
       printBackground: true,
       preferCSSPageSize: true,
     });
