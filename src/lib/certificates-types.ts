@@ -29,6 +29,23 @@ export const CERT_TYPE_META: Record<CertType, { label: string; full: string }> =
   dno_notification: { label: "G98/G99 DNO", full: "DNO Connection Notification (EREC G98 / G99)" },
 };
 
+/** WEB-435 — a readable per-type reference token: the CertType key with underscores
+ *  stripped, uppercased (e.g. `eicr → EICR`, `solar_pv → SOLARPV`). Used as the prefix
+ *  of an auto-generated certificate number `{TYPE}-{YYYY}-{4 digits}`. */
+export function certTypeCode(type: CertType): string {
+  return type.replace(/_/g, "").toUpperCase();
+}
+
+/** WEB-435 — the certificate's human display name used everywhere (list · editor · the
+ *  `/pdf/certificate/[id]` <title>, which sets the browser Save-as filename):
+ *  `{certificate_number} – {type label}`. Falls back to just the type label for legacy
+ *  certs created before numbers were auto-stamped. */
+export function certDisplayName(certificateNumber: string | null | undefined, type: CertType): string {
+  const num = certificateNumber?.trim();
+  const label = CERT_TYPE_META[type].label;
+  return num ? `${num} – ${label}` : label;
+}
+
 export const CERT_STATUS_META: Record<CertStatus, { label: string; kind: StatusKind }> = {
   in_progress: { label: "In progress", kind: "in_progress" },
   completed: { label: "Completed", kind: "done" },

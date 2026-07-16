@@ -1,7 +1,8 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAuthContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type CertType } from "@/lib/certificates-types";
+import { certDisplayName, type CertType } from "@/lib/certificates-types";
 import PrintControls from "@/components/PrintControls";
 import { CertForm, type Biz } from "@/components/cert-pdf/CertForms";
 import type { Row } from "@/components/cert-pdf/primitives";
@@ -25,6 +26,24 @@ const CERT_TYPES: CertType[] = [
 ];
 function typeOf(t: unknown): CertType {
   return (CERT_TYPES as string[]).includes(t as string) ? (t as CertType) : "eicr";
+}
+
+/** WEB-435 — the browser tab title = the cert's display name, so the reader's Save-as
+ *  (from the new tab opened by Download, WEB-434) defaults to `{number} – {label}`. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { title: "Certificate" };
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("eicr_certificates")
+    .select("certificate_type, certificate_number")
+    .eq("id", id)
+    .eq("electrician_id", ctx.userId)
+    .maybeSingle();
+  if (!data) return { title: "Certificate" };
+  const row = data as { certificate_type: string | null; certificate_number: string | null };
+  return { title: certDisplayName(row.certificate_number, typeOf(row.certificate_type)) };
 }
 
 /**

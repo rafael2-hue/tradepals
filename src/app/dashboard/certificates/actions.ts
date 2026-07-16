@@ -6,7 +6,7 @@ import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { callGeminiJSON } from "@/lib/gemini";
 import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail, type JobCustomerFields } from "@/lib/job-customer";
-import { CERT_TYPE_META, type CertEditFields, type CertObservationInput, type CertCircuitInput, type CertStatus, type CertType } from "@/lib/certificates-types";
+import { CERT_TYPE_META, certTypeCode, type CertEditFields, type CertObservationInput, type CertCircuitInput, type CertStatus, type CertType } from "@/lib/certificates-types";
 import { specialistSpec, type SpecialistTypeData, type SpecialistCertType } from "@/lib/specialist-certs";
 import { trackServer } from "@/lib/analytics/server";
 
@@ -154,9 +154,19 @@ export async function createEmptyCertificate(type: CertType): Promise<{ id?: str
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in" };
+  // WEB-435 — stamp a readable reference at creation: {TYPE}-{YYYY}-{4 random digits}
+  // (e.g. EICR-2026-4821). This runs on the server, so new Date()/Math.random() are fine.
+  const reference = `${certTypeCode(type)}-${new Date().getFullYear()}-${1000 + Math.floor(Math.random() * 9000)}`;
   const { data, error } = await supabase
     .from("eicr_certificates")
-    .insert({ electrician_id: user.id, certificate_type: type, status: "in_progress", installation_address: "", type_data: {} })
+    .insert({
+      electrician_id: user.id,
+      certificate_type: type,
+      status: "in_progress",
+      installation_address: "",
+      certificate_number: reference,
+      type_data: {},
+    })
     .select("id")
     .single();
   if (error) return { error: error.message };

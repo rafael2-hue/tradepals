@@ -9,7 +9,7 @@ import {
 } from "@/lib/certificates-types";
 
 export type { CertType, CertStatus, CertOutcome, CertRow, CertEditFields, CertObservationInput } from "@/lib/certificates-types";
-export { CERT_TYPE_META, CERT_STATUS_META, CERT_OUTCOME_META, OBSERVATION_CODE_META } from "@/lib/certificates-types";
+export { CERT_TYPE_META, CERT_STATUS_META, CERT_OUTCOME_META, OBSERVATION_CODE_META, certDisplayName, certTypeCode } from "@/lib/certificates-types";
 
 /**
  * Certificates server layer (WEB-41) — the desk view over `eicr_certificates`

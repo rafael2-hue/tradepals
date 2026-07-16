@@ -8,6 +8,7 @@ import {
   CERT_STATUS_META,
   CERT_OUTCOME_META,
   OBSERVATION_CODE_META,
+  certDisplayName,
   type CertObservation,
 } from "@/lib/certificates";
 import { isSpecialistType } from "@/lib/specialist-certs";
@@ -92,7 +93,8 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   const typeChip = CERT_TYPE_META[cert.type];
   const statusChip = CERT_STATUS_META[cert.status];
   const outcomeChip = cert.outcome ? CERT_OUTCOME_META[cert.outcome] : null;
-  const title = cert.clientName || cert.installationAddress || "Certificate";
+  // WEB-435 — the cert's display name everywhere is `{certificate_number} – {type label}`.
+  const title = certDisplayName(cert.certificateNumber, cert.type);
 
   // Breadcrumb IS the page identifier (CLAUDE.md #9) — no H1. The type label is the
   // leaf crumb; the record's human name sits inside the main column.

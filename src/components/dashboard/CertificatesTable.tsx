@@ -8,7 +8,7 @@ import { RowMenu, RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
 import { setCertificateStatus, deleteCertificate } from "@/app/dashboard/certificates/actions";
 import { toast } from "@/lib/toast";
 import { useCertsFilter } from "./CertificatesFilter";
-import { CERT_TYPE_META, CERT_STATUS_META, CERT_OUTCOME_META, type CertStatus } from "@/lib/certificates-types";
+import { CERT_TYPE_META, CERT_STATUS_META, CERT_OUTCOME_META, certDisplayName, type CertStatus } from "@/lib/certificates-types";
 import { T_TABLE, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
 
 function shortDate(s: string | null): string {
@@ -134,7 +134,7 @@ export default function CertificatesTable() {
                 className={checkboxClass(hasSelection)}
               />
             </th>
-            <th className={TH_LEAD}>Client</th>
+            <th className={TH_LEAD}>Certificate</th>
             {isVisible("type") ? <th className={TH}>Type</th> : null}
             {isVisible("status") ? <th className={TH}>Status</th> : null}
             {isVisible("inspection") ? (
@@ -202,10 +202,12 @@ export default function CertificatesTable() {
                       />
                     </td>
                     <td className={TD_LEAD}>
-                      <div className="text-[13px] text-ink">{r.client}</div>
-                      {r.address && r.address !== r.client ? (
-                        <div className="text-[13px] text-faint">{r.address}</div>
-                      ) : null}
+                      {/* WEB-435 — the cert's display name `{number} – {type label}` is the
+                          row identity; client + address sit underneath as context. */}
+                      <div className="text-[13px] text-ink">{certDisplayName(r.certificateNumber, r.type)}</div>
+                      <div className="text-[13px] text-faint">
+                        {r.address && r.address !== r.client ? `${r.client} · ${r.address}` : r.client}
+                      </div>
                     </td>
                     {isVisible("type") ? (
                       <td className={TD}>
