@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Share2, Loader2 } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import { buttonClass } from "./Button";
 import AmountInput from "./AmountInput";
 import { passLead, type SendReferralResult } from "@/app/dashboard/jobs/actions";
 
@@ -39,8 +40,8 @@ export default function PassLead({ jobId }: { jobId: string }) {
 
   return (
     <Menu>
-      <MenuButton className="flex items-center gap-1.5 rounded-lg border border-line bg-paper px-4 py-2 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas data-[open]:bg-canvas">
-        <Share2 className="h-4 w-4 text-muted" /> Refer
+      <MenuButton className={buttonClass("utility", "data-[open]:bg-canvas")}>
+        <Share2 className="h-3.5 w-3.5 text-muted" /> Refer
       </MenuButton>
       <MenuItems align="start" width={300} closeOnClick={false} className="p-3">
         <p className="text-[13px] font-medium text-ink">Refer to another electrician</p>

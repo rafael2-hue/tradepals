@@ -1,20 +1,17 @@
 import Link from "next/link";
 import { Plus } from "@/lib/icons";
+import { buttonClass } from "./Button";
 
 /**
  * "+ Use a template" header button (WEB-260) — sits next to the create button on
- * Jobs/Projects and routes to the templates page. Same rounded-square shape as the
- * create button, but the secondary/utility style (white + faint border) so the
- * Onyx create primary still stands out (design #13).
+ * Jobs/Projects and routes to the templates page. Same shared cert-style button as
+ * the create button (WEB-437), but the secondary/utility variant (white + faint
+ * border) so the Onyx create primary still stands out (design #13).
  */
 export default function UseTemplateButton() {
   return (
-    <Link
-      href="/dashboard/templates"
-      title="Use a template"
-      className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-paper px-3 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
-    >
-      <Plus className="h-4 w-4" strokeWidth={2} />
+    <Link href="/dashboard/templates" title="Use a template" className={buttonClass("utility")}>
+      <Plus className="h-3.5 w-3.5" strokeWidth={2} />
       Use a template
     </Link>
   );

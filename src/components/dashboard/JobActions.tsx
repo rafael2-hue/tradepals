@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { markComplete, markPaid } from "@/app/dashboard/jobs/actions";
+import { buttonClass } from "./Button";
 
 /**
  * Job-detail actions (WEB-211 redesign): one context-aware money primary reflecting the
@@ -10,8 +11,9 @@ import { markComplete, markPaid } from "@/app/dashboard/jobs/actions";
  * WEB-281: "Send invoice" opens the invoice editor (line items + email copy) pre-filled
  * from this job — the edit/review step before it goes out — rather than sending blindly.
  */
-const MONEY = "rounded-lg bg-brand-500 px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-60";
-const UTIL = "rounded-lg border border-line bg-paper px-4 py-2 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas disabled:opacity-60";
+// Shared cert-style action buttons (WEB-437): money = blue, mark-complete = utility.
+const MONEY = buttonClass("money");
+const UTIL = buttonClass("utility");
 
 export default function JobActions({
   jobId,
