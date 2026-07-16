@@ -9,7 +9,7 @@
  * Pure server components (no interactivity) — the only client island on the page is
  * <PrintControls/>.
  */
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 export type Row = Record<string, unknown>;
 
@@ -179,7 +179,7 @@ export function AssessmentBox({ outcome }: { outcome: string | null }) {
   return (
     <div className="flex items-stretch border-x border-b border-gray-400">
       <div className="flex flex-1 items-center px-1.5 py-1.5 text-[9px] font-semibold uppercase text-gray-600">
-        Overall assessment of the installation
+        Overall assessment of the installation in terms of its suitability for continued use
       </div>
       <div className={`flex w-[38%] items-center justify-center gap-1.5 border-l border-gray-400 px-2 py-1.5 ${sat ? "bg-gray-100" : ""}`}>
         <span className="flex h-[13px] w-[13px] items-center justify-center border border-gray-800 text-[10px] font-bold leading-none">
@@ -197,11 +197,16 @@ export function AssessmentBox({ outcome }: { outcome: string | null }) {
   );
 }
 
-export type Col = { key: string; label: string; w?: string; center?: boolean };
+export type Col = { key: string; label: string; w?: string; center?: boolean; group?: string; no?: number };
 
 /** A ruled schedule table (schedule of inspections / circuit details & test results /
  *  appliance register). `minRows` pads with blank ruled rows so short schedules still
- *  read as a form. Cells render blank (never "—") where a value is absent. */
+ *  read as a form. Cells render blank (never "—") where a value is absent.
+ *
+ *  When any column carries a `group`, a two-tier header renders: a top row of spanning
+ *  group bands (e.g. "Protective device", "Conductor details") over the column labels —
+ *  faithful to the BS 7671 Generic Schedule of Test Results. `no` prints the form's
+ *  small column number in the header cell. */
 export function ScheduleTable({
   columns,
   rows,
@@ -215,20 +220,49 @@ export function ScheduleTable({
 }) {
   const pad = Math.max(0, minRows - rows.length);
   const body = [...rows, ...Array.from({ length: pad }, () => ({}) as Row)];
+  const grouped = columns.some((c) => c.group);
+
+  // Build the top band: consecutive columns sharing a `group` merge into one spanning
+  // cell; ungrouped columns get a cell that spans both header rows.
+  const bands: { label: string; span: number; grouped: boolean }[] = [];
+  if (grouped) {
+    for (const c of columns) {
+      const g = c.group ?? "";
+      const prev = bands[bands.length - 1];
+      if (g && prev && prev.grouped && prev.label === g) prev.span += 1;
+      else bands.push({ label: g, span: 1, grouped: Boolean(g) });
+    }
+  }
+
+  const thBase =
+    "border border-gray-500 bg-gray-100 px-1 py-[3px] text-center align-middle font-semibold leading-tight tracking-tight";
   return (
     <div className="w-full overflow-x-auto">
       <table className="w-full border-collapse text-[8px]">
         <thead>
+          {grouped ? (
+            <tr>
+              {bands.map((b, i) =>
+                b.grouped ? (
+                  <th key={i} colSpan={b.span} className={thBase}>
+                    {b.label}
+                  </th>
+                ) : (
+                  <th key={i} rowSpan={2} className={thBase} style={colWidth(columns, bands, i)}>
+                    <HeaderLabel col={firstColOfBand(columns, bands, i)} />
+                  </th>
+                ),
+              )}
+            </tr>
+          ) : null}
           <tr>
-            {columns.map((c) => (
-              <th
-                key={c.key}
-                className="border border-gray-500 bg-gray-100 px-1 py-[3px] text-center align-middle font-semibold uppercase leading-tight tracking-tight"
-                style={c.w ? { width: c.w } : undefined}
-              >
-                {c.label}
-              </th>
-            ))}
+            {columns.map((c) =>
+              grouped && !c.group ? null : (
+                <th key={c.key} className={thBase} style={c.w ? { width: c.w } : undefined}>
+                  <HeaderLabel col={c} />
+                </th>
+              ),
+            )}
           </tr>
         </thead>
         <tbody>
@@ -252,6 +286,167 @@ export function ScheduleTable({
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+function HeaderLabel({ col }: { col: Col }) {
+  return (
+    <span className="uppercase">
+      {col.label}
+      {col.no != null ? <sup className="ml-0.5 font-normal normal-case text-gray-500">{col.no}</sup> : null}
+    </span>
+  );
+}
+
+// Helpers for the ungrouped (rowSpan=2) band cells: locate the single column a band covers.
+function firstColOfBand(columns: Col[], bands: { span: number }[], bandIndex: number): Col {
+  let idx = 0;
+  for (let i = 0; i < bandIndex; i++) idx += bands[i].span;
+  return columns[idx];
+}
+function colWidth(columns: Col[], bands: { span: number }[], bandIndex: number) {
+  const c = firstColOfBand(columns, bands, bandIndex);
+  return c.w ? { width: c.w } : undefined;
+}
+
+/* ----------------------------------------------------------------------------
+ * Inspection schedules (Schedule of Inspections / Condition Report Inspection
+ * Schedule). Section rows (bold title) group numbered inspection items; the
+ * Outcome column renders as a blank box — a real blank form shows empty outcome
+ * cells (we don't store per-item outcomes). Faithful to BS 7671 model forms.
+ * ------------------------------------------------------------------------- */
+export type InspItem = { no?: string; text: string; bold?: boolean; bullet?: boolean };
+export type InspSection = { no: string; title: string; items: InspItem[] };
+
+export function InspectionScheduleTable({
+  sections,
+  outcomeHeader,
+}: {
+  sections: InspSection[];
+  outcomeHeader: ReactNode;
+}) {
+  const th =
+    "border border-gray-500 bg-gray-100 px-1.5 py-[3px] text-center align-middle font-bold uppercase leading-tight";
+  return (
+    <table className="w-full border-collapse text-[8.5px]">
+      <thead>
+        <tr>
+          <th className={`${th} w-[9%]`}>Item No</th>
+          <th className={th}>Description</th>
+          <th className={`${th} w-[16%]`}>{outcomeHeader}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {sections.map((s) => (
+          <Fragment key={s.no}>
+            <tr>
+              <td className="border border-gray-400 bg-gray-100 px-1.5 py-[3px] text-center align-top font-bold">
+                {s.no}
+              </td>
+              <td className="border border-gray-400 bg-gray-100 px-1.5 py-[3px] font-bold uppercase leading-snug">
+                {s.title}
+              </td>
+              <td className="border border-gray-400" />
+            </tr>
+            {s.items.map((it, i) => (
+              <tr key={`${s.no}-${i}`}>
+                <td className="border border-gray-400 px-1.5 py-[3px] text-center align-top">{it.no ?? NBSP}</td>
+                <td
+                  className={`border border-gray-400 px-1.5 py-[3px] leading-snug ${it.bold ? "font-semibold" : ""} ${
+                    it.bullet ? "pl-3" : ""
+                  }`}
+                >
+                  {it.bullet ? "• " : ""}
+                  {it.text}
+                </td>
+                <td className="border border-gray-400" />
+              </tr>
+            ))}
+          </Fragment>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** The EICR Condition Report Inspection Schedule OUTCOMES key (the coded legend
+ *  printed above the schedule). */
+export function OutcomeKey() {
+  const items: [string, string][] = [
+    ["Acceptable condition", "✓"],
+    ["Unacceptable condition", "C1 / C2"],
+    ["Improvement recommended", "C3"],
+    ["Further investigation", "FI"],
+    ["Not verified", "N/V"],
+    ["Limitation", "LIM"],
+    ["Not applicable", "N/A"],
+  ];
+  return (
+    <div className="border border-gray-500 bg-gray-100 px-1.5 py-1">
+      <span className="text-[8px] font-bold uppercase tracking-wide text-gray-700">Outcomes&nbsp;&nbsp;</span>
+      {items.map(([label, code], i) => (
+        <span key={label} className="text-[8.5px] text-gray-700">
+          {i > 0 ? " · " : ""}
+          {label} <span className="font-bold">{code}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** One inline "Signature: ___ Date: ___ Name (IN BLOCK LETTERS): ___ [role]" line —
+ *  the EIC signatory rows (Designer / Constructor / Inspector). */
+export function SigLine({ role, name, date }: { role: string; name?: string; date?: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-1.5 border-x border-b border-gray-400 px-2 py-1.5 text-[9.5px]">
+      <span className="text-gray-600">Signature:</span>
+      <span className="inline-block min-w-[90px] border-b border-gray-400">{NBSP}</span>
+      <span className="ml-1 text-gray-600">Date:</span>
+      <span className="inline-block min-w-[70px] border-b border-gray-400">{S(date) || NBSP}</span>
+      <span className="ml-1 text-gray-600">Name (IN BLOCK LETTERS):</span>
+      <span className="inline-block min-w-[120px] flex-1 border-b border-gray-400 font-semibold uppercase">
+        {S(name) || NBSP}
+      </span>
+      <span className="ml-1 font-semibold">{role}</span>
+    </div>
+  );
+}
+
+/** A full EICR declaration signatory column (Name (Capitals) · Signature · For/on
+ *  behalf of · Position · Address · Date) — matches Section G of the Condition Report. */
+export function SignatoryColumn({
+  role,
+  name,
+  position,
+  company,
+  address,
+  date,
+}: {
+  role: string;
+  name?: string;
+  position?: string;
+  company?: string;
+  address?: string;
+  date?: string;
+}) {
+  const line = (label: string, value?: string) => (
+    <div className="flex items-baseline gap-1.5">
+      <span className="w-[86px] shrink-0 text-[8px] text-gray-500">{label}</span>
+      <span className="min-h-[13px] flex-1 border-b border-gray-400 text-[10px]">{S(value) || NBSP}</span>
+    </div>
+  );
+  return (
+    <div className="min-w-0 flex-1 px-1.5 py-1">
+      <div className="text-[9px] font-bold text-gray-800">{role}</div>
+      <div className="mt-1 space-y-1">
+        {line("Name (Capitals)", name)}
+        {line("Signature", "")}
+        {line("For/on behalf of", company)}
+        {line("Position", position)}
+        {line("Address", address)}
+        {line("Date", date)}
+      </div>
     </div>
   );
 }
