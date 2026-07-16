@@ -17,3 +17,4 @@ waitlist.json
 !.claude/settings.json
 !.claude/design-rules-digest.md
 !.claude/hooks/
+.cert-refs/

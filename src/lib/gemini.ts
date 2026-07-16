@@ -100,10 +100,16 @@ export async function callGeminiJSON(args: {
   audioMime?: string;
   imageBase64?: string;
   imageMime?: string;
+  /** WEB-428 — multi-photo capture: send every photo in one turn so the model can
+   *  cross-reference the images against the cert's table titles. */
+  images?: { base64: string; mime?: string }[];
 }): Promise<Record<string, unknown>> {
   const parts: unknown[] = [{ text: args.prompt }];
   if (args.audioBase64) parts.push({ inlineData: { mimeType: args.audioMime || "audio/webm", data: args.audioBase64 } });
   if (args.imageBase64) parts.push({ inlineData: { mimeType: args.imageMime || "image/jpeg", data: args.imageBase64 } });
+  for (const img of args.images ?? []) {
+    parts.push({ inlineData: { mimeType: img.mime || "image/jpeg", data: img.base64 } });
+  }
 
   const data = await geminiPost({
     model: "gemini-2.5-flash",

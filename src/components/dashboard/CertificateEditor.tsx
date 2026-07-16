@@ -2,17 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Loader2 } from "@/lib/icons";
+import { Plus, Trash2 } from "@/lib/icons";
 import { saveCertificate, autofillCertificate } from "@/app/dashboard/certificates/actions";
-import { useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 import { HeaderSlot } from "./HeaderSlot";
+import CertHeaderActions, { type AssistResult } from "./CertHeaderActions";
+import type { AudioCapture } from "@/lib/useMicRecorder";
 import { toast } from "@/lib/toast";
 import AmountInput from "./AmountInput";
 import CertCustomerLinkCard, { type CertLinkJob } from "./CertCustomerLinkCard";
-
-// Header action pill (rule #16 · #13) — the Save lives in the pinned PageHeader.
-const HBTN_PRIMARY =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
 import {
   OBSERVATION_CODES,
   OBSERVATION_CODE_META,
@@ -145,6 +142,20 @@ export default function CertificateEditor({
     });
   }
 
+  // WEB-428 — the header's "Autofill with AI" (voice) and "Photo Capture with AI"
+  // (many photos) both fill the cert via the same Gemini extraction; this editor owns
+  // turning the result into its fields.
+  const fillFromAudio = async (audio: AudioCapture): Promise<AssistResult> => {
+    const res = await autofillCertificate({ audioBase64: audio.base64, audioMime: audio.mime });
+    if (res.ok) applyScan(res.fields);
+    return res.ok ? { ok: true } : { ok: false, error: res.error };
+  };
+  const fillFromImages = async (images: { base64: string; mime: string }[]): Promise<AssistResult> => {
+    const res = await autofillCertificate({ images });
+    if (res.ok) applyScan(res.fields);
+    return res.ok ? { ok: true } : { ok: false, error: res.error };
+  };
+
   function applyScan(fields: Partial<CertEditFields>) {
     setF((prev) => {
       const next: CertEditFields = { ...prev };
@@ -161,29 +172,19 @@ export default function CertificateEditor({
       return next;
     });
   }
-  // WEB-369 — the header's Record voice / Autofill with AI / Scan-photo cluster fills
-  // the cert (spoken description, or a photo of a paper cert / consumer-unit board).
-  const assistAutofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
-    const res = await autofillCertificate({
-      audioBase64: input.audioBase64,
-      audioMime: input.audioMime,
-      imageBase64: input.imageBase64,
-      imageMime: input.imageMime,
-    });
-    if (res.ok) applyScan(res.fields);
-    return res.ok ? { ok: true } : { ok: false, error: res.error };
-  };
-  useRegisterToolAssist(assistAutofill, { camera: true });
-
   // WEB-378 — the standard EIC/EICR/MEIWC editor renders editable immediately (no "Edit
-  // certificate" gate). WEB-377 — the Save lives in the pinned PageHeader (portaled),
-  // and Scan is the header's ToolAssist Scan button — no in-content Save/Scan bar.
+  // certificate" gate). WEB-428 — the four header actions (Autofill / Photo / Save /
+  // Download) portal into the pinned PageHeader; no in-content action bar.
   return (
     <div className="space-y-5">
       <HeaderSlot>
-        <button onClick={save} disabled={pending} title="Save certificate" className={HBTN_PRIMARY}>
-          {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Save certificate
-        </button>
+        <CertHeaderActions
+          certId={id}
+          onAudio={fillFromAudio}
+          onImages={fillFromImages}
+          onSave={save}
+          saving={pending}
+        />
       </HeaderSlot>
       <CertCustomerLinkCard certId={id} jobs={jobs} linkedJobId={linkedJobId} />
 

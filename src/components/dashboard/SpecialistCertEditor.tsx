@@ -1,18 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, Trash2, Loader2, Download } from "@/lib/icons";
+import { Plus, Trash2 } from "@/lib/icons";
 import { saveSpecialistCert, autofillSpecialistCert, type SpecialistCertFields } from "@/app/dashboard/certificates/actions";
-import { useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 import { HeaderSlot } from "./HeaderSlot";
+import CertHeaderActions, { type AssistResult } from "./CertHeaderActions";
+import type { AudioCapture } from "@/lib/useMicRecorder";
 import { toast } from "@/lib/toast";
 import CertCustomerLinkCard, { type CertLinkJob } from "./CertCustomerLinkCard";
-
-// Header action pills (rule #16 · #13) — Save + Download live in the pinned PageHeader.
-const HBTN_PRIMARY =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
-const HBTN_UTIL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
 import { specialistSpec, type SpecialistCertType, type SpecField, type SpecialistTypeData } from "@/lib/specialist-certs";
 import type { CertEditFields } from "@/lib/certificates-types";
 
@@ -100,18 +95,14 @@ export default function SpecialistCertEditor({
   const removeRow = (tableKey: string, i: number) =>
     setTables((prev) => ({ ...prev, [tableKey]: prev[tableKey].filter((_, x) => x !== i) }));
 
-  // WEB-369 — the header's Record voice / Autofill with AI / Scan-photo cluster fills
-  // the shared header + this type's detail fields & tables (voice, or a photo of an
-  // existing cert / panel chart / appliance label / rating plate).
-  const assistAutofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
-    const res = await autofillSpecialistCert({
-      type,
-      audioBase64: input.audioBase64,
-      audioMime: input.audioMime,
-      imageBase64: input.imageBase64,
-      imageMime: input.imageMime,
-    });
-    if (!res.ok) return { ok: false, error: res.error };
+  // WEB-428 — the header's "Autofill with AI" (voice) and "Photo Capture with AI"
+  // (many photos) fill the shared header + this type's detail fields & tables; the AI
+  // uses the cert's table titles to place the schedule rows.
+  const applyResult = (res: {
+    header: Record<string, string>;
+    details: Record<string, string>;
+    tables: Record<string, Array<Record<string, string>>>;
+  }) => {
     setHdr((prev) => ({ ...prev, ...res.header }));
     setDetails((prev) => ({ ...prev, ...res.details }));
     setTables((prev) => {
@@ -122,9 +113,19 @@ export default function SpecialistCertEditor({
       }
       return next;
     });
+  };
+  const fillFromAudio = async (audio: AudioCapture): Promise<AssistResult> => {
+    const res = await autofillSpecialistCert({ type, audioBase64: audio.base64, audioMime: audio.mime });
+    if (!res.ok) return { ok: false, error: res.error };
+    applyResult(res);
     return { ok: true };
   };
-  useRegisterToolAssist(assistAutofill, { camera: true });
+  const fillFromImages = async (images: { base64: string; mime: string }[]): Promise<AssistResult> => {
+    const res = await autofillSpecialistCert({ type, images });
+    if (!res.ok) return { ok: false, error: res.error };
+    applyResult(res);
+    return { ok: true };
+  };
 
   function save() {
     start(async () => {
@@ -157,14 +158,16 @@ export default function SpecialistCertEditor({
 
   return (
     <div className="space-y-5">
-      {/* WEB-377 — Save + Download PDF live in the pinned PageHeader (portaled). */}
+      {/* WEB-428 — the four header actions (Autofill / Photo / Save / Download) portal
+          into the pinned PageHeader. */}
       <HeaderSlot>
-        <button onClick={save} disabled={pending} title="Save certificate" className={HBTN_PRIMARY}>
-          {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Save
-        </button>
-        <a href={`/pdf/certificate/${id}`} target="_blank" rel="noopener noreferrer" title="Download PDF" className={HBTN_UTIL}>
-          <Download className="h-3.5 w-3.5" /> Download PDF
-        </a>
+        <CertHeaderActions
+          certId={id}
+          onAudio={fillFromAudio}
+          onImages={fillFromImages}
+          onSave={save}
+          saving={pending}
+        />
       </HeaderSlot>
       <CertCustomerLinkCard certId={id} jobs={jobs} linkedJobId={linkedJobId} />
       <Card title="Certificate details">

@@ -71,6 +71,16 @@ White / **Onyx `#0D0D0D`** / **Blue `#007AFF`**. Blue (`brand-500`) is reserved 
 
 Form toggle switches (e.g. the Members → employee **Access** switches) use **onyx when on** (`bg-ink`), never blue — blue stays money-only (rule #2), even for money-related capabilities. Off = `bg-line`. The knob is `bg-paper` (theme-aware, so it stays visible against the onyx track in dark mode) and is **pinned at `left-[2px]` with a fixed travel** (track − knob − 2×gap) so it sits flush inside the track in both states — never translate an unpinned knob (it overshoots the track edge).
 
+### Exception — certificate editor header actions (WEB-428)
+
+The **certificate editor's four header actions** (`components/dashboard/CertHeaderActions.tsx`, portaled into the `PageHeader` via `HeaderSlot`) deliberately break the flat three-style button rule (CLAUDE.md #2/#13), on the founder's explicit override, so the cert surface reads at a glance:
+
+- **Autofill with AI** + **Photo Capture with AI** → a **violet→indigo gradient** (`bg-gradient-to-r from-violet-600 to-indigo-600 text-white`). The gradient marks them as the AI actions; it appears **only** on these two buttons, nowhere else in the app.
+- **Download certificate** → a **distinct highlighted blue** (`bg-brand-500`) so the primary output stands out. (This is the one sanctioned non-money use of blue — cert download, not a payment.)
+- **Save certificate** → standard **onyx** (`bg-ink` / `text-paper`), the normal primary.
+
+This exception is **scoped to the cert editor header only** — do not spread the gradient or the blue-download treatment to other surfaces. Download triggers a **real file download** via a hidden-iframe print-to-PDF of `/pdf/certificate/[id]` (never opens the preview tab).
+
 ## Notification badges (WEB-182)
 
 "Unread / something-new" indicators on nav items use **`NavBadge`** — a **red true circle** (white count, equal width & height, `99+` past two digits) or a small red **dot** when no count is needed. Red here is a notification indicator only — never money-blue. The canonical **Inbox unread count lives on the sidebar nav next to "Inbox"**, not in the Inbox panel header; it counts unread **emails + notes** and clears as they're read (the Inbox fires the `inbox:unread-changed` event — `lib/inbox-events.ts` — and `DashboardNav` listens + refetches). Reusable for any nav item that gains "new" items.

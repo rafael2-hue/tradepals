@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Download } from "@/lib/icons";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import {
   getCertificate,
@@ -22,7 +21,6 @@ import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import PageHeader from "@/components/dashboard/PageHeader";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
-import { ToolAssistProvider, ToolAssistButtons } from "@/components/dashboard/ToolAssist";
 import { HeaderSlotProvider, HeaderSlotTarget } from "@/components/dashboard/HeaderSlot";
 import type { Crumb } from "@/components/dashboard/Breadcrumb";
 
@@ -117,8 +115,8 @@ export default async function CertificateDetailPage({ params }: { params: Promis
       }
       actions={
         <>
-          <ToolAssistButtons />
-          {/* WEB-377 — the editor's Save/Download portal into here (pinned header). */}
+          {/* WEB-428 — the editor's four actions (Autofill / Photo / Save / Download)
+              portal into here (pinned header). */}
           <HeaderSlotTarget />
           <OpenDetailsToggle />
         </>
@@ -147,7 +145,6 @@ export default async function CertificateDetailPage({ params }: { params: Promis
     return (
       <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
         <HeaderSlotProvider>
-        <ToolAssistProvider>
         <RecordDetailsProvider storageKey="tp.cert.details">
           {header}
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 lg:flex-row lg:gap-5">
@@ -173,7 +170,6 @@ export default async function CertificateDetailPage({ params }: { params: Promis
             </RecordAside>
           </div>
         </RecordDetailsProvider>
-        </ToolAssistProvider>
         </HeaderSlotProvider>
       </div>
     );
@@ -182,7 +178,6 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
       <HeaderSlotProvider>
-      <ToolAssistProvider>
       <RecordDetailsProvider storageKey="tp.cert.details">
         {header}
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 lg:flex-row lg:gap-5">
@@ -264,22 +259,12 @@ export default async function CertificateDetailPage({ params }: { params: Promis
                 </dl>
               </CollapsibleCard>
 
-              <a
-                href={`/pdf/certificate/${cert.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={LINK_BTN}
-              >
-                <Download className="h-4 w-4" /> Download PDF
-              </a>
-
               {linkedJob}
               {links ? <RecordLinks links={links} exclude={["job", "certs"]} /> : null}
             </div>
           </RecordAside>
         </div>
       </RecordDetailsProvider>
-      </ToolAssistProvider>
       </HeaderSlotProvider>
     </div>
   );
