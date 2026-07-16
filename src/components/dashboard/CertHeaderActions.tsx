@@ -102,11 +102,12 @@ export default function CertHeaderActions({
     setBusy(false);
   }
 
-  // 4 · Download (WEB-434) — open the rendered certificate in a new tab; the user views
-  // it and saves it from the browser (its <title>, WEB-435, sets the default filename).
-  // No hidden-iframe print dialog.
+  // 4 · Download (WEB-434) — open a genuine `application/pdf` in a new tab so the browser's
+  // native PDF viewer opens it (its own download button, no print screen). The server route
+  // renders the SAME CertForm template to PDF via headless Chromium; Content-Disposition
+  // (WEB-435) sets the "{number} – {type}.pdf" filename.
   function download() {
-    window.open(`/pdf/certificate/${certId}`, "_blank", "noopener,noreferrer");
+    window.open(`/pdf/certificate/${certId}/pdf`, "_blank", "noopener,noreferrer");
   }
 
   const working = busy || saving;
