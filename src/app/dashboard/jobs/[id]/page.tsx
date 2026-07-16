@@ -31,6 +31,7 @@ import BackfillJobGeo from "@/components/dashboard/BackfillJobGeo";
 import JobLinks from "@/components/dashboard/JobLinks";
 import JobProofOfWork from "@/components/dashboard/JobProofOfWork";
 import JobTabs from "@/components/dashboard/JobTabs";
+import { JobTabsProvider } from "@/components/dashboard/JobTabsContext";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
 export const dynamic = "force-dynamic";
@@ -189,6 +190,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           }
         />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 sm:gap-5">
+          <JobTabsProvider>
           <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-5">
             {/* Main panel — rebuilt to 15-job-detail.html. The map (WEB-215) and the
                 money actions (Mark paid / Send invoice) are retained real features that
@@ -590,6 +592,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               </div>
             </RecordAside>
           </div>
+          </JobTabsProvider>
         </div>
       </RecordDetailsProvider>
     </div>

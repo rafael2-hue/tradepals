@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Receipt, ShieldCheck, CraneTower, Plus, X, ChevronDown } from "@/lib/icons";
+import { FileText, Receipt, ShieldCheck, CraneTower, Plus, X, ChevronDown, Pencil, Download, ArrowSquareOut } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import FileAttachments from "./FileAttachments";
+import PreviewOverlay from "./PreviewOverlay";
+import { useJobTabs } from "./JobTabsContext";
 import { linkCertToJob, unlinkCertFromJob } from "@/app/dashboard/jobs/actions";
 import { linkJobToProject, unlinkJobFromProject } from "@/app/dashboard/projects/actions";
 import type { DocItem } from "@/lib/documents";
@@ -41,7 +43,12 @@ export default function JobLinks({
   docs: DocItem[];
 }) {
   const router = useRouter();
+  const tabs = useJobTabs();
   const [pending, start] = useTransition();
+  // WEB-441 — quote/invoice open a live preview overlay instead of navigating to the
+  // jobs table (the old <Link href="/dashboard/quotes|invoices"> redirected to a
+  // filtered Jobs list). "Edit" jumps to the in-job inline editor tab, staying here.
+  const [preview, setPreview] = useState<"quote" | "invoice" | null>(null);
   const run = (fn: () => Promise<{ error: string | null }>) =>
     start(async () => {
       await fn();
@@ -56,14 +63,14 @@ export default function JobLinks({
             Invoice chip waits for an invoice. An empty/new job seeds a zero-value quote
             JSONB, so it must NOT surface a Quote link automatically. */}
         {hasQuote ? (
-          <Link href="/dashboard/quotes" className={CHIP}>
+          <button type="button" onClick={() => setPreview("quote")} className={CHIP}>
             <FileText className="h-4 w-4" strokeWidth={2} /> Quote
-          </Link>
+          </button>
         ) : null}
         {showInvoice ? (
-          <Link href="/dashboard/invoices" className={CHIP}>
+          <button type="button" onClick={() => setPreview("invoice")} className={CHIP}>
             <Receipt className="h-4 w-4" strokeWidth={2} /> Invoice
-          </Link>
+          </button>
         ) : null}
 
         {/* Attached certificates — removable */}
@@ -147,6 +154,56 @@ export default function JobLinks({
 
       {/* File attachments — Image / PDF / Receipt (WEB-223) */}
       <FileAttachments ownerId={ownerId} jobId={jobId} docs={docs} />
+
+      {/* Quote preview (WEB-441) — the job's own quote document, live over the page.
+          "Edit quote" jumps to the in-job Quote tab; never leaves the job. */}
+      <PreviewOverlay
+        open={preview === "quote"}
+        onClose={() => setPreview(null)}
+        title="Quote"
+        subtitle="Preview"
+        actions={[
+          {
+            label: "Edit quote",
+            variant: "primary",
+            icon: Pencil,
+            onClick: () => tabs?.setActive("Quote"),
+          },
+          {
+            label: "Open PDF",
+            icon: ArrowSquareOut,
+            href: `/pdf/quote/${jobId}`,
+            target: "_blank",
+          },
+        ]}
+      >
+        <iframe src={`/pdf/quote/${jobId}`} title="Quote preview" className="h-[70vh] w-full border-0 bg-white" />
+      </PreviewOverlay>
+
+      {/* Invoice preview (WEB-441) — the branded invoice PDF, same generator as the
+          emailed copy. "Edit invoice" jumps to the in-job Invoice tab. */}
+      <PreviewOverlay
+        open={preview === "invoice"}
+        onClose={() => setPreview(null)}
+        title="Invoice"
+        subtitle="Preview"
+        actions={[
+          {
+            label: "Edit invoice",
+            variant: "primary",
+            icon: Pencil,
+            onClick: () => tabs?.setActive("Invoice"),
+          },
+          {
+            label: "Download",
+            icon: Download,
+            href: `/dashboard/invoices/${jobId}/pdf`,
+            download: true,
+          },
+        ]}
+      >
+        <iframe src={`/dashboard/invoices/${jobId}/pdf`} title="Invoice preview" className="h-[70vh] w-full border-0 bg-white" />
+      </PreviewOverlay>
     </div>
   );
 }
