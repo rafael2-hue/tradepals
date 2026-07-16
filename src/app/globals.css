@@ -251,6 +251,25 @@ table {
   }
 }
 
+/* WEB-443 — wide schedule tables (Generic Schedule of Test Results, PAT test record,
+   etc.) get clipped in A4 portrait. Named `@page` rules let a single document mix
+   orientations: form pages stay PORTRAIT (the default page), while any <FormSheet>
+   carrying `.schedule-page` prints LANDSCAPE. Puppeteer `page.pdf({ preferCSSPageSize:
+   true })` (see the pdf route) honours a named `@page` size, so no route change is
+   needed. Margin 0 on both — each <FormSheet> supplies its own inset via print padding
+   (WEB-433), so the page box stays edge-to-edge and gives the wide tables maximum width. */
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+@page scheduleLand {
+  size: A4 landscape;
+  margin: 0;
+}
+.schedule-page {
+  page: scheduleLand;
+}
+
 /* ─────────────────────────────────────────────────────────────
    Global toast (WEB-390 · rule #18) — sonner styled to the design system: a neutral
    near-square card (radius token #8, theme-aware tokens #14, restrained lift shadow)

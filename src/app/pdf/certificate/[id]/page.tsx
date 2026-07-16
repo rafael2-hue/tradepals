@@ -69,7 +69,12 @@ export default async function CertPdfPage({ params }: { params: Promise<{ id: st
 
   const { data: biz } = await supabase
     .from("electricians")
-    .select("business_name, logo_url, phone, email, invoice_brand_color")
+    // WEB-443 — the full company block (reg. no. + company email + address) under the
+    // business name. No street-address column exists yet (WEB-411); based_city is the
+    // closest available field, so we pull it as the address line for now.
+    .select(
+      "business_name, logo_url, phone, email, invoice_brand_color, company_number, company_email, based_city, operating_city",
+    )
     .eq("id", ctx.userId)
     .maybeSingle();
   const brand = (biz?.invoice_brand_color as string) || "#0d0d0d";

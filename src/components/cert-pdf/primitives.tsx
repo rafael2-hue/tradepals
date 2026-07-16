@@ -29,11 +29,25 @@ export function fmtDate(v: unknown): string {
     : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-/** The A4 sheet. Multiple stack; each `<FormSheet>` starts on a fresh printed page. */
-export function FormSheet({ children, first }: { children: ReactNode; first?: boolean }) {
+/** The A4 sheet. Multiple stack; each `<FormSheet>` starts on a fresh printed page.
+ *  `landscape` prints this sheet on a LANDSCAPE page (WEB-443) — used for the wide
+ *  schedule tables (Generic Schedule of Test Results, PAT test record) that clip in
+ *  portrait. The `.schedule-page` class targets the named `@page scheduleLand` in
+ *  globals.css; on screen it widens the sheet so the preview matches the print. */
+export function FormSheet({
+  children,
+  first,
+  landscape,
+}: {
+  children: ReactNode;
+  first?: boolean;
+  landscape?: boolean;
+}) {
   return (
     <section
-      className="mx-auto w-full max-w-[840px] bg-white px-8 py-7 text-[#111] shadow-sm print:max-w-none print:px-6 print:py-5 print:shadow-none"
+      className={`mx-auto w-full bg-white px-8 py-7 text-[#111] shadow-sm print:max-w-none print:px-6 print:py-5 print:shadow-none ${
+        landscape ? "schedule-page max-w-[1120px]" : "max-w-[840px]"
+      }`}
       style={first ? undefined : { breakBefore: "page" }}
     >
       {children}
@@ -41,14 +55,20 @@ export function FormSheet({ children, first }: { children: ReactNode; first?: bo
   );
 }
 
-/** Title block: contractor identity (+ optional logo) left, form title + serial right. */
+/** Title block: contractor identity (+ optional logo) left, form title + serial right.
+ *  The identity cell shows the full company block (WEB-443): business name, then address,
+ *  phone · email and company registration number stacked beneath it. The logo tile is a
+ *  plain square (no radius) — a print artifact, not app chrome. */
 export function TitleBlock({
   title,
   standard,
   formRef,
   business,
   logoUrl,
-  contact,
+  phone,
+  email,
+  companyNumber,
+  address,
   serial,
   brand,
 }: {
@@ -57,21 +77,38 @@ export function TitleBlock({
   formRef: string;
   business: string;
   logoUrl?: string | null;
-  contact?: string;
+  phone?: string;
+  email?: string;
+  companyNumber?: string;
+  address?: string;
   serial?: string;
   brand: string;
 }) {
+  const contact = [phone, email].map((s) => S(s).trim()).filter(Boolean).join("  ·  ");
+  const subLines = [
+    S(address).trim(),
+    contact,
+    S(companyNumber).trim() ? `Company reg. no. ${S(companyNumber).trim()}` : "",
+  ].filter(Boolean);
   return (
     <div className="border-2 border-gray-800">
       <div className="flex items-stretch">
         <div className="flex min-w-0 flex-1 items-center gap-3 border-r border-gray-800 px-3 py-2.5">
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoUrl} alt="" className="h-11 w-11 shrink-0 rounded object-contain" />
+            <img src={logoUrl} alt="" className="h-11 w-11 shrink-0 object-contain" />
           ) : null}
           <div className="min-w-0">
             <p className="truncate text-[14px] font-bold leading-tight">{business || "Contractor"}</p>
-            {contact ? <p className="truncate text-[9px] text-gray-600">{contact}</p> : null}
+            {subLines.length ? (
+              <div className="mt-0.5 space-y-[1px] text-[8px] leading-tight text-gray-600">
+                {subLines.map((l, i) => (
+                  <p key={i} className="break-words">
+                    {l}
+                  </p>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
         <div className="flex w-[46%] shrink-0 flex-col justify-center px-3 py-2 text-right">
@@ -235,10 +272,24 @@ export function ScheduleTable({
   }
 
   const thBase =
-    "border border-gray-500 bg-gray-100 px-1 py-[3px] text-center align-middle font-semibold leading-tight tracking-tight";
+    "border border-gray-500 bg-gray-100 px-1 py-[3px] text-center align-middle font-semibold leading-tight tracking-tight break-words [overflow-wrap:anywhere]";
+
+  // Deterministic column widths (WEB-443): `table-layout: fixed` + an explicit <colgroup>
+  // keeps every cell inside its column so content wraps and no border is broken — even
+  // with a two-tier grouped header (colSpan/rowSpan would otherwise skew a fixed layout).
+  // Columns without an explicit `w` share the leftover width evenly.
+  const usedPct = columns.reduce((s, c) => s + (c.w ? parseFloat(c.w) : 0), 0);
+  const autoCount = columns.filter((c) => !c.w).length;
+  const autoW = autoCount ? `${Math.max(0, (100 - usedPct) / autoCount).toFixed(3)}%` : undefined;
+
   return (
     <div className="w-full overflow-x-auto">
-      <table className="w-full border-collapse text-[8px]">
+      <table className="w-full table-fixed border-collapse text-[8px]">
+        <colgroup>
+          {columns.map((c) => (
+            <col key={c.key} style={{ width: c.w ?? autoW }} />
+          ))}
+        </colgroup>
         <thead>
           {grouped ? (
             <tr>
@@ -274,7 +325,7 @@ export function ScheduleTable({
                 return (
                   <td
                     key={c.key}
-                    className={`border border-gray-400 px-1 py-[3px] align-middle leading-snug ${
+                    className={`border border-gray-400 px-1 py-[3px] align-middle leading-snug break-words [overflow-wrap:anywhere] ${
                       c.center ? "text-center" : ""
                     }`}
                   >

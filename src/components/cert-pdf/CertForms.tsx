@@ -41,6 +41,11 @@ export type Biz = {
   logo_url?: string | null;
   phone?: string | null;
   email?: string | null;
+  // WEB-443 / WEB-412 — the full company block printed under the business name.
+  company_number?: string | null;
+  company_email?: string | null;
+  based_city?: string | null;
+  operating_city?: string | null;
 } | null;
 
 type FormProps = { r: Row; biz: Biz; brand: string };
@@ -58,10 +63,6 @@ const FORM_REF: Record<CertType, string> = {
   dno_notification: "Energy Networks Association — EREC G98 / G99 Connection Notification",
 };
 
-function contactLine(biz: Biz): string {
-  return [biz?.phone, biz?.email].filter(Boolean).join("  ·  ");
-}
-
 function Header({ r, biz, brand, type }: FormProps & { type: CertType }) {
   const meta = CERT_TYPE_META[type];
   return (
@@ -71,7 +72,13 @@ function Header({ r, biz, brand, type }: FormProps & { type: CertType }) {
       formRef={FORM_REF[type]}
       business={S(biz?.business_name)}
       logoUrl={biz?.logo_url}
-      contact={contactLine(biz)}
+      phone={S(biz?.phone)}
+      // Prefer the dedicated company email (WEB-412) over the account email.
+      email={S(biz?.company_email || biz?.email)}
+      companyNumber={S(biz?.company_number)}
+      // No street-address column exists on `electricians` yet (WEB-411) — the closest
+      // available field is the company's based city; use it until a full address lands.
+      address={S(biz?.based_city || biz?.operating_city)}
       serial={S(r.certificate_number)}
       brand={brand}
     />
@@ -727,7 +734,7 @@ function EicrForm({ r, biz, brand }: FormProps) {
         <ConditionReportInspectionSchedule />
       </FormSheet>
 
-      <FormSheet>
+      <FormSheet landscape>
         <Header r={r} biz={biz} brand={brand} type="eicr" />
         <TestResultsSchedule r={r} />
       </FormSheet>
@@ -865,7 +872,7 @@ function EicForm({ r, biz, brand }: FormProps) {
         <NewWorkInspectionSchedule />
       </FormSheet>
 
-      <FormSheet>
+      <FormSheet landscape>
         <Header r={r} biz={biz} brand={brand} type="eic" />
         <TestResultsSchedule r={r} />
       </FormSheet>
@@ -1027,7 +1034,7 @@ function PatForm({ r, biz, brand }: FormProps) {
 
   return (
     <>
-      <FormSheet first>
+      <FormSheet first landscape>
         <Header r={r} biz={biz} brand={brand} type="pat" />
 
         <SectionBar title="Form V.1 — Equipment register" />
