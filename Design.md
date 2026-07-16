@@ -71,15 +71,15 @@ White / **Onyx `#0D0D0D`** / **Blue `#007AFF`**. Blue (`brand-500`) is reserved 
 
 Form toggle switches (e.g. the Members → employee **Access** switches) use **onyx when on** (`bg-ink`), never blue — blue stays money-only (rule #2), even for money-related capabilities. Off = `bg-line`. The knob is `bg-paper` (theme-aware, so it stays visible against the onyx track in dark mode) and is **pinned at `left-[2px]` with a fixed travel** (track − knob − 2×gap) so it sits flush inside the track in both states — never translate an unpinned knob (it overshoots the track edge).
 
-### Exception — certificate editor header actions (WEB-428)
+### Exception — certificate editor header actions (WEB-428 · WEB-430)
 
-The **certificate editor's four header actions** (`components/dashboard/CertHeaderActions.tsx`, portaled into the `PageHeader` via `HeaderSlot`) deliberately break the flat three-style button rule (CLAUDE.md #2/#13), on the founder's explicit override, so the cert surface reads at a glance:
+The **certificate editor's four header actions** (`components/dashboard/CertHeaderActions.tsx`, portaled into the `PageHeader` via `HeaderSlot`) read at a glance:
 
-- **Autofill with AI** + **Photo Capture with AI** → a **violet→indigo gradient** (`bg-gradient-to-r from-violet-600 to-indigo-600 text-white`). The gradient marks them as the AI actions; it appears **only** on these two buttons, nowhere else in the app.
+- **Autofill with AI** + **Photo Capture with AI** → **text-only, no pill, no fill** — neutral medium text (`text-muted` → `hover:text-ink`, `text-[12px] font-medium`) that sits **natively among the header actions**, with only a small **restrained violet icon** (`text-violet-500`) as the AI accent. (WEB-430 dropped the earlier violet→indigo *gradient label*: `bg-clip-text` rendered heavy/near-black and stuck out. The single sanctioned AI cue is now just the icon tint — do not reintroduce a gradient/bold/filled label.)
 - **Download certificate** → a **distinct highlighted blue** (`bg-brand-500`) so the primary output stands out. (This is the one sanctioned non-money use of blue — cert download, not a payment.)
 - **Save certificate** → standard **onyx** (`bg-ink` / `text-paper`), the normal primary.
 
-This exception is **scoped to the cert editor header only** — do not spread the gradient or the blue-download treatment to other surfaces. Download triggers a **real file download** via a hidden-iframe print-to-PDF of `/pdf/certificate/[id]` (never opens the preview tab).
+This exception is **scoped to the cert editor header only** — do not spread the blue-download treatment to other surfaces. Download **opens the rendered `/pdf/certificate/[id]` in a new tab** (WEB-434) and the user saves it from the browser; the page's `<title>` is the cert's display name `{certificate_number} – {type label}` (WEB-435), so Save-as defaults to that filename. The cert editor header carries **no open-details / right-panel toggle** (WEB-432 removed it from cert pages; the right rail is always shown).
 
 ## Notification badges (WEB-182)
 

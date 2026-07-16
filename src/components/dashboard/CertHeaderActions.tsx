@@ -14,21 +14,29 @@ import { toast } from "@/lib/toast";
  *   2. Photo Capture w/AI — take as many equipment photos as you want → AI reads the
  *                           cert's table titles + images and fills the tables.
  *   3. Save certificate   — persist (keeps status In progress). Onyx primary.
- *   4. Download           — DIRECTLY downloads the PDF (hidden-iframe print-to-PDF),
- *                           never opening the preview tab. On every cert type.
+ *   4. Download           — opens the rendered certificate in a NEW TAB (WEB-434); the
+ *                           user saves it from the browser. No auto print dialog. Every
+ *                           cert type.
  *
- * Styling (founder override of CLAUDE.md #2/#13 for cert actions — recorded in
- * Design.md): the two AI actions wear a tasteful violet→indigo gradient; Download is
- * a distinct highlighted blue (the primary output); Save stays onyx.
+ * Styling (recorded in Design.md): the two AI actions are **text-only** — no pill, no
+ * fill — styled to sit natively among the header controls: neutral medium text like the
+ * other header actions, with only a small restrained **violet icon** as the AI accent
+ * (WEB-430 — dropped the old violet→indigo gradient label, which read heavy/near-black).
+ * Only the two *output* actions carry a fill: Save is onyx, Download is the highlighted
+ * blue. Near-square radius (#8).
  */
 
 export type AssistResult = { ok: boolean; error?: string };
 
-const PILL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium shadow-button transition-colors disabled:opacity-60";
-const AI_PILL = `${PILL} bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-500 hover:to-indigo-500`;
-const SAVE_PILL = `${PILL} bg-ink text-paper hover:bg-ink-700`;
-const DOWNLOAD_PILL = `${PILL} bg-brand-500 text-white hover:bg-brand-600`;
+// Filled output actions (Save / Download) — near-square, not a pill.
+const BTN =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium shadow-button transition-colors disabled:opacity-60";
+const SAVE_BTN = `${BTN} bg-ink text-paper hover:bg-ink-700`;
+const DOWNLOAD_BTN = `${BTN} bg-brand-500 text-white hover:bg-brand-600`;
+// AI actions (WEB-430) — no fill, no pill: neutral medium text that matches the other
+// header actions, plus a subtle hover. The only AI accent is the small violet icon.
+const AI_BTN =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted transition-colors hover:bg-canvas hover:text-ink disabled:opacity-60";
 
 async function fileToBase64(file: File): Promise<{ base64: string; mime: string }> {
   const buf = await file.arrayBuffer();
@@ -117,16 +125,18 @@ export default function CertHeaderActions({
         disabled={busy}
         title="Autofill with AI — record your voice and let AI fill the boxes"
         aria-label="Autofill with AI"
-        className={mic.recording ? `${PILL} bg-red-50 text-red-700` : AI_PILL}
+        className={mic.recording ? `${AI_BTN} text-red-600` : AI_BTN}
       >
         {mic.recording ? (
           <Square className="h-3.5 w-3.5" />
         ) : busy ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-500" />
         ) : (
-          <Mic className="h-3.5 w-3.5" />
+          <Mic className="h-3.5 w-3.5 text-violet-500" />
         )}
-        <span className="hidden sm:inline">{mic.recording ? "Stop & fill" : "Autofill with AI"}</span>
+        <span className="hidden sm:inline">
+          {mic.recording ? "Stop & fill" : "Autofill with AI"}
+        </span>
       </button>
 
       {/* 2 · Photo Capture with AI */}
@@ -149,9 +159,9 @@ export default function CertHeaderActions({
         disabled={working || mic.recording}
         title="Photo Capture with AI — snap equipment photos and let AI fill the tables"
         aria-label="Photo Capture with AI"
-        className={AI_PILL}
+        className={AI_BTN}
       >
-        <ImageIcon className="h-3.5 w-3.5" />
+        <ImageIcon className="h-3.5 w-3.5 text-violet-500" />
         <span className="hidden sm:inline">Photo Capture with AI</span>
       </button>
 
@@ -162,7 +172,7 @@ export default function CertHeaderActions({
         disabled={working || mic.recording}
         title="Save certificate"
         aria-label="Save certificate"
-        className={SAVE_PILL}
+        className={SAVE_BTN}
       >
         {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Save certificate
       </button>
@@ -174,7 +184,7 @@ export default function CertHeaderActions({
         disabled={mic.recording}
         title="Download certificate as PDF"
         aria-label="Download certificate"
-        className={DOWNLOAD_PILL}
+        className={DOWNLOAD_BTN}
       >
         <Download className="h-3.5 w-3.5" /> Download
       </button>
