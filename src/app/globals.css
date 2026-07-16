@@ -228,6 +228,29 @@ table {
   }
 }
 
+/* WEB-433 — the standalone certificate PDF page (`/pdf/certificate/[id]`) prints a
+   MULTI-PAGE document: one <FormSheet> per A4 page (each non-first sheet carries
+   `break-before: page`). It must NOT reuse the RAMS `.print-doc` rule above — that
+   pins the doc `position: absolute; inset: 0`, which yanks it out of flow and collapses
+   every sheet onto a single page. So the cert doc gets its own scoped rule: reveal it +
+   its descendants (the global `body * { visibility: hidden }` above still hides the app
+   chrome and the on-screen PrintControls bar), and keep it in NORMAL flow so each sheet's
+   `break-before` starts a fresh printed page. Without this class the whole subtree stays
+   `visibility: hidden` → blank printed/downloaded pages (the bug). Its own padding lives
+   on each <FormSheet>, so none is added here. */
+@media print {
+  .cert-print-doc,
+  .cert-print-doc * {
+    visibility: visible;
+  }
+  .cert-print-doc {
+    position: static;
+    margin: 0;
+    background: #ffffff;
+    color: #0d0d0d;
+  }
+}
+
 /* ─────────────────────────────────────────────────────────────
    Global toast (WEB-390 · rule #18) — sonner styled to the design system: a neutral
    near-square card (radius token #8, theme-aware tokens #14, restrained lift shadow)

@@ -80,7 +80,9 @@ export default async function CertPdfPage({ params }: { params: Promise<{ id: st
       <div className="mx-auto max-w-[860px] px-4 print:max-w-none print:px-0">
         <PrintControls />
       </div>
-      <div className="space-y-6 print:space-y-0">
+      {/* WEB-433 — `cert-print-doc` is what the scoped print rule in globals.css reveals;
+          without it the shared `body * { visibility:hidden }` blanked the whole printout. */}
+      <div className="cert-print-doc space-y-6 print:space-y-0">
         <CertForm type={type} r={r} biz={(biz ?? null) as Biz} brand={brand} />
       </div>
     </div>
