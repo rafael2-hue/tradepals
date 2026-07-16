@@ -93,26 +93,11 @@ export default function CertHeaderActions({
     setBusy(false);
   }
 
-  // 4 · Download — hidden-iframe print-to-PDF so a file is saved without a preview tab.
+  // 4 · Download (WEB-434) — open the rendered certificate in a new tab; the user views
+  // it and saves it from the browser (its <title>, WEB-435, sets the default filename).
+  // No hidden-iframe print dialog.
   function download() {
-    toast.info("Preparing your certificate…");
-    const iframe = document.createElement("iframe");
-    iframe.setAttribute("aria-hidden", "true");
-    iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
-    iframe.src = `/pdf/certificate/${certId}`;
-    iframe.onload = () => {
-      // Give the print styles a beat to apply, then invoke the iframe's own print.
-      window.setTimeout(() => {
-        try {
-          iframe.contentWindow?.focus();
-          iframe.contentWindow?.print();
-        } catch {
-          toast.error("Couldn't open the download — try again.");
-        }
-      }, 500);
-    };
-    document.body.appendChild(iframe);
-    window.setTimeout(() => iframe.remove(), 60_000);
+    window.open(`/pdf/certificate/${certId}`, "_blank", "noopener,noreferrer");
   }
 
   const working = busy || saving;
