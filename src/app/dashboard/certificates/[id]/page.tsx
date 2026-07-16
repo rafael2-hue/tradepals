@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import {
   getCertificate,
@@ -15,20 +14,13 @@ import { isSpecialistType } from "@/lib/specialist-certs";
 import CertificateEditor from "@/components/dashboard/CertificateEditor";
 import SpecialistCertEditor from "@/components/dashboard/SpecialistCertEditor";
 import type { CertLinkJob } from "@/components/dashboard/CertCustomerLinkCard";
-import RecordLinks from "@/components/dashboard/RecordLinks";
-import { getCertJobLinks } from "@/lib/record-links";
 import { listJobs } from "@/lib/jobs";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import PageHeader from "@/components/dashboard/PageHeader";
-import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
 import { HeaderSlotProvider, HeaderSlotTarget } from "@/components/dashboard/HeaderSlot";
 import type { Crumb } from "@/components/dashboard/Breadcrumb";
 
 export const dynamic = "force-dynamic";
-
-function fullDate(s: string | null): string {
-  return s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—";
-}
 
 function Field({ label, value }: { label: string; value: string | null }) {
   return (
@@ -48,23 +40,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-/** The record right-rail on the cert editor (linked job + record links + details). It is
- *  always shown — WEB-432 removed the header's open-details toggle from cert pages, so the
- *  cert editor no longer carries the right-panel button (unlike Jobs/Projects/Customers). */
-const ASIDE_WRAP = "flex shrink-0 flex-col gap-4 lg:w-[340px] lg:min-h-0 lg:overflow-y-auto";
-const LINK_BTN =
-  "flex h-[44px] items-center justify-center gap-2 rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas";
-
 export default async function CertificateDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireTabAccess("/dashboard/certificates");
   const { id } = await params;
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 
-  const [cert, editFields, links, allJobs] = await Promise.all([
+  const [cert, editFields, allJobs] = await Promise.all([
     getCertificate(ctx, id),
     getCertEditFields(ctx, id),
-    getCertJobLinks(id),
     listJobs(ctx),
   ]);
 
@@ -134,41 +118,29 @@ export default async function CertificateDetailPage({ params }: { params: Promis
     </div>
   );
 
-  const linkedJob = cert.jobId ? (
-    <Link href={`/dashboard/jobs/${cert.jobId}`} className={LINK_BTN}>
-      View the linked job
-    </Link>
-  ) : null;
-
   // WEB-298 — specialist certs (PAT / fire alarm / emergency lighting / EV) use the
-  // spec-driven editor + type_data instead of the EICR-shaped sections. The editor
-  // carries its own Download-PDF; the right rail holds the linked job + record links.
+  // spec-driven editor + type_data instead of the EICR-shaped sections. WEB-432 — no
+  // right rail on cert pages: the form spans the full canvas width.
   if (isSpecialistType(cert.type)) {
     const typeData = await getSpecialistCertData(ctx, id);
     return (
       <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
         <HeaderSlotProvider>
           {header}
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 lg:flex-row lg:gap-5">
-            <div className="min-w-0 flex-1 space-y-5 lg:min-h-0 lg:overflow-y-auto">
-              {identity}
-              {editFields ? (
-                <SpecialistCertEditor
-                  key={cert.jobId ?? "nolink"}
-                  id={cert.id}
-                  type={cert.type}
-                  header={editFields}
-                  typeData={typeData}
-                  jobs={jobOptions}
-                  linkedJobId={cert.jobId}
-                />
-              ) : null}
-            </div>
-            {/* WEB-432 — right rail is always shown; the open-details toggle was removed. */}
-            <div className={ASIDE_WRAP}>
-              {linkedJob}
-              {links ? <RecordLinks links={links} exclude={["job", "certs"]} /> : null}
-            </div>
+          {/* WEB-432 — full-width form, no right rail. */}
+          <div className="min-w-0 flex-1 space-y-5 overflow-y-auto pt-4">
+            {identity}
+            {editFields ? (
+              <SpecialistCertEditor
+                key={cert.jobId ?? "nolink"}
+                id={cert.id}
+                type={cert.type}
+                header={editFields}
+                typeData={typeData}
+                jobs={jobOptions}
+                linkedJobId={cert.jobId}
+              />
+            ) : null}
           </div>
         </HeaderSlotProvider>
       </div>
@@ -179,88 +151,71 @@ export default async function CertificateDetailPage({ params }: { params: Promis
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
       <HeaderSlotProvider>
         {header}
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 lg:flex-row lg:gap-5">
-          <div className="min-w-0 flex-1 space-y-5 lg:min-h-0 lg:overflow-y-auto">
-            {identity}
-            {editFields ? (
-              <CertificateEditor
-                key={cert.jobId ?? "nolink"}
-                id={cert.id}
-                seed={editFields}
-                jobs={jobOptions}
-                linkedJobId={cert.jobId}
-              />
-            ) : null}
+        {/* WEB-432 — full-width form, no right rail. */}
+        <div className="min-w-0 flex-1 space-y-5 overflow-y-auto pt-4">
+          {identity}
+          {editFields ? (
+            <CertificateEditor
+              key={cert.jobId ?? "nolink"}
+              id={cert.id}
+              seed={editFields}
+              jobs={jobOptions}
+              linkedJobId={cert.jobId}
+            />
+          ) : null}
 
-            <Section title="Installation">
-              <dl className="grid gap-3 sm:grid-cols-2">
-                <Field label="Client" value={cert.clientName} />
-                <Field label="Installation address" value={cert.installationAddress} />
-                <Field label="Description" value={cert.installationDescription} />
-                <Field label="Client address" value={cert.clientAddress} />
-              </dl>
+          <Section title="Installation">
+            <dl className="grid gap-3 sm:grid-cols-2">
+              <Field label="Client" value={cert.clientName} />
+              <Field label="Installation address" value={cert.installationAddress} />
+              <Field label="Description" value={cert.installationDescription} />
+              <Field label="Client address" value={cert.clientAddress} />
+            </dl>
+          </Section>
+
+          <Section title="Supply & earthing">
+            <dl className="grid gap-3 sm:grid-cols-2">
+              <Field label="Supply type" value={cert.supplyType} />
+              <Field label="Earthing arrangement" value={cert.earthingType} />
+              <Field label="Circuits recorded" value={String(cert.circuitCount)} />
+              <Field label="Contractor" value={cert.contractorName} />
+            </dl>
+          </Section>
+
+          <Section title={`Observations (${cert.observations.length})`}>
+            {cert.observations.length === 0 ? (
+              <p className="text-[13px] text-muted">No observations recorded.</p>
+            ) : (
+              <ul className="space-y-2.5">
+                {cert.observations.map((o: CertObservation, i: number) => {
+                  const codeTone = o.code ? OBSERVATION_CODE_META[o.code]?.tone : undefined;
+                  return (
+                    <li key={i} className="flex gap-3 border-b border-line pb-2.5 last:border-0 last:pb-0">
+                      {o.code ? (
+                        <span
+                          className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            codeTone ?? "bg-canvas text-muted"
+                          }`}
+                        >
+                          {o.code}
+                        </span>
+                      ) : null}
+                      <div className="min-w-0">
+                        <p className="text-[13px] text-ink">{o.description || "—"}</p>
+                        {o.location ? <p className="text-[13px] text-faint">{o.location}</p> : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Section>
+
+          {cert.overallComments ? (
+            <Section title="Overall comments">
+              <p className="text-[13px] text-muted">{cert.overallComments}</p>
             </Section>
-
-            <Section title="Supply & earthing">
-              <dl className="grid gap-3 sm:grid-cols-2">
-                <Field label="Supply type" value={cert.supplyType} />
-                <Field label="Earthing arrangement" value={cert.earthingType} />
-                <Field label="Circuits recorded" value={String(cert.circuitCount)} />
-                <Field label="Contractor" value={cert.contractorName} />
-              </dl>
-            </Section>
-
-            <Section title={`Observations (${cert.observations.length})`}>
-              {cert.observations.length === 0 ? (
-                <p className="text-[13px] text-muted">No observations recorded.</p>
-              ) : (
-                <ul className="space-y-2.5">
-                  {cert.observations.map((o: CertObservation, i: number) => {
-                    const codeTone = o.code ? OBSERVATION_CODE_META[o.code]?.tone : undefined;
-                    return (
-                      <li key={i} className="flex gap-3 border-b border-line pb-2.5 last:border-0 last:pb-0">
-                        {o.code ? (
-                          <span
-                            className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                              codeTone ?? "bg-canvas text-muted"
-                            }`}
-                          >
-                            {o.code}
-                          </span>
-                        ) : null}
-                        <div className="min-w-0">
-                          <p className="text-[13px] text-ink">{o.description || "—"}</p>
-                          {o.location ? <p className="text-[13px] text-faint">{o.location}</p> : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </Section>
-
-            {cert.overallComments ? (
-              <Section title="Overall comments">
-                <p className="text-[13px] text-muted">{cert.overallComments}</p>
-              </Section>
-            ) : null}
-          </div>
-
-          {/* WEB-432 — right rail is always shown; the open-details toggle was removed. */}
-          <div className={ASIDE_WRAP}>
-            <CollapsibleCard title="Details">
-              <dl className="space-y-2.5">
-                <Field label="Certificate no." value={cert.certificateNumber} />
-                <Field label="Certification body" value={cert.certificationBody} />
-                <Field label="Date of inspection" value={fullDate(cert.inspectionDate)} />
-                <Field label="Next inspection due" value={fullDate(cert.nextInspectionDate)} />
-                <Field label="Inspector" value={cert.inspectorName} />
-              </dl>
-            </CollapsibleCard>
-
-            {linkedJob}
-            {links ? <RecordLinks links={links} exclude={["job", "certs"]} /> : null}
-          </div>
+          ) : null}
         </div>
       </HeaderSlotProvider>
     </div>

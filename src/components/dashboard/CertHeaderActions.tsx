@@ -19,11 +19,11 @@ import { toast } from "@/lib/toast";
  *                           cert type.
  *
  * Styling (recorded in Design.md): the two AI actions are **text-only** — no pill, no
- * fill — styled to sit natively among the header controls: neutral medium text like the
- * other header actions, with only a small restrained **violet icon** as the AI accent
- * (WEB-430 — dropped the old violet→indigo gradient label, which read heavy/near-black).
- * Only the two *output* actions carry a fill: Save is onyx, Download is the highlighted
- * blue. Near-square radius (#8).
+ * fill — styled to sit natively among the header controls: **fully neutral** medium text
+ * like the other header actions (grey → hover ink), and the icons inherit that same muted
+ * text colour — no violet, no accent at all (WEB-430 — dropped both the old violet→indigo
+ * gradient label AND the violet icon tint, which stuck out). Only the two *output* actions
+ * carry a fill: Save is onyx, Download is the highlighted blue. Near-square radius (#8).
  */
 
 export type AssistResult = { ok: boolean; error?: string };
@@ -33,8 +33,9 @@ const BTN =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium shadow-button transition-colors disabled:opacity-60";
 const SAVE_BTN = `${BTN} bg-ink text-paper hover:bg-ink-700`;
 const DOWNLOAD_BTN = `${BTN} bg-brand-500 text-white hover:bg-brand-600`;
-// AI actions (WEB-430) — no fill, no pill: neutral medium text that matches the other
-// header actions, plus a subtle hover. The only AI accent is the small violet icon.
+// AI actions (WEB-430) — no fill, no pill: fully neutral medium text that matches the
+// other header actions, plus a subtle hover. Icons inherit the muted text colour — no
+// violet, no accent.
 const AI_BTN =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted transition-colors hover:bg-canvas hover:text-ink disabled:opacity-60";
 
@@ -130,9 +131,9 @@ export default function CertHeaderActions({
         {mic.recording ? (
           <Square className="h-3.5 w-3.5" />
         ) : busy ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-500" />
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
         ) : (
-          <Mic className="h-3.5 w-3.5 text-violet-500" />
+          <Mic className="h-3.5 w-3.5" />
         )}
         <span className="hidden sm:inline">
           {mic.recording ? "Stop & fill" : "Autofill with AI"}
@@ -161,7 +162,7 @@ export default function CertHeaderActions({
         aria-label="Photo Capture with AI"
         className={AI_BTN}
       >
-        <ImageIcon className="h-3.5 w-3.5 text-violet-500" />
+        <ImageIcon className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">Photo Capture with AI</span>
       </button>
 
