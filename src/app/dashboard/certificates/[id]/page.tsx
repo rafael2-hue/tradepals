@@ -21,7 +21,6 @@ import { listJobs } from "@/lib/jobs";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import PageHeader from "@/components/dashboard/PageHeader";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
-import { RecordDetailsProvider, OpenDetailsToggle, RecordAside } from "@/components/dashboard/RecordDetails";
 import { HeaderSlotProvider, HeaderSlotTarget } from "@/components/dashboard/HeaderSlot";
 import type { Crumb } from "@/components/dashboard/Breadcrumb";
 
@@ -49,8 +48,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-/** The record right-rail on the cert editor is toggled by the header's open-details
- *  button (WEB-367 / CLAUDE.md #9), so certs use the same shell as every other page. */
+/** The record right-rail on the cert editor (linked job + record links + details). It is
+ *  always shown — WEB-432 removed the header's open-details toggle from cert pages, so the
+ *  cert editor no longer carries the right-panel button (unlike Jobs/Projects/Customers). */
 const ASIDE_WRAP = "flex shrink-0 flex-col gap-4 lg:w-[340px] lg:min-h-0 lg:overflow-y-auto";
 const LINK_BTN =
   "flex h-[44px] items-center justify-center gap-2 rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas";
@@ -116,20 +116,21 @@ export default async function CertificateDetailPage({ params }: { params: Promis
         </div>
       }
       actions={
-        <>
-          {/* WEB-428 — the editor's four actions (Autofill / Photo / Save / Download)
-              portal into here (pinned header). */}
-          <HeaderSlotTarget />
-          <OpenDetailsToggle />
-        </>
+        // WEB-428 — the editor's four actions (Autofill / Photo / Save / Download) portal
+        // into here (pinned header). WEB-432 removed the open-details toggle from certs.
+        <HeaderSlotTarget />
       }
     />
   );
 
+  const clientLine = cert.clientName || cert.installationAddress || null;
   const identity = (
     <div className="space-y-1">
       <span className="block text-[16px] font-medium tracking-[-0.01em] text-ink">{title}</span>
-      <p className="text-[13px] text-muted">{typeChip.full}</p>
+      <p className="text-[13px] text-muted">
+        {typeChip.full}
+        {clientLine ? ` · ${clientLine}` : ""}
+      </p>
     </div>
   );
 
@@ -147,7 +148,6 @@ export default async function CertificateDetailPage({ params }: { params: Promis
     return (
       <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
         <HeaderSlotProvider>
-        <RecordDetailsProvider storageKey="tp.cert.details">
           {header}
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 lg:flex-row lg:gap-5">
             <div className="min-w-0 flex-1 space-y-5 lg:min-h-0 lg:overflow-y-auto">
@@ -164,14 +164,12 @@ export default async function CertificateDetailPage({ params }: { params: Promis
                 />
               ) : null}
             </div>
-            <RecordAside>
-              <div className={ASIDE_WRAP}>
-                {linkedJob}
-                {links ? <RecordLinks links={links} exclude={["job", "certs"]} /> : null}
-              </div>
-            </RecordAside>
+            {/* WEB-432 — right rail is always shown; the open-details toggle was removed. */}
+            <div className={ASIDE_WRAP}>
+              {linkedJob}
+              {links ? <RecordLinks links={links} exclude={["job", "certs"]} /> : null}
+            </div>
           </div>
-        </RecordDetailsProvider>
         </HeaderSlotProvider>
       </div>
     );
@@ -180,7 +178,6 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
       <HeaderSlotProvider>
-      <RecordDetailsProvider storageKey="tp.cert.details">
         {header}
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 lg:flex-row lg:gap-5">
           <div className="min-w-0 flex-1 space-y-5 lg:min-h-0 lg:overflow-y-auto">
@@ -249,24 +246,22 @@ export default async function CertificateDetailPage({ params }: { params: Promis
             ) : null}
           </div>
 
-          <RecordAside>
-            <div className={ASIDE_WRAP}>
-              <CollapsibleCard title="Details">
-                <dl className="space-y-2.5">
-                  <Field label="Certificate no." value={cert.certificateNumber} />
-                  <Field label="Certification body" value={cert.certificationBody} />
-                  <Field label="Date of inspection" value={fullDate(cert.inspectionDate)} />
-                  <Field label="Next inspection due" value={fullDate(cert.nextInspectionDate)} />
-                  <Field label="Inspector" value={cert.inspectorName} />
-                </dl>
-              </CollapsibleCard>
+          {/* WEB-432 — right rail is always shown; the open-details toggle was removed. */}
+          <div className={ASIDE_WRAP}>
+            <CollapsibleCard title="Details">
+              <dl className="space-y-2.5">
+                <Field label="Certificate no." value={cert.certificateNumber} />
+                <Field label="Certification body" value={cert.certificationBody} />
+                <Field label="Date of inspection" value={fullDate(cert.inspectionDate)} />
+                <Field label="Next inspection due" value={fullDate(cert.nextInspectionDate)} />
+                <Field label="Inspector" value={cert.inspectorName} />
+              </dl>
+            </CollapsibleCard>
 
-              {linkedJob}
-              {links ? <RecordLinks links={links} exclude={["job", "certs"]} /> : null}
-            </div>
-          </RecordAside>
+            {linkedJob}
+            {links ? <RecordLinks links={links} exclude={["job", "certs"]} /> : null}
+          </div>
         </div>
-      </RecordDetailsProvider>
       </HeaderSlotProvider>
     </div>
   );
