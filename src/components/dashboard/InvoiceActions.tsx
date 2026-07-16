@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Copy, Check } from "@/lib/icons";
+import Button from "./Button";
 import { markInvoicePaid, sendInvoice } from "@/app/dashboard/invoices/actions";
 import type { InvoiceStatus } from "@/lib/invoices-types";
 
@@ -59,35 +60,24 @@ export default function InvoiceActions({
   return (
     <div className="rounded-[18px] border border-line bg-paper p-5">
       <h3 className="text-[13px] font-semibold text-ink">Actions</h3>
-      <div className="mt-4 flex flex-col gap-2.5">
+      <div className="mt-4 flex flex-wrap gap-2">
         {!settled ? (
-          <button
-            onClick={send}
-            disabled={pending}
-            className="h-[44px] rounded-full bg-ink text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
-          >
+          <Button variant="money" onClick={send} disabled={pending}>
             {pending ? "Working…" : payUrl ? "Resend invoice" : "Send invoice"}
-          </button>
+          </Button>
         ) : null}
 
         {payUrl ? (
-          <button
-            onClick={copy}
-            className="flex h-[44px] items-center justify-center gap-2 rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas"
-          >
-            {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
+          <Button variant="utility" onClick={copy}>
+            {copied ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
             {copied ? "Copied" : "Copy pay link"}
-          </button>
+          </Button>
         ) : null}
 
         {!settled ? (
-          <button
-            onClick={markPaid}
-            disabled={pending}
-            className="h-[44px] rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
-          >
+          <Button variant="money" onClick={markPaid} disabled={pending}>
             Mark as paid
-          </button>
+          </Button>
         ) : null}
       </div>
       {error ? (

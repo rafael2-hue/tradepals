@@ -23,7 +23,7 @@ import { cn } from "@/lib/cn";
 export type ButtonVariant = "utility" | "primary" | "money";
 
 const BASE =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium shadow-button transition-colors disabled:opacity-60";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium no-underline shadow-button transition-colors disabled:opacity-60";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   utility: "border border-line bg-paper text-ink hover:bg-canvas",
