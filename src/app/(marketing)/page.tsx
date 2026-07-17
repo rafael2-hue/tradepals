@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { APP_SIGNUP_URL } from "@/lib/links";
 
 /**
  * The tradepals.co one-pager (WEB-325, mock 01) — topbar + intro row + the
@@ -41,7 +42,7 @@ export default function Home() {
         </p>
         <div className="flex flex-col gap-2.5 pb-1.5 pt-5">
           <Link
-            href="/signup"
+            href={APP_SIGNUP_URL}
             className="rounded-[11px] bg-ink p-[13px] text-center text-[14.5px] font-semibold text-paper"
           >
             Get started free

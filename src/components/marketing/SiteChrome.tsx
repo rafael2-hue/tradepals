@@ -1,6 +1,7 @@
 import Link from "next/link";
 import DemoFullScreenButton from "@/components/marketing/DemoFullScreenButton";
 import SiteThemeToggle from "@/components/marketing/SiteThemeToggle";
+import { APP_LOGIN_URL, APP_SIGNUP_URL } from "@/lib/links";
 
 /**
  * WEB-325 — shared chrome for the one-pager marketing site (mocks 01 + 06-11
@@ -22,11 +23,11 @@ export function SiteTopBar() {
       </p>
       <div className="ml-auto flex items-center gap-[18px]">
         <DemoFullScreenButton />
-        <Link href="/login" className="hidden text-[13px] font-medium text-muted hover:text-ink lg:block">
+        <Link href={APP_LOGIN_URL} className="hidden text-[13px] font-medium text-muted hover:text-ink lg:block">
           Log in
         </Link>
         <Link
-          href="/signup"
+          href={APP_SIGNUP_URL}
           className="rounded-[9px] bg-ink px-[15px] py-2 text-[13px] font-semibold text-paper"
         >
           <span className="lg:hidden">Get started</span>

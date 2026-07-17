@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Check } from "@/lib/icons";
+import { APP_SIGNUP_URL } from "@/lib/links";
 
 export const metadata: Metadata = {
   title: "Pricing | TradePals",
@@ -61,7 +62,7 @@ export default function PricingPage() {
               ))}
             </ul>
             <Link
-              href="/signup"
+              href={APP_SIGNUP_URL}
               className="mt-auto self-start rounded-[10px] border border-line px-7 py-2.5 text-[13px] font-semibold text-ink shadow-button"
             >
               Get started free
@@ -78,7 +79,7 @@ export default function PricingPage() {
               to your bank. Full details on the Support page.
             </p>
             <Link
-              href="/signup"
+              href={APP_SIGNUP_URL}
               className="mt-auto rounded-[9px] bg-white px-1.5 py-2.5 text-center text-[13px] font-semibold text-brand-500"
             >
               Start invoicing

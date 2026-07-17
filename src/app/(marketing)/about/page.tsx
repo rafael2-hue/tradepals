@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { APP_SIGNUP_URL } from "@/lib/links";
 
 export const metadata: Metadata = {
   title: "About us | TradePals",
@@ -129,7 +130,7 @@ export default function AboutPage() {
 
         <div className="flex items-center gap-3 pt-[26px]">
           <Link
-            href="/signup"
+            href={APP_SIGNUP_URL}
             className="rounded-[9px] bg-ink px-[15px] py-2 text-[13px] font-semibold text-paper"
           >
             Get started free

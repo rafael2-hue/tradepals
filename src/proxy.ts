@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
+import { APP_ORIGIN } from "@/lib/links";
 
 /**
  * "Coming Soon" gate for the marketing site.
@@ -57,7 +58,7 @@ const AUTH_PREFIXES = [
 const PROTECTED_PREFIXES = ["/dashboard", "/onboarding"];
 
 export async function proxy(req: NextRequest) {
-  const { pathname, searchParams } = req.nextUrl;
+  const { pathname, searchParams, search } = req.nextUrl;
 
   // app.tradepals.co is the control center — land its root on the dashboard
   // (which then redirects to /login if signed out), keeping it separate from
@@ -67,6 +68,20 @@ export async function proxy(req: NextRequest) {
     const url = req.nextUrl.clone();
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);
+  }
+
+  // WEB-452 — the apex (tradepals.co / www.) is marketing-only; the whole app +
+  // auth surface lives on app.tradepals.co. If an AUTH_PREFIXES route is hit on
+  // the apex (e.g. a login that resolved to the wrong origin), 308-redirect it
+  // onto the subdomain so the entire session / OAuth-PKCE flow runs on one clean
+  // origin — a cross-origin callback would otherwise drop the code-verifier
+  // cookie. The exact apex-host match is inherently production-only: localhost
+  // and *.vercel.app previews are a single origin and never match, so they're
+  // left alone. PUBLIC_PREFIXES (/pay, /p, /demo, /privacy, /terms, /support,
+  // /invite, /.well-known, /api, /opengraph-image) stay on the apex untouched.
+  const isApex = host === "tradepals.co" || host === "www.tradepals.co";
+  if (isApex && AUTH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    return NextResponse.redirect(`${APP_ORIGIN}${pathname}${search}`, 308);
   }
 
   // WEB-325 — the public live demo (/demo mirrors /dashboard with seeded
