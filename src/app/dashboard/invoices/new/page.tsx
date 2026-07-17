@@ -1,5 +1,6 @@
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { getInvoiceDraftSeed, todayISO, type InvoiceDraftSeed } from "@/lib/invoice-draft";
 import InvoiceBuilder from "@/components/dashboard/InvoiceBuilder";
 import { ToolAssistProvider } from "@/components/dashboard/ToolAssist";
 
@@ -52,63 +53,15 @@ export default async function NewInvoicePage({
     address: c.address ?? "",
   }));
   const nextNumber = `INV-${String((countRes.count ?? 0) + 1).padStart(4, "0")}`;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
 
   // WEB-281 — edit-before-send: if ?job=<id>, pre-fill the builder from that job so the
   // user can tweak line items + email copy, then "Save & send" updates the job in place.
-  let initialJob:
-    | {
-        jobId: string;
-        recip: { name: string; phone: string; email: string; address: string };
-        lines: { description: string; quantity: number; unitPrice: number }[];
-        taxRate: number;
-        invoiceNumber: string;
-        issuedDate: string;
-        dueDate: string;
-        sectionHeading: string;
-        footerNote: string;
-      }
-    | undefined;
-  if (jobId) {
-    const { data: job } = await supabase
-      .from("jobs")
-      .select("id, customer_name, customer_phone, customer_email, quote, official_quote")
-      .eq("id", jobId)
-      .maybeSingle();
-    if (job) {
-      const q = ((job.official_quote ?? job.quote) ?? {}) as Record<string, unknown>;
-      const rawLines = Array.isArray(q.line_items) ? (q.line_items as Record<string, unknown>[]) : [];
-      const lines = rawLines.length
-        ? rawLines.map((li) => ({
-            description: String(li.description ?? ""),
-            quantity: Number(li.quantity ?? li.estimated_hours ?? 1) || 1,
-            unitPrice: Number(li.unit_price ?? li.estimated_cost ?? 0) || 0,
-          }))
-        : [
-            {
-              description: (q.job_summary as string) || "Electrical work",
-              quantity: 1,
-              unitPrice: Number(q.total_estimate_high ?? q.total_estimate_low ?? 0) || 0,
-            },
-          ];
-      initialJob = {
-        jobId: job.id as string,
-        recip: {
-          name: (job.customer_name as string) || (q.customer_name as string) || "",
-          phone: (job.customer_phone as string) || "",
-          email: (job.customer_email as string) || "",
-          address: (q.customer_address as string) || "",
-        },
-        lines,
-        taxRate: Number(q.tax_rate ?? 0) || 0,
-        invoiceNumber: (q.invoice_number as string) || nextNumber,
-        issuedDate: (q.issued_date as string) || today,
-        dueDate: (q.due_date as string) || "",
-        sectionHeading: (q.section_heading as string) || (q.job_summary as string) || "For services rendered",
-        footerNote: (q.footer_note as string) || (q.notes as string) || "Thanks for your business!",
-      };
-    }
-  }
+  // WEB-446 — the seeding moved to @/lib/invoice-draft so the Job detail's create-invoice
+  // overlay fills from the identical source.
+  const initialJob: InvoiceDraftSeed | undefined = jobId
+    ? ((await getInvoiceDraftSeed(jobId, nextNumber, today)) ?? undefined)
+    : undefined;
 
   // InvoiceBuilder owns its <Page> so Save / Create & send sit in the header (rule #16).
   return (
