@@ -22,6 +22,10 @@ import RepeatControl from "./RepeatControl";
  * value/control is left-aligned next to its label. Assignee → assign_job RPC;
  * Status → existing forward transitions; Priority / Target date / Labels → the job
  * quote JSONB (updateJobMeta, no schema change).
+ *
+ * WEB-446 — `columns` lays the rows out across the full canvas width now that the
+ * properties live in the Job's Overview tab rather than a 360px right rail. Every
+ * field stays inline-editable exactly as it was (WEB-210/212); only the flow changes.
  */
 const PRIORITIES = ["Urgent", "High", "Medium", "Low"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -58,6 +62,12 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
+/** Single column (the 360px rail's flow) vs. the Overview tab's 3-up grid (WEB-446). */
+const LAYOUT = {
+  stacked: "space-y-1",
+  columns: "grid grid-cols-1 gap-x-12 gap-y-0.5 sm:grid-cols-2 xl:grid-cols-3",
+} as const;
+
 function Add({ label }: { label: string }) {
   return (
     <span className="flex items-center gap-1.5 text-faint">
@@ -82,6 +92,7 @@ export default function JobProperties({
   scheduledAt,
   estimatedDuration,
   labels: initialLabels,
+  layout = "stacked",
 }: {
   jobId: string;
   staff: StaffLite[];
@@ -97,6 +108,7 @@ export default function JobProperties({
   scheduledAt: string | null;
   estimatedDuration: number;
   labels: string[];
+  layout?: keyof typeof LAYOUT;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -155,7 +167,7 @@ export default function JobProperties({
   }
 
   return (
-    <dl className="space-y-1">
+    <dl className={LAYOUT[layout]}>
       {/* Status — settable work stage (WEB-188) */}
       <Row label="Status">
         <Menu>
@@ -351,7 +363,7 @@ export default function JobProperties({
                   <button
                     key={l}
                     onClick={() => removeLabel(l)}
-                    className="flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-[12px] text-muted hover:text-ink"
+                    className="flex items-center gap-1.5 rounded-md border border-line px-2 py-0.5 text-[12px] text-muted hover:text-ink"
                     title="Remove"
                   >
                     <LabelChip name={l} size="sm" /> ✕

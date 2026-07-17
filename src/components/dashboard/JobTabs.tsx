@@ -23,6 +23,7 @@ export default function JobTabs({
   invoice,
   certificate,
   photos,
+  notes,
   activity,
 }: {
   overview: React.ReactNode;
@@ -30,6 +31,7 @@ export default function JobTabs({
   invoice: React.ReactNode;
   certificate: React.ReactNode;
   photos: React.ReactNode;
+  notes: React.ReactNode;
   activity: React.ReactNode;
 }) {
   const ctx = useJobTabs();
@@ -42,6 +44,7 @@ export default function JobTabs({
     Invoice: invoice,
     Certificate: certificate,
     Photos: photos,
+    Notes: notes,
     Activity: activity,
   };
 
@@ -66,7 +69,7 @@ export default function JobTabs({
           );
         })}
       </div>
-      <div className="mt-4">{panels[active]}</div>
+      <div className="mt-5 pb-6">{panels[active]}</div>
     </div>
   );
 }

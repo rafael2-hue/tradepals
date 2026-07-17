@@ -3,14 +3,15 @@
 import { createContext, useContext, useState } from "react";
 
 /**
- * Shared active-tab state for the Job detail record (WEB-441). <JobTabs> lives in the
- * main panel while the right-panel "Linked" section lives in <JobLinks>; both need to
- * agree on which tab is showing so a preview overlay's "Edit quote / Edit invoice"
- * action can route into the in-job inline editor (WEB-210/212) instead of navigating
- * away. The provider wraps the whole record region; <JobTabs> falls back to its own
- * local state when rendered outside a provider.
+ * Shared active-tab state for the Job detail record (WEB-441). The provider wraps the
+ * whole record region so any client island inside a tab panel can move the record to
+ * another tab (e.g. an overlay's "Edit quote" jumping to the Quote tab) instead of
+ * navigating away. <JobTabs> falls back to its own local state outside a provider.
+ *
+ * WEB-446 — Notes joins the row as its own tab: the right-hand rail that used to hold
+ * it is gone, so the Job detail is one centre column of tabs.
  */
-export const JOB_TABS = ["Overview", "Quote", "Invoice", "Certificate", "Photos", "Activity"] as const;
+export const JOB_TABS = ["Overview", "Quote", "Invoice", "Certificate", "Photos", "Notes", "Activity"] as const;
 export type JobTab = (typeof JOB_TABS)[number];
 
 type Ctx = { active: JobTab; setActive: (t: JobTab) => void };
