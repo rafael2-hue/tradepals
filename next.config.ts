@@ -4,6 +4,14 @@ const SUPABASE_URL = "https://rlvypiebdocvcqitdcmf.supabase.co";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // WEB-446 — the voice-fill mic (quote/invoice/certificate autofill) posts base64
+  // audio straight to a Server Action, and Next's default body cap is 1 MB, so any
+  // recording longer than a few seconds failed with "Body exceeded 1 MB limit".
+  // 4 MB keeps us under Vercel's ~4.5 MB serverless request ceiling. Recordings
+  // longer than that need the audio uploaded to storage instead of the action body.
+  experimental: {
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   // WEB-290 — @react-pdf/renderer pulls in native-ish deps; keep it external so
   // Next doesn't try to bundle it into the server build.
   // WEB-434 — the certificate PDF route (headless Chromium) uses puppeteer-core +
