@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireTabAccess } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { CERT_TYPE_META, type CertType } from "@/lib/certificates-types";
+import { CERT_TYPE_META, newCertReference, type CertType } from "@/lib/certificates-types";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +30,18 @@ export default async function NewCertificatePage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/dashboard/certificates");
 
+  // WEB-435 — stamp the auto-reference here too, so a cert created from a Tools tile
+  // (this direct /new path) carries its number exactly like the NewCertificateMenu path.
   const { data, error } = await supabase
     .from("eicr_certificates")
-    .insert({ electrician_id: user.id, certificate_type: certType, status: "in_progress", installation_address: "", type_data: {} })
+    .insert({
+      electrician_id: user.id,
+      certificate_type: certType,
+      status: "in_progress",
+      installation_address: "",
+      certificate_number: newCertReference(certType),
+      type_data: {},
+    })
     .select("id")
     .single();
 

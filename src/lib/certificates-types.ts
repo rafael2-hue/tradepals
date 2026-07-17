@@ -36,6 +36,15 @@ export function certTypeCode(type: CertType): string {
   return type.replace(/_/g, "").toUpperCase();
 }
 
+/** WEB-435 — mint a fresh certificate reference `{TYPE}-{YYYY}-{4 digits}`
+ *  (e.g. `EICR-2026-4821`). Stamped into `certificate_number` at creation on BOTH
+ *  create paths — the NewCertificateMenu server action (`createEmptyCertificate`) AND
+ *  the Tools-tile `/dashboard/certificates/new` deep link — so every new cert already
+ *  carries its number. Shared here so the two paths can't drift out of sync. */
+export function newCertReference(type: CertType): string {
+  return `${certTypeCode(type)}-${new Date().getFullYear()}-${1000 + Math.floor(Math.random() * 9000)}`;
+}
+
 /** WEB-435 — the certificate's human display name used everywhere (list · editor · the
  *  `/pdf/certificate/[id]` <title>, which sets the browser Save-as filename):
  *  `{certificate_number} – {type label}`. Falls back to just the type label for legacy
