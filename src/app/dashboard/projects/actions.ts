@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
+import { createContact } from "@/app/dashboard/customers/actions";
 import type { ProjectStatus } from "@/lib/projects-types";
 
 /**
@@ -203,6 +204,30 @@ export async function updateProject(
     return { error: "Couldn't save — this project may have been removed, or you don't have access to it." };
   revalidate(id);
   return { error: null };
+}
+
+/**
+ * Create a customer from the Project's Customer property and link it (WEB-448).
+ *
+ * Mirrors the Job fix (WEB-447/`createJobContact`): the Project detail's Customer
+ * row was a picker of *existing* contacts only — on an account with none it showed
+ * a bare "—" with no way to set or create one. This restores creation without a
+ * parallel path: the contact is written by the Customers CRM's own `createContact`
+ * (same `contacts` row, same validation, same "created" activity event), then
+ * linked through the existing `updateProject({ contactId })`, so projects.contact_id
+ * and the derived customer name stay in lockstep with the picker.
+ */
+export async function createProjectContact(
+  projectId: string,
+  input: { name: string; phone: string; email: string; address: string },
+): Promise<{ error: string | null; id?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const created = await createContact({ ...input, notes: "" });
+  if (created.error || !created.id) return { error: created.error ?? "Couldn't create the customer." };
+  const linked = await updateProject(projectId, { contactId: created.id });
+  if (linked.error) return { error: linked.error };
+  return { error: null, id: created.id };
 }
 
 export async function updateProjectStatus(id: string, status: ProjectStatus): Promise<{ error: string | null }> {
