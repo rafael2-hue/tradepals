@@ -2,16 +2,20 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Plus } from "@/lib/icons";
-import { Menu, MenuButton, MenuItems } from "./Menu";
+import { Check, Plus, Loader2 } from "@/lib/icons";
+import { Menu, MenuButton, MenuItems, useMenuClose } from "./Menu";
 import Avatar from "./Avatar";
 import AmountInput from "./AmountInput";
+import Button from "./Button";
+import { toast } from "@/lib/toast";
 import {
   reassignJob,
   updateJobMeta,
   setJobContact,
+  createJobContact,
   setJobStatus,
 } from "@/app/dashboard/jobs/actions";
+import { linkJobToProject, unlinkJobFromProject } from "@/app/dashboard/projects/actions";
 import { JOB_STATUS_META, pickableStatuses, type JobStatus, type StaffLite } from "@/lib/jobs-types";
 import { StatusBadge, PriorityBadge, LabelChip, type PriorityLevel } from "./StatusBadge";
 import RepeatControl from "./RepeatControl";
@@ -77,6 +81,117 @@ function Add({ label }: { label: string }) {
   );
 }
 
+const PANEL_INPUT =
+  "w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400";
+
+const NEW_CUSTOMER = { name: "", phone: "", email: "", address: "" };
+const CUSTOMER_FIELDS = [
+  { key: "name", placeholder: "Name (required)", type: "text" },
+  { key: "phone", placeholder: "Phone", type: "tel" },
+  { key: "email", placeholder: "Email", type: "email" },
+  { key: "address", placeholder: "Address", type: "text" },
+] as const;
+
+/**
+ * Customer picker + inline create (WEB-447). The redesign (WEB-446) dropped the right
+ * rail that held the editable customer block (WEB-210/212), leaving this row a picker of
+ * *existing* contacts — and on an account with none, a blank span with no affordance at
+ * all, so a customer could be neither created nor set. The panel restores creation
+ * (name · phone · email · address) without a parallel path: `createJobContact` writes the
+ * contact through the Customers CRM's own `createContact`, then links it with the same
+ * `setJobContact` the picker uses.
+ *
+ * It lives in the row's own popover — the pattern every other field here already uses
+ * (Target date / Duration / Labels) — so Properties stays single-column (no rail).
+ * A panel holding inputs must set `closeOnClick={false}` (a click on an input would
+ * otherwise dismiss it), hence `useMenuClose` to still close on pick/create.
+ */
+function CustomerPanel({ jobId, contacts }: { jobId: string; contacts: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const close = useMenuClose();
+  // Nothing to pick on a fresh account → open straight into the create form.
+  const [creating, setCreating] = useState(contacts.length === 0);
+  const [form, setForm] = useState(NEW_CUSTOMER);
+  const [pending, start] = useTransition();
+
+  const settle = (fn: () => Promise<{ error: string | null }>, ok: string) =>
+    start(async () => {
+      const r = await fn();
+      if (r.error) {
+        toast.error(r.error);
+        return;
+      }
+      close();
+      router.refresh();
+      toast.success(ok);
+    });
+
+  function create() {
+    const name = form.name.trim();
+    if (!name || pending) return;
+    settle(() => createJobContact(jobId, form), `${name} added as the customer.`);
+  }
+
+  if (creating) {
+    return (
+      <div className="space-y-1.5 p-2">
+        {CUSTOMER_FIELDS.map((f) => (
+          <input
+            key={f.key}
+            type={f.type}
+            value={form[f.key]}
+            autoFocus={f.key === "name"}
+            placeholder={f.placeholder}
+            disabled={pending}
+            onChange={(e) => setForm((p) => ({ ...p, [f.key]: e.target.value }))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                create();
+              }
+            }}
+            className={PANEL_INPUT}
+          />
+        ))}
+        <div className="flex items-center justify-end gap-1.5 pt-0.5">
+          {contacts.length > 0 ? (
+            <Button onClick={() => setCreating(false)} disabled={pending}>
+              Back
+            </Button>
+          ) : null}
+          <Button variant="primary" onClick={create} disabled={pending || !form.name.trim()}>
+            {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            Create customer
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="max-h-56 overflow-y-auto">
+        {contacts.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => settle(() => setJobContact(jobId, c.id, c.name), `${c.name} set as the customer.`)}
+            disabled={pending}
+            className={ITEM}
+          >
+            <span className="truncate">{c.name}</span>
+          </button>
+        ))}
+      </div>
+      <button onClick={() => setCreating(true)} disabled={pending} className={ITEM}>
+        <span className="flex items-center gap-1.5">
+          <Plus className="h-3.5 w-3.5 shrink-0" />
+          Create new customer
+        </span>
+      </button>
+    </>
+  );
+}
+
 export default function JobProperties({
   jobId,
   staff,
@@ -87,6 +202,9 @@ export default function JobProperties({
   canViewMoney,
   customer,
   contacts,
+  projectId,
+  projectName,
+  projects,
   priority,
   targetDate,
   scheduledAt,
@@ -103,6 +221,9 @@ export default function JobProperties({
   canViewMoney: boolean;
   customer: string;
   contacts: { id: string; name: string }[];
+  projectId: string | null;
+  projectName: string | null;
+  projects: { id: string; name: string }[];
   priority: string | null;
   targetDate: string | null;
   scheduledAt: string | null;
@@ -136,7 +257,11 @@ export default function JobProperties({
 
   const run = (fn: () => Promise<{ error: string | null }>) =>
     start(async () => {
-      await fn();
+      const r = await fn();
+      // WEB-447 — a rejected write used to fail silently (the row just snapped back);
+      // report it on the one notification surface (rule #18). Refresh either way, so a
+      // failed optimistic pick reverts to the server's truth.
+      if (r.error) toast.error(r.error);
       router.refresh();
     });
 
@@ -322,24 +447,49 @@ export default function JobProperties({
         )}
       </Row>
 
-      {/* Customer */}
+      {/* Customer — pick an existing contact or create one inline (WEB-447). Always
+          offers an affordance: the row read "" on an account with no contacts. */}
       <Row label="Customer">
-        {contacts.length > 0 ? (
-          <Menu>
-            <MenuButton className={TRIGGER} disabled={pending}>
-              <span className="truncate">{customer}</span>
-            </MenuButton>
-            <MenuItems align="start" width={220} className="max-h-64 overflow-y-auto">
-              {contacts.map((c) => (
-                <button key={c.id} onClick={() => run(() => setJobContact(jobId, c.id, c.name))} className={ITEM}>
-                  <span className="truncate">{c.name}</span>
+        <Menu>
+          <MenuButton className={TRIGGER} disabled={pending}>
+            {customer.trim() ? <span className="truncate">{customer}</span> : <Add label="Add customer" />}
+          </MenuButton>
+          {/* portal (WEB-366): the create form is the tallest panel here and the canvas
+              is overflow-hidden — un-portalled it would be clipped at the canvas edge,
+              putting "Create customer" out of reach. */}
+          <MenuItems align="start" width={250} closeOnClick={false} portal>
+            <CustomerPanel jobId={jobId} contacts={contacts} />
+          </MenuItems>
+        </Menu>
+      </Row>
+
+      {/* Project (WEB-222, restored as a property row by WEB-447) — pick an existing
+          project or unlink; jobs.project_id via the projects link/unlink actions. */}
+      <Row label="Project">
+        <Menu>
+          <MenuButton className={TRIGGER} disabled={pending}>
+            {projectName ? <span className="truncate">{projectName}</span> : <Add label="Add project" />}
+          </MenuButton>
+          {/* portal (WEB-366) — caps to the viewport + scrolls internally, so a long
+              project list is never clipped by the overflow-hidden canvas. */}
+          <MenuItems align="start" width={240} portal>
+            {projects.length === 0 ? (
+              <p className="px-4 py-2 text-[13px] text-faint">No projects yet</p>
+            ) : (
+              projects.map((p) => (
+                <button key={p.id} onClick={() => run(() => linkJobToProject(p.id, jobId))} className={ITEM}>
+                  <span className="truncate">{p.name}</span>
+                  {projectId === p.id ? <Check className="h-3.5 w-3.5 shrink-0 text-ink" /> : null}
                 </button>
-              ))}
-            </MenuItems>
-          </Menu>
-        ) : (
-          <span className="px-1.5 text-[13px] text-ink">{customer}</span>
-        )}
+              ))
+            )}
+            {projectId ? (
+              <button onClick={() => run(() => unlinkJobFromProject(projectId, jobId))} className={ITEM}>
+                Remove from project
+              </button>
+            ) : null}
+          </MenuItems>
+        </Menu>
       </Row>
 
       {/* Labels */}

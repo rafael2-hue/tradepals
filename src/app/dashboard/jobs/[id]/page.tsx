@@ -13,6 +13,7 @@ import { getInvoiceDraftSeed, nextInvoiceNumber, todayISO } from "@/lib/invoice-
 import { geocodeAddress } from "@/lib/geocode";
 import { updateJobFields } from "@/app/dashboard/jobs/actions";
 import { listContactsLite } from "@/lib/customers";
+import { listProjects } from "@/lib/projects";
 import { getAuthoredNotes } from "@/lib/job-notes";
 import JobActions from "@/components/dashboard/JobActions";
 import JobActivity from "@/components/dashboard/JobActivity";
@@ -85,17 +86,19 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   if (!ctx) return null;
   const access = deriveAccess(ctx);
 
-  const [job, events, certs, staff, members, contacts, authoredNotes, linkableCerts, jobDocs] = await Promise.all([
-    getJob(id),
-    getJobEvents(id),
-    getLinkedCerts(id),
-    listStaff(ctx), // admin-only — feeds the reassign picker
-    listAccountMembers(), // all members — resolves the assignee name for everyone (WEB-271)
-    listContactsLite(ctx),
-    getAuthoredNotes(id, ctx.userId),
-    listLinkableCerts(),
-    listJobAttachments(id),
-  ]);
+  const [job, events, certs, staff, members, contacts, authoredNotes, linkableCerts, jobDocs, projects] =
+    await Promise.all([
+      getJob(id),
+      getJobEvents(id),
+      getLinkedCerts(id),
+      listStaff(ctx), // admin-only — feeds the reassign picker
+      listAccountMembers(), // all members — resolves the assignee name for everyone (WEB-271)
+      listContactsLite(ctx),
+      getAuthoredNotes(id, ctx.userId),
+      listLinkableCerts(),
+      listJobAttachments(id),
+      listProjects(ctx), // feeds the Project property row (WEB-222, restored by WEB-447)
+    ]);
 
   if (!job) {
     return (
@@ -110,6 +113,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
   // WEB-385 — the job's name is its title (job_summary) ONLY.
   const displayName = job.jobSummary || "Untitled job";
+  // Linked project (WEB-222) — the name derives from the projects list, as the old
+  // right-rail "Linked" section did; the link itself is jobs.project_id.
+  const projectOptions = projects.map((p) => ({ id: p.id, name: p.name }));
+  const projectName = job.projectId
+    ? (projectOptions.find((p) => p.id === job.projectId)?.name ?? "Project")
+    : null;
   const statusMeta = JOB_STATUS_META[job.status];
   const assignedMember = members.find((s) => s.id === job.assignedTo);
   const assigneeName = assignedMember?.name ?? "Unassigned";
@@ -294,6 +303,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                         canViewMoney={canViewMoney}
                         customer={job.customer}
                         contacts={contacts}
+                        projectId={job.projectId}
+                        projectName={projectName}
+                        projects={projectOptions}
                         priority={job.priority}
                         targetDate={job.targetDate}
                         scheduledAt={job.scheduledAt}

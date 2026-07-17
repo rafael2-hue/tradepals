@@ -36,6 +36,16 @@ function useMenuCtx() {
   return c;
 }
 
+/**
+ * Close the enclosing Menu from inside its panel (WEB-447). For panels that must set
+ * `closeOnClick={false}` because they hold a form (a click on an input would otherwise
+ * dismiss them) but still need select-to-close on their list items.
+ */
+export function useMenuClose(): () => void {
+  const { setOpen } = useMenuCtx();
+  return () => setOpen(false);
+}
+
 export function Menu({ children, className = "" }: { children: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);

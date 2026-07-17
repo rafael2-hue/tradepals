@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { createQuote } from "@/app/dashboard/quotes/actions";
+import { createContact } from "@/app/dashboard/customers/actions";
 import { sendInvoice } from "@/app/dashboard/invoices/actions";
 import type { Quote } from "@/lib/types";
 
@@ -381,6 +382,31 @@ export async function duplicateJob(jobId: string): Promise<{ jobId: string | nul
     estimatedDuration: typeof data.estimated_duration === "number" ? data.estimated_duration : 60,
   });
   return { jobId: r.jobId };
+}
+
+/**
+ * Create a customer from the Job's Customer property and link it to this job (WEB-447).
+ *
+ * The Job-detail redesign (WEB-446) dropped the right rail that held the editable
+ * customer block (WEB-210/212), leaving the Customer row a picker of *existing*
+ * contacts only — so a fresh account (no contacts) could neither create nor set one.
+ * This restores creation without a parallel path: the contact itself is written by the
+ * Customers CRM's own `createContact` (same `contacts` row, same validation, same
+ * "created" activity event), then linked through the existing `setJobContact` so
+ * jobs.contact_id (WEB-50) and the quote's customer_name stay in lockstep with the
+ * picker path.
+ */
+export async function createJobContact(
+  jobId: string,
+  input: { name: string; phone: string; email: string; address: string },
+): Promise<{ error: string | null; id?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { error: "Not signed in" };
+  const created = await createContact({ ...input, notes: "" });
+  if (created.error || !created.id) return { error: created.error ?? "Couldn't create the customer." };
+  const linked = await setJobContact(jobId, created.id, input.name.trim());
+  if (linked.error) return { error: linked.error };
+  return { error: null, id: created.id };
 }
 
 /**
