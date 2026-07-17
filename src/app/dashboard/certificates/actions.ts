@@ -6,7 +6,7 @@ import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { callGeminiJSON } from "@/lib/gemini";
 import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail, type JobCustomerFields } from "@/lib/job-customer";
-import { CERT_TYPE_META, certTypeCode, type CertEditFields, type CertObservationInput, type CertCircuitInput, type CertStatus, type CertType } from "@/lib/certificates-types";
+import { CERT_TYPE_META, certTypeCode, SUPPLY_PARTICULAR_KEYS, type CertEditFields, type CertObservationInput, type CertCircuitInput, type CertStatus, type CertType } from "@/lib/certificates-types";
 import { specialistSpec, type SpecialistTypeData, type SpecialistCertType } from "@/lib/specialist-certs";
 import { trackServer } from "@/lib/analytics/server";
 
@@ -103,11 +103,25 @@ export async function saveCertificate(id: string, f: CertEditFields): Promise<{ 
       observations: c.observations.trim(),
     }));
 
+  // WEB-429 — supply particulars go into type_data.supply (jsonb, no new column).
+  // Merge onto the row's existing type_data so sibling keys (specialist details) survive.
+  const { data: cur } = await supabase
+    .from("eicr_certificates")
+    .select("type_data")
+    .eq("id", id)
+    .maybeSingle();
+  const existingTypeData =
+    cur && typeof (cur as { type_data?: unknown }).type_data === "object" && (cur as { type_data?: unknown }).type_data
+      ? ((cur as { type_data: Record<string, unknown> }).type_data)
+      : {};
+  const supply = Object.fromEntries(SUPPLY_PARTICULAR_KEYS.map((k) => [k, f[k].trim() || null]));
+
   const { error } = await supabase
     .from("eicr_certificates")
     .update({
       status: completed ? "completed" : "in_progress",
       completed_at: completed ? new Date().toISOString() : null,
+      type_data: { ...existingTypeData, supply },
       certificate_number: t(f.certificate_number),
       certification_body: t(f.certification_body),
       overall_condition: t(f.overall_condition),

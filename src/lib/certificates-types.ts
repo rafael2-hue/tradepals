@@ -134,6 +134,15 @@ export type CertEditFields = {
   inspector_position: string;
   supply_type: string;
   earthing_type: string;
+  // WEB-429 — supply particulars + main protective conductors (BS 7671 "Supply
+  // characteristics" + "Particulars of installation" panels). Stored in type_data.supply
+  // (no new columns), so the official EICR/EIC forms fill these boxes instead of blanks.
+  nominal_voltage: string;
+  nominal_frequency: string;
+  prospective_fault_current: string;
+  external_loop_impedance: string;
+  earthing_conductor_csa: string;
+  main_bonding_csa: string;
   reason_for_inspection: string;
   date_of_inspection: string;
   date_of_next_inspection: string;
@@ -141,3 +150,14 @@ export type CertEditFields = {
   observations: CertObservationInput[];
   circuits: CertCircuitInput[];
 };
+
+/** WEB-429 — CertEditFields keys persisted inside `type_data.supply` (jsonb, no column).
+ *  Read back by getCertEditFields, written by saveCertificate, rendered by CertForms. */
+export const SUPPLY_PARTICULAR_KEYS = [
+  "nominal_voltage",
+  "nominal_frequency",
+  "prospective_fault_current",
+  "external_loop_impedance",
+  "earthing_conductor_csa",
+  "main_bonding_csa",
+] as const satisfies readonly (keyof CertEditFields)[];

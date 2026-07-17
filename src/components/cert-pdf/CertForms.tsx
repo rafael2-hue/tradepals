@@ -85,6 +85,18 @@ function Header({ r, biz, brand, type }: FormProps & { type: CertType }) {
   );
 }
 
+/* WEB-429 — supply particulars persisted in type_data.supply (jsonb). Reads a single
+ * value back for the form cells that used to render blank. */
+function supplyVal(r: Row, key: string): string {
+  const td = r.type_data;
+  const supply =
+    td && typeof td === "object" && (td as Record<string, unknown>).supply
+      ? ((td as Record<string, unknown>).supply as Record<string, unknown>)
+      : null;
+  const v = supply?.[key];
+  return v == null ? "" : String(v);
+}
+
 /* ----------------------------------------------------------------------------
  * Supply characteristics & earthing — shared by EICR / EIC. Faithful to the model
  * form's "Supply characteristics and earthing arrangements" panel; fields we don't
@@ -100,10 +112,10 @@ function SupplyPanel({ r, letter }: { r: Row; letter?: string }) {
         <Cell label="Confirmation of supply polarity" value="" grow={1} />
       </GridRow>
       <GridRow>
-        <Cell label="Nominal voltage, U / U₀ (V)" value="" />
-        <Cell label="Nominal frequency, f (Hz)" value="" />
-        <Cell label="Prospective fault current, Ipf (kA)" value="" />
-        <Cell label="External loop impedance, Ze (Ω)" value="" />
+        <Cell label="Nominal voltage, U / U₀ (V)" value={supplyVal(r, "nominal_voltage")} />
+        <Cell label="Nominal frequency, f (Hz)" value={supplyVal(r, "nominal_frequency")} />
+        <Cell label="Prospective fault current, Ipf (kA)" value={supplyVal(r, "prospective_fault_current")} />
+        <Cell label="External loop impedance, Ze (Ω)" value={supplyVal(r, "external_loop_impedance")} />
       </GridRow>
       <SectionBar title="Supply protective device" />
       <GridRow top>
@@ -128,9 +140,13 @@ function ParticularsPanel({ r, letter }: { r: Row; letter?: string }) {
       </GridRow>
       <SectionBar title="Main protective conductors" />
       <GridRow top>
-        <Cell label="Earthing conductor — material / csa (mm²)" value="" grow={1.4} />
+        <Cell label="Earthing conductor — material / csa (mm²)" value={supplyVal(r, "earthing_conductor_csa")} grow={1.4} />
         <Cell label="Earthing conductor — connection / continuity verified" value="" grow={1.4} />
-        <Cell label="Main protective bonding conductors — material / csa (mm²)" value="" grow={1.4} />
+        <Cell
+          label="Main protective bonding conductors — material / csa (mm²)"
+          value={supplyVal(r, "main_bonding_csa")}
+          grow={1.4}
+        />
         <Cell label="Bonding connection / continuity verified" value="" grow={1.3} />
       </GridRow>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-x border-b border-gray-400 px-2 py-1.5">

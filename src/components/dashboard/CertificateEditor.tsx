@@ -75,10 +75,18 @@ const TEXT_SECTIONS: { id: string; title: string; fields: TextField[] }[] = [
   },
   {
     id: "supply",
-    title: "Supply & dates",
+    title: "Supply, earthing & dates",
     fields: [
-      { key: "supply_type", label: "Supply type" },
-      { key: "earthing_type", label: "Earthing arrangement" },
+      { key: "supply_type", label: "Number and type of live conductors" },
+      { key: "earthing_type", label: "Earthing arrangement (TN-S / TN-C-S / TT …)" },
+      // WEB-429 — supply particulars + main protective conductors, so the official
+      // form's "Supply characteristics" + "Particulars" panels fill in.
+      { key: "nominal_voltage", label: "Nominal voltage, U / U₀ (V)" },
+      { key: "nominal_frequency", label: "Nominal frequency, f (Hz)" },
+      { key: "prospective_fault_current", label: "Prospective fault current, Ipf (kA)" },
+      { key: "external_loop_impedance", label: "External loop impedance, Ze (Ω)" },
+      { key: "earthing_conductor_csa", label: "Earthing conductor — material / csa (mm²)" },
+      { key: "main_bonding_csa", label: "Main protective bonding — material / csa (mm²)" },
       { key: "reason_for_inspection", label: "Reason for inspection", full: true },
       { key: "date_of_inspection", label: "Date of inspection", type: "date" },
       { key: "date_of_next_inspection", label: "Next inspection due", type: "date" },

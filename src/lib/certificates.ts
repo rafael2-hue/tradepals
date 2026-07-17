@@ -143,7 +143,7 @@ export type CertDetail = {
 };
 
 const EDIT_COLUMNS =
-  "id, status, certificate_number, certification_body, overall_condition, client_name, client_address, client_phone, client_email, installation_address, installation_description, installation_occupier, contractor_name, contractor_registration, contractor_phone, contractor_email, inspector_name, inspector_position, supply_type, earthing_type, reason_for_inspection, date_of_inspection, date_of_next_inspection, overall_comments, observations, circuits";
+  "id, status, certificate_number, certification_body, overall_condition, client_name, client_address, client_phone, client_email, installation_address, installation_description, installation_occupier, contractor_name, contractor_registration, contractor_phone, contractor_email, inspector_name, inspector_position, supply_type, earthing_type, reason_for_inspection, date_of_inspection, date_of_next_inspection, overall_comments, observations, circuits, type_data";
 
 /** Editable field values for the cert editor (WEB-61), nulls coerced to "". */
 export async function getCertEditFields(ctx: AuthCtx, id: string): Promise<CertEditFields | null> {
@@ -158,6 +158,12 @@ export async function getCertEditFields(ctx: AuthCtx, id: string): Promise<CertE
   const r = data as Record<string, unknown>;
   const s = (k: string) => (r[k] == null ? "" : String(r[k]));
   const obs = Array.isArray(r.observations) ? (r.observations as Record<string, unknown>[]) : [];
+  // WEB-429 — supply particulars live in type_data.supply (jsonb, no column).
+  const supply =
+    r.type_data && typeof r.type_data === "object" && (r.type_data as Record<string, unknown>).supply
+      ? ((r.type_data as Record<string, unknown>).supply as Record<string, unknown>)
+      : {};
+  const sd = (k: string) => (supply[k] == null ? "" : String(supply[k]));
   return {
     status: s("status") || "in_progress",
     certificate_number: s("certificate_number"),
@@ -178,6 +184,12 @@ export async function getCertEditFields(ctx: AuthCtx, id: string): Promise<CertE
     inspector_position: s("inspector_position"),
     supply_type: s("supply_type"),
     earthing_type: s("earthing_type"),
+    nominal_voltage: sd("nominal_voltage"),
+    nominal_frequency: sd("nominal_frequency"),
+    prospective_fault_current: sd("prospective_fault_current"),
+    external_loop_impedance: sd("external_loop_impedance"),
+    earthing_conductor_csa: sd("earthing_conductor_csa"),
+    main_bonding_csa: sd("main_bonding_csa"),
     reason_for_inspection: s("reason_for_inspection"),
     date_of_inspection: s("date_of_inspection"),
     date_of_next_inspection: s("date_of_next_inspection"),
