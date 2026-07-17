@@ -22,7 +22,7 @@ export async function getInvoicePdfDataForJob(jobId: string): Promise<InvoicePdf
   const q = ((job.official_quote ?? job.quote) ?? {}) as Record<string, unknown>;
   const { data: biz } = await supabase
     .from("electricians")
-    .select("business_name, logo_url, invoice_logo_url, invoice_brand_color, service_area, email, phone")
+    .select("business_name, logo_url, invoice_logo_url, invoice_brand_color, service_area, email, phone, company_number")
     .eq("id", job.electrician_id)
     .maybeSingle();
 
@@ -45,6 +45,7 @@ export async function getInvoicePdfDataForJob(jobId: string): Promise<InvoicePdf
       email: (biz?.email as string) ?? "",
       phone: (biz?.phone as string) ?? "",
       brandColor: (biz?.invoice_brand_color as string) || undefined,
+      companyNumber: (biz?.company_number as string) || undefined,
     },
     recipient: {
       name: resolveCustomerName(job, "") || (q.customer_name as string) || "Customer",

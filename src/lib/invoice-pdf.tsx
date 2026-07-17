@@ -24,6 +24,11 @@ export type InvoicePdfData = {
     email?: string;
     phone?: string;
     brandColor?: string;
+    // WEB-411 — full company details in the top-left block. companyNumber is captured
+    // in the profile today; vatNumber populates once electricians.vat_number exists
+    // (mobile-repo migration), and is simply omitted until then.
+    companyNumber?: string;
+    vatNumber?: string;
   };
   recipient: { name: string; address?: string };
   invoiceNumber: string;
@@ -99,6 +104,13 @@ function InvoiceDocument({ data }: { data: InvoicePdfData }) {
   const taxAmount = (subtotal * taxRate) / 100;
   const total = subtotal + taxAmount;
   const bizMeta = [data.business.address, data.business.phone, data.business.email].filter(Boolean).join("  ·  ");
+  // WEB-411 — a second company line: Company No. + VAT No. (each shown only when set).
+  const bizReg = [
+    data.business.companyNumber ? `Company No. ${data.business.companyNumber}` : null,
+    data.business.vatNumber ? `VAT No. ${data.business.vatNumber}` : null,
+  ]
+    .filter(Boolean)
+    .join("  ·  ");
 
   return (
     <Document title={`Invoice ${data.invoiceNumber}`}>
@@ -108,6 +120,7 @@ function InvoiceDocument({ data }: { data: InvoicePdfData }) {
             {data.business.logoUrl ? <Image style={styles.logo} src={data.business.logoUrl} /> : null}
             <Text style={styles.bizName}>{data.business.name || "Your business"}</Text>
             {bizMeta ? <Text style={styles.bizMeta}>{bizMeta}</Text> : null}
+            {bizReg ? <Text style={styles.bizMeta}>{bizReg}</Text> : null}
           </View>
           <View style={styles.headerRight}>
             <Text style={[styles.invoiceTitle, { color: accent }]}>INVOICE</Text>

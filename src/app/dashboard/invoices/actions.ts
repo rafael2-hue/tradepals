@@ -305,6 +305,14 @@ export async function previewInvoicePdf(input: {
   if (!deriveAccess(ctx).can("view_financials")) return { error: "You don't have permission to preview invoices." };
 
   try {
+    // WEB-411 — enrich with the captured company number server-side so the draft
+    // preview matches the sent PDF (getInvoicePdfDataForJob adds the same).
+    const supabase = await createClient();
+    const { data: biz } = await supabase
+      .from("electricians")
+      .select("company_number")
+      .eq("id", ctx.userId)
+      .maybeSingle();
     const data: InvoicePdfData = {
       business: {
         name: input.business.name || "",
@@ -313,6 +321,7 @@ export async function previewInvoicePdf(input: {
         email: input.business.email || "",
         phone: input.business.phone || "",
         brandColor: input.business.brandColor || undefined,
+        companyNumber: (biz?.company_number as string) || undefined,
       },
       recipient: { name: input.name?.trim() || "Customer", address: input.address?.trim() || "" },
       invoiceNumber: input.invoiceNumber?.trim() || "",
