@@ -6,13 +6,8 @@ import {
   Plus,
   Filter,
   SlidersHorizontal,
-  FileText,
-  Receipt,
-  ShieldCheck,
-  CraneTower,
   Image as ImageIcon,
   Paperclip,
-  ChevronDown,
   Share2,
   Mic,
 } from "@/lib/icons";
@@ -23,16 +18,24 @@ import Avatar from "@/components/dashboard/Avatar";
 import { buttonClass } from "@/components/dashboard/Button";
 
 /**
- * MOCK-ONLY redesigned Job detail (WEB-444, v2 after founder feedback).
+ * MOCK-ONLY redesigned Job detail (WEB-444, v3 after the second founder review).
  *
- * v1 stacked the whole record into one endless scroll and was rejected. v2 keeps
+ * v1 stacked the whole record into one endless scroll and was rejected. v2 kept
  * what the founder kept — NO right-hand column, NO inner card around the content
- * (rule #17: everything sits directly on the one canvas) — and takes its structure
+ * (rule #17: everything sits directly on the one canvas) — and took its structure
  * from the job detail that is live today: the record head (title · status · value ·
- * actions · map) followed by the real tab row (Overview · Quote · Invoice ·
- * Certificate · Photos · Activity, mirroring <JobTabs>). The old right-column
- * content is folded INTO the tabs: Properties · Linked · description · Notes live
- * in Overview; Activity is its own tab.
+ * actions · map) followed by the real tab row, mirroring <JobTabs>.
+ *
+ * v3 applies the founder's four remaining notes ("apart from these 4, everything
+ * else is perfect"):
+ *   1. Notes is its own tab — Overview · Quote · Invoice · Certificate · Photos ·
+ *      Notes · Activity.
+ *   2. The Linked section is gone: the Quote / Invoice / Certificate / Photos /
+ *      Notes tabs already are the links. Overview = Properties + Job description.
+ *      The attachments moved to Photos, where they belong.
+ *   3. One action per overlay — mic + Send quote (onyx, no money moves) / mic +
+ *      Send invoice (blue, money-only per rule #2).
+ *   4. The mic is a bare icon: no surface at rest, a subtle grey highlight on hover.
  *
  * Hardcoded mock data; nothing is wired to the backend. Delete after sign-off.
  */
@@ -100,7 +103,7 @@ const MAP_URL =
   `pin-l+ff0000(${JOB.lng},${JOB.lat})/${JOB.lng},${JOB.lat},14,0/360x300@2x` +
   `?access_token=${MAPBOX_TOKEN}`;
 
-const TABS = ["Overview", "Quote", "Invoice", "Certificate", "Photos", "Activity"] as const;
+const TABS = ["Overview", "Quote", "Invoice", "Certificate", "Photos", "Notes", "Activity"] as const;
 type Tab = (typeof TABS)[number];
 
 const SECTION = "text-[13px] font-semibold text-ink";
@@ -219,11 +222,12 @@ export default function JobDetailMock({ initialOverlay = null }: { initialOverla
           </div>
 
           <div className="mt-5 pb-6">
-            {active === "Overview" ? <Overview onOpen={setOverlay} /> : null}
+            {active === "Overview" ? <Overview /> : null}
             {active === "Quote" ? <QuoteTab /> : null}
             {active === "Invoice" ? <InvoiceTab /> : null}
             {active === "Certificate" ? <CertificateTab /> : null}
             {active === "Photos" ? <PhotosTab /> : null}
+            {active === "Notes" ? <NotesTab /> : null}
             {active === "Activity" ? <ActivityTab /> : null}
           </div>
         </div>
@@ -250,9 +254,11 @@ export default function JobDetailMock({ initialOverlay = null }: { initialOverla
     </div>
   );
 
-  /* ── Overview — the old right column, folded in: Properties · description ·
-       Linked · Notes. Wide grid so it reads in one screen, not an endless scroll. */
-  function Overview({ onOpen }: { onOpen: (o: "quote" | "invoice") => void }) {
+  /* ── Overview — Properties + Job description, nothing else. The founder cut the
+       Linked section: the Quote · Invoice · Certificate · Photos · Notes tabs ARE
+       the links, so repeating them here was duplicate navigation. Wide grid so the
+       properties read in one glance, not an endless scroll. */
+  function Overview() {
     return (
       <div className="space-y-7">
         <section>
@@ -294,82 +300,6 @@ export default function JobDetailMock({ initialOverlay = null }: { initialOverla
           </p>
         </section>
 
-        <section>
-          <h3 className={SECTION}>Linked</h3>
-          <div className="mt-2.5 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => onOpen("quote")} className={buttonClass("utility")}>
-                <FileText className="h-3.5 w-3.5 text-muted" strokeWidth={2} /> Quote · {JOB.value}
-              </button>
-              <button type="button" onClick={() => onOpen("invoice")} className={buttonClass("utility")}>
-                <Receipt className="h-3.5 w-3.5 text-muted" strokeWidth={2} /> Invoice · Draft
-              </button>
-              <span className={buttonClass("utility")}>
-                <ShieldCheck className="h-3.5 w-3.5 text-muted" strokeWidth={2} /> EICR
-                <span className="text-amber-600">· in progress</span>
-              </span>
-              <span className={buttonClass("utility")}>
-                <CraneTower className="h-3.5 w-3.5 text-muted" strokeWidth={2} /> Elmwood refurb
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span className={ADD_BTN}>
-                <Plus className="h-3.5 w-3.5" /> Add Certificate <ChevronDown className="h-3.5 w-3.5" />
-              </span>
-              <span className={ADD_BTN}>
-                <Plus className="h-3.5 w-3.5" /> Add Project <ChevronDown className="h-3.5 w-3.5" />
-              </span>
-            </div>
-
-            <div className="space-y-1 pt-0.5">
-              {JOB.attachments.map((a) => (
-                <div key={a.name} className="flex items-center gap-2.5 py-1 text-[13px] text-ink">
-                  <a.icon className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
-                  <span className="min-w-0 truncate font-medium">{a.name}</span>
-                  <span className="shrink-0 text-[12px] text-faint">{a.meta}</span>
-                </div>
-              ))}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1.5">
-                <span className={ADD_BTN}>
-                  <Plus className="h-3.5 w-3.5" /> Add image
-                </span>
-                <span className={ADD_BTN}>
-                  <Plus className="h-3.5 w-3.5" /> Add PDF
-                </span>
-                <span className={ADD_BTN}>
-                  <Plus className="h-3.5 w-3.5" /> Add receipt
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <h3 className={SECTION}>Notes</h3>
-          <ul className="mt-2.5 max-w-[95ch] space-y-3">
-            {JOB.notes.map((n, i) => (
-              <li key={i}>
-                <div className="flex items-center gap-2">
-                  <Avatar name={n.author} size="xs" />
-                  <span className="text-[12px] font-medium text-ink">{n.author}</span>
-                  <span className="text-[11px] text-faint">{n.when}</span>
-                </div>
-                <p className="mt-1 whitespace-pre-wrap text-[13px] text-muted">{n.body}</p>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-3.5 max-w-[95ch]">
-            <textarea
-              rows={2}
-              placeholder="Add a note about this job…"
-              className="w-full resize-y rounded-lg border border-line bg-canvas px-3 py-2 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400 focus:bg-paper"
-            />
-            <button type="button" className={`${buttonClass("utility")} mt-2`}>
-              Add note
-            </button>
-          </div>
-        </section>
       </div>
     );
   }
@@ -492,6 +422,63 @@ function PhotosTab() {
         <p className="mb-2.5 text-[11.5px] font-medium text-faint">Proof of work</p>
         <p className="text-[13px] text-faint">No proof-of-work entries captured on this job yet.</p>
       </div>
+
+      {/* Attachments — moved out of the deleted Linked section: images, PDFs and
+          receipts are files on the job, so Photos is where they belong. */}
+      <div>
+        <p className="mb-2 text-[11.5px] font-medium text-faint">Attachments · {JOB.attachments.length}</p>
+        <div className="space-y-1">
+          {JOB.attachments.map((a) => (
+            <div key={a.name} className="flex items-center gap-2.5 py-1 text-[13px] text-ink">
+              <a.icon className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
+              <span className="min-w-0 truncate font-medium">{a.name}</span>
+              <span className="shrink-0 text-[12px] text-faint">{a.meta}</span>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
+          <span className={ADD_BTN}>
+            <Plus className="h-3.5 w-3.5" /> Add image
+          </span>
+          <span className={ADD_BTN}>
+            <Plus className="h-3.5 w-3.5" /> Add PDF
+          </span>
+          <span className={ADD_BTN}>
+            <Plus className="h-3.5 w-3.5" /> Add receipt
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Notes — its own tab now (founder note #1), pulled out of Overview. The list
+     stays flat on the canvas, exactly as it read in v2's Overview. */
+function NotesTab() {
+  return (
+    <div className="max-w-[95ch]">
+      <ul className="space-y-3">
+        {JOB.notes.map((n, i) => (
+          <li key={i}>
+            <div className="flex items-center gap-2">
+              <Avatar name={n.author} size="xs" />
+              <span className="text-[12px] font-medium text-ink">{n.author}</span>
+              <span className="text-[11px] text-faint">{n.when}</span>
+            </div>
+            <p className="mt-1 whitespace-pre-wrap text-[13px] text-muted">{n.body}</p>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3.5">
+        <textarea
+          rows={2}
+          placeholder="Add a note about this job…"
+          className="w-full resize-y rounded-lg border border-line bg-canvas px-3 py-2 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400 focus:bg-paper"
+        />
+        <button type="button" className={`${buttonClass("utility")} mt-2`}>
+          Add note
+        </button>
+      </div>
     </div>
   );
 }
@@ -518,10 +505,12 @@ function ActivityTab() {
 const FIELD_LABEL = "mb-1 block text-[12px] font-medium text-faint";
 const FIELD =
   "h-[38px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
-/** Voice-fill mic — utility style, square. The electrician taps it, speaks, and AI
- *  fills the whole quote/invoice. Sits with the actions at the bottom, not by the ×. */
+/** Voice-fill mic — a BARE icon (founder note #4): no fill, no border, no shadow at
+ *  rest. Hover only brings a subtle grey highlight behind it, at the shared
+ *  near-square radius token (#8). The electrician taps it, speaks, and AI fills the
+ *  whole quote/invoice. Sits with the action at the bottom, not by the ×. */
 const MIC_BTN =
-  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line bg-paper text-ink shadow-button transition-colors hover:bg-canvas";
+  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-canvas";
 
 function QuoteForm() {
   return (
@@ -577,14 +566,11 @@ function QuoteForm() {
         </div>
       </div>
 
-      {/* Footer — exactly three controls: voice-fill mic + Create + Send.
-          Neither is money-moving (a quote isn't a payment) → both onyx (#2/#13). */}
+      {/* Footer — one action only (founder note #3): the bare voice-fill mic +
+          Send quote. Sending a quote moves no money → onyx, not blue (#2/#13). */}
       <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
         <button type="button" className={MIC_BTN} title="Fill this quote by voice" aria-label="Fill this quote by voice">
           <Mic className="h-3.5 w-3.5" strokeWidth={2} />
-        </button>
-        <button type="button" className={buttonClass("primary")}>
-          Create quote
         </button>
         <button type="button" className={buttonClass("primary")}>
           Send quote
@@ -644,14 +630,12 @@ function InvoiceForm() {
         </div>
       </div>
 
-      {/* Footer — voice-fill mic + Create invoice (onyx, no money moves yet) +
-          Send invoice (blue — the money-moving action, rule #2). */}
+      {/* Footer — one action only (founder note #3): the bare voice-fill mic +
+          Send invoice. This is the money-moving action → blue, with the Amount due
+          figure above it. The only blue in the set (#2). */}
       <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
         <button type="button" className={MIC_BTN} title="Fill this invoice by voice" aria-label="Fill this invoice by voice">
           <Mic className="h-3.5 w-3.5" strokeWidth={2} />
-        </button>
-        <button type="button" className={buttonClass("primary")}>
-          Create invoice
         </button>
         <button type="button" className={buttonClass("money")}>
           Send invoice
