@@ -399,6 +399,9 @@ export async function duplicateJob(jobId: string): Promise<{ jobId: string | nul
 export async function createJobContact(
   jobId: string,
   input: { name: string; phone: string; email: string; address: string },
+  // WEB-453 — coords from the Mapbox address pick. Persisted on the JOB
+  // (customer_lat/lng), which the location map + "Get directions" already read.
+  coords?: { lat: number; lng: number } | null,
 ): Promise<{ error: string | null; id?: string }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
@@ -406,6 +409,16 @@ export async function createJobContact(
   if (created.error || !created.id) return { error: created.error ?? "Couldn't create the customer." };
   const linked = await setJobContact(jobId, created.id, input.name.trim());
   if (linked.error) return { error: linked.error };
+  // Mirror the picked address + coords onto the job so its map renders immediately
+  // (the contact row stores the address; the job stores the geocoded point).
+  if (input.address.trim() || coords) {
+    await updateJobFields(jobId, {
+      customerAddress: input.address.trim(),
+      ...(coords
+        ? { customerLat: coords.lat, customerLng: coords.lng, customerAddressVerified: true }
+        : {}),
+    });
+  }
   return { error: null, id: created.id };
 }
 

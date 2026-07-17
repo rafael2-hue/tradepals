@@ -2,11 +2,12 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Plus, Loader2 } from "@/lib/icons";
+import { Check, Plus } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems, useMenuClose } from "./Menu";
 import Avatar from "./Avatar";
 import AmountInput from "./AmountInput";
 import Button from "./Button";
+import CustomerCreateForm from "./CustomerCreateForm";
 import { toast } from "@/lib/toast";
 import {
   reassignJob,
@@ -81,17 +82,6 @@ function Add({ label }: { label: string }) {
   );
 }
 
-const PANEL_INPUT =
-  "w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400";
-
-const NEW_CUSTOMER = { name: "", phone: "", email: "", address: "" };
-const CUSTOMER_FIELDS = [
-  { key: "name", placeholder: "Name (required)", type: "text" },
-  { key: "phone", placeholder: "Phone", type: "tel" },
-  { key: "email", placeholder: "Email", type: "email" },
-  { key: "address", placeholder: "Address", type: "text" },
-] as const;
-
 /**
  * Customer picker + inline create (WEB-447). The redesign (WEB-446) dropped the right
  * rail that held the editable customer block (WEB-210/212), leaving this row a picker of
@@ -111,7 +101,6 @@ function CustomerPanel({ jobId, contacts }: { jobId: string; contacts: { id: str
   const close = useMenuClose();
   // Nothing to pick on a fresh account → open straight into the create form.
   const [creating, setCreating] = useState(contacts.length === 0);
-  const [form, setForm] = useState(NEW_CUSTOMER);
   const [pending, start] = useTransition();
 
   const settle = (fn: () => Promise<{ error: string | null }>, ok: string) =>
@@ -126,45 +115,16 @@ function CustomerPanel({ jobId, contacts }: { jobId: string; contacts: { id: str
       toast.success(ok);
     });
 
-  function create() {
-    const name = form.name.trim();
-    if (!name || pending) return;
-    settle(() => createJobContact(jobId, form), `${name} added as the customer.`);
-  }
-
   if (creating) {
     return (
-      <div className="space-y-1.5 p-2">
-        {CUSTOMER_FIELDS.map((f) => (
-          <input
-            key={f.key}
-            type={f.type}
-            value={form[f.key]}
-            autoFocus={f.key === "name"}
-            placeholder={f.placeholder}
-            disabled={pending}
-            onChange={(e) => setForm((p) => ({ ...p, [f.key]: e.target.value }))}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                create();
-              }
-            }}
-            className={PANEL_INPUT}
-          />
-        ))}
-        <div className="flex items-center justify-end gap-1.5 pt-0.5">
-          {contacts.length > 0 ? (
-            <Button onClick={() => setCreating(false)} disabled={pending}>
-              Back
-            </Button>
-          ) : null}
-          <Button variant="primary" onClick={create} disabled={pending || !form.name.trim()}>
-            {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            Create customer
-          </Button>
-        </div>
-      </div>
+      <CustomerCreateForm
+        pending={pending}
+        showBack={contacts.length > 0}
+        onBack={() => setCreating(false)}
+        onSubmit={(form, coords) =>
+          settle(() => createJobContact(jobId, form, coords), `${form.name} added as the customer.`)
+        }
+      />
     );
   }
 
