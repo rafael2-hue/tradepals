@@ -8,6 +8,7 @@ import { StatusBadge, PriorityBadge, LabelChip, type PriorityLevel } from "./Sta
 import { markComplete, markPaid, reassignJob, setJobStatus, updateJobMeta, duplicateJob, deleteJob, setJobFavourite, setJobArchived } from "@/app/dashboard/jobs/actions";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep, useCMClose } from "./ContextMenu";
+import { buttonClass } from "./Button";
 import Avatar from "./Avatar";
 import { useJobsFilter } from "./JobsFilter";
 import { toast } from "@/lib/toast";
@@ -261,7 +262,7 @@ export default function JobsTable() {
           <button
             onClick={() => runBulk(markComplete)}
             disabled={pending}
-            className="rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50"
+            className={buttonClass("utility")}
           >
             Mark complete
           </button>
@@ -269,7 +270,7 @@ export default function JobsTable() {
             <button
               onClick={() => runBulk(markPaid)}
               disabled={pending}
-              className="rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50"
+              className={buttonClass("utility")}
             >
               Mark as paid
             </button>
@@ -277,7 +278,7 @@ export default function JobsTable() {
           <button
             onClick={() => exportRows(selectedRows, "jobs-selection.csv")}
             disabled={pending}
-            className="rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50"
+            className={buttonClass("utility")}
           >
             Export selected
           </button>

@@ -8,6 +8,7 @@ import { updateProjectStatus, deleteProject, duplicateProject, setProjectFavouri
 import { StatusBadge } from "./StatusBadge";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import { buttonClass } from "./Button";
 import { toast } from "@/lib/toast";
 import { useAuth } from "./AuthProvider";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
@@ -20,9 +21,8 @@ function copyLink(path: string) {
   toast.success("Link copied");
 }
 
-// Bulk-bar button — utility style, rounded to match JobsTable's bar (CLAUDE.md #13).
-const BULK_BTN =
-  "inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50";
+// Bulk-bar button — the shared utility button style (WEB-437), matches JobsTable's bar.
+const BULK_BTN = buttonClass("utility");
 
 /**
  * Projects list (WEB-98). Borderless table (#7), mirrors JobsTable.

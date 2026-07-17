@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DotsThree, Pencil, Copy, Link as LinkIcon, Merge, Trash2, Loader2 } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import Button from "./Button";
 import { duplicateContact, deleteContact, mergeContacts } from "@/app/dashboard/customers/actions";
 import { toast } from "@/lib/toast";
 
@@ -116,16 +117,10 @@ export default function CustomerRecordMenu({
               ))}
             </select>
             <div className="mt-4 flex justify-end gap-2">
-              <button onClick={() => setMerging(false)} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-muted hover:text-ink">
-                Cancel
-              </button>
-              <button
-                onClick={doMerge}
-                disabled={pending || !mergeId}
-                className="flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
-              >
-                {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Merge
-              </button>
+              <Button onClick={() => setMerging(false)}>Cancel</Button>
+              <Button variant="primary" onClick={doMerge} disabled={pending || !mergeId}>
+                {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Merge
+              </Button>
             </div>
           </div>
         </div>
@@ -138,16 +133,10 @@ export default function CustomerRecordMenu({
             <p className="text-[14px] font-medium text-ink">Delete this customer?</p>
             <p className="mt-1 text-[13px] text-muted">Their jobs are kept but unlinked. This can&apos;t be undone.</p>
             <div className="mt-4 flex justify-end gap-2">
-              <button onClick={() => setConfirming(false)} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-muted hover:text-ink">
-                Cancel
-              </button>
-              <button
-                onClick={remove}
-                disabled={pending}
-                className="flex items-center gap-1.5 rounded-full bg-red-600 px-4 py-1.5 text-[13px] font-medium text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Delete
-              </button>
+              <Button onClick={() => setConfirming(false)}>Cancel</Button>
+              <Button variant="danger" onClick={remove} disabled={pending}>
+                {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Delete
+              </Button>
             </div>
           </div>
         </div>

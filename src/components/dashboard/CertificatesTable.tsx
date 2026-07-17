@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FileText, ArrowRight, Circle, Copy, Check, Trash2, Download, X } from "@/lib/icons";
 import { StatusBadge } from "./StatusBadge";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
+import { buttonClass } from "./Button";
 import { setCertificateStatus, deleteCertificate } from "@/app/dashboard/certificates/actions";
 import { toast } from "@/lib/toast";
 import { useCertsFilter } from "./CertificatesFilter";
@@ -21,9 +22,8 @@ function copyLink(path: string) {
   toast.success("Link copied");
 }
 
-// Bulk-bar button — utility style, rounded to match JobsTable's bar (CLAUDE.md #13).
-const BULK_BTN =
-  "inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50";
+// Bulk-bar button — the shared utility button style (WEB-437), matches JobsTable's bar.
+const BULK_BTN = buttonClass("utility");
 
 /**
  * Certificates table (WEB-368) — borderless, hover-highlight rows (CLAUDE.md #7),

@@ -4,6 +4,7 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Loader2 } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import { buttonClass } from "./Button";
 import { createEmptyCertificate } from "@/app/dashboard/certificates/actions";
 import { CERT_TYPE_META, type CertType } from "@/lib/certificates-types";
 
@@ -30,11 +31,9 @@ export default function NewCertificateMenu() {
 
   return (
     <Menu>
-      <MenuButton
-        disabled={pending}
-        className="inline-flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
-      >
-        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} New certificate
+      <MenuButton disabled={pending} className={buttonClass("primary")}>
+        {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" strokeWidth={2} />} New
+        certificate
       </MenuButton>
       <MenuItems align="end" width={280} portal className="p-1.5">
         <p className="px-3 pb-1 pt-1.5 text-[11px] font-medium text-faint">Standard</p>

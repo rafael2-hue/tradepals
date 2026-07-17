@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LayoutTemplate } from "@/lib/icons";
+import { buttonClass } from "@/components/dashboard/Button";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { listCertificates } from "@/lib/certificates";
 import CertificatesTable from "@/components/dashboard/CertificatesTable";
@@ -25,11 +26,8 @@ export default async function CertificatesPage() {
         actions={
           <>
             <CertificatesToolbar />
-            <Link
-              href="/dashboard/certificates/templates"
-              className="inline-flex h-[44px] items-center gap-2 rounded-full border border-line bg-paper px-5 text-[13px] font-medium text-ink hover:bg-canvas"
-            >
-              <LayoutTemplate className="h-4 w-4" /> My templates
+            <Link href="/dashboard/certificates/templates" className={buttonClass("utility")}>
+              <LayoutTemplate className="h-3.5 w-3.5" /> My templates
             </Link>
             <NewCertificateMenu />
           </>
