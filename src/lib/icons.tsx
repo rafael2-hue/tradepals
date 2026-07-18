@@ -106,6 +106,7 @@ import {
   Broadcast as _Broadcast,
   Eye as _Eye,
   EyeSlash as _EyeSlash,
+  House as _Home,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -228,3 +229,4 @@ export const BatteryCharging = reg(_BatteryCharging);
 export const Broadcast = reg(_Broadcast);
 export const Eye = reg(_Eye);
 export const EyeSlash = reg(_EyeSlash);
+export const Home = reg(_Home);

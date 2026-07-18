@@ -49,11 +49,11 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
 
 ## Navigation (canonical — see Linear WEB-82)
 
-`📥 Inbox` (landing) · `📅 Schedule` · `⭐ Favorites` · **Workspace** (`Jobs` · `Projects` · `Customers` · `Tools` → a catalog page of Quote/Invoice/Certificate/Test · `Certificates` → the certs list (WEB-379) · `Document Folder`) · two corner menus (top-left = profile management, bottom-left = help & resources). **Schedule** sits directly under Inbox, above Workspace (WEB-129); **Document Folder** lives in Workspace (WEB-128). **Certificates** is a first-class Workspace destination (WEB-379), not only reachable via Tools.
+`🏠 Home` (landing — the PostHog-style launcher + SPARK command bar, WEB-451) · `📥 Inbox` · `📅 Schedule` · **Workspace** (`Jobs` · `Projects` · `Customers` · `Tools` → a catalog page of Quote/Invoice/Certificate/Test · `Certificates` → the certs list (WEB-379) · `Document Folder`) · two corner menus (top-left = profile management, bottom-left = help & resources). **Schedule** sits directly under Inbox, above Workspace (WEB-129); **Document Folder** lives in Workspace (WEB-128). **Certificates** is a first-class Workspace destination (WEB-379), not only reachable via Tools.
 
-**AI assistant:** a small **"Ask …" pill at the bottom-right, beneath the canvas** (on the gray, with bottom padding so it's not flush to the edge) + a history icon; clicking opens the assistant panel **above** it, dockable to a right column (WEB-139). Our Orb identity + palette, neutral styling — adapted from Linear, not a copy.
+**AI assistant (SPARK):** the entry point is the **Home command bar** (WEB-451) — typing a question/command opens the **non-modal** assistant dock (`AssistantDock` → `AssistantChat`, no backdrop, dockable to a right column, closes only on X — WEB-165) via `openAssistant()` → `OPEN_ASSISTANT_EVENT`. The old bottom-right **"Ask AI" pill + history button were removed** (WEB-451). Our Orb identity + palette, neutral styling — adapted from Linear, not a copy.
 
-**No money/Home dashboard** — TradePals is a *workflow* tool, not a money tool, so the landing is the Inbox. Admin settings (Money, Integrations, Developers, AI Training, Referrals) live inside the Settings page.
+**Home is a launcher, not a money dashboard** — the landing after login is the Home command-bar launcher (WEB-451: greeting + SPARK command bar + quick-action chips + Pinned/Recents/Starred), **not** a money/KPI overview. TradePals stays a *workflow* tool. Admin settings (Money, Integrations, Developers, AI Training, Referrals) live inside the Settings page.
 
 ---
 

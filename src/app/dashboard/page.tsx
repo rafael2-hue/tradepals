@@ -2,8 +2,9 @@ import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-/** No Home dashboard (WEB-82) — TradePals is a workflow tool, so the landing is
- *  the Inbox, not a money/overview screen. */
+/** The default landing is now the Home launcher (WEB-451) — a PostHog-style
+ *  command bar + quick actions + recents. (Superseded WEB-82's Inbox landing.)
+ *  It's still a workflow tool, not a money dashboard — Home is a launcher, not KPIs. */
 export default function DashboardHome() {
-  redirect("/dashboard/inbox");
+  redirect("/dashboard/home");
 }

@@ -83,9 +83,14 @@ function argLines(action: Action): string[] {
 export default function AssistantChat({
   conversationId,
   onPersist,
+  initialPrompt,
+  onInitialConsumed,
 }: {
   conversationId: string;
   onPersist?: () => void;
+  /** WEB-451 — a prompt seeded from the Home command bar, auto-sent once on mount. */
+  initialPrompt?: string;
+  onInitialConsumed?: () => void;
 }) {
   const router = useRouter();
   const { ctx } = useAuth();
@@ -102,6 +107,8 @@ export default function AssistantChat({
   const hydrated = useRef(false);
   const wasFresh = useRef(false); // this thread had no messages when mounted
   const titledRef = useRef(false); // AI title generated once per fresh thread
+  const sentInitial = useRef(false); // seeded Home-command-bar prompt sent once
+  const [ready, setReady] = useState(false); // hydration complete (WEB-451)
   const { transcript, listening, resetTranscript, browserSupportsSpeechRecognition, isMicrophoneAvailable } =
     useSpeechRecognition();
 
@@ -122,6 +129,7 @@ export default function AssistantChat({
       }
       wasFresh.current = !hasMessages; // a brand-new thread → eligible for an AI title
       hydrated.current = true;
+      if (!cancelled) setReady(true);
     })();
     return () => {
       cancelled = true;
@@ -157,6 +165,16 @@ export default function AssistantChat({
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages]);
+
+  // WEB-451 — when opened from the Home command bar with a seeded prompt, send it
+  // once as soon as the (fresh) thread has hydrated, then tell the dock to clear it.
+  useEffect(() => {
+    if (!ready || sentInitial.current || !initialPrompt?.trim()) return;
+    sentInitial.current = true;
+    ask(initialPrompt);
+    onInitialConsumed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, initialPrompt]);
 
   // Real-time voice: stream the live transcript into the composer while listening.
   useEffect(() => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Clock, Plus, X, PanelRight, ChevronDown, Trash2 } from "@/lib/icons";
+import { Plus, X, PanelRight, ChevronDown, Trash2 } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { useAuth } from "./AuthProvider";
 import {
@@ -11,6 +11,7 @@ import {
   newConversationId,
   type ConversationMeta,
 } from "@/lib/assistant-store";
+import { OPEN_ASSISTANT_EVENT, type OpenAssistantDetail } from "@/lib/assistant-events";
 import AssistantChat from "./AssistantChat";
 
 /**
@@ -49,6 +50,7 @@ export default function AssistantDock() {
   const userId = ctx.userId;
   const [open, setOpen] = useState(false);
   const [docked, setDocked] = useState(false);
+  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null); // seeded from Home (WEB-451)
   const [convos, setConvos] = useState<ConversationMeta[]>([]);
   const [activeId, setActiveId] = useState(""); // set on mount (avoids SSR/hydration mismatch)
 
@@ -72,6 +74,21 @@ export default function AssistantDock() {
   useEffect(() => {
     if (open) void syncFromServer();
   }, [open, syncFromServer]);
+
+  // WEB-451 — open (and optionally seed) the assistant from the Home command bar.
+  // With a prompt, start a fresh thread so the question isn't appended to an old one.
+  useEffect(() => {
+    function onOpen(e: Event) {
+      const prompt = (e as CustomEvent<OpenAssistantDetail>).detail?.prompt?.trim();
+      if (prompt) {
+        setActiveId(newConversationId());
+        setPendingPrompt(prompt);
+      }
+      setOpen(true);
+    }
+    window.addEventListener(OPEN_ASSISTANT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_ASSISTANT_EVENT, onOpen);
+  }, []);
 
   function startNew() {
     refreshLocal(); // the current thread is already saved by the chat's persist effect
@@ -174,7 +191,15 @@ export default function AssistantDock() {
       <aside className="fixed right-0 top-0 z-40 flex h-full w-[380px] max-w-[85vw] flex-col border-l border-line bg-paper shadow-soft">
         {header}
         <div className="min-h-0 flex-1">
-          {activeId ? <AssistantChat key={activeId} conversationId={activeId} onPersist={refreshLocal} /> : null}
+          {activeId ? (
+            <AssistantChat
+              key={activeId}
+              conversationId={activeId}
+              onPersist={refreshLocal}
+              initialPrompt={pendingPrompt ?? undefined}
+              onInitialConsumed={() => setPendingPrompt(null)}
+            />
+          ) : null}
         </div>
       </aside>
     );
@@ -190,31 +215,22 @@ export default function AssistantDock() {
         <div className="fixed bottom-12 right-6 z-50 flex h-[560px] max-h-[calc(100vh-7rem)] w-[380px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-lift">
           {header}
           <div className="min-h-0 flex-1">
-            {activeId ? <AssistantChat key={activeId} conversationId={activeId} onPersist={refreshLocal} /> : null}
+            {activeId ? (
+            <AssistantChat
+              key={activeId}
+              conversationId={activeId}
+              onPersist={refreshLocal}
+              initialPrompt={pendingPrompt ?? undefined}
+              onInitialConsumed={() => setPendingPrompt(null)}
+            />
+          ) : null}
           </div>
         </div>
       ) : null}
-
-      {/* Trigger pill — bottom-right, tied to the SAME --footer-y / --footer-row
-          tokens as the sidebar "Help & resources" tab so their centres line up
-          on one bottom line and stay aligned (WEB-139). */}
-      <div className="fixed bottom-0 right-6 z-50 flex items-center gap-1.5 pb-[var(--footer-y)]">
-        <button
-          onClick={() => setOpen((o) => !o)}
-          className="flex h-[var(--footer-row)] items-center gap-1.5 rounded-full bg-paper px-3.5 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
-        >
-          <OrbMark className="h-4 w-4 text-ink" />
-          Ask AI
-        </button>
-        <button
-          onClick={() => setOpen(true)}
-          title="History"
-          aria-label="Conversation history"
-          className="flex h-[var(--footer-row)] w-[var(--footer-row)] items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink"
-        >
-          <Clock className="h-3.5 w-3.5" />
-        </button>
-      </div>
+      {/* The old bottom-right "Ask AI" pill + history button were removed (WEB-451).
+          The assistant now opens from the Home launcher's command bar via
+          openAssistant() → OPEN_ASSISTANT_EVENT (listener above). The panel itself
+          is unchanged — still the non-modal companion (no backdrop, closes on X). */}
     </>
   );
 }
