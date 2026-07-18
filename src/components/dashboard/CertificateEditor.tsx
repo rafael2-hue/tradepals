@@ -20,30 +20,58 @@ import {
 
 const FIELD =
   "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
-const CFIELD =
-  "h-[38px] w-full rounded-lg border border-line bg-paper px-2.5 text-[13px] text-ink outline-none focus:border-brand-400";
 const LABEL = "text-[12px] text-faint";
 
-const CIRCUIT_TEXT: { key: keyof CertCircuitInput; label: string }[] = [
-  { key: "circuitDesignation", label: "Designation" },
-  { key: "typeOfWiring", label: "Wiring type" },
-  { key: "referenceMethod", label: "Ref. method" },
-  { key: "overcurrentDevice", label: "OCPD (BS / type)" },
-  { key: "conductorSizeLive", label: "Live csa" },
-  { key: "conductorSizeCpc", label: "CPC csa" },
+// WEB-445 — the full Generic Schedule of Test Results, one column per field the
+// PDF (`TestResultsSchedule` in cert-pdf/CertForms.tsx) renders, in the official
+// form's order. Entered as a wide horizontally-scrolling grid (founder's pick).
+type CircKind = "text" | "num" | "bool";
+const CIRCUIT_COLS: { key: keyof CertCircuitInput; label: string; kind: CircKind; w: string }[] = [
+  { key: "circuitNumber", label: "No.", kind: "num", w: "w-14" },
+  { key: "circuitDesignation", label: "Description", kind: "text", w: "w-44" },
+  { key: "overcurrentDevice", label: "OCPD BS(EN)", kind: "text", w: "w-28" },
+  { key: "ocpdType", label: "Type", kind: "text", w: "w-16" },
+  { key: "overcurrentRating", label: "Rating (A)", kind: "num", w: "w-20" },
+  { key: "breakingCapacity", label: "kA", kind: "num", w: "w-16" },
+  { key: "rcdPresent", label: "RCD?", kind: "bool", w: "w-14" },
+  { key: "rcdRating", label: "RCD IΔn (mA)", kind: "num", w: "w-24" },
+  { key: "maxZsPermitted", label: "Max Zs (Ω)", kind: "num", w: "w-24" },
+  { key: "referenceMethod", label: "Ref. method", kind: "text", w: "w-24" },
+  { key: "conductorSizeLive", label: "Live (mm²)", kind: "text", w: "w-20" },
+  { key: "conductorSizeCpc", label: "cpc (mm²)", kind: "text", w: "w-20" },
+  { key: "ringLine", label: "r₁ line", kind: "num", w: "w-20" },
+  { key: "ringNeutral", label: "rₙ neut", kind: "num", w: "w-20" },
+  { key: "ringCpc", label: "r₂ cpc", kind: "num", w: "w-20" },
+  { key: "continuityR1R2", label: "R₁+R₂ (Ω)", kind: "num", w: "w-24" },
+  { key: "continuityR2", label: "R₂ (Ω)", kind: "num", w: "w-20" },
+  { key: "testVoltage", label: "Test V", kind: "num", w: "w-16" },
+  { key: "insulationResistanceLN", label: "IR L-L (MΩ)", kind: "num", w: "w-24" },
+  { key: "insulationResistanceLPE", label: "IR L-E (MΩ)", kind: "num", w: "w-24" },
+  { key: "polarity", label: "Polarity", kind: "bool", w: "w-16" },
+  { key: "zs", label: "Zs meas (Ω)", kind: "num", w: "w-24" },
+  { key: "rcdTripTime", label: "Disc. (ms)", kind: "num", w: "w-20" },
+  { key: "rcdButton", label: "RCD btn", kind: "text", w: "w-20" },
+  { key: "afddButton", label: "AFDD btn", kind: "text", w: "w-20" },
+  { key: "observations", label: "Remarks", kind: "text", w: "w-40" },
 ];
-const CIRCUIT_NUM: { key: keyof CertCircuitInput; label: string }[] = [
-  { key: "circuitNumber", label: "Circuit no." },
-  { key: "overcurrentRating", label: "Rating (A)" },
-  { key: "rcdRating", label: "RCD (mA)" },
-  { key: "rcdTripTime", label: "RCD trip (ms)" },
-  { key: "continuityR1R2", label: "R1+R2 (Ω)" },
-  { key: "continuityR2", label: "R2 (Ω)" },
-  { key: "insulationResistanceLN", label: "IR L-N (MΩ)" },
-  { key: "insulationResistanceLPE", label: "IR L-E (MΩ)" },
-  { key: "zs", label: "Zs (Ω)" },
-  { key: "ipf", label: "PFC (kA)" },
-];
+
+/** A fresh, empty circuit row (all required strings present, numbers left unset). */
+function emptyCircuit(): CertCircuitInput {
+  return {
+    circuitDesignation: "",
+    typeOfWiring: "",
+    referenceMethod: "",
+    overcurrentDevice: "",
+    conductorSizeLive: "",
+    conductorSizeCpc: "",
+    ocpdType: "",
+    rcdButton: "",
+    afddButton: "",
+    rcdPresent: false,
+    polarity: true,
+    observations: "",
+  };
+}
 
 type TextField = { key: keyof CertEditFields; label: string; type?: string; full?: boolean };
 
@@ -137,6 +165,15 @@ export default function CertificateEditor({
       ...prev,
       circuits: prev.circuits.map((c, x) => (x === i ? { ...c, ...patch } : c)),
     }));
+  }
+  /** Write one grid cell, coercing numeric columns (blank → undefined). */
+  function setCell(i: number, key: keyof CertCircuitInput, kind: CircKind, raw: string) {
+    if (kind === "num") {
+      const n = raw.trim() === "" ? undefined : Number(raw);
+      setCircuit(i, { [key]: n == null || Number.isNaN(n) ? undefined : n } as Partial<CertCircuitInput>);
+    } else {
+      setCircuit(i, { [key]: raw } as Partial<CertCircuitInput>);
+    }
   }
 
   function save() {
@@ -244,87 +281,74 @@ export default function CertificateEditor({
         </Card>
       ))}
 
-      {/* Circuits / inspection schedule */}
-      <Card id="circuits" title={`Circuits (${f.circuits.length})`}>
-        <div className="space-y-3">
-          {f.circuits.map((c, i) => (
-            <div key={i} className="rounded-xl border border-line bg-canvas p-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[12px] font-medium text-muted">Circuit {c.circuitNumber ?? i + 1}</span>
-                <button
-                  onClick={() => setF((p) => ({ ...p, circuits: p.circuits.filter((_, x) => x !== i) }))}
-                  className="rounded-lg p-1.5 text-faint hover:bg-paper hover:text-red-600"
-                  aria-label="Remove circuit"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                {CIRCUIT_TEXT.map((fl) => (
-                  <label key={fl.key} className="flex flex-col gap-1">
-                    <span className={LABEL}>{fl.label}</span>
-                    <input
-                      className={CFIELD}
-                      value={(c[fl.key] as string) ?? ""}
-                      onChange={(e) => setCircuit(i, { [fl.key]: e.target.value } as Partial<CertCircuitInput>)}
-                    />
-                  </label>
+      {/* Circuits — Schedule of Test Results (WEB-445): the full column set the PDF
+          renders, entered as a wide horizontally-scrolling grid (founder's pick). */}
+      <Card id="circuits" title={`Schedule of test results (${f.circuits.length})`}>
+        {f.circuits.length === 0 ? (
+          <p className="mb-3 text-[13px] text-faint">
+            No circuits yet. Add one below, or use{" "}
+            <span className="text-muted">Autofill / Photo Capture with AI</span> to read the consumer-unit board.
+          </p>
+        ) : (
+          <div className="overflow-x-auto pb-1">
+            <table className="w-max border-separate border-spacing-0">
+              <thead>
+                <tr>
+                  {CIRCUIT_COLS.map((col) => (
+                    <th key={col.key} className="whitespace-nowrap px-1 pb-2 text-left text-[11px] font-medium text-faint">
+                      {col.label}
+                    </th>
+                  ))}
+                  <th className="px-1 pb-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {f.circuits.map((c, i) => (
+                  <tr key={i}>
+                    {CIRCUIT_COLS.map((col) => (
+                      <td key={col.key} className="px-0.5 py-0.5 align-middle">
+                        {col.kind === "bool" ? (
+                          <div className={`flex ${col.w} items-center justify-center`}>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(c[col.key])}
+                              onChange={(e) => setCircuit(i, { [col.key]: e.target.checked } as Partial<CertCircuitInput>)}
+                              className="h-4 w-4 accent-brand-500"
+                            />
+                          </div>
+                        ) : col.kind === "num" ? (
+                          <AmountInput
+                            className={`${col.w} h-8 rounded-md border border-line bg-paper px-2 text-[12px] text-ink outline-none focus:border-brand-400`}
+                            keepEmpty
+                            value={c[col.key] == null ? undefined : Number(c[col.key])}
+                            onChange={(n) => setCircuit(i, { [col.key]: Number.isNaN(n) ? undefined : n } as Partial<CertCircuitInput>)}
+                          />
+                        ) : (
+                          <input
+                            className={`${col.w} h-8 rounded-md border border-line bg-paper px-2 text-[12px] text-ink outline-none focus:border-brand-400`}
+                            value={(c[col.key] as string) ?? ""}
+                            onChange={(e) => setCell(i, col.key, col.kind, e.target.value)}
+                          />
+                        )}
+                      </td>
+                    ))}
+                    <td className="px-1">
+                      <button
+                        onClick={() => setF((p) => ({ ...p, circuits: p.circuits.filter((_, x) => x !== i) }))}
+                        className="rounded-md p-1.5 text-faint hover:bg-canvas hover:text-red-600"
+                        aria-label="Remove circuit"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
                 ))}
-                {CIRCUIT_NUM.map((fl) => (
-                  <label key={fl.key} className="flex flex-col gap-1">
-                    <span className={LABEL}>{fl.label}</span>
-                    <AmountInput
-                      className={CFIELD}
-                      keepEmpty
-                      value={c[fl.key] == null ? undefined : Number(c[fl.key])}
-                      onChange={(n) =>
-                        setCircuit(i, {
-                          [fl.key]: Number.isNaN(n) ? undefined : n,
-                        } as Partial<CertCircuitInput>)
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-4">
-                <label className="flex items-center gap-2 text-[13px] text-ink">
-                  <input type="checkbox" checked={c.rcdPresent} onChange={(e) => setCircuit(i, { rcdPresent: e.target.checked })} className="h-4 w-4 accent-brand-500" />
-                  RCD present
-                </label>
-                <label className="flex items-center gap-2 text-[13px] text-ink">
-                  <input type="checkbox" checked={c.polarity} onChange={(e) => setCircuit(i, { polarity: e.target.checked })} className="h-4 w-4 accent-brand-500" />
-                  Polarity OK
-                </label>
-                <input
-                  className={`${CFIELD} min-w-[180px] flex-1`}
-                  placeholder="Remarks"
-                  value={c.observations}
-                  onChange={(e) => setCircuit(i, { observations: e.target.value })}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
+              </tbody>
+            </table>
+          </div>
+        )}
         <button
-          onClick={() =>
-            setF((p) => ({
-              ...p,
-              circuits: [
-                ...p.circuits,
-                {
-                  circuitDesignation: "",
-                  typeOfWiring: "",
-                  referenceMethod: "",
-                  overcurrentDevice: "",
-                  conductorSizeLive: "",
-                  conductorSizeCpc: "",
-                  rcdPresent: false,
-                  polarity: true,
-                  observations: "",
-                },
-              ],
-            }))
-          }
+          onClick={() => setF((p) => ({ ...p, circuits: [...p.circuits, emptyCircuit()] }))}
           className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline"
         >
           <Plus className="h-3.5 w-3.5" /> Add circuit

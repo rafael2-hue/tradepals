@@ -100,6 +100,9 @@ export async function saveCertificate(id: string, f: CertEditFields): Promise<{ 
       overcurrentDevice: c.overcurrentDevice.trim(),
       conductorSizeLive: c.conductorSizeLive.trim(),
       conductorSizeCpc: c.conductorSizeCpc.trim(),
+      ocpdType: c.ocpdType.trim(),
+      rcdButton: c.rcdButton.trim(),
+      afddButton: c.afddButton.trim(),
       observations: c.observations.trim(),
     }));
 
@@ -424,6 +427,15 @@ function parseCertEditFields(parsed: Record<string, unknown>): Partial<CertEditF
       insulationResistanceLPE: num(c.insulationResistanceLPE),
       zs: num(c.zs),
       ipf: num(c.ipf),
+      ocpdType: String(c.ocpdType ?? ""),
+      breakingCapacity: num(c.breakingCapacity),
+      maxZsPermitted: num(c.maxZsPermitted),
+      ringLine: num(c.ringLine),
+      ringNeutral: num(c.ringNeutral),
+      ringCpc: num(c.ringCpc),
+      testVoltage: num(c.testVoltage),
+      rcdButton: String(c.rcdButton ?? ""),
+      afddButton: String(c.afddButton ?? ""),
       polarity: Boolean(c.polarity),
       observations: String(c.observations ?? ""),
     }));
@@ -459,8 +471,9 @@ export async function autofillCertificate(input: {
     imageCount > 0
       ? `Details are in the ${imageCount} attached photo(s) of a paper certificate / consumer-unit board / circuit labels / equipment — read every photo and combine them.`
       : null,
+    "For the Schedule of Test Results, output ONE 'circuits' row per circuit / way on the consumer unit or circuit chart, in circuit-number order — read the board, the circuit labels and any paper schedule, and fill every column you can; omit only values you genuinely can't determine.",
     "Return ONLY a JSON object (no markdown) with any of these keys you can determine; OMIT keys you can't:",
-    '{"certificate_number": string, "certification_body": string, "overall_condition": "satisfactory"|"unsatisfactory", "client_name": string, "client_address": string, "installation_address": string, "installation_description": string, "contractor_name": string, "contractor_registration": string, "inspector_name": string, "supply_type": string, "earthing_type": string, "date_of_inspection": "YYYY-MM-DD", "date_of_next_inspection": "YYYY-MM-DD", "overall_comments": string, "observations": [{"code": "C1"|"C2"|"C3"|"FI", "description": string, "location": string, "recommendation": string}], "circuits": [{"circuitNumber": number, "circuitDesignation": string, "typeOfWiring": string, "overcurrentDevice": string, "overcurrentRating": number, "zs": number, "insulationResistanceLN": number, "rcdTripTime": number, "polarity": boolean}]}',
+    '{"certificate_number": string, "certification_body": string, "overall_condition": "satisfactory"|"unsatisfactory", "client_name": string, "client_address": string, "installation_address": string, "installation_description": string, "contractor_name": string, "contractor_registration": string, "inspector_name": string, "supply_type": string, "earthing_type": string, "date_of_inspection": "YYYY-MM-DD", "date_of_next_inspection": "YYYY-MM-DD", "overall_comments": string, "observations": [{"code": "C1"|"C2"|"C3"|"FI", "description": string, "location": string, "recommendation": string}], "circuits": [{"circuitNumber": number, "circuitDesignation": string, "overcurrentDevice": string (protective device BS EN no.), "ocpdType": string (B/C/D), "overcurrentRating": number (amps), "breakingCapacity": number (kA), "rcdPresent": boolean, "rcdRating": number (mA), "maxZsPermitted": number (ohms), "referenceMethod": string, "conductorSizeLive": string (mm2), "conductorSizeCpc": string (mm2), "ringLine": number, "ringNeutral": number, "ringCpc": number, "continuityR1R2": number, "continuityR2": number, "testVoltage": number (volts), "insulationResistanceLN": number (Mohms, live-live), "insulationResistanceLPE": number (Mohms, live-earth), "polarity": boolean, "zs": number (ohms, measured), "rcdTripTime": number (ms), "rcdButton": string, "afddButton": string, "observations": string}]}',
   ]
     .filter(Boolean)
     .join("\n");

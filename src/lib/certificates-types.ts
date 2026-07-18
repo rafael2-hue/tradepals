@@ -117,6 +117,18 @@ export type CertCircuitInput = {
   insulationResistanceLPE?: number;
   zs?: number;
   ipf?: number;
+  // WEB-445 — the remaining Generic Schedule of Test Results columns the PDF renders.
+  // Previously had no field, so those columns always printed blank. Additive on the
+  // `circuits` jsonb (no migration; the mobile app ignores unknown keys).
+  ocpdType: string; // protective device "type" (B/C/D)
+  breakingCapacity?: number; // kA
+  maxZsPermitted?: number; // Ω
+  ringLine?: number; // ring final r₁ (line)
+  ringNeutral?: number; // ring final rₙ (neutral)
+  ringCpc?: number; // ring final r₂ (cpc)
+  testVoltage?: number; // insulation-resistance test voltage (V)
+  rcdButton: string; // RCD test button operation (✓ / N/A)
+  afddButton: string; // manual AFDD test button operation (✓ / N/A)
   polarity: boolean;
   observations: string;
 };
