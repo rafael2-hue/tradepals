@@ -13,7 +13,7 @@ import { toast } from "@/lib/toast";
 import { useAuth } from "./AuthProvider";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
 import { PROJECT_COLUMNS } from "@/lib/table-columns";
-import { T_TABLE, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
+import { T_TABLE, T_WRAP, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
 
 /** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
 function copyLink(path: string) {
@@ -173,8 +173,9 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
           </button>
         </div>
       ) : null}
-      {/* WEB-383 — no -mx-5 gutter bleed (it clipped the leading select column); in-flow like Certificates. */}
-      <div>
+      {/* WEB-383 — no -mx-5 gutter bleed (it clipped the leading select column); in-flow like Certificates.
+          WEB-471 — T_WRAP scrolls the table within the canvas instead of clipping columns off the edge on tablet. */}
+      <div className={T_WRAP}>
         <table className={T_TABLE}>
           <thead>
             <tr className="group text-faint">
@@ -298,6 +299,11 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                         <div className="min-w-0">
                           <div className="truncate text-[13px] font-medium text-ink">{r.name}</div>
                           {r.clientCompany ? <div className="truncate text-[12px] text-faint">{r.clientCompany}</div> : null}
+                          {/* WEB-471 — mobile stacked sub-line: the Customer column is hidden below
+                              md, so surface it here so it isn't lost on narrow screens. */}
+                          {r.customerName ? (
+                            <div className="mt-0.5 truncate text-[12px] text-muted md:hidden">{r.customerName}</div>
+                          ) : null}
                         </div>
                       </div>
                     </td>

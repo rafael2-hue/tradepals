@@ -23,9 +23,10 @@ export default function ProjectsCreate() {
   }
 
   return (
-    <Button variant="primary" onClick={create} disabled={pending} title="Create a new project">
+    <Button variant="primary" onClick={create} disabled={pending} title="Create a new project" aria-label="Create a new project">
       {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" strokeWidth={2} />}
-      Create A New Project
+      {/* WEB-471 — label collapses to the icon on mobile so the header cluster never overflows. */}
+      <span className="hidden sm:inline">Create A New Project</span>
     </Button>
   );
 }

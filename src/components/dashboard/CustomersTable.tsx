@@ -17,7 +17,7 @@ import { useCustomersFilter } from "./CustomersFilter";
 import { toast } from "@/lib/toast";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
 import { customersColumns } from "@/lib/table-columns";
-import { T_TABLE, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
+import { T_TABLE, T_WRAP, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
 
 function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", {
@@ -237,8 +237,9 @@ export default function CustomersTable() {
           </button>
         </div>
       ) : null}
-      {/* WEB-383 — no -mx-5 gutter bleed (it clipped the leading select column); in-flow like Certificates. */}
-      <div>
+      {/* WEB-383 — no -mx-5 gutter bleed (it clipped the leading select column); in-flow like Certificates.
+          WEB-471 — T_WRAP scrolls the table within the canvas instead of clipping columns off the edge on tablet. */}
+      <div className={T_WRAP}>
       <table className={T_TABLE}>
         <thead>
           <tr className="group text-faint">
@@ -347,6 +348,19 @@ export default function CustomersTable() {
                         {c.favourite ? <Star className="h-3 w-3 shrink-0 text-amber-600" /> : null}
                         <span className="truncate font-medium">{c.name}</span>
                       </span>
+                      {/* WEB-471 — mobile stacked sub-lines: Contact is hidden below md and
+                          Lifetime value below sm, so surface them here so the money column is
+                          never lost on narrow screens. */}
+                      {c.email || c.phone ? (
+                        <span className="mt-0.5 block truncate text-[12px] text-muted md:hidden">
+                          {[c.email, c.phone].filter(Boolean).join(" · ")}
+                        </span>
+                      ) : null}
+                      {canViewMoney && c.lifetimeValue ? (
+                        <span className="mt-0.5 block text-[12px] text-muted tabular-nums sm:hidden">
+                          {gbp(c.lifetimeValue)}
+                        </span>
+                      ) : null}
                     </td>
                     {isVisible("contact") ? (
                       <td className={`${TD} text-muted hidden md:table-cell`}>

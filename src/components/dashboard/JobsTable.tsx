@@ -14,7 +14,7 @@ import { useJobsFilter } from "./JobsFilter";
 import { toast } from "@/lib/toast";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
 import { jobsColumns } from "@/lib/table-columns";
-import { T_TABLE, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
+import { T_TABLE, T_WRAP, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
 
 const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 const PRIORITIES: { label: string; level: PriorityLevel }[] = [
@@ -351,8 +351,10 @@ export default function JobsTable() {
               in the header's View sliders toggle (JobsToolbar). The table hugs the card's
               top hairline with nothing between it and the header divider.
               WEB-383 — no -mx-5 gutter bleed: it pushed the leading select column into the
-              clipped bleed so the checkbox never showed. Sits in-flow, matching Certificates. */}
-          <div>
+              clipped bleed so the checkbox never showed. Sits in-flow, matching Certificates.
+              WEB-471 — T_WRAP scrolls the table within the canvas instead of clipping columns
+              off the edge on tablet. */}
+          <div className={T_WRAP}>
             <table className={T_TABLE}>
               <thead>
                 <tr className="group text-faint">
@@ -497,8 +499,14 @@ export default function JobsTable() {
                             {r.favourite ? <Star className="h-3 w-3 shrink-0 text-amber-600" /> : null}
                             <span className="truncate font-medium">{jobTitle(r)}</span>
                           </span>
+                          {/* WEB-471 — mobile stacked sub-lines: the Customer column is hidden
+                              below md and Value below sm, so surface them here so nothing (esp.
+                              money) is lost on narrow screens. */}
                           {r.customer ? (
                             <span className="mt-0.5 block truncate text-[12px] text-muted md:hidden">{r.customer}</span>
+                          ) : null}
+                          {canViewMoney && r.value ? (
+                            <span className="mt-0.5 block text-[12px] text-muted tabular-nums sm:hidden">{gbp(r.value)}</span>
                           ) : null}
                         </td>
                         {isVisible("customer") ? (
@@ -513,7 +521,7 @@ export default function JobsTable() {
                               <MenuButton className="rounded-full p-0.5 transition-colors hover:bg-paper data-[open]:bg-paper">
                                 <StatusBadge {...chip} />
                               </MenuButton>
-                              <MenuItems align="start" width={190} className="max-h-72 overflow-y-auto">
+                              <MenuItems portal align="start" width={190} className="max-h-72 overflow-y-auto">
                                 {pickableStatuses(canViewMoney).map((s) => (
                                   <button key={s} onClick={() => run(() => setJobStatus(r.id, s))} className={PICK_ITEM}>
                                     <StatusBadge {...JOB_STATUS_META[s]} size="sm" />
@@ -541,7 +549,7 @@ export default function JobsTable() {
                                 <Avatar name={r.assignedName} src={r.assignedAvatar} size="xs" />
                                 {r.assignedName}
                               </MenuButton>
-                              <MenuItems align="start" width={220} className="max-h-64 overflow-y-auto">
+                              <MenuItems portal align="start" width={220} className="max-h-64 overflow-y-auto">
                                 {staff.map((s) => (
                                   <button key={s.id} onClick={() => run(() => reassignJob(r.id, s.id))} className={PICK_ITEM}>
                                     <span className="flex items-center gap-2">

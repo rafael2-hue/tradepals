@@ -26,14 +26,18 @@ export default function PageHeader({
 }) {
   return (
     <header className="shrink-0">
-      <div className="flex items-center justify-between gap-3">
+      {/* WEB-471 — the row wraps on small screens so the action cluster drops to its
+          own line (right-aligned via ml-auto) instead of running off the right edge;
+          the cluster itself wraps too. On wide screens everything sits on one line,
+          so desktop is unchanged. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {/* pl on mobile clears the fixed nav hamburger (WEB-145); none on lg. */}
         <div className="flex min-w-0 items-center gap-3 pl-9 lg:pl-0">
           <Breadcrumb items={breadcrumb} />
           {titleAccessory}
           {tabs}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {actions}
           {create ? (
             <Link

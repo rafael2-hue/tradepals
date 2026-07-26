@@ -23,6 +23,7 @@ import {
   resendStaffInvite,
 } from "@/app/dashboard/team/actions";
 import Avatar from "./Avatar";
+import { T_WRAP } from "@/lib/table";
 
 /** Small status pill (WEB-239) — Active member, Invited / Expired invite. */
 function StatusPill({ tone, children }: { tone: "active" | "invited" | "expired"; children: React.ReactNode }) {
@@ -142,7 +143,7 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
   return (
     <>
       <tr className="group transition-colors hover:bg-canvas">
-        <td className="px-5 py-2.5">
+        <td className="px-2.5 py-2.5 sm:px-5">
           <div className="flex items-center gap-3">
             {isEmployee ? (
               <button
@@ -156,15 +157,20 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
               <span className="h-5 w-5 shrink-0" />
             )}
             <Avatar name={member.contact_name || member.email} src={member.avatar_url} size="md" />
-            <p className="min-w-0 truncate text-[13px] font-medium text-ink">
-              {member.contact_name || member.email}
-              {member.is_self ? <span className="ml-1.5 text-[12px] font-normal text-faint">you</span> : null}
-            </p>
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-medium text-ink">
+                {member.contact_name || member.email}
+                {member.is_self ? <span className="ml-1.5 text-[12px] font-normal text-faint">you</span> : null}
+              </p>
+              {/* WEB-471 — mobile stacked sub-line: the Access column is hidden below sm,
+                  so surface the access summary here so it isn't lost on narrow screens. */}
+              <p className="mt-0.5 truncate text-[12px] text-faint sm:hidden">{accessSummary}</p>
+            </div>
           </div>
         </td>
         {/* Role pill (WEB-422) — Owner in onyx; other roles keep the working
             role <select> (WEB-413), pill-styled. Owner/self are static pills. */}
-        <td className="px-5 py-2.5">
+        <td className="px-2.5 py-2.5 sm:px-5">
           {member.account_role === "owner" ? (
             <span className="inline-flex items-center rounded-md bg-ink px-2 py-0.5 text-[11px] font-medium text-paper">
               Owner
@@ -186,11 +192,11 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
             </select>
           )}
         </td>
-        <td className="hidden px-5 py-2.5 text-[13px] text-muted md:table-cell">
+        <td className="hidden px-2.5 py-2.5 text-[13px] text-muted sm:px-5 md:table-cell">
           <span className="block max-w-[240px] truncate">{member.email}</span>
         </td>
-        <td className="hidden px-5 py-2.5 text-[13px] text-muted sm:table-cell">{accessSummary}</td>
-        <td className="px-5 py-2.5">
+        <td className="hidden whitespace-nowrap px-2.5 py-2.5 text-[13px] text-muted sm:table-cell sm:px-5">{accessSummary}</td>
+        <td className="px-2.5 py-2.5 sm:px-5">
           <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-green-600">
             <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-green-600" aria-hidden />
             Active
@@ -198,7 +204,7 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
         </td>
         {/* Mock's "Last active" is a heartbeat we don't capture web-side yet
             (team-types.ts) — show live activity as the closest real signal. */}
-        <td className="hidden px-5 py-2.5 text-[13px] lg:table-cell">
+        <td className="hidden px-2.5 py-2.5 text-[13px] sm:px-5 lg:table-cell">
           {presence?.currentJob ? (
             <Link href={`/dashboard/jobs/${presence.currentJob.id}`} className="text-muted hover:text-ink">
               On a job
@@ -226,7 +232,7 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
       </tr>
       {isEmployee && open ? (
         <tr className="bg-canvas">
-          <td colSpan={7} className="px-5 pb-4 pt-1">
+          <td colSpan={7} className="px-2.5 pb-4 pt-1 sm:px-5">
             <div className="rounded-xl border border-line bg-paper p-4">
               {/* The Employee bundle (WEB-413) — what every employee gets by default. */}
               <p className="text-[13px] font-medium text-ink">Employee access</p>
@@ -266,7 +272,7 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
         </tr>
       ) : err ? (
         <tr>
-          <td colSpan={7} className="px-5 pb-2 text-[13px] text-red-600">
+          <td colSpan={7} className="px-2.5 pb-2 text-[13px] text-red-600 sm:px-5">
             {err}
           </td>
         </tr>
@@ -431,16 +437,19 @@ export default function TeamManager({
             Unlimited seats on Pay-as-you-go
           </span>
         </div>
-        <div className="-mx-5">
+        {/* WEB-471 — tighter mobile padding (-mx bleed no longer exceeds the p-4 canvas
+            gutter and runs columns off-canvas) + a horizontal-scroll safety net so wide
+            rows scroll within the canvas instead of clipping off the edge. */}
+        <div className={`-mx-2.5 ${T_WRAP} sm:-mx-5`}>
           <table className="w-full text-left">
             <thead>
               <tr className="text-[11.5px] text-faint">
-                <th className="px-5 py-2 font-medium">Member</th>
-                <th className="px-5 py-2 font-medium">Role</th>
-                <th className="hidden px-5 py-2 font-medium md:table-cell">Email</th>
-                <th className="hidden px-5 py-2 font-medium sm:table-cell">Access</th>
-                <th className="px-5 py-2 font-medium">Status</th>
-                <th className="hidden px-5 py-2 font-medium lg:table-cell">Activity</th>
+                <th className="px-2.5 py-2 font-medium sm:px-5">Member</th>
+                <th className="px-2.5 py-2 font-medium sm:px-5">Role</th>
+                <th className="hidden px-2.5 py-2 font-medium sm:px-5 md:table-cell">Email</th>
+                <th className="hidden whitespace-nowrap px-2.5 py-2 font-medium sm:table-cell sm:px-5">Access</th>
+                <th className="px-2.5 py-2 font-medium sm:px-5">Status</th>
+                <th className="hidden px-2.5 py-2 font-medium sm:px-5 lg:table-cell">Activity</th>
                 <th className="w-8 px-2" />
               </tr>
             </thead>

@@ -22,6 +22,15 @@
 /** <table> — full width, left aligned. */
 export const T_TABLE = "w-full text-left";
 
+/** Shared horizontal-scroll wrapper for a dashboard table (WEB-471). Wrap every
+ *  table in this so wide tables NEVER clip off the canvas edge on tablet: columns
+ *  that don't fit scroll within the canvas instead of being cut off. Pairs with the
+ *  per-column responsive hiding (`hidden md:table-cell` …) + the mobile stacked
+ *  sub-lines, so narrow screens show only the key columns and this rarely engages.
+ *  NB: `overflow-x-auto` also clips overflow-y, so any dropdown rendered INSIDE a
+ *  wrapped table must use the Menu `portal` prop to escape it (WEB-366). */
+export const T_WRAP = "overflow-x-auto";
+
 /** Header cell — 11.5px, medium, faint, tight (mock th: 4px 10px 8px). Append
  *  `text-right` and any responsive `hidden …:table-cell` per column. */
 export const TH = "px-2.5 pb-2 pt-1 text-[11.5px] font-medium text-faint";

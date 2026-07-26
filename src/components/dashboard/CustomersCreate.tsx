@@ -23,9 +23,10 @@ export default function CustomersCreate() {
   }
 
   return (
-    <Button variant="primary" onClick={create} disabled={pending} title="Create a new customer">
+    <Button variant="primary" onClick={create} disabled={pending} title="Create a new customer" aria-label="Create a new customer">
       {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" strokeWidth={2} />}
-      Create A New Customer
+      {/* WEB-471 — label collapses to the icon on mobile so the header cluster never overflows. */}
+      <span className="hidden sm:inline">Create A New Customer</span>
     </Button>
   );
 }
