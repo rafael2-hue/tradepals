@@ -21,7 +21,7 @@ export default function RoundIconButton({
   active?: boolean;
 }) {
   const cls = `relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper shadow-button transition-colors hover:text-ink ${
-    active ? "text-brand-600" : "text-muted"
+    active ? "text-ink" : "text-muted"
   }`;
   const inner = <Icon className="h-4 w-4" strokeWidth={2} />;
   return href ? (
@@ -31,7 +31,7 @@ export default function RoundIconButton({
   ) : (
     <button type="button" onClick={onClick} title={label} aria-label={label} className={cls}>
       {inner}
-      {active ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-brand-500" /> : null}
+      {active ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-ink" /> : null}
     </button>
   );
 }

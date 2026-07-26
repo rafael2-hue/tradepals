@@ -172,7 +172,7 @@ export default function NewQuote({
             </div>
           ))}
         </div>
-        <button onClick={() => setItems((a) => [...a, { description: "", estimated_hours: 0, estimated_cost: 0 }])} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline"><Plus className="h-3.5 w-3.5" /> Add labour line</button>
+        <button onClick={() => setItems((a) => [...a, { description: "", estimated_hours: 0, estimated_cost: 0 }])} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"><Plus className="h-3.5 w-3.5" /> Add labour line</button>
 
         <p className="mt-4 text-[12px] text-faint">Materials</p>
         <div className="mt-1.5 space-y-2">
@@ -185,7 +185,7 @@ export default function NewQuote({
             </div>
           ))}
         </div>
-        <button onClick={() => setMaterials((a) => [...a, { name: "", quantity: 1, estimated_cost: 0 }])} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline"><Plus className="h-3.5 w-3.5" /> Add material</button>
+        <button onClick={() => setMaterials((a) => [...a, { name: "", quantity: 1, estimated_cost: 0 }])} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"><Plus className="h-3.5 w-3.5" /> Add material</button>
 
         <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
           <span className={LABEL}>Quote total</span>

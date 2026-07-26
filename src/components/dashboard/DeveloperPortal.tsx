@@ -177,7 +177,7 @@ export default function DeveloperPortal({
                   onClick={() => toggle(s.id)}
                   className={`rounded-md border px-3 py-1.5 text-[13px] font-medium transition-colors ${
                     on
-                      ? "border-brand-500 bg-brand-500/10 text-brand-600"
+                      ? "border-line bg-line text-ink"
                       : "border-line bg-paper text-muted hover:bg-canvas hover:text-ink"
                   }`}
                 >

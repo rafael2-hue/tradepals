@@ -139,7 +139,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
           step={1}
           value={t.pricing_adjustment}
           onChange={(e) => set("pricing_adjustment", parseInt(e.target.value, 10))}
-          className="mt-3 w-full accent-brand-500"
+          className="mt-3 w-full accent-ink"
         />
         <div className="mt-1 flex justify-between text-[12px] text-faint">
           <span>{PRICING_ADJ_MIN}% cheaper</span>

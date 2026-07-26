@@ -124,7 +124,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
                 <span className="h-4 text-[11px] text-faint">{showBarValues && m.revenue ? gbp(m.revenue) : ""}</span>
                 <div className="flex w-full flex-1 items-end">
                   <div
-                    className="w-full rounded-t-lg bg-brand-500"
+                    className="w-full rounded-t-lg bg-ink"
                     style={{ height: `${Math.max(2, (m.revenue / maxRevenue) * 100)}%` }}
                     title={`${m.label}: ${gbp(m.revenue)}`}
                   />
@@ -152,7 +152,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
                 </div>
                 <div className="mt-1 h-2.5 w-full overflow-hidden rounded-full bg-canvas">
                   <div
-                    className="h-full rounded-full bg-brand-500"
+                    className="h-full rounded-full bg-ink"
                     style={{ width: `${(f.count / topFunnel) * 100}%` }}
                   />
                 </div>

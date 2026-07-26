@@ -60,7 +60,7 @@ export default function JobsToolbar() {
           <span className="relative flex">
             <Filter className="h-4 w-4" strokeWidth={2} />
             {f.activeFilterCount ? (
-              <span className="absolute -right-1.5 -top-1.5 h-1.5 w-1.5 rounded-full bg-brand-500" />
+              <span className="absolute -right-1.5 -top-1.5 h-1.5 w-1.5 rounded-full bg-ink" />
             ) : null}
           </span>
         </MenuButton>

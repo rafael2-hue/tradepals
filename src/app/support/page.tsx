@@ -26,7 +26,7 @@ export default function Support() {
         </p>
         <a
           href={`mailto:${email}`}
-          className="inline-flex items-center justify-center mt-4 rounded-md bg-brand-500 hover:bg-brand-600 text-white text-[15px] font-medium px-6 py-3 transition-colors"
+          className="inline-flex items-center justify-center mt-4 rounded-md bg-gray-900 hover:bg-gray-800 text-white text-[15px] font-medium px-6 py-3 transition-colors"
         >
           {email}
         </a>
