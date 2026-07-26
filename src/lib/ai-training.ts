@@ -40,8 +40,7 @@ export async function getAiTraining(ctx: AuthCtx): Promise<AiTraining> {
     custom_instructions: (d.custom_instructions as string) ?? "",
     pricing_adjustment: typeof d.pricing_adjustment === "number" ? d.pricing_adjustment : 0,
     preferred_supplier: (d.preferred_supplier as string) ?? "",
-    // WEB-478 — read-ready: returns "" until a `default_markup_pct` column exists
-    // (undefined → numStr → ""). See AiTraining.default_markup for the persistence note.
+    // WEB-478 — reads the persisted `default_markup_pct` column (null → "").
     default_markup: numStr(d.default_markup_pct),
   };
 }

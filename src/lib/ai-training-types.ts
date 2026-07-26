@@ -61,14 +61,11 @@ export type AiTraining = {
   preferred_supplier: string;
   /**
    * WEB-478 — default markup % on materials/parts, DISTINCT from the ±20%
-   * pricing_adjustment nudge. NOT YET PERSISTED: there is no `default_markup_pct`
-   * column on `ai_training` and no generic JSON blob to hold it, and the rules
-   * forbid a migration. `getAiTraining` already reads `d.default_markup_pct`
-   * defensively (returns "" until the column exists) and the form edits it, but
-   * `saveAiTraining` deliberately omits it from the write so saves don't error on
-   * the missing column. Once a `default_markup_pct` numeric column is added, wire
-   * the single write line in `saveAiTraining` (marked with a WEB-478 TODO) and it
-   * persists end-to-end.
+   * pricing_adjustment nudge. Persisted to the `ai_training.default_markup_pct`
+   * numeric column: `getAiTraining` reads `d.default_markup_pct` and
+   * `saveAiTraining` writes it. NB: not yet exposed on the `ai_training_public`
+   * view, so it does NOT reach the anon Path-B self-quote prompt yet (that read
+   * goes through the view) — see the WEB-478 flag.
    */
   default_markup: string;
 };

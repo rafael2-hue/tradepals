@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Share2, Loader2 } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
@@ -8,18 +8,18 @@ import { buttonClass } from "./Button";
 import AmountInput from "./AmountInput";
 import { toast } from "@/lib/toast";
 import { passLead } from "@/app/dashboard/jobs/actions";
+import { setDefaultReferralRate } from "@/app/dashboard/network/actions";
 
 export type ReferableJob = { id: string; label: string };
-
-const CUT_KEY = "tp:referral_cut";
 
 /**
  * Pass-a-lead from the Network / Referrals page (WEB-476). Unlike `PassLead` on the
  * job detail (which already knows its jobId), here the owner first PICKS which of
  * their open jobs to pass, then sets the recipient's email + referral cut %. Wired to
  * the existing `passLead` server action → `send-referral` edge fn (match → reassign,
- * no account → invite). The chosen cut % is remembered in localStorage so it acts as
- * the owner's default across sessions (there's no per-account default-rate column).
+ * no account → invite). The chosen cut % is persisted to
+ * `electricians.default_referral_rate` (via `setDefaultReferralRate`) so it seeds the
+ * form as the owner's default across sessions — `defaultCut` comes from that column.
  */
 export default function NetworkPassLead({ jobs, defaultCut = 10 }: { jobs: ReferableJob[]; defaultCut?: number }) {
   const router = useRouter();
@@ -29,22 +29,14 @@ export default function NetworkPassLead({ jobs, defaultCut = 10 }: { jobs: Refer
   const [pct, setPct] = useState(defaultCut);
   const [pending, start] = useTransition();
 
-  // Remembered default cut (client-only — no per-account rate column exists yet).
-  useEffect(() => {
-    const saved = typeof window !== "undefined" ? window.localStorage.getItem(CUT_KEY) : null;
-    if (saved) {
-      const n = parseInt(saved, 10);
-      if (Number.isFinite(n) && n >= 1 && n <= 30) setPct(n);
-    }
-  }, []);
-
   const hasJobs = jobs.length > 0;
 
   function send() {
     if (!jobId || !email.trim()) return;
     const rate = Math.min(30, Math.max(1, Math.round(pct)));
-    if (typeof window !== "undefined") window.localStorage.setItem(CUT_KEY, String(rate));
     start(async () => {
+      // Remember this cut as the owner's default for next time (server-persisted).
+      void setDefaultReferralRate(rate);
       const res = await passLead(jobId, email, note, rate / 100);
       if (res.ok) {
         toast.success(

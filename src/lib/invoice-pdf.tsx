@@ -24,9 +24,9 @@ export type InvoicePdfData = {
     email?: string;
     phone?: string;
     brandColor?: string;
-    // WEB-411 — full company details in the top-left block. companyNumber is captured
-    // in the profile today; vatNumber populates once electricians.vat_number exists
-    // (mobile-repo migration), and is simply omitted until then.
+    // WEB-411 — full company details in the top-left block. companyNumber + vatNumber
+    // are captured in the profile (electricians.company_number / vat_number) and each
+    // is shown only when set; omitted when blank.
     companyNumber?: string;
     vatNumber?: string;
   };

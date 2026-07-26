@@ -51,6 +51,24 @@ export async function listIncomingReferrals(ctx: AuthCtx): Promise<IncomingRefer
   }));
 }
 
+/**
+ * WEB-476 — the owner's remembered default referral cut, as a whole-number
+ * percentage (1–30), used to seed the Pass-a-lead form. Stored as a fraction in
+ * `electricians.default_referral_rate` (matching `referrals.referrer_commission_rate`);
+ * falls back to 10% when unset. Clamped to the 1–30% range on the way out.
+ */
+export async function getDefaultReferralRate(ctx: AuthCtx): Promise<number> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("electricians")
+    .select("default_referral_rate")
+    .eq("id", ctx.userId)
+    .maybeSingle();
+  const fraction = Number(data?.default_referral_rate);
+  if (!Number.isFinite(fraction) || fraction <= 0) return 10;
+  return Math.min(30, Math.max(1, Math.round(fraction * 100)));
+}
+
 export async function getReferralEarnings(ctx: AuthCtx): Promise<ReferralEarnings> {
   const supabase = await createClient();
   const { data } = await supabase

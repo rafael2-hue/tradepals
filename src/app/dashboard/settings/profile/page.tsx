@@ -17,7 +17,7 @@ export default async function ProfilePage() {
   const { data: row } = await supabase
     .from("electricians")
     .select(
-      "business_name, contact_name, first_name, last_name, phone, email, company_email, company_number, based_city, operating_city, service_area, slug, avatar_url, logo_url, invoice_logo_url, invoice_brand_color, invoice_secondary_color, invoice_button_text",
+      "business_name, contact_name, first_name, last_name, phone, email, company_email, company_number, based_city, operating_city, service_area, slug, avatar_url, logo_url, invoice_logo_url, invoice_brand_color, invoice_secondary_color, invoice_button_text, vat_number, payment_terms, niceic_number, napit_number, stroma_number",
     )
     .eq("id", ctx.userId)
     .maybeSingle();
@@ -47,6 +47,11 @@ export default async function ProfilePage() {
           invoice_secondary_color: row.invoice_secondary_color ?? "",
           invoice_button_text: row.invoice_button_text ?? "",
           slug: row.slug ?? "",
+          vat_number: row.vat_number ?? "",
+          payment_terms: row.payment_terms ?? "",
+          niceic_number: row.niceic_number ?? "",
+          napit_number: row.napit_number ?? "",
+          stroma_number: row.stroma_number ?? "",
         }}
         canBranding={access.can("invoice_branding")}
       />

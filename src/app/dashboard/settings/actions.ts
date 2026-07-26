@@ -19,6 +19,14 @@ export async function updateProfile(input: {
   first_name: string;
   last_name: string;
   phone: string;
+  // WEB-479 — invoice/certificate details (columns now exist on `electricians`).
+  // Optional so callers that don't touch them (e.g. SPARK's edit_company_profile)
+  // leave the stored values intact rather than nulling them out.
+  vat_number?: string;
+  payment_terms?: string;
+  niceic_number?: string;
+  napit_number?: string;
+  stroma_number?: string;
 }): Promise<{ error: string | null }> {
   const supabase = await createClient();
   const {
@@ -36,20 +44,28 @@ export async function updateProfile(input: {
   const last_name = input.last_name.trim();
   const contact_name = `${first_name} ${last_name}`.trim();
 
-  const { error } = await supabase
-    .from("electricians")
-    .update({
-      business_name,
-      first_name: first_name || null,
-      last_name: last_name || null,
-      contact_name,
-      company_email: input.company_email.trim() || null,
-      company_number: input.company_number.trim() || null,
-      based_city: input.based_city.trim() || null,
-      operating_city: input.operating_city.trim() || null,
-      phone: input.phone.trim() || null,
-    })
-    .eq("id", user.id);
+  const payload: Record<string, unknown> = {
+    business_name,
+    first_name: first_name || null,
+    last_name: last_name || null,
+    contact_name,
+    company_email: input.company_email.trim() || null,
+    company_number: input.company_number.trim() || null,
+    based_city: input.based_city.trim() || null,
+    operating_city: input.operating_city.trim() || null,
+    phone: input.phone.trim() || null,
+  };
+
+  // WEB-479 — invoice/certificate details. Only write each when the caller
+  // provided it, so a partial update (e.g. SPARK editing the phone) doesn't wipe
+  // the stored VAT number / scheme registrations.
+  if (input.vat_number !== undefined) payload.vat_number = input.vat_number.trim() || null;
+  if (input.payment_terms !== undefined) payload.payment_terms = input.payment_terms.trim() || null;
+  if (input.niceic_number !== undefined) payload.niceic_number = input.niceic_number.trim() || null;
+  if (input.napit_number !== undefined) payload.napit_number = input.napit_number.trim() || null;
+  if (input.stroma_number !== undefined) payload.stroma_number = input.stroma_number.trim() || null;
+
+  const { error } = await supabase.from("electricians").update(payload).eq("id", user.id);
   if (error) return { error: error.message };
 
   revalidatePath("/dashboard/settings");

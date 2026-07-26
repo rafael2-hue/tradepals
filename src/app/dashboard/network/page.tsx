@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "@/lib/icons";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
-import { listOutgoingReferrals, listIncomingReferrals, getReferralEarnings } from "@/lib/referrals";
+import { listOutgoingReferrals, listIncomingReferrals, getReferralEarnings, getDefaultReferralRate } from "@/lib/referrals";
 import { listJobs } from "@/lib/jobs";
 import OutgoingReferrals from "@/components/dashboard/OutgoingReferrals";
 import NetworkPassLead, { type ReferableJob } from "@/components/dashboard/NetworkPassLead";
@@ -35,11 +35,12 @@ export default async function NetworkPage() {
 
   const canPass = deriveAccess(ctx).can("pass_leads");
 
-  const [outgoing, incoming, earnings, jobs] = await Promise.all([
+  const [outgoing, incoming, earnings, jobs, defaultCut] = await Promise.all([
     listOutgoingReferrals(ctx),
     listIncomingReferrals(ctx),
     getReferralEarnings(ctx),
     canPass ? listJobs(ctx) : Promise.resolve([]),
+    getDefaultReferralRate(ctx),
   ]);
 
   const referable: ReferableJob[] = jobs
@@ -53,7 +54,7 @@ export default async function NetworkPage() {
     <Page
       breadcrumb={[{ label: "Settings", href: "/dashboard/settings" }, { label: "Referrals" }]}
       title="Network"
-      actions={canPass ? <NetworkPassLead jobs={referable} /> : undefined}
+      actions={canPass ? <NetworkPassLead jobs={referable} defaultCut={defaultCut} /> : undefined}
     >
       <RealtimeRefresh subs={[{ table: "referrals" }]} />
       <div className="grid gap-4 sm:grid-cols-3">

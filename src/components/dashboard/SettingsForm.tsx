@@ -21,6 +21,11 @@ type Initial = {
   invoice_secondary_color: string;
   invoice_button_text: string;
   slug: string;
+  vat_number: string;
+  payment_terms: string;
+  niceic_number: string;
+  napit_number: string;
+  stroma_number: string;
 };
 
 const FIELD =
@@ -58,20 +63,16 @@ export default function SettingsForm({
   });
   const [bPending, bStart] = useTransition();
 
-  // WEB-479 — invoice/certificate branding fields the vision + real BS 7671 certs
-  // need. NONE of these have a column on `electricians` yet (verified against the
-  // live schema via PostgREST: vat_number / payment_terms / niceic_number /
-  // napit_number / stroma_number all return 42703 "column does not exist"). They
-  // are rendered so the UI is ready, but deliberately kept OUT of every update
-  // payload — PostgREST rejects the ENTIRE update on an unknown column, which would
-  // break the whole profile save. Once a migration adds the columns, add them to
-  // profile/page.tsx's select + Initial + updateProfile's payload and drop the note.
+  // WEB-479 — invoice/certificate branding fields (VAT · payment terms · scheme
+  // registrations). The columns now exist on `electricians`, so these are read
+  // from the profile row and saved alongside the rest of the profile (see
+  // saveProfile → updateProfile).
   const [d, setD] = useState({
-    vat_number: "",
-    payment_terms: "",
-    niceic_number: "",
-    napit_number: "",
-    stroma_number: "",
+    vat_number: initial.vat_number,
+    payment_terms: initial.payment_terms,
+    niceic_number: initial.niceic_number,
+    napit_number: initial.napit_number,
+    stroma_number: initial.stroma_number,
   });
 
   const [copied, setCopied] = useState(false);
@@ -82,7 +83,7 @@ export default function SettingsForm({
   function saveProfile(e?: React.FormEvent) {
     e?.preventDefault();
     pStart(async () => {
-      const { error } = await updateProfile(p);
+      const { error } = await updateProfile({ ...p, ...d });
       if (error) toast.error(error);
       else {
         toast.success("Profile saved");
@@ -144,14 +145,12 @@ export default function SettingsForm({
           </label>
         </div>
 
-        {/* WEB-479 — VAT · payment terms · scheme registrations. These appear on
-            invoices + real certs. NOT persisted yet: `electricians` has no column
-            for them, so they're intentionally left out of updateProfile's payload
-            (an unknown column would make PostgREST reject the whole save). */}
+        {/* WEB-479 — VAT · payment terms · scheme registrations. Persisted to
+            `electricians` and saved together with the rest of the profile; VAT
+            flows onto the generated invoice PDF (WEB-411). */}
         <div className="mt-6">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-[12px] font-medium text-muted">Invoice &amp; certificate details</span>
-            <span className="text-[11px] text-faint">New — not saved yet</span>
           </div>
           <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5">
