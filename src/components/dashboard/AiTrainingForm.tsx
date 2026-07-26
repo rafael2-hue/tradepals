@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Plus, X } from "@/lib/icons";
 import {
   SERVICE_CATEGORIES,
+  WHOLESALER_PRESETS,
   PRICING_ADJ_MIN,
   PRICING_ADJ_MAX,
   type AiTraining,
@@ -66,11 +67,43 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
   const router = useRouter();
   const [t, setT] = useState<AiTraining>(initial);
   const [pending, start] = useTransition();
+  const [wholesalerInput, setWholesalerInput] = useState("");
 
   const dirty = useMemo(() => JSON.stringify(t) !== JSON.stringify(initial), [t, initial]);
 
   function set<K extends keyof AiTraining>(k: K, v: AiTraining[K]) {
     setT((p) => ({ ...p, [k]: v }));
+  }
+
+  // WEB-478 — "Preferred wholesalers" is a multi-select persisted comma-joined
+  // in the existing `preferred_supplier` TEXT column (mirrors how certifications
+  // round-trip a comma list). Presets toggle; any free-text custom rides alongside.
+  const wholesalers = useMemo(
+    () => t.preferred_supplier.split(",").map((s) => s.trim()).filter(Boolean),
+    [t.preferred_supplier],
+  );
+  function commitWholesalers(list: string[]) {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const raw of list) {
+      const v = raw.trim();
+      const key = v.toLowerCase();
+      if (v && !seen.has(key)) {
+        seen.add(key);
+        out.push(v);
+      }
+    }
+    set("preferred_supplier", out.join(", "));
+  }
+  function toggleWholesaler(name: string) {
+    const has = wholesalers.some((w) => w.toLowerCase() === name.toLowerCase());
+    commitWholesalers(has ? wholesalers.filter((w) => w.toLowerCase() !== name.toLowerCase()) : [...wholesalers, name]);
+  }
+  function addCustomWholesaler() {
+    const v = wholesalerInput.trim();
+    if (!v) return;
+    commitWholesalers([...wholesalers, v]);
+    setWholesalerInput("");
   }
   function toggleService(s: string) {
     setT((p) => ({ ...p, services_offered: { ...p.services_offered, [s]: !p.services_offered[s] } }));
@@ -122,6 +155,23 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
           <span className="text-[13px] text-ink">I charge VAT</span>
           <Toggle on={t.vat_registered} onClick={() => set("vat_registered", !t.vat_registered)} />
         </div>
+        <label className="mt-4 block sm:max-w-[240px]">
+          <span className={LABEL}>Default markup %</span>
+          <div className="relative mt-1.5">
+            <input
+              inputMode="decimal"
+              value={t.default_markup}
+              onChange={(e) => set("default_markup", e.target.value.replace(/[^0-9.,]/g, ""))}
+              onBlur={() => set("default_markup", resolveCommas(t.default_markup))}
+              placeholder="e.g. 20"
+              className={`${FIELD} pr-8`}
+            />
+            <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[13px] text-faint">%</span>
+          </div>
+          <span className="mt-1 block text-[12px] text-faint">
+            Your standard markup on materials and parts. Separate from the quote nudge below.
+          </span>
+        </label>
       </Section>
 
       <Section title="Tweak the quotes">
@@ -245,7 +295,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
         </label>
       </Section>
 
-      <Section title="Certifications & suppliers">
+      <Section title="Certifications & wholesalers">
         <label className="block">
           <span className={LABEL}>Certifications</span>
           <input
@@ -256,15 +306,82 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
           />
           <span className="mt-1 block text-[12px] text-faint">Separate with commas.</span>
         </label>
-        <label className="mt-4 block">
-          <span className={LABEL}>Preferred supplier</span>
-          <input
-            value={t.preferred_supplier}
-            onChange={(e) => set("preferred_supplier", e.target.value)}
-            placeholder="e.g. CEF, Screwfix"
-            className={`${FIELD} mt-1.5`}
-          />
-        </label>
+
+        <div className="mt-5">
+          <span className={LABEL}>Preferred wholesalers</span>
+          <p className="mt-1 text-[12px] text-faint">
+            Where you buy your parts. Tap the ones you use — used for parts-ordering.
+          </p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {WHOLESALER_PRESETS.map((w) => {
+              const on = wholesalers.some((x) => x.toLowerCase() === w.toLowerCase());
+              return (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => toggleWholesaler(w)}
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-[13px] transition-colors ${
+                    on ? "border-brand-500 bg-brand-50 text-brand-700" : "border-line bg-canvas text-ink hover:bg-paper"
+                  }`}
+                >
+                  {w}
+                  <span
+                    className={`flex h-5 w-5 items-center justify-center rounded-full ${on ? "bg-brand-500 text-white" : "border border-line"}`}
+                  >
+                    {on ? <Check className="h-3 w-3" /> : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Free-text customs (e.g. a specific local branch) that aren't presets. */}
+          {wholesalers.filter((w) => !WHOLESALER_PRESETS.some((p) => p.toLowerCase() === w.toLowerCase())).length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {wholesalers
+                .filter((w) => !WHOLESALER_PRESETS.some((p) => p.toLowerCase() === w.toLowerCase()))
+                .map((w) => (
+                  <span
+                    key={w}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-brand-500 bg-brand-50 px-3 py-1 text-[13px] text-brand-700"
+                  >
+                    {w}
+                    <button
+                      type="button"
+                      onClick={() => toggleWholesaler(w)}
+                      className="text-brand-700/70 hover:text-brand-700"
+                      aria-label={`Remove ${w}`}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                ))}
+            </div>
+          )}
+
+          <div className="mt-3 flex items-center gap-2">
+            <input
+              value={wholesalerInput}
+              onChange={(e) => setWholesalerInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustomWholesaler();
+                }
+              }}
+              placeholder="Add another wholesaler"
+              className="h-[42px] min-w-0 flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            />
+            <button
+              type="button"
+              onClick={addCustomWholesaler}
+              disabled={!wholesalerInput.trim()}
+              className="inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-lg border border-line bg-canvas px-3 text-[13px] font-medium text-ink hover:bg-paper disabled:opacity-50"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add
+            </button>
+          </div>
+        </div>
       </Section>
 
       <Section title="Pricing rules & instructions">

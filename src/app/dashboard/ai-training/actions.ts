@@ -52,6 +52,11 @@ export async function saveAiTraining(input: AiTraining): Promise<{ error: string
     custom_instructions: input.custom_instructions.trim() || null,
     pricing_adjustment: adj,
     preferred_supplier: input.preferred_supplier.trim() || null,
+    // WEB-478 — `default_markup` (default markup %) is intentionally NOT written:
+    // there is no `default_markup_pct` column on `ai_training` (no migration allowed
+    // here). Including an unknown column would make PostgREST reject the whole update
+    // and break every AI-training save. Once the column is added, persist it with:
+    //   default_markup_pct: rate(input.default_markup),
   };
 
   const { data: updated, error } = await supabase
