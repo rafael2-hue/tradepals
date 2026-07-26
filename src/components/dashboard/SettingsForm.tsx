@@ -130,7 +130,7 @@ export default function SettingsForm({
           </label>
         </div>
         <div className="mt-4 flex items-center gap-3">
-          <button type="submit" disabled={pPending} className="h-[44px] rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60">
+          <button type="submit" disabled={pPending} className="h-[44px] rounded-xl bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60">
             {pPending ? "Saving…" : "Save profile"}
           </button>
           {pState === "saved" ? <Saved /> : pState !== "idle" ? <span className="text-[13px] text-red-600">{pState}</span> : null}
@@ -150,7 +150,7 @@ export default function SettingsForm({
                 setTimeout(() => setCopied(false), 1800);
               });
             }}
-            className="flex h-[42px] items-center gap-2 rounded-full border border-line px-3.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
+            className="flex h-[42px] items-center gap-2 rounded-xl border border-line px-3.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
           >
             {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
             {copied ? "Copied" : "Copy"}
@@ -186,7 +186,7 @@ export default function SettingsForm({
         </div>
         {canBranding ? (
           <div className="mt-4 flex items-center gap-3">
-            <button type="submit" disabled={bPending} className="h-[44px] rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60">
+            <button type="submit" disabled={bPending} className="h-[44px] rounded-xl bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60">
               {bPending ? "Saving…" : "Save branding"}
             </button>
             {bState === "saved" ? <Saved /> : bState !== "idle" ? <span className="text-[13px] text-red-600">{bState}</span> : null}

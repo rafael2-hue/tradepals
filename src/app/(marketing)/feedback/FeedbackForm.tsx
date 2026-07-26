@@ -58,7 +58,7 @@ export default function FeedbackForm() {
                 key={k.key}
                 type="button"
                 onClick={() => setKind(k.key)}
-                className={`rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
+                className={`rounded-md border px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                   kind === k.key
                     ? "border-ink bg-ink text-paper"
                     : "border-line text-muted hover:text-ink"

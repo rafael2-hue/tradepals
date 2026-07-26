@@ -17,7 +17,7 @@ import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type To
 // Header action pill (rule #16 · #13) — the tool's primary action sits in the
 // PageHeader cluster next to the voice/AI buttons. Primary (non-money) = onyx.
 const HBTN_PRIMARY =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
 
 /**
  * RAMS tool (WEB-300 · header voice/AI WEB-371 · canvas WEB-380) — fill a standard
@@ -177,7 +177,7 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
             {DEFAULT_PPE.map((item) => {
               const on = ppe.includes(item);
               return (
-                <button key={item} type="button" onClick={() => togglePpe(item)} className={`rounded-full border px-3 py-1.5 text-[13px] ${on ? "border-ink bg-ink text-paper" : "border-line text-muted hover:bg-canvas"}`}>
+                <button key={item} type="button" onClick={() => togglePpe(item)} className={`rounded-md border px-3 py-1.5 text-[13px] ${on ? "border-ink bg-ink text-paper" : "border-line text-muted hover:bg-canvas"}`}>
                   {item}
                 </button>
               );

@@ -16,9 +16,9 @@ import { toast } from "@/lib/toast";
 
 // Header action pills (rule #16 · #13) — primary (non-money) = onyx; utility = white.
 const HBTN_PRIMARY =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
 const HBTN_UTIL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
 
 /**
  * Electrical Danger Notification tool (WEB-343 · header voice/AI WEB-371 · canvas
@@ -125,7 +125,7 @@ export default function EdnTool({ business, contractor, today, now }: { business
                   key={c}
                   type="button"
                   onClick={() => set({ dangerCode: c })}
-                  className={`rounded-full border px-3 py-1.5 text-[13px] font-medium ${on ? codeChip[c] : "border-line text-muted hover:bg-canvas"}`}
+                  className={`rounded-md border px-3 py-1.5 text-[13px] font-medium ${on ? codeChip[c] : "border-line text-muted hover:bg-canvas"}`}
                 >
                   {DANGER_CODE_META[c].label}
                 </button>

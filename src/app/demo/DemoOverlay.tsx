@@ -21,7 +21,7 @@ export default function DemoOverlay() {
       <a
         href="/signup"
         target="_top"
-        className="whitespace-nowrap rounded-full bg-ink px-4 py-1.5 text-[12.5px] font-medium text-paper shadow-lg"
+        className="whitespace-nowrap rounded-md bg-ink px-4 py-1.5 text-[12.5px] font-medium text-paper shadow-lg"
       >
         You&apos;re in the live demo. <span className="font-semibold">Get started free →</span>
       </a>
@@ -29,7 +29,7 @@ export default function DemoOverlay() {
         <Link
           href="/"
           title="Exit full screen"
-          className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-paper px-3.5 py-1.5 text-[12.5px] font-medium text-muted shadow-button hover:text-ink"
+          className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-paper px-3.5 py-1.5 text-[12.5px] font-medium text-muted shadow-button hover:text-ink"
         >
           <CornersIn className="h-[13px] w-[13px]" />
           Exit full screen

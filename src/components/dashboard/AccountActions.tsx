@@ -70,7 +70,7 @@ export default function AccountActions({ email }: { email: string }) {
           <button
             onClick={savePassword}
             disabled={pwPending || !pw || !pw2}
-            className="h-[44px] self-start rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
+            className="h-[44px] self-start rounded-xl bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
           >
             {pwPending ? "Saving…" : "Update password"}
           </button>
@@ -99,7 +99,7 @@ export default function AccountActions({ email }: { email: string }) {
           <button
             onClick={removeAccount}
             disabled={delPending || confirmEmail.trim().toLowerCase() !== email.toLowerCase()}
-            className="h-[44px] self-start rounded-full bg-red-600 px-5 text-[13px] font-medium text-white hover:bg-red-700 disabled:opacity-50"
+            className="h-[44px] self-start rounded-xl bg-red-600 px-5 text-[13px] font-medium text-white hover:bg-red-700 disabled:opacity-50"
           >
             {delPending ? "Deleting…" : "Delete my account"}
           </button>

@@ -72,7 +72,7 @@ export default function WhatsNewPage() {
             <p className="pt-[3px] text-[12.5px] font-medium text-faint">{e.date}</p>
             <div>
               <span
-                className={`mb-2 inline-block rounded-full border px-[9px] py-0.5 text-[11px] font-semibold ${
+                className={`mb-2 inline-block rounded-md border px-[9px] py-0.5 text-[11px] font-semibold ${
                   e.tag === "New" ? "border-green-600/35 text-green-600" : "border-line text-muted"
                 }`}
               >

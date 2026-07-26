@@ -361,7 +361,7 @@ export default function CertificateEditor({
         <div className="mb-3 grid gap-1.5 rounded-xl border border-line bg-canvas p-3 sm:grid-cols-2">
           {OBSERVATION_CODES.map((c) => (
             <p key={c} className="text-[12px] text-muted">
-              <span className={`mr-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${OBSERVATION_CODE_META[c].tone}`}>{c}</span>
+              <span className={`mr-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${OBSERVATION_CODE_META[c].tone}`}>{c}</span>
               {OBSERVATION_CODE_META[c].meaning}
             </p>
           ))}

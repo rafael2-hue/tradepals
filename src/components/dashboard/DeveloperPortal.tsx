@@ -40,7 +40,7 @@ function CopyButton({ value }: { value: string }) {
           /* clipboard blocked — no-op */
         }
       }}
-      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-muted hover:bg-canvas hover:text-ink"
+      className="inline-flex items-center gap-1.5 rounded-md border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-muted hover:bg-canvas hover:text-ink"
     >
       {done ? <Check size={13} /> : <Copy size={13} />}
       {done ? "Copied" : "Copy"}
@@ -175,7 +175,7 @@ export default function DeveloperPortal({
                   key={s.id}
                   type="button"
                   onClick={() => toggle(s.id)}
-                  className={`rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                  className={`rounded-md border px-3 py-1.5 text-[13px] font-medium transition-colors ${
                     on
                       ? "border-brand-500 bg-brand-500/10 text-brand-600"
                       : "border-line bg-paper text-muted hover:bg-canvas hover:text-ink"
@@ -191,7 +191,7 @@ export default function DeveloperPortal({
         <button
           onClick={create}
           disabled={pending}
-          className="mt-5 inline-flex h-11 items-center rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
+          className="mt-5 inline-flex h-11 items-center rounded-xl bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
         >
           {pending ? "Creating…" : "Create key"}
         </button>
@@ -216,7 +216,7 @@ export default function DeveloperPortal({
                   <div className="flex items-center gap-2.5">
                     <h3 className="truncate text-[13px] font-semibold text-ink">{k.name}</h3>
                     {k.revoked_at ? (
-                      <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[12px] font-medium text-faint">
+                      <span className="rounded-md bg-canvas px-2.5 py-0.5 text-[12px] font-medium text-faint">
                         Revoked
                       </span>
                     ) : null}
@@ -224,7 +224,7 @@ export default function DeveloperPortal({
                   <p className="mt-1 font-mono text-[13px] text-muted">{k.key_prefix}••••••••</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {k.scopes.map((s) => (
-                      <span key={s} className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-muted">
+                      <span key={s} className="rounded-md bg-canvas px-2 py-0.5 text-[11px] font-medium text-muted">
                         {s}
                       </span>
                     ))}
@@ -241,7 +241,7 @@ export default function DeveloperPortal({
                     <button
                       onClick={() => revoke(k.id)}
                       disabled={busy === k.id}
-                      className="rounded-full border border-line px-4 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
+                      className="rounded-md border border-line px-4 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
                     >
                       {busy === k.id ? "…" : "Revoke"}
                     </button>

@@ -14,7 +14,7 @@ export default function ComingSoon() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo.svg" alt="TradePals" className="h-11 w-auto" />
 
-        <span className="mt-12 inline-flex items-center gap-2 rounded-full bg-brand-50 px-4 py-1.5 text-sm font-semibold text-brand-600">
+        <span className="mt-12 inline-flex items-center gap-2 rounded-md bg-brand-50 px-4 py-1.5 text-sm font-semibold text-brand-600">
           <span className="h-2 w-2 rounded-full bg-brand-500" />
           Launching soon
         </span>

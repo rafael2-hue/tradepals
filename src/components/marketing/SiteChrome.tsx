@@ -39,7 +39,7 @@ export function SiteTopBar() {
 }
 
 const PILL =
-  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-paper px-[13px] py-[5.5px] text-xs font-medium text-muted shadow-button hover:text-ink";
+  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-paper px-[13px] py-[5.5px] text-xs font-medium text-muted shadow-button hover:text-ink";
 
 export function SiteFooter() {
   return (

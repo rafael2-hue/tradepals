@@ -157,7 +157,7 @@ export function useRegisterToolAssist(autofill: ToolAssistFn, opts: { camera?: b
 }
 
 const PILL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium shadow-button transition-colors disabled:opacity-60";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium shadow-button transition-colors disabled:opacity-60";
 
 /** The header cluster: Record voice · Autofill with AI · (Scan/Photo). Renders
  *  nothing until a tool registers (e.g. Tests before a test type is picked). */

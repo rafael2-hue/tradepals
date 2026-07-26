@@ -46,12 +46,13 @@ function formatRelativePast(iso: string | null): string {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** The customer "Tag" (segment) pill (WEB-419) — a neutral outlined rounded pill, exactly
- *  like the mock (03-customers.html: 1px line border, 11px muted, radius 99px). Neutral
- *  only — never a status colour or blue (money-only, rule #2). */
+/** The customer "Tag" (segment) badge (WEB-419) — a neutral outlined badge, 1px line
+ *  border, 11px muted. Uses the shared tight near-square radius (design #8, WEB-460 —
+ *  no fully-rounded pills); matches the editable CustomerTags badges. Neutral only —
+ *  never a status colour or blue (money-only, rule #2). */
 function TagPill({ name }: { name: string }) {
   return (
-    <span className="inline-flex items-center rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-muted">
+    <span className="inline-flex items-center rounded-md border border-line px-2 py-0.5 text-[11px] font-medium text-muted">
       {name}
     </span>
   );

@@ -13,9 +13,9 @@ import type { LinkTargets, DocLinkType } from "@/lib/documents";
 // Header action pills (rule #16 · #13) — sit in the PageHeader cluster next to the
 // voice/AI buttons. Primary (non-money) = onyx; utility = white pill + faint shadow.
 const HBTN_PRIMARY =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
 const HBTN_UTIL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
 
 /**
  * Service / Callout / Maintenance report tool (WEB-357 · header WEB-372 · canvas

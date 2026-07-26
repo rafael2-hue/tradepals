@@ -29,7 +29,7 @@ function StatusPill({ tone, children }: { tone: "active" | "invited" | "expired"
   const cls =
     tone === "active" ? "bg-green-50 text-green-700" : tone === "expired" ? "bg-canvas text-faint" : "bg-canvas text-muted";
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${cls}`}>
+    <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${cls}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${tone === "active" ? "bg-green-500" : tone === "expired" ? "bg-faint" : "bg-amber-500"}`} />
       {children}
     </span>
@@ -166,11 +166,11 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
             role <select> (WEB-413), pill-styled. Owner/self are static pills. */}
         <td className="px-5 py-2.5">
           {member.account_role === "owner" ? (
-            <span className="inline-flex items-center rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-paper">
+            <span className="inline-flex items-center rounded-md bg-ink px-2 py-0.5 text-[11px] font-medium text-paper">
               Owner
             </span>
           ) : member.is_self ? (
-            <span className="inline-flex items-center rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-ink">
+            <span className="inline-flex items-center rounded-md border border-line px-2 py-0.5 text-[11px] font-medium text-ink">
               {role.label}
             </span>
           ) : (
@@ -178,7 +178,7 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
               value={member.account_role}
               disabled={roleBusy}
               onChange={(e) => changeRole(e.target.value as "admin" | "employee")}
-              className="rounded-full border border-line bg-paper px-2.5 py-0.5 text-[11px] font-medium text-ink outline-none focus:border-brand-400 disabled:opacity-50"
+              className="rounded-md border border-line bg-paper px-2.5 py-0.5 text-[11px] font-medium text-ink outline-none focus:border-brand-400 disabled:opacity-50"
               aria-label="Change role"
             >
               <option value="employee">Employee</option>
@@ -359,7 +359,7 @@ export default function TeamManager({
           <button
             type="submit"
             disabled={invitePending || !email.trim()}
-            className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60 sm:w-auto"
+            className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60 sm:w-auto"
           >
             <UserPlus className="h-4 w-4" /> {invitePending ? "Sending…" : "Send invite"}
           </button>
@@ -395,14 +395,14 @@ export default function TeamManager({
                   <button
                     onClick={() => resend(inv)}
                     disabled={resendId === inv.id}
-                    className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-md border border-line px-3 py-1.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
                   >
                     {resendId === inv.id ? "Resending…" : "Resend"}
                   </button>
                   <button
                     onClick={() => cancel(inv.id)}
                     disabled={cancelId === inv.id}
-                    className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-md border border-line px-3 py-1.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
                   >
                     <X className="h-3.5 w-3.5" /> {cancelId === inv.id ? "Cancelling…" : "Cancel"}
                   </button>
@@ -427,7 +427,7 @@ export default function TeamManager({
               </>
             ) : null}
           </span>
-          <span className="inline-flex items-center rounded-full border border-green-600/40 px-2 py-0.5 text-[11px] font-semibold text-green-600">
+          <span className="inline-flex items-center rounded-md border border-green-600/40 px-2 py-0.5 text-[11px] font-semibold text-green-600">
             Unlimited seats on Pay-as-you-go
           </span>
         </div>
