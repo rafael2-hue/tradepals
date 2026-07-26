@@ -58,6 +58,22 @@ export default function SettingsForm({
   });
   const [bPending, bStart] = useTransition();
 
+  // WEB-479 — invoice/certificate branding fields the vision + real BS 7671 certs
+  // need. NONE of these have a column on `electricians` yet (verified against the
+  // live schema via PostgREST: vat_number / payment_terms / niceic_number /
+  // napit_number / stroma_number all return 42703 "column does not exist"). They
+  // are rendered so the UI is ready, but deliberately kept OUT of every update
+  // payload — PostgREST rejects the ENTIRE update on an unknown column, which would
+  // break the whole profile save. Once a migration adds the columns, add them to
+  // profile/page.tsx's select + Initial + updateProfile's payload and drop the note.
+  const [d, setD] = useState({
+    vat_number: "",
+    payment_terms: "",
+    niceic_number: "",
+    napit_number: "",
+    stroma_number: "",
+  });
+
   const [copied, setCopied] = useState(false);
 
   // Save actions live in the pinned PageHeader (rule #16); status goes through the
@@ -126,6 +142,39 @@ export default function SettingsForm({
             <span className={LABEL}>Your last name</span>
             <input className={FIELD} value={p.last_name} onChange={(e) => setP({ ...p, last_name: e.target.value })} />
           </label>
+        </div>
+
+        {/* WEB-479 — VAT · payment terms · scheme registrations. These appear on
+            invoices + real certs. NOT persisted yet: `electricians` has no column
+            for them, so they're intentionally left out of updateProfile's payload
+            (an unknown column would make PostgREST reject the whole save). */}
+        <div className="mt-6">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[12px] font-medium text-muted">Invoice &amp; certificate details</span>
+            <span className="text-[11px] text-faint">New — not saved yet</span>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5">
+              <span className={LABEL}>VAT number</span>
+              <input className={FIELD} value={d.vat_number} onChange={(e) => setD({ ...d, vat_number: e.target.value })} placeholder="e.g. GB123456789" />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className={LABEL}>Payment terms</span>
+              <input className={FIELD} value={d.payment_terms} onChange={(e) => setD({ ...d, payment_terms: e.target.value })} placeholder="e.g. Payment due within 14 days" />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className={LABEL}>NICEIC registration</span>
+              <input className={FIELD} value={d.niceic_number} onChange={(e) => setD({ ...d, niceic_number: e.target.value })} placeholder="Optional" />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className={LABEL}>NAPIT registration</span>
+              <input className={FIELD} value={d.napit_number} onChange={(e) => setD({ ...d, napit_number: e.target.value })} placeholder="Optional" />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className={LABEL}>Stroma registration</span>
+              <input className={FIELD} value={d.stroma_number} onChange={(e) => setD({ ...d, stroma_number: e.target.value })} placeholder="Optional" />
+            </label>
+          </div>
         </div>
         {/* Save profile lives in the pinned header (rule #16), not at the card bottom. */}
         <HeaderSlot>
