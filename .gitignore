@@ -18,3 +18,11 @@ waitlist.json
 !.claude/design-rules-digest.md
 !.claude/hooks/
 .cert-refs/
+
+# Local audit / flow-map artifacts (contain real customer data — never commit)
+/public/screenshots/app-*.png
+/public/screenshots/mkt-*.png
+/public/flow-node-assets/
+/public/flow-map.html
+/public/audit.html
+/public/gap-report.html
