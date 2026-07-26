@@ -36,12 +36,12 @@ const ROAD = [
   {
     title: "One live record",
     when: "Live now",
-    p: "Quote, certificate, invoice and payment on one job record. The office runs on the web, the field runs on the phone, and the whole team works on the same job at the same second.",
+    p: "Quote, certificate, invoice and payment on one job record. Drive it by voice, or snap a photo of the board and let AI draft the C1, C2, C3 and FI defect codes onto the certificate. The office runs on the web, the field runs on the phone, and the whole team works on the same job at the same second.",
   },
   {
-    title: "50+ integrations",
+    title: "Parts and 50+ integrations",
     when: "Next",
-    p: "The tools electricians already use every day, plugged straight into the workflow. Wholesalers, accounting, calendars and more, so the job record talks to the rest of the business on its own.",
+    p: "Speak your materials and we compare prices across wholesalers like CEF and Screwfix, order the parts and drop the cost onto the job. Plus the tools electricians already use every day — accounting, calendars and more — plugged straight in, so the job record talks to the rest of the business on its own.",
   },
   {
     title: "Paperwork by voice, anywhere",
@@ -86,6 +86,20 @@ export default function AboutPage() {
               <p className="text-[12.5px] leading-normal text-muted">{v.d}</p>
             </div>
           ))}
+        </div>
+
+        {/* The network — Pass and Earn, a live differentiator surfaced from the
+            Support page onto About (WEB-482). */}
+        <div className="mt-[22px] rounded-[16px] border border-line bg-canvas p-6">
+          <p className="pb-1.5 text-[12.5px] font-semibold text-faint">The network</p>
+          <p className="pb-2 text-[19px] font-semibold tracking-tight text-ink">
+            Pass a lead, earn on it.
+          </p>
+          <p className="max-w-[720px] text-[14px] leading-[1.7] text-muted">
+            Fully booked, or a job outside your patch? Pass it to another firm on the TradePals
+            network and earn a commission when the customer pays. Work you would have turned
+            away still puts money in the bank.
+          </p>
         </div>
 
         <section className="pt-[38px]">
