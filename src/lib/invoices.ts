@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { type AuthCtx } from "@/lib/access";
 import { type InvoiceStatus, type InvoiceRow } from "@/lib/invoices-types";
 import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail } from "@/lib/job-customer";
+import { commissionOf } from "@/lib/fees";
 
 export type { InvoiceStatus, InvoiceRow } from "@/lib/invoices-types";
 export { INVOICE_STATUS_META } from "@/lib/invoices-types";
@@ -18,11 +19,10 @@ export { INVOICE_STATUS_META } from "@/lib/invoices-types";
  * keys on the job id.
  */
 
-// Flat platform fee (PAYG, WEB-256/305/324). Single source of truth is the shared
-// edge-fn constant `supabase/functions/_shared/fees.ts` → PLATFORM_FEE_RATE (0.039);
-// keep this display-only mirror in LOCKSTEP — if the fee changes there, change it here
-// in the SAME commit or the displayed net will drift from what's charged.
-const PLATFORM_FEE_RATE = 0.039;
+// PAYG platform fee — the single source of truth now lives in `@/lib/fees` (client-safe,
+// imported above and re-exported below) so the Invoice/Quote builders can preview the net
+// without pulling in this server-only module. Kept in lockstep with the edge-fn constant
+// `supabase/functions/_shared/fees.ts`.
 // Branded pay link (next.config rewrites /p → pay-redirect edge fn).
 const PAY_BASE = "https://tradepals.co/p?token=";
 
@@ -34,9 +34,8 @@ type Quote = {
   total_estimate_high?: number;
 } | null;
 
-export function commissionOf(amount: number): number {
-  return Math.round(amount * PLATFORM_FEE_RATE * 100) / 100;
-}
+// Re-exported so existing importers of `@/lib/invoices` keep working.
+export { commissionOf };
 
 /** Displayed status from the invoices + payments tables. Mirrors the legacy
  *  jobs-column derivation (verified equal for every invoice). */
