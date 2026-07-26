@@ -17,7 +17,7 @@ export default function DemoOverlay() {
   }, []);
 
   return (
-    <div className="fixed bottom-2 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2">
+    <div className="fixed bottom-2 left-2 right-2 z-40 flex flex-wrap items-center justify-center gap-2 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:flex-nowrap">
       <a
         href="/signup"
         target="_top"

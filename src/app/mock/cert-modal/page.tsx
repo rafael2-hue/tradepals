@@ -393,14 +393,14 @@ export default function CertModalMockPage() {
               <span className="text-ink">#1042 — 14 Oakfield Road</span>
             </div>
           </div>
-          {/* job tabs */}
-          <div className="mt-3 flex gap-4 border-b border-line px-5">
+          {/* job tabs — scroll-contained on mobile so the strip never overflows the card (WEB-473) */}
+          <div className="mt-3 flex gap-4 overflow-x-auto border-b border-line px-5">
             {JOB_TABS.map((t) => {
               const active = t === "Certificate";
               return (
                 <span
                   key={t}
-                  className={`-mb-px border-b-2 pb-2 text-[13px] ${
+                  className={`-mb-px shrink-0 whitespace-nowrap border-b-2 pb-2 text-[13px] ${
                     active
                       ? "border-ink font-medium text-ink"
                       : "border-transparent text-muted"

@@ -301,9 +301,9 @@ export default function DocumentsLibrary({
   }
 
   return (
-    <div className="flex gap-6">
-      {/* ── Folder + tag rail ─────────────────────────────────────────────── */}
-      <aside className="w-52 shrink-0 space-y-5">
+    <div className="flex flex-col gap-6 md:flex-row">
+      {/* ── Folder + tag rail — stacks above the content on mobile (WEB-473) ─ */}
+      <aside className="w-full shrink-0 space-y-5 md:w-52">
         <button
           onClick={() => {
             setFolderSel(null);
