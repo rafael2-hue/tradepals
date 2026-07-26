@@ -107,6 +107,11 @@ import {
   Eye as _Eye,
   EyeSlash as _EyeSlash,
   House as _Home,
+  ShoppingBag as _ShoppingBag,
+  Package as _Package,
+  Lightbulb as _Lightbulb,
+  Lightning as _Lightning,
+  Cube as _Cube,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -230,3 +235,8 @@ export const Broadcast = reg(_Broadcast);
 export const Eye = reg(_Eye);
 export const EyeSlash = reg(_EyeSlash);
 export const Home = reg(_Home);
+export const ShoppingBag = reg(_ShoppingBag);
+export const Package = reg(_Package);
+export const Lightbulb = reg(_Lightbulb);
+export const Lightning = reg(_Lightning);
+export const Cube = reg(_Cube);

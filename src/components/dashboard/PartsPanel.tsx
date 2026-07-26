@@ -1,457 +1,326 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Mic, Square, Sparkles, Plus, Trash2, Truck, Check } from "@/lib/icons";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Search,
+  ShoppingBag,
+  Plus,
+  Minus,
+  X,
+  Package,
+  Lightbulb,
+  Lightning,
+  Cube,
+  Plug,
+  Wrench,
+} from "@/lib/icons";
 import { buttonClass } from "./Button";
 
 /**
- * Part Ordering — FRONT-END PREVIEW (WEB-486, phase 1).
+ * Parts — a minimal supplier marketplace / store (WEB-486, rebuild).
  *
- * The whole ordering flow on one canvas: describe materials by voice → an AI-extracted
- * editable materials list → a wholesaler price comparison → a cart with delivery choice
- * → a sample order-tracking timeline. Rendered both as the standalone Workspace "Parts"
- * page and as the job-detail "Parts" tab (same panel, `scope` only tweaks the intro).
+ * A calm online store, not a dashboard tool: browse products → add to basket → order.
+ * Products come from several suppliers shown together (the "marketplace of suppliers"),
+ * each card labelled with its supplier; one or two are flagged Sponsored. Rendered both
+ * as the Workspace "Parts" page and the job-detail "Parts" tab (same panel, `scope` only
+ * tweaks the one-line intro).
  *
- * ⚠️ EVERYTHING HERE IS PLACEHOLDER. No backend, DB, edge function or external call —
- * prices, stock, suppliers and tracking are in-file sample data. Record-voice / Autofill
- * are visual only (no mic, no AI). See the banner at the top of the view.
+ * ⚠️ PLACEHOLDER — the catalogue, prices and suppliers below are in-file sample data.
+ * There is no backend: "Order" doesn't place a real order.
  *
- * Design: one canvas, no inner content cards (CLAUDE.md #17); borderless tables (#7);
- * near-square radius (#8); onyx primaries, blue money-only (#2/#13) — the Order button is
- * the only blue because it moves money. Tokens are theme-aware (#14).
+ * Design: one canvas, product cards are the only cards (white + subtle border, near-square
+ * radius #8/#12); onyx text, blue ONLY on the Order/checkout money button (#2/#13);
+ * theme-aware tokens (#14). Minimal above all — few controls, lots of whitespace.
  */
 
-type Material = { id: string; description: string; qty: string; unit: string };
-type StockTone = "green" | "orange";
-type Supplier = {
+type Category = "Cable" | "Consumer units" | "Lighting" | "Sockets & switches" | "Accessories";
+
+type Product = {
   id: string;
   name: string;
-  note: string;
+  supplier: string;
   price: number;
-  stock: string;
-  stockTone: StockTone;
-  eta: string;
+  category: Category;
   sponsored?: boolean;
 };
 
-const SECTION = "text-[13px] font-semibold text-ink";
-const SUBLABEL = "text-[11.5px] font-medium text-faint";
-const INPUT =
-  "w-full rounded-md bg-canvas px-2 py-1.5 text-[13px] text-ink outline-none transition-shadow focus:ring-1 focus:ring-line";
-// Tool voice/AI affordance — mirrors ToolAssist's PILL (not blue, near-square #8).
-const TOOL_BTN =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium shadow-button transition-colors disabled:opacity-60";
-
-const UNITS = ["m", "each", "box", "roll", "pack", "kg"];
-
-const SAMPLE_MATERIALS: Material[] = [
-  { id: "m1", description: "100m 2.5mm² Twin & Earth cable", qty: "1", unit: "roll" },
-  { id: "m2", description: "10-way dual-RCD consumer unit", qty: "1", unit: "each" },
-  { id: "m3", description: "6W LED downlight (warm white)", qty: "6", unit: "each" },
-  { id: "m4", description: "45A cooker switch with neon", qty: "1", unit: "each" },
-  { id: "m5", description: "Double socket, white moulded", qty: "8", unit: "each" },
+const CATEGORIES: Category[] = [
+  "Cable",
+  "Consumer units",
+  "Lighting",
+  "Sockets & switches",
+  "Accessories",
 ];
 
-const SAMPLE_SUPPLIERS: Supplier[] = [
-  {
-    id: "voltage",
-    name: "Voltage Wholesale",
-    note: "Local independent · trade counter · 1.2 mi",
-    price: 344.75,
-    stock: "In stock",
-    stockTone: "green",
-    eta: "Collect today",
-  },
-  {
-    id: "cef",
-    name: "CEF",
-    note: "Trade counter · 2.1 mi",
-    price: 348.2,
-    stock: "In stock",
-    stockTone: "green",
-    eta: "Collect today · next-day delivery",
-    sponsored: true,
-  },
-  {
-    id: "city",
-    name: "City Electrical Factors",
-    note: "Trade counter · 3.4 mi",
-    price: 352.9,
-    stock: "In stock",
-    stockTone: "green",
-    eta: "Next-day delivery",
-  },
-  {
-    id: "screwfix",
-    name: "Screwfix",
-    note: "Click & collect · 0.8 mi",
-    price: 361.4,
-    stock: "Low stock",
-    stockTone: "orange",
-    eta: "Collect in 5 min",
-  },
+// Neutral per-category tile icon (onyx/grey, never blue #6).
+const CATEGORY_ICON: Record<Category, typeof Package> = {
+  Cable: Lightning,
+  "Consumer units": Cube,
+  Lighting: Lightbulb,
+  "Sockets & switches": Plug,
+  Accessories: Wrench,
+};
+
+const CATALOGUE: Product[] = [
+  { id: "p1", name: "2.5mm² Twin & Earth 100m", supplier: "CEF", price: 89.99, category: "Cable", sponsored: true },
+  { id: "p2", name: "6mm² Twin & Earth 50m", supplier: "City Electrical Factors", price: 78.5, category: "Cable" },
+  { id: "p3", name: "3-core 1.5mm² SWA 100m", supplier: "CEF", price: 145.0, category: "Cable" },
+  { id: "p4", name: "10-way dual-RCD consumer unit", supplier: "Screwfix", price: 74.99, category: "Consumer units" },
+  { id: "p5", name: "32A Type B MCB", supplier: "CEF", price: 4.25, category: "Consumer units" },
+  { id: "p6", name: "40A 30mA RCBO", supplier: "City Electrical Factors", price: 18.9, category: "Consumer units" },
+  { id: "p7", name: "6W LED downlight, warm white", supplier: "Screwfix", price: 8.49, category: "Lighting", sponsored: true },
+  { id: "p8", name: "5ft LED batten 40W", supplier: "Voltage Wholesale", price: 22.0, category: "Lighting" },
+  { id: "p9", name: "13A double socket, USB-A + USB-C", supplier: "Screwfix", price: 16.99, category: "Sockets & switches" },
+  { id: "p10", name: "13A double socket, white moulded", supplier: "CEF", price: 3.75, category: "Sockets & switches" },
+  { id: "p11", name: "13A single socket, white moulded", supplier: "CEF", price: 2.95, category: "Sockets & switches" },
+  { id: "p12", name: "45A cooker switch with neon", supplier: "City Electrical Factors", price: 9.5, category: "Sockets & switches" },
+  { id: "p13", name: "1-gang 2-way light switch", supplier: "Voltage Wholesale", price: 2.4, category: "Sockets & switches" },
+  { id: "p14", name: "20mm PVC conduit 3m", supplier: "Screwfix", price: 3.2, category: "Accessories" },
+  { id: "p15", name: "30A 5-terminal junction box", supplier: "CEF", price: 1.85, category: "Accessories" },
+  { id: "p16", name: "35mm galvanised back box", supplier: "Voltage Wholesale", price: 0.95, category: "Accessories" },
 ];
 
 function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(n);
 }
 
-function uid(): string {
-  return `m${Math.random().toString(36).slice(2, 8)}`;
-}
+const SEARCH_INPUT =
+  "w-full rounded-md border border-line bg-canvas py-2 pl-9 pr-3 text-[13px] text-ink outline-none transition-shadow placeholder:text-faint focus:ring-1 focus:ring-line";
 
 export default function PartsPanel({ scope = "workspace" }: { scope?: "workspace" | "job" }) {
-  const [materials, setMaterials] = useState<Material[]>(SAMPLE_MATERIALS);
-  const [note, setNote] = useState("");
-  const [recording, setRecording] = useState(false);
-  const [thinking, setThinking] = useState(false);
-  const [selected, setSelected] = useState<string>("cef");
-  const [delivery, setDelivery] = useState<"site" | "branch">("site");
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<Category | "All">("All");
+  const [basket, setBasket] = useState<Record<string, number>>({});
+  const [basketOpen, setBasketOpen] = useState(false);
   const [placed, setPlaced] = useState(false);
 
-  const cheapestId = useMemo(
-    () => SAMPLE_SUPPLIERS.reduce((a, b) => (b.price < a.price ? b : a)).id,
-    [],
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return CATALOGUE.filter((p) => {
+      if (category !== "All" && p.category !== category) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.supplier.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q)
+      );
+    });
+  }, [query, category]);
+
+  const basketLines = useMemo(
+    () =>
+      Object.entries(basket)
+        .map(([id, qty]) => ({ product: CATALOGUE.find((p) => p.id === id)!, qty }))
+        .filter((l) => l.product && l.qty > 0),
+    [basket],
   );
-  const chosen = SAMPLE_SUPPLIERS.find((s) => s.id === selected) ?? SAMPLE_SUPPLIERS[0];
-  const subtotal = chosen.price;
-  const vat = subtotal * 0.2;
-  const total = subtotal + vat;
-  const itemCount = materials.reduce((n, m) => n + (Number(m.qty) || 0), 0);
+  const basketCount = basketLines.reduce((n, l) => n + l.qty, 0);
+  const basketTotal = basketLines.reduce((sum, l) => sum + l.product.price * l.qty, 0);
 
-  // Record voice / Autofill are VISUAL ONLY in this preview (no mic, no AI call).
-  function toggleRecord() {
-    setRecording((r) => !r);
+  function add(id: string) {
+    setPlaced(false);
+    setBasket((b) => ({ ...b, [id]: (b[id] ?? 0) + 1 }));
   }
-  function autofill() {
-    setThinking(true);
-    setRecording(false);
-    // Simulate the AI populating the list from the spoken/typed note.
-    window.setTimeout(() => {
-      setMaterials((cur) => (cur.length ? cur : SAMPLE_MATERIALS));
-      setThinking(false);
-    }, 650);
+  function setQty(id: string, qty: number) {
+    setBasket((b) => {
+      const next = { ...b };
+      if (qty <= 0) delete next[id];
+      else next[id] = qty;
+      return next;
+    });
   }
-
-  function updateMaterial(id: string, patch: Partial<Material>) {
-    setMaterials((cur) => cur.map((m) => (m.id === id ? { ...m, ...patch } : m)));
-  }
-  function removeMaterial(id: string) {
-    setMaterials((cur) => cur.filter((m) => m.id !== id));
-  }
-  function addMaterial() {
-    setMaterials((cur) => [...cur, { id: uid(), description: "", qty: "1", unit: "each" }]);
+  function order() {
+    if (!basketCount) return;
+    setBasket({});
+    setPlaced(true);
   }
 
-  const trackingSteps = useMemo(
-    () => [
-      { label: "Order placed", detail: `Basket sent to ${chosen.name} trade counter`, state: "done" as const },
-      { label: "Confirmed by supplier", detail: `${chosen.name} confirmed stock and price`, state: "done" as const },
-      { label: "Picking & packing", detail: "Trade counter preparing your order", state: "current" as const },
-      delivery === "site"
-        ? { label: "Out for delivery", detail: "Van assigned · ETA tomorrow AM", state: "todo" as const }
-        : { label: "Ready for collection", detail: "Waiting at the trade counter", state: "todo" as const },
-      delivery === "site"
-        ? { label: "Delivered to site", detail: "Signed for on site", state: "todo" as const }
-        : { label: "Collected", detail: "Picked up from branch", state: "todo" as const },
-    ],
-    [chosen.name, delivery],
-  );
+  // Close the basket on Escape (dismissible overlay, rule #10).
+  useEffect(() => {
+    if (!basketOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setBasketOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [basketOpen]);
 
   return (
-    <div className="max-w-[95ch] space-y-9 pb-6">
-      {/* ── Preview banner — honest that nothing is live ──────────────────── */}
-      <div className="flex items-start gap-2.5 rounded-md border border-line bg-canvas px-3.5 py-3">
-        <Truck className="mt-0.5 h-4 w-4 shrink-0 text-faint" aria-hidden />
-        <div>
-          <p className="text-[12.5px] font-medium text-ink">Preview — ordering back-end coming soon</p>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
-            Prices, stock, suppliers and tracking below are sample data. Voice capture, AI autofill
-            and ordering are not wired up yet — nothing here places a real order.
-          </p>
+    <div className="pb-6">
+      {/* ── Top row: one search bar (primary control) + basket ─────────────── */}
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" aria-hidden />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search parts & materials…"
+            className={SEARCH_INPUT}
+            aria-label="Search parts and materials"
+          />
         </div>
+        <button
+          type="button"
+          onClick={() => setBasketOpen(true)}
+          className={buttonClass("utility", "h-9 px-3.5")}
+          aria-label={`Open basket, ${basketCount} ${basketCount === 1 ? "item" : "items"}`}
+        >
+          <ShoppingBag className="h-4 w-4" />
+          Basket
+          {basketCount > 0 ? (
+            <span className="ml-0.5 inline-flex min-w-[18px] items-center justify-center rounded-md bg-ink px-1 py-0.5 text-[10.5px] font-semibold tabular-nums text-paper">
+              {basketCount}
+            </span>
+          ) : null}
+        </button>
       </div>
 
-      {/* ── 1 · Add materials by voice ────────────────────────────────────── */}
-      <section>
-        <h3 className={SECTION}>Add materials</h3>
-        <p className="mt-0.5 text-[12px] text-muted">
-          {scope === "job"
-            ? "Describe the materials this job needs — SPARK turns it into an ordered list."
-            : "Describe the materials you need and SPARK turns them into an ordered list."}
-        </p>
-        <div className="mt-3">
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={2}
-            placeholder="Describe the materials… e.g. a roll of 2.5 twin and earth, a 10-way dual-RCD board, six warm-white downlights"
-            className={`${INPUT} resize-none leading-relaxed`}
-          />
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+      {/* ── One slim row of category chips (subtle filter) ─────────────────── */}
+      <div className="mt-4 flex flex-wrap items-center gap-1.5">
+        {(["All", ...CATEGORIES] as const).map((c) => {
+          const on = category === c;
+          return (
             <button
+              key={c}
               type="button"
-              onClick={toggleRecord}
-              className={`${TOOL_BTN} ${recording ? "bg-red-50 text-red-700" : "bg-paper text-muted hover:text-ink"}`}
+              onClick={() => setCategory(c)}
+              aria-pressed={on}
+              className={`rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                on ? "bg-canvas text-ink" : "text-muted hover:text-ink"
+              }`}
             >
-              {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-              {recording ? "Stop" : "Record voice"}
+              {c}
             </button>
-            <button
-              type="button"
-              onClick={autofill}
-              disabled={thinking}
-              className={`${TOOL_BTN} bg-paper text-muted hover:text-ink`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {thinking ? "Thinking…" : "Autofill with AI"}
-            </button>
-            {recording ? (
-              <span className="text-[11.5px] text-red-600">Listening… (preview)</span>
+          );
+        })}
+      </div>
+
+      {/* Subtle preview note (not a banner). */}
+      <p className="mt-3 text-[11.5px] text-faint">
+        {scope === "job"
+          ? "Preview — sample catalogue for browsing. Ordering isn’t wired up yet."
+          : "Preview — a sample catalogue from local suppliers. Ordering isn’t wired up yet."}
+      </p>
+
+      {/* ── Product grid (the main content) ────────────────────────────────── */}
+      {filtered.length ? (
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          {filtered.map((p) => {
+            const Icon = CATEGORY_ICON[p.category];
+            const qty = basket[p.id] ?? 0;
+            return (
+              <div key={p.id} className="flex flex-col rounded-md border border-line bg-paper p-2.5">
+                <div className="relative mb-2.5 flex aspect-[4/3] items-center justify-center rounded-md bg-canvas">
+                  <Icon className="h-7 w-7 text-faint" aria-hidden />
+                  {p.sponsored ? (
+                    <span className="absolute left-1.5 top-1.5 rounded-md bg-paper px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-faint">
+                      Sponsored
+                    </span>
+                  ) : null}
+                </div>
+                <p className="line-clamp-2 text-[12.5px] font-medium leading-snug text-ink">{p.name}</p>
+                <p className="mt-0.5 text-[11px] text-faint">{p.supplier}</p>
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                  <span className="text-[14px] font-semibold tabular-nums text-ink">{gbp(p.price)}</span>
+                  <button
+                    type="button"
+                    onClick={() => add(p.id)}
+                    className={buttonClass("utility", "px-2.5")}
+                    aria-label={`Add ${p.name} to basket`}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    {qty > 0 ? qty : "Add"}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="mt-10 text-center text-[13px] text-muted">No parts match “{query}”.</p>
+      )}
+
+      {/* ── Basket (slide-over) ────────────────────────────────────────────── */}
+      {basketOpen ? (
+        <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label="Basket">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setBasketOpen(false)} aria-hidden />
+          <div className="absolute right-0 top-0 flex h-full w-full max-w-sm flex-col bg-paper shadow-xl">
+            <div className="flex items-center justify-between px-5 py-4">
+              <h2 className="text-[14px] font-semibold text-ink">
+                Basket{basketCount > 0 ? ` · ${basketCount}` : ""}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setBasketOpen(false)}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-faint transition-colors hover:bg-canvas hover:text-ink"
+                aria-label="Close basket"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5">
+              {basketLines.length ? (
+                <div className="space-y-3">
+                  {basketLines.map(({ product, qty }) => (
+                    <div key={product.id} className="flex items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12.5px] font-medium text-ink">{product.name}</p>
+                        <p className="mt-0.5 text-[11px] text-faint">{product.supplier}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setQty(product.id, qty - 1)}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-line bg-paper text-ink transition-colors hover:bg-canvas"
+                          aria-label={`Decrease ${product.name}`}
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="w-5 text-center text-[12.5px] tabular-nums text-ink">{qty}</span>
+                        <button
+                          type="button"
+                          onClick={() => setQty(product.id, qty + 1)}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-line bg-paper text-ink transition-colors hover:bg-canvas"
+                          aria-label={`Increase ${product.name}`}
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <span className="w-16 shrink-0 text-right text-[12.5px] font-medium tabular-nums text-ink">
+                        {gbp(product.price * qty)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center pb-16 text-center">
+                  <ShoppingBag className="h-7 w-7 text-faint" aria-hidden />
+                  <p className="mt-3 text-[13px] font-medium text-ink">
+                    {placed ? "Order placed" : "Your basket is empty"}
+                  </p>
+                  <p className="mt-1 text-[12px] text-muted">
+                    {placed ? "Preview — no real order was placed." : "Add parts to get started."}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {basketLines.length ? (
+              <div className="space-y-3 px-5 py-4">
+                <div className="flex items-center justify-between text-[14px] font-semibold text-ink">
+                  <span>Total</span>
+                  <span className="tabular-nums">{gbp(basketTotal)}</span>
+                </div>
+                {/* Money action → blue is correct here (#2/#13). Preview only. */}
+                <button type="button" onClick={order} className={buttonClass("money", "h-9 w-full justify-center")}>
+                  Order · {gbp(basketTotal)}
+                </button>
+              </div>
             ) : null}
           </div>
         </div>
-      </section>
-
-      {/* ── 2 · AI materials list (editable) ──────────────────────────────── */}
-      <section>
-        <div className="flex items-center justify-between gap-3">
-          <h3 className={SECTION}>Materials list</h3>
-          <span className="text-[11.5px] text-faint">{materials.length} lines · extracted by AI</span>
-        </div>
-
-        <div className="mt-3">
-          <div className="grid grid-cols-[1fr_84px_104px_32px] gap-2 px-1 pb-1.5">
-            <span className={SUBLABEL}>Description</span>
-            <span className={SUBLABEL}>Qty</span>
-            <span className={SUBLABEL}>Unit</span>
-            <span className="sr-only">Remove</span>
-          </div>
-
-          {materials.map((m) => (
-            <div
-              key={m.id}
-              className="grid grid-cols-[1fr_84px_104px_32px] items-center gap-2 rounded-md px-1 py-1 transition-colors hover:bg-canvas"
-            >
-              <input
-                value={m.description}
-                onChange={(e) => updateMaterial(m.id, { description: e.target.value })}
-                placeholder="Item description"
-                className={INPUT}
-              />
-              <input
-                value={m.qty}
-                inputMode="numeric"
-                onChange={(e) => updateMaterial(m.id, { qty: e.target.value.replace(/[^\d.]/g, "") })}
-                className={`${INPUT} text-right tabular-nums`}
-              />
-              <select
-                value={m.unit}
-                onChange={(e) => updateMaterial(m.id, { unit: e.target.value })}
-                className={INPUT}
-              >
-                {UNITS.map((u) => (
-                  <option key={u} value={u}>
-                    {u}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => removeMaterial(m.id)}
-                title="Remove line"
-                aria-label="Remove line"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-faint transition-colors hover:bg-canvas hover:text-ink"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
-
-          <button type="button" onClick={addMaterial} className={buttonClass("utility", "mt-3")}>
-            <Plus className="h-3.5 w-3.5" /> Add item
-          </button>
-        </div>
-      </section>
-
-      {/* ── 3 · Wholesaler price comparison ───────────────────────────────── */}
-      <section>
-        <div className="flex items-center justify-between gap-3">
-          <h3 className={SECTION}>Compare wholesalers</h3>
-          <span className="text-[11.5px] text-faint">Whole basket · {itemCount} items</span>
-        </div>
-        <p className="mt-0.5 text-[12px] text-muted">Prices across nearby suppliers. Pick where to order.</p>
-
-        <div className="mt-3 space-y-2">
-          {SAMPLE_SUPPLIERS.map((s) => {
-            const on = s.id === selected;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setSelected(s.id)}
-                aria-pressed={on}
-                className={`flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left transition-colors ${
-                  on ? "border-ink bg-canvas" : "border-line bg-paper hover:bg-canvas"
-                }`}
-              >
-                <span
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                    on ? "border-ink bg-ink text-paper" : "border-line"
-                  }`}
-                  aria-hidden
-                >
-                  {on ? <Check className="h-2.5 w-2.5" /> : null}
-                </span>
-
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[13px] font-medium text-ink">{s.name}</span>
-                    {s.sponsored ? (
-                      <span className="rounded-md bg-canvas px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-faint">
-                        Sponsored
-                      </span>
-                    ) : null}
-                    {s.id === cheapestId ? (
-                      <span className="text-[10.5px] font-medium text-green-600">Best price</span>
-                    ) : null}
-                  </span>
-                  <span className="mt-0.5 block truncate text-[11.5px] text-muted">{s.note}</span>
-                  <span className="mt-0.5 flex items-center gap-1.5 text-[11px]">
-                    <span className={`h-1.5 w-1.5 rounded-full ${s.stockTone === "green" ? "bg-green-600" : "bg-amber-600"}`} aria-hidden />
-                    <span className={s.stockTone === "green" ? "text-green-600" : "text-amber-600"}>{s.stock}</span>
-                    <span className="text-faint">· {s.eta}</span>
-                  </span>
-                </span>
-
-                <span className="shrink-0 text-right">
-                  <span className="block text-[15px] font-semibold tabular-nums text-ink">{gbp(s.price)}</span>
-                  <span className="block text-[10.5px] text-faint">ex VAT</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ── 4 · Cart & order ──────────────────────────────────────────────── */}
-      <section>
-        <h3 className={SECTION}>Cart</h3>
-
-        <div className="mt-3 max-w-md space-y-3">
-          {/* Delivery choice — segmented, neutral (grey highlight, not blue #2). */}
-          <div>
-            <span className={SUBLABEL}>Fulfilment</span>
-            <div className="mt-1.5 inline-flex rounded-md bg-canvas p-0.5">
-              {(
-                [
-                  { key: "site", label: "Deliver to site" },
-                  { key: "branch", label: "Collect from branch" },
-                ] as const
-              ).map((opt) => {
-                const on = delivery === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    onClick={() => setDelivery(opt.key)}
-                    aria-pressed={on}
-                    className={`rounded-md px-3 py-1 text-[12px] font-medium transition-colors ${
-                      on ? "bg-paper text-ink shadow-button" : "text-muted hover:text-ink"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-1.5 pt-1 text-[13px]">
-            <Row label="Supplier" value={chosen.name} />
-            <Row label={`Items (${itemCount})`} value={gbp(subtotal)} />
-            <Row label="Fulfilment" value={delivery === "site" ? "Delivery to site" : "Branch collection"} />
-            <Row label="VAT (20%)" value={gbp(vat)} />
-            <div className="flex items-center justify-between border-t border-line pt-2 text-[14px] font-semibold text-ink">
-              <span>Total</span>
-              <span className="tabular-nums">{gbp(total)}</span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            {/* Money action → blue is allowed (#2/#13); it is a preview so it never
-                places a real order — it only reveals the sample tracking below. */}
-            <button
-              type="button"
-              onClick={() => setPlaced(true)}
-              className={buttonClass("money")}
-            >
-              <Truck className="h-3.5 w-3.5" /> {placed ? "Order placed" : `Order · ${gbp(total)}`}
-            </button>
-            <span className="text-[11.5px] text-faint">Preview — no real order is placed.</span>
-          </div>
-        </div>
-      </section>
-
-      {/* ── 5 · Order tracking (sample) ───────────────────────────────────── */}
-      <section>
-        <div className="flex items-center justify-between gap-3">
-          <h3 className={SECTION}>Order tracking</h3>
-          <span className="text-[11.5px] text-faint">Sample · {chosen.name}</span>
-        </div>
-        {placed ? (
-          <p className="mt-0.5 text-[12px] text-green-600">Order placed (preview) — follow it below.</p>
-        ) : null}
-
-        <ol className="mt-3.5 space-y-0">
-          {trackingSteps.map((step, i) => {
-            const last = i === trackingSteps.length - 1;
-            return (
-              <li key={step.label} className="flex gap-3">
-                <div className="flex flex-col items-center">
-                  <span
-                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                      step.state === "done"
-                        ? "bg-green-600 text-white"
-                        : step.state === "current"
-                          ? "border-2 border-amber-600 bg-paper"
-                          : "border border-line bg-paper"
-                    }`}
-                    aria-hidden
-                  >
-                    {step.state === "done" ? <Check className="h-2.5 w-2.5" /> : null}
-                  </span>
-                  {!last ? (
-                    <span className={`w-px flex-1 ${step.state === "done" ? "bg-green-600/40" : "bg-line"}`} />
-                  ) : null}
-                </div>
-                <div className={`pb-4 ${last ? "pb-0" : ""}`}>
-                  <p
-                    className={`text-[13px] font-medium ${
-                      step.state === "todo" ? "text-muted" : "text-ink"
-                    }`}
-                  >
-                    {step.label}
-                    {step.state === "current" ? (
-                      <span className="ml-2 text-[11px] font-normal text-amber-600">In progress</span>
-                    ) : null}
-                  </p>
-                  <p className="mt-0.5 text-[11.5px] text-faint">{step.detail}</p>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between">
-      <span className="text-muted">{label}</span>
-      <span className="tabular-nums font-medium text-ink">{value}</span>
+      ) : null}
     </div>
   );
 }
