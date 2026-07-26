@@ -33,8 +33,10 @@ export default async function SchedulePage() {
     .filter((p) => p.dueOn && p.status !== "completed" && p.status !== "archived")
     .map((p) => ({ id: p.id, name: p.name, dueOn: p.dueOn as string }));
 
+  // Schedule is a TOP-LEVEL nav item (above Workspace, WEB-129) — single crumb,
+  // not nested under Workspace (WEB-463).
   return (
-    <Page breadcrumb={[{ label: "Workspace" }, { label: "Schedule" }]} title="Schedule" scroll={false}>
+    <Page breadcrumb={[{ label: "Schedule" }]} title="Schedule" scroll={false}>
       <RealtimeRefresh subs={[{ table: "jobs" }]} />
       <ScheduleView
         jobs={jobs}
