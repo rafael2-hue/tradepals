@@ -110,19 +110,20 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
             <h2 className="text-[13px] font-semibold text-ink">Risk assessment</h2>
             <span className="text-[12px] text-faint">Risk = likelihood × severity (1–5 each)</span>
           </div>
-          <div className="mt-3 space-y-3">
+          <div className="mt-3 space-y-6">
             {hazards.map((h, i) => {
               const score = riskScore(h.likelihood, h.severity);
               const band = riskBand(score);
               return (
-                <div key={i} className="rounded-xl border border-line p-3">
-                  <div className="flex items-start gap-2">
-                    <input className={`${FIELD} flex-1`} value={h.hazard} placeholder="Hazard" onChange={(e) => setHaz(i, { hazard: e.target.value })} />
-                    <button type="button" onClick={() => setHazards((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove hazard">
+                <div key={i} className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-[12px] font-semibold text-muted">Hazard {i + 1}</h3>
+                    <button type="button" onClick={() => setHazards((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-1.5 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove hazard">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-4">
+                  <input className={FIELD} value={h.hazard} placeholder="Hazard" onChange={(e) => setHaz(i, { hazard: e.target.value })} />
+                  <div className="grid gap-2 sm:grid-cols-4">
                     <Labeled label="Who's at risk"><input className={FIELD} value={h.whoAtRisk} onChange={(e) => setHaz(i, { whoAtRisk: e.target.value })} /></Labeled>
                     <Labeled label="Likelihood">
                       <select className={FIELD} value={h.likelihood} onChange={(e) => setHaz(i, { likelihood: Number(e.target.value) })}>
@@ -141,7 +142,7 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
                       </div>
                     </Labeled>
                   </div>
-                  <Labeled label="Control measures" className="mt-2">
+                  <Labeled label="Control measures">
                     <textarea rows={2} className={AREA} value={h.controls} onChange={(e) => setHaz(i, { controls: e.target.value })} />
                   </Labeled>
                 </div>

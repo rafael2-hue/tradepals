@@ -59,7 +59,7 @@ export default function CertCustomerLinkCard({
   }
 
   return (
-    <section className="rounded-[18px] border border-line bg-paper p-5">
+    <section>
       <h3 className="text-[13px] font-semibold text-ink">Customer / job</h3>
 
       {linkedJobId ? (
