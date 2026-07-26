@@ -33,6 +33,7 @@ import JobInvoiceOverlay from "@/components/dashboard/JobInvoiceOverlay";
 import JobProofOfWork from "@/components/dashboard/JobProofOfWork";
 import JobTabs from "@/components/dashboard/JobTabs";
 import { JobTabsProvider } from "@/components/dashboard/JobTabsContext";
+import PartsPanel from "@/components/dashboard/PartsPanel";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
 export const dynamic = "force-dynamic";
@@ -463,6 +464,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 )
               }
               certificate={<JobCertificates jobId={job.id} certs={certRows} linkableCerts={linkableCerts} />}
+              parts={<PartsPanel scope="job" />}
               photos={
                 <div className="space-y-6">
                   {job.photos.length > 0 ? (

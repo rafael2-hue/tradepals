@@ -16,6 +16,7 @@ import {
   Share2,
   Calendar,
   Folder,
+  Truck,
   SlidersHorizontal,
   CreditCard,
   LayoutTemplate,
@@ -77,6 +78,16 @@ const NAV: NavItem[] = [
     ticket: "WEB-379",
     section: "workspace",
     show: (a) => a.can("use_certificates"),
+  },
+  // Parts (WEB-486) — a first-class Workspace destination alongside Certificates: order
+  // materials by voice → AI list → wholesaler price comparison → cart → tracking. Phase 1
+  // is a FRONT-END PREVIEW only (placeholder data; ordering back-end not built yet).
+  {
+    href: "/dashboard/parts",
+    label: "Parts",
+    icon: Truck,
+    ticket: "WEB-486",
+    section: "workspace",
   },
   // Reached via the "+ Use a template" button on Jobs/Projects, not the sidebar (WEB-260).
   { href: "/dashboard/templates", label: "Templates", icon: LayoutTemplate, ticket: "WEB-209", section: "workspace", hidden: true },

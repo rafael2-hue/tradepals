@@ -11,7 +11,7 @@ import { createContext, useContext, useState } from "react";
  * WEB-446 — Notes joins the row as its own tab: the right-hand rail that used to hold
  * it is gone, so the Job detail is one centre column of tabs.
  */
-export const JOB_TABS = ["Overview", "Quote", "Invoice", "Certificate", "Photos", "Notes", "Activity"] as const;
+export const JOB_TABS = ["Overview", "Quote", "Invoice", "Certificate", "Parts", "Photos", "Notes", "Activity"] as const;
 export type JobTab = (typeof JOB_TABS)[number];
 
 type Ctx = { active: JobTab; setActive: (t: JobTab) => void };
