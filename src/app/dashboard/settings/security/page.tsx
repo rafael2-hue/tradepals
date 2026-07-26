@@ -12,7 +12,7 @@ export default async function SecurityPage() {
   if (!ctx) return null;
 
   return (
-    <SettingsShell title="Security" description="Password, sign out and your account.">
+    <SettingsShell title="Security">
       <AccountActions email={ctx.email} />
 
       <SettingsSection title="Account">
@@ -24,7 +24,7 @@ export default async function SecurityPage() {
             Terms of use
           </Link>
         </div>
-        <form action={signOut} className="mt-4 border-t border-line pt-4">
+        <form action={signOut} className="mt-5">
           <button type="submit" className="flex items-center gap-2 text-[13px] font-medium text-muted hover:text-ink">
             <LogOut className="h-[18px] w-[18px]" strokeWidth={2} /> Sign out
           </button>

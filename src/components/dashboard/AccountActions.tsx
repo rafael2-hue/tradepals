@@ -1,32 +1,31 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { changePassword, deleteAccount } from "@/app/dashboard/settings/actions";
+import { HeaderSlot } from "./HeaderSlot";
+import { buttonClass } from "./Button";
+import { toast } from "@/lib/toast";
 
 /** Change password + delete account (WEB-57). Destructive delete needs the user
  *  to re-type their email; on success the session is cleared and we go to login. */
 export default function AccountActions({ email }: { email: string }) {
-  const router = useRouter();
-
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
-  const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pwPending, pwStart] = useTransition();
 
   const [confirmEmail, setConfirmEmail] = useState("");
   const [delError, setDelError] = useState<string | null>(null);
   const [delPending, delStart] = useTransition();
 
+  // Feedback goes through the one toast surface (rule #18), not inline text.
   function savePassword() {
-    setPwMsg(null);
-    if (pw.length < 8) return setPwMsg({ ok: false, text: "Password must be at least 8 characters." });
-    if (pw !== pw2) return setPwMsg({ ok: false, text: "Passwords don't match." });
+    if (pw.length < 8) return toast.error("Password must be at least 8 characters.");
+    if (pw !== pw2) return toast.error("Passwords don't match.");
     pwStart(async () => {
       const { error } = await changePassword(pw);
-      if (error) setPwMsg({ ok: false, text: error });
+      if (error) toast.error(error);
       else {
-        setPwMsg({ ok: true, text: "Password updated." });
+        toast.success("Password updated.");
         setPw("");
         setPw2("");
       }
@@ -47,7 +46,8 @@ export default function AccountActions({ email }: { email: string }) {
 
   return (
     <div className="space-y-5">
-      {/* Change password */}
+      {/* Change password — the "Update password" action lives in the pinned header
+          (rule #16); the inputs stay in the card. */}
       <div className="rounded-[18px] border border-line bg-paper p-5">
         <h2 className="text-[13px] font-semibold text-ink">Change password</h2>
         <div className="mt-3 flex flex-col gap-2.5">
@@ -67,17 +67,18 @@ export default function AccountActions({ email }: { email: string }) {
             placeholder="Confirm new password"
             autoComplete="new-password"
           />
+        </div>
+        <HeaderSlot>
           <button
+            type="button"
             onClick={savePassword}
             disabled={pwPending || !pw || !pw2}
-            className="h-[44px] self-start rounded-xl bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
+            title="Update password"
+            className={buttonClass("primary")}
           >
             {pwPending ? "Saving…" : "Update password"}
           </button>
-          {pwMsg ? (
-            <p className={`text-[13px] ${pwMsg.ok ? "text-green-600" : "text-red-600"}`}>{pwMsg.text}</p>
-          ) : null}
-        </div>
+        </HeaderSlot>
       </div>
 
       {/* Delete account */}

@@ -1,35 +1,31 @@
 import type { ReactNode } from "react";
+import Page from "./Page";
+import { HeaderSlotProvider, HeaderSlotTarget } from "./HeaderSlot";
 
 /**
- * Settings page layout (WEB-174) — an intentional exception to Design.md
- * "No page titles". The section title is CENTRED down the middle of the canvas,
- * with the editable content below in a centred, comfortable max-width column of
- * grouped setting-row cards. Distinct from the rest of the app on purpose.
- * Neutral / restrained; blue stays money-only.
+ * Settings tab layout (WEB-462) — brought onto the standard app shell. Every tab
+ * renders through the shared <Page>: the in-canvas breadcrumb header
+ * (`Settings › <tab>`, no large H1 — design #9) with the top-right action cluster,
+ * then the content on the shared content gutter (left-aligned, no mx-auto /
+ * centering — design #15). A tab's primary form action(s) portal into the header
+ * cluster via <HeaderSlot> (rule #16), instead of stacking at the bottom of a card.
+ * Replaces the old centred marketing-style header + bottom-of-card actions.
  */
-export function SettingsShell({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-}) {
+export function SettingsShell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="h-full overflow-y-auto px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-[640px]">
-        <header className="mb-7 text-center">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">{title}</h1>
-          {description ? <p className="mx-auto mt-1.5 max-w-md text-[13px] text-faint">{description}</p> : null}
-        </header>
+    <HeaderSlotProvider>
+      <Page
+        breadcrumb={[{ label: "Settings", href: "/dashboard/settings" }, { label: title }]}
+        title={title}
+        actions={<HeaderSlotTarget />}
+      >
         <div className="space-y-5">{children}</div>
-      </div>
-    </div>
+      </Page>
+    </HeaderSlotProvider>
   );
 }
 
-/** A grouped card on the settings page. */
+/** A grouped card on a settings tab — white surface, subtle border (design #12). */
 export function SettingsSection({
   title,
   description,
@@ -48,24 +44,19 @@ export function SettingsSection({
   );
 }
 
-/** One setting: label + helper text on the left, control on the right. */
+/** One setting: label + helper text on the left, control on the right. Rows are
+ *  separated by spacing only — no hairline divider lines (design #5/#7). */
 export function SettingRow({
   label,
   description,
   children,
-  divided = true,
 }: {
   label: string;
   description?: string;
   children: ReactNode;
-  divided?: boolean;
 }) {
   return (
-    <div
-      className={`flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0 ${
-        divided ? "border-b border-line last:border-0" : ""
-      }`}
-    >
+    <div className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
       <div className="min-w-0">
         <p className="text-[13px] font-medium text-ink">{label}</p>
         {description ? <p className="mt-0.5 text-[13px] text-faint">{description}</p> : null}

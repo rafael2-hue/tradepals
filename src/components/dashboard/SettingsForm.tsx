@@ -4,6 +4,9 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, Check } from "@/lib/icons";
 import { updateProfile, updateBranding } from "@/app/dashboard/settings/actions";
+import { HeaderSlot } from "./HeaderSlot";
+import { buttonClass } from "./Button";
+import { toast } from "@/lib/toast";
 
 type Initial = {
   business_name: string;
@@ -23,10 +26,6 @@ type Initial = {
 const FIELD =
   "h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
 const LABEL = "text-[13px] font-medium text-muted";
-
-function Saved() {
-  return <span className="text-[13px] text-green-600">Saved ✓</span>;
-}
 
 export default function SettingsForm({
   initial,
@@ -50,7 +49,6 @@ export default function SettingsForm({
     phone: initial.phone,
   });
   const [pPending, pStart] = useTransition();
-  const [pState, setPState] = useState<"idle" | "saved" | string>("idle");
 
   // Branding
   const [b, setB] = useState({
@@ -59,31 +57,31 @@ export default function SettingsForm({
     invoice_button_text: initial.invoice_button_text || "Pay now",
   });
   const [bPending, bStart] = useTransition();
-  const [bState, setBState] = useState<"idle" | "saved" | string>("idle");
 
   const [copied, setCopied] = useState(false);
 
-  function saveProfile(e: React.FormEvent) {
-    e.preventDefault();
-    setPState("idle");
+  // Save actions live in the pinned PageHeader (rule #16); status goes through the
+  // one toast surface (rule #18), not inline "Saved ✓". Callable from the portaled
+  // header button (onClick) or the form's Enter-key submit — the event is optional.
+  function saveProfile(e?: React.FormEvent) {
+    e?.preventDefault();
     pStart(async () => {
       const { error } = await updateProfile(p);
-      if (error) setPState(error);
+      if (error) toast.error(error);
       else {
-        setPState("saved");
+        toast.success("Profile saved");
         router.refresh();
       }
     });
   }
 
-  function saveBranding(e: React.FormEvent) {
-    e.preventDefault();
-    setBState("idle");
+  function saveBranding(e?: React.FormEvent) {
+    e?.preventDefault();
     bStart(async () => {
       const { error } = await updateBranding(b);
-      if (error) setBState(error);
+      if (error) toast.error(error);
       else {
-        setBState("saved");
+        toast.success("Branding saved");
         router.refresh();
       }
     });
@@ -129,12 +127,12 @@ export default function SettingsForm({
             <input className={FIELD} value={p.last_name} onChange={(e) => setP({ ...p, last_name: e.target.value })} />
           </label>
         </div>
-        <div className="mt-4 flex items-center gap-3">
-          <button type="submit" disabled={pPending} className="h-[44px] rounded-xl bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60">
+        {/* Save profile lives in the pinned header (rule #16), not at the card bottom. */}
+        <HeaderSlot>
+          <button type="button" onClick={() => saveProfile()} disabled={pPending} title="Save profile" className={buttonClass("primary")}>
             {pPending ? "Saving…" : "Save profile"}
           </button>
-          {pState === "saved" ? <Saved /> : pState !== "idle" ? <span className="text-[13px] text-red-600">{pState}</span> : null}
-        </div>
+        </HeaderSlot>
       </form>
 
       {/* Your quote link */}
@@ -185,12 +183,11 @@ export default function SettingsForm({
           </label>
         </div>
         {canBranding ? (
-          <div className="mt-4 flex items-center gap-3">
-            <button type="submit" disabled={bPending} className="h-[44px] rounded-xl bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60">
+          <HeaderSlot>
+            <button type="button" onClick={() => saveBranding()} disabled={bPending} title="Save branding" className={buttonClass("primary")}>
               {bPending ? "Saving…" : "Save branding"}
             </button>
-            {bState === "saved" ? <Saved /> : bState !== "idle" ? <span className="text-[13px] text-red-600">{bState}</span> : null}
-          </div>
+          </HeaderSlot>
         ) : null}
       </form>
     </div>

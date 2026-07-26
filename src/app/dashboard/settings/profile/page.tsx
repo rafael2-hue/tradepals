@@ -24,10 +24,10 @@ export default async function ProfilePage() {
   if (!row) return null;
 
   return (
-    <SettingsShell title="Profile" description="Your name, business details and branding.">
-      <div className="flex flex-col items-center gap-3 rounded-[18px] border border-line bg-paper p-6">
+    <SettingsShell title="Profile">
+      <div className="flex items-center gap-4 rounded-[18px] border border-line bg-paper p-6">
         <Avatar name={row.business_name ?? ctx.businessName} src={row.logo_url ?? ctx.logoUrl} size="md" />
-        <div className="text-center">
+        <div className="min-w-0">
           <p className="text-[15px] font-semibold text-ink">{row.business_name || "Your business"}</p>
           <p className="text-[13px] text-faint">{row.email || ctx.email}</p>
         </div>

@@ -27,7 +27,7 @@ export default async function BillingPage() {
   const no = (v: string) => <span className="text-[13px] text-faint">{v}</span>;
 
   return (
-    <SettingsShell title="Payments" description="Card payments, payouts and your bank account.">
+    <SettingsShell title="Payments">
       <SettingsSection title="Payments & payouts">
         <SettingRow label="Card payments" description="Take card payments on invoices">
           {row.stripe_charges_enabled ? yes("Ready") : no("Not set up")}
@@ -38,7 +38,7 @@ export default async function BillingPage() {
             {row.bank_last4 ? <span className="text-[13px] text-ink">•••• {row.bank_last4}</span> : no("Not added")}
           </SettingRow>
         ) : null}
-        <SettingRow label="Verification" divided={false}>
+        <SettingRow label="Verification">
           {row.verification_status === "verified" ? yes("Verified") : <span className="text-[13px] text-amber-700">Unverified</span>}
         </SettingRow>
       </SettingsSection>
