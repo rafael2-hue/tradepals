@@ -50,10 +50,11 @@ export default function MoneyTools({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  // WEB-324 — new payments no longer accrue a platform balance (destination charges land
-  // direct in the bank). Cash-out is now LEGACY-only: show it solely while there's still an
-  // eligible balance from before the cutover; hide it entirely once that balance is zero.
-  const hasBalance = availableNow > 0;
+  // WEB-477 — the cash-out action is always visible so the Money page visibly "can move money".
+  // It calls the existing `request-payout` edge fn (unchanged) via requestPayout(). It only
+  // enables when there's an eligible balance at/over the minimum; otherwise it stays disabled
+  // with a note. NB WEB-324: new payments settle direct to the bank (destination charges), so a
+  // balance only exists for legacy pre-cutover work — hence it's usually £0 and disabled.
   const canCashOut = availableNow >= minPounds;
 
   function cashOut() {
@@ -93,16 +94,14 @@ export default function MoneyTools({
   return (
     <div className="mt-4">
       <div className="flex flex-col gap-2.5">
-        {hasBalance ? (
-          <button
-            onClick={cashOut}
-            disabled={pending || !canCashOut}
-            className="flex h-[44px] items-center justify-center gap-2 rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
-          >
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {canCashOut ? `Cash out ${gbp(availableNow)}` : "Cash out"}
-          </button>
-        ) : null}
+        <button
+          onClick={cashOut}
+          disabled={pending || !canCashOut}
+          className="flex h-[44px] items-center justify-center gap-2 rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+        >
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {canCashOut ? `Cash out ${gbp(availableNow)}` : "Cash out"}
+        </button>
         <button
           onClick={exportCsv}
           className="flex h-[44px] items-center justify-center gap-2 rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas"
@@ -110,8 +109,12 @@ export default function MoneyTools({
           <Download className="h-4 w-4" /> Export ledger (CSV)
         </button>
       </div>
-      {hasBalance && !canCashOut ? (
-        <p className="mt-3 text-[12px] text-faint">Minimum cash-out is {gbp(minPounds)}.</p>
+      {!canCashOut ? (
+        <p className="mt-3 text-[12px] text-faint">
+          {availableNow > 0
+            ? `Minimum cash-out is ${gbp(minPounds)}.`
+            : "Payments settle straight to your bank — no balance to pay out."}
+        </p>
       ) : null}
       {msg ? (
         <p className={`mt-3 text-[13px] ${msg.ok ? "text-green-600" : "text-red-600"}`}>{msg.text}</p>

@@ -113,6 +113,7 @@ export async function listInvoices(ctx: AuthCtx): Promise<InvoiceRow[]> {
         status: deriveInvoiceStatus(row.status, row.payments?.[0]?.status),
         payUrl: row.pay_token ? `${PAY_BASE}${row.pay_token}` : null,
         date: row.sent_at ?? j?.created_at ?? null,
+        paidAt: row.paid_at ?? null,
       };
     });
 }

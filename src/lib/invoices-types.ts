@@ -18,4 +18,6 @@ export type InvoiceRow = {
   status: InvoiceStatus;
   payUrl: string | null;
   date: string | null;
+  /** When the invoice was paid (payments.paid_at). Null unless status === "paid". */
+  paidAt: string | null;
 };

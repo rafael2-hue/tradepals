@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
-import { getEarnings } from "@/lib/finances";
+import { getEarnings, getMoneyOverview } from "@/lib/finances";
 import { getPayoutBalance, getPayoutHistory } from "@/lib/payouts";
 import { MIN_CASHOUT_PENCE } from "@/lib/money-types";
 import MoneyTools from "@/components/dashboard/MoneyTools";
@@ -32,10 +32,11 @@ export default async function MoneyPage() {
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 
-  const [earnings, balance, history] = await Promise.all([
+  const [earnings, balance, history, overview] = await Promise.all([
     getEarnings(ctx),
     getPayoutBalance(ctx),
     getPayoutHistory(ctx),
+    getMoneyOverview(ctx),
   ]);
 
   return (
@@ -53,6 +54,60 @@ export default async function MoneyPage() {
         <Tile label="Your earnings" value={gbp(earnings.net)} />
         <Tile label="Available to pay out" value={gbp(balance.availableNow)} />
       </div>
+
+      {/* Oversight (WEB-477) — outstanding receivables + money in this month */}
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Tile
+          label="Unpaid invoices"
+          value={gbp(overview.unpaidTotal)}
+          sub={
+            overview.unpaidCount === 0
+              ? "Nothing outstanding"
+              : `${overview.unpaidCount} awaiting payment`
+          }
+        />
+        <Tile label="Cash flow this month" value={gbp(overview.cashFlowThisMonth)} sub={`Money in — ${overview.monthLabel}`} />
+      </div>
+
+      {/* Unpaid invoices — short list of outstanding receivables (WEB-477) */}
+      {overview.unpaid.length > 0 ? (
+        <section className="mt-6 overflow-hidden rounded-[18px] border border-line bg-paper">
+          <div className="flex items-baseline justify-between px-5 pt-5">
+            <h2 className="text-[13px] font-semibold text-ink">Unpaid invoices</h2>
+            <Link href="/dashboard/invoices" className="text-[13px] text-brand-600 hover:underline">
+              All invoices →
+            </Link>
+          </div>
+          <table className="mt-3 w-full text-left">
+            <thead>
+              <tr className="text-[12px] text-faint">
+                <th className="px-5 py-3 font-medium">Customer</th>
+                <th className="hidden px-5 py-3 font-medium sm:table-cell">Sent</th>
+                <th className="px-5 py-3 text-right font-medium">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {overview.unpaid.map((inv) => (
+                <tr
+                  key={inv.id}
+                  className="transition-colors hover:bg-canvas [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
+                >
+                  <td className="px-5 py-3 text-[13px] text-ink">
+                    <Link href={`/dashboard/invoices/${inv.id}`} className="hover:underline">
+                      {inv.customer}
+                    </Link>
+                  </td>
+                  <td className="hidden px-5 py-3 text-[13px] text-faint sm:table-cell">
+                    {inv.date ? new Date(inv.date).toLocaleDateString("en-GB") : "—"}
+                  </td>
+                  <td className="px-5 py-3 text-right text-[13px] text-ink">{gbp(inv.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="px-5 pb-5" />
+        </section>
+      ) : null}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {/* Payout balance */}
