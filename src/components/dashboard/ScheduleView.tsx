@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useRef, useState, useTransition, type ComponentType } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition, type ComponentType } from "react";
 import { useRouter } from "next/navigation";
 import {
   Calendar as RBCalendar,
@@ -287,6 +287,13 @@ export default function ScheduleView({
   const [busy, start] = useTransition();
   const [view, setView] = useState<View>(Views.WEEK);
   const [anchorISO, setAnchorISO] = useState(todayISO);
+
+  // WEB-472 — the 7-column week grid is unusable on a phone (labels truncate, events
+  // become slivers). Default to Day on small screens (matchMedia idiom, cf. ThemeToggle).
+  // One-time on mount only: Week/Month stay reachable via the toggle, and desktop keeps Week.
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 767px)").matches) setView(Views.DAY);
+  }, []);
   const [engineer, setEngineer] = useState<string>("all");
   const draggedRef = useRef<JobRow | null>(null);
 
@@ -469,7 +476,7 @@ export default function ScheduleView({
         <span className="ml-1 text-[13px] font-medium text-ink">{title}</span>
         {busy ? <Loader2 className="h-4 w-4 animate-spin text-faint" /> : null}
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {feedToken ? <SubscribeMenu token={feedToken} /> : null}
           {staff.length > 0 ? (
             <Menu>
@@ -498,7 +505,9 @@ export default function ScheduleView({
               </MenuItems>
             </Menu>
           ) : null}
-          <div className="inline-flex rounded-full border border-line bg-canvas p-0.5">
+          {/* WEB-472 — shrink-0 so the segmented toggle wraps as a whole unit on mobile
+              instead of "Month" clipping off the right edge. */}
+          <div className="inline-flex shrink-0 rounded-full border border-line bg-canvas p-0.5">
             {([Views.DAY, Views.WEEK, Views.MONTH] as View[]).map((v) => (
               <button key={v} onClick={() => setView(v)} className={segBtn(view === v)}>
                 {v}
