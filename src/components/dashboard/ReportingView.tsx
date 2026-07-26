@@ -35,6 +35,11 @@ export default function ReportingView({ data }: { data: ReportData }) {
   const topFunnel = Math.max(1, funnel[0]?.count ?? 1);
   const conversion = funnel[0]?.count ? Math.round((funnel[2].count / funnel[0].count) * 100) : 0;
   const showBarValues = series.length <= 12;
+  // Buckets are always present (one per period), initialised to 0 — so an
+  // account with no takings still has a full series of zero-revenue points.
+  // Treat the period as empty when nothing rounds to at least £1, so we show a
+  // clean empty state instead of an invisible flat axis + stray "£0" labels.
+  const hasRevenue = series.some((m) => Math.round(m.revenue) >= 1);
 
   function go(next: { range?: RangeKey; gran?: Granularity }) {
     const params = new URLSearchParams();
@@ -115,13 +120,16 @@ export default function ReportingView({ data }: { data: ReportData }) {
       {/* Revenue over time */}
       <section className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
         <h2 className="text-[13px] font-semibold text-ink">Revenue — {RANGE_LABEL[range]}</h2>
-        {series.length === 0 ? (
-          <p className="mt-4 text-[13px] text-faint">No revenue in this range.</p>
+        {!hasRevenue ? (
+          <div className="mt-5 flex h-44 flex-col items-center justify-center gap-1 text-center">
+            <p className="text-[13px] font-medium text-muted">No revenue in this period yet</p>
+            <p className="text-[12px] text-faint">Paid invoices will show up here once money comes in.</p>
+          </div>
         ) : (
           <div className="mt-5 flex h-44 items-end gap-2 overflow-x-auto pb-1">
             {series.map((m, i) => (
               <div key={`${m.label}-${i}`} className="flex min-w-[26px] flex-1 flex-col items-center gap-2">
-                <span className="h-4 text-[11px] text-faint">{showBarValues && m.revenue ? gbp(m.revenue) : ""}</span>
+                <span className="h-4 text-[11px] text-faint">{showBarValues && Math.round(m.revenue) >= 1 ? gbp(m.revenue) : ""}</span>
                 <div className="flex w-full flex-1 items-end">
                   <div
                     className="w-full rounded-t-lg bg-ink"
