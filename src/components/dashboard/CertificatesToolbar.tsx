@@ -76,7 +76,7 @@ export default function CertificatesToolbar() {
           </span>
         </MenuButton>
         <MenuItems align="end" width={280} closeOnClick={false} className="p-3">
-          <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 focus-within:border-brand-400">
+          <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 focus-within:border-ink/40">
             <Search className="h-3.5 w-3.5 shrink-0 text-faint" />
             <input
               value={f.q}

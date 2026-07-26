@@ -63,7 +63,7 @@ export default function HelpMenu() {
             <div key={e.date} className="flex gap-2.5">
               {/* dotted timeline rail + filled marker */}
               <div className="flex flex-col items-center">
-                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
+                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-ink" />
                 {i < arr.length - 1 ? (
                   <span className="my-0.5 w-px flex-1 border-l border-dashed border-line" />
                 ) : null}

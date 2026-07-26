@@ -184,7 +184,7 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
               value={member.account_role}
               disabled={roleBusy}
               onChange={(e) => changeRole(e.target.value as "admin" | "employee")}
-              className="rounded-md border border-line bg-paper px-2.5 py-0.5 text-[11px] font-medium text-ink outline-none focus:border-brand-400 disabled:opacity-50"
+              className="rounded-md border border-line bg-paper px-2.5 py-0.5 text-[11px] font-medium text-ink outline-none focus:border-ink/40 disabled:opacity-50"
               aria-label="Change role"
             >
               <option value="employee">Employee</option>
@@ -352,12 +352,12 @@ export default function TeamManager({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@business.co.uk"
-            className="h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper sm:w-auto sm:min-w-[240px] sm:flex-1"
+            className="h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper sm:w-auto sm:min-w-[240px] sm:flex-1"
           />
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as "employee" | "admin")}
-            className="h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper sm:w-auto"
+            className="h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper sm:w-auto"
           >
             <option value="employee">Employee</option>
             <option value="admin">Admin</option>

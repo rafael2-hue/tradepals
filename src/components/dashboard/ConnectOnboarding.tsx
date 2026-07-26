@@ -9,7 +9,7 @@ import { buttonClass } from "./Button";
 import { toast } from "@/lib/toast";
 
 const FIELD =
-  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 const LABEL = "text-[12px] text-faint";
 
 const EMPTY: ConnectPayload = {

@@ -20,7 +20,7 @@ const chips: { key: JobStatus | "all"; label: string }[] = [
   ...JOB_STATUS_ORDER.map((s) => ({ key: s, label: JOB_STATUS_META[s].label })),
 ];
 const ROUND =
-  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink data-[open]:text-brand-600";
+  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink data-[open]:text-ink";
 
 function exportRows(list: JobRow[], canViewMoney: boolean) {
   const headers = ["Job", "Customer", "Address", "Status", "Assigned to", "Value", "Date"];
@@ -84,7 +84,7 @@ export default function JobsToolbar() {
               type="checkbox"
               checked={f.unpaidOnly}
               onChange={(e) => f.setUnpaidOnly(e.target.checked)}
-              className="h-4 w-4 accent-brand-500"
+              className="h-4 w-4 accent-ink"
             />
             Unpaid only
           </label>

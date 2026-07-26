@@ -242,7 +242,7 @@ export default function SpecialistCertEditor({
 
       {/* Mark-completed is a form control (not a page action) — stays in the body (#16). */}
       <label className="flex items-center gap-2 text-[13px] text-ink">
-        <input type="checkbox" checked={status === "completed"} onChange={(e) => setStatus(e.target.checked ? "completed" : "in_progress")} className="h-4 w-4 accent-brand-500" />
+        <input type="checkbox" checked={status === "completed"} onChange={(e) => setStatus(e.target.checked ? "completed" : "in_progress")} className="h-4 w-4 accent-ink" />
         Mark completed
       </label>
     </div>

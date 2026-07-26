@@ -62,7 +62,7 @@ export default function NetworkPassLead({ jobs, defaultCut = 10 }: { jobs: Refer
   }
 
   const field =
-    "w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400";
+    "w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none placeholder:text-faint focus:border-ink/40";
 
   return (
     <Menu>
@@ -113,7 +113,7 @@ export default function NetworkPassLead({ jobs, defaultCut = 10 }: { jobs: Refer
                   max={30}
                   value={pct}
                   onChange={(n) => setPct(n)}
-                  className="w-16 rounded-lg border border-line bg-canvas px-2 py-1.5 text-right text-[13px] text-ink outline-none focus:border-brand-400"
+                  className="w-16 rounded-lg border border-line bg-canvas px-2 py-1.5 text-right text-[13px] text-ink outline-none focus:border-ink/40"
                 />
                 <span className="text-ink">%</span>
               </span>

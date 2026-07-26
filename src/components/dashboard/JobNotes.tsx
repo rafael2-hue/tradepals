@@ -120,7 +120,7 @@ export default function JobNotes({
           }}
           rows={2}
           placeholder="Add a note about this job…"
-          className="w-full resize-y rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400"
+          className="w-full resize-y rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-ink outline-none placeholder:text-faint focus:border-ink/40"
         />
         <div className="flex items-center gap-3">
           <button

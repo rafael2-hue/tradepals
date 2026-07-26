@@ -19,7 +19,7 @@ import {
 } from "@/lib/certificates-types";
 
 const FIELD =
-  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 const LABEL = "text-[12px] text-faint";
 
 // WEB-445 — the full Generic Schedule of Test Results, one column per field the
@@ -313,19 +313,19 @@ export default function CertificateEditor({
                               type="checkbox"
                               checked={Boolean(c[col.key])}
                               onChange={(e) => setCircuit(i, { [col.key]: e.target.checked } as Partial<CertCircuitInput>)}
-                              className="h-4 w-4 accent-brand-500"
+                              className="h-4 w-4 accent-ink"
                             />
                           </div>
                         ) : col.kind === "num" ? (
                           <AmountInput
-                            className={`${col.w} h-8 rounded-md border border-line bg-paper px-2 text-[12px] text-ink outline-none focus:border-brand-400`}
+                            className={`${col.w} h-8 rounded-md border border-line bg-paper px-2 text-[12px] text-ink outline-none focus:border-ink/40`}
                             keepEmpty
                             value={c[col.key] == null ? undefined : Number(c[col.key])}
                             onChange={(n) => setCircuit(i, { [col.key]: Number.isNaN(n) ? undefined : n } as Partial<CertCircuitInput>)}
                           />
                         ) : (
                           <input
-                            className={`${col.w} h-8 rounded-md border border-line bg-paper px-2 text-[12px] text-ink outline-none focus:border-brand-400`}
+                            className={`${col.w} h-8 rounded-md border border-line bg-paper px-2 text-[12px] text-ink outline-none focus:border-ink/40`}
                             value={(c[col.key] as string) ?? ""}
                             onChange={(e) => setCell(i, col.key, col.kind, e.target.value)}
                           />
@@ -349,7 +349,7 @@ export default function CertificateEditor({
         )}
         <button
           onClick={() => setF((p) => ({ ...p, circuits: [...p.circuits, emptyCircuit()] }))}
-          className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline"
+          className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
         >
           <Plus className="h-3.5 w-3.5" /> Add circuit
         </button>
@@ -371,7 +371,7 @@ export default function CertificateEditor({
             <div key={i} className="rounded-xl border border-line bg-canvas p-3">
               <div className="flex items-start gap-2">
                 <select
-                  className="h-[42px] w-20 shrink-0 rounded-lg border border-line bg-paper px-2 text-[13px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-20 shrink-0 rounded-lg border border-line bg-paper px-2 text-[13px] text-ink outline-none focus:border-ink/40"
                   value={o.code}
                   onChange={(e) => setObs(i, { code: e.target.value })}
                 >
@@ -383,7 +383,7 @@ export default function CertificateEditor({
                   ))}
                 </select>
                 <input
-                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-ink/40"
                   placeholder="Observation"
                   value={o.description}
                   onChange={(e) => setObs(i, { description: e.target.value })}
@@ -398,13 +398,13 @@ export default function CertificateEditor({
               </div>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 <input
-                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-ink/40"
                   placeholder="Location"
                   value={o.location}
                   onChange={(e) => setObs(i, { location: e.target.value })}
                 />
                 <input
-                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-ink/40"
                   placeholder="Recommendation"
                   value={o.recommendation}
                   onChange={(e) => setObs(i, { recommendation: e.target.value })}
@@ -420,7 +420,7 @@ export default function CertificateEditor({
               observations: [...p.observations, { code: "", description: "", location: "", recommendation: "" }],
             }))
           }
-          className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline"
+          className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
         >
           <Plus className="h-3.5 w-3.5" /> Add observation
         </button>
@@ -429,7 +429,7 @@ export default function CertificateEditor({
       {/* Comments */}
       <Card id="comments" title="Overall comments">
         <textarea
-          className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+          className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
           rows={3}
           value={f.overall_comments}
           onChange={(e) => set("overall_comments", e.target.value)}

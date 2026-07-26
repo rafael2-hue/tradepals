@@ -41,7 +41,7 @@ export default function CustomerQuoteEntry() {
           placeholder="Paste your code or link"
           aria-label="Your electrician's code or link"
           autoComplete="off"
-          className="h-11 flex-1 rounded-full border border-line bg-canvas px-4 text-[14px] text-ink outline-none transition focus:border-brand-400 focus:bg-paper focus:ring-4 focus:ring-brand-500/10"
+          className="h-11 flex-1 rounded-full border border-line bg-canvas px-4 text-[14px] text-ink outline-none transition focus:border-ink/40 focus:bg-paper focus:ring-4 focus:ring-ink/10"
         />
         <button
           type="submit"

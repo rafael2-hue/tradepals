@@ -100,7 +100,7 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && saveRename(b.id)}
-                        className="h-[36px] w-full max-w-xs rounded-lg border border-line bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-brand-400"
+                        className="h-[36px] w-full max-w-xs rounded-lg border border-line bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-ink/40"
                       />
                       <button onClick={() => saveRename(b.id)} className="rounded-lg p-2 text-green-600 hover:bg-canvas" aria-label="Save name">
                         <Check className="h-4 w-4" />

@@ -305,7 +305,7 @@ export default function JobProperties({
               type="date"
               defaultValue={targetDate ?? ""}
               onChange={(e) => setMeta({ targetDate: e.target.value || null })}
-              className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand-400"
+              className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40"
             />
             {targetDate ? (
               <button
@@ -330,7 +330,7 @@ export default function JobProperties({
               type="datetime-local"
               defaultValue={scheduledAt ? (scheduledAt.length > 10 ? scheduledAt.slice(0, 16) : `${scheduledAt}T09:00`) : ""}
               onChange={(e) => setMeta({ scheduledAt: e.target.value || null })}
-              className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand-400"
+              className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40"
             />
             {scheduledAt ? (
               <button
@@ -356,7 +356,7 @@ export default function JobProperties({
               min={15}
               value={estimatedDuration}
               onChange={(v) => setMeta({ estimatedDuration: v })}
-              className="mb-1.5 w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand-400"
+              className="mb-1.5 w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40"
             />
             {DURATIONS.map((d) => (
               <button key={d} onClick={() => setMeta({ estimatedDuration: d })} className={ITEM}>
@@ -491,7 +491,7 @@ export default function JobProperties({
                 }
               }}
               placeholder="Add a label…"
-              className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand-400"
+              className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40"
             />
           </MenuItems>
         </Menu>

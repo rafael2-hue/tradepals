@@ -20,7 +20,7 @@ const HBTN_PRIMARY =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
 
 const FIELD =
-  "h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+  "h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 const LABEL = "text-[13px] font-medium text-muted";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -39,10 +39,10 @@ function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
       role="switch"
       aria-checked={on}
       onClick={onClick}
-      className={`relative h-[24px] w-[42px] shrink-0 rounded-full transition-colors ${on ? "bg-brand-500" : "bg-line"}`}
+      className={`relative h-[24px] w-[42px] shrink-0 rounded-full transition-colors ${on ? "bg-ink" : "bg-line"}`}
     >
       <span
-        className={`absolute top-[2px] h-[20px] w-[20px] rounded-full bg-white transition-transform ${on ? "translate-x-[20px]" : "translate-x-[2px]"}`}
+        className={`absolute top-[2px] h-[20px] w-[20px] rounded-full bg-paper shadow-sm transition-transform ${on ? "translate-x-[20px]" : "translate-x-[2px]"}`}
       />
     </button>
   );
@@ -210,12 +210,12 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                 type="button"
                 onClick={() => toggleService(s)}
                 className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-[13px] transition-colors ${
-                  on ? "border-brand-500 bg-brand-50 text-brand-700" : "border-line bg-canvas text-ink hover:bg-paper"
+                  on ? "border-ink bg-ink/[0.04] text-ink" : "border-line bg-canvas text-ink hover:bg-paper"
                 }`}
               >
                 {s}
                 <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full ${on ? "bg-brand-500 text-white" : "border border-line"}`}
+                  className={`flex h-5 w-5 items-center justify-center rounded-full ${on ? "bg-ink text-paper" : "border border-line"}`}
                 >
                   {on ? <Check className="h-3 w-3" /> : null}
                 </span>
@@ -236,7 +236,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                 value={s.name}
                 onChange={(e) => setServicePrice(i, { name: e.target.value })}
                 placeholder="Service (e.g. Consumer unit swap)"
-                className="h-[42px] min-w-[180px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+                className="h-[42px] min-w-[180px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
               />
               <span className="flex items-center gap-1 text-[13px] text-faint">
                 £
@@ -244,14 +244,14 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                   value={s.price_low}
                   onChange={(n) => setServicePrice(i, { price_low: n })}
                   placeholder="low"
-                  className="h-[42px] w-20 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-20 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40"
                 />
                 –£
                 <AmountInput
                   value={s.price_high}
                   onChange={(n) => setServicePrice(i, { price_high: n })}
                   placeholder="high"
-                  className="h-[42px] w-20 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-20 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40"
                 />
               </span>
               <span className="flex items-center gap-1 text-[13px] text-faint">
@@ -259,7 +259,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                   value={s.duration_hours}
                   onChange={(n) => setServicePrice(i, { duration_hours: n })}
                   placeholder="hrs"
-                  className="h-[42px] w-16 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400"
+                  className="h-[42px] w-16 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40"
                 />
                 h
               </span>
@@ -277,7 +277,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
         <button
           type="button"
           onClick={addServicePrice}
-          className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline"
+          className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
         >
           <Plus className="h-3.5 w-3.5" /> Add a service price
         </button>
@@ -321,12 +321,12 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                   type="button"
                   onClick={() => toggleWholesaler(w)}
                   className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-[13px] transition-colors ${
-                    on ? "border-brand-500 bg-brand-50 text-brand-700" : "border-line bg-canvas text-ink hover:bg-paper"
+                    on ? "border-ink bg-ink/[0.04] text-ink" : "border-line bg-canvas text-ink hover:bg-paper"
                   }`}
                 >
                   {w}
                   <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-full ${on ? "bg-brand-500 text-white" : "border border-line"}`}
+                    className={`flex h-5 w-5 items-center justify-center rounded-full ${on ? "bg-ink text-paper" : "border border-line"}`}
                   >
                     {on ? <Check className="h-3 w-3" /> : null}
                   </span>
@@ -343,13 +343,13 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                 .map((w) => (
                   <span
                     key={w}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-brand-500 bg-brand-50 px-3 py-1 text-[13px] text-brand-700"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink/[0.04] px-3 py-1 text-[13px] text-ink"
                   >
                     {w}
                     <button
                       type="button"
                       onClick={() => toggleWholesaler(w)}
-                      className="text-brand-700/70 hover:text-brand-700"
+                      className="text-ink/60 hover:text-ink"
                       aria-label={`Remove ${w}`}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -370,7 +370,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
                 }
               }}
               placeholder="Add another wholesaler"
-              className="h-[42px] min-w-0 flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+              className="h-[42px] min-w-0 flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
             />
             <button
               type="button"
@@ -392,7 +392,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
             onChange={(e) => set("custom_instructions", e.target.value)}
             rows={5}
             placeholder="e.g. If the job needs scaffolding, add £400. Always allow 2 hours minimum for a call-out."
-            className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3.5 py-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper"
+            className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3.5 py-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
           />
         </label>
       </Section>

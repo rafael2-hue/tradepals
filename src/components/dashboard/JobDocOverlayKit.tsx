@@ -13,9 +13,9 @@ import { toast } from "@/lib/toast";
  */
 export const FIELD_LABEL = "mb-1 block text-[12px] font-medium text-faint";
 export const FIELD =
-  "h-[38px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper disabled:opacity-60";
+  "h-[38px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper disabled:opacity-60";
 export const TEXTAREA =
-  "w-full resize-y rounded-lg border border-line bg-canvas px-3 py-2 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper disabled:opacity-60";
+  "w-full resize-y rounded-lg border border-line bg-canvas px-3 py-2 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper disabled:opacity-60";
 export const ADD_LINE =
   "mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted transition-colors hover:text-ink disabled:opacity-50";
 

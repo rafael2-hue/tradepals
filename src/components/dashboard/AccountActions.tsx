@@ -42,7 +42,7 @@ export default function AccountActions({ email }: { email: string }) {
   }
 
   const FIELD =
-    "h-[44px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+    "h-[44px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 
   return (
     <div className="space-y-5">

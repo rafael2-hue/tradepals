@@ -11,7 +11,7 @@ const AddressAutocomplete = dynamic(() => import("@/components/AddressAutocomple
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || "";
 
 const PANEL_INPUT =
-  "w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none placeholder:text-faint focus:border-brand-400";
+  "w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none placeholder:text-faint focus:border-ink/40";
 
 export type NewCustomer = { name: string; phone: string; email: string; address: string };
 export type PickedCoords = { lat: number; lng: number } | null;

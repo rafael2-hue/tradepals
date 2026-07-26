@@ -13,7 +13,7 @@ function gbp(n: number): string {
 }
 
 const FIELD =
-  "w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand-400";
+  "w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40";
 
 /**
  * Build / edit the official quote on web (WEB-58). Line-item + materials editor
@@ -116,15 +116,15 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
         {items.map((it, i) => (
           <div key={i} className="flex items-center gap-2">
             <input className={FIELD} placeholder="Description" value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />
-            <AmountInput className="w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" placeholder="hrs" value={it.estimated_hours} onChange={(n) => setItem(i, { estimated_hours: n })} />
-            <AmountInput className="w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" placeholder="£" value={it.estimated_cost} onChange={(n) => setItem(i, { estimated_cost: n })} />
+            <AmountInput className="w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" placeholder="hrs" value={it.estimated_hours} onChange={(n) => setItem(i, { estimated_hours: n })} />
+            <AmountInput className="w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" placeholder="£" value={it.estimated_cost} onChange={(n) => setItem(i, { estimated_cost: n })} />
             <button onClick={() => setItems((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove line">
               <Trash2 className="h-4 w-4" />
             </button>
           </div>
         ))}
       </div>
-      <button onClick={() => setItems((arr) => [...arr, { description: "", estimated_hours: 0, estimated_cost: 0 }])} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline">
+      <button onClick={() => setItems((arr) => [...arr, { description: "", estimated_hours: 0, estimated_cost: 0 }])} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink">
         <Plus className="h-3.5 w-3.5" /> Add labour line
       </button>
 
@@ -134,15 +134,15 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
         {materials.map((m, i) => (
           <div key={i} className="flex items-center gap-2">
             <input className={FIELD} placeholder="Material" value={m.name} onChange={(e) => setMat(i, { name: e.target.value })} />
-            <AmountInput className="w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" placeholder="qty" value={m.quantity} onChange={(n) => setMat(i, { quantity: n })} />
-            <AmountInput className="w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" placeholder="£" value={m.estimated_cost} onChange={(n) => setMat(i, { estimated_cost: n })} />
+            <AmountInput className="w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" placeholder="qty" value={m.quantity} onChange={(n) => setMat(i, { quantity: n })} />
+            <AmountInput className="w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" placeholder="£" value={m.estimated_cost} onChange={(n) => setMat(i, { estimated_cost: n })} />
             <button onClick={() => setMaterials((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove material">
               <Trash2 className="h-4 w-4" />
             </button>
           </div>
         ))}
       </div>
-      <button onClick={() => setMaterials((arr) => [...arr, { name: "", quantity: 1, estimated_cost: 0 }])} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline">
+      <button onClick={() => setMaterials((arr) => [...arr, { name: "", quantity: 1, estimated_cost: 0 }])} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink">
         <Plus className="h-3.5 w-3.5" /> Add material
       </button>
 
@@ -172,14 +172,14 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
         <div>
           <span className="text-[12px] text-faint">Quote total</span>
           {computed > 0 && computed !== total ? (
-            <button onClick={() => setTotal(computed)} className="ml-2 text-[12px] text-brand-600 hover:underline">
+            <button onClick={() => setTotal(computed)} className="ml-2 text-[12px] text-muted hover:text-ink">
               use line total {gbp(computed)}
             </button>
           ) : null}
         </div>
         <div className="flex items-center gap-1">
           <span className="text-[13px] text-ink">£</span>
-          <AmountInput className="w-28 rounded-lg border border-line bg-canvas px-2.5 py-2 text-right text-[13px] font-medium text-ink outline-none focus:border-brand-400" value={total} onChange={(n) => setTotal(n)} />
+          <AmountInput className="w-28 rounded-lg border border-line bg-canvas px-2.5 py-2 text-right text-[13px] font-medium text-ink outline-none focus:border-ink/40" value={total} onChange={(n) => setTotal(n)} />
         </div>
       </div>
 

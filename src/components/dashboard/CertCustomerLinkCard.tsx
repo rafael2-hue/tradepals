@@ -89,7 +89,7 @@ export default function CertCustomerLinkCard({
               value={choice}
               onChange={(e) => setChoice(e.target.value)}
               disabled={jobs.length === 0}
-              className="h-[42px] min-w-[240px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper disabled:opacity-60"
+              className="h-[42px] min-w-[240px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper disabled:opacity-60"
             >
               <option value="">Select a job…</option>
               {jobs.map((j) => (

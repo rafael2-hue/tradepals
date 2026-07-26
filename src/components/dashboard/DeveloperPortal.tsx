@@ -131,9 +131,9 @@ export default function DeveloperPortal({
     <div className="space-y-8">
       {/* Reveal-once box */}
       {newKey ? (
-        <section className="rounded-[18px] border border-brand-500/30 bg-brand-500/[0.04] p-5">
+        <section className="rounded-[18px] border border-ink/30 bg-ink/[0.04] p-5">
           <div className="flex items-center gap-2">
-            <KeyRound size={16} className="text-brand-600" />
+            <KeyRound size={16} className="text-ink" />
             <h2 className="text-[13px] font-semibold text-ink">Your new API key</h2>
           </div>
           <p className="mt-1 text-[13px] text-muted">

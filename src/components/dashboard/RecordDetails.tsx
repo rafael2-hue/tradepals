@@ -44,7 +44,7 @@ export function OpenDetailsToggle() {
       aria-label="Toggle details panel"
       aria-pressed={ctx.open}
       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper shadow-button transition-colors hover:text-ink ${
-        ctx.open ? "text-brand-600" : "text-muted"
+        ctx.open ? "text-ink" : "text-muted"
       }`}
     >
       <PanelRight className="h-4 w-4" strokeWidth={2} />

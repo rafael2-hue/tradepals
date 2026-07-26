@@ -81,7 +81,7 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className="flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 focus-within:border-brand-400">
+        <div className="flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 focus-within:border-ink/40">
           <Search className="h-4 w-4 text-faint" />
           <input
             value={q}

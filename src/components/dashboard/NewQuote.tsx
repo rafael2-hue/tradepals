@@ -11,7 +11,7 @@ import AmountInput from "./AmountInput";
 import { commissionOf, netOf, PLATFORM_FEE_PCT } from "@/lib/fees";
 
 const FIELD =
-  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-brand-400 focus:bg-paper";
+  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 const LABEL = "text-[12px] text-faint";
 
 const gbp = (n: number) =>
@@ -214,8 +214,8 @@ export default function NewQuote({
           {items.map((it, i) => (
             <div key={i} className="flex items-center gap-2">
               <input className={FIELD} placeholder="Description" value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />
-              <AmountInput className="h-[42px] w-14 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" title="Quantity (hours)" placeholder="qty" value={it.qty} onChange={(n) => setItem(i, { qty: n })} />
-              <AmountInput className="h-[42px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" title="Unit price (£)" placeholder="£ unit" value={it.unitPrice} onChange={(n) => setItem(i, { unitPrice: n })} />
+              <AmountInput className="h-[42px] w-14 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" title="Quantity (hours)" placeholder="qty" value={it.qty} onChange={(n) => setItem(i, { qty: n })} />
+              <AmountInput className="h-[42px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" title="Unit price (£)" placeholder="£ unit" value={it.unitPrice} onChange={(n) => setItem(i, { unitPrice: n })} />
               <span className="w-20 shrink-0 text-right text-[13px] text-muted">{gbp(rowAmount(it))}</span>
               <button onClick={() => setItems((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove line"><Trash2 className="h-4 w-4" /></button>
             </div>
@@ -229,8 +229,8 @@ export default function NewQuote({
           {materials.map((m, i) => (
             <div key={i} className="flex items-center gap-2">
               <input className={FIELD} placeholder="Material" value={m.name} onChange={(e) => setMat(i, { name: e.target.value })} />
-              <AmountInput className="h-[42px] w-14 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" title="Quantity" placeholder="qty" value={m.qty} onChange={(n) => setMat(i, { qty: n })} />
-              <AmountInput className="h-[42px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-brand-400" title="Unit price (£)" placeholder="£ unit" value={m.unitPrice} onChange={(n) => setMat(i, { unitPrice: n })} />
+              <AmountInput className="h-[42px] w-14 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" title="Quantity" placeholder="qty" value={m.qty} onChange={(n) => setMat(i, { qty: n })} />
+              <AmountInput className="h-[42px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" title="Unit price (£)" placeholder="£ unit" value={m.unitPrice} onChange={(n) => setMat(i, { unitPrice: n })} />
               <span className="w-20 shrink-0 text-right text-[13px] text-muted">{gbp(rowAmount(m))}</span>
               <button onClick={() => setMaterials((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove material"><Trash2 className="h-4 w-4" /></button>
             </div>
@@ -248,14 +248,14 @@ export default function NewQuote({
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-muted">
               Discount £
-              <AmountInput className="h-7 w-20 rounded-md border border-line bg-canvas px-1.5 text-right text-[12px] text-ink outline-none focus:border-brand-400" value={discount} min={0} onChange={(n) => setDiscount(n)} />
+              <AmountInput className="h-7 w-20 rounded-md border border-line bg-canvas px-1.5 text-right text-[12px] text-ink outline-none focus:border-ink/40" value={discount} min={0} onChange={(n) => setDiscount(n)} />
             </span>
             <span className="text-ink">−{gbp(Math.min(subtotal, Number(discount) || 0))}</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-muted">
               VAT
-              <AmountInput className="h-7 w-12 rounded-md border border-line bg-canvas px-1.5 text-right text-[12px] text-ink outline-none focus:border-brand-400" value={taxRate} min={0} onChange={(n) => setTaxRate(n)} />
+              <AmountInput className="h-7 w-12 rounded-md border border-line bg-canvas px-1.5 text-right text-[12px] text-ink outline-none focus:border-ink/40" value={taxRate} min={0} onChange={(n) => setTaxRate(n)} />
               %
             </span>
             <span className="text-ink">{gbp(tax)}</span>
