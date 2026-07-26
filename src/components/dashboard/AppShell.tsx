@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { PanelLeft, List } from "@/lib/icons";
+import { PanelLeft, List, Sparkles } from "@/lib/icons";
+import { TYPE } from "@/lib/type-scale";
+import { openAssistant } from "@/lib/assistant-events";
 import ProfileMenu from "./ProfileMenu";
 import GlobalSearch from "./GlobalSearch";
 import DashboardNav from "./DashboardNav";
@@ -30,6 +32,23 @@ function SidebarInner({ width }: { width: number }) {
           <ProfileMenu />
         </div>
         <GlobalSearch />
+      </div>
+      {/* Global "Ask SPARK" launcher (WEB-465). Home held the old command-bar entry
+          point; with Home gone, SPARK needs an always-available home. This opens the
+          non-modal assistant dock from anywhere via openAssistant() → OPEN_ASSISTANT_EVENT.
+          Neutral / onyx styling — NOT blue (blue is money-only). It lives here in the
+          shell (above DashboardNav) so it also shows in the Settings sidebar mode.
+          INTERIM placement — the permanent home for the SPARK launcher is a design call. */}
+      <div className="px-3 pt-2">
+        <button
+          type="button"
+          onClick={() => openAssistant()}
+          title="Ask SPARK"
+          className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 ${TYPE.navItem} text-muted transition-colors hover:bg-line hover:text-ink`}
+        >
+          <Sparkles size={15} strokeWidth={2} className="shrink-0" />
+          <span>Ask SPARK</span>
+        </button>
       </div>
       <div className="mt-1 flex-1 overflow-y-auto pb-2">
         <DashboardNav />

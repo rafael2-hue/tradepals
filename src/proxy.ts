@@ -60,13 +60,13 @@ const PROTECTED_PREFIXES = ["/dashboard", "/onboarding"];
 export async function proxy(req: NextRequest) {
   const { pathname, searchParams, search } = req.nextUrl;
 
-  // app.tradepals.co is the control center — land its root on the dashboard
-  // (which then redirects to /login if signed out), keeping it separate from
-  // the marketing site on the apex.
+  // app.tradepals.co is the control center — land its root on the Inbox (the
+  // post-login landing since Home was removed, WEB-465), which redirects to /login
+  // if signed out, keeping it separate from the marketing site on the apex.
   const host = req.headers.get("host") ?? "";
   if (host.startsWith("app.") && pathname === "/") {
     const url = req.nextUrl.clone();
-    url.pathname = "/dashboard";
+    url.pathname = "/dashboard/inbox";
     return NextResponse.redirect(url);
   }
 

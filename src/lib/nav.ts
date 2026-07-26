@@ -19,7 +19,6 @@ import {
   SlidersHorizontal,
   CreditCard,
   LayoutTemplate,
-  Home,
   type LucideIcon,
 } from "@/lib/icons";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
@@ -45,10 +44,9 @@ export type NavItem = {
 };
 
 const NAV: NavItem[] = [
-  // Home (WEB-451) — the PostHog-style launcher + command bar; the default landing
-  // after login and the top item of the sidebar. The AI assistant now lives here
-  // (the old bottom-right "Ask AI" pill was removed).
-  { href: "/dashboard/home", label: "Home", icon: Home, ticket: "WEB-451", section: "primary" },
+  // Home was removed (WEB-465) — Inbox is now the landing surface and the top item
+  // of the sidebar. SPARK moved off the old Home command bar to a global "Ask SPARK"
+  // launcher in the sidebar (see AppShell). Revisit Home only if customers ask.
   { href: "/dashboard/inbox", label: "Inbox", icon: Inbox, ticket: "WEB-97", section: "primary" },
   // Schedule sits directly under Inbox, above Workspace (WEB-129). All staff (WEB-201):
   // an employee sees only their own jobs; an admin sees everyone + a per-engineer filter.

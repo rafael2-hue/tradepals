@@ -78,7 +78,6 @@ export type AssistantIntent =
 // Pages the agent may open. Specific records use a detail path validated below.
 const NAV_PATHS = [
   "/dashboard",
-  "/dashboard/home",
   "/dashboard/inbox",
   "/dashboard/schedule",
   "/dashboard/jobs",
