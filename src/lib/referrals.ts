@@ -15,7 +15,7 @@ export type OutgoingReferral = {
   payout: number;
   createdAt: string | null;
 };
-export type IncomingReferral = { id: string; jobId: string; status: string; createdAt: string | null };
+export type IncomingReferral = { id: string; jobId: string; status: string; cut: number; createdAt: string | null };
 export type ReferralEarnings = { paid: number; pending: number; passedCount: number };
 
 export async function listOutgoingReferrals(ctx: AuthCtx): Promise<OutgoingReferral[]> {
@@ -39,13 +39,14 @@ export async function listIncomingReferrals(ctx: AuthCtx): Promise<IncomingRefer
   const supabase = await createClient();
   const { data } = await supabase
     .from("referrals")
-    .select("id, job_id, status, created_at")
+    .select("id, job_id, status, referrer_commission_rate, created_at")
     .eq("referee_id", ctx.userId)
     .order("created_at", { ascending: false });
   return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
     id: String(r.id),
     jobId: String(r.job_id),
     status: (r.status as string) ?? "active",
+    cut: Number(r.referrer_commission_rate ?? 0),
     createdAt: (r.created_at as string) ?? null,
   }));
 }

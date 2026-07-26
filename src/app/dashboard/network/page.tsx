@@ -1,10 +1,16 @@
 import Link from "next/link";
 import { ArrowRight } from "@/lib/icons";
 import { getAuthContext, requireTabAccess } from "@/lib/auth";
+import { deriveAccess } from "@/lib/access";
 import { listOutgoingReferrals, listIncomingReferrals, getReferralEarnings } from "@/lib/referrals";
+import { listJobs } from "@/lib/jobs";
 import OutgoingReferrals from "@/components/dashboard/OutgoingReferrals";
+import NetworkPassLead, { type ReferableJob } from "@/components/dashboard/NetworkPassLead";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 import Page from "@/components/dashboard/Page";
+
+// Jobs in a terminal stage aren't worth passing — a lead is early-stage work.
+const TERMINAL = new Set(["completed", "invoiced", "paid", "cancelled"]);
 
 export const dynamic = "force-dynamic";
 
@@ -27,16 +33,27 @@ export default async function NetworkPage() {
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 
-  const [outgoing, incoming, earnings] = await Promise.all([
+  const canPass = deriveAccess(ctx).can("pass_leads");
+
+  const [outgoing, incoming, earnings, jobs] = await Promise.all([
     listOutgoingReferrals(ctx),
     listIncomingReferrals(ctx),
     getReferralEarnings(ctx),
+    canPass ? listJobs(ctx) : Promise.resolve([]),
   ]);
+
+  const referable: ReferableJob[] = jobs
+    .filter((j) => !TERMINAL.has(j.status))
+    .map((j) => ({
+      id: j.id,
+      label: `${j.jobSummary || "Untitled job"}${j.customer ? ` · ${j.customer}` : ""}`,
+    }));
 
   return (
     <Page
       breadcrumb={[{ label: "Settings", href: "/dashboard/settings" }, { label: "Referrals" }]}
       title="Network"
+      actions={canPass ? <NetworkPassLead jobs={referable} /> : undefined}
     >
       <RealtimeRefresh subs={[{ table: "referrals" }]} />
       <div className="grid gap-4 sm:grid-cols-3">
@@ -44,6 +61,9 @@ export default async function NetworkPage() {
         <Tile label="Pending" value={gbp(earnings.pending)} sub="awaiting the job being paid" />
         <Tile label="Leads passed" value={String(earnings.passedCount)} />
       </div>
+      <p className="mt-3 text-[12px] text-faint">
+        You set a referral cut of 1&ndash;30% each time you pass a lead (10% by default). You earn it when the customer pays the job.
+      </p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         {/* Leads passed to me */}
@@ -63,6 +83,7 @@ export default async function NetworkPage() {
                       <p className="text-[13px] text-ink">Lead received</p>
                       <p className="text-[12px] text-faint">
                         <span className="capitalize">{r.status}</span>
+                        {r.cut ? ` · ${Math.round(r.cut * 100)}% referral fee` : ""}
                         {r.createdAt ? ` · ${new Date(r.createdAt).toLocaleDateString("en-GB")}` : ""}
                       </p>
                     </div>
