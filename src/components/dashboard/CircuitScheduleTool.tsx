@@ -44,6 +44,10 @@ function emptyCircuit(n: number): CertCircuitInput {
     conductorSizeCpc: "",
     rcdPresent: false,
     rcdRating: undefined,
+    // Test-result columns aren't captured on the schedule (design/legend doc).
+    ocpdType: "",
+    rcdButton: "",
+    afddButton: "",
     polarity: false,
     observations: "",
   };

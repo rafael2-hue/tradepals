@@ -48,6 +48,9 @@ function normalise(raw: unknown): CertCircuitInput {
     rcdPresent: Boolean(o.rcdPresent),
     rcdRating: num("rcdRating"),
     // Test-result fields aren't captured here — the schedule is a design/legend doc.
+    ocpdType: "",
+    rcdButton: "",
+    afddButton: "",
     polarity: false,
     observations: "",
   };
