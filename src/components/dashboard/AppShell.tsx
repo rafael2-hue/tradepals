@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { PanelLeft, PanelRight, List, Sparkles } from "@/lib/icons";
+import { PanelLeft, PanelRight, Sparkles } from "@/lib/icons";
 import { TYPE } from "@/lib/type-scale";
-import { openAssistant } from "@/lib/assistant-events";
 import { SidebarCtx } from "./sidebar-context";
 import ProfileMenu from "./ProfileMenu";
 import GlobalSearch from "./GlobalSearch";
@@ -12,6 +11,7 @@ import DashboardNav from "./DashboardNav";
 import HelpMenu from "./HelpMenu";
 import FeedbackButton from "./FeedbackButton";
 import AssistantDock from "./AssistantDock";
+import MobileTabBar from "./MobileTabBar";
 
 /**
  * App shell (WEB-103 + WEB-100): the gray canvas frame + a resizable/collapsible
@@ -216,8 +216,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <SidebarInner width={collapsed ? RAIL : width} collapsed={collapsed} onToggle={toggle} />
       </div>
 
-      {/* Canvas area — extra bottom gutter houses the Ask widget (WEB-139, rule #1). */}
-      <div className="relative min-w-0 flex-1 overflow-hidden p-2 sm:p-3">
+      {/* Canvas area — extra bottom gutter houses the Ask widget (WEB-139, rule #1).
+          Below lg the bottom tab bar sits over the viewport bottom, so the canvas
+          gets extra bottom padding there to keep content clear of it. */}
+      <div className="relative min-w-0 flex-1 overflow-hidden p-2 pb-[calc(3.25rem+env(safe-area-inset-bottom))] sm:p-3 sm:pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-3">
         {/* Resize handle aligned to the white square's left edge + height (WEB-156).
             Anchored at the container's left padding (= the square's edge): w-4/w-6 with
             mx-auto centres the hover line on the edge (8px / 12px); top-2/3 → bottom-16
@@ -264,17 +266,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             `[` also toggles it. Collapse = icon rail, so no in-canvas toggle needed. */}
       </div>
 
-      {/* Narrow / mobile (below lg): a persistent hamburger + overlay drawer, so the
-          nav is openable at ANY width (WEB-145). Desktop path is unchanged. */}
-      <button
-        type="button"
-        onClick={() => setMobileOpen(true)}
-        aria-label="Open navigation"
-        title="Open navigation"
-        className="fixed left-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-lg bg-paper text-muted shadow-button hover:text-ink lg:hidden"
-      >
-        <List className="h-5 w-5" />
-      </button>
+      {/* Narrow / mobile (below lg): a native-app style bottom tab bar is the primary
+          nav; its "More" opens the full overlay drawer (all nav + profile + search +
+          help). Desktop path is unchanged (in-flow sidebar). */}
+      <MobileTabBar onMore={() => setMobileOpen(true)} />
       {mobileOpen ? (
         <div
           className="fixed inset-0 z-40 bg-ink/40 lg:hidden"

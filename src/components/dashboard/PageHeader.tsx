@@ -31,8 +31,9 @@ export default function PageHeader({
           the cluster itself wraps too. On wide screens everything sits on one line,
           so desktop is unchanged. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {/* pl on mobile clears the fixed nav hamburger (WEB-145); none on lg. */}
-        <div className="flex min-w-0 items-center gap-2.5 pl-9 lg:pl-0">
+        {/* Nav moved to a bottom tab bar on mobile, so the breadcrumb starts at the
+            left edge again (no top-left hamburger to clear). */}
+        <div className="flex min-w-0 items-center gap-2.5">
           <Breadcrumb items={breadcrumb} />
           {titleAccessory}
           {tabs}
