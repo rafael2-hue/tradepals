@@ -19,7 +19,7 @@ const NAV_LINKS = [
 
 export function SiteTopBar() {
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-paper/80 backdrop-blur">
+    <header className="sticky top-0 z-50 bg-paper/80 backdrop-blur">
       <div className="mx-auto flex h-[60px] w-full max-w-6xl items-center gap-4 px-6 sm:px-10">
         {/* Logo (left) */}
         <Link href="/" className="flex items-center gap-2">
@@ -45,7 +45,7 @@ export function SiteTopBar() {
         <div className="ml-auto lg:ml-0">
           <Link
             href="/support"
-            className="rounded-lg bg-ink px-4 py-2 text-[14px] font-semibold text-paper shadow-soft transition-opacity hover:opacity-90"
+            className="rounded-xl bg-ink px-4 py-2 text-[14px] font-semibold text-paper transition-opacity hover:opacity-90"
           >
             Contact us
           </Link>
@@ -83,7 +83,7 @@ const FOOTER_COLS: { title: string; links: { label: string; href: string }[] }[]
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line bg-canvas">
+    <footer className="bg-canvas">
       <div className="mx-auto w-full max-w-6xl px-6 py-14 sm:px-10">
         <div className="grid gap-10 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
           {/* Logo + newsletter + social (left) */}
@@ -110,11 +110,11 @@ export function SiteFooter() {
                   required
                   placeholder="you@company.co.uk"
                   aria-label="Email address"
-                  className="h-9 w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none transition-colors placeholder:text-faint focus:border-ink/40"
+                  className="h-9 w-full rounded-xl bg-paper px-3 text-[13px] text-ink outline-none ring-0 transition-shadow placeholder:text-faint focus:ring-2 focus:ring-ink/15"
                 />
                 <button
                   type="submit"
-                  className="h-9 shrink-0 rounded-lg bg-ink px-3.5 text-[13px] font-semibold text-paper transition-opacity hover:opacity-90"
+                  className="h-9 shrink-0 rounded-xl bg-ink px-3.5 text-[13px] font-semibold text-paper transition-opacity hover:opacity-90"
                 >
                   Subscribe
                 </button>
@@ -147,7 +147,7 @@ export function SiteFooter() {
         </div>
 
         {/* Legal / credits row */}
-        <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-line pt-6 text-[13px] text-faint sm:flex-row">
+        <div className="mt-12 flex flex-col items-center justify-between gap-3 text-[13px] text-faint sm:flex-row">
           <p>© 2026 TradePals. All rights reserved.</p>
           <p className="font-medium text-muted">Built to BS 7671 (18th Edition) · Payments by Stripe · UK-built</p>
         </div>
@@ -159,7 +159,7 @@ export function SiteFooter() {
 /** Social icon links (placeholder hrefs — set the real profiles before launch). */
 function SocialLinks() {
   const cls =
-    "flex h-8 w-8 items-center justify-center rounded-md border border-line bg-paper text-muted shadow-button transition-colors hover:text-ink";
+    "flex h-8 w-8 items-center justify-center rounded-lg bg-paper text-muted transition-colors hover:text-ink";
   return (
     <div className="flex items-center gap-2">
       <a href="#" aria-label="TradePals on X" className={cls}>
