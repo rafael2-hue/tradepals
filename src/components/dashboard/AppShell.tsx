@@ -207,21 +207,25 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-canvas">
-      {/* In-flow sidebar (desktop). Collapsed → a narrow icon rail (RAIL), not hidden. */}
-      <div
-        style={{ width: collapsed ? RAIL : width }}
-        className="relative hidden shrink-0 lg:block"
-      >
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-canvas">
+      {/* Row: sidebar + canvas. The mobile tab bar is a sibling BELOW this row (in
+          normal flow), so the white square can never render under the icons — no
+          fixed overlay, no iOS 100vh / safe-area overlap. Desktop: the tab bar is
+          lg:hidden (zero height), so this row fills the screen as before. */}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {/* In-flow sidebar (desktop). Collapsed → a narrow icon rail (RAIL), not hidden. */}
+        <div
+          style={{ width: collapsed ? RAIL : width }}
+          className="relative hidden shrink-0 lg:block"
+        >
         <SidebarInner width={collapsed ? RAIL : width} collapsed={collapsed} onToggle={toggle} />
       </div>
 
-      {/* Canvas area — extra bottom gutter houses the Ask widget (WEB-139, rule #1).
-          Below lg the surfaceless bottom tab bar (~52px) sits over the viewport bottom;
-          the canvas gets a taller bottom gutter there (bar height + a clear gap) so the
-          white square lifts and the icons sit on the app background beneath it, not
-          hugging the square's edge. */}
-      <div className="relative min-w-0 flex-1 overflow-hidden p-2 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:p-3 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-3">
+      {/* Canvas area. The tab bar is a sibling below this row, so the white square's
+          bottom edge sits above the icons automatically — the padding here is just the
+          gap between the square and the tab bar (a touch larger below lg for breathing
+          room). */}
+      <div className="relative min-w-0 flex-1 overflow-hidden p-2 pb-4 sm:p-3 sm:pb-4 lg:pb-3">
         {/* Resize handle aligned to the white square's left edge + height (WEB-156).
             Anchored at the container's left padding (= the square's edge): w-4/w-6 with
             mx-auto centres the hover line on the edge (8px / 12px); top-2/3 → bottom-16
@@ -266,11 +270,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* The sidebar collapse control lives in the sidebar footer (above Feedback);
             `[` also toggles it. Collapse = icon rail, so no in-canvas toggle needed. */}
+        </div>
       </div>
 
-      {/* Narrow / mobile (below lg): a native-app style bottom tab bar is the primary
-          nav; its "More" opens the full overlay drawer (all nav + profile + search +
-          help). Desktop path is unchanged (in-flow sidebar). */}
+      {/* Mobile / tablet (below lg): the bottom tab bar as an in-flow row at the very
+          bottom (surfaceless — icons on the app background). "More" opens the full
+          drawer. Desktop: lg:hidden collapses this row to zero height. */}
       <MobileTabBar onMore={() => setMobileOpen(true)} />
       {mobileOpen ? (
         <div

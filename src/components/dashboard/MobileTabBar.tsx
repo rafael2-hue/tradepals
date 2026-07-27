@@ -56,9 +56,10 @@ export default function MobileTabBar({ onMore }: { onMore: () => void }) {
   return (
     <nav
       aria-label="Primary"
-      // No surface of its own — the icons sit directly on the app background; the
-      // white canvas square floats just above them (bottom gutter in AppShell).
-      className="fixed inset-x-0 bottom-0 z-30 flex items-stretch pb-[env(safe-area-inset-bottom)] lg:hidden"
+      // In-flow row at the very bottom (a flex sibling below the canvas in AppShell),
+      // NOT a fixed overlay — so the white square's bottom always sits above the icons.
+      // Surfaceless: no background of its own, so the icons sit on the app background.
+      className="flex shrink-0 items-stretch pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       {items.map((item) => {
         const active =
