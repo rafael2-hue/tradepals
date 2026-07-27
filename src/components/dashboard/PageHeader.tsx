@@ -32,7 +32,7 @@ export default function PageHeader({
           so desktop is unchanged. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {/* pl on mobile clears the fixed nav hamburger (WEB-145); none on lg. */}
-        <div className="flex min-w-0 items-center gap-3 pl-9 lg:pl-0">
+        <div className="flex min-w-0 items-center gap-2.5 pl-9 lg:pl-0">
           <Breadcrumb items={breadcrumb} />
           {titleAccessory}
           {tabs}

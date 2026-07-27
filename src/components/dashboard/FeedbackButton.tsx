@@ -5,6 +5,7 @@ import SpeechRecognition, { useSpeechRecognition } from "react-speech-recognitio
 import { ChatCircleText, ChevronUp, Loader2, Check, Mic } from "@/lib/icons";
 import { TYPE } from "@/lib/type-scale";
 import { submitFeedback } from "@/app/dashboard/feedback/actions";
+import { useSidebarCollapsed } from "./sidebar-context";
 
 /**
  * In-app feedback (WEB-197) — a permanent, always-available control above Help & resources.
@@ -18,6 +19,7 @@ const KINDS = [
 ] as const;
 
 export default function FeedbackButton() {
+  const collapsed = useSidebarCollapsed();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<string>("issue");
   const [message, setMessage] = useState("");
@@ -167,11 +169,21 @@ export default function FeedbackButton() {
       ) : null}
       <button
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-[var(--footer-row)] w-full items-center gap-2.5 rounded-xl px-3 ${TYPE.item} text-muted hover:bg-paper hover:text-ink`}
+        title={collapsed ? "Feedback" : undefined}
+        aria-label={collapsed ? "Feedback" : undefined}
+        className={
+          collapsed
+            ? "flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink"
+            : `flex h-[var(--footer-row)] w-full items-center gap-2.5 rounded-xl px-3 ${TYPE.item} text-muted hover:bg-paper hover:text-ink`
+        }
       >
-        <ChatCircleText size={14} className="shrink-0" />
-        <span className="flex-1 text-left">Feedback</span>
-        <ChevronUp className={`h-3.5 w-3.5 text-faint transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChatCircleText size={collapsed ? 16 : 14} className="shrink-0" />
+        {!collapsed ? (
+          <>
+            <span className="flex-1 text-left">Feedback</span>
+            <ChevronUp className={`h-3.5 w-3.5 text-faint transition-transform ${open ? "rotate-180" : ""}`} />
+          </>
+        ) : null}
       </button>
     </div>
   );

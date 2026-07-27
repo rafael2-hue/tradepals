@@ -7,6 +7,7 @@ import { ChevronLeft, Search } from "@/lib/icons";
 import { settingsGroups } from "@/lib/nav";
 import { TYPE } from "@/lib/type-scale";
 import { useAuth } from "./AuthProvider";
+import { useSidebarCollapsed } from "./sidebar-context";
 
 /**
  * Settings side-navigation (WEB-174). When in Settings the sidebar swaps to this:
@@ -17,6 +18,7 @@ import { useAuth } from "./AuthProvider";
 export default function SettingsNav() {
   const pathname = usePathname();
   const { ctx } = useAuth();
+  const collapsed = useSidebarCollapsed();
   const [q, setQ] = useState("");
 
   const groups = settingsGroups(ctx);
@@ -26,6 +28,43 @@ export default function SettingsNav() {
         .map((g) => ({ ...g, items: g.items.filter((i) => i.label.toLowerCase().includes(needle)) }))
         .filter((g) => g.items.length > 0)
     : groups;
+
+  // Icon-rail variant: "back" + each setting as a centred icon; no search box, no
+  // group headers (labels live in the tooltip). Groups separate by spacing only.
+  if (collapsed) {
+    return (
+      <nav className="flex flex-col items-center gap-1 px-2">
+        <Link
+          href="/dashboard/inbox"
+          title="Back to workspace"
+          aria-label="Back to workspace"
+          className={`flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-line hover:text-ink`}
+        >
+          <ChevronLeft size={16} strokeWidth={2} className="shrink-0" />
+        </Link>
+        {groups.map((g) => (
+          <div key={g.title} className="mt-2 flex flex-col items-center gap-1">
+            {g.items.map((item) => {
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={item.label}
+                  aria-label={item.label}
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                    active ? "bg-line text-ink" : "text-muted hover:bg-line hover:text-ink"
+                  }`}
+                >
+                  <item.icon size={16} strokeWidth={2} className="shrink-0" />
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+    );
+  }
 
   return (
     <nav className="flex flex-col gap-2 px-3">

@@ -8,6 +8,7 @@ import { useAuth } from "./AuthProvider";
 import { signOut } from "@/app/dashboard/actions";
 import { resetAnalytics } from "@/lib/analytics/client";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import { useSidebarCollapsed } from "./sidebar-context";
 
 /**
  * Log out button. It sits inside the Menu panel, which closes on any click
@@ -42,12 +43,20 @@ function LogoutButton() {
  */
 export default function ProfileMenu() {
   const { ctx, isAdmin } = useAuth();
+  const collapsed = useSidebarCollapsed();
   const initial = (ctx.businessName[0] || "T").toUpperCase();
   const itemCls = `flex items-center whitespace-nowrap px-4 py-2.5 ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`;
 
   return (
     <Menu>
-      <MenuButton className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-paper">
+      <MenuButton
+        title={collapsed ? ctx.businessName : undefined}
+        className={
+          collapsed
+            ? "flex h-9 w-9 items-center justify-center rounded-lg hover:bg-paper"
+            : "flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-paper"
+        }
+      >
         {(open) => (
           <>
             {/* WEB-416 — a rounded-square onyx tile (matches the mock's profile mark),
@@ -61,12 +70,16 @@ export default function ProfileMenu() {
                 {initial}
               </span>
             )}
-            <span className={`min-w-0 flex-1 truncate text-left ${TYPE.trigger} text-ink`}>
-              {ctx.businessName}
-            </span>
-            <ChevronDown
-              className={`h-3.5 w-3.5 shrink-0 text-faint transition-transform ${open ? "rotate-180" : ""}`}
-            />
+            {!collapsed ? (
+              <>
+                <span className={`min-w-0 flex-1 truncate text-left ${TYPE.trigger} text-ink`}>
+                  {ctx.businessName}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 text-faint transition-transform ${open ? "rotate-180" : ""}`}
+                />
+              </>
+            ) : null}
           </>
         )}
       </MenuButton>

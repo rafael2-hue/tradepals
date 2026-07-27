@@ -14,6 +14,7 @@ import {
 import { TYPE } from "@/lib/type-scale";
 import { CHANGELOG } from "@/lib/changelog";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import { useSidebarCollapsed } from "./sidebar-context";
 
 /**
  * Bottom-left help & resources menu (WEB-82). Built on the Menu primitive
@@ -29,18 +30,28 @@ const ITEMS = [
 ];
 
 export default function HelpMenu() {
+  const collapsed = useSidebarCollapsed();
   return (
     <Menu>
       <MenuButton
-        className={`flex h-[var(--footer-row)] w-full items-center gap-2.5 rounded-xl px-3 ${TYPE.item} text-muted hover:bg-paper hover:text-ink`}
+        title={collapsed ? "Help & resources" : undefined}
+        className={
+          collapsed
+            ? "flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink"
+            : `flex h-[var(--footer-row)] w-full items-center gap-2.5 rounded-xl px-3 ${TYPE.item} text-muted hover:bg-paper hover:text-ink`
+        }
       >
         {(open) => (
           <>
-            <HelpCircle size={14} strokeWidth={2} className="shrink-0" />
-            <span className="flex-1 text-left">Help &amp; resources</span>
-            <ChevronUp
-              className={`h-3.5 w-3.5 text-faint transition-transform ${open ? "rotate-180" : ""}`}
-            />
+            <HelpCircle size={collapsed ? 16 : 14} strokeWidth={2} className="shrink-0" />
+            {!collapsed ? (
+              <>
+                <span className="flex-1 text-left">Help &amp; resources</span>
+                <ChevronUp
+                  className={`h-3.5 w-3.5 text-faint transition-transform ${open ? "rotate-180" : ""}`}
+                />
+              </>
+            ) : null}
           </>
         )}
       </MenuButton>

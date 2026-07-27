@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { PanelLeft, List, Sparkles } from "@/lib/icons";
+import { PanelLeft, PanelRight, List, Sparkles } from "@/lib/icons";
 import { TYPE } from "@/lib/type-scale";
 import { openAssistant } from "@/lib/assistant-events";
+import { SidebarCtx } from "./sidebar-context";
 import ProfileMenu from "./ProfileMenu";
 import GlobalSearch from "./GlobalSearch";
 import DashboardNav from "./DashboardNav";
@@ -17,47 +18,107 @@ import AssistantDock from "./AssistantDock";
  * sidebar, Linear-style.
  *  • The resize handle IS the canvas's left edge — drag to resize, click to collapse.
  *  • `[` toggles collapse; width + collapsed state persist in localStorage.
- *  • When collapsed: a panel-toggle button shows top-left inside the canvas, and
- *    hovering the far-left screen edge peeks the sidebar as an auto-hiding overlay.
+ *  • Collapse = an icon-only RAIL (~56px), NOT hidden: the sidebar stays visible
+ *    showing just centred icons (labels via tooltip). The collapse/expand control
+ *    is the footer button (above Feedback); desktop (lg) only.
  */
 const MIN = 180;
 const MAX = 400;
 const DEFAULT = 248;
+const RAIL = 56; // collapsed icon-rail width
 
-function SidebarInner({ width }: { width: number }) {
+function SidebarInner({
+  width,
+  collapsed,
+  onToggle,
+}: {
+  width: number;
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
   return (
-    <div className="flex h-full flex-col" style={{ width }}>
-      <div className="flex items-center gap-1 px-3 pt-4">
-        <div className="min-w-0 flex-1">
-          <ProfileMenu />
-        </div>
-        <GlobalSearch />
-      </div>
-      {/* Global "Ask SPARK" launcher (WEB-465). Home held the old command-bar entry
-          point; with Home gone, SPARK needs an always-available home. This opens the
-          non-modal assistant dock from anywhere via openAssistant() → OPEN_ASSISTANT_EVENT.
-          Neutral / onyx styling — NOT blue (blue is money-only). It lives here in the
-          shell (above DashboardNav) so it also shows in the Settings sidebar mode.
-          INTERIM placement — the permanent home for the SPARK launcher is a design call. */}
-      <div className="px-3 pt-2">
-        <button
-          type="button"
-          onClick={() => openAssistant()}
-          title="Ask SPARK"
-          className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 ${TYPE.navItem} text-muted transition-colors hover:bg-line hover:text-ink`}
+    <SidebarCtx.Provider value={{ collapsed }}>
+      <div className="flex h-full flex-col" style={{ width }}>
+        {/* Profile + search. Rail: stacked + centred, icon-only. */}
+        <div
+          className={
+            collapsed
+              ? "flex flex-col items-center gap-1 px-2 pt-4"
+              : "flex items-center gap-1 px-3 pt-4"
+          }
         >
-          <Sparkles size={15} strokeWidth={2} className="shrink-0" />
-          <span>Ask SPARK</span>
-        </button>
+          <div className={collapsed ? "" : "min-w-0 flex-1"}>
+            <ProfileMenu />
+          </div>
+          <GlobalSearch />
+        </div>
+        {/* Global "Ask SPARK" launcher (WEB-465). Home held the old command-bar entry
+            point; with Home gone, SPARK needs an always-available home. This opens the
+            non-modal assistant dock from anywhere via openAssistant() → OPEN_ASSISTANT_EVENT.
+            Neutral / onyx styling — NOT blue (blue is money-only). It lives here in the
+            shell (above DashboardNav) so it also shows in the Settings sidebar mode.
+            In the rail it collapses to just the Sparkles icon (no "Coming soon" pill).
+            INTERIM placement — the permanent home for the SPARK launcher is a design call. */}
+        <div className={collapsed ? "flex justify-center px-2 pt-2" : "px-3 pt-2"}>
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            title={collapsed ? "Ask SPARK — coming soon" : "Coming soon"}
+            className={
+              collapsed
+                ? "flex h-9 w-9 cursor-default select-none items-center justify-center rounded-lg text-faint"
+                : `flex w-full cursor-default select-none items-center gap-2.5 rounded-lg px-2 py-1.5 ${TYPE.navItem} text-faint`
+            }
+          >
+            <Sparkles size={collapsed ? 16 : 15} strokeWidth={2} className="shrink-0" />
+            {!collapsed ? (
+              <>
+                <span>Ask SPARK</span>
+                <span className="ml-auto rounded-full bg-brand-500 px-1.5 py-0.5 text-[10px] font-medium leading-none text-white">
+                  Coming soon
+                </span>
+              </>
+            ) : null}
+          </button>
+        </div>
+        <div className="mt-1 flex-1 overflow-y-auto pb-2">
+          <DashboardNav />
+        </div>
+        <div
+          className={
+            collapsed
+              ? "flex shrink-0 flex-col items-center px-2 pt-2 pb-[var(--footer-y)]"
+              : "shrink-0 px-3 pt-2 pb-[var(--footer-y)]"
+          }
+        >
+          {/* Collapse / expand — the primary collapse control (icon-rail). Desktop
+              only; the mobile drawer never collapses. Sits directly above Feedback. */}
+          <button
+            type="button"
+            onClick={onToggle}
+            title={collapsed ? "Expand sidebar  [" : "Collapse sidebar  ["}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={
+              collapsed
+                ? "hidden h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink lg:flex"
+                : `hidden h-[var(--footer-row)] w-full items-center gap-2.5 rounded-xl px-3 ${TYPE.item} text-muted hover:bg-paper hover:text-ink lg:flex`
+            }
+          >
+            {collapsed ? (
+              <PanelRight size={16} strokeWidth={2} className="shrink-0" />
+            ) : (
+              <>
+                <PanelLeft size={14} strokeWidth={2} className="shrink-0" />
+                <span className="flex-1 text-left">Collapse</span>
+              </>
+            )}
+          </button>
+          <FeedbackButton />
+          <HelpMenu />
+        </div>
       </div>
-      <div className="mt-1 flex-1 overflow-y-auto pb-2">
-        <DashboardNav />
-      </div>
-      <div className="shrink-0 px-3 pt-2 pb-[var(--footer-y)]">
-        <FeedbackButton />
-        <HelpMenu />
-      </div>
-    </div>
+    </SidebarCtx.Provider>
   );
 }
 
@@ -66,7 +127,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
-  const [peek, setPeek] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false); // narrow / mobile drawer (WEB-145)
   const widthRef = useRef(DEFAULT);
   const pathname = usePathname();
@@ -95,7 +155,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggle = useCallback(() => {
-    setPeek(false);
     setTransitioning(true);
     setCollapsed((c) => {
       const next = !c;
@@ -149,18 +208,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen overflow-hidden bg-canvas">
-      {/* In-flow sidebar (desktop). Width 0 when collapsed. */}
+      {/* In-flow sidebar (desktop). Collapsed → a narrow icon rail (RAIL), not hidden. */}
       <div
-        style={{ width: collapsed ? 0 : width }}
+        style={{ width: collapsed ? RAIL : width }}
         className={`relative hidden shrink-0 lg:block ${
-          collapsed || transitioning || dragging ? "overflow-hidden" : ""
+          transitioning || dragging ? "overflow-hidden" : ""
         } ${dragging ? "" : "transition-[width] duration-200 ease-out"}`}
       >
-        <SidebarInner width={width} />
+        <SidebarInner width={collapsed ? RAIL : width} collapsed={collapsed} onToggle={toggle} />
       </div>
 
       {/* Canvas area — extra bottom gutter houses the Ask widget (WEB-139, rule #1). */}
-      <div className="relative min-w-0 flex-1 overflow-hidden p-2 pb-16 sm:p-3 sm:pb-16">
+      <div className="relative min-w-0 flex-1 overflow-hidden p-2 sm:p-3">
         {/* Resize handle aligned to the white square's left edge + height (WEB-156).
             Anchored at the container's left padding (= the square's edge): w-4/w-6 with
             mx-auto centres the hover line on the edge (8px / 12px); top-2/3 → bottom-16
@@ -170,7 +229,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div
             onMouseDown={onHandleMouseDown}
             title="Drag to resize · Click to collapse  ["
-            className="group absolute bottom-16 left-0 top-2 z-30 hidden w-4 cursor-col-resize sm:top-3 sm:w-6 lg:block"
+            className="group absolute bottom-2 left-0 top-2 z-30 hidden w-4 cursor-col-resize sm:bottom-3 sm:top-3 sm:w-6 lg:block"
           >
             {/* Hover hint (WEB-143/156): a thin line in the standard `line` grey, inset
                 from top/bottom so it stays clear of the square's rounded corners. The
@@ -203,18 +262,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {/* Assistant launcher — pinned bottom-right in the canvas bottom gutter (WEB-139). */}
         <AssistantDock />
 
-        {/* Toggle button inside the canvas, top-left, when collapsed */}
-        {collapsed ? (
-          <button
-            type="button"
-            onClick={toggle}
-            title="Open sidebar  ["
-            aria-label="Open sidebar"
-            className="absolute left-5 top-5 z-40 hidden h-9 w-9 items-center justify-center rounded-lg border border-line bg-paper text-muted hover:text-ink lg:flex"
-          >
-            <PanelLeft className="h-4 w-4" />
-          </button>
-        ) : null}
+        {/* The sidebar collapse control lives in the sidebar footer (above Feedback);
+            `[` also toggles it. Collapse = icon rail, so no in-canvas toggle needed. */}
       </div>
 
       {/* Narrow / mobile (below lg): a persistent hamburger + overlay drawer, so the
@@ -245,28 +294,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <SidebarInner width={width} />
+        <SidebarInner width={width} collapsed={false} onToggle={toggle} />
       </div>
-
-      {/* Hover-to-peek when collapsed: far-left trigger + sliding overlay (auto-hides) */}
-      {collapsed ? (
-        <>
-          <div
-            onMouseEnter={() => setPeek(true)}
-            className="fixed inset-y-0 left-0 z-40 hidden w-3 lg:block"
-            aria-hidden
-          />
-          <div
-            onMouseLeave={() => setPeek(false)}
-            style={{ width }}
-            className={`fixed inset-y-0 left-0 z-50 hidden bg-canvas shadow-lift transition-transform duration-200 ease-out lg:block ${
-              peek ? "translate-x-0" : "-translate-x-full"
-            }`}
-          >
-            <SidebarInner width={width} />
-          </div>
-        </>
-      ) : null}
     </div>
   );
 }
