@@ -217,10 +217,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Canvas area — extra bottom gutter houses the Ask widget (WEB-139, rule #1).
-          Below lg the surfaceless bottom tab bar sits over the viewport bottom; the
-          canvas gets extra bottom padding there so the white square floats just above
-          the icons (no shared bar surface). */}
-      <div className="relative min-w-0 flex-1 overflow-hidden p-2 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:p-3 sm:pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-3">
+          Below lg the surfaceless bottom tab bar (~52px) sits over the viewport bottom;
+          the canvas gets a taller bottom gutter there (bar height + a clear gap) so the
+          white square lifts and the icons sit on the app background beneath it, not
+          hugging the square's edge. */}
+      <div className="relative min-w-0 flex-1 overflow-hidden p-2 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:p-3 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-3">
         {/* Resize handle aligned to the white square's left edge + height (WEB-156).
             Anchored at the container's left padding (= the square's edge): w-4/w-6 with
             mx-auto centres the hover line on the edge (8px / 12px); top-2/3 → bottom-16
