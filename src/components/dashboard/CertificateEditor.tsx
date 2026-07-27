@@ -176,9 +176,15 @@ export default function CertificateEditor({
     }
   }
 
+  /** Persist the current editor state and resolve — shared by the Save button and the
+   *  save-before-download flow (so the PDF always reflects what's on screen). */
+  function persist(): Promise<{ error: string | null }> {
+    return saveCertificate(id, f);
+  }
+
   function save() {
     start(async () => {
-      const { error } = await saveCertificate(id, f);
+      const { error } = await persist();
       if (error) toast.error(error);
       else {
         toast.success("Certificate saved");
@@ -228,6 +234,7 @@ export default function CertificateEditor({
           onAudio={fillFromAudio}
           onImages={fillFromImages}
           onSave={save}
+          onPersist={persist}
           saving={pending}
         />
       </HeaderSlot>

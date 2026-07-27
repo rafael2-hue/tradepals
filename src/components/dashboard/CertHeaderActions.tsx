@@ -53,16 +53,21 @@ export default function CertHeaderActions({
   onAudio,
   onImages,
   onSave,
+  onPersist,
   saving,
 }: {
   certId: string;
   onAudio: (audio: AudioCapture) => Promise<AssistResult>;
   onImages: (images: { base64: string; mime: string }[]) => Promise<AssistResult>;
   onSave: () => void;
+  /** Persist the current editor state and resolve — used to save-before-download so the
+   *  PDF (which renders from the saved row) reflects exactly what's on screen. */
+  onPersist: () => Promise<{ error: string | null }>;
   saving: boolean;
 }) {
   const mic = useMicRecorder();
   const [busy, setBusy] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // 1 · Autofill with AI — one button records, and on the second press stops + fills.
@@ -103,15 +108,33 @@ export default function CertHeaderActions({
     setBusy(false);
   }
 
-  // 4 · Download (WEB-434) — open a genuine `application/pdf` in a new tab so the browser's
-  // native PDF viewer opens it (its own download button, no print screen). The server route
-  // renders the SAME CertForm template to PDF via headless Chromium; Content-Disposition
-  // (WEB-435) sets the "{number} – {type}.pdf" filename.
-  function download() {
-    window.open(`/pdf/certificate/${certId}/pdf`, "_blank", "noopener,noreferrer");
+  // 4 · Download (WEB-434) — SAVE the current form first, THEN open a genuine
+  // `application/pdf` in a new tab. The PDF route renders from the saved row, so without a
+  // save-first the download reflected the last-saved (often empty) state, not what's on
+  // screen (the "PDF didn't fill in" bug). The blank tab is opened synchronously inside the
+  // click gesture so it isn't popup-blocked; we point it at the PDF once the save resolves.
+  async function download() {
+    if (downloading) return;
+    const win = window.open("", "_blank");
+    if (win) {
+      win.document.write(
+        "<!doctype html><title>Preparing…</title><body style='margin:0;font:14px -apple-system,system-ui,sans-serif;color:#555;display:flex;align-items:center;justify-content:center;height:100vh'>Preparing your certificate…</body>",
+      );
+    }
+    setDownloading(true);
+    const { error } = await onPersist();
+    setDownloading(false);
+    if (error) {
+      toast.error(error);
+      win?.close();
+      return;
+    }
+    const url = `/pdf/certificate/${certId}/pdf`;
+    if (win) win.location.href = url;
+    else window.open(url, "_blank", "noopener,noreferrer"); // fallback if the tab was blocked
   }
 
-  const working = busy || saving;
+  const working = busy || saving || downloading;
 
   return (
     <div className="flex items-center gap-2">
@@ -180,16 +203,17 @@ export default function CertHeaderActions({
         {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Save certificate
       </button>
 
-      {/* 4 · Download certificate */}
+      {/* 4 · Download certificate (saves first, then opens the PDF) */}
       <button
         type="button"
         onClick={download}
-        disabled={mic.recording}
+        disabled={mic.recording || working}
         title="Download certificate as PDF"
         aria-label="Download certificate"
         className={DOWNLOAD_BTN}
       >
-        <Download className="h-3.5 w-3.5" /> Download
+        {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}{" "}
+        {downloading ? "Preparing…" : "Download"}
       </button>
     </div>
   );

@@ -127,30 +127,36 @@ export default function SpecialistCertEditor({
     return { ok: true };
   };
 
+  /** Persist the current editor state and resolve — shared by the Save button and the
+   *  save-before-download flow (so the PDF always reflects what's on screen). */
+  function persist(): Promise<{ error: string | null }> {
+    const payload: SpecialistCertFields = {
+      status,
+      certificate_number: hdr.certificate_number ?? "",
+      client_name: hdr.client_name ?? "",
+      client_address: hdr.client_address ?? "",
+      client_phone: hdr.client_phone ?? "",
+      client_email: hdr.client_email ?? "",
+      installation_address: hdr.installation_address ?? "",
+      installation_description: hdr.installation_description ?? "",
+      installation_occupier: hdr.installation_occupier ?? "",
+      contractor_name: hdr.contractor_name ?? "",
+      contractor_registration: hdr.contractor_registration ?? "",
+      contractor_phone: header.contractor_phone ?? "",
+      contractor_email: header.contractor_email ?? "",
+      inspector_name: hdr.inspector_name ?? "",
+      inspector_position: hdr.inspector_position ?? "",
+      date_of_inspection: hdr.date_of_inspection ?? "",
+      date_of_next_inspection: hdr.date_of_next_inspection ?? "",
+      overall_comments: hdr.overall_comments ?? "",
+      type_data: { details, tables },
+    };
+    return saveSpecialistCert(id, payload);
+  }
+
   function save() {
     start(async () => {
-      const payload: SpecialistCertFields = {
-        status,
-        certificate_number: hdr.certificate_number ?? "",
-        client_name: hdr.client_name ?? "",
-        client_address: hdr.client_address ?? "",
-        client_phone: hdr.client_phone ?? "",
-        client_email: hdr.client_email ?? "",
-        installation_address: hdr.installation_address ?? "",
-        installation_description: hdr.installation_description ?? "",
-        installation_occupier: hdr.installation_occupier ?? "",
-        contractor_name: hdr.contractor_name ?? "",
-        contractor_registration: hdr.contractor_registration ?? "",
-        contractor_phone: header.contractor_phone ?? "",
-        contractor_email: header.contractor_email ?? "",
-        inspector_name: hdr.inspector_name ?? "",
-        inspector_position: hdr.inspector_position ?? "",
-        date_of_inspection: hdr.date_of_inspection ?? "",
-        date_of_next_inspection: hdr.date_of_next_inspection ?? "",
-        overall_comments: hdr.overall_comments ?? "",
-        type_data: { details, tables },
-      };
-      const { error } = await saveSpecialistCert(id, payload);
+      const { error } = await persist();
       if (error) toast.error(error);
       else toast.success("Certificate saved");
     });
@@ -166,6 +172,7 @@ export default function SpecialistCertEditor({
           onAudio={fillFromAudio}
           onImages={fillFromImages}
           onSave={save}
+          onPersist={persist}
           saving={pending}
         />
       </HeaderSlot>
