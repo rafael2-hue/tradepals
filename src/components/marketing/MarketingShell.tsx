@@ -15,10 +15,12 @@ const ThemeCtx = createContext<ThemeValue>({ dark: false, toggle: () => {} });
 export const useMarketingTheme = () => useContext(ThemeCtx);
 
 export default function MarketingShell({ children }: { children: React.ReactNode }) {
-  const [dark, setDark] = useState(false);
+  // Dark by default — the marketing showcase aesthetic (night-mode app embeds).
+  // Users can still flip to light via the footer toggle (persisted as "light").
+  const [dark, setDark] = useState(true);
 
   useEffect(() => {
-    setDark(localStorage.getItem("marketing-theme") === "dark");
+    setDark(localStorage.getItem("marketing-theme") !== "light");
   }, []);
 
   const toggle = () => {
@@ -30,7 +32,7 @@ export default function MarketingShell({ children }: { children: React.ReactNode
   return (
     <ThemeCtx.Provider value={{ dark, toggle }}>
       <div
-        className={`${dark ? "force-dark" : "force-light"} flex min-h-screen flex-col bg-paper text-ink`}
+        className={`${dark ? "force-dark" : "force-light"} flex min-h-screen flex-col bg-canvas text-ink`}
       >
         {children}
       </div>
