@@ -67,7 +67,7 @@ function SidebarInner({
             type="button"
             disabled
             aria-disabled="true"
-            title={collapsed ? "Ask SPARK — coming soon" : "Coming soon"}
+            title="Ask SPARK"
             className={
               collapsed
                 ? "flex h-9 w-9 cursor-default select-none items-center justify-center rounded-lg text-faint"
@@ -75,14 +75,7 @@ function SidebarInner({
             }
           >
             <Sparkles size={collapsed ? 16 : 15} strokeWidth={2} className="shrink-0" />
-            {!collapsed ? (
-              <>
-                <span>Ask SPARK</span>
-                <span className="ml-auto rounded-full bg-brand-500 px-1.5 py-0.5 text-[10px] font-medium leading-none text-white">
-                  Coming soon
-                </span>
-              </>
-            ) : null}
+            {!collapsed ? <span>Ask SPARK</span> : null}
           </button>
         </div>
         <div className="mt-1 flex-1 overflow-y-auto pb-2">

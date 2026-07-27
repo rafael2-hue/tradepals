@@ -148,7 +148,7 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
       return (
         <div
           aria-disabled="true"
-          title={`${label} — coming soon`}
+          title={label}
           className="flex h-9 w-9 cursor-default select-none items-center justify-center rounded-lg text-faint"
         >
           <Icon size={16} strokeWidth={2} className="shrink-0" />
@@ -158,14 +158,11 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
     return (
       <div
         aria-disabled="true"
-        title="Coming soon"
+        title={label}
         className={`flex cursor-default select-none items-center gap-2.5 rounded-lg px-2 py-1.5 ${TYPE.navItem} text-faint`}
       >
         <Icon size={15} strokeWidth={2} className="shrink-0" />
         <span>{label}</span>
-        <span className="ml-auto rounded-full bg-brand-500 px-1.5 py-0.5 text-[10px] font-medium leading-none text-white">
-          Coming soon
-        </span>
       </div>
     );
   }
