@@ -225,7 +225,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           bottom edge sits above the icons automatically — the padding here is just the
           gap between the square and the tab bar (a touch larger below lg for breathing
           room). */}
-      <div className="relative min-w-0 flex-1 overflow-hidden p-2 pb-4 sm:p-3 sm:pb-4 lg:pb-3">
+      <div className="relative min-w-0 flex-1 overflow-hidden p-2 pb-3 sm:p-3 lg:pb-3">
         {/* Resize handle aligned to the white square's left edge + height (WEB-156).
             Anchored at the container's left padding (= the square's edge): w-4/w-6 with
             mx-auto centres the hover line on the edge (8px / 12px); top-2/3 → bottom-16
