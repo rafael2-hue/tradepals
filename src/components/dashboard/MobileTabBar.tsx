@@ -56,7 +56,9 @@ export default function MobileTabBar({ onMore }: { onMore: () => void }) {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      // No surface of its own — the icons sit directly on the app background; the
+      // white canvas square floats just above them (bottom gutter in AppShell).
+      className="fixed inset-x-0 bottom-0 z-30 flex items-stretch pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       {items.map((item) => {
         const active =
