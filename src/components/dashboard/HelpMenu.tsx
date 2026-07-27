@@ -56,7 +56,10 @@ export default function HelpMenu() {
         )}
       </MenuButton>
 
-      <MenuItems side="top" align="start" width={300}>
+      {/* Collapsed rail: portal to <body> so the panel escapes the rail's
+          `transform` containing block — full readable width, anchored to the
+          trigger, opening upward. Expanded stays non-portal (unchanged). */}
+      <MenuItems side="top" align="start" width={300} portal={collapsed}>
         {ITEMS.map(({ label, icon: Icon, href }) => (
           <Link
             key={label}

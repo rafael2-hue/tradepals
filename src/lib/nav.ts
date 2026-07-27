@@ -41,6 +41,7 @@ export type NavItem = {
   ticket: string;
   section: "primary" | "workspace" | "settings";
   hidden?: boolean;
+  comingSoon?: boolean;
   show?: (a: ReturnType<typeof deriveAccess>) => boolean;
 };
 
@@ -88,6 +89,7 @@ const NAV: NavItem[] = [
     icon: Truck,
     ticket: "WEB-486",
     section: "workspace",
+    comingSoon: true,
   },
   // Reached via the "+ Use a template" button on Jobs/Projects, not the sidebar (WEB-260).
   { href: "/dashboard/templates", label: "Templates", icon: LayoutTemplate, ticket: "WEB-209", section: "workspace", hidden: true },

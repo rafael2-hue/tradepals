@@ -38,7 +38,10 @@ function SidebarInner({
 }) {
   return (
     <SidebarCtx.Provider value={{ collapsed }}>
-      <div className="flex h-full flex-col" style={{ width }}>
+      <div
+        className="flex h-full flex-col"
+        style={{ width, transform: collapsed ? "translateX(6px)" : undefined }}
+      >
         {/* Profile + search. Rail: stacked + centred, icon-only. */}
         <div
           className={
@@ -126,7 +129,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [width, setWidth] = useState(DEFAULT);
   const [collapsed, setCollapsed] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [transitioning, setTransitioning] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false); // narrow / mobile drawer (WEB-145)
   const widthRef = useRef(DEFAULT);
   const pathname = usePathname();
@@ -155,13 +157,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggle = useCallback(() => {
-    setTransitioning(true);
     setCollapsed((c) => {
       const next = !c;
       localStorage.setItem("tp.sidebar.collapsed", next ? "1" : "0");
       return next;
     });
-    window.setTimeout(() => setTransitioning(false), 220);
   }, []);
 
   // `[` toggles collapse (ignore while typing).
@@ -211,9 +211,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {/* In-flow sidebar (desktop). Collapsed → a narrow icon rail (RAIL), not hidden. */}
       <div
         style={{ width: collapsed ? RAIL : width }}
-        className={`relative hidden shrink-0 lg:block ${
-          transitioning || dragging ? "overflow-hidden" : ""
-        } ${dragging ? "" : "transition-[width] duration-200 ease-out"}`}
+        className="relative hidden shrink-0 lg:block"
       >
         <SidebarInner width={collapsed ? RAIL : width} collapsed={collapsed} onToggle={toggle} />
       </div>

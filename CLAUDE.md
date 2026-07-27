@@ -73,9 +73,8 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
 
 ---
 
-## Working discipline (2026-07-12)
+## Operational Rules (STRICT EXECUTION & SILENT BUILDER MODE)
 
-- **Check every tool, then act — don't punt.** At the start of *any* task, review what's actually available — **MCP connectors AND CLIs installed on the machine** (check the shell: `which <tool>`, confirm it's authed). If a tool lets you do what's asked, **just do it** — take the action or answer directly. **Never tell the founder "you'll have to do X yourself" without first verifying that no available tool can do it.** Auto-mode is on: execute autonomously; don't ask permission for things you already have the tools for. The *only* exceptions that still get a quick confirm: handling a **raw secret/credential** (never type or store one), a **truly irreversible/destructive** production action, or an **outward-facing send**. *(Real example this rule exists to kill: an agent told the founder "I can't deploy — do it on Vercel yourself" when the Vercel CLI was installed and logged in as him the whole time.)*
-- **Never local-only, but never sprawl (see the branch law above).** Push `web-live-integration` to origin the moment it has commits — backup *and* ready-to-publish. Do **NOT** spin up new long-lived branches or git worktrees; that sprawl (~70 branches / ~45 worktrees) is exactly what buried the real app under a stale trunk. Backup ≠ publish — going live is merge `web-live-integration` → `main` (auto-deploys).
-- **Ask before assuming.** Before building a substantive task, answer its **"🧠 Questions for the founder"** so you're **99% confident** on direction + architecture, not running on 80% assumptions. Don't start the build until the high-impact ones are answered.
-- **Keep context fresh.** When shipped work changes structure/conventions, update this `CLAUDE.md`; when it touches the design system, update `Design.md` — in the **same change**. (Being automated: WEB-406 context-sync on every push.)
+1. **SILENT BUILDER MODE:** Do NOT explain your code, logic, architecture, or file choices in chat. Modify files directly and silently. Do not output walls of text or lengthy explanations. Reply ONLY with a 1-sentence confirmation when finished, or a brief description if a critical error blocks execution.
+2. **OFFLOAD QUALITY CONTROL:** After writing or modifying code, automatically run the local build and type-check commands (`npx tsc --noEmit` and `npx next build`). If errors occur, fix them yourself silently. Do not return control to the user until the build passes cleanly.
+3. **ATOMIC COMMANDS:** Focus strictly on the exact files and scope requested. Do not refactor adjacent files unless explicitly requested.

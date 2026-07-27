@@ -84,7 +84,11 @@ export default function ProfileMenu() {
         )}
       </MenuButton>
 
-      <MenuItems side="bottom" align="start" width={256}>
+      {/* Collapsed rail: portal the panel to <body> so it escapes the rail's
+          `transform` (which otherwise becomes the containing block for the fixed
+          backdrop + clips positioning) and opens at full readable width, anchored
+          to the trigger. Expanded stays non-portal (identical to before). */}
+      <MenuItems side="bottom" align="start" width={256} portal={collapsed}>
         <div className="px-4 pb-2.5 pt-3">
           <p className="truncate text-[13px] font-semibold text-ink">{ctx.businessName}</p>
           <p className="truncate text-[12px] text-faint">{ctx.email}</p>
