@@ -79,10 +79,22 @@ export default function CertHeaderActions({
         return;
       }
       setBusy(true);
-      const res = await onAudio(audio);
-      setBusy(false);
-      if (res.ok) toast.success("Filled from your voice — review below.");
-      else toast.error(res.error || "Couldn't autofill.");
+      try {
+        const res = await onAudio(audio);
+        if (res.ok) toast.success("Filled from your voice — review below.");
+        else toast.error(res.error || "Couldn't autofill.");
+      } catch (e) {
+        // A very long recording can still exceed the Server Action body cap — show a
+        // friendly hint instead of Next's runtime error overlay ("Body exceeded 4mb").
+        const msg = e instanceof Error ? e.message : "";
+        toast.error(
+          /body exceeded|413|too large|payload/i.test(msg)
+            ? "That recording was too long to send in one go — record a shorter clip or type the details."
+            : "Couldn't autofill — try again, or type the details.",
+        );
+      } finally {
+        setBusy(false);
+      }
     } else {
       if (!mic.supported) {
         toast.error("Voice capture isn't supported in this browser.");
@@ -102,8 +114,13 @@ export default function CertHeaderActions({
       const res = await onImages(images);
       if (res.ok) toast.success(`Read ${images.length} photo${images.length === 1 ? "" : "s"} — review below.`);
       else toast.error(res.error || "Couldn't read the photos.");
-    } catch {
-      toast.error("Couldn't read the photos — try again.");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      toast.error(
+        /body exceeded|413|too large|payload/i.test(msg)
+          ? "Those photos were too large to send together — try fewer or smaller photos."
+          : "Couldn't read the photos — try again.",
+      );
     }
     setBusy(false);
   }

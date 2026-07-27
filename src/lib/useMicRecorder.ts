@@ -16,6 +16,26 @@ async function blobToBase64(blob: Blob): Promise<string> {
   return btoa(binary);
 }
 
+/**
+ * Speech-optimised, low-bitrate capture (WEB-446 follow-up). The base64 audio posts
+ * through a Server Action whose body is capped at 4 MB (Vercel's serverless request
+ * ceiling — raising it would fail in prod). Recording mono Opus at ~24 kbps is plenty
+ * for transcription and roughly 5–10× smaller than the browser default, so a real
+ * customer walkthrough (~15+ min) fits instead of erroring "Body exceeded 4mb limit".
+ * Feature-detected; falls back to the browser default codec if Opus isn't offered.
+ */
+const AUDIO_BITS_PER_SECOND = 24_000;
+function pickRecorderOptions(): MediaRecorderOptions {
+  const canCheck =
+    typeof MediaRecorder !== "undefined" && typeof MediaRecorder.isTypeSupported === "function";
+  for (const mimeType of ["audio/webm;codecs=opus", "audio/ogg;codecs=opus"]) {
+    if (canCheck && MediaRecorder.isTypeSupported(mimeType)) {
+      return { mimeType, audioBitsPerSecond: AUDIO_BITS_PER_SECOND };
+    }
+  }
+  return { audioBitsPerSecond: AUDIO_BITS_PER_SECOND };
+}
+
 export type AudioCapture = { base64: string; mime: string };
 
 export function useMicRecorder() {
@@ -38,9 +58,17 @@ export function useMicRecorder() {
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Mono + browser DSP: smaller payload and cleaner speech on noisy job sites.
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+      });
       streamRef.current = stream;
-      const mr = new MediaRecorder(stream);
+      let mr: MediaRecorder;
+      try {
+        mr = new MediaRecorder(stream, pickRecorderOptions());
+      } catch {
+        mr = new MediaRecorder(stream); // options unsupported → browser default
+      }
       chunksRef.current = [];
       mr.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);

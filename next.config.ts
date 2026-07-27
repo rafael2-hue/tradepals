@@ -7,8 +7,10 @@ const nextConfig: NextConfig = {
   // WEB-446 — the voice-fill mic (quote/invoice/certificate autofill) posts base64
   // audio straight to a Server Action, and Next's default body cap is 1 MB, so any
   // recording longer than a few seconds failed with "Body exceeded 1 MB limit".
-  // 4 MB keeps us under Vercel's ~4.5 MB serverless request ceiling. Recordings
-  // longer than that need the audio uploaded to storage instead of the action body.
+  // 4 MB keeps us under Vercel's ~4.5 MB serverless request ceiling (raising it further
+  // would fail in prod). To make a full customer walkthrough fit under 4 MB, the mic now
+  // records mono Opus at ~24 kbps (useMicRecorder), ~5–10× smaller than the default —
+  // ~15+ min of speech. Beyond that, audio must be uploaded to storage, not the body.
   experimental: {
     serverActions: { bodySizeLimit: "4mb" },
   },
