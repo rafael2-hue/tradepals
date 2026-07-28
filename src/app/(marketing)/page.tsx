@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Section from "@/components/marketing/Section";
+import { BorderBeam } from "@/components/ui/border-beam";
 import { APP_SIGNUP_URL } from "@/lib/links";
 import { cn } from "@/lib/cn";
 
@@ -62,7 +63,8 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Big app screenshot in night mode behind a dark frosted overlay */}
+          {/* Big app screenshot in night mode behind a dark frosted overlay.
+              BorderBeam (from the pasted component set) rides the card's border. */}
           <div className="relative overflow-hidden rounded-2xl bg-paper">
             <HeroApp />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/70 via-black/20 to-black/55 backdrop-blur-[3px]" />
@@ -73,6 +75,7 @@ export default function Home() {
               <span className="h-1.5 w-1.5 rounded-full bg-brand-400" aria-hidden /> Invoice sent&nbsp;
               <span className="text-brand-300">£450</span>
             </span>
+            <BorderBeam size={260} duration={12} />
           </div>
         </div>
       </Section>

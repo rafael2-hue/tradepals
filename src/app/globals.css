@@ -61,6 +61,10 @@
      delineate on the canvas like the cards (#12) but don't shout (WEB-133, #13).
      First layer = a faint 1px ring (the "border"); then a slightly bumped shadow. */
   --shadow-button: 0 0 0 1px rgba(13, 13, 13, 0.03), 0 1px 2px rgba(13, 13, 13, 0.12), 0 1px 2px rgba(13, 13, 13, 0.05);
+
+  /* BorderBeam (dillionverma/magicui, adapted) — the animated light that sweeps a
+     card's border. `--duration` is set per-instance by the component. */
+  --animate-border-beam: border-beam calc(var(--duration) * 1s) infinite linear;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -337,4 +341,11 @@ table {
 @keyframes tp-toast-progress {
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
+}
+
+/* BorderBeam — the light travels once around the offset-path (the card's border). */
+@keyframes border-beam {
+  to {
+    offset-distance: 100%;
+  }
 }
