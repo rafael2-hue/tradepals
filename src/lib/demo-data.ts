@@ -16,17 +16,17 @@ export const DEMO_CTX: AuthCtx = {
   businessName: "Hartley & Sons",
   contactName: "Danny Hartley",
   logoUrl: null,
-  avatarUrl: null,
+  avatarUrl: "/team/danny-hartley.jpg",
   role: "owner",
   permissions: null,
   tier: "pro",
 };
 
 export const DEMO_STAFF: StaffLite[] = [
-  { id: "demo-owner", name: "Danny Hartley", isSelf: true, avatarUrl: null },
-  { id: "demo-staff-2", name: "Sam Hartley", isSelf: false, avatarUrl: null },
-  { id: "demo-staff-3", name: "Joe Hartley", isSelf: false, avatarUrl: null },
-  { id: "demo-staff-4", name: "Priya Patel", isSelf: false, avatarUrl: null },
+  { id: "demo-owner", name: "Danny Hartley", isSelf: true, avatarUrl: "/team/danny-hartley.jpg" },
+  { id: "demo-staff-2", name: "Sam Hartley", isSelf: false, avatarUrl: "/team/sam-hartley.jpg" },
+  { id: "demo-staff-3", name: "Joe Hartley", isSelf: false, avatarUrl: "/team/joe-hartley.jpg" },
+  { id: "demo-staff-4", name: "Priya Patel", isSelf: false, avatarUrl: "/team/priya-patel.jpg" },
 ];
 
 /** ISO timestamp offset from now by whole days, at a fixed local time. */
@@ -55,6 +55,9 @@ type Seed = {
 
 const STAFF_NAME: Record<string, string> = Object.fromEntries(
   DEMO_STAFF.map((s) => [s.id, s.name]),
+);
+const STAFF_AVATAR: Record<string, string | null> = Object.fromEntries(
+  DEMO_STAFF.map((s) => [s.id, s.avatarUrl ?? null]),
 );
 
 const SEEDS: Seed[] = [
@@ -91,7 +94,7 @@ export function demoJobs(): JobRow[] {
     value: s.value,
     assignedTo: s.assigned,
     assignedName: s.assigned ? STAFF_NAME[s.assigned] : "",
-    assignedAvatar: null,
+    assignedAvatar: s.assigned ? STAFF_AVATAR[s.assigned] ?? null : null,
     source: s.source ?? "Website",
     createdAt: at(-(s.createdDaysAgo ?? 7), 10),
     scheduledAt: s.scheduledAt,

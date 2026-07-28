@@ -22,7 +22,13 @@ export const metadata: Metadata = {
     "Speak it on site, send it before you leave. TradePals turns a voice note into the quote, the EICR certificate and the invoice. Free to use, 3.9% only when you get paid.",
 };
 
-const PARTNERS = ["BS 7671", "NICEIC", "NAPIT", "Stripe", "18th Edition"];
+const PARTNERS: { text?: string; img?: string; alt?: string }[] = [
+  { text: "BS 7671" },
+  { img: "/logos/niceic.png", alt: "NICEIC" },
+  { img: "/logos/napit.png", alt: "NAPIT" },
+  { img: "/logos/stripe.png", alt: "Stripe" },
+  { text: "18th Edition" },
+];
 
 const REVIEWS = [
   { quote: "The quote’s done before I’m off the drive. It’s completely changed how I run the day.", name: "Jordan M.", role: "Electrician · Leeds", initials: "JM" },
@@ -48,14 +54,27 @@ export default function Home() {
       {/* ── 3 · PARTNERS ─────────────────────────────────────────── */}
       <Section rhythm="tight">
         <p className="text-center text-[13px] font-medium text-faint">
-          Works with the schemes and standards you already use
+          Certificates, schemes and payments the trade already trusts
         </p>
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
-          {PARTNERS.map((p) => (
-            <span key={p} className="text-[15px] font-semibold tracking-tight text-faint">
-              {p}
-            </span>
-          ))}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {PARTNERS.map((p) =>
+            p.img ? (
+              <span
+                key={p.alt}
+                className="flex h-12 items-center justify-center rounded-xl bg-white px-5"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- static brand logo */}
+                <img src={p.img} alt={p.alt} className="h-7 w-auto object-contain" />
+              </span>
+            ) : (
+              <span
+                key={p.text}
+                className="flex h-12 items-center rounded-xl bg-white px-5 text-[14px] font-semibold tracking-tight text-neutral-600"
+              >
+                {p.text}
+              </span>
+            ),
+          )}
         </div>
       </Section>
 
