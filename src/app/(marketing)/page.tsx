@@ -91,86 +91,102 @@ export default function Home() {
         </div>
       </Section>
 
-      {/* ── 4 · FEATURES — bento grid of the beyond-paperwork capabilities ── */}
+      {/* ── 4 · FEATURES — Lunera grid (3 top / 2 bottom) w/ app embeds ── */}
       <Section id="features">
-        <SectionHead eyebrow="Features" title="Built to run the whole firm" />
-        <div className="mt-12 grid gap-4 md:grid-cols-2">
-          {/* Inbox → jobs (WEB-190) */}
-          <BentoCard
-            title="Your inbox becomes jobs"
-            subtitle="Connect your inbox and TradePals turns enquiries into jobs — linked to the customer and ready to schedule."
-          >
-            <AppFrame title="Inbox">
-              <div className="rounded-lg bg-paper p-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-canvas text-[10px] font-semibold text-muted">JW</span>
-                  <span className="text-[11px] font-medium text-ink">Jane Wilson</span>
-                  <span className="ml-auto text-[9px] text-faint">2m</span>
+        <SectionHead eyebrow="Features" title="Everything a job needs, in one place" />
+
+        {/* Row 1 — 3 equal columns */}
+        <div className="mt-12 grid gap-4 md:grid-cols-3">
+          <FeatureCard title="Quoting" blurb="Speak the job on site and a priced quote lands on the customer, ready to accept.">
+            <AppFrame title="New quote">
+              <div className="space-y-2">
+                <Field label="Customer" value="Zack Hilford" />
+                <Field label="Job" value="Consumer unit swap" />
+                <div className="flex items-center justify-between rounded-lg bg-paper px-2.5 py-2">
+                  <span className="text-[11px] text-faint">Total</span>
+                  <span className="text-[13px] font-semibold text-ink">£1,240</span>
                 </div>
-                <p className="mt-1.5 text-[11px] font-medium text-ink">Kitchen rewire — can you quote?</p>
-                <p className="truncate text-[10px] text-faint">Renovating our kitchen and need a full rewire…</p>
               </div>
               <div className="mt-2.5 flex items-center justify-between">
-                <Pill>New enquiry</Pill>
-                <span className="rounded-lg bg-ink px-3 py-1 text-[11px] font-semibold text-paper">Create job</span>
+                <Pill>Draft</Pill>
+                <span className="rounded-lg bg-ink px-3 py-1 text-[11px] font-semibold text-paper">Send</span>
               </div>
             </AppFrame>
-          </BentoCard>
+          </FeatureCard>
 
-          {/* Projects */}
-          <BentoCard
-            title="Projects"
-            subtitle="Group a big job into one project — every visit, cert and invoice under one roof, with progress at a glance."
-          >
-            <AppFrame title="Project · Barn conversion">
+          <FeatureCard title={"EICR & Certs"} blurb="Real BS 7671 certificates, drafted from what you say and photograph.">
+            <AppFrame title="EICR · 18th Edition">
               <div className="space-y-1.5">
-                <SnippetRow label="First fix"><Pill tone="good">Done</Pill></SnippetRow>
-                <SnippetRow label="Consumer unit"><Pill>On site</Pill></SnippetRow>
-                <SnippetRow label="EICR + handover"><Pill>Scheduled</Pill></SnippetRow>
+                <SnippetRow label="Consumer unit"><Pill tone="good">Pass</Pill></SnippetRow>
+                <SnippetRow label="Main bonding"><Pill tone="good">Pass</Pill></SnippetRow>
+                <SnippetRow label="RCD ≤ 30 ms"><Pill>C3</Pill></SnippetRow>
               </div>
-              <div className="mt-3">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper">
-                  <div className="h-full w-3/5 rounded-full bg-ink" />
+              <div className="mt-2.5 flex items-center justify-between">
+                <span className="text-[11px] text-faint">Outcome</span>
+                <Pill tone="good">Satisfactory</Pill>
+              </div>
+            </AppFrame>
+          </FeatureCard>
+
+          <FeatureCard title={"Invoicing & Payments"} blurb="Turn the finished job into an invoice and take card payment in the app.">
+            <AppFrame title="Invoice #1042">
+              <div className="space-y-1.5">
+                <SnippetRow label="Labour + parts"><span className="text-[12px] text-ink">£450.00</span></SnippetRow>
+                <SnippetRow label="Paid by card"><span className="text-[12px] font-semibold text-brand-300">£450</span></SnippetRow>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between">
+                <span className="text-[11px] text-faint">•••• 4242</span>
+                <Pill tone="good">Paid</Pill>
+              </div>
+            </AppFrame>
+          </FeatureCard>
+        </div>
+
+        {/* Row 2 — 2 wide columns */}
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <WideFeature
+            title="Voice-first workflow"
+            blurb="Talk the way you would to a mate. TradePals writes the quote, cert and invoice from your words. Ordering parts by voice is coming soon."
+          >
+            <AppFrame title="Voice note">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-500/15">
+                  <span className="h-2 w-2 rounded-full bg-red-400" aria-hidden />
+                </span>
+                <Waveform className="flex-1" />
+                <span className="text-[11px] font-medium text-faint">0:12</span>
+              </div>
+              <p className="mt-3 text-[11px] leading-relaxed text-muted">
+                “Consumer unit swap at 15 Albert Street, about two grand, EICR to follow.”
+              </p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <Pill>Quote</Pill>
+                <Pill>Certificate</Pill>
+                <Pill>Invoice</Pill>
+              </div>
+            </AppFrame>
+          </WideFeature>
+
+          <WideFeature
+            title="SPARK, your AI assistant"
+            blurb="The office that runs itself — drafting certs, chasing invoices and keeping one live record for the whole firm."
+          >
+            <AppFrame title="SPARK">
+              <div className="space-y-2">
+                <div className="ml-auto max-w-[80%] rounded-xl rounded-br-sm bg-ink px-3 py-1.5 text-[11px] font-medium text-paper">
+                  Chase the Hilford invoice
                 </div>
-                <p className="mt-1.5 text-[10px] text-faint">3 of 5 jobs complete</p>
+                <div className="mr-auto max-w-[88%] rounded-xl rounded-bl-sm bg-paper px-3 py-1.5 text-[11px] leading-relaxed text-ink">
+                  Done — reminder sent and marked for follow-up Friday.
+                </div>
+                <div className="mr-auto flex items-center gap-1 pl-1" aria-hidden>
+                  <span className="h-1 w-1 animate-pulse rounded-full bg-faint" />
+                  <span className="h-1 w-1 animate-pulse rounded-full bg-faint" />
+                  <span className="h-1 w-1 animate-pulse rounded-full bg-faint" />
+                </div>
               </div>
             </AppFrame>
-          </BentoCard>
-
-          {/* Subcontracting / network — pass a lead */}
-          <BentoCard
-            title="Send work to a contractor"
-            subtitle="Too busy to take a job? Pass it to another contractor on the network and earn a cut when the customer pays."
-          >
-            <AppFrame title="Pass a lead">
-              <div className="rounded-lg bg-paper p-2.5">
-                <p className="text-[11px] font-medium text-ink">EV charger install — Didsbury</p>
-                <p className="text-[10px] text-faint">Sent to Marcus · MK Electrical</p>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between">
-                <span className="text-[11px] text-faint">Your cut when they pay</span>
-                <Pill tone="money">10% · £48</Pill>
-              </div>
-            </AppFrame>
-          </BentoCard>
-
-          {/* Parts ordering — coming soon */}
-          <BentoCard
-            title="Order parts from the app"
-            subtitle="Order materials with live wholesaler prices, straight to your basket."
-            soon
-          >
-            <AppFrame title="Parts">
-              <div className="space-y-1.5">
-                <SnippetRow label="2.5mm T+E · 100m"><span className="text-[12px] text-ink">£62</span></SnippetRow>
-                <SnippetRow label="Consumer unit · 10-way"><span className="text-[12px] text-ink">£89</span></SnippetRow>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between">
-                <span className="text-[11px] text-faint">Basket</span>
-                <span className="text-[12px] font-semibold text-ink">£151</span>
-              </div>
-            </AppFrame>
-          </BentoCard>
+          </WideFeature>
         </div>
       </Section>
 
@@ -328,33 +344,24 @@ function Star() {
 
 /* ── feature cards ────────────────────────────────────────────── */
 
-/** A bento feature card: title + subtitle on top, an app-UI embed below, with an
- *  optional "Coming soon" tag. Borderless, shadowless — bg contrast only. */
-function BentoCard({
-  title,
-  subtitle,
-  soon,
-  children,
-}: {
-  title: string;
-  subtitle: string;
-  soon?: boolean;
-  children: React.ReactNode;
-}) {
+function FeatureCard({ title, blurb, children }: { title: string; blurb: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col rounded-2xl bg-paper p-6">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-[19px] font-semibold text-ink">{title}</h3>
-          <p className="mt-1.5 max-w-sm text-[14px] leading-relaxed text-muted">{subtitle}</p>
-        </div>
-        {soon ? (
-          <span className="shrink-0 rounded-md bg-ink/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
-            Coming soon
-          </span>
-        ) : null}
+    <div className="flex flex-col rounded-2xl bg-paper p-5">
+      {children}
+      <h3 className="mt-5 text-[18px] font-semibold text-ink">{title}</h3>
+      <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{blurb}</p>
+    </div>
+  );
+}
+
+function WideFeature({ title, blurb, children }: { title: string; blurb: string; children: React.ReactNode }) {
+  return (
+    <div className="grid items-center gap-5 rounded-2xl bg-paper p-6 sm:grid-cols-2">
+      <div>
+        <h3 className="text-[19px] font-semibold text-ink">{title}</h3>
+        <p className="mt-2 text-[14px] leading-relaxed text-muted">{blurb}</p>
       </div>
-      <div className="mt-5">{children}</div>
+      {children}
     </div>
   );
 }
@@ -386,6 +393,23 @@ function AppFrame({ title, className, children }: { title?: string; className?: 
         </div>
       ) : null}
       {children}
+    </div>
+  );
+}
+
+/** A faux labelled input row. */
+function Field({ label, value, money }: { label: string; value: string; money?: boolean }) {
+  return (
+    <div>
+      <p className="text-[10px] font-medium text-faint">{label}</p>
+      <div
+        className={cn(
+          "mt-1 rounded-lg px-2.5 py-1.5 text-[12px] font-medium",
+          money ? "bg-brand-500/15 text-brand-300" : "bg-paper text-ink",
+        )}
+      >
+        {value}
+      </div>
     </div>
   );
 }
