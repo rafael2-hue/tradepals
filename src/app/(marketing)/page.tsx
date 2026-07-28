@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Section from "@/components/marketing/Section";
-import { BorderBeam } from "@/components/ui/border-beam";
+import HeroShowcase from "@/components/marketing/HeroShowcase";
 import { APP_SIGNUP_URL } from "@/lib/links";
 import { cn } from "@/lib/cn";
 
@@ -42,43 +42,8 @@ const FAQS = [
 export default function Home() {
   return (
     <main className="flex-1">
-      {/* ── 2 · HERO — dark app-screen showcase ──────────────────── */}
-      <Section className="pt-16 sm:pt-24">
-        <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
-          <div className="max-w-xl">
-            <span className="inline-flex items-center gap-2 rounded-lg bg-paper py-1.5 pl-2.5 pr-3.5 text-[13px] font-medium text-muted">
-              <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden />
-              Built for UK electricians
-            </span>
-            <h1 className="mt-6 text-[clamp(2.4rem,5vw,3.6rem)] font-semibold leading-[1.05] tracking-[-0.025em] text-ink">
-              The workflow tool for electricians
-            </h1>
-            <p className="mt-5 max-w-md text-[17px] leading-relaxed text-muted">
-              Speak a voice note on site. TradePals turns it into the quote, the certificate and the
-              invoice, so the paperwork is done before you leave the driveway.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <PrimaryCta href={APP_SIGNUP_URL}>Get started free</PrimaryCta>
-              <SecondaryCta href="#features">See how it works</SecondaryCta>
-            </div>
-          </div>
-
-          {/* Big app screenshot in night mode behind a dark frosted overlay.
-              BorderBeam (from the pasted component set) rides the card's border. */}
-          <div className="relative overflow-hidden rounded-2xl bg-paper">
-            <HeroApp />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/70 via-black/20 to-black/55 backdrop-blur-[3px]" />
-            <span className="absolute left-4 top-4 rounded-xl bg-black/45 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">
-              EICR Approved
-            </span>
-            <span className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 rounded-xl bg-black/45 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">
-              <span className="h-1.5 w-1.5 rounded-full bg-brand-400" aria-hidden /> Invoice sent&nbsp;
-              <span className="text-brand-300">£450</span>
-            </span>
-            <BorderBeam size={260} duration={12} />
-          </div>
-        </div>
-      </Section>
+      {/* ── 2 · HERO — centered copy + tabbed app screenshot (HeroShowcase) ── */}
+      <HeroShowcase />
 
       {/* ── 3 · PARTNERS ─────────────────────────────────────────── */}
       <Section rhythm="tight">
@@ -315,17 +280,6 @@ function PrimaryCta({ href, children }: { href: string; children: React.ReactNod
   );
 }
 
-function SecondaryCta({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className="inline-flex items-center justify-center rounded-xl bg-paper px-5 py-3 text-[15px] font-medium text-ink transition-colors hover:bg-line/60"
-    >
-      {children}
-    </Link>
-  );
-}
-
 function SectionHead({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
     <div className="mx-auto max-w-2xl text-center">
@@ -453,52 +407,3 @@ function Waveform({ className }: { className?: string }) {
   );
 }
 
-/** The hero's faux night-mode app dashboard (sits behind the frosted overlay). */
-function HeroApp() {
-  const NAV = ["Inbox", "Schedule", "Jobs", "Certificates", "Money"];
-  const JOBS: { name: string; cust: string; status: string; tone: "neutral" | "money" | "good" }[] = [
-    { name: "Consumer unit swap", cust: "Zack Hilford", status: "On site", tone: "neutral" },
-    { name: "EICR — 3-bed", cust: "Rafael Joao", status: "Paid", tone: "good" },
-    { name: "Kitchen rewire", cust: "James Bond", status: "£7,228", tone: "money" },
-    { name: "Fire alarm cert", cust: "Priya Shah", status: "Draft", tone: "neutral" },
-  ];
-  return (
-    <div className="p-3.5 sm:p-4">
-      <div className="mb-3 flex items-center gap-2">
-        <span className="h-5 w-5 rounded-md bg-ink" aria-hidden />
-        <span className="text-[12px] font-semibold text-ink">TradePals</span>
-        <span className="ml-auto h-5 w-5 rounded-full bg-canvas" aria-hidden />
-      </div>
-      <div className="flex gap-3">
-        <div className="hidden w-24 shrink-0 flex-col gap-1 sm:flex">
-          {NAV.map((n, i) => (
-            <div
-              key={n}
-              className={cn(
-                "rounded-md px-2 py-1.5 text-[10px] font-medium",
-                i === 2 ? "bg-canvas text-ink" : "text-muted",
-              )}
-            >
-              {n}
-            </div>
-          ))}
-        </div>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex items-center justify-between px-1 text-[10px] font-medium text-faint">
-            <span>Job</span>
-            <span>Status</span>
-          </div>
-          {JOBS.map((j) => (
-            <div key={j.name} className="flex items-center justify-between rounded-lg bg-canvas px-3 py-2">
-              <div className="min-w-0">
-                <p className="truncate text-[11px] font-medium text-ink">{j.name}</p>
-                <p className="truncate text-[9px] text-faint">{j.cust}</p>
-              </div>
-              <Pill tone={j.tone}>{j.status}</Pill>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
