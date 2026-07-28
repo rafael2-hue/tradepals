@@ -1,28 +1,30 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import { BorderBeam } from "@/components/ui/border-beam";
 import { cn } from "@/lib/cn";
 import { APP_SIGNUP_URL } from "@/lib/links";
 
 /**
- * Hero (adapted from the shadcnblocks "hero-section-2" layout — centered copy + a
- * tab switcher over a large product preview), rebuilt on this codebase's dark
- * tokens. The preview is the REAL public `/demo` app (fixture data, no auth)
- * embedded in an iframe — VIEW-ONLY: `pointer-events-none` + a transparent shield
- * make it unclickable, so only the tabs and the two CTA buttons are interactive.
- * The preview breaks out wider than the copy so it reads as the product hero.
+ * Hero (shadcnblocks "hero-section-2" layout — centered copy + a tab switcher over
+ * a large product screenshot), on this codebase's dark tokens.
+ *
+ * The three tabs — Customer, Certificate, Invoice — each show a real screenshot of
+ * the app. Drop the image files in /public/hero (e.g. /public/hero/customer.png)
+ * and set each tab's `src` below; until then a labelled placeholder holds the same
+ * frame so nothing shifts. All frames are mounted and toggled by opacity, so
+ * switching tabs is instant. BorderBeam rides the frame's border.
  */
-const TABS: { label: string; path: string }[] = [
-  { label: "Jobs", path: "/demo/jobs" },
-  { label: "Schedule", path: "/demo/schedule" },
-  { label: "Customers", path: "/demo/customers" },
-  { label: "Tools", path: "/demo/tools" },
+const TABS: { label: string; src?: string }[] = [
+  { label: "Customer" /* src: "/hero/customer.png" */ },
+  { label: "Certificate" /* src: "/hero/certificate.png" */ },
+  { label: "Invoice" /* src: "/hero/invoice.png" */ },
 ];
 
 export default function HeroShowcase() {
   const [active, setActive] = useState(0);
-  const tab = TABS[active];
 
   return (
     <section className="pt-16 sm:pt-24">
@@ -56,17 +58,17 @@ export default function HeroShowcase() {
           </div>
         </div>
 
-        {/* Tab switcher (the only interactive control over the preview) */}
+        {/* Tab switcher */}
         <div className="mt-10 flex justify-center">
           <div className="inline-flex flex-wrap justify-center gap-1 rounded-2xl bg-canvas p-1">
             {TABS.map((t, i) => (
               <button
-                key={t.path}
+                key={t.label}
                 type="button"
                 onClick={() => setActive(i)}
                 aria-pressed={active === i}
                 className={cn(
-                  "rounded-xl px-4 py-2 text-[13px] font-medium transition-colors",
+                  "rounded-xl px-5 py-2 text-[13px] font-medium transition-colors",
                   active === i ? "bg-paper text-ink" : "text-muted hover:text-ink",
                 )}
               >
@@ -77,21 +79,37 @@ export default function HeroShowcase() {
         </div>
       </div>
 
-      {/* Live demo preview — VIEW-ONLY, and ~30% wider than the copy for prominence. */}
+      {/* Screenshot frame — ~30% wider than the copy. All tabs mounted, toggled by
+          opacity (instant switch). BorderBeam rides the border. */}
       <div className="mx-auto mt-8 w-full max-w-[1500px] px-4 sm:px-8">
         <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-paper">
-          <iframe
-            key={tab.path}
-            src={tab.path}
-            title={`TradePals live demo — ${tab.label}`}
-            loading="lazy"
-            tabIndex={-1}
-            aria-hidden
-            className="pointer-events-none absolute inset-0 h-full w-full border-0"
-          />
-          {/* Transparent shield: catches every click/scroll so the demo can't be
-              interacted with — only the tabs and CTAs are clickable. */}
-          <div className="absolute inset-0 z-10" aria-hidden />
+          {TABS.map((t, i) => (
+            <div
+              key={t.label}
+              aria-hidden={active !== i}
+              className={cn(
+                "absolute inset-0 transition-opacity duration-200",
+                active === i ? "opacity-100" : "opacity-0",
+              )}
+            >
+              {t.src ? (
+                <Image
+                  src={t.src}
+                  alt={`TradePals — ${t.label}`}
+                  fill
+                  unoptimized
+                  sizes="(max-width: 1024px) 100vw, 1500px"
+                  className="object-cover object-top"
+                />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-canvas to-line/40 text-faint">
+                  <span className="text-[14px] font-medium text-muted">{t.label} screenshot</span>
+                  <span className="text-[12px]">Add a real app screenshot for this tab</span>
+                </div>
+              )}
+            </div>
+          ))}
+          <BorderBeam className="z-20" size={360} duration={14} />
         </div>
       </div>
     </section>

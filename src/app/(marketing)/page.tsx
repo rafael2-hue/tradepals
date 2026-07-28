@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import Section from "@/components/marketing/Section";
 import HeroShowcase from "@/components/marketing/HeroShowcase";
 import { APP_SIGNUP_URL } from "@/lib/links";
@@ -22,12 +23,45 @@ export const metadata: Metadata = {
     "Speak it on site, send it before you leave. TradePals turns a voice note into the quote, the EICR certificate and the invoice. Free to use, 3.9% only when you get paid.",
 };
 
-const PARTNERS: { text?: string; img?: string; alt?: string }[] = [
+const PARTNERS: { text?: string; img?: string; alt?: string; h?: string }[] = [
   { text: "BS 7671" },
-  { img: "/logos/niceic.png", alt: "NICEIC" },
-  { img: "/logos/napit.png", alt: "NAPIT" },
-  { img: "/logos/stripe.png", alt: "Stripe" },
+  { img: "/logos/niceic.png", alt: "NICEIC", h: "h-[63px]" },
+  { img: "/logos/napit.png", alt: "NAPIT", h: "h-[53px]" },
+  { img: "/logos/stripe.png", alt: "Stripe", h: "h-8" },
   { text: "18th Edition" },
+];
+
+// The five beyond-the-hero features. Each `shot` labels the in-app screenshot to
+// place; set `src` (e.g. "/features/emails.png") once the screenshot is added.
+type Feature = { title: string; sub: string; shot: string; src?: string };
+const FEATURES_ROW1: Feature[] = [
+  {
+    title: "Turn emails into jobs",
+    sub: "Forward an enquiry and TradePals turns it into a job — linked to the customer and ready to schedule.",
+    shot: "Inbox → job",
+  },
+  {
+    title: "Tools that finish the job faster",
+    sub: "Calculators, certificates and testing schedules built in — the paperwork done accurately and to standard, in a fraction of the time.",
+    shot: "Tools",
+  },
+  {
+    title: "Sub-contract in a tap",
+    sub: "Send another contractor a job — paid or not — and they automatically take a set percentage when it settles.",
+    shot: "Pass a lead",
+  },
+];
+const FEATURES_ROW2: Feature[] = [
+  {
+    title: "Know what the team is on today",
+    sub: "Live schedule tracking — see which job or project each person is working, and exactly what they need to bring.",
+    shot: "Schedule",
+  },
+  {
+    title: "SPARK — just speak it",
+    sub: "A list of jobs to sort and send the customer? Don’t type it. Say it to SPARK and it’s handled.",
+    shot: "SPARK",
+  },
 ];
 
 const REVIEWS = [
@@ -61,15 +95,15 @@ export default function Home() {
             p.img ? (
               <span
                 key={p.alt}
-                className="flex h-12 items-center justify-center rounded-xl bg-white px-5"
+                className="flex h-20 items-center justify-center rounded-xl bg-white px-5"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- static brand logo */}
-                <img src={p.img} alt={p.alt} className="h-7 w-auto object-contain" />
+                <img src={p.img} alt={p.alt} className={cn(p.h ?? "h-9", "w-auto object-contain")} />
               </span>
             ) : (
               <span
                 key={p.text}
-                className="flex h-12 items-center rounded-xl bg-white px-5 text-[14px] font-semibold tracking-tight text-neutral-600"
+                className="flex h-20 items-center rounded-xl bg-white px-5 text-[15px] font-semibold tracking-tight text-neutral-600"
               >
                 {p.text}
               </span>
@@ -78,102 +112,22 @@ export default function Home() {
         </div>
       </Section>
 
-      {/* ── 4 · FEATURES — Lunera grid (3 top / 2 bottom) w/ app embeds ── */}
+      {/* ── 4 · FEATURES — 3-top / 2-bottom, each card holds an in-app screenshot ── */}
       <Section id="features">
-        <SectionHead eyebrow="Features" title="Everything a job needs, in one place" />
+        <SectionHead eyebrow="Features" title="Built to run the whole firm" />
 
         {/* Row 1 — 3 equal columns */}
-        <div className="mt-12 grid gap-4 md:grid-cols-3">
-          <FeatureCard title="Quoting" blurb="Speak the job on site and a priced quote lands on the customer, ready to accept.">
-            <AppFrame title="New quote">
-              <div className="space-y-2">
-                <Field label="Customer" value="Zack Hilford" />
-                <Field label="Job" value="Consumer unit swap" />
-                <div className="flex items-center justify-between rounded-lg bg-paper px-2.5 py-2">
-                  <span className="text-[11px] text-faint">Total</span>
-                  <span className="text-[13px] font-semibold text-ink">£1,240</span>
-                </div>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between">
-                <Pill>Draft</Pill>
-                <span className="rounded-lg bg-ink px-3 py-1 text-[11px] font-semibold text-paper">Send</span>
-              </div>
-            </AppFrame>
-          </FeatureCard>
-
-          <FeatureCard title={"EICR & Certs"} blurb="Real BS 7671 certificates, drafted from what you say and photograph.">
-            <AppFrame title="EICR · 18th Edition">
-              <div className="space-y-1.5">
-                <SnippetRow label="Consumer unit"><Pill tone="good">Pass</Pill></SnippetRow>
-                <SnippetRow label="Main bonding"><Pill tone="good">Pass</Pill></SnippetRow>
-                <SnippetRow label="RCD ≤ 30 ms"><Pill>C3</Pill></SnippetRow>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between">
-                <span className="text-[11px] text-faint">Outcome</span>
-                <Pill tone="good">Satisfactory</Pill>
-              </div>
-            </AppFrame>
-          </FeatureCard>
-
-          <FeatureCard title={"Invoicing & Payments"} blurb="Turn the finished job into an invoice and take card payment in the app.">
-            <AppFrame title="Invoice #1042">
-              <div className="space-y-1.5">
-                <SnippetRow label="Labour + parts"><span className="text-[12px] text-ink">£450.00</span></SnippetRow>
-                <SnippetRow label="Paid by card"><span className="text-[12px] font-semibold text-brand-300">£450</span></SnippetRow>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between">
-                <span className="text-[11px] text-faint">•••• 4242</span>
-                <Pill tone="good">Paid</Pill>
-              </div>
-            </AppFrame>
-          </FeatureCard>
+        <div className="mt-12 grid gap-3 md:grid-cols-3">
+          {FEATURES_ROW1.map((f) => (
+            <ShotCard key={f.title} {...f} />
+          ))}
         </div>
 
         {/* Row 2 — 2 wide columns */}
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <WideFeature
-            title="Voice-first workflow"
-            blurb="Talk the way you would to a mate. TradePals writes the quote, cert and invoice from your words. Ordering parts by voice is coming soon."
-          >
-            <AppFrame title="Voice note">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-500/15">
-                  <span className="h-2 w-2 rounded-full bg-red-400" aria-hidden />
-                </span>
-                <Waveform className="flex-1" />
-                <span className="text-[11px] font-medium text-faint">0:12</span>
-              </div>
-              <p className="mt-3 text-[11px] leading-relaxed text-muted">
-                “Consumer unit swap at 15 Albert Street, about two grand, EICR to follow.”
-              </p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                <Pill>Quote</Pill>
-                <Pill>Certificate</Pill>
-                <Pill>Invoice</Pill>
-              </div>
-            </AppFrame>
-          </WideFeature>
-
-          <WideFeature
-            title="SPARK, your AI assistant"
-            blurb="The office that runs itself — drafting certs, chasing invoices and keeping one live record for the whole firm."
-          >
-            <AppFrame title="SPARK">
-              <div className="space-y-2">
-                <div className="ml-auto max-w-[80%] rounded-xl rounded-br-sm bg-ink px-3 py-1.5 text-[11px] font-medium text-paper">
-                  Chase the Hilford invoice
-                </div>
-                <div className="mr-auto max-w-[88%] rounded-xl rounded-bl-sm bg-paper px-3 py-1.5 text-[11px] leading-relaxed text-ink">
-                  Done — reminder sent and marked for follow-up Friday.
-                </div>
-                <div className="mr-auto flex items-center gap-1 pl-1" aria-hidden>
-                  <span className="h-1 w-1 animate-pulse rounded-full bg-faint" />
-                  <span className="h-1 w-1 animate-pulse rounded-full bg-faint" />
-                  <span className="h-1 w-1 animate-pulse rounded-full bg-faint" />
-                </div>
-              </div>
-            </AppFrame>
-          </WideFeature>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {FEATURES_ROW2.map((f) => (
+            <ShotCard key={f.title} {...f} wide />
+          ))}
         </div>
       </Section>
 
@@ -320,24 +274,38 @@ function Star() {
 
 /* ── feature cards ────────────────────────────────────────────── */
 
-function FeatureCard({ title, blurb, children }: { title: string; blurb: string; children: React.ReactNode }) {
+/** Feature card: the in-app screenshot IS the card, with the title + subtitle
+ *  overlaid at the bottom on a dark gradient mask (so the copy blends over any
+ *  screenshot). Drop a real screenshot into /public/features and set `src`; until
+ *  then a labelled placeholder holds the frame. `wide` = the 2-up bottom row. */
+function ShotCard({ title, sub, shot, src, wide }: Feature & { wide?: boolean }) {
   return (
-    <div className="flex flex-col rounded-2xl bg-paper p-5">
-      {children}
-      <h3 className="mt-5 text-[18px] font-semibold text-ink">{title}</h3>
-      <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{blurb}</p>
-    </div>
-  );
-}
-
-function WideFeature({ title, blurb, children }: { title: string; blurb: string; children: React.ReactNode }) {
-  return (
-    <div className="grid items-center gap-5 rounded-2xl bg-paper p-6 sm:grid-cols-2">
-      <div>
-        <h3 className="text-[19px] font-semibold text-ink">{title}</h3>
-        <p className="mt-2 text-[14px] leading-relaxed text-muted">{blurb}</p>
+    <div
+      className={cn(
+        "relative w-full overflow-hidden rounded-2xl bg-gradient-to-br from-canvas to-line/40",
+        wide ? "aspect-[16/10]" : "aspect-[4/5]",
+      )}
+    >
+      {src ? (
+        <Image
+          src={src}
+          alt={`${title} — TradePals`}
+          fill
+          unoptimized
+          sizes="(max-width: 768px) 100vw, 480px"
+          className="object-cover object-top"
+        />
+      ) : (
+        <div className="absolute inset-x-0 top-0 flex flex-col items-center gap-1 pt-8 text-faint">
+          <span className="text-[12px] font-medium text-muted">{shot}</span>
+          <span className="text-[11px]">App screenshot</span>
+        </div>
+      )}
+      {/* Dark gradient mask + overlaid copy */}
+      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-6 pb-6 pt-24">
+        <h3 className="text-[19px] font-semibold text-white">{title}</h3>
+        <p className="mt-1.5 max-w-md text-[14px] leading-relaxed text-white/75">{sub}</p>
       </div>
-      {children}
     </div>
   );
 }
@@ -353,52 +321,6 @@ function WhyCard({ title, desc, children }: { title: string; desc: string; child
 }
 
 /* ── mini app-UI primitives (the "screenshots") ───────────────── */
-
-/** A nested app "screen" — the recessed darker panel inside a card. */
-function AppFrame({ title, className, children }: { title?: string; className?: string; children: React.ReactNode }) {
-  return (
-    <div className={cn("w-full rounded-xl bg-canvas p-3.5", className)}>
-      {title ? (
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-[11px] font-semibold text-faint">{title}</span>
-          <span className="flex gap-1" aria-hidden>
-            <span className="h-1.5 w-1.5 rounded-full bg-ink/15" />
-            <span className="h-1.5 w-1.5 rounded-full bg-ink/15" />
-            <span className="h-1.5 w-1.5 rounded-full bg-ink/15" />
-          </span>
-        </div>
-      ) : null}
-      {children}
-    </div>
-  );
-}
-
-/** A faux labelled input row. */
-function Field({ label, value, money }: { label: string; value: string; money?: boolean }) {
-  return (
-    <div>
-      <p className="text-[10px] font-medium text-faint">{label}</p>
-      <div
-        className={cn(
-          "mt-1 rounded-lg px-2.5 py-1.5 text-[12px] font-medium",
-          money ? "bg-brand-500/15 text-brand-300" : "bg-paper text-ink",
-        )}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}
-
-/** A label + trailing control row inside an app frame. */
-function SnippetRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between rounded-lg bg-paper px-2.5 py-1.5">
-      <span className="text-[12px] text-ink">{label}</span>
-      {children}
-    </div>
-  );
-}
 
 /** A small status badge. Money → blue, good → green, else neutral. */
 function Pill({ children, tone = "neutral" }: { children: React.ReactNode; tone?: "neutral" | "money" | "good" }) {
