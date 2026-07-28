@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { cn } from "@/lib/cn";
@@ -9,20 +8,17 @@ import { APP_SIGNUP_URL } from "@/lib/links";
 
 /**
  * Hero (adapted from the shadcnblocks "hero-section-2" layout — centered copy + a
- * tab switcher over a large product screenshot), rebuilt on this codebase's dark
- * tokens. The tabs swap a real app screenshot; BorderBeam rides the frame's border.
- *
- * TO ADD SCREENSHOTS: drop image files in /public (e.g. /public/hero/jobs.png) and
- * set each tab's `src` below. Until a `src` is set, the frame shows a labelled
- * placeholder at the same locked aspect ratio, so adding an image never shifts the
- * layout.
+ * tab switcher over a large product preview), rebuilt on this codebase's dark
+ * tokens. The preview is the REAL public `/demo` app (fixture data, no auth)
+ * embedded in an iframe — but VIEW-ONLY: `pointer-events-none` + a transparent
+ * shield make it unclickable, so only the tabs and the two CTA buttons are
+ * interactive. The tabs swap which demo screen shows; BorderBeam rides the frame.
  */
-const TABS: { label: string; src?: string }[] = [
-  { label: "Jobs" /* src: "/hero/jobs.png" */ },
-  { label: "Schedule" /* src: "/hero/schedule.png" */ },
-  { label: "Certificates" /* src: "/hero/certificates.png" */ },
-  { label: "Invoices" /* src: "/hero/invoices.png" */ },
-  { label: "SPARK" /* src: "/hero/spark.png" */ },
+const TABS: { label: string; path: string }[] = [
+  { label: "Jobs", path: "/demo/jobs" },
+  { label: "Schedule", path: "/demo/schedule" },
+  { label: "Customers", path: "/demo/customers" },
+  { label: "Tools", path: "/demo/tools" },
 ];
 
 export default function HeroShowcase() {
@@ -60,12 +56,12 @@ export default function HeroShowcase() {
         </div>
       </div>
 
-      {/* Tab switcher */}
+      {/* Tab switcher (the only interactive control over the preview) */}
       <div className="mt-10 flex justify-center">
         <div className="inline-flex flex-wrap justify-center gap-1 rounded-2xl bg-canvas p-1">
           {TABS.map((t, i) => (
             <button
-              key={t.label}
+              key={t.path}
               type="button"
               onClick={() => setActive(i)}
               aria-pressed={active === i}
@@ -80,25 +76,21 @@ export default function HeroShowcase() {
         </div>
       </div>
 
-      {/* Screenshot frame — swaps by tab. Drop a real screenshot into each tab's src. */}
+      {/* Live demo preview — VIEW-ONLY (unclickable). The tabs above swap the screen. */}
       <div className="relative mx-auto mt-8 aspect-[16/10] w-full overflow-hidden rounded-2xl bg-paper">
-        {tab.src ? (
-          <Image
-            key={tab.label}
-            src={tab.src}
-            alt={`TradePals — ${tab.label}`}
-            fill
-            unoptimized
-            sizes="(max-width: 1024px) 100vw, 1024px"
-            className="object-cover object-top"
-          />
-        ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-canvas to-line/40 text-faint">
-            <span className="text-[14px] font-medium text-muted">{tab.label} screenshot</span>
-            <span className="text-[12px]">Add a real screenshot for this tab</span>
-          </div>
-        )}
-        <BorderBeam size={340} duration={14} />
+        <iframe
+          key={tab.path}
+          src={tab.path}
+          title={`TradePals live demo — ${tab.label}`}
+          loading="lazy"
+          tabIndex={-1}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 h-full w-full border-0"
+        />
+        {/* Transparent shield: catches every click/scroll so the demo can't be
+            interacted with — only the tabs and CTAs are clickable. */}
+        <div className="absolute inset-0 z-10" aria-hidden />
+        <BorderBeam className="z-20" size={340} duration={14} />
       </div>
     </section>
   );
