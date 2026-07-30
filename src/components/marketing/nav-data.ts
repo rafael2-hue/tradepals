@@ -110,23 +110,23 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Email enquiries",
         href: "/#inbox",
-        blurb: "An enquiry in the inbox becomes a job with the customer attached.",
+        blurb: "Enquiry to booked job",
       },
       {
         label: "Quotes by voice",
         href: "/#quotes",
-        blurb: "Talk through the materials on site. The lines and the prices fill in.",
+        blurb: "Priced on site, by voice",
       },
       {
         label: "Customers",
         href: "/demo/customers",
         tag: "Live demo",
-        blurb: "One record per customer, with the jobs, quotes and certificates on it.",
+        blurb: "One record per customer",
       },
       {
         label: "How it works",
         href: "/how-it-works",
-        blurb: "An enquiry to a paid invoice, step by step.",
+        blurb: "Enquiry to paid, step by step",
       },
     ],
   },
@@ -139,23 +139,23 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Jobs",
         href: "/demo/jobs",
         tag: "Live demo",
-        blurb: "One record per job: status, photos, notes, documents and the money.",
+        blurb: "Status, photos, notes, money",
       },
       {
         label: "Schedule",
         href: "/demo/schedule",
         tag: "Live demo",
-        blurb: "Who is on what, today. Move a job and the engineer sees it.",
+        blurb: "Who is on what, today",
       },
       {
         label: "SPARK, your office assistant",
         href: "/#spark",
-        blurb: "Around 70 actions across the app, and it shows you each one before it runs.",
+        blurb: "~70 actions, always confirmed",
       },
       {
         label: "On site, on the phone",
         href: "/#mobile",
-        blurb: "Today's jobs, photos, notes and certificates from the van.",
+        blurb: "The day, from the van",
       },
     ],
   },
@@ -168,18 +168,18 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Certificates",
         href: "/certificates",
         fallback: "/#certificates",
-        blurb: "Speak it, or photograph the board and the observations are drafted for you.",
+        blurb: "Speak it or photograph the board",
       },
       {
         label: "Tests, calculators and packs",
         href: "/demo/tools",
         tag: "Live demo",
-        blurb: "Test results, circuit schedules, RAMS, handover packs and nine calculators.",
+        blurb: "Tests, RAMS, nine calculators",
       },
       {
         label: "The standards we build to",
         href: "/#standards",
-        blurb: "BS 7671, BS 5839, BS 5266 and the IET code of practice for EV.",
+        blurb: "BS 7671 · 5839 · 5266",
       },
     ],
   },
@@ -191,24 +191,80 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Invoices and card payments",
         href: "/#invoices",
-        blurb: "Invoice from the quote. The customer taps the link and pays by card.",
+        blurb: "Card payment on a link",
       },
       {
         label: "What it costs",
         href: "/pricing",
-        blurb: "Free to use. 3.9% only when an invoice is paid through the app.",
+        blurb: "Free, then 3.9% when paid",
       },
       {
         label: "Pass a lead, take a cut",
         href: "/#network",
-        blurb: "Send on work you can't take and earn a commission when the customer pays.",
+        blurb: "Earn on work you turn away",
       },
       {
         label: "Coming from Tradify or Commusoft",
         href: "/switch",
         fallback: "/#switch",
-        blurb: "The same job management, plus what that generation of software can't do.",
+        blurb: "Coming from another system",
       },
+    ],
+  },
+];
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Solutions — WHO the product is for. Stripe's Solutions menu carries no
+// descriptions, only grouped links, because the audience name IS the description.
+// Every href below resolves today: the partner audiences share /partners, and the
+// learner types share /training, so no column can render empty.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const SOLUTION_GROUPS: NavGroup[] = [
+  {
+    key: "trade",
+    title: "For the trade",
+    summary: "",
+    links: [
+      { label: "Sole traders", href: "/#pricing" },
+      { label: "Firms with staff", href: "/#spark" },
+      { label: "Taking on an apprentice", href: "/training#employers" },
+      { label: "Coming from another system", href: "/switch", fallback: "/#switch" },
+    ],
+  },
+  {
+    key: "learners",
+    title: "For learners",
+    summary: "",
+    links: [
+      { label: "Apprentices", href: "/training#apprentices" },
+      { label: "College learners", href: "/training#college-learners" },
+      { label: "Career changers", href: "/training#career-changers" },
+      { label: "School leavers", href: "/training#school-leavers" },
+      { label: "Funding explained", href: "/training/funding" },
+    ],
+  },
+  {
+    key: "educators",
+    title: "For educators",
+    summary: "",
+    links: [
+      { label: "Colleges", href: "/colleges" },
+      { label: "Universities", href: "/colleges#universities" },
+      { label: "Schools & sixth forms", href: "/colleges#schools" },
+      { label: "Training providers", href: "/partners#training-providers" },
+    ],
+  },
+  {
+    key: "partners",
+    title: "Partners",
+    summary: "",
+    links: [
+      { label: "Wholesalers", href: "/partners#wholesalers" },
+      { label: "Advertisers", href: "/partners#advertisers" },
+      { label: "Developers & AI agents", href: "/agents", fallback: "/partners#developers" },
+      { label: "The TradePals network", href: "/#network" },
     ],
   },
 ];
@@ -222,7 +278,6 @@ export const NAV_GROUPS: NavGroup[] = [
  * primary buying question belongs in `RESOURCE_LINKS` or the footer, not here.
  */
 export const TOP_LINKS: MarketingLink[] = [
-  { label: "Training", href: "/training" },
   { label: "How it works", href: "/how-it-works" },
   { label: "Pricing", href: "/pricing" },
 ];
@@ -246,7 +301,23 @@ export const DEVELOPER_LINKS: MarketingLink[] = [
 export const LEARN_LINKS: MarketingLink[] = [
   { label: "Electrician courses", href: "/training" },
   { label: "Funding explained", href: "/training/funding" },
-  { label: "For colleges", href: "/colleges" },
+  { label: "Apprentices", href: "/training#apprentices" },
+  { label: "Career changers", href: "/training#career-changers" },
+];
+
+/** The "Educators" footer column. */
+export const EDUCATOR_LINKS: MarketingLink[] = [
+  { label: "Colleges", href: "/colleges" },
+  { label: "Universities", href: "/colleges#universities" },
+  { label: "Schools & sixth forms", href: "/colleges#schools" },
+  { label: "Training providers", href: "/partners#training-providers" },
+];
+
+/** The "Partners" footer column. */
+export const PARTNER_LINKS: MarketingLink[] = [
+  { label: "Wholesalers", href: "/partners#wholesalers" },
+  { label: "Advertisers", href: "/partners#advertisers" },
+  { label: "Become a partner", href: "/partners" },
 ];
 
 export const LEGAL_LINKS: MarketingLink[] = [

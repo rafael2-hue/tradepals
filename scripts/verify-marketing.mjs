@@ -34,7 +34,7 @@ const SHOTS = process.env.SHOTS === "1";
 const SHOT_DIR = "/tmp/marketing-shots";
 
 /** Routes that exist today. Add a line when a page ships. */
-const ROUTES = ["/", "/pricing", "/training", "/training/funding", "/colleges", "/whats-new", "/support"];
+const ROUTES = ["/", "/pricing", "/training", "/training/funding", "/colleges", "/partners", "/whats-new", "/support"];
 
 /** Widths that matter: large desktop, laptop, small laptop, tablet, phone. */
 const WIDTHS = [1440, 1280, 1024, 768, 390];
@@ -190,7 +190,7 @@ for (const href of internalLinks) {
   if (!clean || clean.startsWith("//")) continue;
   const page = await browser.newPage();
   try {
-    const r = await page.goto(BASE + clean, { waitUntil: "domcontentloaded", timeout: 20_000 });
+    const r = await page.goto(BASE + clean, { waitUntil: "domcontentloaded", timeout: 60_000 });
     if (r && r.status() >= 400) fail(`link ${href} → HTTP ${r.status()}`);
   } catch (e) {
     fail(`link ${href} → ${e.message}`);

@@ -9,7 +9,9 @@ import {
   CTA,
   DEMO_LINK,
   DEVELOPER_LINKS,
+  EDUCATOR_LINKS,
   LEARN_LINKS,
+  PARTNER_LINKS,
   LEGAL_LINKS,
   NAV_GROUPS,
   RESOURCE_LINKS,
@@ -117,6 +119,8 @@ export function SiteFooter() {
           {/* Second row — aligned under the outcome columns on desktop */}
           <div className="hidden lg:block" aria-hidden />
           <FooterCol title="Learn" links={LEARN_LINKS} />
+          <FooterCol title="Educators" links={EDUCATOR_LINKS} />
+          <FooterCol title="Partners" links={PARTNER_LINKS} />
           {developers.length > 0 ? <FooterCol title="Developers" links={developers} /> : null}
           <FooterCol title="Company" links={company} />
           <FooterCol title="Legal" links={LEGAL_LINKS} />

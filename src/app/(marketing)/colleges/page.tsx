@@ -93,6 +93,26 @@ export default function CollegesPage() {
         />
       </Section>
 
+
+      {/* Anchored so the Solutions menu can point at universities and schools
+          directly. Both are real audiences with different asks, but not yet enough
+          different content to justify their own routes. */}
+      <Section id="universities">
+        <SectionHead
+          eyebrow="Universities"
+          title="Building services and electrical engineering departments."
+          lede="Same offer as an FE college: free for the department, real BS 7671 model forms, and a tutor view. Useful where a course covers installation and inspection alongside the theory, and where students go on to a contracting role rather than design."
+        />
+      </Section>
+
+      <Section id="schools">
+        <SectionHead
+          eyebrow="Schools & sixth forms"
+          title="Showing what the trade actually looks like."
+          lede="Careers leads can show students the day-to-day of the job, not a leaflet. We will walk a group through a real certificate, explain the funded routes into the trade, and point them at employers taking apprentices. Free, and we do not sell to students."
+        />
+      </Section>
+
       <Section rhythm="loose">
         <div className="rounded-2xl border border-line bg-paper px-8 py-12 text-center sm:px-12">
           <h2 className="mx-auto max-w-2xl text-[clamp(1.6rem,3vw,2.2rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-ink">

@@ -9,6 +9,7 @@ import {
   CTA,
   DEMO_LINK,
   NAV_GROUPS,
+  SOLUTION_GROUPS,
   RESOURCE_LINKS,
   TOP_LINKS,
   resolveGroups,
@@ -36,6 +37,7 @@ import {
 export default function MegaMenu() {
   const [open, setOpen] = useState<string | null>(null);
   const groups = resolveGroups(NAV_GROUPS);
+  const solutions = resolveGroups(SOLUTION_GROUPS);
   const topLinks = resolveLinks(TOP_LINKS);
   const resources = resolveLinks(RESOURCE_LINKS);
 
@@ -52,6 +54,16 @@ export default function MegaMenu() {
         open={open === "product"}
         onOpenChange={(o) => setOpen(o ? "product" : null)}
       />
+
+      {/* Solutions — WHO it's for. Bare links, no blurbs: the audience name is the
+          description, and blurbs here would double the panel height for no gain. */}
+      {solutions.length > 0 ? (
+        <SolutionsPopover
+          groups={solutions}
+          open={open === "solutions"}
+          onOpenChange={(o) => setOpen(o ? "solutions" : null)}
+        />
+      ) : null}
 
       {topLinks.map((l) => (
         <TopLink key={l.href} href={l.href}>
@@ -144,6 +156,61 @@ export function MobileMenu() {
                 </Link>
               </Popover.Close>
             </div>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+/** Solutions: audience columns, bare links. Deliberately does NOT render `blurb`. */
+function SolutionsPopover({
+  groups,
+  open,
+  onOpenChange,
+}: {
+  groups: NavGroup[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Popover.Root open={open} onOpenChange={onOpenChange}>
+      <Popover.Trigger asChild>
+        <button type="button" className={triggerCls(open)}>
+          Solutions
+          <ChevronDown
+            className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
+            aria-hidden
+          />
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          sideOffset={10}
+          collisionPadding={16}
+          className="z-[60] w-[min(94vw,52rem)] rounded-2xl border border-line bg-paper p-6 shadow-lift"
+        >
+          <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+            {groups.map((g) => (
+              <div key={g.key} className="min-w-0">
+                <p className="text-[12.5px] font-medium text-faint">{g.title}</p>
+                <ul className="mt-2.5 space-y-1.5">
+                  {g.links.map((l) => (
+                    <li key={l.href + l.label}>
+                      <Popover.Close asChild>
+                        <Link
+                          href={l.href}
+                          className="block whitespace-nowrap py-0.5 text-[13.5px] font-medium text-muted transition-colors hover:text-ink"
+                        >
+                          {l.label}
+                        </Link>
+                      </Popover.Close>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </Popover.Content>
       </Popover.Portal>

@@ -97,6 +97,28 @@ export default async function TrainingPage({
         </p>
       </Section>
 
+
+      {/* 2b · Which learner are you — the four routes in, each anchored so the
+          Solutions menu can address one type directly. "Student" is too broad to be
+          useful: a 17-year-old school leaver and a 34-year-old career changer qualify
+          for completely different money. */}
+      <Section id="learners">
+        <SectionHead
+          eyebrow="Which one are you"
+          title="Four ways in, and they do not qualify for the same money."
+        />
+        <div className="mt-10 grid gap-4 md:grid-cols-2">
+          {LEARNERS.map((l) => (
+            <Card key={l.id} id={l.id}>
+              <p className="text-[15px] font-semibold text-ink">{l.title}</p>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-faint">{l.who}</p>
+              <p className="mt-3 text-[14px] leading-relaxed text-ink">{l.route}</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-muted">{l.note}</p>
+            </Card>
+          ))}
+        </div>
+      </Section>
+
       {/* 3 · The form */}
       <Section id="find">
         <SectionHead
@@ -221,6 +243,37 @@ export default async function TrainingPage({
     </main>
   );
 }
+
+const LEARNERS = [
+  {
+    id: "school-leavers",
+    title: "School leaver",
+    who: "16–18, leaving school or sixth form",
+    route: "A funded apprenticeship is almost always the right route — the training is paid for and you earn while you learn.",
+    note: "You need an employer first. That is the part we help with.",
+  },
+  {
+    id: "apprentices",
+    title: "Apprentice",
+    who: "Already working for an electrical firm and studying",
+    route: "Your training is funded through your employer. From 1 August 2026 a non-levy employer pays nothing for an apprentice aged 16–24.",
+    note: "Free TradePals account. Do your certificates on it and your boss gets the finished PDFs.",
+  },
+  {
+    id: "college-learners",
+    title: "College learner",
+    who: "Studying the 2365 full-time or part-time at an FE college",
+    route: "If this is your first full Level 3 and you are 19–23, the tuition is free. Under 19 it is funded as part of your education.",
+    note: "If your college is not using TradePals yet, send them our way — it is free for the department.",
+  },
+  {
+    id: "career-changers",
+    title: "Career changer",
+    who: "24 or over, retraining from another job",
+    route: "Free Courses for Jobs covers a full Level 3 if you earn under £25,750 and do not already hold one. Otherwise a Skills Bootcamp or an Advanced Learner Loan.",
+    note: "This is the group most often sold a paid course they could have had funded.",
+  },
+];
 
 const FAQS = [
   {
