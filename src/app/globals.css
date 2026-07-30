@@ -440,3 +440,10 @@ table {
     offset-distance: 100%;
   }
 }
+
+/* Mega-menu backdrop fade. Guarded by motion-safe: at the call site, so a reduced-
+   motion visitor gets the backdrop with no animation rather than no backdrop. */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}

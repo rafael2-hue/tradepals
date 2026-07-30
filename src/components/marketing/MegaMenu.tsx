@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
 import { ChevronDown, List, X } from "@/lib/icons";
@@ -163,6 +163,71 @@ export function MobileMenu() {
   );
 }
 
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Panel primitives — the Stripe-style mega panel.
+
+   The old panel was a narrow floating card with a gap under the header, which
+   forced two-line labels and read as cramped. Four things fix that, and all four
+   are visible in the reference:
+     1. the panel spans the NAV CONTAINER, not the trigger. `useContainerOffset`
+        measures the gap between the trigger and the header's container edge at
+        open time and feeds it to Radix as `alignOffset`, so both panels line up
+        on the same left edge regardless of where their trigger sits;
+     2. it sits FLUSH under the header (sideOffset 1) and rounds only at the
+        bottom, so it reads as an extension of the bar rather than a card;
+     3. the page behind is dimmed and blurred, which is what makes a large panel
+        feel deliberate instead of overwhelming;
+     4. columns are separated by a hairline and the last column is tinted, so a
+        wide panel still parses as columns.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+/** Distance from the trigger's left edge to the nav container's left edge. */
+function useContainerOffset(open: boolean) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [offset, setOffset] = useState(0);
+  useEffect(() => {
+    if (!open || !ref.current) return;
+    const shell = ref.current.closest("header")?.firstElementChild;
+    if (!shell) return;
+    setOffset(shell.getBoundingClientRect().left - ref.current.getBoundingClientRect().left);
+  }, [open]);
+  return { ref, offset };
+}
+
+/** The dim + blur behind an open panel. Pointer-events off: Radix already closes
+ *  on outside click, and swallowing the click would need two clicks to dismiss. */
+function PanelBackdrop() {
+  return (
+    <div
+      aria-hidden
+      className="fixed inset-0 z-[40] bg-ink/20 backdrop-blur-[3px] motion-safe:animate-[fadeIn_140ms_ease-out] supports-[backdrop-filter:blur(0px)]:bg-ink/10"
+      style={{ pointerEvents: "none" }}
+    />
+  );
+}
+
+const PANEL_CLS =
+  "z-[60] w-[min(96vw,72rem)] overflow-hidden rounded-b-2xl border border-t-0 border-line bg-paper shadow-lift";
+
+/** One column: heading, a rule under it, then the links. */
+function PanelColumn({
+  title,
+  children,
+  tinted = false,
+}: {
+  title: string;
+  children: React.ReactNode;
+  tinted?: boolean;
+}) {
+  return (
+    <div className={cn("min-w-0 px-7 py-8", tinted && "bg-canvas")}>
+      <p className="text-[13px] font-medium text-ink">{title}</p>
+      <div className="mt-3 border-t border-line pt-4">{children}</div>
+    </div>
+  );
+}
+
 /** Solutions: audience columns, bare links. Deliberately does NOT render `blurb`. */
 function SolutionsPopover({
   groups,
@@ -173,10 +238,11 @@ function SolutionsPopover({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { ref, offset } = useContainerOffset(open);
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>
-        <button type="button" className={triggerCls(open)}>
+        <button type="button" ref={ref} className={triggerCls(open)}>
           Solutions
           <ChevronDown
             className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
@@ -185,42 +251,43 @@ function SolutionsPopover({
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content
-          align="start"
-          sideOffset={10}
-          collisionPadding={16}
-          className="z-[60] w-[min(94vw,52rem)] rounded-2xl border border-line bg-paper p-6 shadow-lift"
-        >
-          <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-            {groups.map((g) => (
-              <div key={g.key} className="min-w-0">
-                <p className="text-[12.5px] font-medium text-faint">{g.title}</p>
-                <ul className="mt-2.5 space-y-1.5">
-                  {g.links.map((l) => (
-                    <li key={l.href + l.label}>
-                      <Popover.Close asChild>
-                        <Link
-                          href={l.href}
-                          className="block whitespace-nowrap py-0.5 text-[13.5px] font-medium text-muted transition-colors hover:text-ink"
-                        >
-                          {l.label}
-                        </Link>
-                      </Popover.Close>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </Popover.Content>
+        <>
+          <PanelBackdrop />
+          <Popover.Content
+            align="start"
+            alignOffset={offset}
+            sideOffset={1}
+            collisionPadding={12}
+            className={PANEL_CLS}
+          >
+            <div className="grid divide-line sm:grid-cols-2 sm:divide-x lg:grid-cols-4">
+              {groups.map((g, i) => (
+                <PanelColumn key={g.key} title={g.title} tinted={i === groups.length - 1}>
+                  <ul className="space-y-0.5">
+                    {g.links.map((l) => (
+                      <li key={l.href + l.label}>
+                        <Popover.Close asChild>
+                          <Link
+                            href={l.href}
+                            className="-mx-2 block rounded-lg px-2 py-[7px] text-[14px] font-medium text-muted transition-colors hover:bg-paper hover:text-ink"
+                          >
+                            {l.label}
+                          </Link>
+                        </Popover.Close>
+                      </li>
+                    ))}
+                  </ul>
+                </PanelColumn>
+              ))}
+            </div>
+          </Popover.Content>
+        </>
       </Popover.Portal>
     </Popover.Root>
   );
 }
 
-/** All four outcome groups behind ONE "Product" trigger, as columns in a single
- *  wide panel. This is what keeps the top bar to one line — see the note in the
- *  nav above. The outcome grouping survives; it just lives inside the panel. */
+/** All four outcome groups as columns behind ONE "Product" trigger. */
 function ProductPopover({
   groups,
   open,
@@ -230,10 +297,11 @@ function ProductPopover({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { ref, offset } = useContainerOffset(open);
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>
-        <button type="button" className={triggerCls(open)}>
+        <button type="button" ref={ref} className={triggerCls(open)}>
           Product
           <ChevronDown
             className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
@@ -242,27 +310,30 @@ function ProductPopover({
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content
-          align="start"
-          sideOffset={10}
-          collisionPadding={16}
-          className="z-[60] w-[min(94vw,60rem)] rounded-2xl border border-line bg-paper p-6 shadow-lift"
-        >
-          <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-            {groups.map((g) => (
-              <div key={g.key} className="min-w-0">
-                <p className="text-[12.5px] font-medium text-faint">{g.title}</p>
-                <ul className="mt-2 space-y-0.5">
-                  {g.links.map((l) => (
-                    <li key={l.href + l.label}>
-                      <PanelLink link={l} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </Popover.Content>
+        <>
+          <PanelBackdrop />
+          <Popover.Content
+            align="start"
+            alignOffset={offset}
+            sideOffset={1}
+            collisionPadding={12}
+            className={PANEL_CLS}
+          >
+            <div className="grid divide-line sm:grid-cols-2 sm:divide-x lg:grid-cols-4">
+              {groups.map((g) => (
+                <PanelColumn key={g.key} title={g.title}>
+                  <ul className="space-y-4">
+                    {g.links.map((l) => (
+                      <li key={l.href + l.label}>
+                        <PanelLink link={l} />
+                      </li>
+                    ))}
+                  </ul>
+                </PanelColumn>
+              ))}
+            </div>
+          </Popover.Content>
+        </>
       </Popover.Portal>
     </Popover.Root>
   );
@@ -334,11 +405,14 @@ function ListPopover({
         </button>
       </Popover.Trigger>
       <Popover.Portal>
+        <>
+        <PanelBackdrop />
         <Popover.Content
           align="start"
-          sideOffset={10}
-          collisionPadding={16}
-          className="z-[60] w-[min(94vw,21rem)] rounded-2xl border border-line bg-paper p-3 shadow-lift"
+          alignOffset={-12}
+          sideOffset={1}
+          collisionPadding={12}
+          className="z-[60] w-[min(94vw,20rem)] overflow-hidden rounded-b-2xl border border-t-0 border-line bg-paper p-3 shadow-lift"
         >
           <ul className="space-y-0.5">
             {links.map((l) => (
@@ -348,6 +422,7 @@ function ListPopover({
             ))}
           </ul>
         </Popover.Content>
+        </>
       </Popover.Portal>
     </Popover.Root>
   );
@@ -360,12 +435,14 @@ function PanelLink({ link, compact = false }: { link: MarketingLink; compact?: b
       <Link
         href={link.href}
         className={cn(
-          "block rounded-xl px-3 transition-colors hover:bg-canvas",
-          compact ? "py-2" : "py-2.5",
+          "group block rounded-lg transition-colors",
+          compact ? "px-3 py-2 hover:bg-canvas" : "-mx-2 px-2 py-1",
         )}
       >
-        <span className="flex items-center gap-2">
-          <span className="text-[14px] font-medium text-ink">{link.label}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-[14px] font-medium text-ink transition-colors group-hover:text-muted">
+            {link.label}
+          </span>
           {link.tag ? (
             <span className="rounded-md bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-faint">
               {link.tag}
@@ -373,7 +450,7 @@ function PanelLink({ link, compact = false }: { link: MarketingLink; compact?: b
           ) : null}
         </span>
         {link.blurb && !compact ? (
-          <span className="mt-0.5 block text-[13px] leading-relaxed text-muted">{link.blurb}</span>
+          <span className="mt-1 block text-[13px] leading-relaxed text-faint">{link.blurb}</span>
         ) : null}
       </Link>
     </Popover.Close>
