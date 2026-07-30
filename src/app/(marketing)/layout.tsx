@@ -6,9 +6,11 @@ import MarketingShell from "@/components/marketing/MarketingShell";
  * route group so it stays extractable (docs/marketing-site.md). Route groups
  * don't affect URLs: the homepage below is still `/`.
  *
- * The surface is light-only by design (the one-pager mocks): `.force-light`
- * pins the semantic tokens so a dark-themed session navigating here from the
- * app still gets the light marketing pages.
+ * The surface defaults to light (docs/marketing-site-v2.md §5) via
+ * `MarketingShell`, which scopes the semantic tokens with `.marketing-light` /
+ * `.marketing-dark` + `.marketing-surface`. That is deliberately NOT
+ * `.force-light`, which is the print-artifact island for invoices, certificates
+ * and PDFs and must stay untouched.
  */
 export default function MarketingLayout({
   children,

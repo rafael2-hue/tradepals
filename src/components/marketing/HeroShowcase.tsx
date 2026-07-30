@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { BorderBeam } from "@/components/ui/border-beam";
 import { cn } from "@/lib/cn";
 import { APP_SIGNUP_URL } from "@/lib/links";
 
@@ -15,12 +14,12 @@ import { APP_SIGNUP_URL } from "@/lib/links";
  * the app. Drop the image files in /public/hero (e.g. /public/hero/customer.png)
  * and set each tab's `src` below; until then a labelled placeholder holds the same
  * frame so nothing shifts. All frames are mounted and toggled by opacity, so
- * switching tabs is instant. BorderBeam rides the frame's border.
+ * switching tabs is instant.
  */
 const TABS: { label: string; src?: string }[] = [
-  { label: "Customer" /* src: "/hero/customer.png" */ },
-  { label: "Certificate" /* src: "/hero/certificate.png" */ },
-  { label: "Invoice" /* src: "/hero/invoice.png" */ },
+  { label: "Job detail", src: "/hero/job-detail.png" },
+  { label: "Certificate", src: "/hero/certificate.png" },
+  { label: "Invoice", src: "/hero/invoice.png" },
 ];
 
 export default function HeroShowcase() {
@@ -80,9 +79,9 @@ export default function HeroShowcase() {
       </div>
 
       {/* Screenshot frame — ~30% wider than the copy. All tabs mounted, toggled by
-          opacity (instant switch). BorderBeam rides the border. */}
+          opacity (instant switch). */}
       <div className="mx-auto mt-8 w-full max-w-[1500px] px-4 sm:px-8">
-        <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-paper">
+        <div className="relative aspect-[42/25] w-full overflow-hidden rounded-2xl bg-white">
           {TABS.map((t, i) => (
             <div
               key={t.label}
@@ -99,7 +98,7 @@ export default function HeroShowcase() {
                   fill
                   unoptimized
                   sizes="(max-width: 1024px) 100vw, 1500px"
-                  className="object-cover object-top"
+                  className="object-contain object-top"
                 />
               ) : (
                 <div className="flex h-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-canvas to-line/40 text-faint">
@@ -109,7 +108,6 @@ export default function HeroShowcase() {
               )}
             </div>
           ))}
-          <BorderBeam className="z-20" size={360} duration={14} />
         </div>
       </div>
     </section>

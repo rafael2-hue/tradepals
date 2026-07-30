@@ -1,184 +1,155 @@
 import Link from "next/link";
 import SiteThemeToggle from "@/components/marketing/SiteThemeToggle";
+import MegaMenu, { MobileMenu } from "@/components/marketing/MegaMenu";
+// ViewToggleSlot is intentionally NOT mounted in the top bar yet — it returns when
+// the machine view ships (plan §8.1). Keeping an inert control in a one-line bar
+// just costs width.
+import { SECTION_SHELL } from "@/components/marketing/Section";
+import {
+  CTA,
+  DEMO_LINK,
+  DEVELOPER_LINKS,
+  LEGAL_LINKS,
+  NAV_GROUPS,
+  RESOURCE_LINKS,
+  resolveGroups,
+  resolveLinks,
+  type MarketingLink,
+} from "@/components/marketing/nav-data";
+import { APP_STORE_URL } from "@/lib/links";
 
 /**
- * Shared marketing chrome (the site-wide nav + footer, rendered by the
- * (marketing) layout). Built on the app design system (CLAUDE.md): onyx
- * `text-ink` / `bg-ink`, hairline `border-line`, one tight near-square radius,
- * blue reserved for money only. The nav is section 1 of the landing blueprint;
- * the footer is section 9 (logo + newsletter left · links / social / legal right).
+ * Shared marketing chrome — the site-wide top bar + mega-footer, rendered by the
+ * (marketing) layout (docs/marketing-site-v2.md §7 rows 1 and 15).
+ *
+ * Both read their links from `nav-data.ts`, so the footer columns are the same
+ * outcome groups as the nav and cannot drift from it. Buttons follow the app
+ * hierarchy (CLAUDE.md #13): the primary CTA is an ONYX fill with `text-paper`
+ * (never `text-white` — the token pair inverts in night mode, WEB-307), and blue
+ * stays money-only, so there is no blue in the chrome at all.
+ *
+ * Both bars line their content up on `SECTION_SHELL`, the same gutter every
+ * section uses.
  */
-
-const NAV_LINKS = [
-  { label: "Features", href: "/#features" },
-  { label: "Why us", href: "/#why" },
-  { label: "Reviews", href: "/#reviews" },
-  { label: "FAQ", href: "/#faq" },
-  { label: "Pricing", href: "/pricing" },
-];
 
 export function SiteTopBar() {
   return (
-    <header className="sticky top-0 z-50 bg-paper/80 backdrop-blur">
-      <div className="mx-auto flex h-[60px] w-full max-w-6xl items-center gap-4 px-6 sm:px-10">
-        {/* Logo (left) */}
-        <Link href="/" className="flex items-center gap-2">
+    <header className="sticky top-0 z-50 bg-canvas/85 backdrop-blur">
+      <div className={`${SECTION_SHELL} flex h-[64px] items-center gap-3`}>
+        <Link href="/" className="flex shrink-0 items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- 22px static asset */}
           <img src="/logo.png" alt="TradePals logo" className="h-[22px] w-[22px] rounded-md" />
           <span className="text-[16px] font-semibold tracking-tight text-ink">TradePals</span>
         </Link>
 
-        {/* Links (center) */}
-        <nav className="mx-auto hidden items-center gap-8 lg:flex">
-          {NAV_LINKS.map((l) => (
-            <Link
-              key={l.label}
-              href={l.href}
-              className="text-[14px] font-medium text-muted transition-colors hover:text-ink"
-            >
-              {l.label}
-            </Link>
-          ))}
-        </nav>
+        <div className="ml-2 hidden lg:block">
+          <MegaMenu />
+        </div>
 
-        {/* Contact us CTA (right) */}
-        <div className="ml-auto lg:ml-0">
+        {/* Right cluster: Log in + the one CTA. `Contact us` was removed (it lives in
+            the footer) and the view toggle is hidden until the machine view actually
+            ships — an inert 140px control was crowding the bar for no benefit.
+            `whitespace-nowrap` + `shrink-0` throughout: without them these collapse
+            to "Log / in" and "Get / started / free". */}
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <Link
-            href="/support"
-            className="rounded-xl bg-ink px-4 py-2 text-[14px] font-semibold text-paper transition-opacity hover:opacity-90"
+            href={CTA.login.href}
+            className="hidden whitespace-nowrap px-2.5 text-[13px] font-medium text-muted transition-colors hover:text-ink sm:block"
           >
-            Contact us
+            {CTA.login.label}
           </Link>
+          <Link
+            href={CTA.signup.href}
+            className="whitespace-nowrap rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-paper transition-opacity hover:opacity-90"
+          >
+            {CTA.signup.label}
+          </Link>
+
+          {/* Mobile: the same mega-menu data in one panel. */}
+          <div className="lg:hidden">
+            <MobileMenu />
+          </div>
         </div>
       </div>
     </header>
   );
 }
 
-const FOOTER_COLS: { title: string; links: { label: string; href: string }[] }[] = [
-  {
-    title: "Product",
-    links: [
-      { label: "Features", href: "/#features" },
-      { label: "Pricing", href: "/pricing" },
-      { label: "What's new", href: "/whats-new" },
-    ],
-  },
-  {
-    title: "Company",
-    links: [
-      { label: "About us", href: "/about" },
-      { label: "Support", href: "/support" },
-      { label: "Contact us", href: "/support" },
-    ],
-  },
-  {
-    title: "Legal",
-    links: [
-      { label: "Privacy", href: "/privacy" },
-      { label: "Terms", href: "/terms" },
-    ],
-  },
-];
-
 export function SiteFooter() {
+  const groups = resolveGroups(NAV_GROUPS);
+  const developers = resolveLinks(DEVELOPER_LINKS);
+  const company = resolveLinks([...RESOURCE_LINKS, DEMO_LINK]);
+
   return (
-    <footer className="bg-canvas">
-      <div className="mx-auto w-full max-w-6xl px-6 py-14 sm:px-10">
-        <div className="grid gap-10 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
-          {/* Logo + newsletter + social (left) */}
-          <div className="max-w-sm">
+    <footer className="mt-auto bg-canvas">
+      <div className={`${SECTION_SHELL} py-16`}>
+        <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-5">
+          {/* Brand */}
+          <div className="max-w-xs">
             <Link href="/" className="flex items-center gap-2">
               {/* eslint-disable-next-line @next/next/no-img-element -- 22px static asset */}
               <img src="/logo.png" alt="TradePals logo" className="h-[22px] w-[22px] rounded-md" />
               <span className="text-[16px] font-semibold tracking-tight text-ink">TradePals</span>
             </Link>
             <p className="mt-3 text-[14px] leading-relaxed text-muted">
-              The workflow tool for electricians. Quote, certify and get paid from your pocket.
+              Job management for UK electrical firms. Jobs, schedule, team, certificates, quotes and
+              invoices, run from one job record.
             </p>
-
-            {/* Newsletter input (placeholder — routes to Support until a list is wired up) */}
-            <form action="/support" className="mt-5">
-              <label htmlFor="newsletter-email" className="text-[12px] font-medium text-faint">
-                Get product updates
-              </label>
-              <div className="mt-1.5 flex max-w-xs items-center gap-2">
-                <input
-                  id="newsletter-email"
-                  type="email"
-                  name="email"
-                  required
-                  placeholder="you@company.co.uk"
-                  aria-label="Email address"
-                  className="h-9 w-full rounded-xl bg-paper px-3 text-[13px] text-ink outline-none ring-0 transition-shadow placeholder:text-faint focus:ring-2 focus:ring-ink/15"
-                />
-                <button
-                  type="submit"
-                  className="h-9 shrink-0 rounded-xl bg-ink px-3.5 text-[13px] font-semibold text-paper transition-opacity hover:opacity-90"
-                >
-                  Subscribe
-                </button>
-              </div>
-            </form>
-
-            <div className="mt-6 flex items-center gap-2">
-              <SocialLinks />
-              <span className="ml-1">
-                <SiteThemeToggle />
-              </span>
-            </div>
+            <p className="mt-3 text-[14px] leading-relaxed text-muted">
+              Free to use. 3.9% only when an invoice is paid through the app.
+            </p>
+            <a
+              href={APP_STORE_URL}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="mt-4 inline-block text-[14px] font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
+            >
+              Get the iOS app
+            </a>
           </div>
 
-          {/* Link columns (right) */}
-          {FOOTER_COLS.map((col) => (
-            <div key={col.title}>
-              <p className="text-[12px] font-semibold uppercase tracking-wide text-faint">{col.title}</p>
-              <ul className="mt-3 space-y-2.5">
-                {col.links.map((l) => (
-                  <li key={l.label + l.href}>
-                    <Link href={l.href} className="text-[14px] font-medium text-muted transition-colors hover:text-ink">
-                      {l.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {/* The same outcome columns as the nav */}
+          {groups.map((g) => (
+            <FooterCol key={g.key} title={g.title} links={g.links} />
           ))}
+
+          {/* Second row — aligned under the outcome columns on desktop */}
+          <div className="hidden lg:block" aria-hidden />
+          {developers.length > 0 ? <FooterCol title="Developers" links={developers} /> : null}
+          <FooterCol title="Company" links={company} />
+          <FooterCol title="Legal" links={LEGAL_LINKS} />
         </div>
 
-        {/* Legal / credits row */}
-        <div className="mt-12 flex flex-col items-center justify-between gap-3 text-[13px] text-faint sm:flex-row">
+        <div className="mt-14 flex flex-col gap-4 border-t border-line pt-6 text-[13px] text-faint sm:flex-row sm:items-center sm:justify-between">
           <p>© 2026 TradePals. All rights reserved.</p>
-          <p className="font-medium text-muted">Built to BS 7671 (18th Edition) · Payments by Stripe · UK-built</p>
+          <div className="flex items-center gap-4">
+            <p className="font-medium text-muted">
+              Built to BS 7671 (18th Edition) · Payments by Stripe · UK-built
+            </p>
+            <SiteThemeToggle />
+          </div>
         </div>
       </div>
     </footer>
   );
 }
 
-/** Social icon links (placeholder hrefs — set the real profiles before launch). */
-function SocialLinks() {
-  const cls =
-    "flex h-8 w-8 items-center justify-center rounded-lg bg-paper text-muted transition-colors hover:text-ink";
+function FooterCol({ title, links }: { title: string; links: MarketingLink[] }) {
   return (
-    <div className="flex items-center gap-2">
-      <a href="#" aria-label="TradePals on X" className={cls}>
-        <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden>
-          <path d="M13.6 3h2.3l-5.02 5.73L17 17h-4.62l-3.2-4.2L5.5 17H3.2l5.37-6.13L3 3h4.73l2.9 3.84L13.6 3zm-.8 12.6h1.27L7.02 4.32H5.66l7.14 11.28z" />
-        </svg>
-      </a>
-      <a href="#" aria-label="TradePals on Instagram" className={cls}>
-        <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden>
-          <rect x="3.5" y="3.5" width="13" height="13" rx="4" />
-          <circle cx="10" cy="10" r="3.1" />
-          <circle cx="14" cy="6" r="0.6" fill="currentColor" stroke="none" />
-        </svg>
-      </a>
-      <a href="#" aria-label="TradePals on LinkedIn" className={cls}>
-        <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden>
-          <path d="M4.98 3.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM3.6 8h2.8v8.5H3.6V8zm4.6 0h2.68v1.16h.04c.37-.7 1.28-1.44 2.64-1.44 2.82 0 3.34 1.86 3.34 4.28v4.5h-2.8v-3.99c0-.95-.02-2.17-1.32-2.17-1.32 0-1.52 1.03-1.52 2.1v4.06H8.2V8z" />
-        </svg>
-      </a>
+    <div>
+      <p className="text-[12.5px] font-medium text-faint">{title}</p>
+      <ul className="mt-3 space-y-2.5">
+        {links.map((l) => (
+          <li key={l.href + l.label}>
+            <Link
+              href={l.href}
+              className="text-[14px] font-medium text-muted transition-colors hover:text-ink"
+            >
+              {l.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

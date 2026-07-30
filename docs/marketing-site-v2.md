@@ -76,11 +76,17 @@ Hard rules:
 
 ## 5 · Visual system
 
-Approved: **warm light base with onyx accent panels.**
+Approved: **light base with onyx accent panels — the app's existing palette, no new colours.**
+
+⚠️ **Corrected 2026-07-30.** An earlier draft of this plan specified a warm off-white (`#EDEBE4`) page
+ground, imported from the Tradehand reference. That was wrong: it adds a fourth hue and breaks
+**CLAUDE.md rule #2 (White / Onyx `#0D0D0D` / Blue `#007AFF`)**. The marketing surface uses the app's own
+light token values verbatim. The structural benefit we wanted from the reference — a light ground with
+white cards and dark accent panels — is already exactly what rule #1 describes, so it costs nothing.
 
 | Token | Value |
 |---|---|
-| Page | warm off-white (~`#EDEBE4`), a new marketing-only surface token |
+| Page ground | `#f6f7f9`, the app's neutral off-white (`--color-canvas`). Not a new token |
 | Cards | white, very subtle border (app rule #12) |
 | Accent panels | onyx `#0D0D0D` for stats, the money comparison, and the beliefs section |
 | Blue `#007AFF` | money only (app rule #2), so it appears on the pricing panel and nowhere else |
@@ -88,8 +94,9 @@ Approved: **warm light base with onyx accent panels.**
 | Type | Inter, app scale, weights per app rule #5 |
 | Imagery | real app screenshots + real photography. No stock, no 3D characters |
 
-`MarketingShell` currently pins light via `.force-light`; it needs to pin the *warm* light palette and keep the
-footer theme toggle working.
+`MarketingShell` currently pins light via `.force-light`. It needs its own `.marketing-light` /
+`.marketing-dark` scope instead — **not** `.force-light`, which is the print-artifact island (invoices,
+certificates, PDFs) and must stay untouched — and the footer theme toggle must keep working.
 
 ## 6 · Sitemap
 

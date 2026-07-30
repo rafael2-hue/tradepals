@@ -3,11 +3,19 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
 /**
- * Marketing theme scope (WEB-325). The site defaults to light (the approved
- * mocks) but the footer's day/night toggle flips this wrapper between
- * `.force-light` and `.force-dark`, remapping the semantic tokens for the
- * subtree only — the app's own html-level theme (WEB-144) is untouched.
- * Choice persists separately under `marketing-theme`.
+ * Marketing theme scope (WEB-325, rescoped per docs/marketing-site-v2.md §5).
+ *
+ * The site defaults to LIGHT — the approved visual system: the app's own
+ * neutral off-white ground (`--color-canvas` #f6f7f9) with white cards on it and
+ * onyx accent panels. The footer's day/night toggle flips this wrapper to
+ * `.marketing-dark`. Choice persists under `marketing-theme`.
+ *
+ * The classes are `.marketing-light` / `.marketing-dark` + `.marketing-surface`,
+ * NOT `.force-light` / `.force-dark`. `.force-light` is the print-artifact island
+ * (InvoiceBuilder, certificates, PDFs) and has to stay pure white — the marketing
+ * surface must never reach into it. `.marketing-surface` carries the softer
+ * marketing radii; the app's own html-level theme (WEB-144) is untouched, and
+ * nothing under /dashboard consumes these class names.
  */
 type ThemeValue = { dark: boolean; toggle: () => void };
 const ThemeCtx = createContext<ThemeValue>({ dark: false, toggle: () => {} });
@@ -15,12 +23,10 @@ const ThemeCtx = createContext<ThemeValue>({ dark: false, toggle: () => {} });
 export const useMarketingTheme = () => useContext(ThemeCtx);
 
 export default function MarketingShell({ children }: { children: React.ReactNode }) {
-  // Dark by default — the marketing showcase aesthetic (night-mode app embeds).
-  // Users can still flip to light via the footer toggle (persisted as "light").
-  const [dark, setDark] = useState(true);
+  const [dark, setDark] = useState(false);
 
   useEffect(() => {
-    setDark(localStorage.getItem("marketing-theme") !== "light");
+    setDark(localStorage.getItem("marketing-theme") === "dark");
   }, []);
 
   const toggle = () => {
@@ -32,7 +38,7 @@ export default function MarketingShell({ children }: { children: React.ReactNode
   return (
     <ThemeCtx.Provider value={{ dark, toggle }}>
       <div
-        className={`${dark ? "force-dark" : "force-light"} flex min-h-screen flex-col bg-canvas text-ink`}
+        className={`${dark ? "marketing-dark" : "marketing-light"} marketing-surface flex min-h-screen flex-col`}
       >
         {children}
       </div>

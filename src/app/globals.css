@@ -26,6 +26,24 @@
   --color-faint: #8b929c; /* tertiary / captions */
   --color-line: #e8eaee; /* hairline border */
 
+  /* ─────────────────────────────────────────────────────────────
+     Marketing surface (docs/marketing-site-v2.md §5) — the SAME
+     white / onyx / blue palette as the app (CLAUDE.md rule #2). No
+     fourth hue: the ground is the app's neutral off-white, cards are
+     white, and the accent panel is onyx. Declared here so Tailwind
+     emits the utilities (`bg-well`, `bg-panel`, `text-panel-ink`, …);
+     the VALUES swap per theme on the `.marketing-light` /
+     `.marketing-dark` wrappers further down, which `MarketingShell`
+     puts on the subtree. Nothing under /dashboard consumes these
+     names, so the app's own tokens and look are untouched.
+     ───────────────────────────────────────────────────────────── */
+  --color-well: #f1f2f4; /* recessed mat — screenshot frames, strips. Same
+                            neutral grey ramp as canvas/line, not a new hue. */
+  --color-panel: #0d0d0d; /* onyx accent panel — stats · money · beliefs */
+  --color-panel-ink: #ffffff; /* primary text on the accent panel */
+  --color-panel-muted: #9aa0a8; /* secondary text on the accent panel */
+  --color-panel-line: #2a2c31; /* hairline inside the accent panel (= ink-700) */
+
   /* Legacy slate ramp — kept until the old sections are removed. */
   --color-slate-50: #f8fafc;
   --color-slate-100: #f1f5f9;
@@ -115,6 +133,79 @@
   --shadow-button: 0 0 0 1px rgba(13, 13, 13, 0.03), 0 1px 2px rgba(13, 13, 13, 0.1);
   color-scheme: light;
   background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   MARKETING SURFACE (docs/marketing-site-v2.md §5).
+
+   Deliberately NOT `.force-light` / `.force-dark`: `.force-light` is the
+   print-artifact island (InvoiceBuilder, certificates, PDFs) and has to stay
+   pure white #ffffff / #f6f7f9 — warming it would warm every generated
+   document. So the marketing site gets its own pair of scopes, applied by
+   `MarketingShell` together with `.marketing-surface`.
+
+   Light is the approved default and uses the app's OWN light values verbatim
+   (white / onyx / blue, CLAUDE.md rule #2): the neutral off-white #f6f7f9 as
+   the page ground with white cards on it — exactly the grey-ground/white-canvas
+   relationship of rule #1. Dark is the footer toggle's night mode and reuses the
+   app's dark values, except for the accent panel, which has to sit ABOVE a
+   near-black page instead of below a light one.
+
+   Only the SEMANTIC tokens move — every utility built on bg-canvas /
+   bg-paper / bg-well / bg-panel / text-ink / text-muted / text-faint /
+   border-line flips with them. Money blue is never overridden.
+   ───────────────────────────────────────────────────────────── */
+.marketing-light {
+  --color-paper: #ffffff; /* cards — white, subtle border (rule #12) */
+  --color-canvas: #f6f7f9; /* the page ground — the app's neutral off-white */
+  --color-elevated: #ffffff;
+  --color-well: #f1f2f4; /* recessed neutral mat inside a card */
+  --color-ink: #0d0d0d; /* onyx text */
+  --color-ink-700: #2a2c31;
+  --color-muted: #57606b; /* secondary text */
+  --color-faint: #8b929c; /* tertiary text */
+  --color-line: #e8eaee; /* hairline */
+  --color-panel: #0d0d0d; /* onyx accent panel */
+  --color-panel-ink: #ffffff;
+  --color-panel-muted: #9aa0a8;
+  --color-panel-line: #2a2c31;
+  --shadow-soft: 0 1px 2px rgba(13, 13, 13, 0.04), 0 10px 30px -16px rgba(13, 13, 13, 0.14);
+  --shadow-lift: 0 2px 4px rgba(13, 13, 13, 0.05), 0 40px 70px -32px rgba(13, 13, 13, 0.2);
+  --shadow-button: 0 0 0 1px rgba(13, 13, 13, 0.04), 0 1px 2px rgba(13, 13, 13, 0.1);
+  color-scheme: light;
+}
+
+.marketing-dark {
+  --color-paper: #161719;
+  --color-canvas: #0b0b0d;
+  --color-elevated: #1f1f23;
+  --color-well: #101012;
+  --color-ink: #f2f2f3;
+  --color-ink-700: #c7c9ce;
+  --color-muted: #9a9ea7;
+  --color-faint: #6a6e77;
+  --color-line: #292a2e;
+  --color-panel: #1e1f24; /* lifted, not onyx — onyx would vanish on the page */
+  --color-panel-ink: #f2f2f3;
+  --color-panel-muted: #9a9ea7;
+  --color-panel-line: #34353a;
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px -16px rgba(0, 0, 0, 0.6);
+  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.45), 0 40px 70px -32px rgba(0, 0, 0, 0.7);
+  --shadow-button: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+/* The app's radii are tightened to ~2% (rule #8). The marketing surface keeps a
+   softer radius (plan §5), so the radius tokens are re-pointed for this subtree
+   only — every rounded-* utility inside the site softens together and /dashboard
+   is untouched. */
+.marketing-surface {
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.5rem;
+  background: var(--color-canvas);
   color: var(--color-ink);
 }
 

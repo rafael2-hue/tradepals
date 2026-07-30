@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "verify:marketing": "node scripts/verify-marketing.mjs"
   },
   "dependencies": {
     "@mapbox/search-js-react": "^1.5.1",
@@ -47,6 +48,7 @@
     "@types/react": "latest",
     "@types/react-big-calendar": "^1.16.3",
     "@types/react-dom": "latest",
+    "playwright": "^1.62.0",
     "postcss": "latest",
     "tailwindcss": "latest",
     "typescript": "latest"

@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
  * icons. Every card carries a mini recreation of the real web-app UI (live form
  * fields, status badges, a voice waveform, a SPARK chat) instead of stock icons.
  * Blue (`brand`) is money-only. Layout order preserved: Nav · Hero · Partners ·
- * Features (3-top / 2-bottom) · Why us (4-col) · Reviews · FAQ · CTA · Footer.
+ * Features (3-top / 2-bottom) · Reviews · FAQ · CTA · Footer.
  */
 export const metadata: Metadata = {
   title: "TradePals — the workflow tool for electricians",
@@ -24,11 +24,10 @@ export const metadata: Metadata = {
 };
 
 const PARTNERS: { text?: string; img?: string; alt?: string; h?: string }[] = [
-  { text: "BS 7671" },
+  { img: "/logos/bs-iet.png", alt: "BS 7671 · IET", h: "h-8" },
   { img: "/logos/niceic.png", alt: "NICEIC", h: "h-[63px]" },
   { img: "/logos/napit.png", alt: "NAPIT", h: "h-[53px]" },
   { img: "/logos/stripe.png", alt: "Stripe", h: "h-8" },
-  { text: "18th Edition" },
 ];
 
 // The five beyond-the-hero features. Each `shot` labels the in-app screenshot to
@@ -37,30 +36,35 @@ type Feature = { title: string; sub: string; shot: string; src?: string };
 const FEATURES_ROW1: Feature[] = [
   {
     title: "Turn emails into jobs",
-    sub: "Forward an enquiry and TradePals turns it into a job — linked to the customer and ready to schedule.",
+    sub: "A customer enquiry becomes a job, ready to book in.",
     shot: "Inbox → job",
+    src: "/features/inbox.png",
   },
   {
     title: "Tools that finish the job faster",
-    sub: "Calculators, certificates and testing schedules built in — the paperwork done accurately and to standard, in a fraction of the time.",
+    sub: "Calculators, certificates and test schedules, all built in.",
     shot: "Tools",
+    src: "/features/tools.png",
   },
   {
     title: "Sub-contract in a tap",
-    sub: "Send another contractor a job — paid or not — and they automatically take a set percentage when it settles.",
+    sub: "Pass a job to another contractor and take an agreed cut.",
     shot: "Pass a lead",
+    src: "/features/sub-contract.png",
   },
 ];
 const FEATURES_ROW2: Feature[] = [
   {
-    title: "Know what the team is on today",
-    sub: "Live schedule tracking — see which job or project each person is working, and exactly what they need to bring.",
+    title: "Know where the team is today",
+    sub: "One live view of who is on which job today.",
     shot: "Schedule",
+    src: "/features/schedule.png",
   },
   {
-    title: "SPARK — just speak it",
-    sub: "A list of jobs to sort and send the customer? Don’t type it. Say it to SPARK and it’s handled.",
+    title: "SPARK, just speak it",
+    sub: "Speak your jobs list and SPARK handles the rest.",
     shot: "SPARK",
+    src: "/features/spark.png",
   },
 ];
 
@@ -117,50 +121,17 @@ export default function Home() {
         <SectionHead eyebrow="Features" title="Built to run the whole firm" />
 
         {/* Row 1 — 3 equal columns */}
-        <div className="mt-12 grid gap-3 md:grid-cols-3">
+        <div className="mt-14 grid gap-6 md:grid-cols-3">
           {FEATURES_ROW1.map((f) => (
             <ShotCard key={f.title} {...f} />
           ))}
         </div>
 
         {/* Row 2 — 2 wide columns */}
-        <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
           {FEATURES_ROW2.map((f) => (
             <ShotCard key={f.title} {...f} wide />
           ))}
-        </div>
-      </Section>
-
-      {/* ── 5 · WHY US — 4 columns with app snippets ─────────────── */}
-      <Section id="why">
-        <SectionHead eyebrow="Why us" title="Built different, on purpose" />
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <WhyCard title="Voice-first" desc="Talk, don’t type. The paperwork writes itself from a note on the tools.">
-            <div className="flex items-center gap-2 rounded-xl bg-canvas p-3">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-red-400" aria-hidden />
-              <Waveform className="flex-1" />
-            </div>
-          </WhyCard>
-
-          <WhyCard title="Only pay when paid" desc="Free to run. A flat 3.9% only when an invoice is paid through the app.">
-            <div className="flex items-center justify-between rounded-xl bg-canvas p-3">
-              <span className="text-[13px] font-semibold text-ink">£450</span>
-              <Pill tone="good">Paid</Pill>
-            </div>
-          </WhyCard>
-
-          <WhyCard title="Real certificates" desc="18th Edition model forms an inspector will accept, as a signed PDF.">
-            <div className="flex items-center justify-between rounded-xl bg-canvas p-3">
-              <span className="text-[12px] font-medium text-ink">EICR · 2026</span>
-              <Pill tone="good">Signed PDF</Pill>
-            </div>
-          </WhyCard>
-
-          <WhyCard title="SPARK, your office" desc="An AI assistant that drafts certs, chases invoices and keeps one record.">
-            <div className="rounded-xl bg-canvas p-3">
-              <div className="mr-auto w-fit rounded-lg rounded-bl-sm bg-paper px-2.5 py-1 text-[11px] text-ink">On it — follow-up set.</div>
-            </div>
-          </WhyCard>
         </div>
       </Section>
 
@@ -280,70 +251,32 @@ function Star() {
  *  then a labelled placeholder holds the frame. `wide` = the 2-up bottom row. */
 function ShotCard({ title, sub, shot, src, wide }: Feature & { wide?: boolean }) {
   return (
-    <div
-      className={cn(
-        "relative w-full overflow-hidden rounded-2xl bg-gradient-to-br from-canvas to-line/40",
-        wide ? "aspect-[16/10]" : "aspect-[4/5]",
-      )}
-    >
-      {src ? (
-        <Image
-          src={src}
-          alt={`${title} — TradePals`}
-          fill
-          unoptimized
-          sizes="(max-width: 768px) 100vw, 480px"
-          className="object-cover object-top"
-        />
-      ) : (
-        <div className="absolute inset-x-0 top-0 flex flex-col items-center gap-1 pt-8 text-faint">
-          <span className="text-[12px] font-medium text-muted">{shot}</span>
-          <span className="text-[11px]">App screenshot</span>
+    <div className="flex flex-col overflow-hidden rounded-2xl border border-line bg-paper">
+      {/* Screenshot floats inside a soft panel with padding — breathing room, not edge-to-edge */}
+      <div className={cn("w-full bg-canvas p-4", wide ? "aspect-[16/9]" : "aspect-[4/3]")}>
+        <div className="relative h-full w-full overflow-hidden rounded-lg bg-white shadow-soft">
+          {src ? (
+            <Image
+              src={src}
+              alt={`${title} — TradePals`}
+              fill
+              unoptimized
+              sizes="(max-width: 768px) 100vw, 560px"
+              className="object-contain object-top"
+            />
+          ) : (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-faint">
+              <span className="text-[12px] font-medium text-muted">{shot}</span>
+              <span className="text-[11px]">App screenshot</span>
+            </div>
+          )}
         </div>
-      )}
-      {/* Dark gradient mask + overlaid copy */}
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-6 pb-6 pt-24">
-        <h3 className="text-[19px] font-semibold text-white">{title}</h3>
-        <p className="mt-1.5 max-w-md text-[14px] leading-relaxed text-white/75">{sub}</p>
       </div>
-    </div>
-  );
-}
-
-function WhyCard({ title, desc, children }: { title: string; desc: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col rounded-2xl bg-paper p-5">
-      {children}
-      <h3 className="mt-4 text-[16px] font-semibold text-ink">{title}</h3>
-      <p className="mt-2 text-[14px] leading-relaxed text-muted">{desc}</p>
-    </div>
-  );
-}
-
-/* ── mini app-UI primitives (the "screenshots") ───────────────── */
-
-/** A small status badge. Money → blue, good → green, else neutral. */
-function Pill({ children, tone = "neutral" }: { children: React.ReactNode; tone?: "neutral" | "money" | "good" }) {
-  const tones = {
-    neutral: "bg-ink/10 text-muted",
-    money: "bg-brand-500/15 text-brand-300",
-    good: "bg-emerald-500/15 text-emerald-400",
-  } as const;
-  return (
-    <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-semibold", tones[tone])}>
-      {children}
-    </span>
-  );
-}
-
-/** A voice-note waveform. */
-function Waveform({ className }: { className?: string }) {
-  const bars = [5, 10, 7, 14, 9, 13, 6, 11, 8, 14, 6, 10, 8, 12, 7, 11, 9, 13, 6, 9, 7, 12];
-  return (
-    <div className={cn("flex items-center gap-[3px]", className)} aria-hidden>
-      {bars.map((h, i) => (
-        <span key={i} className="w-[3px] rounded-full bg-ink/30" style={{ height: h }} />
-      ))}
+      {/* Caption beneath */}
+      <div className="px-6 pb-6 pt-5">
+        <h3 className="text-[16px] font-semibold text-ink">{title}</h3>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{sub}</p>
+      </div>
     </div>
   );
 }

@@ -113,13 +113,13 @@ export default function AboutPage() {
 
           <div className="mt-5">
             {/* Dotted lead-in stub */}
-            <div className="ml-[5px] h-6 border-l-2 border-dotted border-[#c9c9cf]" />
+            <div className="ml-[5px] h-6 border-l-2 border-dotted border-line" />
             {ROAD.map((item, i) => (
               <div key={item.title} className="relative pb-[26px] pl-7">
                 {i < ROAD.length - 1 ? (
                   <span className="absolute -bottom-1 left-[5px] top-3.5 w-0.5 bg-line" />
                 ) : null}
-                <span className="absolute left-0 top-[3px] h-3 w-3 rounded-full border-2 border-[#c9c9cf] bg-paper" />
+                <span className="absolute left-0 top-[3px] h-3 w-3 rounded-full border-2 border-line bg-paper" />
                 <p className="text-sm font-semibold text-ink">
                   {item.title}
                   <span className="ml-2 text-xs font-medium text-faint">{item.when}</span>
