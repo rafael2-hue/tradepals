@@ -1,8 +1,9 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Mic, Square, Sparkles, ScanLine, Loader2 } from "@/lib/icons";
+import { Mic, Sparkles, ScanLine } from "@/lib/icons";
 import { useMicRecorder } from "@/lib/useMicRecorder";
+import { RecordingPill } from "./RecordingPill";
 
 /**
  * Universal tool-interaction control (WEB-369). The founder's "Emergency Lighting
@@ -35,6 +36,7 @@ type Ctx = {
   camera: boolean;
   recording: boolean;
   micSupported: boolean;
+  micStream: MediaStream | null;
   held: boolean;
   busy: boolean;
   status: { ok: boolean; text: string } | null;
@@ -120,6 +122,7 @@ export function ToolAssistProvider({ children }: { children: ReactNode }) {
         camera,
         recording: mic.recording,
         micSupported: mic.supported,
+        micStream: mic.stream,
         held: !!heldAudio,
         busy,
         status: mic.error ? { ok: false, text: mic.error } : status,
@@ -177,31 +180,41 @@ export function ToolAssistButtons() {
       ) : null}
 
       {a.micSupported ? (
-        <button
-          type="button"
-          onClick={a.toggleRecord}
-          disabled={a.busy}
-          title={a.recording ? "Stop recording" : "Record voice"}
-          aria-label={a.recording ? "Stop recording" : "Record voice"}
-          className={`${PILL} ${a.recording ? "bg-red-50 text-red-700" : "bg-paper text-muted hover:text-ink"}`}
-        >
-          {a.recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-          <span className="hidden sm:inline">{a.recording ? "Stop" : "Record voice"}</span>
-        </button>
+        a.recording ? (
+          // Recording → the button becomes a black pill with the live mic waveform.
+          <RecordingPill stream={a.micStream} onClick={a.toggleRecord} title="Stop recording" />
+        ) : (
+          <button
+            type="button"
+            onClick={a.toggleRecord}
+            disabled={a.busy}
+            title="Record voice"
+            aria-label="Record voice"
+            className={`${PILL} bg-paper text-muted hover:text-ink`}
+          >
+            <Mic className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Record voice</span>
+          </button>
+        )
       ) : null}
 
-      <button
-        type="button"
-        onClick={a.autofill}
-        disabled={a.busy || a.recording}
-        title="Autofill with AI"
-        aria-label="Autofill with AI"
-        className={`${PILL} bg-paper text-muted hover:text-ink`}
-      >
-        {a.busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-        <span className="hidden sm:inline">Autofill with AI</span>
-        {a.held ? <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden /> : null}
-      </button>
+      {a.busy ? (
+        // Processing → the animated dots inside the black pill, not a spinner.
+        <RecordingPill stream={null} processing title="Filling from your voice…" />
+      ) : (
+        <button
+          type="button"
+          onClick={a.autofill}
+          disabled={a.recording}
+          title="Autofill with AI"
+          aria-label="Autofill with AI"
+          className={`${PILL} bg-paper text-muted hover:text-ink`}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Autofill with AI</span>
+          {a.held ? <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden /> : null}
+        </button>
+      )}
 
       {a.camera ? (
         <>

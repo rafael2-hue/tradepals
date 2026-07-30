@@ -111,12 +111,21 @@ export async function listStaff(ctx: AuthCtx): Promise<StaffLite[]> {
  */
 export async function listAccountMembers(): Promise<StaffLite[]> {
   const supabase = await createClient();
-  const { data } = await supabase.rpc("list_account_staff");
-  return ((data ?? []) as { id: string; contact_name: string; is_self?: boolean; avatar_url?: string | null }[]).map((m) => ({
+  // `list_account_staff` doesn't return avatar_url; RLS blocks reading teammates'
+  // rows directly, so pull photos through the account-scoped SECURITY DEFINER
+  // helper and merge by id (WEB-177).
+  const [{ data }, { data: avatars }] = await Promise.all([
+    supabase.rpc("list_account_staff"),
+    supabase.rpc("account_staff_avatars"),
+  ]);
+  const avatarById = new Map(
+    ((avatars ?? []) as { id: string; avatar_url: string | null }[]).map((a) => [a.id, a.avatar_url ?? null]),
+  );
+  return ((data ?? []) as { id: string; contact_name: string; is_self?: boolean }[]).map((m) => ({
     id: m.id,
     name: m.contact_name,
     isSelf: Boolean(m.is_self),
-    avatarUrl: m.avatar_url ?? null,
+    avatarUrl: avatarById.get(m.id) ?? null,
   }));
 }
 

@@ -222,13 +222,13 @@ export const NAV_GROUPS: NavGroup[] = [
  * primary buying question belongs in `RESOURCE_LINKS` or the footer, not here.
  */
 export const TOP_LINKS: MarketingLink[] = [
+  { label: "Training", href: "/training" },
   { label: "How it works", href: "/how-it-works" },
   { label: "Pricing", href: "/pricing" },
 ];
 
 /** The "Resources" popover in the top bar, and the Company column in the footer. */
 export const RESOURCE_LINKS: MarketingLink[] = [
-  { label: "About us", href: "/about", blurb: "Who builds TradePals, and why." },
   { label: "What's new", href: "/whats-new", blurb: "What shipped, and when." },
   { label: "Support", href: "/support", blurb: "Get help from a person." },
   { label: "Give feedback", href: "/feedback", blurb: "Tell us what's missing." },
@@ -240,6 +240,13 @@ export const DEVELOPER_LINKS: MarketingLink[] = [
   { label: "MCP endpoint", href: "/mcp" },
   { label: "For AI agents", href: "/agents" },
   { label: "llms.txt", href: "/llms.txt" },
+];
+
+/** The "Learn" footer column — the training/funding surface (docs/copy/training.md). */
+export const LEARN_LINKS: MarketingLink[] = [
+  { label: "Electrician courses", href: "/training" },
+  { label: "Funding explained", href: "/training/funding" },
+  { label: "For colleges", href: "/colleges" },
 ];
 
 export const LEGAL_LINKS: MarketingLink[] = [

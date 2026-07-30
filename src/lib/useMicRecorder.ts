@@ -41,6 +41,9 @@ export type AudioCapture = { base64: string; mime: string };
 export function useMicRecorder() {
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Live capture stream, exposed so a waveform visualiser can tap an AnalyserNode
+  // off it while recording. Nulled the moment recording stops.
+  const [stream, setStream] = useState<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
@@ -75,6 +78,7 @@ export function useMicRecorder() {
       };
       mr.start();
       recorderRef.current = mr;
+      setStream(stream);
       setRecording(true);
     } catch {
       setError("Microphone access was blocked. Allow it, or type instead.");
@@ -86,6 +90,7 @@ export function useMicRecorder() {
     return new Promise((resolve) => {
       const mr = recorderRef.current;
       if (!mr || mr.state === "inactive") {
+        setStream(null);
         setRecording(false);
         return resolve(null);
       }
@@ -93,6 +98,7 @@ export function useMicRecorder() {
         streamRef.current?.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
         recorderRef.current = null;
+        setStream(null);
         setRecording(false);
         const mime = mr.mimeType || "audio/webm";
         const blob = new Blob(chunksRef.current, { type: mime });
@@ -103,5 +109,5 @@ export function useMicRecorder() {
     });
   }
 
-  return { recording, error, supported, start, stop };
+  return { recording, error, supported, stream, start, stop };
 }

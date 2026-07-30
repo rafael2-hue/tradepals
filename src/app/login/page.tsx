@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AuthShell, { AuthLegal } from "@/components/auth/AuthShell";
 import PasswordField from "@/components/auth/PasswordField";
@@ -15,7 +15,6 @@ const BTN =
   "mt-1 inline-flex h-[50px] w-full items-center justify-center rounded-xl bg-ink text-[15px] font-medium text-paper transition-colors hover:bg-ink-700 disabled:opacity-60";
 
 function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,9 +34,18 @@ function LoginForm() {
       return;
     }
 
-    const { needsProfile } = await bootstrapAccount();
-    router.replace(needsProfile ? "/onboarding" : "/dashboard");
-    router.refresh();
+    // The session is now valid regardless of what bootstrap does — never let a
+    // bootstrap hiccup strand the button on "Signing in…" with no redirect.
+    let needsProfile = false;
+    try {
+      needsProfile = (await bootstrapAccount()).needsProfile;
+    } catch {
+      needsProfile = false;
+    }
+    // Hard navigation so the browser leaves the login page immediately (fresh
+    // server render with the new auth cookies) rather than holding the spinner
+    // through a client-side transition.
+    window.location.assign(needsProfile ? "/onboarding" : "/dashboard");
   }
 
   return (

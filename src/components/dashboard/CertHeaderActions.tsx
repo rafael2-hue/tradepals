@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Mic, Square, Image as ImageIcon, Download, Loader2 } from "@/lib/icons";
+import { Mic, Image as ImageIcon, Download, Loader2 } from "@/lib/icons";
 import { useMicRecorder, type AudioCapture } from "@/lib/useMicRecorder";
+import { RecordingPill } from "./RecordingPill";
 import { toast } from "@/lib/toast";
 
 /**
@@ -155,32 +156,28 @@ export default function CertHeaderActions({
 
   return (
     <div className="flex items-center gap-2">
-      {mic.recording ? (
-        <span className="hidden text-[12px] text-red-600 lg:inline">Recording… tap to stop &amp; fill</span>
-      ) : busy ? (
-        <span className="hidden text-[12px] text-faint lg:inline">Thinking…</span>
-      ) : null}
-
-      {/* 1 · Autofill with AI */}
-      <button
-        type="button"
-        onClick={toggleAutofill}
-        disabled={busy}
-        title="Autofill with AI — record your voice and let AI fill the boxes"
-        aria-label="Autofill with AI"
-        className={mic.recording ? `${AI_BTN} text-red-600` : AI_BTN}
-      >
-        {mic.recording ? (
-          <Square className="h-3.5 w-3.5" />
-        ) : busy ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        ) : (
+      {/* 1 · Autofill with AI — records on first press; while recording/processing the
+          button becomes a black pill showing the live mic waveform, then the animated
+          dots while the audio is transcribed. */}
+      {mic.recording || busy ? (
+        <RecordingPill
+          stream={mic.stream}
+          processing={busy}
+          onClick={busy ? undefined : toggleAutofill}
+          title={busy ? "Filling from your voice…" : "Tap to stop & fill"}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={toggleAutofill}
+          title="Autofill with AI — record your voice and let AI fill the boxes"
+          aria-label="Autofill with AI"
+          className={AI_BTN}
+        >
           <Mic className="h-3.5 w-3.5" />
-        )}
-        <span className="hidden sm:inline">
-          {mic.recording ? "Stop & fill" : "Autofill with AI"}
-        </span>
-      </button>
+          <span className="hidden sm:inline">Autofill with AI</span>
+        </button>
+      )}
 
       {/* 2 · Photo Capture with AI */}
       <input

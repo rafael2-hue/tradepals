@@ -14,12 +14,20 @@ export { STAFF_CAPABILITIES, ROLE_META } from "@/lib/team-types";
 /** Everyone in the signed-in user's account (owner + admins + employees). */
 export async function listAccountStaff(): Promise<StaffMember[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("list_account_staff");
+  // Photos come from the account-scoped avatar helper (list_account_staff itself
+  // doesn't return avatar_url, and RLS blocks reading teammates directly) — WEB-177.
+  const [{ data, error }, { data: avatars }] = await Promise.all([
+    supabase.rpc("list_account_staff"),
+    supabase.rpc("account_staff_avatars"),
+  ]);
   if (error) {
     console.error("[team] listAccountStaff failed:", error.message);
     return [];
   }
-  return (data ?? []) as StaffMember[];
+  const avatarById = new Map(
+    ((avatars ?? []) as { id: string; avatar_url: string | null }[]).map((a) => [a.id, a.avatar_url ?? null]),
+  );
+  return ((data ?? []) as StaffMember[]).map((m) => ({ ...m, avatar_url: avatarById.get(m.id) ?? null }));
 }
 
 /** Active (not-completed) job count per staff member, keyed by member id (WEB-62).

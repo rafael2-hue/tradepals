@@ -34,7 +34,7 @@ const SHOTS = process.env.SHOTS === "1";
 const SHOT_DIR = "/tmp/marketing-shots";
 
 /** Routes that exist today. Add a line when a page ships. */
-const ROUTES = ["/", "/pricing", "/about", "/whats-new", "/support"];
+const ROUTES = ["/", "/pricing", "/training", "/training/funding", "/colleges", "/whats-new", "/support"];
 
 /** Widths that matter: large desktop, laptop, small laptop, tablet, phone. */
 const WIDTHS = [1440, 1280, 1024, 768, 390];
@@ -138,6 +138,17 @@ for (const route of ROUTES) {
       fail(`${label} — HTTP ${res ? res.status() : "no response"}`);
       await page.close();
       continue;
+    }
+
+    // The chrome can be missing simply because `next dev` was still compiling this
+    // route — it surfaced as a "no <header>" failure on a different random route
+    // every run. Reload once before believing it. A genuinely absent header fails
+    // both attempts, so this removes dev-server noise without hiding a real defect.
+    let hasHeader = await page.$("header");
+    if (!hasHeader) {
+      await page.reload({ waitUntil: "networkidle", timeout: 30_000 }).catch(() => {});
+      await page.waitForSelector("header", { state: "attached", timeout: 15_000 }).catch(() => {});
+      hasHeader = await page.$("header");
     }
 
     // 1 · nav wrapping
