@@ -2,15 +2,23 @@ import Section from "./Section";
 
 /**
  * WEB-315 proof — a stats band of product truths + testimonials.
- * ⚠️ Testimonials are PLACEHOLDER copy (allowed by the ticket) — replace
- * with real electrician quotes before launch.
+ *
+ * ⚠️ NOT MOUNTED. Nothing imports this component today. Do NOT compose it into a
+ * page without re-checking every string below first:
+ *   • the testimonials are PLACEHOLDER copy, not real electrician quotes;
+ *   • "2 min from voice note to a sent quote" is not in docs/copy/stats-verified.md,
+ *     so by that file's own rule it cannot go on the site;
+ *   • the £0 line said "start on the free tier". There are no tiers and no plans
+ *     (WEB-326 removed every tier gate), so that phrasing invents a structure the
+ *     product does not have. Fixed here so the landmine cannot be shipped by
+ *     someone who mounts the component without reading it.
  */
 
 const STATS = [
   { value: "2 min", label: "from voice note to a sent quote" },
   { value: "1 tap", label: "from quote to invoice with a pay link" },
   { value: "BS 7671", label: "18th Edition certificates built in" },
-  { value: "£0", label: "to download — start on the free tier" },
+  { value: "£0", label: "to download, and free to use" },
 ];
 
 const TESTIMONIALS = [

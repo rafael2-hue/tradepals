@@ -34,7 +34,21 @@ const SHOTS = process.env.SHOTS === "1";
 const SHOT_DIR = "/tmp/marketing-shots";
 
 /** Routes that exist today. Add a line when a page ships. */
-const ROUTES = ["/", "/pricing", "/training", "/training/funding", "/colleges", "/partners", "/whats-new", "/support"];
+const ROUTES = [
+  "/",
+  "/how-it-works",
+  "/pricing",
+  "/switch",
+  "/certificates",
+  "/training",
+  "/training/funding",
+  "/colleges",
+  "/partners",
+  "/partners/training-providers",
+  "/whats-new",
+  "/support",
+  "/feedback",
+];
 
 /** Widths that matter: large desktop, laptop, small laptop, tablet, phone. */
 const WIDTHS = [1440, 1280, 1024, 768, 390];
@@ -89,14 +103,32 @@ const OVERFLOW_CHECK = `(() => ({
 
 /** Every colour actually painted, so a stray hue can't hide in a component. */
 const PALETTE_CHECK = `(() => {
-  // A fully transparent colour computes to rgba(0,0,0,0). That is nothing being
-  // painted, NOT black — returning '#000000' for it produced a false positive on
-  // every page. Filter on alpha, per property.
+  // Resolve ANY CSS colour syntax to sRGB by painting one pixel and reading it
+  // back. \`globalCompositeOperation = 'copy'\` replaces the destination including
+  // its alpha, so the sample is the source colour itself rather than the source
+  // blended onto transparent black.
+  //
+  // WHY NOT A REGEX: the previous version matched \`rgb()/rgba()\` only. Tailwind v4
+  // emits modern colour functions, so getComputedStyle returns things like
+  // \`lab(59.09 -58.66 41.25)\` and \`oklab(0.62 -0.16 0.09 / 0.35)\`. Those did not
+  // match, norm() returned null, and the colour was treated as "nothing painted".
+  // A green New/Improved chip on /whats-new was live on the site and passed this
+  // gate clean — a fourth hue, invisible to the exact check meant to catch it.
+  // Anything that can be painted can be sampled, so sample it.
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.globalCompositeOperation = 'copy';
+  // A fully transparent colour is nothing being painted, NOT black — returning
+  // '#000000' for it produced a false positive on every page. Filter on alpha.
   const norm = (c) => {
-    const m = c.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?/);
-    if (!m) return null;
-    if (m[4] !== undefined && parseFloat(m[4]) === 0) return null;
-    return '#' + [1,2,3].map(i => (+m[i]).toString(16).padStart(2,'0')).join('');
+    if (!c) return null;
+    ctx.fillStyle = '#000000';
+    ctx.fillStyle = c;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    if (a === 0) return null;
+    return '#' + [r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('');
   };
   const seen = new Map();
   for (const el of document.querySelectorAll('body *')) {
@@ -175,6 +207,33 @@ for (const route of ROUTES) {
         }
       }
       for (const href of await page.evaluate(LINK_CHECK)) internalLinks.add(href);
+
+      // 3b · the MENU links, which a plain scrape cannot see.
+      //
+      // The mega-menu is a Radix popover: its panels are portalled into the DOM only
+      // while open, so every link inside Product / Solutions / Resources was invisible
+      // to the check above. That is not a small gap — the 30 July link audit found TEN
+      // dead destinations rendered 103 times, and every one of them lived in a menu or
+      // in the footer columns built from the same data. Open the panels, then look.
+      for (const name of ["Product", "Solutions", "Resources"]) {
+        const trigger = page.locator("header button", { hasText: new RegExp(`^${name}`) }).first();
+        if (!(await trigger.count())) continue;
+        await trigger.click().catch(() => {});
+        await page.waitForTimeout(250);
+        for (const href of await page.evaluate(LINK_CHECK)) internalLinks.add(href);
+        await page.keyboard.press("Escape").catch(() => {});
+        await page.waitForTimeout(150);
+      }
+    }
+
+    // 3c · the mobile panel holds the same data behind a different control.
+    if (width === WIDTHS[WIDTHS.length - 1]) {
+      const burger = page.locator('header button[aria-label="Open menu"]').first();
+      if (await burger.count()) {
+        await burger.click().catch(() => {});
+        await page.waitForTimeout(250);
+        for (const href of await page.evaluate(LINK_CHECK)) internalLinks.add(href);
+      }
     }
 
     if (SHOTS) {
@@ -184,14 +243,38 @@ for (const route of ROUTES) {
   }
 }
 
-// 4 · no link may 404
+/**
+ * 4 · no link may 404 — AND no link may land nowhere.
+ *
+ * A 200 is not a pass. On 30 July, ten menu destinations returned 200 and dropped the
+ * visitor at the top of the homepage because the anchor they named did not exist:
+ * `/#spark`, `/#quotes`, `/#network` and seven more. `nav-data.ts` even had a guard
+ * whose stated rule was "a fallback is always a homepage anchor, which cannot 404" —
+ * true, and exactly the bug. Not 404ing is not the same as going somewhere.
+ *
+ * So for every `#fragment` we check the element exists and carries more than 120
+ * characters of text. A heading with nothing under it fails.
+ */
 for (const href of internalLinks) {
-  const clean = href.split("#")[0];
+  const [clean, frag] = href.split("#");
   if (!clean || clean.startsWith("//")) continue;
   const page = await browser.newPage();
   try {
     const r = await page.goto(BASE + clean, { waitUntil: "domcontentloaded", timeout: 60_000 });
     if (r && r.status() >= 400) fail(`link ${href} → HTTP ${r.status()}`);
+    else if (frag) {
+      await page.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => {});
+      const anchor = await page.evaluate((f) => {
+        const el = document.getElementById(f);
+        if (!el) return { state: "missing" };
+        return { state: "found", len: (el.innerText || "").trim().length };
+      }, frag);
+      if (anchor.state === "missing") {
+        fail(`link ${href} → HTTP 200 but #${frag} does not exist on ${clean}. It lands at the top of the page with no sign anything went wrong.`);
+      } else if (anchor.len < 120) {
+        fail(`link ${href} → #${frag} exists but holds only ${anchor.len} characters. A named menu item must land on real content, not a bare heading.`);
+      }
+    }
   } catch (e) {
     fail(`link ${href} → ${e.message}`);
   }

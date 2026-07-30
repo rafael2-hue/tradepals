@@ -38,7 +38,7 @@ export default function FundingPage() {
             }
           />
           <Link
-            href="/training"
+            href="/training#find"
             className="mt-8 inline-flex items-center rounded-xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper transition-opacity hover:opacity-90"
           >
             Find my funded route
@@ -97,14 +97,13 @@ export default function FundingPage() {
       <Section rhythm="loose">
         <div className="rounded-2xl border border-line bg-paper px-8 py-12 text-center sm:px-12">
           <h2 className="mx-auto max-w-2xl text-[clamp(1.6rem,3vw,2.2rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-ink">
-            Not sure which one is yours?
+            Six questions will tell you which one is yours.
           </h2>
           <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-muted">
-            Six questions, and we will tell you — including when the honest answer is that nothing
-            funds it.
+            We will tell you honestly, including when the answer is that nothing funds your route.
           </p>
           <Link
-            href="/training"
+            href="/training#find"
             className="mt-7 inline-flex items-center rounded-xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper transition-opacity hover:opacity-90"
           >
             Find my funded route

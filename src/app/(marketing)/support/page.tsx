@@ -32,7 +32,11 @@ export default function Support() {
 
       {/* Primary contact — kept prominent so it is the first thing reviewers and users see. */}
       <div className="mt-10 rounded-2xl border border-line bg-paper p-6 sm:p-8">
-        <h2 className="text-[18px] font-semibold text-ink">Contact us</h2>
+        {/* Every H2 on this site is a full sentence ending in a period
+            (docs/marketing-site-v2.md §4). These five were bare labels — "Contact us",
+            "Pricing", "Getting started" — which read as a different site from every
+            other page. */}
+        <h2 className="text-[18px] font-semibold text-ink">Email us and a person will reply.</h2>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
           Email our team and we will get back to you, usually within one business day.
         </p>
@@ -47,40 +51,46 @@ export default function Support() {
       <div className="mt-12 space-y-8 text-[15px] leading-relaxed text-muted">
         <section>
           {/* WEB-326: PAYG pivot — no subscription plans, nothing to manage or cancel. */}
-          <h2 className="mb-3 text-[18px] font-semibold text-ink">Pricing</h2>
+          <h2 className="mb-3 text-[18px] font-semibold text-ink">What TradePals costs.</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>TradePals is free to use. There are no subscription plans and nothing to cancel.</li>
             <li>
-              You pay a small fee only when a customer pays an invoice through the app — it is shown
-              on your invoices and payouts.
+              You pay 3.9% only when a customer pays an invoice through the app. You see the fee and
+              your net figure on the invoice before you send it.
+            </li>
+            <li>
+              If the customer pays you in cash or by bank transfer, you mark the invoice paid and
+              there is no fee.
             </li>
           </ul>
         </section>
 
         <section>
-          <h2 className="mb-3 text-[18px] font-semibold text-ink">Getting started</h2>
+          <h2 className="mb-3 text-[18px] font-semibold text-ink">Here is how the main parts work.</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>
-              <strong className="font-semibold text-ink">Quotes:</strong> share your quote link and
-              customers describe the job themselves. Every lead lands in your app, priced and ready.
+              <strong className="font-semibold text-ink">Quotes:</strong> describe the work out loud
+              on site and the quote comes back as labour and material lines you can edit, then send
+              it to the customer by email.
             </li>
             <li>
-              <strong className="font-semibold text-ink">Invoices:</strong> create an invoice in
-              seconds and take card payment on the spot.
+              <strong className="font-semibold text-ink">Invoices:</strong> the invoice follows the
+              quote, and the customer gets a link to pay by card.
             </li>
             <li>
-              <strong className="font-semibold text-ink">Certificates:</strong> complete an EICR on
-              site and export a compliant report before you leave.
+              <strong className="font-semibold text-ink">Certificates:</strong> fill an EICR on site
+              by voice or from a photo of the board, review every line, then sign it off and
+              download the PDF before you leave.
             </li>
             <li>
-              <strong className="font-semibold text-ink">Pass and Earn:</strong> pass on a job you
-              cannot take and earn a commission when the customer pays.
+              <strong className="font-semibold text-ink">The network:</strong> pass on a job you
+              cannot take, set your cut when you pass it, and earn it when the customer pays.
             </li>
           </ul>
         </section>
 
         <section>
-          <h2 className="mb-3 text-[18px] font-semibold text-ink">Manage your account</h2>
+          <h2 className="mb-3 text-[18px] font-semibold text-ink">You manage your account inside the app.</h2>
           <p>
             You can update your business details, payment setup and accounting connections from
             Settings inside the app. To delete your account and associated data, go to Settings,
@@ -89,7 +99,7 @@ export default function Support() {
         </section>
 
         <section>
-          <h2 className="mb-3 text-[18px] font-semibold text-ink">Privacy and terms</h2>
+          <h2 className="mb-3 text-[18px] font-semibold text-ink">Privacy and terms live here.</h2>
           <p>
             Read our{" "}
             <Link

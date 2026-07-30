@@ -8,7 +8,7 @@ import { COMPANY } from "@/lib/company";
 export const metadata: Metadata = {
   title: "For colleges & training providers | TradePals",
   description:
-    "Free BS 7671 certificate software for electrical departments. Real model forms, nine calculators, and a tutor view of every learner's certificates and test results.",
+    "Free BS 7671 certificate software for electrical departments. Certificates built to the published BS 7671 layouts, nine calculators, and a tutor view of every learner's certificates and test results.",
 };
 
 /**
@@ -28,7 +28,7 @@ export default function CollegesPage() {
             as="h1"
             eyebrow="For colleges & training providers"
             title="Your learners qualify on the software the trade actually uses."
-            lede="TradePals is free for your whole department. Real BS 7671 model forms, nine calculators grounded in the reference tables, and a tutor view of every learner's certificates and test results."
+            lede="TradePals is free for your whole department. Certificates built to the published BS 7671 layouts, nine calculators grounded in the reference tables, and a tutor view of every learner's certificates and test results."
           />
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
@@ -101,8 +101,14 @@ export default function CollegesPage() {
         <SectionHead
           eyebrow="Universities"
           title="Building services and electrical engineering departments."
-          lede="Same offer as an FE college: free for the department, real BS 7671 model forms, and a tutor view. Useful where a course covers installation and inspection alongside the theory, and where students go on to a contracting role rather than design."
+          lede="Same offer as an FE college: free for the department, certificates built to the published BS 7671 layouts, and a tutor view. Useful where a course covers installation and inspection alongside the theory, and where students go on to a contracting role rather than design."
         />
+        {/* Both anchored sections carry their own next step. The 30 July link audit
+            recorded them as reachable but thin — a named menu item that lands on a
+            heading and a paragraph with nothing to do is a dead end with a 200. */}
+        <div className="mt-7">
+          <DepartmentCta subject="TradePals for our university department" />
+        </div>
       </Section>
 
       <Section id="schools">
@@ -111,6 +117,9 @@ export default function CollegesPage() {
           title="Showing what the trade actually looks like."
           lede="Careers leads can show students the day-to-day of the job, not a leaflet. We will walk a group through a real certificate, explain the funded routes into the trade, and point them at employers taking apprentices. Free, and we do not sell to students."
         />
+        <div className="mt-7">
+          <DepartmentCta subject="TradePals for our school or sixth form" />
+        </div>
       </Section>
 
       <Section rhythm="loose">
@@ -131,5 +140,18 @@ export default function CollegesPage() {
         </div>
       </Section>
     </main>
+  );
+}
+
+/** The one utility CTA the anchored sections share. Onyx is the primary fill
+ *  (CLAUDE.md #13); blue is money-only and there is no money on this page. */
+function DepartmentCta({ subject }: { subject: string }) {
+  return (
+    <a
+      href={`mailto:${COMPANY.contactEmail}?subject=${encodeURIComponent(subject)}`}
+      className="inline-flex items-center rounded-xl border border-line bg-paper px-5 py-3 text-[15px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
+    >
+      Book 20 minutes
+    </a>
   );
 }

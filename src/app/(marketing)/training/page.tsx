@@ -190,7 +190,7 @@ export default async function TrainingPage({
           <SectionHead
             eyebrow="For colleges"
             title="Teaching the 2365? Your department can use it free."
-            lede="Real BS 7671 model forms, nine calculators on the reference tables, and a tutor view of every learner's certificates and test results. Marking becomes reading real records."
+            lede="Certificates built to the published BS 7671 layouts, nine calculators on the reference tables, and a tutor view of every learner's certificates and test results. Marking becomes reading real records."
           />
           <div className="lg:pt-2">
             <Link
@@ -227,7 +227,7 @@ export default async function TrainingPage({
       <Section rhythm="loose">
         <div className="rounded-2xl border border-line bg-paper px-8 py-12 text-center sm:px-12">
           <h2 className="mx-auto max-w-2xl text-[clamp(1.6rem,3vw,2.2rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-ink">
-            Already qualified?
+            If you are already qualified, start using it today.
           </h2>
           <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-muted">
             TradePals is free to use. You pay 3.9% only when an invoice is paid through the app.
@@ -278,7 +278,7 @@ const LEARNERS = [
 const FAQS = [
   {
     q: "Is this actually free?",
-    a: "It depends which route you qualify for. Three of the four are grants and cost you nothing. The fourth is a loan, and we label it as one. The form tells you honestly which applies to you, including when the answer is a loan rather than a grant.",
+    a: "It depends which route you qualify for. Four of the five routes are grants and cost you nothing. The fifth is a loan, and we label it as one. The form tells you honestly which applies to you, including when the answer is a loan rather than a grant.",
   },
   {
     q: "Do you charge me anything?",

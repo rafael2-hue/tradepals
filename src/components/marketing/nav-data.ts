@@ -25,9 +25,6 @@ import { APP_LOGIN_URL, APP_SIGNUP_URL } from "@/lib/links";
  * API + MCP edge functions reaching prod — plan §"Gate on phase 2".)
  */
 export const UNBUILT_ROUTES: ReadonlySet<string> = new Set([
-  "/how-it-works",
-  "/switch",
-  "/certificates",
   "/developers",
   "/mcp",
   "/agents",

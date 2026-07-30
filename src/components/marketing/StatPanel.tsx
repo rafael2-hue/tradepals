@@ -54,6 +54,19 @@ type Props = {
 };
 
 export default function StatPanel({ headline, lead, stats = [], note, className }: Props) {
+  // Same guard SectionHead carries. `headline` renders an <h2>, so it is bound by the
+  // same tone rule, and without a warning here the rule only held on one of the two
+  // components that emit an H2 — which is how "What it costs" shipped as a heading.
+  if (
+    process.env.NODE_ENV !== "production" &&
+    headline &&
+    !/[.?]$/.test(headline.trim())
+  ) {
+    console.warn(
+      `[StatPanel] Headline should be a full sentence ending in a period: "${headline}"`,
+    );
+  }
+
   return (
     <Panel pad="roomy" className={className}>
       {headline ? (
