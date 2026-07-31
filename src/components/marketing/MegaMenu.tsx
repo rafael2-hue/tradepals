@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
+import * as Nav from "@radix-ui/react-navigation-menu";
 import { ChevronDown, List, X } from "@/lib/icons";
 import { cn } from "@/lib/cn";
 import {
@@ -19,76 +20,160 @@ import {
 } from "@/components/marketing/nav-data";
 
 /**
- * The outcome mega-menu (docs/marketing-site-v2.md §7 row 1).
+ * The desktop mega-menu, on **@radix-ui/react-navigation-menu**.
  *
- * Built on **@radix-ui/react-popover** per CLAUDE.md rule #10 — never hand-rolled.
- * Radix gives Escape + outside-click dismissal, collision handling, focus
- * management and focus return for free. Exclusivity is enforced by one piece of
- * state: a single `open` key for the whole bar, so opening any panel closes the
- * one before it. Every link inside a panel is wrapped in `Popover.Close`, so a
- * panel also closes on select.
+ * It was built on Popover first, and hover-to-open could not be made reliable there:
+ * Popover's dismiss layer treats a move onto a sibling trigger as an "outside"
+ * interaction and closes the open panel in the same tick the next one opens, so a
+ * quick sweep between triggers left nothing open. Three hand-rolled timer designs
+ * failed on that. NavigationMenu is built for a menubar — hover-first, one open item
+ * at a time, switching between triggers handled internally, keyboard and focus
+ * included — so none of that has to be refereed by hand.
  *
- * Two entry points because the bar puts them in two places: `MegaMenu` (the
- * desktop link bar, left of centre) and `MobileMenu` (the one panel, right).
- * Only one is ever visible, so they hold their open state separately. Groups and
- * links come from `nav-data.ts`, which resolves unbuilt routes — nothing in here
- * can 404.
+ * `delayDuration` is the pause before a hover opens a panel; `skipDelayDuration` is
+ * the window after leaving during which the NEXT trigger opens instantly, which is
+ * what makes sweeping across the bar feel continuous rather than stuttery.
+ *
+ * One shared `Viewport` holds whichever panel is open, so moving between menus
+ * animates one container instead of tearing down and rebuilding. It is positioned
+ * against the page shell (same max-width and padding as `SECTION_SHELL`) rather than
+ * against its trigger, so every panel lines up on the same edges.
+ *
+ * MobileMenu below stays on Popover: it is a tap target, not a hover surface.
  */
 export default function MegaMenu() {
-  const [open, setOpen] = useState<string | null>(null);
   const groups = resolveGroups(NAV_GROUPS);
   const solutions = resolveGroups(SOLUTION_GROUPS);
   const topLinks = resolveLinks(TOP_LINKS);
   const resources = resolveLinks(RESOURCE_LINKS);
 
   return (
-    <nav aria-label="Main" className="flex items-center gap-0.5">
-      {/* ONE trigger holding all four outcome groups as columns — NOT four separate
-          triggers. Four top-level triggers plus Pricing/Resources/Live demo/Contact
-          us/Log in/Get started/the view toggle needs ~1350px inside a 1152px
-          container, so every label wrapped to two or three lines. Keep the outcome
-          grouping (it is the information architecture); just don't spend seven
-          top-level slots on it. Mirrors the Tradehand reference's single trigger. */}
-      <ProductPopover
-        groups={groups}
-        open={open === "product"}
-        onOpenChange={(o) => setOpen(o ? "product" : null)}
-      />
+    <Nav.Root delayDuration={80} skipDelayDuration={400} className="relative">
+      <Nav.List className="flex items-center gap-0.5">
+        <MenuItem label="Product">
+          <ColumnPanel groups={groups} withBlurb />
+        </MenuItem>
 
-      {/* Solutions — WHO it's for. Bare links, no blurbs: the audience name is the
-          description, and blurbs here would double the panel height for no gain. */}
-      {solutions.length > 0 ? (
-        <SolutionsPopover
-          groups={solutions}
-          open={open === "solutions"}
-          onOpenChange={(o) => setOpen(o ? "solutions" : null)}
+        {solutions.length > 0 ? (
+          <MenuItem label="Solutions">
+            <ColumnPanel groups={solutions} />
+          </MenuItem>
+        ) : null}
+
+        {topLinks.map((l) => (
+          <Nav.Item key={l.href}>
+            <Nav.Link asChild>
+              <Link href={l.href} className={linkCls}>
+                {l.label}
+              </Link>
+            </Nav.Link>
+          </Nav.Item>
+        ))}
+
+        {resources.length > 0 ? (
+          <MenuItem label="Resources" narrow>
+            <ul className="w-[min(94vw,22rem)] p-3">
+              {resources.map((l) => (
+                <li key={l.href + l.label}>
+                  <PanelLink link={l} compact />
+                </li>
+              ))}
+            </ul>
+          </MenuItem>
+        ) : null}
+
+        {/* The live demo is the strongest asset on the site, so it sits in the bar. */}
+        <Nav.Item>
+          <Nav.Link asChild>
+            <Link href={DEMO_LINK.href} className={cn(linkCls, "gap-2 font-medium text-ink")}>
+              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-ink" />
+              {DEMO_LINK.label}
+            </Link>
+          </Nav.Link>
+        </Nav.Item>
+      </Nav.List>
+
+      {/* The panel. Fixed under the sticky 64px header and sized to the page shell, so
+          every menu opens on the same left and right edges regardless of where its
+          trigger sits. Radix animates the height between panels via the viewport vars. */}
+      <div className="fixed left-0 right-0 top-[64px] z-[60] hidden justify-center px-6 data-[state=open]:flex sm:px-10 lg:flex">
+        <Nav.Viewport
+          className={cn(
+            "w-full max-w-6xl origin-top overflow-hidden rounded-b-2xl border border-t-0 border-line bg-paper shadow-lift",
+            "h-[var(--radix-navigation-menu-viewport-height)] transition-[height] duration-200",
+            "data-[state=closed]:hidden",
+          )}
         />
-      ) : null}
-
-      {topLinks.map((l) => (
-        <TopLink key={l.href} href={l.href}>
-          {l.label}
-        </TopLink>
-      ))}
-
-      {resources.length > 0 ? (
-        <ListPopover
-          label="Resources"
-          links={resources}
-          open={open === "resources"}
-          onOpenChange={(o) => setOpen(o ? "resources" : null)}
-          hoverKey="resources"
-        />
-      ) : null}
-
-      {/* The live demo is the strongest asset on the site, so it sits in the bar. */}
-      <TopLink href={DEMO_LINK.href} className="gap-2 font-medium text-ink">
-        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-ink" />
-        {DEMO_LINK.label}
-      </TopLink>
-    </nav>
+      </div>
+    </Nav.Root>
   );
 }
+
+/** One hover-opening menu: trigger + its panel content. */
+function MenuItem({
+  label,
+  children,
+  narrow = false,
+}: {
+  label: string;
+  children: React.ReactNode;
+  narrow?: boolean;
+}) {
+  return (
+    <Nav.Item>
+      <Nav.Trigger className={cn(linkCls, "group data-[state=open]:bg-paper data-[state=open]:text-ink")}>
+        {label}
+        <ChevronDown
+          className="ml-1 h-3 w-3 transition-transform group-data-[state=open]:rotate-180"
+          aria-hidden
+        />
+      </Nav.Trigger>
+      <Nav.Content className={cn("w-full", narrow && "w-auto")}>{children}</Nav.Content>
+    </Nav.Item>
+  );
+}
+
+/** The column grid shared by Product and Solutions. */
+function ColumnPanel({ groups, withBlurb = false }: { groups: NavGroup[]; withBlurb?: boolean }) {
+  return (
+    <div className="grid divide-line sm:grid-cols-2 sm:divide-x lg:grid-cols-4">
+      {groups.map((g, i) => (
+        <div
+          key={g.key}
+          className={cn("min-w-0 px-7 py-8", !withBlurb && i === groups.length - 1 && "bg-canvas")}
+        >
+          <p className="text-[13px] font-medium text-ink">{g.title}</p>
+          <div className="mt-3 border-t border-line pt-4">
+            <ul className={withBlurb ? "space-y-4" : "space-y-0.5"}>
+              {g.links.map((l) => (
+                <li key={l.href + l.label}>
+                  {withBlurb ? (
+                    <PanelLink link={l} />
+                  ) : (
+                    <Nav.Link asChild>
+                      <Link
+                        href={l.href}
+                        className="-mx-3 block rounded-lg px-3 py-2 text-[14px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink"
+                      >
+                        {l.label}
+                      </Link>
+                    </Nav.Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* `whitespace-nowrap` + `shrink-0` are LOAD-BEARING. Without them a flex child may
+   shrink below its text width and every label wraps ("Win / the / work"). 13px per
+   CLAUDE.md rule #5. */
+const linkCls =
+  "flex shrink-0 items-center whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-medium text-muted transition-colors hover:text-ink";
 
 /** The small-screen menu: the same data, one scrollable panel, same primitive. */
 export function MobileMenu() {
@@ -121,7 +206,7 @@ export function MobileMenu() {
                 <ul className="mt-2 space-y-0.5">
                   {g.links.map((l) => (
                     <li key={l.href + l.label}>
-                      <PanelLink link={l} compact />
+                      <Popover.Close asChild><span><PanelLink link={l} compact /></span></Popover.Close>
                     </li>
                   ))}
                 </ul>
@@ -133,7 +218,7 @@ export function MobileMenu() {
               <ul className="mt-2 space-y-0.5">
                 {more.map((l) => (
                   <li key={l.href + l.label}>
-                    <PanelLink link={l} compact />
+                    <Popover.Close asChild><span><PanelLink link={l} compact /></span></Popover.Close>
                   </li>
                 ))}
               </ul>
@@ -198,282 +283,10 @@ export function MobileMenu() {
  *  • **Entering the panel cancels the close**, so the timer never fires once the
  *    pointer has arrived.
  */
-/* ── Hover-to-open: attempted 2026-07-31, reverted ──────────────────────────────
- *
- * The founder asked for hover-open. Three designs were tried and none was reliable:
- *   1. per-trigger onPointerEnter/onPointerLeave with one shared close timer;
- *   2. the same, with separate open/close timers and a close guarded on the current key;
- *   3. delegation on the <nav> via onPointerOver, then onPointerMove.
- *
- * Symptom in every version: a QUICK sweep from one trigger to the next left nothing
- * open. Verified by screenshot, not by DOM assertions — several automated checks
- * reported success while the page showed no panel, because the same link labels exist
- * in the footer and a stale/closing panel still answers [role="dialog"].
- *
- * The unresolved interaction: the panel is portalled but still inside the React tree,
- * so pointer events inside it bubble to the nav's handler; and Radix fires
- * onOpenChange(false) on the outgoing panel in the same tick that the incoming one
- * opens, against a single shared open key.
- *
- * If you pick this up: prove it with a screenshot after a swept mouse path
- * (page.mouse.move(x, y, { steps: 8 })), not with locator assertions. And consider
- * Radix NavigationMenu, which is hover-first by design, instead of Popover.
- * ──────────────────────────────────────────────────────────────────────────────── */
-
-/** Distance from the trigger's left edge to the nav container's left edge. */
-function useContainerOffset(open: boolean) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [offset, setOffset] = useState(0);
-  useEffect(() => {
-    if (!open || !ref.current) return;
-    const shell = ref.current.closest("header")?.firstElementChild;
-    if (!shell) return;
-    setOffset(shell.getBoundingClientRect().left - ref.current.getBoundingClientRect().left);
-  }, [open]);
-  return { ref, offset };
-}
-
-/** The dim + blur behind an open panel. Pointer-events off: Radix already closes
- *  on outside click, and swallowing the click would need two clicks to dismiss. */
-function PanelBackdrop() {
-  return (
-    <div
-      aria-hidden
-      className="fixed inset-0 z-[40] bg-ink/20 backdrop-blur-[3px] motion-safe:animate-[fadeIn_140ms_ease-out] supports-[backdrop-filter:blur(0px)]:bg-ink/10"
-      style={{ pointerEvents: "none" }}
-    />
-  );
-}
-
-const PANEL_CLS =
-  "z-[60] w-[min(96vw,72rem)] overflow-hidden rounded-b-2xl border border-t-0 border-line bg-paper shadow-lift";
-
-/** One column: heading, a rule under it, then the links. */
-function PanelColumn({
-  title,
-  children,
-  tinted = false,
-}: {
-  title: string;
-  children: React.ReactNode;
-  tinted?: boolean;
-}) {
-  return (
-    <div className={cn("min-w-0 px-7 py-8", tinted && "bg-canvas")}>
-      <p className="text-[13px] font-medium text-ink">{title}</p>
-      <div className="mt-3 border-t border-line pt-4">{children}</div>
-    </div>
-  );
-}
-
-/** Solutions: audience columns, bare links. Deliberately does NOT render `blurb`. */
-function SolutionsPopover({
-  groups,
-  open,
-  onOpenChange,
-}: {
-  groups: NavGroup[];
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const { ref, offset } = useContainerOffset(open);
-
-  return (
-    <Popover.Root open={open} onOpenChange={onOpenChange}>
-      <Popover.Trigger asChild>
-        <button type="button" ref={ref} data-menu="solutions" className={triggerCls(open)}>
-          Solutions
-          <ChevronDown
-            className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
-            aria-hidden
-          />
-        </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <>
-          <PanelBackdrop />
-          <Popover.Content
-            align="start"
-            alignOffset={offset}
-            sideOffset={1}
-            collisionPadding={12}
-            className={PANEL_CLS}
-          >
-            <div className="grid divide-line sm:grid-cols-2 sm:divide-x lg:grid-cols-4">
-              {groups.map((g, i) => (
-                <PanelColumn key={g.key} title={g.title} tinted={i === groups.length - 1}>
-                  <ul className="space-y-0.5">
-                    {g.links.map((l) => (
-                      <li key={l.href + l.label}>
-                        <Popover.Close asChild>
-                          <Link
-                            href={l.href}
-                            className="-mx-3 block rounded-lg px-3 py-2 text-[14px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink"
-                          >
-                            {l.label}
-                          </Link>
-                        </Popover.Close>
-                      </li>
-                    ))}
-                  </ul>
-                </PanelColumn>
-              ))}
-            </div>
-          </Popover.Content>
-        </>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
-
-/** All four outcome groups as columns behind ONE "Product" trigger. */
-function ProductPopover({
-  groups,
-  open,
-  onOpenChange,
-}: {
-  groups: NavGroup[];
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const { ref, offset } = useContainerOffset(open);
-
-  return (
-    <Popover.Root open={open} onOpenChange={onOpenChange}>
-      <Popover.Trigger asChild>
-        <button type="button" ref={ref} data-menu="product" className={triggerCls(open)}>
-          Product
-          <ChevronDown
-            className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
-            aria-hidden
-          />
-        </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <>
-          <PanelBackdrop />
-          <Popover.Content
-            align="start"
-            alignOffset={offset}
-            sideOffset={1}
-            collisionPadding={12}
-            className={PANEL_CLS}
-          >
-            <div className="grid divide-line sm:grid-cols-2 sm:divide-x lg:grid-cols-4">
-              {groups.map((g) => (
-                <PanelColumn key={g.key} title={g.title}>
-                  <ul className="space-y-4">
-                    {g.links.map((l) => (
-                      <li key={l.href + l.label}>
-                        <PanelLink link={l} />
-                      </li>
-                    ))}
-                  </ul>
-                </PanelColumn>
-              ))}
-            </div>
-          </Popover.Content>
-        </>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
-
-/** One outcome group: trigger + its panel. Retained for the mobile menu. */
-function GroupPopover({
-  group,
-  open,
-  onOpenChange,
-}: {
-  group: NavGroup;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  return (
-    <Popover.Root open={open} onOpenChange={onOpenChange}>
-      <Popover.Trigger asChild>
-        <button type="button" className={triggerCls(open)}>
-          {group.title}
-          <ChevronDown
-            className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
-            aria-hidden
-          />
-        </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          align="start"
-          sideOffset={10}
-          collisionPadding={16}
-          className="z-[60] w-[min(94vw,26rem)] rounded-2xl border border-line bg-paper p-5 shadow-lift"
-        >
-          <p className="text-[13px] leading-relaxed text-muted">{group.summary}</p>
-          <ul className="mt-4 space-y-0.5">
-            {group.links.map((l) => (
-              <li key={l.href + l.label}>
-                <PanelLink link={l} />
-              </li>
-            ))}
-          </ul>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
-
-/** A flat list popover (Resources) — same primitive, no group summary. */
-function ListPopover({
-  label,
-  links,
-  open,
-  onOpenChange,
-  hoverKey,
-}: {
-  label: string;
-  links: MarketingLink[];
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  hoverKey: string;
-}) {
-  return (
-    <Popover.Root open={open} onOpenChange={onOpenChange}>
-      <Popover.Trigger asChild>
-        <button type="button" data-menu={hoverKey} className={triggerCls(open)}>
-          {label}
-          <ChevronDown
-            className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
-            aria-hidden
-          />
-        </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <>
-        <PanelBackdrop />
-        <Popover.Content
-          align="start"
-          alignOffset={-12}
-          sideOffset={1}
-          collisionPadding={12}
-          className="z-[60] w-[min(94vw,20rem)] overflow-hidden rounded-b-2xl border border-t-0 border-line bg-paper p-3 shadow-lift"
-        >
-          <ul className="space-y-0.5">
-            {links.map((l) => (
-              <li key={l.href + l.label}>
-                <PanelLink link={l} />
-              </li>
-            ))}
-          </ul>
-        </Popover.Content>
-        </>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
-
 /** A link inside a panel. `Popover.Close` = closes on select (rule #10). */
 function PanelLink({ link, compact = false }: { link: MarketingLink; compact?: boolean }) {
   return (
-    <Popover.Close asChild>
+    <>
       <Link
         href={link.href}
         className={cn(
@@ -495,7 +308,7 @@ function PanelLink({ link, compact = false }: { link: MarketingLink; compact?: b
           <span className="mt-1 block text-[13px] leading-relaxed text-faint">{link.blurb}</span>
         ) : null}
       </Link>
-    </Popover.Close>
+    </>
   );
 }
 
