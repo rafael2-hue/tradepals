@@ -23,16 +23,20 @@ import { PLATFORM_FEE_PCT } from "@/lib/fees";
  * 3. **Blue is money-only** (CLAUDE.md #2). The fee panel is the one blue surface on the
  *    marketing site; nothing else on the page may use it.
  *
- * Every competitor figure is published, linked and dated. Commusoft's absence of a price
- * is reported as an absence — we never publish an estimate under a vendor's name.
+ * LOAD-BEARING, DO NOT REMOVE TO SAVE WORDS: every competitor figure is published, linked
+ * and dated; Commusoft's absence of a price is reported as an absence, never estimated;
+ * the certificate card says the app DRAFTS and the electrician checks and signs.
+ *
+ * Cut from ~1,150 words to ~420 on 31 July 2026. The FAQ went entirely — all six answers
+ * restated the hero, the fee panel or the included section. The two competitor cards went
+ * too; their sources, dates and the Commusoft caveat moved into the panel note, intact.
  */
 
 const FEE = `${PLATFORM_FEE_PCT.toFixed(1)}%`;
 
 export const metadata: Metadata = {
   title: "Pricing | TradePals",
-  description:
-    "No subscription and no per-person fee. Every tool, every certificate and your whole team are included for everyone, no seat fees. We take 3.9% when an invoice is paid through the app.",
+  description: `Free to use. We take ${FEE} when an invoice is paid through the app.`,
 };
 
 export default function PricingPage() {
@@ -47,10 +51,8 @@ export default function PricingPage() {
             title="You only pay when you get paid."
             lede={
               <>
-                There is no subscription, no per-person charge and no minimum term. Every tool,
-                every certificate and everyone in the firm are included, with no seat fees. When
-                a customer pays an invoice through the app we take {FEE} of that invoice. That is
-                the whole price list.
+                No subscription. No seat fees. We take {FEE} when a customer pays an invoice
+                through the app.
               </>
             }
           />
@@ -80,7 +82,7 @@ export default function PricingPage() {
               £0
             </p>
             <p className="mt-3 text-[15px] leading-relaxed text-muted">
-              a month, at any headcount. No subscription, no seats, no tiers.
+              a month, at any headcount.
             </p>
             <ul className="mb-8 mt-7 space-y-3">
               {SOFTWARE_TERMS.map((t) => (
@@ -107,7 +109,7 @@ export default function PricingPage() {
                 {FEE}
               </p>
               <p className="mt-3 text-[15px] leading-relaxed text-white/85">
-                of an invoice your customer pays through the app.
+                of an invoice paid through the app.
               </p>
               <ul className="mb-8 mt-7 space-y-3">
                 {FEE_TERMS.map((t) => (
@@ -117,8 +119,10 @@ export default function PricingPage() {
                   </li>
                 ))}
               </ul>
+              {/* Stripe + the no-surprises line. Both are disclosures, not sales copy. */}
               <p className="mt-auto border-t border-white/20 pt-5 text-[13px] leading-relaxed text-white/80">
-                You see the fee and your net figure on the invoice before you send it.
+                You see the fee and your net figure before you send. Card payments run on Stripe.
+                Connect your bank once. Everything else works before you do.
               </p>
             </div>
           </Card>
@@ -129,55 +133,40 @@ export default function PricingPage() {
       <Section id="compare">
         <SectionHead
           eyebrow="Compared with a subscription"
-          title="The same firm, priced two ways."
-          lede="Tradify publishes a price list, so the arithmetic below is checkable: the per-user price, multiplied by the headcount, multiplied by twelve months. Commusoft publishes no price at all, so there is nothing to check."
+          title="A subscription charges for every person. We charge for none."
         />
         <div className="mt-10">
           <StatPanel
-            headline="A subscription charges you for every person. We charge you for none of them."
             lead={{
               figure: "£0",
-              label:
-                "what TradePals costs in licence fees, whether there are three of you or twenty-five",
+              label: "in licence fees a year, at three people or twenty-five",
             }}
             stats={TRADIFY_STATS}
-            note="Annual figures are Tradify's published Pro price multiplied by headcount and by twelve months. Base plans only — the add-ons a vendor sells on top are not counted. Prices as published, 30 July 2026."
+            note={
+              <>
+                Tradify&rsquo;s published Pro price × headcount × 12 months. Base plans only.
+                Add-ons are not counted.{" "}
+                <a
+                  href="https://www.tradifyhq.com/en-gb/pricing"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="underline decoration-panel-line underline-offset-4 hover:text-panel-ink"
+                >
+                  tradifyhq.com/en-gb/pricing, retrieved 30 July 2026
+                </a>
+                . Commusoft publishes no price, so we print none under their name.{" "}
+                <a
+                  href="https://www.commusoft.com/en-gb/plans/"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="underline decoration-panel-line underline-offset-4 hover:text-panel-ink"
+                >
+                  commusoft.com/en-gb/plans, retrieved 30 July 2026
+                </a>
+                .
+              </>
+            }
           />
-        </div>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <Card>
-            <p className="text-[15px] font-semibold text-ink">Tradify publishes its prices</p>
-            <p className="mt-2 text-[14px] leading-relaxed text-muted">
-              Lite £34, Pro £37 and Plus £44 per user per month, with a 14-day free trial. It is
-              on their own site, which is why the sum above can be checked rather than believed.
-            </p>
-            <a
-              href="https://www.tradifyhq.com/en-gb/pricing"
-              target="_blank"
-              rel="noreferrer noopener"
-              className="mt-3 inline-block text-[12.5px] font-medium text-muted underline decoration-line underline-offset-2 hover:text-ink"
-            >
-              tradifyhq.com/en-gb/pricing, retrieved 30 July 2026
-            </a>
-          </Card>
-          <Card>
-            <p className="text-[15px] font-semibold text-ink">Commusoft does not</p>
-            <p className="mt-2 text-[14px] leading-relaxed text-muted">
-              Their plans are named but none of them carries a figure, so the only way to find
-              out what it would cost you is to book a demo and be quoted. Their own page says the
-              product is &ldquo;specifically designed for businesses with 6 or more staff&rdquo;.
-              We are not going to invent a number and print it under their name, so there is no
-              figure for them in the panel above. The absence is the point.
-            </p>
-            <a
-              href="https://www.commusoft.com/en-gb/plans/"
-              target="_blank"
-              rel="noreferrer noopener"
-              className="mt-3 inline-block text-[12.5px] font-medium text-muted underline decoration-line underline-offset-2 hover:text-ink"
-            >
-              commusoft.com/en-gb/plans, retrieved 30 July 2026
-            </a>
-          </Card>
         </div>
       </Section>
 
@@ -186,7 +175,7 @@ export default function PricingPage() {
         <SectionHead
           eyebrow="What is included"
           title="Everything, for everyone in the firm."
-          lede="There are no plans and no tiers, so there is no feature to unlock and nothing to upgrade to. What a person can see is decided by the role you give them, not by what you pay."
+          lede="No plans, so nothing to unlock. Roles decide what each person sees, not what you pay."
         />
         <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {INCLUDED.map((g) => (
@@ -203,8 +192,8 @@ export default function PricingPage() {
         <div className="grid items-start gap-8 lg:grid-cols-2">
           <SectionHead
             eyebrow="Not qualified yet?"
-            title="Someone else may already be paying for your training."
-            lede="There are four government schemes that pay for electrical qualifications in the UK, and which one is yours depends on your age, your income and what you have already studied. Answer six questions and we will tell you which, then put you in front of a provider who runs it."
+            title="Someone else may be paying for your training."
+            lede="Four government schemes pay for electrical qualifications. Which one you can get depends on your age and income. Answer six questions and we will tell you."
           />
           <div className="lg:pt-2">
             <Link
@@ -217,36 +206,12 @@ export default function PricingPage() {
         </div>
       </Section>
 
-      {/* 6 · FAQ */}
-      <Section id="faq">
-        <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-          <SectionHead eyebrow="FAQ" title="The small print, in plain words." />
-          <div className="space-y-3">
-            {FAQS.map((f) => (
-              <details key={f.q} className="group rounded-xl border border-line bg-paper px-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[14.5px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
-                  {f.q}
-                  <span className="shrink-0 text-[20px] font-normal leading-none text-faint transition-transform duration-200 group-open:rotate-45">
-                    +
-                  </span>
-                </summary>
-                <p className="-mt-1 pb-4 text-[14px] leading-relaxed text-muted">{f.a}</p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </Section>
-
-      {/* 7 · Close */}
+      {/* 6 · Close */}
       <Section rhythm="loose">
         <div className="rounded-2xl border border-line bg-paper px-8 py-12 text-center sm:px-12">
           <h2 className="mx-auto max-w-2xl text-[clamp(1.6rem,3vw,2.2rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-ink">
             Nothing to pay until a customer pays you.
           </h2>
-          <p className="mx-auto mt-3 max-w-lg text-[15px] leading-relaxed text-muted">
-            Set the firm up, put your team on it and send the first invoice. The only bill you
-            will ever get is {FEE} of an invoice that has already been paid.
-          </p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <Link
               href={APP_SIGNUP_URL}
@@ -268,16 +233,15 @@ export default function PricingPage() {
 }
 
 const SOFTWARE_TERMS = [
-  "Every tool and every certificate, included for everyone, no seat fees",
-  "Everyone in the firm, with roles and per-person permissions",
-  "The web app and the iPhone app on the same account",
-  "No cap on jobs, quotes, invoices or certificates",
+  "Every tool and every certificate, for everyone",
+  "Roles and permissions for the whole firm",
+  "Web and iPhone on one account, no caps",
 ];
 
 const FEE_TERMS = [
   "Nothing on cash or a bank transfer",
   "Nothing in a quiet month",
-  "Taken as the payment settles, then the rest goes to your own bank",
+  "The rest settles into your own bank",
 ];
 
 /**
@@ -293,17 +257,17 @@ const TRADIFY_SOURCE = {
 const TRADIFY_STATS = [
   {
     figure: "£1,332",
-    label: "a year for three people on Tradify Pro: 3 × £37 a month × 12",
+    label: "three people on Tradify Pro: 3 × £37 a month × 12",
     source: TRADIFY_SOURCE,
   },
   {
     figure: "£4,440",
-    label: "a year for ten people: 10 × £37 a month × 12",
+    label: "ten people: 10 × £37 a month × 12",
     source: TRADIFY_SOURCE,
   },
   {
     figure: "£11,100",
-    label: "a year for twenty-five people: 25 × £37 a month × 12",
+    label: "twenty-five people: 25 × £37 a month × 12",
     source: TRADIFY_SOURCE,
   },
 ];
@@ -311,65 +275,27 @@ const TRADIFY_STATS = [
 const INCLUDED = [
   {
     title: "Winning the work",
-    body: "Email enquiries become jobs, quotes get built by voice on site or typed at the desk, and every customer record carries the whole history back to the first enquiry.",
+    body: "Enquiries become jobs. Quotes fill by voice on site.",
   },
   {
     title: "Running the job",
-    body: "Jobs, the schedule, your team and who is assigned to what, plus notes, photos and documents against the job they belong to.",
+    body: "The schedule, your team, and the notes and photos on every job.",
   },
   {
-    title: "Certificates",
-    body: "EIC, EICR, Minor Works, PAT, fire alarm to BS 5839, emergency lighting to BS 5266, EV charger, Solar PV, battery storage and G98/G99 DNO notification. Fill them by voice while you are still on site.",
+    title: "Certificates and site paperwork",
+    body: "EIC, EICR, Minor Works, PAT, EV charger, solar PV, battery storage, G98/G99. Plus test results, calculators, RAMS and handover packs.",
   },
   {
+    // Load-bearing: the app drafts, the electrician checks and signs. Do not cut.
     title: "The part above the form",
-    body: "Photograph a board and the app drafts the C1, C2, C3 and FI observations for you to check. Each certificate hangs off a live job record and flows into the handover pack.",
-  },
-  {
-    title: "Field tools",
-    body: "Schedule of test results, nine calculators grounded in the reference tables, RAMS packs, danger notifications, circuit schedules and the handover pack.",
+    body: "Photograph a board and the app drafts the C1, C2, C3 and FI observations. You check them and sign.",
   },
   {
     title: "Getting paid",
-    body: "Invoices, card payments and reporting. Payments settle into your own bank account rather than sitting with us for a week.",
+    body: "Invoices, card payments and reporting. Money settles into your own bank, not ours.",
   },
   {
-    title: "SPARK, the office assistant",
-    body: "It can do around seventy things across the app, from raising a quote to booking a job in. Every one of them shows you what it is about to do and waits for you to confirm before it runs.",
-  },
-  {
-    title: "Your accounts",
-    body: "Xero, QuickBooks and FreeAgent. Three integrations that work, rather than a long list that mostly does not apply to an electrical firm.",
-  },
-  {
-    title: "Both surfaces",
-    body: "The web app runs the business from the desk. The phone app is the one your engineers carry on site. Same account, same data, no second bill.",
-  },
-];
-
-const FAQS = [
-  {
-    q: "Is there a subscription?",
-    a: "No. There is no monthly fee, no per-person fee and no minimum term. The only charge is 3.9% of an invoice that a customer pays through the app.",
-  },
-  {
-    q: "What if I get paid by bank transfer or cash?",
-    a: "Then there is no fee. We charge on invoices paid through the app and on nothing else, so the choice of how you get paid is yours.",
-  },
-  {
-    q: "Do I pay more as the firm grows?",
-    a: "No. Roles and per-person permissions are included for everyone, no seat fees. A firm of twenty-five pays the same as a sole trader, which is nothing.",
-  },
-  {
-    q: "Is anything held back behind a higher plan?",
-    a: "There are no plans, so there is nothing to unlock. Every feature is available to every account. What a person can see is set by their role — you decide whether an engineer sees job values, or only the jobs assigned to them.",
-  },
-  {
-    q: "When is the fee taken, and where does my money go?",
-    a: "The fee comes off as the payment settles and the rest goes straight into your own bank account. You see the fee and your net figure on the invoice before you send it, so there is never a surprise afterwards.",
-  },
-  {
-    q: "What do I need to set up before I can take a card payment?",
-    a: "Card payments run on Stripe. You connect your bank account once, and after that payouts go to you directly. Until you do, everything else still works. You can quote, schedule, certify and invoice without it.",
+    title: "SPARK and your accounts",
+    body: "SPARK does around seventy things and confirms each one first. Xero, QuickBooks and FreeAgent connect.",
   },
 ];

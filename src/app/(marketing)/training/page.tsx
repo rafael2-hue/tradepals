@@ -39,14 +39,7 @@ export default async function TrainingPage({
             as="h1"
             eyebrow="Training & funding"
             title="Most people pay for electrician training they could have got funded."
-            lede={
-              <>
-                There are four ways the government pays for electrical qualifications in the UK, and
-                which one you qualify for depends on your age, your income and what you have already
-                studied. Answer six questions and we will tell you which route is yours, then put you
-                in front of a provider who runs it.
-              </>
-            }
+            lede="Four government schemes pay for electrical training. Answer six questions and we will tell you which one is yours."
           />
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
@@ -70,7 +63,7 @@ export default async function TrainingPage({
         <SectionHead
           eyebrow="The routes"
           title="Four ways the training gets paid for."
-          lede={`Checked ${FUNDING_CHECKED}. Funding rules change at the start of the academic year, so we re-verify these and show the date.`}
+          lede={`Checked ${FUNDING_CHECKED}. Rules change each academic year, so we re-check and show the date.`}
         />
         <div className="mt-10 grid gap-4 md:grid-cols-2">
           {SCHEME_ORDER.filter((id) => SCHEMES[id].isGrant).map((id) => {
@@ -92,16 +85,17 @@ export default async function TrainingPage({
           })}
         </div>
         <p className="mt-5 text-[13px] leading-relaxed text-muted">
-          Advanced Learner Loans defer the fee rather than remove it. We list them, we do not lead
-          with them.
+          Advanced Learner Loans defer the fee, they do not remove it. We list that route last, on
+          the funding page.
         </p>
       </Section>
 
 
-      {/* 2b · Which learner are you — the four routes in, each anchored so the
-          Solutions menu can address one type directly. "Student" is too broad to be
-          useful: a 17-year-old school leaver and a 34-year-old career changer qualify
-          for completely different money. */}
+      {/* 2b · Which learner are you — the four routes in. Each card id is a live menu
+          destination (nav-data.ts links /training#school-leavers, #apprentices,
+          #college-learners, #career-changers), and verify:marketing fails an anchor
+          holding under 120 characters. Do not remove an id, and do not trim a card to
+          a bare heading. */}
       <Section id="learners">
         <SectionHead
           eyebrow="Which one are you"
@@ -113,7 +107,9 @@ export default async function TrainingPage({
               <p className="text-[15px] font-semibold text-ink">{l.title}</p>
               <p className="mt-1.5 text-[13px] leading-relaxed text-faint">{l.who}</p>
               <p className="mt-3 text-[14px] leading-relaxed text-ink">{l.route}</p>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted">{l.note}</p>
+              {l.note ? (
+                <p className="mt-2 text-[13px] leading-relaxed text-muted">{l.note}</p>
+              ) : null}
             </Card>
           ))}
         </div>
@@ -125,40 +121,14 @@ export default async function TrainingPage({
           align="center"
           eyebrow="Six questions"
           title="Find out what you qualify for."
-          lede="Every question decides a scheme. We do not ask for anything we do not need."
+          lede="Every question decides a scheme. We ask for nothing else."
         />
         <div className="mt-10">
           <FundingForm refCode={ref} />
         </div>
       </Section>
 
-      {/* 4 · What you get */}
-      <Section id="what-you-get">
-        <SectionHead eyebrow="What you get" title="Three things, and none of them cost you anything." />
-        <div className="mt-10 grid gap-4 md:grid-cols-3">
-          <Card>
-            <p className="text-[15px] font-semibold text-ink">The right funding route, in writing</p>
-            <p className="mt-2 text-[14px] leading-relaxed text-muted">
-              So a provider cannot upsell you onto a paid course you never needed.
-            </p>
-          </Card>
-          <Card>
-            <p className="text-[15px] font-semibold text-ink">A provider who actually runs it</p>
-            <p className="mt-2 text-[14px] leading-relaxed text-muted">
-              Matched on your region and the scheme you qualify for, not on who pays the most.
-            </p>
-          </Card>
-          <Card>
-            <p className="text-[15px] font-semibold text-ink">Free TradePals for life</p>
-            <p className="mt-2 text-[14px] leading-relaxed text-muted">
-              Learn on the software the trade uses. Your certificates and customers come with you
-              when you qualify.
-            </p>
-          </Card>
-        </div>
-      </Section>
-
-      {/* 5 · Employers */}
+      {/* 4 · Employers */}
       <Section id="employers">
         <StatPanel
           headline="Thinking about taking on an apprentice?"
@@ -173,8 +143,8 @@ export default async function TrainingPage({
           }}
           note={
             <>
-              We place apprentices with electrical firms. You get the apprentice, the government pays
-              the training, and they do the certificates in TradePals so you get the finished PDFs.{" "}
+              We place apprentices with electrical firms. They do their certificates in TradePals, so
+              you get the finished PDFs.{" "}
               <Link href="/support" className="font-medium underline underline-offset-2">
                 Take on an apprentice
               </Link>
@@ -184,13 +154,13 @@ export default async function TrainingPage({
         />
       </Section>
 
-      {/* 6 · Colleges */}
+      {/* 5 · Colleges */}
       <Section id="colleges">
         <div className="grid items-start gap-8 lg:grid-cols-2">
           <SectionHead
             eyebrow="For colleges"
             title="Teaching the 2365? Your department can use it free."
-            lede="Certificates built to the published BS 7671 layouts, nine calculators on the reference tables, and a tutor view of every learner's certificates and test results. Marking becomes reading real records."
+            lede="Certificates in the published BS 7671 layouts, nine calculators, and a tutor view of every learner's work."
           />
           <div className="lg:pt-2">
             <Link
@@ -203,7 +173,7 @@ export default async function TrainingPage({
         </div>
       </Section>
 
-      {/* 7 · FAQ */}
+      {/* 6 · FAQ */}
       <Section id="faq">
         <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
           <SectionHead eyebrow="FAQ" title="Questions, answered." />
@@ -223,7 +193,7 @@ export default async function TrainingPage({
         </div>
       </Section>
 
-      {/* 8 · Close */}
+      {/* 7 · Close */}
       <Section rhythm="loose">
         <div className="rounded-2xl border border-line bg-paper px-8 py-12 text-center sm:px-12">
           <h2 className="mx-auto max-w-2xl text-[clamp(1.6rem,3vw,2.2rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-ink">
@@ -244,56 +214,61 @@ export default async function TrainingPage({
   );
 }
 
-const LEARNERS = [
+/** `note` carries the caveat where there is one, so it is optional. Every card must
+ *  still render over 120 characters — see the anchor rule above. */
+const LEARNERS: {
+  id: string;
+  title: string;
+  who: string;
+  route: string;
+  note?: string;
+}[] = [
   {
     id: "school-leavers",
     title: "School leaver",
     who: "16–18, leaving school or sixth form",
-    route: "A funded apprenticeship is almost always the right route — the training is paid for and you earn while you learn.",
-    note: "You need an employer first. That is the part we help with.",
+    route: "A funded apprenticeship pays the training and you earn while you learn.",
+    note: "You need an employer first. We help with that.",
   },
   {
     id: "apprentices",
     title: "Apprentice",
-    who: "Already working for an electrical firm and studying",
-    route: "Your training is funded through your employer. From 1 August 2026 a non-levy employer pays nothing for an apprentice aged 16–24.",
-    note: "Free TradePals account. Do your certificates on it and your boss gets the finished PDFs.",
+    who: "Already working for a firm and studying",
+    route: "From 1 August 2026 a non-levy employer pays nothing for an apprentice aged 16–24.",
+    note: "Free TradePals account. Do your certificates on it.",
   },
   {
     id: "college-learners",
     title: "College learner",
-    who: "Studying the 2365 full-time or part-time at an FE college",
-    route: "If this is your first full Level 3 and you are 19–23, the tuition is free. Under 19 it is funded as part of your education.",
-    note: "If your college is not using TradePals yet, send them our way — it is free for the department.",
+    who: "Studying the 2365 at an FE college",
+    route: "First full Level 3 and aged 19–23? Tuition is free. Under 19 it is funded as part of your education.",
   },
   {
     id: "career-changers",
     title: "Career changer",
-    who: "24 or over, retraining from another job",
-    route: "Free Courses for Jobs covers a full Level 3 if you earn under £25,750 and do not already hold one. Otherwise a Skills Bootcamp or an Advanced Learner Loan.",
-    note: "This is the group most often sold a paid course they could have had funded.",
+    who: "24 or over, retraining",
+    route: "Free Courses for Jobs covers a full Level 3 if you earn under £25,750 and do not already hold one.",
+    note: "Otherwise a Skills Bootcamp or an Advanced Learner Loan.",
   },
 ];
 
+/** The loan answer and the "you might not qualify" answer are load-bearing — they are
+ *  why this page is trusted. Cut marketing prose before either of them. */
 const FAQS = [
   {
     q: "Is this actually free?",
-    a: "It depends which route you qualify for. Four of the five routes are grants and cost you nothing. The fifth is a loan, and we label it as one. The form tells you honestly which applies to you, including when the answer is a loan rather than a grant.",
+    a: "Four of the five routes are grants and cost you nothing. The fifth is a loan, and we label it as one.",
   },
   {
     q: "Do you charge me anything?",
-    a: "No. Training providers pay us for the introduction. You never pay TradePals for this, and we never sell your details.",
+    a: "No. Training providers pay us for the introduction. We never sell your details.",
   },
   {
     q: "What if I don't qualify for anything?",
-    a: "We say so plainly and show you what the course actually costs, rather than passing you to someone who will find out later.",
-  },
-  {
-    q: "Do I need a job first?",
-    a: "For an apprenticeship, yes — you need an employer before you can start, and that is usually the harder part. We place apprentices with electrical firms on our network. For the college routes you do not.",
+    a: "We say so plainly and show you what the course costs.",
   },
   {
     q: "How long does it take?",
-    a: "Level 2 and Level 3 together typically take between 18 months and 3 years, depending on whether you go full-time, part-time or through an apprenticeship.",
+    a: "Level 2 and Level 3 together take 18 months to 3 years.",
   },
 ];

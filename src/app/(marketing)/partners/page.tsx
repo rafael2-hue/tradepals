@@ -8,7 +8,7 @@ import { COMPANY } from "@/lib/company";
 export const metadata: Metadata = {
   title: "Partners | TradePals",
   description:
-    "Training providers, wholesalers, advertisers and developers. What TradePals offers each, and what we ask for in return.",
+    "What we offer training providers, wholesalers, advertisers and developers, and the ask.",
 };
 
 /**
@@ -18,6 +18,9 @@ export const metadata: Metadata = {
  *
  * Each section states what they get AND what we ask for. A partner page that only
  * lists benefits reads as a pitch; one that names the ask reads as a deal.
+ *
+ * Length is deliberate: two cards per section, one idea each. Do not grow this back
+ * into three-card sections — the third card was always a restatement of the lede.
  */
 
 type Partner = {
@@ -36,27 +39,23 @@ const PARTNERS: Partner[] = [
     id: "training-providers",
     eyebrow: "Training providers",
     title: "Enrolled students, funded by the government, not by us.",
-    lede: "We run the funding matcher at /training. A visitor answers six questions, we work out which government scheme pays for their qualification, and the lead comes to you already qualified against it.",
+    lede: "Our funding matcher at /training finds the scheme that pays. Leads reach you already qualified against it.",
     gets: [
       {
         t: "Pre-qualified applicants",
-        d: "Age, income band and prior qualifications are checked before the lead reaches you, so you are not spending admissions time on people nothing funds.",
-      },
-      {
-        t: "Volume without ad spend",
-        d: "You already buy these leads. This channel is paid on enrolment, so it costs you nothing until one converts.",
+        d: "Age, income band and prior qualifications are checked before the lead reaches you.",
       },
       {
         t: "Completions compound",
-        d: "More funded starts means more completions, more reviews and more organic applicants.",
+        d: "More funded starts, more completions, more organic applicants.",
       },
     ],
     // Must match /partners/training-providers, which is the full version of this same
     // offer. It states the first enrolment is free and that learner accounts are free
     // whether or not a provider takes the referral deal — so neither term may be
     // dropped here, or the summary quotes a worse deal than the page it summarises.
-    ask: "£250 per enrolment, and your first enrolment is free. Nothing per lead, nothing monthly, no contract. We ask to be named in your course pack and for a 20-minute demo slot with a tutor. Your learners get TradePals free either way.",
-    more: { label: "The full offer for training providers", href: "/partners/training-providers" },
+    ask: "£250 per enrolment, and your first enrolment is free. Nothing per lead, nothing monthly, no contract. Name us in your course pack and give a tutor 20 minutes for a demo. Learners get TradePals free either way.",
+    more: { label: "The full offer", href: "/partners/training-providers" },
   },
   {
     id: "wholesalers",
@@ -70,23 +69,19 @@ const PARTNERS: Partner[] = [
     // live integration. Keep every sentence here on the right side of that line: the
     // materials list is real, the ordering step is not.
     eyebrow: "Wholesalers",
-    title: "The materials list already exists. The ordering step is what we want to build with you.",
-    lede: "An electrician speaks the materials into the app while standing in the job, and they come back as priced lines on the quote. That list is written at the moment the buying decision is actually made. What does not exist yet is the step that sends it to you: the Parts screen in the app is a preview with sample data, and nothing is orderable through it today. We are looking for a supply partner to build that step with, not announcing one we have already built.",
+    title: "The materials list exists. The ordering step does not.",
+    lede: "Materials are spoken into the app on site and come back as priced lines on the quote. The Parts screen is a preview with sample data, and nothing is orderable through it today.",
     gets: [
       {
-        t: "Buying intent, at the point of specification",
-        d: "Not a search result days later. The electrician is standing in the job listing what it needs, and that is the part that works today.",
-      },
-      {
-        t: "A basket that comes off the job",
-        d: "The list is built from the work rather than typed from memory later, so what reaches you is already itemised.",
+        t: "Buying intent",
+        d: "The list is written where the buying decision is made.",
       },
       {
         t: "What we would build with you",
-        d: "Sending that basket to a branch, and a price shown against a line. Neither is built. Both are the reason for the conversation.",
+        d: "Sending that basket to a branch, and a price against a line. Neither is built.",
       },
     ],
-    ask: "Nothing yet, because there is nothing to charge for yet. We want a launch supply partner to design the ordering step with. Commercial terms are a conversation once it is real, not a rate card we are quoting today.",
+    ask: "Nothing yet. We want a launch supply partner to design the ordering step with.",
   },
   {
     id: "advertisers",
@@ -96,22 +91,18 @@ const PARTNERS: Partner[] = [
     // this codebase at all, so nothing here may be written in the present tense. The
     // "attribution" card previously promised "orders placed", which is the same unbuilt
     // ordering step the homepage FAQ and /switch both say is not there.
-    lede: "Manufacturers, test-gear brands and insurers currently pay for trade press and stand space, with no attribution. We think the better place to reach an electrician is the job in front of them. To be clear about where this stands: there is no ad placement in the product today. This is a proposition we are testing with brands before we build it.",
+    lede: "There is no ad placement in the product today. We are testing the idea with brands before we build it.",
     gets: [
       {
         t: "Targeting by job type",
-        d: "An EV charge-point certificate in progress is a different audience from a fire alarm commissioning, and the app knows which is open.",
-      },
-      {
-        t: "Placement the end customer sees",
-        d: "The certificate and the handover pack go to the electrician's customer as well as the electrician. Those documents exist today.",
+        d: "An EV charge-point certificate is a different audience from a fire alarm commissioning.",
       },
       {
         t: "Attribution we would have to earn",
-        d: "Reporting on what a placement produced depends on the ordering step, which is not built. We would rather say that than sell a number we cannot yet measure.",
+        d: "Reporting depends on the ordering step, which is not built. We will not sell a number we cannot measure.",
       },
     ],
-    ask: "A conversation, and your view on what you would pay for. Nothing is live to buy, so there is no rate card and nothing to sign.",
+    ask: "A conversation, and what you would pay for. Nothing is live to buy.",
   },
   {
     id: "developers",
@@ -122,11 +113,10 @@ const PARTNERS: Partner[] = [
     // file. What IS in this repo: the account owner mints and revokes scoped keys in
     // the app, and the app shows them the REST base and the MCP URL
     // (`src/app/dashboard/developers/page.tsx`, `api_keys`). Claim that, nothing wider.
-    lede: "Your jobs reached under a scoped key the account owner mints and revokes in the app. A firm's own assistant, a partner integration or an autonomous agent all come through the same authenticated door, onto the same records the electrician sees.",
+    lede: "Your jobs, reached under a scoped key the account owner mints and revokes in the app.",
     gets: [
-      { t: "Scoped API keys", d: "Minted and revoked by the account owner in the app." },
-      { t: "MCP endpoint", d: "Connect TradePals to an assistant without writing an integration." },
-      { t: "One record, one source", d: "The same job the electrician sees. No parallel schema, no sync." },
+      { t: "MCP endpoint", d: "Connect an assistant without writing an integration." },
+      { t: "One record, one source", d: "The same job the electrician sees." },
     ],
     ask: "Nothing. Build on it.",
   },
@@ -141,7 +131,6 @@ export default function PartnersPage() {
             as="h1"
             eyebrow="Partners"
             title="Four ways to work with us, and what each one costs."
-            lede="Every section below says what you get and what we ask for. We would rather you read the ask up front than find it on a call."
           />
         </div>
       </Section>
@@ -151,7 +140,7 @@ export default function PartnersPage() {
           <div className="max-w-3xl">
             <SectionHead eyebrow={p.eyebrow} title={p.title} lede={p.lede} />
           </div>
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
+          <div className="mt-10 grid gap-4 md:grid-cols-2">
             {p.gets.map((g) => (
               <Card key={g.t}>
                 <p className="text-[15px] font-semibold text-ink">{g.t}</p>
@@ -181,7 +170,7 @@ export default function PartnersPage() {
             Talk to us.
           </h2>
           <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-muted">
-            Tell us which of the four you are, and we will send the terms rather than book a call.
+            Say which of the four you are.
           </p>
           <a
             href={`mailto:${COMPANY.contactEmail}?subject=${encodeURIComponent("TradePals partnership")}`}

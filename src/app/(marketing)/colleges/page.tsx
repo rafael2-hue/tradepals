@@ -28,14 +28,14 @@ export default function CollegesPage() {
             as="h1"
             eyebrow="For colleges & training providers"
             title="Your learners qualify on the software the trade actually uses."
-            lede="TradePals is free for your whole department. Certificates built to the published BS 7671 layouts, nine calculators grounded in the reference tables, and a tutor view of every learner's certificates and test results."
+            lede="Free for the whole department. Certificates built to the published BS 7671 layouts, nine calculators, and a tutor view."
           />
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
               href="/support"
               className="inline-flex items-center rounded-xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper transition-opacity hover:opacity-90"
             >
-              Book 20 minutes with your department
+              Book 20 minutes
             </Link>
             <Link
               href="/demo"
@@ -56,30 +56,29 @@ export default function CollegesPage() {
           <Card>
             <p className="text-[15px] font-semibold text-ink">Employer links</p>
             <p className="mt-2 text-[14px] leading-relaxed text-muted">
-              The electrical firms on our network offering apprenticeships, introduced to your
-              department. Employer engagement is a judgement line, and it is the one that is hardest
-              to evidence with real names.
+              Firms on our network offering apprenticeships, introduced to your department. Employer
+              engagement is the judgement line hardest to evidence with real names.
             </p>
           </Card>
           <Card>
             <p className="text-[15px] font-semibold text-ink">Destination data</p>
             <p className="mt-2 text-[14px] leading-relaxed text-muted">
-              Learners who keep their account after qualifying are learners you can still see the
-              destination of. Reported, scored, and normally guesswork.
+              Learners who keep their account after qualifying stay visible. Destinations are
+              reported and scored, and normally guesswork.
             </p>
           </Card>
           <Card>
             <p className="text-[15px] font-semibold text-ink">A tutor view</p>
             <p className="mt-2 text-[14px] leading-relaxed text-muted">
-              Every learner's certificates and schedules of test results in one place. Marking
-              becomes reading real records instead of collecting paper.
+              Every learner's certificates and schedules of test results in one place. Mark real
+              records instead of collecting paper.
             </p>
           </Card>
           <Card>
             <p className="text-[15px] font-semibold text-ink">No budget line, no procurement</p>
             <p className="mt-2 text-[14px] leading-relaxed text-muted">
-              Free for the department and for every learner. There is nothing to sign off, because
-              there is nothing to pay.
+              Free for the department and every learner. Nothing to sign off, because nothing to
+              pay.
             </p>
           </Card>
         </div>
@@ -89,7 +88,7 @@ export default function CollegesPage() {
         <SectionHead
           eyebrow="What learners get"
           title="They leave with more than a certificate."
-          lede="A learner who qualifies inside TradePals already has their certificates, their templates and their first customers in it. On the day they start trading, they are set up."
+          lede="Qualify inside TradePals and the certificates, templates and first customers are already there on day one of trading."
         />
       </Section>
 
@@ -101,7 +100,7 @@ export default function CollegesPage() {
         <SectionHead
           eyebrow="Universities"
           title="Building services and electrical engineering departments."
-          lede="Same offer as an FE college: free for the department, certificates built to the published BS 7671 layouts, and a tutor view. Useful where a course covers installation and inspection alongside the theory, and where students go on to a contracting role rather than design."
+          lede="Same offer as an FE college. Useful where a course covers installation and inspection, and students head for contracting rather than design."
         />
         {/* Both anchored sections carry their own next step. The 30 July link audit
             recorded them as reachable but thin — a named menu item that lands on a
@@ -115,7 +114,7 @@ export default function CollegesPage() {
         <SectionHead
           eyebrow="Schools & sixth forms"
           title="Showing what the trade actually looks like."
-          lede="Careers leads can show students the day-to-day of the job, not a leaflet. We will walk a group through a real certificate, explain the funded routes into the trade, and point them at employers taking apprentices. Free, and we do not sell to students."
+          lede="We walk a group through a real certificate, explain the funded routes into the trade, and name employers taking apprentices. Free, and we do not sell to students."
         />
         <div className="mt-7">
           <DepartmentCta subject="TradePals for our school or sixth form" />
@@ -128,8 +127,8 @@ export default function CollegesPage() {
             Twenty minutes with your electrical team.
           </h2>
           <p className="mx-auto mt-3 max-w-lg text-[15px] leading-relaxed text-muted">
-            We will show a tutor how a learner fills an EICR on it, and leave you the accounts
-            whether you adopt it or not.
+            We will show a tutor how a learner fills an EICR, and leave you the accounts whether you
+            adopt it or not.
           </p>
           <a
             href={`mailto:${COMPANY.contactEmail}?subject=${encodeURIComponent("TradePals for our electrical department")}`}

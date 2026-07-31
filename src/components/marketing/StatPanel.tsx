@@ -32,7 +32,7 @@ export function Panel({
  * its source. `source` is deliberately part of the type: an external statistic
  * without a citation should not render.
  */
-export type Stat = {
+type Stat = {
   /** The number itself, pre-formatted. e.g. "£4,440" · "3.9%" · "70". */
   figure: string;
   /** What the number is. A short phrase, sentence case. */

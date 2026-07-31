@@ -22,7 +22,7 @@ export type SchemeId =
   | "skills_bootcamp"
   | "advanced_learner_loan";
 
-export type Scheme = {
+type Scheme = {
   id: SchemeId;
   name: string;
   /** One line for a card. */
@@ -113,13 +113,13 @@ export const SCHEME_ORDER: SchemeId[] = [
   "advanced_learner_loan",
 ];
 
-export type Answers = {
+type Answers = {
   ageBand: AgeBand;
   lowIncome: LowIncome;
   hasL3: HasL3;
 };
 
-export type Match = {
+type Match = {
   /** Grant-funded routes the answers qualify for, best first. */
   likely: SchemeId[];
   /** Worth checking, but conditional on something we can't ask in a form. */
