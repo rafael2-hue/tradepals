@@ -36,6 +36,7 @@ import {
  */
 export default function MegaMenu() {
   const [open, setOpen] = useState<string | null>(null);
+  const hoverFor = useHoverController(setOpen);
   const groups = resolveGroups(NAV_GROUPS);
   const solutions = resolveGroups(SOLUTION_GROUPS);
   const topLinks = resolveLinks(TOP_LINKS);
@@ -52,7 +53,8 @@ export default function MegaMenu() {
       <ProductPopover
         groups={groups}
         open={open === "product"}
-        onOpenChange={(o) => setOpen(o ? "product" : null)}
+        onOpenChange={(o) => setOpen((cur) => (o ? "product" : cur === "product" ? null : cur))}
+        hover={hoverFor("product")}
       />
 
       {/* Solutions — WHO it's for. Bare links, no blurbs: the audience name is the
@@ -61,7 +63,8 @@ export default function MegaMenu() {
         <SolutionsPopover
           groups={solutions}
           open={open === "solutions"}
-          onOpenChange={(o) => setOpen(o ? "solutions" : null)}
+          onOpenChange={(o) => setOpen((cur) => (o ? "solutions" : cur === "solutions" ? null : cur))}
+          hover={hoverFor("solutions")}
         />
       ) : null}
 
@@ -76,7 +79,8 @@ export default function MegaMenu() {
           label="Resources"
           links={resources}
           open={open === "resources"}
-          onOpenChange={(o) => setOpen(o ? "resources" : null)}
+          onOpenChange={(o) => setOpen((cur) => (o ? "resources" : cur === "resources" ? null : cur))}
+          hover={hoverFor("resources")}
         />
       ) : null}
 
@@ -182,6 +186,74 @@ export function MobileMenu() {
         wide panel still parses as columns.
    ──────────────────────────────────────────────────────────────────────────── */
 
+
+/**
+ * Hover-to-open for the desktop panels, layered on top of Radix rather than
+ * replacing it — click, Escape, outside-click and focus management all still come
+ * from Popover.
+ *
+ * Three things this has to get right:
+ *  • **Mouse only.** A touch "hover" fires on tap and would open a panel the user
+ *    is trying to scroll past, so we check pointerType.
+ *  • **A close delay.** Moving the cursor from the trigger down into the panel
+ *    crosses a gap; closing instantly makes the menu impossible to use. 140ms is
+ *    long enough to cross and short enough not to feel sticky.
+ *  • **Entering the panel cancels the close**, so the timer never fires once the
+ *    pointer has arrived.
+ */
+type HoverProps = {
+  trigger: Record<string, unknown>;
+  content: Record<string, unknown>;
+};
+
+function useHoverController(setOpen: React.Dispatch<React.SetStateAction<string | null>>) {
+  // TWO timers, deliberately. They were one, and a pointerleave arriving just after a
+  // pointerenter cancelled the pending OPEN as well as scheduling the close — so
+  // moving between two menus shut both. Open and close must be cancellable
+  // independently of each other.
+  const openT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeT = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clear = (r: React.MutableRefObject<ReturnType<typeof setTimeout> | null>) => {
+    if (r.current) clearTimeout(r.current);
+    r.current = null;
+  };
+  useEffect(() => () => { clear(openT); clear(closeT); }, []);
+
+  const isMouse = (e: React.PointerEvent) => e.pointerType === "mouse";
+
+  return (key: string) => {
+    /** Open on the next tick: Radix fires onOpenChange(false) on the panel losing the
+     *  pointer in this same tick, and with one shared open-key the last write wins.
+     *  Deferring makes ours last however the events are ordered. */
+    const open = () => {
+      clear(closeT);
+      clear(openT);
+      openT.current = setTimeout(() => setOpen(key), 0);
+    };
+    /** Close only if this menu is still the open one, so a close pending from the
+     *  menu you just left cannot shut the one you just arrived at. */
+    const close = () => {
+      clear(closeT);
+      closeT.current = setTimeout(
+        () => setOpen((cur) => (cur === key ? null : cur)),
+        140,
+      );
+    };
+
+    return {
+      trigger: {
+        onPointerEnter: (e: React.PointerEvent) => { if (isMouse(e)) open(); },
+        onPointerLeave: (e: React.PointerEvent) => { if (isMouse(e)) close(); },
+      },
+      content: {
+        onPointerEnter: () => clear(closeT),
+        onPointerLeave: (e: React.PointerEvent) => { if (isMouse(e)) close(); },
+      },
+    };
+  };
+}
+
 /** Distance from the trigger's left edge to the nav container's left edge. */
 function useContainerOffset(open: boolean) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -233,16 +305,19 @@ function SolutionsPopover({
   groups,
   open,
   onOpenChange,
+  hover,
 }: {
   groups: NavGroup[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  hover: HoverProps;
 }) {
   const { ref, offset } = useContainerOffset(open);
+
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>
-        <button type="button" ref={ref} className={triggerCls(open)}>
+        <button type="button" ref={ref} className={triggerCls(open)} {...hover.trigger}>
           Solutions
           <ChevronDown
             className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
@@ -259,6 +334,7 @@ function SolutionsPopover({
             sideOffset={1}
             collisionPadding={12}
             className={PANEL_CLS}
+            {...hover.content}
           >
             <div className="grid divide-line sm:grid-cols-2 sm:divide-x lg:grid-cols-4">
               {groups.map((g, i) => (
@@ -269,7 +345,7 @@ function SolutionsPopover({
                         <Popover.Close asChild>
                           <Link
                             href={l.href}
-                            className="-mx-2 block rounded-lg px-2 py-[7px] text-[14px] font-medium text-muted transition-colors hover:bg-paper hover:text-ink"
+                            className="-mx-3 block rounded-lg px-3 py-2 text-[14px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink"
                           >
                             {l.label}
                           </Link>
@@ -292,16 +368,19 @@ function ProductPopover({
   groups,
   open,
   onOpenChange,
+  hover,
 }: {
   groups: NavGroup[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  hover: HoverProps;
 }) {
   const { ref, offset } = useContainerOffset(open);
+
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>
-        <button type="button" ref={ref} className={triggerCls(open)}>
+        <button type="button" ref={ref} className={triggerCls(open)} {...hover.trigger}>
           Product
           <ChevronDown
             className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
@@ -318,6 +397,7 @@ function ProductPopover({
             sideOffset={1}
             collisionPadding={12}
             className={PANEL_CLS}
+            {...hover.content}
           >
             <div className="grid divide-line sm:grid-cols-2 sm:divide-x lg:grid-cols-4">
               {groups.map((g) => (
@@ -387,16 +467,18 @@ function ListPopover({
   links,
   open,
   onOpenChange,
+  hover,
 }: {
   label: string;
   links: MarketingLink[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  hover: HoverProps;
 }) {
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>
-        <button type="button" className={triggerCls(open)}>
+        <button type="button" className={triggerCls(open)} {...hover.trigger}>
           {label}
           <ChevronDown
             className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
@@ -413,6 +495,7 @@ function ListPopover({
           sideOffset={1}
           collisionPadding={12}
           className="z-[60] w-[min(94vw,20rem)] overflow-hidden rounded-b-2xl border border-t-0 border-line bg-paper p-3 shadow-lift"
+          {...hover.content}
         >
           <ul className="space-y-0.5">
             {links.map((l) => (
@@ -436,11 +519,11 @@ function PanelLink({ link, compact = false }: { link: MarketingLink; compact?: b
         href={link.href}
         className={cn(
           "group block rounded-lg transition-colors",
-          compact ? "px-3 py-2 hover:bg-canvas" : "-mx-2 px-2 py-1",
+          compact ? "px-3 py-2 hover:bg-ink/5" : "-mx-3 px-3 py-2 hover:bg-ink/5",
         )}
       >
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-[14px] font-medium text-ink transition-colors group-hover:text-muted">
+          <span className="text-[14px] font-medium text-ink">
             {link.label}
           </span>
           {link.tag ? (
