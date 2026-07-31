@@ -36,7 +36,6 @@ import {
  */
 export default function MegaMenu() {
   const [open, setOpen] = useState<string | null>(null);
-  const hoverFor = useHoverController(setOpen);
   const groups = resolveGroups(NAV_GROUPS);
   const solutions = resolveGroups(SOLUTION_GROUPS);
   const topLinks = resolveLinks(TOP_LINKS);
@@ -53,8 +52,7 @@ export default function MegaMenu() {
       <ProductPopover
         groups={groups}
         open={open === "product"}
-        onOpenChange={(o) => setOpen((cur) => (o ? "product" : cur === "product" ? null : cur))}
-        hover={hoverFor("product")}
+        onOpenChange={(o) => setOpen(o ? "product" : null)}
       />
 
       {/* Solutions — WHO it's for. Bare links, no blurbs: the audience name is the
@@ -63,8 +61,7 @@ export default function MegaMenu() {
         <SolutionsPopover
           groups={solutions}
           open={open === "solutions"}
-          onOpenChange={(o) => setOpen((cur) => (o ? "solutions" : cur === "solutions" ? null : cur))}
-          hover={hoverFor("solutions")}
+          onOpenChange={(o) => setOpen(o ? "solutions" : null)}
         />
       ) : null}
 
@@ -79,8 +76,8 @@ export default function MegaMenu() {
           label="Resources"
           links={resources}
           open={open === "resources"}
-          onOpenChange={(o) => setOpen((cur) => (o ? "resources" : cur === "resources" ? null : cur))}
-          hover={hoverFor("resources")}
+          onOpenChange={(o) => setOpen(o ? "resources" : null)}
+          hoverKey="resources"
         />
       ) : null}
 
@@ -201,58 +198,27 @@ export function MobileMenu() {
  *  • **Entering the panel cancels the close**, so the timer never fires once the
  *    pointer has arrived.
  */
-type HoverProps = {
-  trigger: Record<string, unknown>;
-  content: Record<string, unknown>;
-};
-
-function useHoverController(setOpen: React.Dispatch<React.SetStateAction<string | null>>) {
-  // TWO timers, deliberately. They were one, and a pointerleave arriving just after a
-  // pointerenter cancelled the pending OPEN as well as scheduling the close — so
-  // moving between two menus shut both. Open and close must be cancellable
-  // independently of each other.
-  const openT = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closeT = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clear = (r: React.MutableRefObject<ReturnType<typeof setTimeout> | null>) => {
-    if (r.current) clearTimeout(r.current);
-    r.current = null;
-  };
-  useEffect(() => () => { clear(openT); clear(closeT); }, []);
-
-  const isMouse = (e: React.PointerEvent) => e.pointerType === "mouse";
-
-  return (key: string) => {
-    /** Open on the next tick: Radix fires onOpenChange(false) on the panel losing the
-     *  pointer in this same tick, and with one shared open-key the last write wins.
-     *  Deferring makes ours last however the events are ordered. */
-    const open = () => {
-      clear(closeT);
-      clear(openT);
-      openT.current = setTimeout(() => setOpen(key), 0);
-    };
-    /** Close only if this menu is still the open one, so a close pending from the
-     *  menu you just left cannot shut the one you just arrived at. */
-    const close = () => {
-      clear(closeT);
-      closeT.current = setTimeout(
-        () => setOpen((cur) => (cur === key ? null : cur)),
-        140,
-      );
-    };
-
-    return {
-      trigger: {
-        onPointerEnter: (e: React.PointerEvent) => { if (isMouse(e)) open(); },
-        onPointerLeave: (e: React.PointerEvent) => { if (isMouse(e)) close(); },
-      },
-      content: {
-        onPointerEnter: () => clear(closeT),
-        onPointerLeave: (e: React.PointerEvent) => { if (isMouse(e)) close(); },
-      },
-    };
-  };
-}
+/* ── Hover-to-open: attempted 2026-07-31, reverted ──────────────────────────────
+ *
+ * The founder asked for hover-open. Three designs were tried and none was reliable:
+ *   1. per-trigger onPointerEnter/onPointerLeave with one shared close timer;
+ *   2. the same, with separate open/close timers and a close guarded on the current key;
+ *   3. delegation on the <nav> via onPointerOver, then onPointerMove.
+ *
+ * Symptom in every version: a QUICK sweep from one trigger to the next left nothing
+ * open. Verified by screenshot, not by DOM assertions — several automated checks
+ * reported success while the page showed no panel, because the same link labels exist
+ * in the footer and a stale/closing panel still answers [role="dialog"].
+ *
+ * The unresolved interaction: the panel is portalled but still inside the React tree,
+ * so pointer events inside it bubble to the nav's handler; and Radix fires
+ * onOpenChange(false) on the outgoing panel in the same tick that the incoming one
+ * opens, against a single shared open key.
+ *
+ * If you pick this up: prove it with a screenshot after a swept mouse path
+ * (page.mouse.move(x, y, { steps: 8 })), not with locator assertions. And consider
+ * Radix NavigationMenu, which is hover-first by design, instead of Popover.
+ * ──────────────────────────────────────────────────────────────────────────────── */
 
 /** Distance from the trigger's left edge to the nav container's left edge. */
 function useContainerOffset(open: boolean) {
@@ -305,19 +271,17 @@ function SolutionsPopover({
   groups,
   open,
   onOpenChange,
-  hover,
 }: {
   groups: NavGroup[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  hover: HoverProps;
 }) {
   const { ref, offset } = useContainerOffset(open);
 
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>
-        <button type="button" ref={ref} className={triggerCls(open)} {...hover.trigger}>
+        <button type="button" ref={ref} data-menu="solutions" className={triggerCls(open)}>
           Solutions
           <ChevronDown
             className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
@@ -334,7 +298,6 @@ function SolutionsPopover({
             sideOffset={1}
             collisionPadding={12}
             className={PANEL_CLS}
-            {...hover.content}
           >
             <div className="grid divide-line sm:grid-cols-2 sm:divide-x lg:grid-cols-4">
               {groups.map((g, i) => (
@@ -368,19 +331,17 @@ function ProductPopover({
   groups,
   open,
   onOpenChange,
-  hover,
 }: {
   groups: NavGroup[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  hover: HoverProps;
 }) {
   const { ref, offset } = useContainerOffset(open);
 
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>
-        <button type="button" ref={ref} className={triggerCls(open)} {...hover.trigger}>
+        <button type="button" ref={ref} data-menu="product" className={triggerCls(open)}>
           Product
           <ChevronDown
             className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
@@ -397,7 +358,6 @@ function ProductPopover({
             sideOffset={1}
             collisionPadding={12}
             className={PANEL_CLS}
-            {...hover.content}
           >
             <div className="grid divide-line sm:grid-cols-2 sm:divide-x lg:grid-cols-4">
               {groups.map((g) => (
@@ -467,18 +427,18 @@ function ListPopover({
   links,
   open,
   onOpenChange,
-  hover,
+  hoverKey,
 }: {
   label: string;
   links: MarketingLink[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  hover: HoverProps;
+  hoverKey: string;
 }) {
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>
-        <button type="button" className={triggerCls(open)} {...hover.trigger}>
+        <button type="button" data-menu={hoverKey} className={triggerCls(open)}>
           {label}
           <ChevronDown
             className={cn("h-3 w-3 transition-transform", open && "rotate-180")}
@@ -495,7 +455,6 @@ function ListPopover({
           sideOffset={1}
           collisionPadding={12}
           className="z-[60] w-[min(94vw,20rem)] overflow-hidden rounded-b-2xl border border-t-0 border-line bg-paper p-3 shadow-lift"
-          {...hover.content}
         >
           <ul className="space-y-0.5">
             {links.map((l) => (
