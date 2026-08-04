@@ -4,6 +4,23 @@ const SUPABASE_URL = "https://rlvypiebdocvcqitdcmf.supabase.co";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Phone testing on the LAN — Next 16 blocks dev requests (HMR, /_next/* assets,
+  // server-action origin checks) that arrive with a non-localhost Host header, so
+  // hitting :3000 from an iPhone renders but never hydrates. Whitelist the Mac's
+  // Bonjour name (stable) + the hotspot/LAN subnets (the IP moves between networks).
+  // Dev-only — Next ignores this in a production build.
+  allowedDevOrigins: [
+    // Tailscale — the reliable route. Stable per-device name + IP that survive
+    // network changes, and it works off-LAN. Bonjour (.local) does NOT resolve
+    // over iPhone Personal Hotspot, which is why the plain-LAN route failed.
+    "admins-macbook-pro.taile81398.ts.net",
+    "100.*.*.*", // Tailscale CGNAT range
+    // Plain-LAN fallbacks.
+    "admins-macbook-pro-9.local", // lowercase — browsers lowercase the Host header
+    "172.20.10.*", // iPhone Personal Hotspot
+    "192.168.*.*", // home / office Wi-Fi
+    "10.*.*.*",
+  ],
   // WEB-446 — the voice-fill mic (quote/invoice/certificate autofill) posts base64
   // audio straight to a Server Action, and Next's default body cap is 1 MB, so any
   // recording longer than a few seconds failed with "Body exceeded 1 MB limit".
@@ -33,6 +50,16 @@ const nextConfig: NextConfig = {
         },
       ],
     };
+  },
+  async redirects() {
+    return [
+      // /about is gone (founder call 2026-08-04): its "The road ahead" timeline
+      // published the roadmap — what's next, in the works, the goal — to anyone
+      // who looked. Nothing on the site links to it any more, but the page was
+      // live for ~2 months, so send old links and search hits to the homepage
+      // instead of a 404.
+      { source: "/about", destination: "/", permanent: true },
+    ];
   },
   async headers() {
     return [
