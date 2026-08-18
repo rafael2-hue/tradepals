@@ -1,5 +1,15 @@
 # / — copy spec
 
+> ⚠️ **SUPERSEDED for the page structure, 18 August 2026.** The homepage was cut to four
+> blocks — hero (a two-line H1 whose second line slides between four outcomes) · one
+> screenshot of the job record · the price · the closing CTA. The section-by-section
+> structure below no longer describes `/`. Most of those sections already live on
+> `/how-it-works`, `/certificates`, `/switch` and `/pricing`, with their claims, caveats
+> and sources unchanged. **Two do not:** the late-payment stat panel is now on no page at
+> all (figures + caveats are still gated in `stats-verified.md`; reinstate on `/switch` if
+> wanted), and the three unverified reviews were deleted and should stay deleted until
+> they are real quotes. Read `src/app/(marketing)/page.tsx` for what the homepage is now.
+
 Status: draft, authored by the marketing-site-v2 copy workflow, 2026-07-30. **Adversarially fact-checked and
 corrected 2026-07-30** — every product claim re-read against the implementation on `web-live-integration`, every
 external URL re-fetched. Corrections are listed in the "What the fact-check changed" section at the foot of this file.

@@ -206,6 +206,70 @@
   color: var(--color-ink);
 }
 
+/* ─────────────────────────────────────────────────────────────
+   The homepage hero's sliding phrase (`RotatingHeadline`).
+
+   One clipped line box, two spans crossing it: the outgoing phrase rides up and
+   out, the incoming one rises into its place. `overflow: hidden` would otherwise
+   shear the descenders off a "q" or a "p", so the box is padded below and the
+   padding is pulled back out with a negative margin — the line advances by
+   exactly one line box, the descenders survive.
+
+   Under `prefers-reduced-motion` the component simply omits the classes below,
+   so the phrase cuts instead of sliding. Nothing here is theme-dependent: the
+   colour is inherited from the heading (onyx), and no blue appears (rule #2).
+   ───────────────────────────────────────────────────────────── */
+.tp-rotator {
+  position: relative;
+  display: block;
+  height: 1.1em; /* = the heading's line-height */
+  padding-bottom: 0.22em;
+  margin-bottom: -0.22em;
+  overflow: hidden;
+}
+
+.tp-rotator__phrase {
+  display: block;
+  white-space: nowrap;
+}
+
+.tp-rotator__phrase--in {
+  animation: tp-phrase-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* The outgoing phrase leaves the flow so the incoming one holds the line. It
+   spans the full width rather than sitting at `left: 0`, so it stays centred
+   with the heading instead of jumping left as it exits. */
+.tp-rotator__phrase--out {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  animation: tp-phrase-out 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tp-phrase-in {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes tp-phrase-out {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+}
+
 /* Shared footer rhythm — the sidebar "Help & resources" tab and the bottom-right
    Ask-AI dock both derive from these, so they sit on one bottom line and stay
    aligned if either value changes (WEB-139). */
