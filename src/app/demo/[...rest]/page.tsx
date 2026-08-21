@@ -30,14 +30,18 @@ export default async function DemoCatchAll({ params }: { params: Promise<{ rest:
   return (
     <Page breadcrumb={[{ label: "Demo" }, { label: section.label }]} title={section.label}>
       <div className="flex h-full items-center justify-center">
-        <div className="max-w-md rounded-2xl border border-line bg-paper p-8 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-canvas text-ink">
+        <div className="max-w-md rounded-lg border border-line bg-paper p-8 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-canvas text-ink">
             <Inbox className="h-5 w-5" />
           </div>
           <p className="text-[15px] font-semibold text-ink">{section.label} is in the full app</p>
           <p className="mt-2 text-[13px] leading-relaxed text-muted">
-            Everything you&apos;ve clicked so far is the real TradePals. {section.label} needs an account. {section.pitch} Free
-            to start, and your whole team can join on the free tier.
+            {/* ⚠️ No plans or tiers exist (WEB-326, PAYG pivot) — never write "free
+                tier" or "free plan" here. The fee is 3.9% on invoices paid through
+                the app, and nothing on cash or bank transfer. */}
+            Everything you&apos;ve clicked so far is the real TradePals. {section.label} needs an
+            account. {section.pitch} Free to use, your whole team included — 3.9% only when an
+            invoice is paid through the app.
           </p>
           <div className="mt-5 flex items-center justify-center gap-4">
             <a
