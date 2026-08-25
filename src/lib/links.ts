@@ -15,10 +15,20 @@ export const PLAY_STORE_URL =
   "https://play.google.com/store/apps/details?id=com.quotepilot.app";
 
 /**
- * WEB-319 — the front door routes into the control center on its own
- * subdomain. The proxy serves /login + /signup on any host, but the apex
- * always hands off to app.* so the app lives on one clean origin.
+ * Where the marketing CTAs point.
+ *
+ * `APP_ORIGIN` is the control centre's own origin — the SOFTWARE lives there,
+ * and `proxy.ts` hands `/dashboard` and `/onboarding` over to it.
+ *
+ * Sign-up and sign-in are deliberately **relative**. A visitor reading
+ * tradepals.co who taps "Get started free" stays on tradepals.co to register;
+ * the domain changes once, when they actually enter the product (founder call,
+ * 25 Aug 2026). Absolute `https://app.tradepals.co/signup` links are what used
+ * to bounce them onto the subdomain a step early — don't reintroduce them.
+ *
+ * The session survives the later hand-off because the auth cookie is scoped to
+ * `.tradepals.co` (lib/supabase/cookie-domain.ts).
  */
 export const APP_ORIGIN = "https://app.tradepals.co";
-export const APP_LOGIN_URL = `${APP_ORIGIN}/login`;
-export const APP_SIGNUP_URL = `${APP_ORIGIN}/signup`;
+export const APP_LOGIN_URL = "/login";
+export const APP_SIGNUP_URL = "/signup";

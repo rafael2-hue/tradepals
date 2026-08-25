@@ -57,6 +57,13 @@ const AUTH_PREFIXES = [
 // reachable signed-out: login, signup, reset, OAuth callback).
 const PROTECTED_PREFIXES = ["/dashboard", "/onboarding"];
 
+// The SOFTWARE — the only thing that moves to app.tradepals.co. Sign-up,
+// sign-in, password reset and the OAuth callback deliberately stay on whatever
+// host the visitor is already on, so the domain changes once, at the point they
+// enter the product. Keep this list narrow: anything added here is a surface the
+// marketing site can no longer show.
+const APP_PREFIXES = ["/dashboard", "/onboarding"];
+
 export async function proxy(req: NextRequest) {
   const { pathname, searchParams, search } = req.nextUrl;
 
@@ -70,17 +77,25 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // WEB-452 — the apex (tradepals.co / www.) is marketing-only; the whole app +
-  // auth surface lives on app.tradepals.co. If an AUTH_PREFIXES route is hit on
-  // the apex (e.g. a login that resolved to the wrong origin), 308-redirect it
-  // onto the subdomain so the entire session / OAuth-PKCE flow runs on one clean
-  // origin — a cross-origin callback would otherwise drop the code-verifier
-  // cookie. The exact apex-host match is inherently production-only: localhost
-  // and *.vercel.app previews are a single origin and never match, so they're
-  // left alone. PUBLIC_PREFIXES (/pay, /p, /demo, /privacy, /terms, /support,
-  // /invite, /.well-known, /api, /opengraph-image) stay on the apex untouched.
+  // The apex (tradepals.co / www.) is the front door and it KEEPS the whole
+  // sign-up / sign-in flow. Only the software itself — `/dashboard` and the
+  // onboarding that follows it — hands off to app.tradepals.co. So a visitor
+  // reads the site, signs up, and only sees the domain change when they land in
+  // the product (founder call, 25 Aug 2026; supersedes WEB-452, which sent the
+  // whole auth surface to the subdomain).
+  //
+  // ⚠️ This only works because the Supabase auth cookie is scoped to
+  // `.tradepals.co` (lib/supabase/cookie-domain.ts). A session started on the
+  // apex has to be readable on `app.` or the hand-off below lands signed out.
+  // The OAuth-PKCE concern that motivated WEB-452 is handled the same way:
+  // `/auth/callback` now stays on the apex, so the code-verifier cookie is
+  // written and read on ONE origin — moving the callback is what used to drop it.
+  //
+  // The exact apex-host match is inherently production-only: localhost and
+  // *.vercel.app previews are a single origin and never match, so they're left
+  // alone.
   const isApex = host === "tradepals.co" || host === "www.tradepals.co";
-  if (isApex && AUTH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+  if (isApex && APP_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return NextResponse.redirect(`${APP_ORIGIN}${pathname}${search}`, 308);
   }
 

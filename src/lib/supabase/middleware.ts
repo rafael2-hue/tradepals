@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { authCookieOptions } from "./cookie-domain";
 
 /**
  * Refreshes the Supabase auth session on the network boundary (called from
@@ -17,6 +18,9 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      // Same `.tradepals.co` scope as the browser + server clients, so a refresh
+      // here never rewrites the shared cookie as host-only.
+      ...authCookieOptions(request.headers.get("host")),
       cookies: {
         getAll() {
           return request.cookies.getAll();

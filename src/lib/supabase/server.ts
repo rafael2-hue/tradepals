@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { authCookieOptions } from "./cookie-domain";
 
 /**
  * Server-side Supabase client for the Business Control Center (WEB-32).
@@ -12,11 +13,15 @@ import { cookies } from "next/headers";
  */
 export async function createClient() {
   const cookieStore = await cookies();
+  const host = (await headers()).get("host");
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      // Same `.tradepals.co` scope as the browser + proxy clients — see
+      // lib/supabase/cookie-domain.ts for why all three must agree.
+      ...authCookieOptions(host),
       cookies: {
         getAll() {
           return cookieStore.getAll();
