@@ -29,7 +29,7 @@ jobs:
             exit 0
           fi
           git remote add mobile "https://x-access-token:${GH_PAT}@github.com/rafael2-hue/sitepilot-mobile.git" || true
-          git fetch mobile main:mobile-main
+          git -c http.https://github.com/.extraheader= fetch mobile main:mobile-main
           git subtree add --prefix=apps/mobile mobile-main --message "chore: import sitepilot-mobile into apps/mobile"
 
       - name: Import sitepilot into apps/web
@@ -41,7 +41,7 @@ jobs:
             exit 0
           fi
           git remote add web "https://x-access-token:${GH_PAT}@github.com/rafael2-hue/sitepilot.git" || true
-          git fetch web main:web-main
+          git -c http.https://github.com/.extraheader= fetch web main:web-main
           git subtree add --prefix=apps/web web-main --message "chore: import sitepilot into apps/web"
 
       - name: Push merged monorepo
