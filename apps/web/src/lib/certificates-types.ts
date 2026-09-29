@@ -1,0 +1,184 @@
+/** Client-safe certificate types (WEB-41). EICR/EIC/MEIWC mirror the app's model;
+ *  the specialist types (WEB-298) store their data in the `type_data` jsonb column. */
+export type CertType =
+  | "eicr"
+  | "eic"
+  | "meiwc"
+  | "pat"
+  | "fire_alarm"
+  | "emergency_lighting"
+  | "ev_charger"
+  | "solar_pv"
+  | "battery_storage"
+  | "dno_notification";
+export type CertStatus = "in_progress" | "completed";
+export type CertOutcome = "satisfactory" | "unsatisfactory";
+
+import type { StatusKind } from "@/lib/status";
+
+export const CERT_TYPE_META: Record<CertType, { label: string; full: string }> = {
+  eicr: { label: "EICR", full: "Electrical Installation Condition Report" },
+  eic: { label: "EIC", full: "Electrical Installation Certificate" },
+  meiwc: { label: "MEIWC", full: "Minor Electrical Installation Works Certificate" },
+  pat: { label: "PAT", full: "Portable Appliance Inspection & Test Report" },
+  fire_alarm: { label: "Fire alarm", full: "Fire Detection & Fire Alarm System Certificate (BS 5839-1)" },
+  emergency_lighting: { label: "Em. lighting", full: "Emergency Lighting Certificate (BS 5266-1)" },
+  ev_charger: { label: "EV charger", full: "Electric Vehicle Charging Installation Certificate" },
+  solar_pv: { label: "Solar PV", full: "Solar Photovoltaic Installation Certificate (BS 7671 · MCS)" },
+  battery_storage: { label: "Battery storage", full: "Electrical Energy Storage System Certificate (BS 7671 · IET CoP)" },
+  dno_notification: { label: "G98/G99 DNO", full: "DNO Connection Notification (EREC G98 / G99)" },
+};
+
+/** WEB-435 — a readable per-type reference token: the CertType key with underscores
+ *  stripped, uppercased (e.g. `eicr → EICR`, `solar_pv → SOLARPV`). Used as the prefix
+ *  of an auto-generated certificate number `{TYPE}-{YYYY}-{4 digits}`. */
+export function certTypeCode(type: CertType): string {
+  return type.replace(/_/g, "").toUpperCase();
+}
+
+/** WEB-435 — mint a fresh certificate reference `{TYPE}-{YYYY}-{4 digits}`
+ *  (e.g. `EICR-2026-4821`). Stamped into `certificate_number` at creation on BOTH
+ *  create paths — the NewCertificateMenu server action (`createEmptyCertificate`) AND
+ *  the Tools-tile `/dashboard/certificates/new` deep link — so every new cert already
+ *  carries its number. Shared here so the two paths can't drift out of sync. */
+export function newCertReference(type: CertType): string {
+  return `${certTypeCode(type)}-${new Date().getFullYear()}-${1000 + Math.floor(Math.random() * 9000)}`;
+}
+
+/** WEB-435 — the certificate's human display name used everywhere (list · editor · the
+ *  `/pdf/certificate/[id]` <title>, which sets the browser Save-as filename):
+ *  `{certificate_number} – {type label}`. Falls back to just the type label for legacy
+ *  certs created before numbers were auto-stamped. */
+export function certDisplayName(certificateNumber: string | null | undefined, type: CertType): string {
+  const num = certificateNumber?.trim();
+  const label = CERT_TYPE_META[type].label;
+  return num ? `${num} – ${label}` : label;
+}
+
+export const CERT_STATUS_META: Record<CertStatus, { label: string; kind: StatusKind }> = {
+  in_progress: { label: "In progress", kind: "in_progress" },
+  completed: { label: "Completed", kind: "done" },
+};
+
+export const CERT_OUTCOME_META: Record<CertOutcome, { label: string; kind: StatusKind }> = {
+  satisfactory: { label: "Satisfactory", kind: "done" },
+  unsatisfactory: { label: "Unsatisfactory", kind: "failed" },
+};
+
+/** EICR observation/defect classification codes, severity tone + meaning
+ *  (IET Guidance Note 3, 2022 — the wording the inspector records against). */
+export const OBSERVATION_CODE_META: Record<string, { tone: string; meaning: string }> = {
+  C1: { tone: "bg-red-50 text-red-700", meaning: "Danger present. Risk of injury. Immediate remedial action required." },
+  C2: { tone: "bg-orange-50 text-orange-700", meaning: "Potentially dangerous. Urgent remedial action required." },
+  C3: { tone: "bg-amber-50 text-amber-700", meaning: "Improvement recommended." },
+  FI: { tone: "bg-violet-50 text-violet-700", meaning: "Further investigation required without delay." },
+};
+
+export type CertRow = {
+  id: string;
+  client: string;
+  address: string | null;
+  type: CertType;
+  status: CertStatus;
+  outcome: CertOutcome | null;
+  certificateNumber: string | null;
+  jobId: string | null;
+  inspectionDate: string | null;
+  createdAt: string | null;
+};
+
+/** BS 7671 observation/defect codes (severity order). */
+export const OBSERVATION_CODES = ["C1", "C2", "C3", "FI"] as const;
+
+export type CertObservationInput = {
+  code: string;
+  description: string;
+  location: string;
+  recommendation: string;
+};
+
+/** Per-circuit inspection-schedule row (WEB-61). Mirrors the app's EICRCircuit
+ *  camelCase keys so the JSONB round-trips with the app. */
+export type CertCircuitInput = {
+  circuitNumber?: number;
+  circuitDesignation: string;
+  typeOfWiring: string;
+  referenceMethod: string;
+  overcurrentDevice: string;
+  overcurrentRating?: number;
+  conductorSizeLive: string;
+  conductorSizeCpc: string;
+  rcdPresent: boolean;
+  rcdRating?: number;
+  rcdTripTime?: number;
+  continuityR1R2?: number;
+  continuityR2?: number;
+  insulationResistanceLN?: number;
+  insulationResistanceLPE?: number;
+  zs?: number;
+  ipf?: number;
+  // WEB-445 — the remaining Generic Schedule of Test Results columns the PDF renders.
+  // Previously had no field, so those columns always printed blank. Additive on the
+  // `circuits` jsonb (no migration; the mobile app ignores unknown keys).
+  ocpdType: string; // protective device "type" (B/C/D)
+  breakingCapacity?: number; // kA
+  maxZsPermitted?: number; // Ω
+  ringLine?: number; // ring final r₁ (line)
+  ringNeutral?: number; // ring final rₙ (neutral)
+  ringCpc?: number; // ring final r₂ (cpc)
+  testVoltage?: number; // insulation-resistance test voltage (V)
+  rcdButton: string; // RCD test button operation (✓ / N/A)
+  afddButton: string; // manual AFDD test button operation (✓ / N/A)
+  polarity: boolean;
+  observations: string;
+};
+
+/** The editable subset of a certificate the web editor writes (WEB-61). The
+ *  full circuit/inspection-schedule table + scan import + PDF stay as follow-ups. */
+export type CertEditFields = {
+  status: string;
+  certificate_number: string;
+  certification_body: string;
+  overall_condition: string;
+  client_name: string;
+  client_address: string;
+  client_phone: string;
+  client_email: string;
+  installation_address: string;
+  installation_description: string;
+  installation_occupier: string;
+  contractor_name: string;
+  contractor_registration: string;
+  contractor_phone: string;
+  contractor_email: string;
+  inspector_name: string;
+  inspector_position: string;
+  supply_type: string;
+  earthing_type: string;
+  // WEB-429 — supply particulars + main protective conductors (BS 7671 "Supply
+  // characteristics" + "Particulars of installation" panels). Stored in type_data.supply
+  // (no new columns), so the official EICR/EIC forms fill these boxes instead of blanks.
+  nominal_voltage: string;
+  nominal_frequency: string;
+  prospective_fault_current: string;
+  external_loop_impedance: string;
+  earthing_conductor_csa: string;
+  main_bonding_csa: string;
+  reason_for_inspection: string;
+  date_of_inspection: string;
+  date_of_next_inspection: string;
+  overall_comments: string;
+  observations: CertObservationInput[];
+  circuits: CertCircuitInput[];
+};
+
+/** WEB-429 — CertEditFields keys persisted inside `type_data.supply` (jsonb, no column).
+ *  Read back by getCertEditFields, written by saveCertificate, rendered by CertForms. */
+export const SUPPLY_PARTICULAR_KEYS = [
+  "nominal_voltage",
+  "nominal_frequency",
+  "prospective_fault_current",
+  "external_loop_impedance",
+  "earthing_conductor_csa",
+  "main_bonding_csa",
+] as const satisfies readonly (keyof CertEditFields)[];

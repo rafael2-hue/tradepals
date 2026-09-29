@@ -1,0 +1,28 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+waitlist.json
+.DS_Store
+.env
+.env.local
+.env.production.local
+
+# Machine-local config (never commit)
+.vercel
+
+# .claude: ignore machine-local (settings.local.json etc.), but SHARE the hook config (no secrets)
+.claude/*
+!.claude/settings.json
+!.claude/design-rules-digest.md
+!.claude/hooks/
+.cert-refs/
+
+# Local audit / flow-map artifacts (contain real customer data — never commit)
+/public/screenshots/app-*.png
+/public/screenshots/mkt-*.png
+/public/flow-node-assets/
+/public/flow-map.html
+/public/audit.html
+/public/gap-report.html

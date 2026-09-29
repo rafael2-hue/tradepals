@@ -1,0 +1,122 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { APP_STORE_URL, PLAY_STORE_URL } from "@/lib/links";
+
+type Platform = "ios" | "android" | "desktop";
+
+function detectPlatform(): Platform {
+  if (typeof navigator === "undefined") return "desktop";
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
+  if (/Android/i.test(ua)) return "android";
+  return "desktop";
+}
+
+export default function InviteClient({ token }: { token: string }) {
+  const [platform, setPlatform] = useState<Platform>("desktop");
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setPlatform(detectPlatform());
+  }, []);
+
+  // Clipboard hand-off: preserves the invite token across an App Store install.
+  // Must run on a user gesture per iOS clipboard policy, so we wire it to the
+  // CTA click rather than on mount.
+  const handleStoreClick = async (storeUrl: string) => {
+    try {
+      await navigator.clipboard.writeText(token);
+      setCopied(true);
+    } catch {
+      // Clipboard write failed (permissions, non-secure context, etc.) —
+      // the store flow still works, we just lose the deferred deep link.
+    }
+    window.location.href = storeUrl;
+  };
+
+  const inviteUrl = `https://tradepals.co/invite/${token}`;
+
+  return (
+    <main className="min-h-screen bg-[#F5F5F7] px-5 sm:px-6 py-16 sm:py-24">
+      <div className="max-w-[560px] mx-auto">
+      <div className="flex flex-col items-center text-center">
+        <div className="flex items-center gap-2 mb-8">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="" width={52} height={52} className="w-[52px] h-[52px] rounded-[12px]" />
+          <span className="text-xl font-bold text-slate-900">TradePals</span>
+        </div>
+        <h1 className="text-[28px] sm:text-[34px] font-bold text-gray-900 tracking-tight">
+          You&apos;ve got a lead waiting
+        </h1>
+        <p className="text-[15px] sm:text-[16px] text-gray-600 leading-relaxed mt-3 max-w-[420px]">
+          Another electrician has passed a job to you on TradePals. Open the app to review the
+          details and claim it.
+        </p>
+
+        {platform === "ios" && (
+          <div className="mt-10 w-full flex flex-col items-center gap-4">
+            <button
+              onClick={() => handleStoreClick(APP_STORE_URL)}
+              className="w-full max-w-[320px] bg-ink text-paper font-semibold rounded-xl px-6 py-4 text-[16px] hover:bg-ink-700 transition-colors"
+            >
+              Open in App Store
+            </button>
+            <p className="text-[13px] text-gray-400">
+              Already installed? Tap your original invite link again — it&apos;ll jump straight
+              into the app.
+            </p>
+            {copied && (
+              <p className="text-[13px] text-[#007AFF]">
+                Invite copied — we&apos;ll finish claiming it after install.
+              </p>
+            )}
+          </div>
+        )}
+
+        {platform === "android" && (
+          <div className="mt-10 w-full flex flex-col items-center gap-4">
+            <button
+              onClick={() => handleStoreClick(PLAY_STORE_URL)}
+              className="w-full max-w-[320px] bg-ink text-paper font-semibold rounded-xl px-6 py-4 text-[16px] hover:bg-ink-700 transition-colors"
+            >
+              Open in Play Store
+            </button>
+            <p className="text-[13px] text-gray-400">
+              Already installed? Re-tap your invite link and Android will route you into the app.
+            </p>
+            {copied && (
+              <p className="text-[13px] text-[#007AFF]">
+                Invite copied — we&apos;ll finish claiming it after install.
+              </p>
+            )}
+          </div>
+        )}
+
+        {platform === "desktop" && (
+          <div className="mt-10 w-full flex flex-col items-center gap-6">
+            <div className="bg-white border border-gray-200 rounded-2xl p-6 flex flex-col items-center">
+              {/* Public QR service — no API key required. Encodes the invite URL. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=0&data=${encodeURIComponent(inviteUrl)}`}
+                alt="Scan with your phone to claim this lead"
+                width={200}
+                height={200}
+              />
+              <p className="text-[13px] text-gray-500 mt-4 max-w-[240px] text-center">
+                Scan with your phone camera to open the invite on iOS or Android.
+              </p>
+            </div>
+            <p className="text-[14px] text-gray-500 max-w-[380px]">
+              TradePals is a mobile app. Claim this lead from your phone — scan the code above or
+              open this link on your device.
+            </p>
+          </div>
+        )}
+
+      </div>
+      </div>
+    </main>
+  );
+}

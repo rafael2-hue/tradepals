@@ -1,0 +1,47 @@
+import type { Metadata } from "next";
+import { Inter } from "next/font/google";
+import "./globals.css";
+import { PostHogProvider } from "@/components/PostHogProvider";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-body",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "TradePals — The workflow tool for electricians",
+  description:
+    "Quote, invoice and certify from your phone. TradePals turns a voice note on site into a customer quote, a paid invoice, and a BS 7671 certificate. Built for UK electricians.",
+  keywords:
+    "electrician app, trade business software, AI quotes, voice invoicing, BS 7671 certificate app, UK trades, customer quote link",
+  openGraph: {
+    title: "TradePals — The workflow tool for electricians",
+    description:
+      "Quote, invoice and certify by voice, on site. The paperwork is done before you leave the driveway.",
+    type: "website",
+  },
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head>
+        {/* Apply the saved/system theme before paint — no flash of the wrong theme (WEB-144). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{if(!/^\\/(dashboard|login|signup|onboarding|forgot-password)/.test(location.pathname))return;var t=localStorage.getItem('theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark');}catch(e){}})();",
+          }}
+        />
+      </head>
+      <body className="bg-paper font-sans text-ink antialiased">
+        <PostHogProvider>{children}</PostHogProvider>
+      </body>
+    </html>
+  );
+}

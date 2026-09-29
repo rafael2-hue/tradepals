@@ -1,0 +1,152 @@
+/* WEB-204 — react-big-calendar themed to our design tokens (CLAUDE.md #14, dark-aware
+   via the --color-* CSS vars). Imported after RBC's base + dnd CSS so these win. We
+   render our own toolbar + event card, so RBC's default chrome is neutralised. */
+
+.rbc-calendar {
+  font-family: inherit;
+  color: var(--color-ink);
+}
+
+/* We render our own toolbar (Today / arrows / view / engineer filter). */
+.rbc-toolbar {
+  display: none;
+}
+
+/* Frame + grid lines → hairline token. */
+.rbc-time-view,
+.rbc-month-view {
+  border-color: var(--color-line);
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--color-paper);
+}
+.rbc-time-header,
+.rbc-time-header-content,
+.rbc-time-content,
+.rbc-time-gutter,
+.rbc-header,
+.rbc-header + .rbc-header,
+.rbc-day-bg + .rbc-day-bg,
+.rbc-month-row + .rbc-month-row,
+.rbc-timeslot-group,
+.rbc-time-content > .rbc-time-gutter,
+.rbc-time-header.rbc-overflowing,
+.rbc-month-row,
+.rbc-time-content > * + * > * {
+  border-color: var(--color-line) !important;
+}
+
+/* Day-of-week + date headers. */
+.rbc-header {
+  padding: 6px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-faint);
+}
+.rbc-button-link {
+  color: var(--color-ink);
+}
+
+/* Time gutter labels — never clipped. */
+.rbc-time-gutter .rbc-label,
+.rbc-label {
+  color: var(--color-faint);
+  font-size: 11px;
+  padding: 0 6px;
+}
+.rbc-time-gutter,
+.rbc-time-header-gutter {
+  min-width: 56px;
+}
+
+/* Today + off-range. */
+.rbc-today {
+  background: color-mix(in srgb, var(--color-ink) 5%, transparent);
+}
+.rbc-off-range-bg {
+  background: var(--color-canvas);
+}
+.rbc-off-range {
+  color: var(--color-faint);
+}
+
+/* Current-time "now" line (day/week) — red, not money-blue. */
+.rbc-current-time-indicator {
+  background-color: #ef4444;
+  height: 2px;
+}
+
+/* Slot sizing (WEB-415: step=15 → an hour is 4 slots) + subtle sub-hour gridlines.
+   The solid group border is the hour line; faint lines mark :15/:30/:45 so 15-min
+   target slots are legible during a drag — thin, never clutter. */
+.rbc-timeslot-group {
+  min-height: 60px;
+}
+/* Quarter-hour lines (:15 / :45) — faintest. */
+.rbc-day-slot .rbc-time-slot {
+  border-top: 1px dotted color-mix(in srgb, var(--color-line) 50%, transparent);
+}
+/* Top of the hour — the solid group border already draws it; avoid a doubled line. */
+.rbc-day-slot .rbc-timeslot-group .rbc-time-slot:first-child {
+  border-top: 0;
+}
+/* Half-hour (:30) reads a touch stronger than the quarter lines. */
+.rbc-day-slot .rbc-timeslot-group .rbc-time-slot:nth-child(3) {
+  border-top: 1px dashed color-mix(in srgb, var(--color-line) 85%, transparent);
+}
+.rbc-time-slot:first-child .rbc-label {
+  color: var(--color-muted);
+}
+
+/* Events — our custom card supplies the look; strip RBC's default event chrome. */
+.rbc-event,
+.rbc-day-slot .rbc-event,
+.rbc-event.rbc-selected {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  color: inherit !important;
+  outline: none !important;
+}
+.rbc-event-label {
+  display: none; /* our card shows its own time */
+}
+.rbc-day-slot .rbc-event {
+  border-radius: 8px;
+}
+
+/* All-day row. */
+.rbc-allday-cell {
+  max-height: 72px;
+}
+.rbc-row-segment {
+  padding: 1px 2px;
+}
+
+/* Month cells. */
+.rbc-month-view .rbc-date-cell {
+  padding: 4px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-muted);
+  text-align: left;
+}
+.rbc-month-view .rbc-now .rbc-button-link {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.rbc-show-more {
+  color: var(--color-muted);
+  font-size: 11px;
+  background: transparent;
+  font-weight: 500;
+}
+
+/* DnD drag/resize affordances. */
+.rbc-addons-dnd-resizable {
+  height: 100%;
+}
+.rbc-addons-dnd .rbc-addons-dnd-resize-ns-anchor {
+  cursor: ns-resize;
+}

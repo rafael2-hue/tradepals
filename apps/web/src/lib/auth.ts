@@ -1,0 +1,62 @@
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { visibleNav } from "@/lib/nav";
+import type { AuthCtx, SubscriptionTier, AccountRole } from "@/lib/access";
+
+/**
+ * Server-side `useAuth` equivalent for the control center (WEB-32).
+ *
+ * Loads the signed-in electrician's profile (role + permissions + tier) under
+ * their own session, so RLS resolves `auth.uid()` to them exactly as on mobile.
+ * Read-only — account bootstrap (profile create + claim_staff_invite) happens at
+ * the sign-in entry points in `auth/actions.ts`, never during a render.
+ */
+export type AuthState =
+  | { user: null; ctx: null; needsProfile: false }
+  | { user: { id: string; email: string }; ctx: null; needsProfile: true }
+  | { user: { id: string; email: string }; ctx: AuthCtx; needsProfile: false };
+
+export async function getAuthContext(): Promise<AuthState> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { user: null, ctx: null, needsProfile: false };
+
+  const { data: e } = await supabase
+    .from("electricians")
+    .select(
+      "id, business_name, contact_name, email, logo_url, avatar_url, account_role, permissions, subscription_tier",
+    )
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const slim = { id: user.id, email: user.email ?? "" };
+  if (!e) return { user: slim, ctx: null, needsProfile: true };
+
+  const ctx: AuthCtx = {
+    userId: e.id,
+    email: e.email ?? user.email ?? "",
+    businessName: e.business_name ?? "Your business",
+    contactName: e.contact_name ?? "",
+    logoUrl: e.logo_url ?? null,
+    avatarUrl: (e.avatar_url as string | null) ?? null, // WEB-177: personal avatar (migration 085 applied)
+    role: (e.account_role as AccountRole) ?? "owner",
+    permissions: (e.permissions as Record<string, boolean> | null) ?? null,
+    tier: (e.subscription_tier as SubscriptionTier) ?? "free",
+  };
+
+  return { user: slim, ctx, needsProfile: false };
+}
+
+/**
+ * Route-level gate for a gated tab. Enforces the same role/capability visibility as
+ * the sidebar so a hidden tab can't be reached by typing its URL — redirects
+ * to /login (no session) or /dashboard (not entitled).
+ */
+export async function requireTabAccess(href: string): Promise<void> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) redirect("/login");
+  if (!visibleNav(ctx).some((n) => n.href === href)) redirect("/dashboard");
+}
