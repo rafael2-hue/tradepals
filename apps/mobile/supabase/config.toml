@@ -1,0 +1,58 @@
+project_id = "rlvypiebdocvcqitdcmf"
+
+# Public endpoints that Stripe / cron invoke directly — they can't send a
+# Supabase user JWT, so JWT verification must be off. Signature / shared-secret
+# checks are enforced inside each function's handler instead.
+
+[functions.stripe-webhook]
+verify_jwt = false
+
+[functions.issue-payouts]
+verify_jwt = false
+
+# SPT-310 — customer follows a tradepals.co/pay/<token> link from their
+# email or SMS; no JWT in that request. The handler validates the token
+# against jobs.pay_token (unguessable, 64-bit random) before logging the
+# click and 302-ing to Stripe.
+[functions.pay-redirect]
+verify_jwt = false
+
+# SPT-154 — FreeAgent redirects the customer's browser back here after
+# OAuth approval; there's no JWT in that request. State-param check is
+# done inside the function (electrician_id round-trips through `state`).
+[functions.freeagent-oauth-callback]
+verify_jwt = false
+
+# SPT-181 — push-to-freeagent is invoked server-to-server from
+# stripe-webhook (Bearer service-role) and from operator diag curls.
+# Gateway JWT verification was the suspected silent-reject point for
+# the auto-trigger fan-out: three back-to-back fresh payments (James
+# Wellington, Joe Brown, Jack Stark) all had stripe-webhook +
+# handlePaymentCompleted run cleanly to completion but the FA push
+# never landed; manual invocation worked every time. Disabling
+# gateway JWT here removes that variable. Auth is still enforced via
+# the service-role key the function uses for its own DB ops + the
+# external_ids idempotency check that prevents replay-side mutations.
+[functions.push-to-freeagent]
+verify_jwt = false
+
+# SPT-191 — push-to-xero / xero-oauth-callback need the same gateway
+# JWT bypass as the FreeAgent equivalents. push-to-xero is called
+# server-to-server from stripe-webhook (and operator diag curls), and
+# xero-oauth-callback is hit by Xero redirecting the customer's browser
+# back to us with no JWT in the request.
+[functions.push-to-xero]
+verify_jwt = false
+
+[functions.xero-oauth-callback]
+verify_jwt = false
+
+# SPT-155 — QuickBooks Online: same gateway-JWT bypass as the FA + Xero
+# equivalents. push-to-quickbooks is invoked server-to-server from
+# stripe-webhook with Bearer service-role; quickbooks-oauth-callback
+# is hit by Intuit's redirect with no JWT in the request.
+[functions.push-to-quickbooks]
+verify_jwt = false
+
+[functions.quickbooks-oauth-callback]
+verify_jwt = false

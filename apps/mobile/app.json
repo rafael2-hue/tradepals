@@ -1,0 +1,120 @@
+{
+  "expo": {
+    "name": "TradePals",
+    "slug": "sitepilot-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0D0D0D"
+    },
+    "scheme": "quotepilot",
+    "ios": {
+      "icon": "./assets/AppIcon.icon",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "TradePals needs camera access so the AI can see your electrical work and provide an accurate quote.",
+        "NSMicrophoneUsageDescription": "TradePals needs microphone access so you can speak with the AI quoting assistant.",
+        "NSLocationWhenInUseUsageDescription": "TradePals may use your location to provide accurate service area pricing for your quote.",
+        "NSSpeechRecognitionUsageDescription": "TradePals uses speech recognition to fill EICR form fields by voice.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationQueriesSchemes": [
+          "googlegmail",
+          "ms-outlook"
+        ]
+      },
+      "buildNumber": "29",
+      "bundleIdentifier": "com.quotepilot.app",
+      "usesAppleSignIn": true,
+      "associatedDomains": [
+        "applinks:tradepals.co",
+        "applinks:quotepilot.com"
+      ],
+      "entitlements": {
+        "com.apple.developer.applesignin": [
+          "Default"
+        ]
+      },
+      "appleTeamId": "452KJ8UXA2"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0D0D0D"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "package": "com.quotepilot.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "tradepals.co",
+              "pathPrefix": "/"
+            },
+            {
+              "scheme": "https",
+              "host": "quotepilot.com",
+              "pathPrefix": "/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-dev-client",
+      [
+        "@stripe/stripe-react-native",
+        {
+          "enableGooglePay": true
+        }
+      ],
+      [
+        "react-native-vision-camera",
+        {
+          "cameraPermissionText": "TradePals needs camera access so the AI can see your electrical work and provide an accurate quote.",
+          "enableMicrophonePermission": true,
+          "microphonePermissionText": "TradePals needs microphone access so you can speak with the AI quoting assistant."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "sounds": []
+        }
+      ],
+      "expo-font",
+      "expo-apple-authentication",
+      "expo-web-browser",
+      "expo-speech-recognition",
+      "expo-mail-composer",
+      "expo-localization",
+      "react-native-document-scanner-plugin",
+      "expo-asset"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "a89d827c-a3a4-43ab-ae27-9617557a008b"
+      }
+    },
+    "owner": "rafaelj.service"
+  }
+}
