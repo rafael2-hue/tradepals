@@ -59,6 +59,15 @@ const nextConfig: NextConfig = {
       // live for ~2 months, so send old links and search hits to the homepage
       // instead of a 404.
       { source: "/about", destination: "/", permanent: true },
+      // The Learn section (courses, funding, colleges, training providers, partners)
+      // was removed on 30 September 2026 (founder brief: simpler site, Capture first).
+      // Old links and search hits go to the homepage. Temporary (307) on purpose, so
+      // browsers don't cache it if any of those pages come back.
+      { source: "/training", destination: "/", permanent: false },
+      { source: "/training/:path*", destination: "/", permanent: false },
+      { source: "/colleges", destination: "/", permanent: false },
+      { source: "/partners", destination: "/", permanent: false },
+      { source: "/partners/:path*", destination: "/", permanent: false },
     ];
   },
   async headers() {

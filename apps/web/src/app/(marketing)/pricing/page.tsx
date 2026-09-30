@@ -64,10 +64,10 @@ export default function PricingPage() {
               Get started free
             </Link>
             <Link
-              href="/demo"
+              href="/demo/capture"
               className="inline-flex items-center rounded-xl border border-line bg-paper px-5 py-3 text-[15px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
             >
-              Try the live demo
+              Try Capture
             </Link>
           </div>
         </div>
@@ -187,26 +187,7 @@ export default function PricingPage() {
         </div>
       </Section>
 
-      {/* 5 · Not qualified yet */}
-      <Section id="training">
-        <div className="grid items-start gap-8 lg:grid-cols-2">
-          <SectionHead
-            eyebrow="Not qualified yet?"
-            title="Someone else may be paying for your training."
-            lede="Four government schemes pay for electrical qualifications. Which one you can get depends on your age and income. Answer six questions and we will tell you."
-          />
-          <div className="lg:pt-2">
-            <Link
-              href="/training#find"
-              className="inline-flex items-center rounded-xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper transition-opacity hover:opacity-90"
-            >
-              Find my funded route
-            </Link>
-          </div>
-        </div>
-      </Section>
-
-      {/* 6 · Close */}
+      {/* 5 · Close */}
       <Section rhythm="loose">
         <div className="rounded-2xl border border-line bg-paper px-8 py-12 text-center sm:px-12">
           <h2 className="mx-auto max-w-2xl text-[clamp(1.6rem,3vw,2.2rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-ink">
@@ -220,10 +201,10 @@ export default function PricingPage() {
               Get started free
             </Link>
             <Link
-              href="/demo"
+              href="/demo/capture"
               className="inline-flex items-center rounded-xl border border-line bg-paper px-5 py-3 text-[15px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
             >
-              Try the live demo
+              Try Capture
             </Link>
           </div>
         </div>
@@ -287,8 +268,8 @@ const INCLUDED = [
   },
   {
     // Load-bearing: the app drafts, the electrician checks and signs. Do not cut.
-    title: "The part above the form",
-    body: "Photograph a board and the app drafts the C1, C2, C3 and FI observations. You check them and sign.",
+    title: "Capture",
+    body: "Photograph the board, the circuit chart and your test sheet. Capture fills in the certificate and flags anything unclear. You check each section and sign.",
   },
   {
     title: "Getting paid",

@@ -5,7 +5,6 @@ import { SECTION_SHELL } from "@/components/marketing/Section";
 import {
   CTA,
   COMPANY_LINKS,
-  LEARN_LINKS,
   LEGAL_LINKS,
   PRODUCT_LINKS,
   resolveLinks,
@@ -24,11 +23,11 @@ import { APP_STORE_URL } from "@/lib/links";
  * at all. Both bars line their content up on `SECTION_SHELL`, the same gutter
  * every section uses.
  *
- * Cut down with the homepage on 18 August 2026: the mega-menu became four flat
- * links (see SiteNav) and the footer's nine columns became four. Every page the
- * site has is still reachable from here — that is the constraint the trimming
- * had to respect, and the reason /partners/training-providers and
- * /training/funding still hold slots.
+ * Cut down with the homepage on 18 August 2026: the mega-menu became flat links
+ * (see SiteNav) and the footer's nine columns became four. On 30 September 2026
+ * the Learn column went with the training / colleges / partners pages, leaving
+ * three. Every page the site has is still reachable from here — that is the
+ * constraint any trimming has to respect.
  */
 
 export function SiteTopBar() {
@@ -73,7 +72,7 @@ export function SiteFooter() {
   return (
     <footer className="mt-auto border-t border-line bg-canvas">
       <div className={`${SECTION_SHELL} py-14`}>
-        <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}
           <div className="max-w-xs lg:col-span-1">
             <Link href="/" className="flex items-center gap-2">
@@ -96,7 +95,6 @@ export function SiteFooter() {
           </div>
 
           <FooterCol title="Product" links={PRODUCT_LINKS} />
-          <FooterCol title="Learn" links={LEARN_LINKS} />
           <FooterCol title="Company" links={company} />
           <FooterCol title="Legal" links={LEGAL_LINKS} />
         </div>

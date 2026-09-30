@@ -7,8 +7,8 @@
  * Solutions menu and nine footer columns, and ten of those links pointed at
  * `/#section` anchors on the homepage. The homepage is now four blocks, so those
  * anchors do not exist — and the nav went with them rather than being patched
- * around. What is left is a **flat list per surface**: four links in the bar,
- * four short columns in the footer.
+ * around. What is left is a **flat list per surface**: three links in the bar,
+ * three short columns in the footer.
  *
  * Two rules keep it that way:
  *
@@ -68,36 +68,32 @@ export function resolveLinks(links: MarketingLink[]): MarketingLink[] {
 }
 
 /**
- * The top bar. Four links, and that is the ceiling — the fifth one costs the CTA
- * its breathing room at 1024px. The live demo is the strongest asset on the site,
- * so it keeps a slot of its own.
+ * The top bar. Three links (founder brief, 30 September 2026: simpler messaging).
+ * Four is still the ceiling — a fifth costs the CTA its breathing room at 1024px.
+ * "Try Capture" is the strongest thing a visitor can do, so it keeps a slot of its
+ * own and opens the Capture demo.
  */
 export const TOP_LINKS: MarketingLink[] = [
   { label: "How it works", href: "/how-it-works" },
-  { label: "Certificates", href: "/certificates" },
   { label: "Pricing", href: "/pricing" },
-  { label: "Live demo", href: "/demo" },
+  { label: "Try Capture", href: "/demo/capture" },
 ];
 
 /** Footer column 1 — the product surfaces. */
 export const PRODUCT_LINKS: MarketingLink[] = [
+  { label: "Try Capture", href: "/demo/capture" },
   { label: "How it works", href: "/how-it-works" },
   { label: "Certificates", href: "/certificates" },
-  { label: "Live demo", href: "/demo" },
   { label: "Pricing", href: "/pricing" },
+  { label: "Live demo", href: "/demo" },
   { label: "Coming from another system", href: "/switch" },
 ];
 
-/** Footer column 2 — the training / funding surface and its audiences. */
-export const LEARN_LINKS: MarketingLink[] = [
-  { label: "Electrician courses", href: "/training" },
-  { label: "Funding explained", href: "/training/funding" },
-  { label: "Colleges and schools", href: "/colleges" },
-  { label: "Training providers", href: "/partners/training-providers" },
-  { label: "Partner with us", href: "/partners" },
-];
+// The "Learn" column (courses, funding, colleges, training providers, partners)
+// was removed with those pages on 30 September 2026; next.config.ts sends their old
+// URLs to the homepage.
 
-/** Footer column 3 — company. The machine surfaces resolve away until built. */
+/** Footer column 2 — company. The machine surfaces resolve away until built. */
 export const COMPANY_LINKS: MarketingLink[] = [
   { label: "What's new", href: "/whats-new" },
   { label: "Support", href: "/support" },
@@ -106,7 +102,7 @@ export const COMPANY_LINKS: MarketingLink[] = [
   { label: "For AI agents", href: "/agents" },
 ];
 
-/** Footer column 4 — legal. */
+/** Footer column 3 — legal. */
 export const LEGAL_LINKS: MarketingLink[] = [
   { label: "Privacy", href: "/privacy" },
   { label: "Terms", href: "/terms" },
