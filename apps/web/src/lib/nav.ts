@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from "@/lib/icons";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
+import { canUseArea, type Area } from "@/lib/packages";
 
 /**
  * Web nav — founder-defined structure (WEB-82). Linear-style:
@@ -44,6 +45,8 @@ export type NavItem = {
   hidden?: boolean;
   comingSoon?: boolean;
   show?: (a: ReturnType<typeof deriveAccess>) => boolean;
+  /** Which part of the app this is, for package gating (lib/packages.ts). */
+  area?: Area;
 };
 
 const NAV: NavItem[] = [
@@ -57,17 +60,19 @@ const NAV: NavItem[] = [
   // certificates, so it rides the same `use_certificates` capability as Certificates.
   {
     href: "/dashboard/capture",
+    area: "capture",
     label: "Capture",
     icon: Camera,
     ticket: "CAPTURE",
     section: "primary",
     show: (a) => a.can("use_certificates"),
   },
-  { href: "/dashboard/inbox", label: "Inbox", icon: Inbox, ticket: "WEB-97", section: "primary" },
+  { href: "/dashboard/inbox", area: "inbox", label: "Inbox", icon: Inbox, ticket: "WEB-97", section: "primary" },
   // Schedule sits directly under Inbox, above Workspace (WEB-129). All staff (WEB-201):
   // an employee sees only their own jobs; an admin sees everyone + a per-engineer filter.
   {
     href: "/dashboard/schedule",
+    area: "schedule",
     label: "Schedule",
     icon: Calendar,
     ticket: "WEB-129",
@@ -78,16 +83,17 @@ const NAV: NavItem[] = [
   // WEB-413: the full Jobs / Projects / Customers tabs are owner/admin-only. An
   // employee sees only their ASSIGNED work through Schedule (money hidden) and opens
   // a job from there — they never get the whole-account list or the create surface.
-  { href: "/dashboard/jobs", label: "Jobs", icon: Toolbox, ticket: "WEB-33", section: "workspace", show: (a) => a.isAdmin },
-  { href: "/dashboard/projects", label: "Projects", icon: CraneTower, ticket: "WEB-98", section: "workspace", show: (a) => a.isAdmin },
-  { href: "/dashboard/customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace", show: (a) => a.isAdmin },
-  { href: "/dashboard/tools", label: "Tools", icon: Screwdriver, ticket: "WEB-99", section: "workspace" },
+  { href: "/dashboard/jobs", area: "jobs", label: "Jobs", icon: Toolbox, ticket: "WEB-33", section: "workspace", show: (a) => a.isAdmin },
+  { href: "/dashboard/projects", area: "projects", label: "Projects", icon: CraneTower, ticket: "WEB-98", section: "workspace", show: (a) => a.isAdmin },
+  { href: "/dashboard/customers", area: "customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace", show: (a) => a.isAdmin },
+  { href: "/dashboard/tools", area: "tools", label: "Tools", icon: Screwdriver, ticket: "WEB-99", section: "workspace" },
   // Certificates is a first-class Workspace destination (WEB-379) — the full certs list,
   // also reachable via Tools. WEB-413: gated by the `use_certificates` capability (ON by
   // default for employees) so cert-enabled staff can create + see their certs, while it
   // can be turned off per person. Also gates the /certificates/* routes (requireTabAccess).
   {
     href: "/dashboard/certificates",
+    area: "certificates",
     label: "Certificates",
     icon: ShieldCheck,
     ticket: "WEB-379",
@@ -99,6 +105,7 @@ const NAV: NavItem[] = [
   // is a FRONT-END PREVIEW only (placeholder data; ordering back-end not built yet).
   {
     href: "/dashboard/parts",
+    area: "parts",
     label: "Parts",
     icon: Truck,
     ticket: "WEB-486",
@@ -106,22 +113,24 @@ const NAV: NavItem[] = [
     comingSoon: true,
   },
   // Reached via the "+ Use a template" button on Jobs/Projects, not the sidebar (WEB-260).
-  { href: "/dashboard/templates", label: "Templates", icon: LayoutTemplate, ticket: "WEB-209", section: "workspace", hidden: true },
-  { href: "/dashboard/documents", label: "Documents", icon: Folder, ticket: "WEB-128", section: "workspace" },
+  { href: "/dashboard/templates", area: "templates", label: "Templates", icon: LayoutTemplate, ticket: "WEB-209", section: "workspace", hidden: true },
+  { href: "/dashboard/documents", area: "documents", label: "Documents", icon: Folder, ticket: "WEB-128", section: "workspace" },
 
   // ── Admin / run-the-business tools — live in the Settings page (WEB-82) ─────
   {
     href: "/dashboard/money",
+    area: "money",
     label: "Money & payouts",
     icon: Wallet,
     ticket: "WEB-36",
     section: "settings",
     show: (a) => a.can("view_payouts"),
   },
-  { href: "/dashboard/reporting", label: "Reporting", icon: BarChart3, ticket: "WEB-34", section: "settings", show: (a) => a.isAdmin },
-  { href: "/dashboard/team", label: "Team", icon: Users, ticket: "WEB-35", section: "settings", show: (a) => a.isAdmin },
+  { href: "/dashboard/reporting", area: "reporting", label: "Reporting", icon: BarChart3, ticket: "WEB-34", section: "settings", show: (a) => a.isAdmin },
+  { href: "/dashboard/team", area: "team", label: "Team", icon: Users, ticket: "WEB-35", section: "settings", show: (a) => a.isAdmin },
   {
     href: "/dashboard/ai-training",
+    area: "ai",
     label: "AI training",
     icon: Sparkles,
     ticket: "WEB-44",
@@ -130,21 +139,23 @@ const NAV: NavItem[] = [
   },
   {
     href: "/dashboard/integrations",
+    area: "integrations",
     label: "Integrations",
     icon: Plug,
     ticket: "WEB-43",
     section: "settings",
     show: (a) => a.can("accounting"),
   },
-  { href: "/dashboard/developers", label: "Developers", icon: Code2, ticket: "SPT-406", section: "settings", show: (a) => a.isAdmin },
-  { href: "/dashboard/network", label: "Referrals", icon: Share2, ticket: "WEB-33", section: "settings", show: (a) => a.can("pass_leads") },
+  { href: "/dashboard/developers", area: "developers", label: "Developers", icon: Code2, ticket: "SPT-406", section: "settings", show: (a) => a.isAdmin },
+  { href: "/dashboard/network", area: "referrals", label: "Referrals", icon: Share2, ticket: "WEB-33", section: "settings", show: (a) => a.can("pass_leads") },
 
   // ── Gated routes folded into Tools / records (not rendered) ─────────────────
   // WEB-413: Quotes reveal money (line prices + totals) → gated by `create_quotes`
   // (owner-only for employees by default). Gates /quotes/* via requireTabAccess.
-  { href: "/dashboard/quotes", label: "Quotes", icon: FileText, ticket: "WEB-33", section: "workspace", hidden: true, show: (a) => a.can("create_quotes") },
+  { href: "/dashboard/quotes", area: "quotes", label: "Quotes", icon: FileText, ticket: "WEB-33", section: "workspace", hidden: true, show: (a) => a.can("create_quotes") },
   {
     href: "/dashboard/invoices",
+    area: "invoices",
     label: "Invoices",
     icon: Receipt,
     ticket: "WEB-36",
@@ -154,10 +165,15 @@ const NAV: NavItem[] = [
   },
 ];
 
-/** Every tab the account can reach (used by requireTabAccess gating). */
+/**
+ * Every tab the account can reach (used by requireTabAccess gating): the role /
+ * capability rules, then the package (a no-op until packages are enforced).
+ */
 export function visibleNav(ctx: AuthCtx): NavItem[] {
   const access = deriveAccess(ctx);
-  return NAV.filter((item) => (item.show ? item.show(access) : true));
+  return NAV.filter(
+    (item) => (item.show ? item.show(access) : true) && (item.area ? canUseArea(ctx.tier, item.area) : true),
+  );
 }
 
 /** Sidebar — Inbox (top). */
@@ -188,6 +204,7 @@ export type SettingsGroup = { title: string; items: SettingsLink[] };
 export function settingsGroups(ctx: AuthCtx): SettingsGroup[] {
   const a = deriveAccess(ctx);
   const when = (cond: boolean, link: SettingsLink): SettingsLink[] => (cond ? [link] : []);
+  const pkg = (area: Area) => canUseArea(ctx.tier, area);
   const groups: SettingsGroup[] = [
     {
       title: "Personal",
@@ -203,22 +220,22 @@ export function settingsGroups(ctx: AuthCtx): SettingsGroup[] {
     {
       title: "Company & administration",
       items: [
-        ...when(a.isAdmin, { href: "/dashboard/team", label: "Members", icon: Users }),
-        // WEB-326: was "Billing & plan" — PAYG has no plans; route kept for existing links.
-        { href: "/dashboard/settings/billing", label: "Payments", icon: CreditCard },
+        ...when(a.isAdmin && pkg("team"), { href: "/dashboard/team", label: "Members", icon: Users }),
+        // Packages are back (30 Sep 2026): your TradePals package + getting paid by customers.
+        { href: "/dashboard/settings/billing", label: "Plan & payments", icon: CreditCard },
         { href: "/dashboard/settings/security", label: "Security", icon: ShieldCheck },
-        ...when(a.can("accounting"), { href: "/dashboard/integrations", label: "Integrations", icon: Plug }),
-        ...when(a.isAdmin, { href: "/dashboard/developers", label: "Developers", icon: Code2 }),
+        ...when(a.can("accounting") && pkg("integrations"), { href: "/dashboard/integrations", label: "Integrations", icon: Plug }),
+        ...when(a.isAdmin && pkg("developers"), { href: "/dashboard/developers", label: "Developers", icon: Code2 }),
       ],
     },
     {
       title: "Business",
       items: [
-        ...when(a.can("train_ai"), { href: "/dashboard/ai-training", label: "AI training", icon: Sparkles }),
-        ...when(a.can("view_payouts"), { href: "/dashboard/money", label: "Money & payouts", icon: Wallet }),
-        ...when(a.isAdmin, { href: "/dashboard/reporting", label: "Reporting", icon: BarChart3 }),
+        ...when(a.can("train_ai") && pkg("ai"), { href: "/dashboard/ai-training", label: "AI training", icon: Sparkles }),
+        ...when(a.can("view_payouts") && pkg("money"), { href: "/dashboard/money", label: "Money & payouts", icon: Wallet }),
+        ...when(a.isAdmin && pkg("reporting"), { href: "/dashboard/reporting", label: "Reporting", icon: BarChart3 }),
         ...when(a.can("cert_templates"), { href: "/dashboard/certificates/templates", label: "Certificate templates", icon: LayoutTemplate }),
-        ...when(a.can("pass_leads"), { href: "/dashboard/network", label: "Referrals", icon: Share2 }),
+        ...when(a.can("pass_leads") && pkg("referrals"), { href: "/dashboard/network", label: "Referrals", icon: Share2 }),
       ],
     },
   ];

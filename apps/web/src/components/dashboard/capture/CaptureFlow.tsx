@@ -411,21 +411,24 @@ export default function CaptureFlow({
       {step === "add" || reading ? (
         <div className="space-y-8 pb-10">
           <section>
-            <h3 className={SECTION_TITLE}>Job and certificate</h3>
+            {/* No jobs to pick (Certify has no Jobs, or none yet): just the certificate. */}
+            <h3 className={SECTION_TITLE}>{jobs.length > 0 ? "Job and certificate" : "Certificate"}</h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:max-w-3xl">
+              {jobs.length > 0 ? (
+                <label className="flex flex-col gap-1.5">
+                  <span className={LABEL}>Job</span>
+                  <select className={FIELD} value={jobId} onChange={(e) => setJobId(e.target.value)} disabled={reading}>
+                    <option value="">No job. Save the certificate on its own</option>
+                    {jobs.map((j) => (
+                      <option key={j.id} value={j.id}>
+                        {j.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
               <label className="flex flex-col gap-1.5">
-                <span className={LABEL}>Job</span>
-                <select className={FIELD} value={jobId} onChange={(e) => setJobId(e.target.value)} disabled={reading}>
-                  <option value="">No job. Save the certificate on its own</option>
-                  {jobs.map((j) => (
-                    <option key={j.id} value={j.id}>
-                      {j.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className={LABEL}>Certificate</span>
+                <span className={LABEL}>{jobs.length > 0 ? "Certificate" : "Type"}</span>
                 <select
                   className={FIELD}
                   value={certType}
@@ -509,7 +512,7 @@ export default function CaptureFlow({
                     <>
                       <p className="text-[12px] text-muted">Reading your own photos needs an account.</p>
                       <a href="/signup" target="_top" className={buttonClass("primary")}>
-                        Get started free
+                        Get started
                       </a>
                     </>
                   ) : (
@@ -676,7 +679,7 @@ export default function CaptureFlow({
             {demo ? (
               <>
                 <a href="/signup" target="_top" className={buttonClass("primary")}>
-                  Get started free
+                  Get started
                 </a>
                 <Button onClick={newCapture}>Try it again</Button>
               </>

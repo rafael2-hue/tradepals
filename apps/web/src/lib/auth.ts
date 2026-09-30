@@ -27,7 +27,7 @@ export async function getAuthContext(): Promise<AuthState> {
   const { data: e } = await supabase
     .from("electricians")
     .select(
-      "id, business_name, contact_name, email, logo_url, avatar_url, account_role, permissions, subscription_tier",
+      "id, business_name, contact_name, email, logo_url, avatar_url, account_role, permissions, subscription_tier, account_owner_id",
     )
     .eq("id", user.id)
     .maybeSingle();
@@ -46,6 +46,17 @@ export async function getAuthContext(): Promise<AuthState> {
     permissions: (e.permissions as Record<string, boolean> | null) ?? null,
     tier: (e.subscription_tier as SubscriptionTier) ?? "free",
   };
+
+  // The package belongs to the ACCOUNT: staff inherit the owner's. RLS won't let a
+  // member read the owner's row, so the packages migration adds a SECURITY DEFINER
+  // lookup (account_subscription_tier). Asked even while packages aren't enforced, so
+  // an admin's Plan & payments shows the package the account already pays for. If
+  // the function isn't there yet, the member's own row stands.
+  const owner = (e as { account_owner_id?: string | null }).account_owner_id;
+  if (owner && owner !== e.id) {
+    const { data: accountTier, error } = await supabase.rpc("account_subscription_tier");
+    if (!error && typeof accountTier === "string") ctx.tier = accountTier as SubscriptionTier;
+  }
 
   return { user: slim, ctx, needsProfile: false };
 }

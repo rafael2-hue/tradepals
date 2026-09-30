@@ -6,5 +6,5 @@ export const dynamic = "force-dynamic";
  *  to Inbox (the landing surface). The old Home launcher component (HomeLauncher)
  *  is kept in the tree, unused, so Home can be revisited if customers ask for it. */
 export default function DashboardHomeRedirect() {
-  redirect("/dashboard/inbox");
+  redirect("/dashboard"); // the package-aware landing
 }

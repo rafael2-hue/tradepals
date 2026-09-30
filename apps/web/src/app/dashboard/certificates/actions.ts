@@ -10,6 +10,7 @@ import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail, type J
 import { CERT_TYPE_META, newCertReference, SUPPLY_PARTICULAR_KEYS, type CertEditFields, type CertStatus, type CertType } from "@/lib/certificates-types";
 import { specialistSpec, type SpecialistTypeData, type SpecialistCertType } from "@/lib/specialist-certs";
 import { trackServer } from "@/lib/analytics/server";
+import { checkCertificateAllowance, friendlyAllowanceError } from "@/lib/billing";
 
 /** WEB-407 — fetch the cert type and fire certificate_completed for a just-completed cert. */
 async function trackCertCompleted(
@@ -172,6 +173,12 @@ export async function createEmptyCertificate(type: CertType): Promise<{ id?: str
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in" };
+  // Package allowance (lib/packages.ts) — a no-op until packages are enforced.
+  const { ctx } = await getAuthContext();
+  if (ctx) {
+    const room = await checkCertificateAllowance(ctx);
+    if (!room.ok) return { error: room.error };
+  }
   // WEB-435 — stamp a readable reference at creation: {TYPE}-{YYYY}-{4 random digits}
   // (e.g. EICR-2026-4821). This runs on the server, so new Date()/Math.random() are fine.
   const reference = newCertReference(type);
@@ -187,7 +194,7 @@ export async function createEmptyCertificate(type: CertType): Promise<{ id?: str
     })
     .select("id")
     .single();
-  if (error) return { error: error.message };
+  if (error) return { error: friendlyAllowanceError(error.message) ?? error.message };
   revalidatePath("/dashboard/certificates");
   return { id: data.id as string, error: null };
 }

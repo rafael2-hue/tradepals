@@ -56,6 +56,7 @@ export function hasFeatureAccess(_tier: SubscriptionTier, _feature: Feature): bo
 }
 
 // ── Account roles + capabilities ────────────────────────────────────────────
+import { canUseArea, type Area } from "@/lib/packages";
 export type AccountRole = "owner" | "admin" | "employee";
 
 /**
@@ -108,5 +109,8 @@ export function deriveAccess(ctx: AuthCtx) {
     can: (capability: StaffCapability) =>
       canCapability(ctx.role, ctx.permissions, capability),
     hasFeature: (feature: Feature) => hasFeatureAccess(ctx.tier, feature),
+    /** Does the account's package include this part of the app? (lib/packages.ts —
+     *  always true until packages are enforced.) */
+    canArea: (area: Area) => canUseArea(ctx.tier, area),
   };
 }

@@ -6,6 +6,7 @@ import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { callGeminiJSON } from "@/lib/gemini";
 import { rateLimit } from "@/lib/rate-limit";
+import { checkCertificateAllowance, friendlyAllowanceError } from "@/lib/billing";
 import { CERT_HEADER_JSON_FIELDS, CIRCUIT_ROW_JSON_SHAPE, parseCertEditFields } from "@/lib/cert-extract";
 import { CERT_TYPE_META, newCertReference, type CertEditFields } from "@/lib/certificates-types";
 import {
@@ -54,6 +55,10 @@ export async function readCapturePhotos(
   const images = (input.images ?? []).filter((i) => i && typeof i.base64 === "string" && i.base64.length > 0);
   if (images.length === 0) return { ok: false, error: "Add at least one photo." };
   if (images.length > CAPTURE_MAX_PHOTOS) return { ok: false, error: `Up to ${CAPTURE_MAX_PHOTOS} photos at a time.` };
+
+  // Don't spend an AI read on a certificate the package can't hold.
+  const room = await checkCertificateAllowance(ctx);
+  if (!room.ok) return { ok: false, error: room.error };
 
   // A cost guard, not a security boundary: one person can't loop the AI endlessly.
   const gate = rateLimit(`capture:${ctx.userId}`, 30, 10 * 60 * 1000);
@@ -107,6 +112,9 @@ export async function completeCapture(
   if (!deriveAccess(ctx).can("use_certificates")) return { ok: false, error: "Certificates are turned off for your account." };
   if (!isCaptureCertType(input.certType)) return { ok: false, error: "Choose a certificate type." };
 
+  const room = await checkCertificateAllowance(ctx);
+  if (!room.ok) return { ok: false, error: room.error };
+
   const supabase = await createClient();
 
   // The job is read through RLS first, so a job id the caller can't see stops here.
@@ -129,7 +137,12 @@ export async function completeCapture(
     })
     .select("id, certificate_number")
     .single();
-  if (createErr || !created) return { ok: false, error: createErr?.message ?? "Couldn't create the certificate." };
+  if (createErr || !created) {
+    return {
+      ok: false,
+      error: friendlyAllowanceError(createErr?.message) ?? createErr?.message ?? "Couldn't create the certificate.",
+    };
+  }
   const certId = created.id as string;
 
   // Link first: it stamps job_id + project_id and pulls the job's customer onto the

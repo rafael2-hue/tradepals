@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { requireTabAccess } from "@/lib/auth";
+import { getAuthContext, requireTabAccess } from "@/lib/auth";
+import { checkCertificateAllowance } from "@/lib/billing";
 import { createClient } from "@/lib/supabase/server";
 import { CERT_TYPE_META, newCertReference, type CertType } from "@/lib/certificates-types";
 
@@ -29,6 +30,11 @@ export default async function NewCertificatePage({
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/dashboard/certificates");
+
+  // Package allowance (lib/packages.ts): out of certificates → the Plan page, which
+  // shows the count and the way to more. A no-op until packages are enforced.
+  const { ctx } = await getAuthContext();
+  if (ctx && !(await checkCertificateAllowance(ctx)).ok) redirect("/dashboard/settings/billing");
 
   // WEB-435 — stamp the auto-reference here too, so a cert created from a Tools tile
   // (this direct /new path) carries its number exactly like the NewCertificateMenu path.
