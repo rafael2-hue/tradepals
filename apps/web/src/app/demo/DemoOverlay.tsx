@@ -26,7 +26,7 @@ export default function DemoOverlay() {
         target="_top"
         className="whitespace-nowrap rounded-md bg-ink px-4 py-1.5 text-[12.5px] font-medium text-paper shadow-lg"
       >
-        You&apos;re in the live demo. <span className="font-semibold">Get started free →</span>
+        You&apos;re in the live demo. <span className="font-semibold">Get started →</span>
       </a>
       <Link
         href="/"

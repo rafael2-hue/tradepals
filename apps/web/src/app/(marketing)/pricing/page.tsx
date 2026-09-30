@@ -4,39 +4,34 @@ import Section from "@/components/marketing/Section";
 import SectionHead from "@/components/marketing/SectionHead";
 import Card from "@/components/marketing/Card";
 import StatPanel from "@/components/marketing/StatPanel";
-import { Check } from "@/lib/icons";
+import { Check, Minus } from "@/lib/icons";
 import { APP_SIGNUP_URL } from "@/lib/links";
 import { PLATFORM_FEE_PCT } from "@/lib/fees";
+import { PACKAGES, PACKAGE_ORDER, type PackageId } from "@/lib/packages";
+import { cn } from "@/lib/cn";
 
 /**
- * /pricing — rebuilt on the shared primitives (docs/marketing-site-v2.md §10 ticket 8).
+ * /pricing — two packages (founder decision, 30 September 2026), replacing the
+ * "free, 3.9% only" page. Names, prices, allowances and what's in each come from
+ * lib/packages.ts; change them there, never here.
  *
- * Three things this page has to get right:
- *
- * 1. **There are no plans.** WEB-326 removed every tier gate, so "free plan", "on every
- *    plan" and "even the free one" are all forbidden — they invent a structure the product
- *    does not have. The sanctioned phrasing is "included for everyone, no seat fees"
- *    (`src/lib/access.ts`, and docs/copy/correction-sweep.md).
- * 2. **Never a certificate count** (§7a). A competitor ships far more forms, so the types
- *    are named and the count is never printed. Solar PV, battery storage and G98/G99 are
- *    named here for the first time — they exist at `dashboard/tools/page.tsx:59-68`.
- * 3. **Blue is money-only** (CLAUDE.md #2). The fee panel is the one blue surface on the
- *    marketing site; nothing else on the page may use it.
- *
- * LOAD-BEARING, DO NOT REMOVE TO SAVE WORDS: every competitor figure is published, linked
- * and dated; Commusoft's absence of a price is reported as an absence, never estimated;
- * the certificate card says the app DRAFTS and the electrician checks and signs.
- *
- * Cut from ~1,150 words to ~420 on 31 July 2026. The FAQ went entirely — all six answers
- * restated the hero, the fee panel or the included section. The two competitor cards went
- * too; their sources, dates and the Commusoft caveat moved into the panel note, intact.
+ * Rules this page keeps:
+ * • Prices are shown before VAT and say so.
+ * • The 3.9% card-payment fee is disclosed plainly: it still applies to invoices a
+ *   customer pays by card through the app, and to nothing else.
+ * • Every competitor figure is published, linked and dated (the Tradify per-user
+ *   price); Commusoft publishes none, so none is printed.
+ * • Palette (CLAUDE.md #2): white / onyx here. Blue is money-only and unused.
+ * • Certificate TYPES are named, never counted (§7a).
  */
 
 const FEE = `${PLATFORM_FEE_PCT.toFixed(1)}%`;
+const certify = PACKAGES.certify;
+const business = PACKAGES.business;
 
 export const metadata: Metadata = {
   title: "Pricing | TradePals",
-  description: `Free to use. We take ${FEE} when an invoice is paid through the app.`,
+  description: `Certify £${certify.priceGbp} a month or Business £${business.priceGbp} a month, plus VAT. Capture and every certificate in both.`,
 };
 
 export default function PricingPage() {
@@ -44,108 +39,85 @@ export default function PricingPage() {
     <main className="flex-1">
       {/* 1 · Hero */}
       <Section rhythm="tight">
-        <div className="max-w-3xl">
-          <SectionHead
-            as="h1"
-            eyebrow="Pricing"
-            title="You only pay when you get paid."
-            lede={
-              <>
-                No subscription. No seat fees. We take {FEE} when a customer pays an invoice
-                through the app.
-              </>
-            }
-          />
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link
-              href={APP_SIGNUP_URL}
-              className="inline-flex items-center rounded-xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper transition-opacity hover:opacity-90"
-            >
-              Get started free
-            </Link>
-            <Link
-              href="/demo/capture"
-              className="inline-flex items-center rounded-xl border border-line bg-paper px-5 py-3 text-[15px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
-            >
-              Try Capture
-            </Link>
-          </div>
-        </div>
+        <SectionHead
+          as="h1"
+          align="center"
+          eyebrow="Pricing"
+          title="Two packages. Pick the one that fits the way you work."
+          lede="Certify for the paperwork. Business for the whole firm. Both include Capture."
+        />
       </Section>
 
-      {/* 2 · The two numbers. The fee panel is the site's one blue surface (CLAUDE.md #2). */}
-      <Section id="the-price">
-        <div className="grid items-stretch gap-4 lg:grid-cols-[1.35fr_1fr]">
-          <Card pad="roomy" className="flex flex-col">
-            <p className="text-[13px] font-medium text-muted">The software</p>
-            <p className="mt-5 text-[clamp(3rem,7vw,4.5rem)] font-semibold leading-none tracking-[-0.04em] text-ink">
-              £0
-            </p>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted">
-              a month, at any headcount.
-            </p>
-            <ul className="mb-8 mt-7 space-y-3">
-              {SOFTWARE_TERMS.map((t) => (
-                <li key={t} className="flex items-start gap-2.5 text-[14px] leading-relaxed text-ink">
-                  <Check className="mt-[3px] h-4 w-4 flex-none text-faint" />
-                  {t}
-                </li>
-              ))}
-            </ul>
-            <Link
-              href={APP_SIGNUP_URL}
-              className="mt-auto inline-flex items-center self-start rounded-xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper transition-opacity hover:opacity-90"
-            >
-              Get started free
-            </Link>
-          </Card>
+      {/* 2 · The two packages */}
+      <Section rhythm="none" className="pb-16 sm:pb-24">
+        <div className="mx-auto grid max-w-4xl items-stretch gap-4 md:grid-cols-2">
+          {PACKAGE_ORDER.map((id) => (
+            <PackageCard key={id} id={id} />
+          ))}
+        </div>
+        <p className="mx-auto mt-6 max-w-2xl text-center text-[14px] leading-relaxed text-muted">
+          Prices are per month, before VAT. Already signed up? Choose your package in the app under Settings,
+          Plan &amp; payments.
+        </p>
+      </Section>
 
-          {/* The fee panel. Card supplies the frame; the blue fill is the money colour and
-              appears nowhere else on the marketing site. */}
-          <Card pad="none" className="overflow-hidden">
-            <div className="flex h-full flex-col bg-brand-500 p-8 text-white sm:p-10">
-              <p className="text-[13px] font-medium text-white/80">When an invoice is paid</p>
-              <p className="mt-5 text-[clamp(3rem,7vw,4.5rem)] font-semibold leading-none tracking-[-0.04em]">
-                {FEE}
-              </p>
-              <p className="mt-3 text-[15px] leading-relaxed text-white/85">
-                of an invoice paid through the app.
-              </p>
-              <ul className="mb-8 mt-7 space-y-3">
-                {FEE_TERMS.map((t) => (
-                  <li key={t} className="flex items-start gap-2.5 text-[14px] leading-relaxed">
-                    <Check className="mt-[3px] h-4 w-4 flex-none text-white/70" />
-                    {t}
-                  </li>
+      {/* 3 · What's in each, side by side */}
+      <Section id="compare-packages">
+        <SectionHead align="center" title="What's in each package." />
+        <div className="mx-auto mt-10 max-w-4xl overflow-x-auto rounded-2xl border border-line bg-paper">
+          <table className="w-full min-w-[520px] text-left">
+            <thead>
+              <tr>
+                <th className="px-5 py-4 text-[13px] font-medium text-muted" />
+                {PACKAGE_ORDER.map((id) => (
+                  <th key={id} className="px-5 py-4 text-[15px] font-semibold text-ink">
+                    {PACKAGES[id].name}
+                    <span className="block text-[13px] font-medium text-muted">£{PACKAGES[id].priceGbp} a month</span>
+                  </th>
                 ))}
-              </ul>
-              {/* Stripe + the no-surprises line. Both are disclosures, not sales copy. */}
-              <p className="mt-auto border-t border-white/20 pt-5 text-[13px] leading-relaxed text-white/80">
-                You see the fee and your net figure before you send. Card payments run on Stripe.
-                Connect your bank once. Everything else works before you do.
-              </p>
-            </div>
-          </Card>
+              </tr>
+            </thead>
+            <tbody>
+              {ROWS.map((r) => (
+                <tr key={r.label} className="border-t border-line">
+                  <td className="px-5 py-3.5 text-[14px] font-medium text-ink">{r.label}</td>
+                  <td className="px-5 py-3.5 text-[14px] text-muted">
+                    <Cell value={r.certify} />
+                  </td>
+                  <td className="px-5 py-3.5 text-[14px] text-muted">
+                    <Cell value={r.business} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
+        <Card className="mx-auto mt-6 max-w-4xl">
+          <p className="text-[15px] font-semibold text-ink">Card payments on invoices</p>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
+            When a customer pays an invoice by card through the app, we take {FEE} of it and the rest settles into
+            your own bank. Nothing on cash or bank transfer. You see the fee and your net figure before you send.
+          </p>
+        </Card>
       </Section>
 
-      {/* 3 · The comparison. Published prices only, linked and dated. */}
+      {/* 4 · Against a per-person subscription. Published prices only, linked and dated. */}
       <Section id="compare">
         <SectionHead
-          eyebrow="Compared with a subscription"
-          title="A subscription charges for every person. We charge for none."
+          eyebrow="Compared with a subscription per person"
+          title="Business is one price for the whole firm."
+          lede={`£${business.priceGbp} a month covers every electrician and the office. Per-person software charges for each of them.`}
         />
         <div className="mt-10">
           <StatPanel
             lead={{
-              figure: "£0",
-              label: "in licence fees a year, at three people or twenty-five",
+              figure: `£${(business.priceGbp * 12).toLocaleString("en-GB")}`,
+              label: "a year for Business, at three people or twenty-five, before VAT",
             }}
             stats={TRADIFY_STATS}
             note={
               <>
-                Tradify&rsquo;s published Pro price × headcount × 12 months. Base plans only.
-                Add-ons are not counted.{" "}
+                Tradify&rsquo;s published Pro price × headcount × 12 months. Base plans only. Add-ons are not counted.{" "}
                 <a
                   href="https://www.tradifyhq.com/en-gb/pricing"
                   target="_blank"
@@ -154,36 +126,10 @@ export default function PricingPage() {
                 >
                   tradifyhq.com/en-gb/pricing, retrieved 30 July 2026
                 </a>
-                . Commusoft publishes no price, so we print none under their name.{" "}
-                <a
-                  href="https://www.commusoft.com/en-gb/plans/"
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="underline decoration-panel-line underline-offset-4 hover:text-panel-ink"
-                >
-                  commusoft.com/en-gb/plans, retrieved 30 July 2026
-                </a>
-                .
+                . Commusoft publishes no price, so we print none under their name.
               </>
             }
           />
-        </div>
-      </Section>
-
-      {/* 4 · What "everything" means. Cert types named, never counted (§7a). */}
-      <Section id="included">
-        <SectionHead
-          eyebrow="What is included"
-          title="Everything, for everyone in the firm."
-          lede="No plans, so nothing to unlock. Roles decide what each person sees, not what you pay."
-        />
-        <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {INCLUDED.map((g) => (
-            <Card key={g.title}>
-              <p className="text-[15px] font-semibold text-ink">{g.title}</p>
-              <p className="mt-2 text-[14px] leading-relaxed text-muted">{g.body}</p>
-            </Card>
-          ))}
         </div>
       </Section>
 
@@ -191,14 +137,15 @@ export default function PricingPage() {
       <Section rhythm="loose">
         <div className="rounded-2xl border border-line bg-paper px-8 py-12 text-center sm:px-12">
           <h2 className="mx-auto max-w-2xl text-[clamp(1.6rem,3vw,2.2rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-ink">
-            Nothing to pay until a customer pays you.
+            Leave site with the paperwork done.
           </h2>
+          <p className="mt-3 text-[16px] text-muted">See Capture on sample photos before you choose.</p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <Link
               href={APP_SIGNUP_URL}
               className="inline-flex items-center rounded-xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper transition-opacity hover:opacity-90"
             >
-              Get started free
+              Get started
             </Link>
             <Link
               href="/demo/capture"
@@ -213,22 +160,83 @@ export default function PricingPage() {
   );
 }
 
-const SOFTWARE_TERMS = [
-  "Every tool and every certificate, for everyone",
-  "Roles and permissions for the whole firm",
-  "Web and iPhone on one account, no caps",
-];
+function PackageCard({ id }: { id: PackageId }) {
+  const p = PACKAGES[id];
+  const featured = id === "business";
+  return (
+    <div
+      className={cn(
+        "flex flex-col rounded-2xl border bg-paper p-8 sm:p-9",
+        featured ? "border-ink shadow-soft" : "border-line",
+      )}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[17px] font-semibold text-ink">{p.name}</p>
+        {featured ? (
+          <span className="rounded-md bg-ink px-2 py-0.5 text-[12px] font-medium text-paper">Whole firm</span>
+        ) : null}
+      </div>
+      <p className="mt-1 text-[14px] text-muted">{p.forWho}</p>
+      <p className="mt-6 flex items-baseline gap-1.5">
+        <span className="text-[clamp(2.6rem,6vw,3.4rem)] font-semibold leading-none tracking-[-0.04em] text-ink">
+          £{p.priceGbp}
+        </span>
+        <span className="text-[14px] text-muted">a month + VAT</span>
+      </p>
+      <ul className="mb-8 mt-7 space-y-3">
+        {p.includes.map((t) => (
+          <li key={t} className="flex items-start gap-2.5 text-[14px] leading-relaxed text-ink">
+            <Check className="mt-[3px] h-4 w-4 flex-none text-ink" />
+            {t}
+          </li>
+        ))}
+      </ul>
+      <Link
+        href={`${APP_SIGNUP_URL}?package=${id}`}
+        className={cn(
+          "mt-auto inline-flex items-center justify-center rounded-xl px-5 py-3 text-[15px] font-semibold transition-colors",
+          featured
+            ? "bg-ink text-paper hover:opacity-90"
+            : "border border-line bg-paper text-ink shadow-button hover:bg-canvas",
+        )}
+      >
+        Choose {p.name}
+      </Link>
+    </div>
+  );
+}
 
-const FEE_TERMS = [
-  "Nothing on cash or a bank transfer",
-  "Nothing in a quiet month",
-  "The rest settles into your own bank",
+type RowValue = boolean | string;
+
+function Cell({ value }: { value: RowValue }) {
+  if (value === true) return <Check className="h-4 w-4 text-ink" aria-label="Included" />;
+  if (value === false) return <Minus className="h-4 w-4 text-faint" aria-label="Not included" />;
+  return <span className="font-medium text-ink">{value}</span>;
+}
+
+const ROWS: { label: string; certify: RowValue; business: RowValue }[] = [
+  { label: "Capture: photos in, certificate filled", certify: true, business: true },
+  {
+    label: "Certificates a month",
+    certify: String(certify.certificatesPerMonth),
+    business: "Unlimited",
+  },
+  { label: "Every certificate type", certify: true, business: true },
+  { label: "Calculators, RAMS and site tools", certify: true, business: true },
+  { label: "Document folder", certify: true, business: true },
+  { label: "Jobs, customers (CRM) and projects", certify: false, business: true },
+  { label: "Schedule for the team", certify: false, business: true },
+  { label: "Quotes and invoices", certify: false, business: true },
+  { label: "Card payments on invoices", certify: false, business: `${FEE} per paid invoice` },
+  { label: "Inbox", certify: false, business: true },
+  { label: "Xero, QuickBooks and FreeAgent", certify: false, business: true },
+  { label: "People", certify: "One user", business: "Whole team, no seat fees" },
 ];
 
 /**
- * Tradify's published per-user price, multiplied out. Recomputed 30 July 2026:
- * 3 × £37 = £111 × 12 = £1,332 · 10 × £37 = £370 × 12 = £4,440 · 25 × £37 = £925 × 12 = £11,100.
- * The source sits on each figure because each one is a claim about another company's price.
+ * Tradify's published per-user price, multiplied out (recomputed 30 July 2026):
+ * 3 × £37 × 12 = £1,332 · 10 × £37 × 12 = £4,440 · 25 × £37 × 12 = £11,100.
+ * The source sits on each figure because each one is a claim about another company.
  */
 const TRADIFY_SOURCE = {
   label: "Tradify, 30 July 2026",
@@ -236,47 +244,7 @@ const TRADIFY_SOURCE = {
 };
 
 const TRADIFY_STATS = [
-  {
-    figure: "£1,332",
-    label: "three people on Tradify Pro: 3 × £37 a month × 12",
-    source: TRADIFY_SOURCE,
-  },
-  {
-    figure: "£4,440",
-    label: "ten people: 10 × £37 a month × 12",
-    source: TRADIFY_SOURCE,
-  },
-  {
-    figure: "£11,100",
-    label: "twenty-five people: 25 × £37 a month × 12",
-    source: TRADIFY_SOURCE,
-  },
-];
-
-const INCLUDED = [
-  {
-    title: "Winning the work",
-    body: "Enquiries become jobs. Quotes fill by voice on site.",
-  },
-  {
-    title: "Running the job",
-    body: "The schedule, your team, and the notes and photos on every job.",
-  },
-  {
-    title: "Certificates and site paperwork",
-    body: "EIC, EICR, Minor Works, PAT, EV charger, solar PV, battery storage, G98/G99. Plus test results, calculators, RAMS and handover packs.",
-  },
-  {
-    // Load-bearing: the app drafts, the electrician checks and signs. Do not cut.
-    title: "Capture",
-    body: "Photograph the board, the circuit chart and your test sheet. Capture fills in the certificate and flags anything unclear. You check each section and sign.",
-  },
-  {
-    title: "Getting paid",
-    body: "Invoices, card payments and reporting. Money settles into your own bank, not ours.",
-  },
-  {
-    title: "SPARK and your accounts",
-    body: "SPARK does around seventy things and confirms each one first. Xero, QuickBooks and FreeAgent connect.",
-  },
+  { figure: "£1,332", label: "three people on Tradify Pro: 3 × £37 a month × 12", source: TRADIFY_SOURCE },
+  { figure: "£4,440", label: "ten people: 10 × £37 a month × 12", source: TRADIFY_SOURCE },
+  { figure: "£11,100", label: "twenty-five people: 25 × £37 a month × 12", source: TRADIFY_SOURCE },
 ];

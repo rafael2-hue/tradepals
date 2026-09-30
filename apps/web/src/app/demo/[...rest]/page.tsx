@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Page from "@/components/dashboard/Page";
 import { Inbox } from "@/lib/icons";
+import { PACKAGES } from "@/lib/packages";
 
 export const dynamic = "force-dynamic";
 
@@ -36,12 +37,10 @@ export default async function DemoCatchAll({ params }: { params: Promise<{ rest:
           </div>
           <p className="text-[15px] font-semibold text-ink">{section.label} is in the full app</p>
           <p className="mt-2 text-[13px] leading-relaxed text-muted">
-            {/* ⚠️ No plans or tiers exist (WEB-326, PAYG pivot) — never write "free
-                tier" or "free plan" here. The fee is 3.9% on invoices paid through
-                the app, and nothing on cash or bank transfer. */}
+            {/* Prices come from lib/packages.ts — never hard-code "free" here. */}
             Everything you&apos;ve clicked so far is the real TradePals. {section.label} needs an
-            account. {section.pitch} Free to use, your whole team included — 3.9% only when an
-            invoice is paid through the app.
+            account. {section.pitch} Business is £{PACKAGES.business.priceGbp} a month plus VAT for the whole
+            firm; Certify is £{PACKAGES.certify.priceGbp} for the certificates.
           </p>
           <div className="mt-5 flex items-center justify-center gap-4">
             <a
@@ -49,7 +48,7 @@ export default async function DemoCatchAll({ params }: { params: Promise<{ rest:
               target="_top"
               className="rounded-lg bg-ink px-4 py-2 text-[13px] font-medium text-paper"
             >
-              Get started free
+              Get started
             </a>
             <Link href="/demo/jobs" className="text-[13px] font-medium text-muted hover:text-ink">
               Back to the demo

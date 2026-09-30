@@ -50,12 +50,16 @@ export default function Support() {
 
       <div className="mt-12 space-y-8 text-[15px] leading-relaxed text-muted">
         <section>
-          {/* WEB-326: PAYG pivot — no subscription plans, nothing to manage or cancel. */}
+          {/* Packages since 30 September 2026 (lib/packages.ts). */}
           <h2 className="mb-3 text-[18px] font-semibold text-ink">What TradePals costs.</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>TradePals is free to use. There are no subscription plans and nothing to cancel.</li>
             <li>
-              You pay 3.9% only when a customer pays an invoice through the app. You see the fee and
+              Two monthly packages: Certify at £29 plus VAT (Capture, every certificate type, 30 certificates a
+              month, one user) and Business at £59 plus VAT (everything, unlimited certificates, the whole team).
+            </li>
+            <li>You choose, change or cancel your package in the app under Settings, Plan &amp; payments.</li>
+            <li>
+              When a customer pays an invoice by card through the app, we take 3.9% of it. You see the fee and
               your net figure on the invoice before you send it.
             </li>
             <li>

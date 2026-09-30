@@ -153,7 +153,7 @@ export default async function DemoJobRecord({ params }: { params: Promise<{ id: 
               target="_top"
               className="rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-paper"
             >
-              Get started free
+              Get started
             </a>
             <Link href="/demo/jobs" className="text-[13px] font-medium text-muted hover:text-ink">
               Back to jobs

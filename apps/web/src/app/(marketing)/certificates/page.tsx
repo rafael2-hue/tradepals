@@ -7,6 +7,7 @@ import { Panel } from "@/components/marketing/StatPanel";
 import ShotFrame from "@/components/marketing/ShotFrame";
 import { AppStoreBadge } from "@/components/ui/AppStoreBadge";
 import { APP_SIGNUP_URL, APP_STORE_URL } from "@/lib/links";
+import { PACKAGES } from "@/lib/packages";
 
 export const metadata: Metadata = {
   title: "Electrical certificates | TradePals",
@@ -35,8 +36,7 @@ export const metadata: Metadata = {
  * answer repeated a section above it), the standalone photo-capture, job-record,
  * handover and mobile sections (folded into §2 and §7).
  *
- * Palette: exactly one blue element on the page — the 3.9% figure. Blue is
- * money-only (CLAUDE.md #2).
+ * Palette: no blue on this page. Blue is money-only (CLAUDE.md #2).
  */
 
 const BTN_PRIMARY =
@@ -59,14 +59,14 @@ export default function CertificatesPage() {
             />
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link href={APP_SIGNUP_URL} className={BTN_PRIMARY}>
-                Get started free
+                Get started
               </Link>
               <Link href="/demo/capture" className={BTN_UTILITY}>
                 Try Capture
               </Link>
             </div>
             <p className="mt-4 text-[13px] text-muted">
-              Free to use. No subscription, no seats.
+              In both packages, from £{PACKAGES.certify.priceGbp} a month.
             </p>
           </div>
           <ShotFrame
@@ -243,37 +243,32 @@ export default function CertificatesPage() {
         </div>
       </Section>
 
-      {/* 8 · What it costs. The 3.9% is the one blue element on this page. */}
+      {/* 8 · What it costs — both packages carry every certificate. */}
       <Section id="pricing">
         <Panel pad="roomy">
           <SectionHead
             tone="panel"
-            title="Certifying costs nothing."
-            lede="No certificate module, no add-on, no per-seat price."
+            title="Every certificate is in both packages."
+            lede="No certificate module, no add-on. The packages differ in how many you issue a month and what else comes with them."
           />
 
-          <div className="mt-10 grid gap-8 sm:grid-cols-3">
+          <div className="mt-10 grid gap-8 sm:grid-cols-2">
             <div>
               <p className="text-[clamp(2.5rem,5vw,3.5rem)] font-semibold leading-none tracking-[-0.04em] text-panel-ink">
-                £0
+                £{PACKAGES.certify.priceGbp}
               </p>
               <p className="mt-3 text-[14px] leading-relaxed text-panel-muted">
-                Everything on this page, for everyone in the firm.
-              </p>
-            </div>
-            <div>
-              <p className="text-[clamp(2.5rem,5vw,3.5rem)] font-semibold leading-none tracking-[-0.04em] text-brand-500">
-                3.9%
-              </p>
-              <p className="mt-3 text-[14px] leading-relaxed text-panel-muted">
-                Only on an invoice paid through the app.
+                Certify, a month plus VAT: Capture and {PACKAGES.certify.certificatesPerMonth} certificates a month,
+                for one electrician.
               </p>
             </div>
             <div>
               <p className="text-[clamp(2.5rem,5vw,3.5rem)] font-semibold leading-none tracking-[-0.04em] text-panel-ink">
-                £0
+                £{PACKAGES.business.priceGbp}
               </p>
-              <p className="mt-3 text-[14px] leading-relaxed text-panel-muted">In a quiet month.</p>
+              <p className="mt-3 text-[14px] leading-relaxed text-panel-muted">
+                Business, a month plus VAT: unlimited certificates and the rest of TradePals, for the whole firm.
+              </p>
             </div>
           </div>
 
@@ -288,8 +283,8 @@ export default function CertificatesPage() {
               read on 30 July 2026
             </a>
             . More on{" "}
-            <Link href="/switch" className="underline decoration-panel-line underline-offset-4 hover:text-panel-ink">
-              switching
+            <Link href="/pricing" className="underline decoration-panel-line underline-offset-4 hover:text-panel-ink">
+              pricing
             </Link>
             .
           </p>
@@ -307,7 +302,7 @@ export default function CertificatesPage() {
               href={APP_SIGNUP_URL}
               className="inline-flex items-center rounded-xl bg-panel-ink px-5 py-3 text-[15px] font-semibold text-panel transition-opacity hover:opacity-90"
             >
-              Get started free
+              Get started
             </Link>
             <Link
               href="/demo/tools"

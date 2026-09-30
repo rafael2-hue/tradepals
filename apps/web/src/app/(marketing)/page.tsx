@@ -8,6 +8,7 @@ import FaqList from "@/components/marketing/FaqList";
 import { HeroVisual, FlagVisual, PrivacyVisual, Shot, PhoneShot } from "@/components/marketing/CaptureVisuals";
 import { APP_SIGNUP_URL, APP_STORE_URL } from "@/lib/links";
 import { PLATFORM_FEE_PCT } from "@/lib/fees";
+import { PACKAGES } from "@/lib/packages";
 import { Camera, Toolbox, Calendar, ShieldCheck, FileText, Receipt, Plug, ListChecks } from "@/lib/icons";
 
 /**
@@ -35,9 +36,9 @@ import { Camera, Toolbox, Calendar, ShieldCheck, FileText, Receipt, Plug, ListCh
  *   every painted colour). Blue is money-only, so there is none on this page.
  * • Primary buttons are onyx with `text-paper` (#13, WEB-307).
  * • Every claim is true today: Capture fills EICR / EIC / Minor Works; photos go to
- *   Google Gemini and aren't used to train our models (privacy policy); the fee is
- *   PLATFORM_FEE_PCT on invoices paid through the app, nothing else; no plans or
- *   tiers exist (WEB-326), so never "free plan".
+ *   Google Gemini and aren't used to train our models (privacy policy); prices come
+ *   from lib/packages.ts (two packages since 30 September 2026) plus the
+ *   PLATFORM_FEE_PCT card fee on invoices paid through the app. Never "free".
  * • No homepage anchors in the nav (nav-data.ts) — link pages, not fragments.
  * • No testimonials until they're real, no certificate count, no stat panel (the
  *   reasons recorded in git history on this file still stand).
@@ -49,7 +50,7 @@ const TRY_CAPTURE = "/demo/capture";
 export const metadata: Metadata = {
   title: "TradePals — No more paperwork, thanks to AI",
   description:
-    "Photograph the board and your test sheet. TradePals fills in the certificate, and you check each section before it's saved. Free to use.",
+    "Photograph the board and your test sheet. TradePals fills in the certificate, and you check each section before it's saved. From £29 a month.",
   openGraph: {
     title: "No more paperwork, thanks to AI.",
     description:
@@ -72,11 +73,11 @@ export default function Home() {
               section before it&apos;s saved.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <PrimaryCta href={APP_SIGNUP_URL}>Get started free</PrimaryCta>
+              <PrimaryCta href={APP_SIGNUP_URL}>Get started</PrimaryCta>
               <UtilityCta href={TRY_CAPTURE}>Try Capture</UtilityCta>
             </div>
             <p className="mt-4 text-[13.5px] text-faint">
-              Free to use. {FEE} only when an invoice is paid through the app.
+              From £{PACKAGES.certify.priceGbp} a month + VAT. See it on sample photos first, no account needed.
             </p>
           </div>
           <HeroVisual />
@@ -260,8 +261,8 @@ export default function Home() {
           <p className="mt-4 text-[17px] font-medium text-ink">Run the whole job from one place, on any device.</p>
           <p className="mt-3 text-[16px] leading-relaxed text-muted">
             TradePals runs the job from the first email to the money in your bank: the enquiry, the quote, the
-            schedule, the certificate and the invoice, all on one job record. Free to use, with {FEE} only when an
-            invoice is paid through the app.
+            schedule, the certificate and the invoice, all on one job record. Certify is £{PACKAGES.certify.priceGbp} a
+            month for the paperwork; Business is £{PACKAGES.business.priceGbp} a month for the whole firm.
           </p>
           <Link
             href="/how-it-works"
@@ -304,9 +305,9 @@ export default function Home() {
           <h2 className="mt-6 text-[clamp(1.75rem,3.4vw,2.5rem)] font-semibold leading-[1.12] tracking-[-0.025em] text-ink">
             Leave site with the paperwork done.
           </h2>
-          <p className="mt-3 text-[16px] text-muted">Get started free, and try Capture on your next job.</p>
+          <p className="mt-3 text-[16px] text-muted">Pick a package and try Capture on your next job.</p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <PrimaryCta href={APP_SIGNUP_URL}>Get started free</PrimaryCta>
+            <PrimaryCta href={APP_SIGNUP_URL}>Get started</PrimaryCta>
             <UtilityCta href={TRY_CAPTURE}>Try Capture</UtilityCta>
           </div>
         </div>
@@ -336,7 +337,7 @@ const FAQ = [
   },
   {
     q: "What does it cost?",
-    a: `TradePals is free to use, Capture included, for everyone in your firm. We take ${FEE} only when a customer pays an invoice through the app, and nothing on cash or bank transfer.`,
+    a: `Two packages, both with Capture. Certify is £${PACKAGES.certify.priceGbp} a month plus VAT: every certificate type (${PACKAGES.certify.certificatesPerMonth} a month) and the site tools, for one electrician. Business is £${PACKAGES.business.priceGbp} a month plus VAT for the whole firm: unlimited certificates, plus jobs, customers, schedule, quotes and invoices. When a customer pays an invoice by card through the app, we take ${FEE}.`,
   },
   {
     q: "What happens to my photos afterwards?",

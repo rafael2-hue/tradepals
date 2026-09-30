@@ -81,8 +81,7 @@ export function SiteFooter() {
               <span className="text-[16px] font-semibold tracking-tight text-ink">TradePals</span>
             </Link>
             <p className="mt-3 text-[14px] leading-relaxed text-muted">
-              Job management for UK electrical firms. Free to use. 3.9% only when an invoice is
-              paid through the app.
+              Capture, certificates and job management for UK electrical firms. From £29 a month.
             </p>
             <a
               href={APP_STORE_URL}

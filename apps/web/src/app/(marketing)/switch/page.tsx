@@ -10,7 +10,7 @@ import { APP_SIGNUP_URL } from "@/lib/links";
 export const metadata: Metadata = {
   title: "Coming from Tradify or Commusoft? | TradePals",
   description:
-    "The job management your firm runs, plus voice on site. No subscription. 3.9% on paid invoices.",
+    "The job management your firm runs, plus Capture on site. One price for the whole firm: Business is £59 a month plus VAT.",
 };
 
 /**
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
  *     carries the method and every caveat (tier used, floors, VAT).
  *  2. No vendor is ever named next to an assertion that it lacks a feature. We
  *     have not audited anyone's feature list.
- *  3. The honest-gaps section and the break-even section are not optional
+ *  3. The honest-gaps section and the "pays more with us" section are not optional
  *     garnish. A comparison page that only lists wins reads as marketing. If
  *     this page has to get shorter again, cut prose — never a caveat, a source
  *     or a gap.
@@ -46,18 +46,19 @@ export default function SwitchPage() {
           <SectionHead
             as="h1"
             eyebrow="Coming from another system"
-            title="Keep the job management you know. Drop the subscription."
+            title="Keep the job management you know. Drop the per-person price."
             lede="The same shape of software your firm already runs. Nobody relearns their day."
           />
           <p className="mt-5 text-[16px] leading-relaxed text-muted">
-            No plans, no seats. You pay 3.9% when a customer pays an invoice through the app.
+            Business is £59 a month plus VAT for the whole firm, however many of you there are. Card payments
+            on invoices carry a 3.9% fee.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
               href={APP_SIGNUP_URL}
               className="inline-flex items-center rounded-xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper transition-opacity hover:opacity-90"
             >
-              Get started free
+              Get started
             </a>
             <Link
               href="/demo"
@@ -198,26 +199,27 @@ export default function SwitchPage() {
             Pro, Powered Now Professional and Joblogic Standard. Joblogic&apos;s Standard is
             &ldquo;from £45&rdquo;, so those are a floor. Base plans only, not the extras a vendor
             sells on top. Powered Now excludes VAT. Tradify and Joblogic do not say.
-            Commusoft&apos;s site says it is designed for businesses of six or more staff.
+            Commusoft&apos;s site says it is designed for businesses of six or more staff. TradePals
+            Business is £59 a month before VAT at any headcount.
           </p>
         </Panel>
       </Section>
 
-      {/* 5 · Where the fee turns against you. A caveat section — do not trim it
+      {/* 5 · Where our price turns against you. A caveat section — do not trim it
           away to save words. */}
       <Section>
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
           <SectionHead
-            title="There is a point where 3.9% costs more than a subscription."
-            lede="Divide a yearly subscription by 0.039. That much app-paid invoicing and our fee matches your current bill. Above it, a subscription is cheaper."
+            title="One person running everything pays more with us."
+            lede="Business is £59 a month whatever the headcount. A single Tradify Pro seat is £37. From three people up, Business costs less than every per-person price in the table."
           />
           <div>
             <p className="text-[15px] leading-relaxed text-ink">
-              Ten people on Tradify Pro: £4,440 ÷ 0.039 = £113,846 of app-paid invoices a year.
+              Certify is £29 a month for one person doing the certificates, with no jobs or invoicing in it.
             </p>
             <p className="mt-5 text-[15px] leading-relaxed text-muted">
-              The fee applies only to invoices paid through the app. Bank transfer and cash carry
-              none. Card payments cost money on any software:{" "}
+              On top of the package, invoices paid by card through the app carry a 3.9% fee. Bank transfer and
+              cash carry none. Card payments cost money on any software:{" "}
               <a
                 href="https://stripe.com/gb/pricing"
                 target="_blank"
@@ -295,7 +297,7 @@ export default function SwitchPage() {
               href={APP_SIGNUP_URL}
               className="inline-flex items-center rounded-xl bg-paper px-5 py-3 text-[15px] font-semibold text-ink transition-opacity hover:opacity-90"
             >
-              Get started free
+              Get started
             </a>
             <Link
               href="/demo"
@@ -403,8 +405,8 @@ const VENDORS: {
   },
   {
     name: "TradePals",
-    price: "£0. 3.9% when a customer pays an invoice through the app",
-    sums: ["£0", "£0", "£0"],
+    price: "Business £59 a month for the whole firm, plus VAT. 3.9% on invoices paid by card through the app",
+    sums: ["£708", "£708", "£708"],
     emphasis: true,
   },
 ];

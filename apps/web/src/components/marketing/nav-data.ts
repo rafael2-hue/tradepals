@@ -109,7 +109,7 @@ export const LEGAL_LINKS: MarketingLink[] = [
 ];
 
 export const CTA = {
-  signup: { label: "Get started free", href: APP_SIGNUP_URL },
+  signup: { label: "Get started", href: APP_SIGNUP_URL },
   login: { label: "Log in", href: APP_LOGIN_URL },
   contact: { label: "Contact us", href: "/support" },
 } as const;

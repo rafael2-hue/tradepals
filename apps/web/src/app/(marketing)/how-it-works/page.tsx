@@ -5,6 +5,7 @@ import SectionHead from "@/components/marketing/SectionHead";
 import ShotFrame from "@/components/marketing/ShotFrame";
 import StatPanel, { Panel } from "@/components/marketing/StatPanel";
 import { APP_SIGNUP_URL } from "@/lib/links";
+import { PACKAGES } from "@/lib/packages";
 import { PLATFORM_FEE_PCT } from "@/lib/fees";
 
 /**
@@ -48,7 +49,7 @@ const FEE = `${PLATFORM_FEE_PCT.toFixed(1)}%`;
 
 export const metadata: Metadata = {
   title: "How TradePals works: one job, enquiry to paid",
-  description: `One electrical job through TradePals: enquiry, quote, certificate, invoice, paid. Free to use, ${FEE} when paid through the app.`,
+  description: `One electrical job through TradePals: enquiry, quote, certificate, invoice, paid. Business is £${PACKAGES.business.priceGbp} a month for the whole firm.`,
 };
 
 type Step = {
@@ -163,7 +164,7 @@ export default function HowItWorksPage() {
               href={APP_SIGNUP_URL}
               className="inline-flex items-center rounded-xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper transition-opacity hover:opacity-90"
             >
-              Get started free
+              Get started
             </Link>
             <Link
               href="/demo"
@@ -173,7 +174,7 @@ export default function HowItWorksPage() {
             </Link>
           </div>
           <p className="mt-4 text-[13px] leading-relaxed text-faint">
-            Free to use. {FEE} only when an invoice is paid through the app. iPhone and web today,
+            Business is £{PACKAGES.business.priceGbp} a month plus VAT for the whole firm. iPhone and web today,
             Android is not launched yet.
           </p>
         </div>
@@ -197,7 +198,7 @@ export default function HowItWorksPage() {
         <SectionHead
           eyebrow="Step 9 · Money"
           title={`The money goes to your bank, and we take ${FEE}.`}
-          lede="Payments settle into your firm's own bank account. We hold nothing."
+          lede="Payments settle into your firm's own bank account. We hold nothing. The fee is on top of your package."
         />
         <div className="mt-10">
           <StatPanel
@@ -206,10 +207,10 @@ export default function HowItWorksPage() {
               label: "taken when an invoice is paid through the app, and only then",
             }}
             stats={[
-              { figure: "£0", label: "a month. No subscription, no minimum" },
-              { figure: "£0", label: "per extra person" },
+              { figure: "£0", label: "on cash or bank transfer" },
+              { figure: "£0", label: "per extra person on Business" },
             ]}
-            note="Every feature is included for everyone. There are no plans and no tiers."
+            note={`Business is £${PACKAGES.business.priceGbp} a month plus VAT for the whole firm. See the pricing page for both packages.`}
           />
         </div>
       </Section>
@@ -257,7 +258,7 @@ export default function HowItWorksPage() {
               href={APP_SIGNUP_URL}
               className="inline-flex items-center rounded-xl bg-panel-ink px-5 py-3 text-[15px] font-semibold text-panel transition-opacity hover:opacity-90"
             >
-              Get started free
+              Get started
             </Link>
             <Link
               href="/demo"
