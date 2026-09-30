@@ -55,14 +55,14 @@ export default function CertificatesPage() {
               as="h1"
               eyebrow="Certificates and compliance"
               title="Certify on site, not at the kitchen table."
-              lede="Speak the details at the board, or photograph it and let AI draft the tables. You review and sign."
+              lede="Photograph the board and your test sheet and Capture fills in the certificate. You check each section and sign."
             />
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link href={APP_SIGNUP_URL} className={BTN_PRIMARY}>
                 Get started free
               </Link>
-              <Link href="/demo/tools" className={BTN_UTILITY}>
-                Try the live demo
+              <Link href="/demo/capture" className={BTN_UTILITY}>
+                Try Capture
               </Link>
             </div>
             <p className="mt-4 text-[13px] text-muted">
@@ -82,9 +82,9 @@ export default function CertificatesPage() {
         <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-14">
           <div>
             <SectionHead
-              eyebrow="Autofill with AI"
-              title="Speak it, or photograph the board."
-              lede="Talk to it like your apprentice and the boxes fill in. Photograph the board and you get a row per way."
+              eyebrow="Capture and voice autofill"
+              title="Photograph the board, or just say it."
+              lede="Capture reads the board, the circuit chart and your test sheet into a row per way, and flags anything it isn't sure of. Or talk to it like your apprentice and the boxes fill in."
             />
             <ul className="mt-8 space-y-3 text-[14px] leading-relaxed text-muted">
               <li>Defects come back with a code, a location and a recommended action.</li>

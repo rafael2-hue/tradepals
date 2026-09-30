@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
-export const alt = "TradePals — The voice-first business assistant for UK trades";
+export const alt = "TradePals — No more paperwork, thanks to AI";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -46,9 +46,9 @@ export default function OGImage() {
             letterSpacing: "-0.02em",
           }}
         >
-          Talk to your phone.
+          No more paperwork,
           <br />
-          Run your business.
+          thanks to AI.
         </div>
         <div
           style={{
@@ -59,7 +59,7 @@ export default function OGImage() {
             lineHeight: 1.45,
           }}
         >
-          Voice-first AI for UK electricians, plumbers and HVAC. Quote, invoice, certify — or pass it on and earn 10%. Everyone earns.
+          Photograph the board and your test sheet. TradePals fills in the certificate, and you check each section before it&apos;s saved.
         </div>
       </div>
     ),

@@ -12,6 +12,12 @@ export const metadata: Metadata = {
  */
 const ENTRIES = [
   {
+    date: "30 September 2026",
+    tag: "New",
+    title: "Capture fills the certificate from your photos.",
+    body: "Photograph the board, the circuit chart and your test sheet. Capture fills in the EICR, EIC or Minor Works, flags anything it isn't sure of, and saves it on the job once you've checked each section.",
+  },
+  {
     date: "2 July 2026",
     tag: "New",
     title: "SPARK, the office assistant, is here.",
