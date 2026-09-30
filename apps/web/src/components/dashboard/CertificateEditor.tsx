@@ -16,44 +16,13 @@ import {
   type CertEditFields,
   type CertObservationInput,
   type CertCircuitInput,
+  CIRCUIT_COLUMNS,
+  type CircuitColumnKind,
 } from "@/lib/certificates-types";
 
 const FIELD =
   "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 const LABEL = "text-[12px] text-faint";
-
-// WEB-445 — the full Generic Schedule of Test Results, one column per field the
-// PDF (`TestResultsSchedule` in cert-pdf/CertForms.tsx) renders, in the official
-// form's order. Entered as a wide horizontally-scrolling grid (founder's pick).
-type CircKind = "text" | "num" | "bool";
-const CIRCUIT_COLS: { key: keyof CertCircuitInput; label: string; kind: CircKind; w: string }[] = [
-  { key: "circuitNumber", label: "No.", kind: "num", w: "w-14" },
-  { key: "circuitDesignation", label: "Description", kind: "text", w: "w-44" },
-  { key: "overcurrentDevice", label: "OCPD BS(EN)", kind: "text", w: "w-28" },
-  { key: "ocpdType", label: "Type", kind: "text", w: "w-16" },
-  { key: "overcurrentRating", label: "Rating (A)", kind: "num", w: "w-20" },
-  { key: "breakingCapacity", label: "kA", kind: "num", w: "w-16" },
-  { key: "rcdPresent", label: "RCD?", kind: "bool", w: "w-14" },
-  { key: "rcdRating", label: "RCD IΔn (mA)", kind: "num", w: "w-24" },
-  { key: "maxZsPermitted", label: "Max Zs (Ω)", kind: "num", w: "w-24" },
-  { key: "referenceMethod", label: "Ref. method", kind: "text", w: "w-24" },
-  { key: "conductorSizeLive", label: "Live (mm²)", kind: "text", w: "w-20" },
-  { key: "conductorSizeCpc", label: "cpc (mm²)", kind: "text", w: "w-20" },
-  { key: "ringLine", label: "r₁ line", kind: "num", w: "w-20" },
-  { key: "ringNeutral", label: "rₙ neut", kind: "num", w: "w-20" },
-  { key: "ringCpc", label: "r₂ cpc", kind: "num", w: "w-20" },
-  { key: "continuityR1R2", label: "R₁+R₂ (Ω)", kind: "num", w: "w-24" },
-  { key: "continuityR2", label: "R₂ (Ω)", kind: "num", w: "w-20" },
-  { key: "testVoltage", label: "Test V", kind: "num", w: "w-16" },
-  { key: "insulationResistanceLN", label: "IR L-L (MΩ)", kind: "num", w: "w-24" },
-  { key: "insulationResistanceLPE", label: "IR L-E (MΩ)", kind: "num", w: "w-24" },
-  { key: "polarity", label: "Polarity", kind: "bool", w: "w-16" },
-  { key: "zs", label: "Zs meas (Ω)", kind: "num", w: "w-24" },
-  { key: "rcdTripTime", label: "Disc. (ms)", kind: "num", w: "w-20" },
-  { key: "rcdButton", label: "RCD btn", kind: "text", w: "w-20" },
-  { key: "afddButton", label: "AFDD btn", kind: "text", w: "w-20" },
-  { key: "observations", label: "Remarks", kind: "text", w: "w-40" },
-];
 
 /** A fresh, empty circuit row (all required strings present, numbers left unset). */
 function emptyCircuit(): CertCircuitInput {
@@ -167,7 +136,7 @@ export default function CertificateEditor({
     }));
   }
   /** Write one grid cell, coercing numeric columns (blank → undefined). */
-  function setCell(i: number, key: keyof CertCircuitInput, kind: CircKind, raw: string) {
+  function setCell(i: number, key: keyof CertCircuitInput, kind: CircuitColumnKind, raw: string) {
     if (kind === "num") {
       const n = raw.trim() === "" ? undefined : Number(raw);
       setCircuit(i, { [key]: n == null || Number.isNaN(n) ? undefined : n } as Partial<CertCircuitInput>);
@@ -301,7 +270,7 @@ export default function CertificateEditor({
             <table className="w-max border-separate border-spacing-0">
               <thead>
                 <tr>
-                  {CIRCUIT_COLS.map((col) => (
+                  {CIRCUIT_COLUMNS.map((col) => (
                     <th key={col.key} className="whitespace-nowrap px-1 pb-2 text-left text-[11px] font-medium text-faint">
                       {col.label}
                     </th>
@@ -312,7 +281,7 @@ export default function CertificateEditor({
               <tbody>
                 {f.circuits.map((c, i) => (
                   <tr key={i}>
-                    {CIRCUIT_COLS.map((col) => (
+                    {CIRCUIT_COLUMNS.map((col) => (
                       <td key={col.key} className="px-0.5 py-0.5 align-middle">
                         {col.kind === "bool" ? (
                           <div className={`flex ${col.w} items-center justify-center`}>

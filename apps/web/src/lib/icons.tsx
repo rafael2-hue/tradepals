@@ -112,6 +112,7 @@ import {
   Lightbulb as _Lightbulb,
   Lightning as _Lightning,
   Cube as _Cube,
+  Camera as _Camera,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -199,6 +200,7 @@ export const ChatCircleText = reg(_ChatCircleText);
 export const StickyNote = reg(_StickyNote);
 export const Trash2 = reg(_Trash2);
 export const Upload = reg(_Upload);
+export const Camera = reg(_Camera);
 export const Users2 = reg(_Users2);
 export const Activity = reg(_Activity);
 export const Calendar = reg(_Calendar);

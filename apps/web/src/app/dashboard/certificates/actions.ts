@@ -5,8 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { callGeminiJSON } from "@/lib/gemini";
+import { CERT_EXTRACT_JSON_SHAPE, parseCertEditFields } from "@/lib/cert-extract";
 import { resolveCustomerName, resolveCustomerPhone, resolveCustomerEmail, type JobCustomerFields } from "@/lib/job-customer";
-import { CERT_TYPE_META, newCertReference, SUPPLY_PARTICULAR_KEYS, type CertEditFields, type CertObservationInput, type CertCircuitInput, type CertStatus, type CertType } from "@/lib/certificates-types";
+import { CERT_TYPE_META, newCertReference, SUPPLY_PARTICULAR_KEYS, type CertEditFields, type CertStatus, type CertType } from "@/lib/certificates-types";
 import { specialistSpec, type SpecialistTypeData, type SpecialistCertType } from "@/lib/specialist-certs";
 import { trackServer } from "@/lib/analytics/server";
 
@@ -374,75 +375,6 @@ export async function unlinkCertFromCustomer(certId: string): Promise<{ error: s
   return { error: null };
 }
 
-/** Shared parse of a Gemini cert-extraction payload → the editable field subset.
- *  Private helper (not a server action) reused by the scan + voice/AI autofill. */
-function parseCertEditFields(parsed: Record<string, unknown>): Partial<CertEditFields> {
-  const str = (k: string) => (typeof parsed[k] === "string" && (parsed[k] as string).trim() ? (parsed[k] as string).trim() : undefined);
-  const num = (v: unknown) => (v == null || v === "" ? undefined : Number(v));
-  const fields: Partial<CertEditFields> = {};
-  for (const k of [
-    "certificate_number",
-    "certification_body",
-    "overall_condition",
-    "client_name",
-    "client_address",
-    "installation_address",
-    "installation_description",
-    "contractor_name",
-    "contractor_registration",
-    "inspector_name",
-    "supply_type",
-    "earthing_type",
-    "date_of_inspection",
-    "date_of_next_inspection",
-    "overall_comments",
-  ] as const) {
-    const v = str(k);
-    if (v !== undefined) (fields as Record<string, unknown>)[k] = v;
-  }
-  if (Array.isArray(parsed.observations)) {
-    fields.observations = (parsed.observations as Record<string, unknown>[]).map((o): CertObservationInput => ({
-      code: String(o.code ?? ""),
-      description: String(o.description ?? ""),
-      location: String(o.location ?? ""),
-      recommendation: String(o.recommendation ?? ""),
-    }));
-  }
-  if (Array.isArray(parsed.circuits)) {
-    fields.circuits = (parsed.circuits as Record<string, unknown>[]).map((c): CertCircuitInput => ({
-      circuitNumber: num(c.circuitNumber),
-      circuitDesignation: String(c.circuitDesignation ?? ""),
-      typeOfWiring: String(c.typeOfWiring ?? ""),
-      referenceMethod: String(c.referenceMethod ?? ""),
-      overcurrentDevice: String(c.overcurrentDevice ?? ""),
-      overcurrentRating: num(c.overcurrentRating),
-      conductorSizeLive: String(c.conductorSizeLive ?? ""),
-      conductorSizeCpc: String(c.conductorSizeCpc ?? ""),
-      rcdPresent: Boolean(c.rcdPresent),
-      rcdRating: num(c.rcdRating),
-      rcdTripTime: num(c.rcdTripTime),
-      continuityR1R2: num(c.continuityR1R2),
-      continuityR2: num(c.continuityR2),
-      insulationResistanceLN: num(c.insulationResistanceLN),
-      insulationResistanceLPE: num(c.insulationResistanceLPE),
-      zs: num(c.zs),
-      ipf: num(c.ipf),
-      ocpdType: String(c.ocpdType ?? ""),
-      breakingCapacity: num(c.breakingCapacity),
-      maxZsPermitted: num(c.maxZsPermitted),
-      ringLine: num(c.ringLine),
-      ringNeutral: num(c.ringNeutral),
-      ringCpc: num(c.ringCpc),
-      testVoltage: num(c.testVoltage),
-      rcdButton: String(c.rcdButton ?? ""),
-      afddButton: String(c.afddButton ?? ""),
-      polarity: Boolean(c.polarity),
-      observations: String(c.observations ?? ""),
-    }));
-  }
-  return fields;
-}
-
 /**
  * Multimodal cert autofill (WEB-369) — fill an EICR/EIC/MEIWC from a spoken/typed
  * description AND/OR a photo (paper cert, consumer-unit board, circuit labels) via
@@ -473,7 +405,7 @@ export async function autofillCertificate(input: {
       : null,
     "For the Schedule of Test Results, output ONE 'circuits' row per circuit / way on the consumer unit or circuit chart, in circuit-number order — read the board, the circuit labels and any paper schedule, and fill every column you can; omit only values you genuinely can't determine.",
     "Return ONLY a JSON object (no markdown) with any of these keys you can determine; OMIT keys you can't:",
-    '{"certificate_number": string, "certification_body": string, "overall_condition": "satisfactory"|"unsatisfactory", "client_name": string, "client_address": string, "installation_address": string, "installation_description": string, "contractor_name": string, "contractor_registration": string, "inspector_name": string, "supply_type": string, "earthing_type": string, "date_of_inspection": "YYYY-MM-DD", "date_of_next_inspection": "YYYY-MM-DD", "overall_comments": string, "observations": [{"code": "C1"|"C2"|"C3"|"FI", "description": string, "location": string, "recommendation": string}], "circuits": [{"circuitNumber": number, "circuitDesignation": string, "overcurrentDevice": string (protective device BS EN no.), "ocpdType": string (B/C/D), "overcurrentRating": number (amps), "breakingCapacity": number (kA), "rcdPresent": boolean, "rcdRating": number (mA), "maxZsPermitted": number (ohms), "referenceMethod": string, "conductorSizeLive": string (mm2), "conductorSizeCpc": string (mm2), "ringLine": number, "ringNeutral": number, "ringCpc": number, "continuityR1R2": number, "continuityR2": number, "testVoltage": number (volts), "insulationResistanceLN": number (Mohms, live-live), "insulationResistanceLPE": number (Mohms, live-earth), "polarity": boolean, "zs": number (ohms, measured), "rcdTripTime": number (ms), "rcdButton": string, "afddButton": string, "observations": string}]}',
+    CERT_EXTRACT_JSON_SHAPE,
   ]
     .filter(Boolean)
     .join("\n");

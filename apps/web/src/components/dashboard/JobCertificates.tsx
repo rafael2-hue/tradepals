@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, ChevronDown, ShieldCheck, X } from "@/lib/icons";
+import { Plus, ChevronDown, ShieldCheck, X, Camera } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { StatusBadge } from "./StatusBadge";
 import { buttonClass } from "./Button";
@@ -82,28 +82,37 @@ export default function JobCertificates({
         <div>
           <ShieldCheck className="mb-2 h-5 w-5 text-faint" strokeWidth={1.7} />
           <p className="text-[13px] font-medium text-ink">No certificate linked yet</p>
-          <p className="mt-1 text-[12px] text-faint">Attach an existing certificate to this job below.</p>
+          <p className="mt-1 text-[12px] text-faint">
+            Capture one from photos of the board and your test sheet, or attach an existing certificate below.
+          </p>
         </div>
       )}
 
-      {linkableCerts.length > 0 ? (
-        <Menu>
-          <MenuButton className={ADD} disabled={pending}>
-            <Plus className="h-3.5 w-3.5" /> Add certificate <ChevronDown className="h-3.5 w-3.5" />
-          </MenuButton>
-          <MenuItems align="start" width={240} className="max-h-64 overflow-y-auto">
-            {linkableCerts.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => run(() => linkCertToJob(jobId, c.id))}
-                className="flex w-full px-4 py-2 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"
-              >
-                {c.type}
-              </button>
-            ))}
-          </MenuItems>
-        </Menu>
-      ) : null}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {/* Capture — photos → a filled, checked certificate, saved back onto this job. */}
+        <Link href={`/dashboard/capture?job=${jobId}`} className={ADD}>
+          <Camera className="h-3.5 w-3.5" /> Capture from photos
+        </Link>
+
+        {linkableCerts.length > 0 ? (
+          <Menu>
+            <MenuButton className={ADD} disabled={pending}>
+              <Plus className="h-3.5 w-3.5" /> Add certificate <ChevronDown className="h-3.5 w-3.5" />
+            </MenuButton>
+            <MenuItems align="start" width={240} className="max-h-64 overflow-y-auto">
+              {linkableCerts.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => run(() => linkCertToJob(jobId, c.id))}
+                  className="flex w-full px-4 py-2 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"
+                >
+                  {c.type}
+                </button>
+              ))}
+            </MenuItems>
+          </Menu>
+        ) : null}
+      </div>
     </div>
   );
 }

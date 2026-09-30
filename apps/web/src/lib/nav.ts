@@ -20,6 +20,7 @@ import {
   SlidersHorizontal,
   CreditCard,
   LayoutTemplate,
+  Camera,
   type LucideIcon,
 } from "@/lib/icons";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
@@ -49,6 +50,19 @@ const NAV: NavItem[] = [
   // Home was removed (WEB-465) — Inbox is now the landing surface and the top item
   // of the sidebar. SPARK moved off the old Home command bar to a global "Ask SPARK"
   // launcher in the sidebar (see AppShell). Revisit Home only if customers ask.
+  // Capture (Sept 2026) — photos of the board, chart and test sheet → AI fills the
+  // certificate → the electrician checks each section → saved on the job. The feature
+  // the product is sold on, so it leads the sidebar (and so the phone tab bar, which
+  // takes the first four items — Capture is the on-site action). It creates
+  // certificates, so it rides the same `use_certificates` capability as Certificates.
+  {
+    href: "/dashboard/capture",
+    label: "Capture",
+    icon: Camera,
+    ticket: "CAPTURE",
+    section: "primary",
+    show: (a) => a.can("use_certificates"),
+  },
   { href: "/dashboard/inbox", label: "Inbox", icon: Inbox, ticket: "WEB-97", section: "primary" },
   // Schedule sits directly under Inbox, above Workspace (WEB-129). All staff (WEB-201):
   // an employee sees only their own jobs; an admin sees everyone + a per-engineer filter.
