@@ -46,10 +46,10 @@ export type ReviewHandlers = {
   onCheck: (id: CaptureSectionId, value: boolean) => void;
 };
 
-const QUIET =
+export const QUIET =
   "w-full rounded-md border px-2.5 text-[13px] font-medium text-ink outline-none transition-colors placeholder:font-normal placeholder:text-faint focus:border-ink/40 focus:bg-paper";
-const CALM = "border-transparent bg-canvas hover:border-line";
-const FLAGGED = "border-amber-500/70 bg-canvas";
+export const CALM = "border-transparent bg-canvas hover:border-line";
+export const FLAGGED = "border-amber-500/70 bg-canvas";
 const LABEL = "text-[12px] text-faint";
 
 /** Which section each open flag belongs to. */
@@ -234,23 +234,25 @@ function ReviewSection({
   );
 }
 
-function FlagNote({ reason, onResolve }: { reason: string; onResolve: () => void }) {
+export function FlagNote({ reason, onResolve }: { reason: string; onResolve: () => void }) {
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-amber-600">
-      <Warning className="h-3 w-3 shrink-0" />
-      <span>{reason}</span>
-      <button
-        type="button"
-        onClick={onResolve}
-        className="font-medium text-muted underline decoration-line underline-offset-2 transition-colors hover:text-ink"
-      >
-        It&apos;s right
-      </button>
+    <p className="flex items-start gap-2 text-[11.5px] leading-snug text-amber-600">
+      <Warning className="mt-[1px] h-3 w-3 shrink-0" />
+      <span className="min-w-0">
+        {reason}{" "}
+        <button
+          type="button"
+          onClick={onResolve}
+          className="ml-1 whitespace-nowrap font-medium text-muted underline decoration-line underline-offset-2 transition-colors hover:text-ink"
+        >
+          It&apos;s right
+        </button>
+      </span>
     </p>
   );
 }
 
-function ReviewField({
+export function ReviewField({
   def,
   value,
   flag,
@@ -433,7 +435,7 @@ function CircuitsTable({
 
 /* ── Observations ──────────────────────────────────────────────────────────── */
 
-function Observations({
+export function Observations({
   items,
   onObservation,
   onAddObservation,

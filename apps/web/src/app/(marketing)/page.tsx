@@ -125,9 +125,9 @@ export default function Home() {
           visualSide="right"
           items={[
             {
-              title: "Nothing is saved until you've checked it",
-              body: "Installation, supply, circuits and observations. Look over each one, tap Looks right, and move on. Complete only unlocks when all four are done.",
-              visual: <Shot src="/capture/shots/checking.jpg" alt="Capture's review with two of four sections checked" />,
+              title: "Swipe through it, card by card",
+              body: "A card for the installation, the supply, each circuit and the observations. The numbers are big and the checks are marked, so a glance is enough: swipe right if it looks right. Nothing is saved until every card is checked.",
+              visual: <Shot src="/capture/shots/checking.jpg" alt="A circuit card in Capture's checker, with Zs against its limit and a flagged reading" />,
             },
             {
               title: "Anything unclear is flagged",
@@ -135,9 +135,9 @@ export default function Home() {
               visual: <FlagVisual />,
             },
             {
-              title: "Fix any value in place",
-              body: "Tap it, change it, done. Your photos sit beside the form, so you can compare as you go.",
-              visual: <PhoneShot src="/capture/shots/phone-review.jpg" alt="Checking the supply and earthing section on a phone" />,
+              title: "Fix anything in a tap",
+              body: "Swipe left or tap Fix and the card turns into its boxes. Change the value, tap Done, carry on. Your photos are there to compare against.",
+              visual: <PhoneShot src="/capture/shots/phone-review.jpg" alt="Checking a circuit card on a phone" />,
             },
             {
               title: "Your photos aren't used to train our models",
@@ -196,13 +196,13 @@ export default function Home() {
             },
             {
               title: "Check it before you leave site",
-              body: "Every section fits a phone screen, so the certificate is done before you pack up.",
-              visual: <PhoneShot src="/capture/shots/phone-review.jpg" alt="Checking a section on a phone" />,
+              body: "Each card fits a phone screen and a thumb, so the certificate is done before you pack up.",
+              visual: <PhoneShot src="/capture/shots/phone-review.jpg" alt="Checking a circuit card on a phone" />,
             },
             {
               title: "The office sees it straight away",
               body: "It's saved to the job on your account, on the web and in the iPhone app.",
-              visual: <PhoneShot src="/capture/shots/phone-checked.jpg" alt="Every section checked, ready to save to the job" />,
+              visual: <PhoneShot src="/capture/shots/phone-checked.jpg" alt="Every card checked, ready to save to the job" />,
             },
           ]}
         />
@@ -324,7 +324,7 @@ const FAQ = [
   },
   {
     q: "What if it reads something wrong?",
-    a: "Nothing is saved until you've checked every section. Anything the AI wasn't sure of, like a smudged reading or two numbers for one test, is flagged, and you can change any value in place before you complete it.",
+    a: "Nothing is saved until you've checked every card. Anything the AI wasn't sure of, like a smudged reading or two numbers for one test, is flagged on the card, and you can fix any value before you complete it.",
   },
   {
     q: "Which certificates can Capture fill?",

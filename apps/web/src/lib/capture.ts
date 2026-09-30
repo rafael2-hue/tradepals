@@ -254,3 +254,71 @@ export function parseCaptureChecks(raw: unknown, circuitCount: number): CaptureC
   }
   return out;
 }
+
+/* ── Card checker ──────────────────────────────────────────────────────────────
+ * The review as a deck of cards: one for the installation, one for supply and
+ * earthing, one per circuit, one for observations. Each card is signed off on its
+ * own (swipe right / "Looks right"), so checking is a glance per card, not a read
+ * of the whole form. The list view signs off whole sections, which maps onto the
+ * same card ids — the two views share one checked state.
+ */
+
+export type CaptureCard =
+  | { id: "installation"; kind: "installation" }
+  | { id: "supply"; kind: "supply" }
+  | { id: string; kind: "circuit"; row: number }
+  | { id: "circuits-empty"; kind: "circuits-empty" }
+  | { id: "observations"; kind: "observations" };
+
+export const circuitCardId = (row: number) => `circuit:${row}`;
+
+export function buildCards(f: CertEditFields): CaptureCard[] {
+  const circuits: CaptureCard[] = f.circuits.length
+    ? f.circuits.map((_, row) => ({ id: circuitCardId(row), kind: "circuit" as const, row }))
+    : [{ id: "circuits-empty", kind: "circuits-empty" }];
+  return [{ id: "installation", kind: "installation" }, { id: "supply", kind: "supply" }, ...circuits, { id: "observations", kind: "observations" }];
+}
+
+/** The card ids that make up a list-view section. */
+export function cardIdsForSection(id: CaptureSectionId, f: CertEditFields): string[] {
+  if (id !== "circuits") return [id];
+  return f.circuits.length ? f.circuits.map((_, row) => circuitCardId(row)) : ["circuits-empty"];
+}
+
+/** The card a flag key belongs to (`f:field` or `c:row:column`). */
+export function cardOfFlag(key: string): string {
+  if (key.startsWith("c:")) return circuitCardId(Number(key.split(":")[1]));
+  return sectionOfField(key.slice(2) as keyof CertEditFields);
+}
+
+/**
+ * At-a-glance checks the card shows as marks, so a bad reading stands out without
+ * reading every number. Deliberately conservative — they help the eye, they don't
+ * replace the electrician's judgement:
+ *   • Zs against the max Zs on the row: over it = fail; above 80% of it = close
+ *     (the usual allowance for conductor temperature when comparing a measured
+ *     value with the tabulated maximum); otherwise pass.
+ *   • Insulation resistance: under 1 MΩ = fail (BS 7671's minimum for a 500 V test).
+ *   • RCD time: up to 40 ms passes at any test current; over 300 ms fails; in
+ *     between it depends on the test, so no mark.
+ */
+export type ReadingStatus = "pass" | "close" | "fail" | "none";
+
+export function zsStatus(zs?: number, max?: number): ReadingStatus {
+  if (zs == null || max == null || !Number.isFinite(zs) || !Number.isFinite(max) || max <= 0) return "none";
+  if (zs > max) return "fail";
+  if (zs > max * 0.8) return "close";
+  return "pass";
+}
+
+export function irStatus(ir?: number): ReadingStatus {
+  if (ir == null || !Number.isFinite(ir)) return "none";
+  return ir < 1 ? "fail" : "pass";
+}
+
+export function rcdStatus(ms?: number): ReadingStatus {
+  if (ms == null || !Number.isFinite(ms)) return "none";
+  if (ms <= 40) return "pass";
+  if (ms > 300) return "fail";
+  return "none";
+}

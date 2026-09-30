@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { CheckCircle, Circle, ShieldCheck } from "@/lib/icons";
+import { Check, CheckCircle, ShieldCheck } from "@/lib/icons";
 import { cn } from "@/lib/cn";
 
 /**
@@ -17,47 +17,73 @@ const SAMPLE_PHOTOS = [
   { src: "/capture/sample-sheet.svg", alt: "Photo of a handwritten test sheet" },
 ];
 
-const SECTIONS: { title: string; note: string; done: boolean }[] = [
-  { title: "Installation", note: "Flat 2, 2 Crescent Ct", done: true },
-  { title: "Supply and earthing", note: "TN-C-S · Ze 0.24 Ω", done: true },
-  { title: "Board and circuits", note: "9 circuits · 1 to check", done: false },
-  { title: "Observations", note: "2 × C3", done: false },
-];
-
-/** Photos going in, a certificate being checked coming out. */
+/** Photos going in, a circuit card being swiped right coming out — the checker at a glance. */
 export function HeroVisual({ className }: { className?: string }) {
   return (
-    <div className={cn("relative mx-auto w-full max-w-[540px] pb-16 sm:pb-20", className)}>
-      <div className="relative ml-auto w-[92%] rounded-2xl border border-line bg-paper p-5 shadow-lift sm:p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-[12px] text-faint">EICR · read from 3 photos</p>
-            <p className="mt-0.5 text-[16px] font-semibold text-ink">Check each section</p>
+    <div className={cn("relative mx-auto w-full max-w-[540px] pb-20 sm:pb-24", className)}>
+      <div className="relative ml-auto w-[92%]">
+        {/* Progress through the deck: checked · this card · still to check. */}
+        <div className="mb-4 flex items-center gap-3" aria-hidden>
+          <div className="flex flex-1 gap-1">
+            {Array.from({ length: 12 }, (_, i) => (
+              <span key={i} className={cn("h-1.5 flex-1 rounded-sm", i < 3 ? "bg-ink" : i === 3 ? "bg-muted" : "bg-line")} />
+            ))}
           </div>
-          <span className="shrink-0 rounded-md bg-ink px-2.5 py-1 text-[12px] font-medium text-paper">2 of 4 checked</span>
+          <span className="text-[12px] font-medium text-muted">3 / 12</span>
         </div>
 
-        <ul className="mt-4 space-y-1">
-          {SECTIONS.map((s) => (
-            <li key={s.title} className="flex items-center gap-3 rounded-lg px-2 py-2">
-              {s.done ? (
-                <CheckCircle className="h-[18px] w-[18px] shrink-0 text-ink" weight="fill" />
-              ) : (
-                <Circle className="h-[18px] w-[18px] shrink-0 text-faint" />
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-medium text-ink">{s.title}</span>
-                <span className="block truncate text-[12.5px] text-muted">{s.note}</span>
-              </span>
-              <span className="shrink-0 text-[12px] font-medium text-faint">{s.done ? "Checked" : "To check"}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="relative">
+          {/* The rest of the deck behind it. */}
+          <div aria-hidden className="absolute inset-x-8 -bottom-6 top-6 rounded-2xl border border-line bg-paper" />
+          <div aria-hidden className="absolute inset-x-4 -bottom-3 top-3 rounded-2xl border border-line bg-paper" />
 
-        <FlagRow className="mt-3" />
+          {/* The card, mid-swipe. */}
+          <div className="relative translate-x-2 rotate-[2deg] rounded-2xl border border-line bg-paper p-5 shadow-lift sm:p-6">
+            <span className="absolute left-5 top-5 flex -rotate-6 items-center gap-1.5 rounded-md border-2 border-ink bg-paper px-2.5 py-1 text-[12px] font-bold uppercase tracking-wide text-ink">
+              <Check className="h-3.5 w-3.5" /> Looks right
+            </span>
+            <p className="mt-9 text-[12px] font-medium text-faint">Circuit 2</p>
+            <p className="text-[19px] font-semibold tracking-[-0.01em] text-ink">Kitchen sockets (ring)</p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {["B32", "RCD 30 mA", "2.5 / 1.5 mm²"].map((c) => (
+                <span key={c} className="rounded-md border border-line bg-canvas px-2 py-1 text-[12.5px] font-semibold text-ink">
+                  {c}
+                </span>
+              ))}
+            </div>
+            <div className="mt-4 rounded-lg border border-line bg-canvas px-3.5 py-3">
+              <div className="flex items-center justify-between text-[11.5px] text-faint">
+                <span className="font-medium">Zs measured</span>
+                <span className="flex items-center gap-1.5">
+                  max 1.37 Ω <CheckCircle className="h-4 w-4 text-ink" weight="fill" />
+                </span>
+              </div>
+              <p className="mt-0.5 text-[24px] font-semibold leading-tight text-ink">0.45 Ω</p>
+              <div className="relative mt-2 h-1.5 rounded-sm bg-line">
+                <div className="absolute inset-y-0 left-0 w-[33%] rounded-sm bg-ink" />
+                <div className="absolute -top-0.5 left-[80%] h-2.5 w-px bg-muted" />
+              </div>
+            </div>
+            <div className="mt-2.5 grid grid-cols-3 gap-2">
+              {[
+                ["R1+R2", "0.21 Ω"],
+                ["IR", ">999 MΩ"],
+                ["RCD", "18 ms"],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-lg border border-line bg-canvas px-2.5 py-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-faint">{label}</span>
+                    <CheckCircle className="h-3.5 w-3.5 text-ink" weight="fill" />
+                  </div>
+                  <p className="mt-0.5 text-[15px] font-semibold text-ink">{value}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* The photos, fanned under the corner of the card. */}
+      {/* The photos, fanned under the corner of the deck. */}
       <div className="absolute bottom-0 left-0 flex">
         {SAMPLE_PHOTOS.map((p, i) => (
           <div

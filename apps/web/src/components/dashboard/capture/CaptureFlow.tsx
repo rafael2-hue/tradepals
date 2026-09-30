@@ -7,6 +7,7 @@ import Button, { buttonClass } from "../Button";
 import { HeaderSlot } from "../HeaderSlot";
 import PreviewOverlay from "../PreviewOverlay";
 import CaptureReview from "./CaptureReview";
+import CaptureCards from "./CaptureCards";
 import { toast } from "@/lib/toast";
 import { createClient } from "@/lib/supabase/client";
 import { addDocument } from "@/app/dashboard/documents/actions";
@@ -17,12 +18,15 @@ import {
   CAPTURE_CERT_OPTIONS,
   CAPTURE_MAX_PHOTOS,
   CAPTURE_SECTIONS,
+  buildCards,
+  cardIdsForSection,
+  cardOfFlag,
   cellKey,
   checkKey,
+  circuitCardId,
   emptyCertEditFields,
   fieldKey,
   mergeCaptureFields,
-  sectionOfField,
   type CaptureCertType,
   type CaptureJobOption,
   type CaptureResult,
@@ -89,7 +93,10 @@ export default function CaptureFlow({
   );
   const [fields, setFields] = useState<CertEditFields>(emptyCertEditFields);
   const [flags, setFlags] = useState<Record<string, string>>({});
-  const [checked, setChecked] = useState<CaptureSectionId[]>([]);
+  // Signed-off cards (lib/capture buildCards ids). The list view's sections map
+  // onto the same ids, so both views share one checked state.
+  const [checked, setChecked] = useState<string[]>([]);
+  const [view, setView] = useState<"cards" | "list">("cards");
   const [viewing, setViewing] = useState<number | null>(null);
   const [keepPhotos, setKeepPhotos] = useState(true);
   const [dragging, setDragging] = useState(false);
@@ -99,7 +106,12 @@ export default function CaptureFlow({
   const libraryInput = useRef<HTMLInputElement>(null);
 
   const job = jobs.find((j) => j.id === jobId) ?? null;
-  const allChecked = CAPTURE_SECTIONS.every((s) => checked.includes(s.id));
+  const cards = buildCards(fields);
+  const allChecked = cards.every((c) => checked.includes(c.id));
+  const checkedCount = cards.filter((c) => checked.includes(c.id)).length;
+  const checkedSections = CAPTURE_SECTIONS.filter((s) =>
+    cardIdsForSection(s.id, fields).every((id) => checked.includes(id)),
+  ).map((s) => s.id);
   const certLabel = CERT_TYPE_META[certType].label;
 
   // Object URLs for chosen photos are released when the page goes away.
@@ -235,10 +247,18 @@ export default function CaptureFlow({
           },
         ],
       }));
-      setChecked((c) => c.filter((id) => id !== "circuits"));
     },
     onRemoveCircuit: (row: number) => {
       setFields((p) => ({ ...p, circuits: p.circuits.filter((_, i) => i !== row) }));
+      // Circuit cards are keyed by row too — drop the removed one, shift the rest up.
+      setChecked((prev) =>
+        prev.flatMap((id) => {
+          if (!id.startsWith("circuit:")) return [id];
+          const i = Number(id.slice(8));
+          if (i === row) return [];
+          return [circuitCardId(i > row ? i - 1 : i)];
+        }),
+      );
       // Flags are keyed by row index — drop the removed row's and shift the rest up.
       setFlags((prev) => {
         const next: Record<string, string> = {};
@@ -266,20 +286,15 @@ export default function CaptureFlow({
     },
     onRemoveObservation: (i: number) => setFields((p) => ({ ...p, observations: p.observations.filter((_, x) => x !== i) })),
     onResolve: resolve,
-    onCheck: (id: CaptureSectionId, value: boolean) => {
-      setChecked((c) => (value ? [...c.filter((x) => x !== id), id] : c.filter((x) => x !== id)));
-      if (value) {
-        // Signing a section off confirms the flagged values in it too.
-        setFlags((prev) =>
-          Object.fromEntries(
-            Object.entries(prev).filter(([k]) =>
-              k.startsWith("c:") ? id !== "circuits" : sectionOfField(k.slice(2) as keyof CertEditFields) !== id,
-            ),
-          ),
-        );
-      }
-    },
+    // List view: a whole section at once.
+    onCheck: (id: CaptureSectionId, value: boolean) => setCards(cardIdsForSection(id, fields), value),
   };
+
+  /** Sign cards off (or undo). Signing a card off confirms the flagged values on it. */
+  function setCards(ids: string[], value: boolean) {
+    setChecked((c) => (value ? [...c.filter((x) => !ids.includes(x)), ...ids] : c.filter((x) => !ids.includes(x))));
+    if (value) setFlags((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !ids.includes(cardOfFlag(k)))));
+  }
 
   /* ── 4 · Complete ───────────────────────────────────────────────────────── */
 
@@ -364,8 +379,8 @@ export default function CaptureFlow({
           </Button>
         ) : step === "review" || saving ? (
           <>
-            <span className="hidden text-[12px] font-medium text-muted sm:inline">
-              {checked.length} of {CAPTURE_SECTIONS.length} checked
+            <span className="hidden text-[12px] font-medium tabular-nums text-muted sm:inline">
+              {checkedCount} of {cards.length} checked
             </span>
             <Button onClick={backToPhotos} disabled={saving}>
               <ArrowLeft className="h-3.5 w-3.5" /> Photos
@@ -374,7 +389,7 @@ export default function CaptureFlow({
               variant="primary"
               onClick={complete}
               disabled={!allChecked || saving}
-              title={allChecked ? undefined : "Check each section first"}
+              title={allChecked ? undefined : "Check every card first"}
             >
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
               {job ? "Complete & save to job" : "Complete & save"}
@@ -561,9 +576,43 @@ export default function CaptureFlow({
 
       {step === "review" || saving ? (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-8 pb-10 lg:grid-cols-[minmax(0,1fr)_200px]">
-          <CaptureReview fields={fields} flags={flags} checked={checked} photoCount={photos.length} {...handlers} />
+          <div className="min-w-0">
+            {/* Cards to swipe through (default), or the whole form as a list. */}
+            <div className="mb-5 inline-flex rounded-lg border border-line bg-canvas p-0.5" role="tablist" aria-label="Review view">
+              {(["cards", "list"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v}
+                  onClick={() => setView(v)}
+                  className={`rounded-md px-3 py-1 text-[12.5px] font-medium transition-colors ${
+                    view === v ? "bg-paper text-ink shadow-button" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {v === "cards" ? "Cards" : "List"}
+                </button>
+              ))}
+            </div>
+            {view === "cards" ? (
+              <CaptureCards
+                fields={fields}
+                flags={flags}
+                checked={checked}
+                onCheckCard={(id, value) => setCards([id], value)}
+                onComplete={complete}
+                completeLabel={job ? "Complete & save to job" : "Complete & save"}
+                saving={saving}
+                {...handlers}
+              />
+            ) : (
+              <CaptureReview fields={fields} flags={flags} checked={checkedSections} photoCount={photos.length} {...handlers} />
+            )}
+          </div>
 
-          <aside className="order-first lg:order-none">
+          {/* Beside the review on a desktop; under the deck on a phone, so the card
+              you're checking is the first thing on screen. */}
+          <aside>
             <div className="space-y-2 lg:sticky lg:top-0">
               <p className={LABEL}>Your photos</p>
               <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
