@@ -255,12 +255,12 @@ export function parseCaptureChecks(raw: unknown, circuitCount: number): CaptureC
   return out;
 }
 
-/* ── Card checker ──────────────────────────────────────────────────────────────
- * The review as a deck of cards: one for the installation, one for supply and
- * earthing, one per circuit, one for observations. Each card is signed off on its
- * own (swipe right / "Looks right"), so checking is a glance per card, not a read
- * of the whole form. The list view signs off whole sections, which maps onto the
- * same card ids — the two views share one checked state.
+/* ── The parts the step-through checker ticks ──────────────────────────────────
+ * The certificate in parts: the installation, supply and earthing, one per circuit,
+ * the observations. Each part is ticked on its own (CaptureSteps), so checking is a
+ * glance per part, not a read of the whole form. The whole-form view ticks whole
+ * sections, which maps onto the same part ids — the two views share one checked
+ * state. (Types keep their older "card" names.)
  */
 
 export type CaptureCard =

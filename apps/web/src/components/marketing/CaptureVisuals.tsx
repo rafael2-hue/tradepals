@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Check, CheckCircle, ShieldCheck } from "@/lib/icons";
+import { Check, CheckCircle, Pencil, ShieldCheck } from "@/lib/icons";
 import { cn } from "@/lib/cn";
 
 /**
@@ -17,56 +17,56 @@ const SAMPLE_PHOTOS = [
   { src: "/capture/sample-sheet.svg", alt: "Photo of a handwritten test sheet" },
 ];
 
-/** Photos going in, a circuit card being swiped right coming out — the checker at a glance. */
+/**
+ * Photos going in, the certificate filling in one part at a time coming out: two
+ * parts ticked, the third open with its tick and pen. Ink, not green — the
+ * marketing palette has no green (scripts/verify-marketing.mjs).
+ */
 export function HeroVisual({ className }: { className?: string }) {
   return (
     <div className={cn("relative mx-auto w-full max-w-[540px] pb-20 sm:pb-24", className)}>
-      <div className="relative ml-auto w-[92%]">
-        {/* Progress through the deck: checked · this card · still to check. */}
-        <div className="mb-4 flex items-center gap-3" aria-hidden>
-          <div className="flex flex-1 gap-1">
-            {Array.from({ length: 12 }, (_, i) => (
-              <span key={i} className={cn("h-1.5 flex-1 rounded-sm", i < 3 ? "bg-ink" : i === 3 ? "bg-muted" : "bg-line")} />
-            ))}
+      <div className="relative ml-auto w-[92%] rounded-2xl border border-line bg-paper shadow-lift">
+        {/* Head of the sheet. */}
+        <div className="px-5 pb-3.5 pt-4 sm:px-6" aria-hidden>
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-[13.5px] font-semibold text-ink">Condition Report</p>
+            <span className="text-[11.5px] font-medium text-muted">3 of 12 checked</span>
           </div>
-          <span className="text-[12px] font-medium text-muted">3 / 12</span>
+          <div className="mt-2 h-1 rounded-sm bg-line">
+            <div className="h-full w-1/4 rounded-sm bg-ink" />
+          </div>
         </div>
 
-        <div className="relative">
-          {/* The rest of the deck behind it. */}
-          <div aria-hidden className="absolute inset-x-8 -bottom-6 top-6 rounded-2xl border border-line bg-paper" />
-          <div aria-hidden className="absolute inset-x-4 -bottom-3 top-3 rounded-2xl border border-line bg-paper" />
+        {/* Parts already ticked: one line each. */}
+        {[
+          ["Supply and earthing", "TN-C-S · Ze 0.24 Ω · Ipf 0.96 kA"],
+          ["Circuit 1", "Cooker · B32 · Zs 0.45 Ω"],
+        ].map(([eyebrow, line]) => (
+          <div key={eyebrow} className="flex items-center gap-3 border-t border-line px-5 py-2.5 sm:px-6">
+            <CheckCircle className="h-[18px] w-[18px] shrink-0 text-ink" weight="fill" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-medium text-faint">{eyebrow}</p>
+              <p className="truncate text-[13px] font-medium text-ink">{line}</p>
+            </div>
+            <Pencil className="h-3.5 w-3.5 shrink-0 text-muted" />
+          </div>
+        ))}
 
-          {/* The card, mid-swipe. */}
-          <div className="relative translate-x-2 rotate-[2deg] rounded-2xl border border-line bg-paper p-5 shadow-lift sm:p-6">
-            <span className="absolute left-5 top-5 flex -rotate-6 items-center gap-1.5 rounded-md border-2 border-ink bg-paper px-2.5 py-1 text-[12px] font-bold uppercase tracking-wide text-ink">
-              <Check className="h-3.5 w-3.5" /> Looks right
-            </span>
-            <p className="mt-9 text-[12px] font-medium text-faint">Circuit 2</p>
-            <p className="text-[19px] font-semibold tracking-[-0.01em] text-ink">Kitchen sockets (ring)</p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
+        {/* The part being checked, with its tick and pen beside it. */}
+        <div className="flex items-start gap-4 border-t border-line px-5 py-4 sm:px-6">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11.5px] font-medium text-faint">Circuit 2</p>
+            <p className="text-[17px] font-semibold tracking-[-0.01em] text-ink">Kitchen sockets (ring)</p>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
               {["B32", "RCD 30 mA", "2.5 / 1.5 mm²"].map((c) => (
-                <span key={c} className="rounded-md border border-line bg-canvas px-2 py-1 text-[12.5px] font-semibold text-ink">
+                <span key={c} className="rounded-md border border-line bg-canvas px-2 py-1 text-[12px] font-semibold text-ink">
                   {c}
                 </span>
               ))}
             </div>
-            <div className="mt-4 rounded-lg border border-line bg-canvas px-3.5 py-3">
-              <div className="flex items-center justify-between text-[11.5px] text-faint">
-                <span className="font-medium">Zs measured</span>
-                <span className="flex items-center gap-1.5">
-                  max 1.37 Ω <CheckCircle className="h-4 w-4 text-ink" weight="fill" />
-                </span>
-              </div>
-              <p className="mt-0.5 text-[24px] font-semibold leading-tight text-ink">0.45 Ω</p>
-              <div className="relative mt-2 h-1.5 rounded-sm bg-line">
-                <div className="absolute inset-y-0 left-0 w-[33%] rounded-sm bg-ink" />
-                <div className="absolute -top-0.5 left-[80%] h-2.5 w-px bg-muted" />
-              </div>
-            </div>
-            <div className="mt-2.5 grid grid-cols-3 gap-2">
+            <div className="mt-3 grid grid-cols-3 gap-2">
               {[
-                ["R1+R2", "0.21 Ω"],
+                ["Zs", "0.45 Ω"],
                 ["IR", ">999 MΩ"],
                 ["RCD", "18 ms"],
               ].map(([label, value]) => (
@@ -75,15 +75,26 @@ export function HeroVisual({ className }: { className?: string }) {
                     <span className="text-[11px] font-medium text-faint">{label}</span>
                     <CheckCircle className="h-3.5 w-3.5 text-ink" weight="fill" />
                   </div>
-                  <p className="mt-0.5 text-[15px] font-semibold text-ink">{value}</p>
+                  <p className="mt-0.5 text-[14px] font-semibold text-ink">{value}</p>
                 </div>
               ))}
             </div>
           </div>
+          <div className="flex shrink-0 flex-col gap-2" aria-hidden>
+            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-ink text-paper shadow-button">
+              <Check className="h-5 w-5" weight="bold" />
+            </span>
+            <span className="flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-paper text-ink shadow-button">
+              <Pencil className="h-[18px] w-[18px]" />
+            </span>
+          </div>
         </div>
+        <p className="border-t border-line px-5 py-2.5 text-[11.5px] text-faint sm:px-6" aria-hidden>
+          9 more parts to come
+        </p>
       </div>
 
-      {/* The photos, fanned under the corner of the deck. */}
+      {/* The photos, fanned under the corner of the certificate. */}
       <div className="absolute bottom-0 left-0 flex">
         {SAMPLE_PHOTOS.map((p, i) => (
           <div

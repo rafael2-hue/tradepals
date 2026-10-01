@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CheckCircle, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Warning } from "@/lib/icons";
+import { Check, CheckCircle, Pencil, Plus, Trash2, Warning } from "@/lib/icons";
 import Button from "../Button";
 import AmountInput from "../AmountInput";
 import { FlagNote, Observations, ReviewField, QUIET, CALM, FLAGGED, type ReviewHandlers } from "./CaptureReview";
@@ -26,21 +26,24 @@ import {
 } from "@/lib/capture";
 
 /**
- * Capture's card checker — the review as a deck you swipe through.
+ * Capture's step-through checker — the certificate fills in one part at a time.
  *
- * One card per thing an electrician signs off: the installation, supply and
- * earthing, each circuit, the observations. Each card leads with the numbers, big,
- * with a mark beside the ones that can be judged at a glance (Zs against its max,
- * insulation resistance, RCD time) and an amber outline on anything the AI flagged.
+ * The parts are the installation, supply and earthing, each circuit, and the
+ * observations, in the order they sit on the certificate. Only the parts checked so
+ * far and the one being checked are shown, so the certificate builds up as you go:
  *
- *   swipe right · tap "Looks right" · →   sign the card off, next card rises
- *   swipe left  · tap "Fix"         · ←   the card turns into its fields
+ *   green tick  the part is right: it folds to one line with a tick, the next appears
+ *   pen         the part opens as its fields; the tick then confirms the fix
  *
- * Drags only claim horizontal movement (touch-action: pan-y), so the page still
- * scrolls on a phone. Nothing here saves: signing off every card unlocks Complete.
+ * A checked part can be reopened with its pen. Readings are big, with a mark beside
+ * the ones that can be judged at a glance (Zs against its max, insulation
+ * resistance, RCD time) and an amber outline on anything the AI flagged. Nothing
+ * here saves: checking every part shows Complete at the foot of the certificate.
  */
 
 type Props = Omit<ReviewHandlers, "onCheck"> & {
+  /** The certificate's name, for the head of the sheet. */
+  title: string;
   fields: CertEditFields;
   flags: Record<string, string>;
   checked: string[];
@@ -49,8 +52,6 @@ type Props = Omit<ReviewHandlers, "onCheck"> & {
   completeLabel: string;
   saving: boolean;
 };
-
-const SWIPE = 110; // px past which a release counts as a swipe
 
 const TONE: Record<ReadingStatus, string> = {
   pass: "text-green-600",
@@ -75,7 +76,52 @@ function fmtDate(iso: string): string {
   return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export default function CaptureCards({
+/** "B32" the way it's written on the board; "32 A" if the type wasn't read. */
+function deviceOf(c: CertCircuitInput): string {
+  if (c.ocpdType) return `${c.ocpdType}${c.overcurrentRating ?? ""}`;
+  return c.overcurrentRating != null ? `${c.overcurrentRating} A` : "Device —";
+}
+
+/** A checked part, folded to one line: what it is and what it says. */
+function summaryOf(part: CaptureCard, f: CertEditFields): { eyebrow: string; line: string } {
+  const join = (xs: (string | false | undefined | null)[]) => xs.filter(Boolean).join(" · ");
+  switch (part.kind) {
+    case "installation":
+      return {
+        eyebrow: "Installation",
+        line: join([f.installation_address || "No address", f.client_name, f.date_of_inspection && fmtDate(f.date_of_inspection)]),
+      };
+    case "supply":
+      return {
+        eyebrow: "Supply and earthing",
+        line:
+          join([
+            f.earthing_type,
+            f.external_loop_impedance && `Ze ${f.external_loop_impedance} Ω`,
+            f.prospective_fault_current && `Ipf ${f.prospective_fault_current} kA`,
+          ]) || "Nothing read",
+      };
+    case "circuit": {
+      const c = f.circuits[part.row];
+      if (!c) return { eyebrow: "Circuit", line: "" };
+      return {
+        eyebrow: `Circuit ${c.circuitNumber ?? part.row + 1}`,
+        line: join([c.circuitDesignation || "Unnamed circuit", deviceOf(c), c.zs != null && `Zs ${c.zs} Ω`]),
+      };
+    }
+    case "circuits-empty":
+      return { eyebrow: "Board and circuits", line: "No circuits" };
+    default: {
+      const n = f.observations.length;
+      const cond =
+        f.overall_condition === "satisfactory" ? "Satisfactory" : f.overall_condition === "unsatisfactory" ? "Unsatisfactory" : "";
+      return { eyebrow: "Observations", line: join([n ? `${n} observation${n === 1 ? "" : "s"}` : "No observations", cond]) };
+    }
+  }
+}
+
+export default function CaptureSteps({
+  title,
   fields,
   flags,
   checked,
@@ -85,270 +131,205 @@ export default function CaptureCards({
   saving,
   ...h
 }: Props) {
-  const cards = useMemo(() => buildCards(fields), [fields]);
+  const parts = useMemo(() => buildCards(fields), [fields]);
   const checkedSet = useMemo(() => new Set(checked), [checked]);
-  const firstOpen = cards.findIndex((c) => !checkedSet.has(c.id));
-  const [index, setIndex] = useState(firstOpen === -1 ? cards.length : firstOpen);
-  const [editing, setEditing] = useState(false);
-  const [dx, setDx] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const [leaving, setLeaving] = useState<0 | 1>(0);
-  const drag = useRef<{ x: number; y: number; id: number; locked: boolean | null } | null>(null);
+  // The part whose pen is open. A removed circuit can't stay open.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = editingId && parts.some((p) => p.id === editingId) ? editingId : null;
 
-  // Cards can disappear (a circuit removed) or be unchecked from the list view —
-  // past the end only means "done" when every card really is checked.
-  const allDone = cards.every((c) => checkedSet.has(c.id));
-  const firstOpenNow = cards.findIndex((c) => !checkedSet.has(c.id));
-  const at = index >= cards.length ? (allDone ? cards.length : firstOpenNow) : index;
-  const card: CaptureCard | undefined = cards[at];
-  const showDone = !card;
+  const firstOpen = parts.findIndex((p) => !checkedSet.has(p.id));
+  const allDone = firstOpen === -1;
+  const current = editing ?? (allDone ? null : parts[firstOpen].id);
+  // Everything up to the first unchecked part is on the sheet; the rest hasn't appeared yet.
+  const shown = allDone ? parts : parts.slice(0, firstOpen + 1);
+  const waiting = allDone ? 0 : parts.length - firstOpen - 1;
+  const done = parts.filter((p) => checkedSet.has(p.id)).length;
 
-  const flagsByCard = useMemo(() => {
+  const flagsByPart = useMemo(() => {
     const out: Record<string, { key: string; reason: string }[]> = {};
     for (const [key, reason] of Object.entries(flags)) (out[cardOfFlag(key)] ??= []).push({ key, reason });
     return out;
   }, [flags]);
 
-  function nextOpen(from: number, done: Set<string>): number {
-    for (let i = from + 1; i < cards.length; i++) if (!done.has(cards[i].id)) return i;
-    for (let i = 0; i <= from && i < cards.length; i++) if (!done.has(cards[i].id)) return i;
-    return cards.length;
+  // Bring the part being checked into view as the sheet grows.
+  const currentRef = useRef<HTMLElement>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    currentRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [current, allDone]);
+
+  function tick(id: string) {
+    onCheckCard(id, true);
+    setEditingId(null);
   }
 
-  function lookRight() {
-    if (!card || leaving) return;
-    const done = new Set(checkedSet);
-    done.add(card.id);
-    onCheckCard(card.id, true);
-    setEditing(false);
-    setLeaving(1);
-    window.setTimeout(() => {
-      setLeaving(0);
-      setDx(0);
-      setIndex(nextOpen(at, done));
-    }, 210);
-  }
-
-  function goTo(i: number) {
-    setEditing(false);
-    setDx(0);
-    setIndex(Math.max(0, Math.min(i, cards.length)));
-  }
-
-  // Keyboard: → signs off, ← opens the fields. Never while typing.
+  // Keyboard: → ticks the part being checked. Never while typing.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      if (editing || showDone) return;
-      if (e.key === "ArrowRight") {
+      if (e.key === "ArrowRight" && current) {
         e.preventDefault();
-        lookRight();
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        setEditing(true);
+        tick(current);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (editing || leaving) return;
-    if ((e.target as HTMLElement).closest("button, input, select, textarea, a, label")) return;
-    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, locked: null };
-  }
-  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    const d = drag.current;
-    if (!d || d.id !== e.pointerId) return;
-    const mx = e.clientX - d.x;
-    const my = e.clientY - d.y;
-    if (d.locked === null) {
-      if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) {
-        d.locked = true;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        setDragging(true);
-      } else if (Math.abs(my) > 8) {
-        drag.current = null; // a vertical scroll, not a swipe
-        return;
-      }
-    }
-    if (d.locked) setDx(mx);
-  }
-  function onPointerUp() {
-    const d = drag.current;
-    drag.current = null;
-    if (!d?.locked) return;
-    setDragging(false);
-    if (dx > SWIPE) lookRight();
-    else if (dx < -SWIPE) {
-      setDx(0);
-      setEditing(true);
-    } else setDx(0);
-  }
-
-  const remaining = cards.filter((c) => !checkedSet.has(c.id)).length;
-  const cardFlags = card ? flagsByCard[card.id] ?? [] : [];
-
   return (
-    <div className="min-w-0 max-w-[620px]">
-      {/* Progress — one segment per card; tap one to jump to it. */}
-      <div className="flex items-center gap-3">
-        <div className="flex min-w-0 flex-1 gap-1" role="list" aria-label="Cards">
-          {cards.map((c, i) => {
-            const done = checkedSet.has(c.id);
-            const flagged = !done && (flagsByCard[c.id]?.length ?? 0) > 0;
+    <div className="min-w-0 max-w-[680px]">
+      <div className="rounded-xl border border-line bg-paper shadow-soft">
+        {/* Head of the sheet: which certificate, and how far through it you are. */}
+        <div className="px-5 pb-4 pt-5 sm:px-6">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="min-w-0 truncate text-[15px] font-semibold text-ink">{title}</p>
+            <span className="shrink-0 text-[12px] font-medium tabular-nums text-muted">
+              {done} of {parts.length} checked
+            </span>
+          </div>
+          <div className="mt-2.5 h-1 rounded-sm bg-line">
+            <div
+              className="h-full rounded-sm bg-green-600 transition-[width] duration-300"
+              style={{ width: `${(done / Math.max(1, parts.length)) * 100}%` }}
+            />
+          </div>
+        </div>
+
+        <ol>
+          {shown.map((p) => {
+            const isCurrent = p.id === current;
+            const isChecked = checkedSet.has(p.id);
+            const isEditing = p.id === editing;
+            const partFlags = flagsByPart[p.id] ?? [];
             return (
-              <button
-                key={c.id}
-                type="button"
-                role="listitem"
-                onClick={() => goTo(i)}
-                aria-label={`Card ${i + 1}${done ? ", checked" : flagged ? ", to check" : ""}`}
-                className={`h-1.5 min-w-0 flex-1 rounded-sm transition-colors ${
-                  i === at && !showDone ? "bg-ink" : done ? "bg-green-600" : flagged ? "bg-amber-500" : "bg-line"
+              <li
+                key={p.id}
+                ref={isCurrent ? (currentRef as React.RefObject<HTMLLIElement>) : undefined}
+                className={`scroll-mt-4 border-t border-line px-5 sm:px-6 ${
+                  isCurrent
+                    ? "bg-paper py-5 motion-safe:animate-[capture-card-in_240ms_ease-out]"
+                    : "py-3"
                 }`}
-              />
+              >
+                {isCurrent ? (
+                  <div className="flex items-start gap-4">
+                    <div className="min-w-0 flex-1">
+                      <CardBody card={p} fields={fields} flags={flags} editing={isEditing} checked={isChecked} {...h} />
+                      {partFlags.length > 0 && !isEditing ? (
+                        <ul className="mt-4 space-y-1.5">
+                          {partFlags.map((f) => (
+                            <li key={f.key}>
+                              <FlagNote reason={`${flagLabel(f.key)}: ${f.reason}`} onResolve={() => h.onResolve(f.key)} />
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                    {/* The two choices, next to the part — big enough for a thumb on site. */}
+                    <div className="flex shrink-0 flex-col gap-2">
+                      <button
+                        type="button"
+                        onClick={() => tick(p.id)}
+                        aria-label={isEditing ? "Done, this part is right" : "This part is right"}
+                        title={isEditing ? "Done" : "It's right"}
+                        className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-600 text-white shadow-button transition-colors hover:bg-green-700"
+                      >
+                        <Check className="h-6 w-6" weight="bold" />
+                      </button>
+                      {isEditing ? null : (
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(p.id)}
+                          aria-label="Edit this part"
+                          title="Edit"
+                          className="flex h-12 w-12 items-center justify-center rounded-lg border border-line bg-paper text-ink shadow-button transition-colors hover:bg-canvas"
+                        >
+                          <Pencil className="h-5 w-5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <CheckedLine
+                    {...summaryOf(p, fields)}
+                    checked={isChecked}
+                    onEdit={() => setEditingId(p.id)}
+                  />
+                )}
+              </li>
             );
           })}
-        </div>
-        <span className="shrink-0 text-[12px] font-medium tabular-nums text-muted">
-          {cards.length - remaining} / {cards.length}
-        </span>
-      </div>
+        </ol>
 
-      {showDone ? (
-        <DoneCard
-          cards={cards.length}
-          circuits={fields.circuits.length}
-          observations={fields.observations.length}
-          onComplete={onComplete}
-          completeLabel={completeLabel}
-          saving={saving}
-          canComplete={allDone}
-          onAgain={() => goTo(0)}
-        />
-      ) : card ? (
-        <>
-          <div className="relative mt-5">
-            {/* The deck behind — two shells so it reads as a stack (DOM order stacks them). */}
-            {remaining > 2 ? (
-              <div aria-hidden className="absolute inset-x-8 -bottom-6 top-6 rounded-xl border border-line bg-paper" />
-            ) : null}
-            {remaining > 1 ? (
-              <div aria-hidden className="absolute inset-x-4 -bottom-3 top-3 rounded-xl border border-line bg-paper" />
-            ) : null}
-
-            <div key={`${card.id}-${at}`} className="relative motion-safe:animate-[capture-card-in_220ms_ease-out]">
-              <div
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={onPointerUp}
-                style={
-                  leaving
-                    ? {
-                        transform: "translateX(130%) rotate(14deg)",
-                        opacity: 0,
-                        transition: "transform 210ms ease-in, opacity 210ms ease-in",
-                      }
-                    : {
-                        transform: `translateX(${dx}px) rotate(${dx / 24}deg)`,
-                        transition: dragging ? "none" : "transform 200ms ease-out",
-                      }
-                }
-                className={`relative touch-pan-y rounded-xl border bg-paper p-5 shadow-soft sm:p-6 ${
-                  checkedSet.has(card.id) ? "border-green-600/40" : "border-line"
-                } ${editing ? "" : "cursor-grab select-none active:cursor-grabbing"}`}
-              >
-                {/* Swipe stamps — fade in with the drag. */}
-                <Stamp side="right" amount={Math.max(0, Math.min(1, dx / SWIPE))} />
-                <Stamp side="left" amount={Math.max(0, Math.min(1, -dx / SWIPE))} />
-
-                <CardBody
-                  card={card}
-                  fields={fields}
-                  flags={flags}
-                  editing={editing}
-                  checked={checkedSet.has(card.id)}
-                  {...h}
-                />
-
-                {cardFlags.length > 0 && !editing ? (
-                  <ul className="mt-4 space-y-1.5">
-                    {cardFlags.map((f) => (
-                      <li key={f.key}>
-                        <FlagNote reason={`${flagLabel(f.key)}: ${f.reason}`} onResolve={() => h.onResolve(f.key)} />
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            </div>
-          </div>
-
-          {/* Actions — big enough for a thumb on site. */}
-          <div className="mt-7 flex items-center gap-3">
+        {/* Foot of the sheet: what's still to come, or Complete. */}
+        {allDone && !editing ? (
+          <div ref={current ? undefined : (currentRef as React.RefObject<HTMLDivElement>)} className="border-t border-line px-5 py-6 text-center sm:px-6 motion-safe:animate-[capture-card-in_240ms_ease-out]">
+            <CheckCircle className="mx-auto h-9 w-9 text-green-600" weight="fill" />
+            <p className="mt-2 text-[17px] font-semibold text-ink">Every part checked</p>
+            <p className="mt-0.5 text-[13px] text-muted">
+              {fields.circuits.length} circuit{fields.circuits.length === 1 ? "" : "s"} · {fields.observations.length} observation
+              {fields.observations.length === 1 ? "" : "s"}
+            </p>
             <button
               type="button"
-              onClick={() => goTo(at - 1)}
-              disabled={at === 0}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-muted shadow-button transition-colors hover:text-ink disabled:opacity-40"
-              aria-label="Previous card"
+              onClick={onComplete}
+              disabled={saving}
+              className="mt-5 inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-lg bg-ink text-[15px] font-semibold text-paper shadow-button transition-colors hover:bg-ink-700 disabled:opacity-60"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <CheckCircle className="h-4 w-4" /> {saving ? "Saving…" : completeLabel}
             </button>
-            {editing ? (
-              <button
-                type="button"
-                onClick={() => setEditing(false)}
-                className="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-ink text-[14px] font-semibold text-paper shadow-button transition-colors hover:bg-ink-700"
-              >
-                <Check className="h-4 w-4" /> Done
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setEditing(true)}
-                  className="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-line bg-paper text-[14px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
-                >
-                  <Pencil className="h-4 w-4" /> Fix
-                </button>
-                {checkedSet.has(card.id) ? (
-                  <button
-                    type="button"
-                    onClick={() => goTo(nextOpen(at, checkedSet))}
-                    className="flex h-11 flex-[1.4] items-center justify-center gap-2 rounded-lg bg-ink text-[14px] font-semibold text-paper shadow-button transition-colors hover:bg-ink-700"
-                  >
-                    Next <ChevronRight className="h-4 w-4" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={lookRight}
-                    className="flex h-11 flex-[1.4] items-center justify-center gap-2 rounded-lg bg-ink text-[14px] font-semibold text-paper shadow-button transition-colors hover:bg-ink-700"
-                  >
-                    <Check className="h-4 w-4" /> Looks right
-                  </button>
-                )}
-              </>
-            )}
           </div>
-          <p className="mt-3 text-center text-[11.5px] text-faint">
-            {checkedSet.has(card.id) ? (
-              <button type="button" onClick={() => onCheckCard(card.id, false)} className="underline decoration-line underline-offset-2 hover:text-ink">
-                Undo this check
-              </button>
-            ) : (
-              <>
-                Swipe right if it looks right, left to fix it.
-                <span className="hidden sm:inline"> Arrow keys work too.</span>
-              </>
-            )}
+        ) : waiting > 0 ? (
+          <p className="border-t border-line px-5 py-3 text-[12.5px] text-faint sm:px-6">
+            {waiting} more part{waiting === 1 ? "" : "s"} to come
           </p>
-        </>
-      ) : null}
+        ) : null}
+      </div>
+      <p className="mt-3 text-[11.5px] text-faint">
+        Tick a part if it&apos;s right, or use the pen to change it.
+        <span className="hidden sm:inline"> The → key ticks too.</span>
+      </p>
+    </div>
+  );
+}
+
+/** A part that's been ticked: one line, a green tick, and its pen to reopen it. */
+function CheckedLine({
+  eyebrow,
+  line,
+  checked,
+  onEdit,
+}: {
+  eyebrow: string;
+  line: string;
+  checked: boolean;
+  onEdit: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      {checked ? (
+        <CheckCircle className="h-5 w-5 shrink-0 text-green-600" weight="fill" aria-label="Checked" />
+      ) : (
+        <span className="h-5 w-5 shrink-0 rounded-full border-2 border-line" aria-label="Not checked" />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="text-[11.5px] font-medium text-faint">{eyebrow}</p>
+        <p className="truncate text-[13.5px] font-medium text-ink">{line}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onEdit}
+        aria-label={`Edit ${eyebrow}`}
+        title="Edit"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-canvas hover:text-ink"
+      >
+        <Pencil className="h-4 w-4" />
+      </button>
     </div>
   );
 }
@@ -371,23 +352,6 @@ function flagLabel(key: string): string {
     if (def) return def.label;
   }
   return field;
-}
-
-function Stamp({ side, amount }: { side: "left" | "right"; amount: number }) {
-  if (amount <= 0) return null;
-  const right = side === "right";
-  return (
-    <span
-      aria-hidden
-      style={{ opacity: amount }}
-      className={`pointer-events-none absolute top-5 z-10 flex items-center gap-1.5 rounded-md border-2 px-2.5 py-1 text-[13px] font-bold uppercase tracking-wide ${
-        right ? "left-5 -rotate-6 border-green-600 text-green-600" : "right-5 rotate-6 border-amber-600 text-amber-600"
-      } bg-paper`}
-    >
-      {right ? <Check className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
-      {right ? "Looks right" : "Fix"}
-    </span>
-  );
 }
 
 function Mark({ status }: { status: ReadingStatus }) {
@@ -427,23 +391,16 @@ function Tile({
   );
 }
 
-function CardHeader({ eyebrow, title, checked }: { eyebrow: string; title: string; checked: boolean }) {
+function CardHeader({ eyebrow, title }: { eyebrow: string; title: string; checked?: boolean }) {
   return (
-    <div className="flex items-start justify-between gap-3 pr-1">
-      <div className="min-w-0">
-        <p className="text-[12px] font-medium text-faint">{eyebrow}</p>
-        <h3 className="mt-0.5 text-[20px] font-semibold leading-tight tracking-[-0.01em] text-ink">{title}</h3>
-      </div>
-      {checked ? (
-        <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-green-600">
-          <CheckCircle className="h-4 w-4" weight="fill" /> Checked
-        </span>
-      ) : null}
+    <div className="min-w-0">
+      <p className="text-[12px] font-medium text-faint">{eyebrow}</p>
+      <h3 className="mt-0.5 text-[18px] font-semibold leading-tight tracking-[-0.01em] text-ink">{title}</h3>
     </div>
   );
 }
 
-function CardBody({
+export function CardBody({
   card,
   fields,
   flags,
@@ -538,12 +495,7 @@ function CardBody({
     }
     const zs = zsStatus(c.zs, c.maxZsPermitted);
     const ratio = c.zs != null && c.maxZsPermitted ? Math.min(1, c.zs / c.maxZsPermitted) : 0;
-    // "B32" the way it's written on the board; "32 A" if the type wasn't read.
-    const device = c.ocpdType
-      ? `${c.ocpdType}${c.overcurrentRating ?? ""}`
-      : c.overcurrentRating != null
-        ? `${c.overcurrentRating} A`
-        : "Device —";
+    const device = deviceOf(c);
     const ring = c.ringLine != null || c.ringNeutral != null || c.ringCpc != null;
     return (
       <div>
@@ -718,49 +670,5 @@ function CellField({
       )}
       {flag ? <span className="text-[11px] text-amber-600">{flag}</span> : null}
     </label>
-  );
-}
-
-/** Every card signed off: the one place Complete lives inside the deck. */
-function DoneCard({
-  cards,
-  circuits,
-  observations,
-  onComplete,
-  completeLabel,
-  saving,
-  canComplete,
-  onAgain,
-}: {
-  cards: number;
-  circuits: number;
-  observations: number;
-  onComplete: () => void;
-  completeLabel: string;
-  saving: boolean;
-  canComplete: boolean;
-  onAgain: () => void;
-}) {
-  return (
-    <div className="mt-5 rounded-xl border border-green-600/40 bg-paper p-6 text-center shadow-soft motion-safe:animate-[capture-card-in_220ms_ease-out] sm:p-8">
-      <CheckCircle className="mx-auto h-10 w-10 text-green-600" weight="fill" />
-      <p className="mt-3 text-[20px] font-semibold tracking-[-0.01em] text-ink">All {cards} cards checked</p>
-      <p className="mt-1 text-[14px] text-muted">
-        {circuits} circuit{circuits === 1 ? "" : "s"} · {observations} observation{observations === 1 ? "" : "s"}
-      </p>
-      <button
-        type="button"
-        onClick={onComplete}
-        disabled={!canComplete || saving}
-        className="mt-6 inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-lg bg-ink text-[15px] font-semibold text-paper shadow-button transition-colors hover:bg-ink-700 disabled:opacity-60"
-      >
-        <CheckCircle className="h-4 w-4" /> {saving ? "Saving…" : completeLabel}
-      </button>
-      <div>
-        <button type="button" onClick={onAgain} className="mt-3 text-[12.5px] font-medium text-muted underline decoration-line underline-offset-2 hover:text-ink">
-          Go through the cards again
-        </button>
-      </div>
-    </div>
   );
 }

@@ -7,7 +7,7 @@ import Button, { buttonClass } from "../Button";
 import { HeaderSlot } from "../HeaderSlot";
 import PreviewOverlay from "../PreviewOverlay";
 import CaptureReview from "./CaptureReview";
-import CaptureCards from "./CaptureCards";
+import CaptureSteps from "./CaptureSteps";
 import { toast } from "@/lib/toast";
 import { createClient } from "@/lib/supabase/client";
 import { addDocument } from "@/app/dashboard/documents/actions";
@@ -96,7 +96,7 @@ export default function CaptureFlow({
   // Signed-off cards (lib/capture buildCards ids). The list view's sections map
   // onto the same ids, so both views share one checked state.
   const [checked, setChecked] = useState<string[]>([]);
-  const [view, setView] = useState<"cards" | "list">("cards");
+  const [view, setView] = useState<"steps" | "list">("steps");
   const [viewing, setViewing] = useState<number | null>(null);
   const [keepPhotos, setKeepPhotos] = useState(true);
   const [dragging, setDragging] = useState(false);
@@ -250,7 +250,7 @@ export default function CaptureFlow({
     },
     onRemoveCircuit: (row: number) => {
       setFields((p) => ({ ...p, circuits: p.circuits.filter((_, i) => i !== row) }));
-      // Circuit cards are keyed by row too — drop the removed one, shift the rest up.
+      // Circuit parts are keyed by row too — drop the removed one, shift the rest up.
       setChecked((prev) =>
         prev.flatMap((id) => {
           if (!id.startsWith("circuit:")) return [id];
@@ -389,7 +389,7 @@ export default function CaptureFlow({
               variant="primary"
               onClick={complete}
               disabled={!allChecked || saving}
-              title={allChecked ? undefined : "Check every card first"}
+              title={allChecked ? undefined : "Check every part first"}
             >
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
               {job ? "Complete & save to job" : "Complete & save"}
@@ -580,9 +580,9 @@ export default function CaptureFlow({
       {step === "review" || saving ? (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-8 pb-10 lg:grid-cols-[minmax(0,1fr)_200px]">
           <div className="min-w-0">
-            {/* Cards to swipe through (default), or the whole form as a list. */}
+            {/* One part at a time (default), or the whole form as a list. */}
             <div className="mb-5 inline-flex rounded-lg border border-line bg-canvas p-0.5" role="tablist" aria-label="Review view">
-              {(["cards", "list"] as const).map((v) => (
+              {(["steps", "list"] as const).map((v) => (
                 <button
                   key={v}
                   type="button"
@@ -593,12 +593,13 @@ export default function CaptureFlow({
                     view === v ? "bg-paper text-ink shadow-button" : "text-muted hover:text-ink"
                   }`}
                 >
-                  {v === "cards" ? "Cards" : "List"}
+                  {v === "steps" ? "Step by step" : "Whole form"}
                 </button>
               ))}
             </div>
-            {view === "cards" ? (
-              <CaptureCards
+            {view === "steps" ? (
+              <CaptureSteps
+                title={CERT_TYPE_META[certType].full}
                 fields={fields}
                 flags={flags}
                 checked={checked}
@@ -613,7 +614,7 @@ export default function CaptureFlow({
             )}
           </div>
 
-          {/* Beside the review on a desktop; under the deck on a phone, so the card
+          {/* Beside the review on a desktop; under the certificate on a phone, so the part
               you're checking is the first thing on screen. */}
           <aside>
             <div className="space-y-2 lg:sticky lg:top-0">
