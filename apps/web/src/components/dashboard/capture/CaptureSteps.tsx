@@ -83,7 +83,7 @@ function deviceOf(c: CertCircuitInput): string {
 }
 
 /** A checked part, folded to one line: what it is and what it says. */
-function summaryOf(part: CaptureCard, f: CertEditFields): { eyebrow: string; line: string } {
+export function summaryOf(part: CaptureCard, f: CertEditFields): { eyebrow: string; line: string } {
   const join = (xs: (string | false | undefined | null)[]) => xs.filter(Boolean).join(" · ");
   switch (part.kind) {
     case "installation":
@@ -337,7 +337,7 @@ function CheckedLine({
 /* ── Pieces ─────────────────────────────────────────────────────────────────── */
 
 /** "Zs", "Main bonding"… — the reading a flag is about, for the note on the card. */
-function flagLabel(key: string): string {
+export function flagLabel(key: string): string {
   if (key.startsWith("c:")) {
     const column = key.split(":")[2];
     return (

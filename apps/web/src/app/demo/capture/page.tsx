@@ -1,7 +1,7 @@
 import Page from "@/components/dashboard/Page";
 import { HeaderSlotProvider, HeaderSlotTarget } from "@/components/dashboard/HeaderSlot";
 import CaptureFlow from "@/components/dashboard/capture/CaptureFlow";
-import { demoJobs } from "@/lib/demo-data";
+import { DEMO_CTX, demoJobs } from "@/lib/demo-data";
 import { DEMO_CAPTURE_JOB_ID } from "@/lib/capture-demo";
 import type { CaptureJobOption } from "@/lib/capture";
 
@@ -23,7 +23,12 @@ export default function DemoCapturePage() {
   return (
     <HeaderSlotProvider>
       <Page breadcrumb={[{ label: "Capture" }]} title="Capture" actions={<HeaderSlotTarget />}>
-        <CaptureFlow mode="demo" jobs={jobs} initialJobId={DEMO_CAPTURE_JOB_ID} />
+        <CaptureFlow
+          mode="demo"
+          jobs={jobs}
+          initialJobId={DEMO_CAPTURE_JOB_ID}
+          biz={{ business_name: `${DEMO_CTX.businessName} Electrical`, phone: "0161 496 0732", email: "office@hartleyandsons.co.uk", based_city: "Manchester" }}
+        />
       </Page>
     </HeaderSlotProvider>
   );

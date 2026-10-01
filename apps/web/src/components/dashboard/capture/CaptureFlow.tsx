@@ -8,6 +8,8 @@ import { HeaderSlot } from "../HeaderSlot";
 import PreviewOverlay from "../PreviewOverlay";
 import CaptureReview from "./CaptureReview";
 import CaptureSteps from "./CaptureSteps";
+import CaptureDocument from "./CaptureDocument";
+import type { Biz } from "@/components/cert-pdf/CertForms";
 import { toast } from "@/lib/toast";
 import { createClient } from "@/lib/supabase/client";
 import { addDocument } from "@/app/dashboard/documents/actions";
@@ -79,10 +81,13 @@ export default function CaptureFlow({
   mode,
   jobs,
   initialJobId,
+  biz = null,
 }: {
   mode: "live" | "demo";
   jobs: CaptureJobOption[];
   initialJobId: string | null;
+  /** The firm's details for the certificate's title block (the check shows the real form). */
+  biz?: Biz;
 }) {
   const demo = mode === "demo";
   const [step, setStep] = useState<Step>("add");
@@ -96,7 +101,7 @@ export default function CaptureFlow({
   // Signed-off cards (lib/capture buildCards ids). The list view's sections map
   // onto the same ids, so both views share one checked state.
   const [checked, setChecked] = useState<string[]>([]);
-  const [view, setView] = useState<"steps" | "list">("steps");
+  const [view, setView] = useState<"certificate" | "steps" | "list">("certificate");
   const [viewing, setViewing] = useState<number | null>(null);
   const [keepPhotos, setKeepPhotos] = useState(true);
   const [dragging, setDragging] = useState(false);
@@ -580,9 +585,9 @@ export default function CaptureFlow({
       {step === "review" || saving ? (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-8 pb-10 lg:grid-cols-[minmax(0,1fr)_200px]">
           <div className="min-w-0">
-            {/* One part at a time (default), or the whole form as a list. */}
+            {/* On the certificate itself (default), one part at a time as cards, or the whole form. */}
             <div className="mb-5 inline-flex rounded-lg border border-line bg-canvas p-0.5" role="tablist" aria-label="Review view">
-              {(["steps", "list"] as const).map((v) => (
+              {(["certificate", "steps", "list"] as const).map((v) => (
                 <button
                   key={v}
                   type="button"
@@ -593,11 +598,24 @@ export default function CaptureFlow({
                     view === v ? "bg-paper text-ink shadow-button" : "text-muted hover:text-ink"
                   }`}
                 >
-                  {v === "steps" ? "Step by step" : "Whole form"}
+                  {v === "certificate" ? "Certificate" : v === "steps" ? "Step by step" : "Whole form"}
                 </button>
               ))}
             </div>
-            {view === "steps" ? (
+            {view === "certificate" ? (
+              <CaptureDocument
+                certType={certType}
+                biz={biz}
+                fields={fields}
+                flags={flags}
+                checked={checked}
+                onCheckCard={(id, value) => setCards([id], value)}
+                onComplete={complete}
+                completeLabel={job ? "Complete & save to job" : "Complete & save"}
+                saving={saving}
+                {...handlers}
+              />
+            ) : view === "steps" ? (
               <CaptureSteps
                 title={CERT_TYPE_META[certType].full}
                 fields={fields}

@@ -34,6 +34,7 @@ import {
   SignatureBlock,
   SignatoryColumn,
   Declaration,
+  CertPart,
 } from "./primitives";
 
 export type Biz = {
@@ -105,6 +106,7 @@ function supplyVal(r: Row, key: string): string {
 function SupplyPanel({ r, letter }: { r: Row; letter?: string }) {
   return (
     <>
+      <CertPart id="supply">
       <SectionBar letter={letter} title="Supply characteristics and earthing arrangements" />
       <GridRow top>
         <Cell label="Earthing arrangements (TN-C / TN-S / TN-C-S / TT / IT)" value={r.earthing_type} grow={1.3} />
@@ -117,6 +119,7 @@ function SupplyPanel({ r, letter }: { r: Row; letter?: string }) {
         <Cell label="Prospective fault current, Ipf (kA)" value={supplyVal(r, "prospective_fault_current")} />
         <Cell label="External loop impedance, Ze (Ω)" value={supplyVal(r, "external_loop_impedance")} />
       </GridRow>
+      </CertPart>
       <SectionBar title="Supply protective device" />
       <GridRow top>
         <Cell label="BS (EN)" value="" />
@@ -138,6 +141,7 @@ function ParticularsPanel({ r, letter }: { r: Row; letter?: string }) {
         <Cell label="Earth electrode — location" value="" />
         <Cell label="Electrode resistance to Earth (Ω)" value="" />
       </GridRow>
+      <CertPart id="supply">
       <SectionBar title="Main protective conductors" />
       <GridRow top>
         <Cell label="Earthing conductor — material / csa (mm²)" value={supplyVal(r, "earthing_conductor_csa")} grow={1.4} />
@@ -149,6 +153,7 @@ function ParticularsPanel({ r, letter }: { r: Row; letter?: string }) {
         />
         <Cell label="Bonding connection / continuity verified" value="" grow={1.3} />
       </GridRow>
+      </CertPart>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-x border-b border-gray-400 px-2 py-1.5">
         <span className="text-[8px] font-semibold uppercase text-gray-500">Main bonding to:</span>
         <Tick label="Water installation pipes" />
@@ -554,7 +559,13 @@ function TestResultsSchedule({ r }: { r: Row }) {
           ☐
         </span>
       </div>
-      <ScheduleTable columns={cols} rows={circuits} minRows={circuits.length ? 0 : 6} cellRender={render} />
+      {circuits.length ? (
+        <ScheduleTable columns={cols} rows={circuits} cellRender={render} rowPart={(i) => `circuit:${i}`} />
+      ) : (
+        <CertPart id="circuits-empty">
+          <ScheduleTable columns={cols} rows={circuits} minRows={6} cellRender={render} />
+        </CertPart>
+      )}
       <div className="mt-1.5 text-[8.5px] text-gray-700">
         <span className="font-semibold">Details of test instruments used (state serial and/or asset numbers):</span>{" "}
         Continuity ______ · Insulation resistance ______ · Earth fault loop impedance ______ · RCD ______ · Earth
@@ -597,6 +608,7 @@ function ObservationsPanel({ r }: { r: Row }) {
   }));
   return (
     <>
+      <CertPart id="observations">
       <SectionBar letter="K" title="Observations" />
       <p className="mt-1 mb-1 text-[8.5px] leading-snug text-gray-600">
         Referring to the attached schedules of inspection and test results, and subject to the limitations specified at
@@ -604,6 +616,7 @@ function ObservationsPanel({ r }: { r: Row }) {
         observations are made ☐ (see below):
       </p>
       <ScheduleTable columns={cols} rows={rows} minRows={rows.length ? 0 : 5} />
+      </CertPart>
       <div className="mt-1.5 border border-gray-400">
         <div className="bg-gray-100 px-1.5 py-[3px] text-[8px] leading-snug text-gray-700">
           One of the following codes, as appropriate, has been allocated to each of the observations made above to
@@ -629,6 +642,7 @@ function EicrForm({ r, biz, brand }: FormProps) {
       <FormSheet first>
         <Header r={r} biz={biz} brand={brand} type="eicr" />
 
+        <CertPart id="installation">
         <SectionBar letter="A" title="Details of the person ordering the report" />
         <GridRow top>
           <Cell label="Name" value={r.client_name} grow={1.4} />
@@ -646,6 +660,7 @@ function EicrForm({ r, biz, brand }: FormProps) {
           <Cell label="Occupier" value={r.installation_occupier} grow={1.2} />
           <Cell label="Address" value={r.installation_address} grow={2.2} />
         </GridRow>
+        </CertPart>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-x border-b border-gray-400 px-2 py-1.5">
           <span className="text-[8px] font-semibold uppercase text-gray-500">Description of premises:</span>
           <Tick label="Domestic" />
@@ -663,7 +678,9 @@ function EicrForm({ r, biz, brand }: FormProps) {
         </GridRow>
 
         <SectionBar letter="D" title="Extent and limitations of inspection and testing" />
+        <CertPart id="installation">
         <TextBlock label="Extent of the electrical installation covered by this report" value={r.installation_description} />
+        </CertPart>
         <TextBlock label="Agreed limitations including the reasons (see Regulation 653.2)" value="" />
         <GridRow>
           <Cell label="Agreed with" value="" grow={2.4} />
@@ -678,12 +695,14 @@ function EicrForm({ r, biz, brand }: FormProps) {
         </Declaration>
 
         <SectionBar letter="E" title="Summary of the condition of the installation" />
+        <CertPart id="observations">
         <TextBlock
           label="General condition of the installation (in terms of electrical safety)"
           value={r.overall_comments}
           minH={40}
         />
         <AssessmentBox outcome={cond || null} />
+        </CertPart>
         <Declaration>
           *An unsatisfactory assessment indicates that dangerous (code C1) and/or potentially dangerous (code C2)
           conditions have been identified.
@@ -768,6 +787,7 @@ function EicForm({ r, biz, brand }: FormProps) {
       <FormSheet first>
         <Header r={r} biz={biz} brand={brand} type="eic" />
 
+        <CertPart id="installation">
         <SectionBar title="Details of the client" />
         <GridRow top>
           <Cell label="Client" value={r.client_name} grow={1.4} />
@@ -778,6 +798,7 @@ function EicForm({ r, biz, brand }: FormProps) {
         <GridRow top>
           <Cell label="Installation address" value={r.installation_address} grow={3} />
         </GridRow>
+        </CertPart>
 
         <SectionBar title="Description and extent of the installation" />
         <div className="flex divide-x divide-gray-400 border-x border-b border-gray-400">
@@ -908,6 +929,7 @@ function MeiwcForm({ r, biz, brand }: FormProps) {
         To be used only for minor electrical work which does not include the provision of a new circuit.
       </p>
 
+      <CertPart id="installation">
       <SectionBar title="Part 1: Description of the minor works" />
       <GridRow top>
         <Cell label="1. Details of the Client" value={r.client_name} grow={2} />
@@ -919,6 +941,7 @@ function MeiwcForm({ r, biz, brand }: FormProps) {
       <GridRow>
         <Cell label="3. Description of the minor works" value={r.installation_description} grow={3} />
       </GridRow>
+      </CertPart>
       <TextBlock
         label="4. Details of departures, if any, from BS 7671:2018 for the circuit altered or extended (Regulation 120.3, 133.1.3 and 133.5) — where applicable, a suitable risk assessment(s) must be attached (risk assessment attached ☐)"
         value=""
@@ -930,6 +953,7 @@ function MeiwcForm({ r, biz, brand }: FormProps) {
         minH={26}
       />
 
+      <CertPart id="supply">
       <SectionBar title="Part 2: Presence and adequacy of installation earthing and bonding arrangements (Regulation 132.16)" />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-x border-b border-t border-gray-400 px-2 py-1.5">
         <span className="text-[8px] font-semibold uppercase text-gray-500">1. System earthing arrangement:</span>
@@ -937,6 +961,7 @@ function MeiwcForm({ r, biz, brand }: FormProps) {
         <Tick label="TN-C-S" checked={S(r.earthing_type).toUpperCase() === "TN-C-S"} />
         <Tick label="TT" checked={S(r.earthing_type).toUpperCase() === "TT"} />
       </div>
+      </CertPart>
       <GridRow>
         <Cell label="2. Earth fault loop impedance at distribution board (Zdb) supplying the final circuit (Ω)" value="" grow={3} />
       </GridRow>
@@ -951,6 +976,7 @@ function MeiwcForm({ r, biz, brand }: FormProps) {
         <Tick label="Other" />
       </div>
 
+      <CertPart id="circuit:0">
       <SectionBar title="Part 3: Circuit details" />
       <GridRow top>
         <Cell label="DB Reference No." value="" grow={1.2} />
@@ -991,6 +1017,7 @@ function MeiwcForm({ r, biz, brand }: FormProps) {
         <Cell label="Disconnection time (ms)" value={S(circuit.rcdTripTime)} center />
         <Cell label="Satisfactory test button operation" value="" center />
       </GridRow>
+      </CertPart>
 
       <SectionBar title="Part 5: Declaration" />
       <Declaration>

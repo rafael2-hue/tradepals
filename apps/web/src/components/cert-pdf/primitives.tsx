@@ -249,11 +249,14 @@ export function ScheduleTable({
   rows,
   minRows = 0,
   cellRender,
+  rowPart,
 }: {
   columns: Col[];
   rows: Row[];
   minRows?: number;
   cellRender?: (row: Row, col: Col) => ReactNode;
+  /** Capture's step-through: tags real rows with the part they belong to (CertPart). */
+  rowPart?: (index: number) => string;
 }) {
   const pad = Math.max(0, minRows - rows.length);
   const body = [...rows, ...Array.from({ length: pad }, () => ({}) as Row)];
@@ -318,7 +321,7 @@ export function ScheduleTable({
         </thead>
         <tbody>
           {body.map((row, i) => (
-            <tr key={i}>
+            <tr key={i} data-cert-part={rowPart && i < rows.length ? rowPart(i) : undefined}>
               {columns.map((c) => {
                 const rendered = cellRender ? cellRender(row, c) : S(row[c.key]);
                 const empty = rendered === "" || rendered == null;
@@ -359,6 +362,16 @@ function firstColOfBand(columns: Col[], bands: { span: number }[], bandIndex: nu
 function colWidth(columns: Col[], bands: { span: number }[], bandIndex: number) {
   const c = firstColOfBand(columns, bands, bandIndex);
   return c.w ? { width: c.w } : undefined;
+}
+
+/**
+ * Marks a stretch of a form as one part of Capture's step-through check (lib/capture
+ * buildCards ids: installation, supply, circuit:<n>, circuits-empty, observations).
+ * A plain block wrapper with a data attribute — it changes nothing on the printout.
+ * A part can be marked in more than one place on the form.
+ */
+export function CertPart({ id, children }: { id: string; children: ReactNode }) {
+  return <div data-cert-part={id}>{children}</div>;
 }
 
 /* ----------------------------------------------------------------------------

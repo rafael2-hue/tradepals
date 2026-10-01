@@ -13,6 +13,7 @@
 import {
   CERT_TYPE_META,
   CIRCUIT_COLUMNS,
+  SUPPLY_PARTICULAR_KEYS,
   type CertCircuitInput,
   type CertEditFields,
   type CertType,
@@ -321,4 +322,15 @@ export function rcdStatus(ms?: number): ReadingStatus {
   if (ms <= 40) return "pass";
   if (ms > 300) return "fail";
   return "none";
+}
+
+/**
+ * The fields as a certificate row, the shape the printable forms read
+ * (components/cert-pdf). Supply particulars live in type_data.supply on the real row
+ * (saveCertificate), so they go there here too — the certificate Capture shows is the
+ * one that prints.
+ */
+export function fieldsToCertRow(f: CertEditFields): Record<string, unknown> {
+  const supply = Object.fromEntries(SUPPLY_PARTICULAR_KEYS.map((k) => [k, f[k]]));
+  return { ...f, type_data: { supply }, circuits: f.circuits, observations: f.observations };
 }

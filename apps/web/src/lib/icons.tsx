@@ -58,6 +58,8 @@ import {
   ArrowsClockwise as _RefreshCw,
   Scan as _ScanLine,
   MagnifyingGlass as _Search,
+  MagnifyingGlassPlus as _ZoomIn,
+  MagnifyingGlassMinus as _ZoomOut,
   PaperPlaneTilt as _Send,
   Star as _Star,
   Archive as _Archive,
@@ -186,6 +188,8 @@ export const Quote = reg(_Quote);
 export const RefreshCw = reg(_RefreshCw);
 export const ScanLine = reg(_ScanLine);
 export const Search = reg(_Search);
+export const MagnifyingGlassPlus = reg(_ZoomIn);
+export const MagnifyingGlassMinus = reg(_ZoomOut);
 export const Send = reg(_Send);
 export const Star = reg(_Star);
 export const Archive = reg(_Archive);

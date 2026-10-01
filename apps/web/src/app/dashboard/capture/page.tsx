@@ -3,6 +3,8 @@ import { getAuthContext, requireTabAccess } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { listJobs } from "@/lib/jobs";
 import { checkCertificateAllowance } from "@/lib/billing";
+import { createClient } from "@/lib/supabase/server";
+import type { Biz } from "@/components/cert-pdf/CertForms";
 import Page from "@/components/dashboard/Page";
 import { HeaderSlotProvider, HeaderSlotTarget } from "@/components/dashboard/HeaderSlot";
 import CaptureFlow from "@/components/dashboard/capture/CaptureFlow";
@@ -24,10 +26,17 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
 
   // Certify has no Jobs, so there's nothing to attach to.
   const withJobs = deriveAccess(ctx).canArea("jobs");
-  const [{ job }, all, room] = await Promise.all([
+  const supabase = await createClient();
+  const [{ job }, all, room, { data: biz }] = await Promise.all([
     searchParams,
     withJobs ? listJobs(ctx) : Promise.resolve([]),
     checkCertificateAllowance(ctx),
+    // The certificate's title block, the same columns the PDF reads (pdf/certificate).
+    supabase
+      .from("electricians")
+      .select("business_name, logo_url, phone, email, company_number, company_email, based_city, operating_city")
+      .eq("id", ctx.userId)
+      .maybeSingle(),
   ]);
   const jobs: CaptureJobOption[] = all.map((jb) => {
     const hint = jb.address?.trim() || jb.jobSummary?.trim() || "";
@@ -46,7 +55,7 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
             </Link>
           </p>
         )}
-        <CaptureFlow mode="live" jobs={jobs} initialJobId={initialJobId} />
+        <CaptureFlow mode="live" jobs={jobs} initialJobId={initialJobId} biz={(biz ?? null) as Biz} />
       </Page>
     </HeaderSlotProvider>
   );
