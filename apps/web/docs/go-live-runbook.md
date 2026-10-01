@@ -67,7 +67,7 @@ Notes:
 
 ## 3. Vercel deploy
 
-1. **Project → Git:** point the Vercel project at this repo and deploy branch **`rafaeljvj22/web-go-live`** (or promote a preview of it to Production).
+1. **Project → Git:** the Vercel project deploys `rafael2-hue/tradepals` with **Root Directory `apps/web`** (moved from the old `sitepilot` repo, 1 Oct 2026). Production branch: `claude/amazing-heisenberg-i110jp` until it is merged, then `main`.
 2. **Framework preset:** Next.js. **Build command:** `next build` (default). **Install:** `npm install`. **Output:** managed by Next (no `output: export`; this is a server app). Node 20+ (developed on Node 24).
 3. **Env vars:** set everything in section 2 on **Production**. Critically: **`COMING_SOON=0`**.
 4. **Domain:** attach **`app.tradepals.co`** to this project. (The apex `tradepals.co` marketing site is a separate surface and is **out of scope** for this deploy — its branches were intentionally not merged; see "Skipped branches" note in the handoff.)
