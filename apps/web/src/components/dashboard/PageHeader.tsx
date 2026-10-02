@@ -33,7 +33,9 @@ export default function PageHeader({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {/* Nav moved to a bottom tab bar on mobile, so the breadcrumb starts at the
             left edge again (no top-left hamburger to clear). */}
-        <div className="flex min-w-0 items-center gap-2.5">
+        {/* Sub-page tabs wrap under the breadcrumb when there isn't room beside it
+            (phones), instead of squeezing the page name down to "I…". */}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2">
           <Breadcrumb items={breadcrumb} />
           {titleAccessory}
           {tabs}

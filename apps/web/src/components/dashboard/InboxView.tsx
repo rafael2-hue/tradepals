@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X, Paperclip, Download, Toolbox, Plus, Check } from "@/lib/icons";
+import { ArrowLeft, Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X, Paperclip, Download, Toolbox, Plus, Check } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob, markNotificationsRead } from "@/app/dashboard/inbox/actions";
 import {
   gmailConnectUrl,
@@ -110,9 +110,9 @@ function LinkBadge({ state }: { state?: EmailLinkState }) {
 }
 
 const REPLY_INPUT =
-  "h-[40px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
+  "h-[44px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[16px] text-ink lg:h-[40px] lg:text-[13px] outline-none focus:border-ink/40 focus:bg-paper";
 const SEND_BTN =
-  "flex h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+  "flex h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 lg:h-[40px] text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
 const BULK_BTN = "flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-paper hover:text-ink";
 const HEADER_ICON_BTN = "flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink disabled:opacity-50";
 
@@ -327,6 +327,9 @@ export default function InboxView({
     return [...internal, ...emailThreads].sort((a, b) => b.lastTs - a.lastTs);
   }, [jobItems, projectItems, emailThreads, debouncedQuery, folderCfg.showJobs]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  // Phones and tablets (below lg): one pane at a time — the list, or the open
+  // conversation full screen with a back arrow. Desktop keeps the two panes.
+  const [mobileOpen, setMobileOpen] = useState(false);
   // Keep a valid selection — pick the first item when none is selected or the current
   // one falls out of view (archived, or filtered out by search — WEB-191).
   useEffect(() => {
@@ -483,6 +486,7 @@ export default function InboxView({
 
   function openThread(t: UiThread) {
     setActiveKey(t.key);
+    setMobileOpen(true);
     setDraft("");
     setReplyAttachments([]);
     if (t.kind === "job") {
@@ -580,6 +584,8 @@ export default function InboxView({
   }
 
   function emailAction(thread: UiThread, action: GmailAction) {
+    // Archived / deleted: the conversation leaves the list, so go back to it.
+    if (action === "archive" || action === "trash") setMobileOpen(false);
     runGmail([thread], action);
   }
   function bulkAction(action: GmailAction) {
@@ -713,7 +719,8 @@ export default function InboxView({
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-6">
+      {/* Phones: an open conversation gets the whole screen (its own back arrow). */}
+      <div className={`shrink-0 px-4 pt-4 sm:px-6 sm:pt-6 ${mobileOpen ? "max-lg:hidden" : ""}`}>
         <PageHeader
           breadcrumb={[{ label: "Inbox" }]}
           title="Inbox"
@@ -721,15 +728,15 @@ export default function InboxView({
             // Toolbar grouped on the LEFT (WEB-194); the right edge is reserved for the
             // connected badge. De-cluttered: the All/Unread filter + Mark-all-read fold
             // into a small "view options" overflow.
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 lg:flex-nowrap">
               {/* Inbox search (WEB-191) — Gmail `q` for email + client-filter notes. */}
-              <div className="relative">
+              <div className="relative order-last w-full lg:order-none lg:w-auto">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search mail + notes"
-                  className="h-8 w-[170px] rounded-full border border-line bg-paper pl-8 pr-7 text-[12px] text-ink outline-none placeholder:text-faint focus:border-ink/30"
+                  placeholder="Search"
+                  className="h-10 w-full rounded-full border border-line bg-paper pl-8 pr-7 text-[16px] text-ink lg:h-8 lg:w-[170px] lg:text-[12px] outline-none placeholder:text-faint focus:border-ink/30"
                 />
                 {query ? (
                   searching ? (
@@ -801,7 +808,7 @@ export default function InboxView({
             gmailStatus === "connected" ? (
               <span
                 title={gmailAccount ?? "Gmail connected"}
-                className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-1 text-[12px] font-medium text-muted"
+                className="hidden items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-1 text-[12px] font-medium text-muted lg:flex"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/icons/google.svg" alt="" className="h-3.5 w-3.5" />
@@ -818,7 +825,9 @@ export default function InboxView({
         style={{ "--inbox-left": `${leftWidth}px` } as React.CSSProperties}
       >
         {/* Left — thread list */}
-        <div className="flex max-h-[42vh] min-h-0 w-full flex-col overflow-hidden lg:max-h-none lg:w-[var(--inbox-left)] lg:shrink-0">
+        <div
+          className={`${mobileOpen ? "hidden lg:flex" : "flex"} min-h-0 w-full flex-1 flex-col overflow-hidden lg:w-[var(--inbox-left)] lg:flex-none lg:shrink-0`}
+        >
           {/* Bulk-action bar for selected emails (WEB-186). */}
           {selectedEmails.size > 0 ? (
             <div className="flex shrink-0 items-center gap-1 border-b border-line px-3 py-2">
@@ -889,8 +898,8 @@ export default function InboxView({
                     onClick={() => openThread(t)}
                     role="button"
                     tabIndex={0}
-                    className={`group/row flex w-full cursor-pointer items-start gap-2 px-4 py-2.5 text-left transition-colors ${
-                      t.key === activeKey || selected ? "bg-canvas" : "hover:bg-canvas"
+                    className={`group/row flex w-full cursor-pointer items-start gap-2 px-4 py-3 text-left transition-colors lg:py-2.5 ${
+                      selected ? "bg-canvas" : t.key === activeKey ? "hover:bg-canvas lg:bg-canvas" : "hover:bg-canvas"
                     }`}
                   >
                     {t.kind === "email" ? (
@@ -901,11 +910,11 @@ export default function InboxView({
                         onClick={(e) => e.stopPropagation()}
                         aria-label="Select email"
                         className={`mt-1 h-3.5 w-3.5 shrink-0 cursor-pointer accent-ink transition-opacity ${
-                          selected || selectedEmails.size > 0 ? "opacity-100" : "opacity-0 group-hover/row:opacity-100"
+                          selected || selectedEmails.size > 0 ? "opacity-100" : "max-lg:hidden opacity-0 group-hover/row:opacity-100"
                         }`}
                       />
                     ) : (
-                      <span className="mt-1 h-3.5 w-3.5 shrink-0" aria-hidden />
+                      <span className="mt-1 h-3.5 w-3.5 shrink-0 max-lg:hidden" aria-hidden />
                     )}
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <div className="flex items-center justify-between gap-2">
@@ -914,7 +923,7 @@ export default function InboxView({
                           {t.kind === "email" && t.starred ? (
                             <Star className="h-3 w-3 shrink-0 text-amber-500" weight="fill" />
                           ) : null}
-                          <span className={`truncate text-[13px] ${t.unreadCount > 0 ? "font-semibold text-ink" : "font-medium text-ink"}`}>
+                          <span className={`truncate text-[15px] lg:text-[13px] ${t.unreadCount > 0 ? "font-semibold text-ink" : "font-medium text-ink"}`}>
                             {t.customer}
                           </span>
                         </span>
@@ -922,9 +931,9 @@ export default function InboxView({
                       </div>
                       <div className="flex min-w-0 items-center gap-1.5">
                         <SourceIcon source={t.source} />
-                        <span className="truncate text-[12px] text-muted">
-                          <span className="text-faint">{sm.label}</span>
-                          {t.preview ? ` · ${t.preview}` : ""}
+                        <span className="truncate text-[13px] text-muted lg:text-[12px]">
+                          <span className="text-faint max-lg:hidden">{sm.label}</span>
+                          {t.preview ? <><span className="max-lg:hidden"> · </span>{t.preview}</> : ""}
                         </span>
                         {t.kind === "email" && t.threadId ? <LinkBadge state={linkMap[t.threadId]} /> : null}
                       </div>
@@ -996,7 +1005,7 @@ export default function InboxView({
         </div>
 
         {/* Right — conversation */}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-t border-line lg:border-t-0">
+        <div className={`${mobileOpen ? "flex" : "hidden lg:flex"} min-h-0 min-w-0 flex-1 flex-col overflow-hidden`}>
           {!active ? (
             <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center text-center">
               <Mail className="h-8 w-8 text-faint" strokeWidth={1.5} />
@@ -1007,9 +1016,17 @@ export default function InboxView({
             </div>
           ) : active.kind === "job" ? (
             <>
-              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-medium text-ink">{active.customer}</p>
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-3 py-3 lg:px-5">
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Back to inbox"
+                  className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-canvas lg:hidden"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-semibold text-ink lg:text-[13px] lg:font-medium">{active.customer}</p>
                   <p className="text-[11px] text-faint">
                     {active.job!.entries.length} message{active.job!.entries.length === 1 ? "" : "s"}
                   </p>
@@ -1022,7 +1039,7 @@ export default function InboxView({
                 </Link>
               </div>
 
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 lg:p-5">
                 {active.job!.entries.map((e) => {
                   const mine = e.kind === "message" && e.senderType === "electrician";
                   return (
@@ -1062,9 +1079,17 @@ export default function InboxView({
           ) : active.kind === "project" ? (
             <>
               {/* Project comment thread (WEB-172) */}
-              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-medium text-ink">{active.customer}</p>
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-3 py-3 lg:px-5">
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Back to inbox"
+                  className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-canvas lg:hidden"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-semibold text-ink lg:text-[13px] lg:font-medium">{active.customer}</p>
                   <p className="text-[11px] text-faint">
                     {active.project!.entries.length} comment{active.project!.entries.length === 1 ? "" : "s"}
                   </p>
@@ -1076,7 +1101,7 @@ export default function InboxView({
                   View project
                 </Link>
               </div>
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 lg:p-5">
                 {active.project!.entries.map((c) => (
                   <div key={c.id} className={`flex flex-col gap-1 ${c.isSelf ? "items-end" : "items-start"}`}>
                     <span className="flex items-center gap-1.5 text-[11px] text-faint">
@@ -1109,20 +1134,39 @@ export default function InboxView({
             </>
           ) : (
             <>
-              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-medium text-ink">{active.customer}</p>
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-3 py-3 lg:px-5">
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Back to inbox"
+                  className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-canvas lg:hidden"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-semibold text-ink lg:text-[13px] lg:font-medium">{active.customer}</p>
                   <p className="truncate text-[11px] text-faint">
                     {emailMsgs[active.threadId!]?.[0]?.subject || "Email thread"}
                   </p>
                 </div>
-                {/* Per-email actions (WEB-186) — star + a Radix menu, sync to the mailbox. */}
+                {/* Per-email actions (WEB-186) — star + a Radix menu, sync to the mailbox.
+                    "Create job" sits out front: turning an enquiry into a job is the
+                    main thing done here, so it isn't buried in the menu. */}
                 <div className="flex shrink-0 items-center gap-0.5">
+                  {active.threadId && linkMap[active.threadId]?.state === "linked" ? null : (
+                    <button
+                      type="button"
+                      onClick={createJobFromActiveEmail}
+                      className="mr-1 flex h-9 items-center gap-1.5 rounded-lg bg-ink px-3 text-[13px] font-semibold text-paper shadow-button hover:bg-ink-700 lg:h-8 lg:text-[12px]"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Create job
+                    </button>
+                  )}
                   <button
                     onClick={() => emailAction(active, active.starred ? "unstar" : "star")}
                     aria-label={active.starred ? "Unstar" : "Star"}
                     title={active.starred ? "Unstar" : "Star"}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink max-lg:hidden"
                   >
                     <Star className={`h-4 w-4 ${active.starred ? "text-amber-500" : ""}`} weight={active.starred ? "fill" : "regular"} />
                   </button>
@@ -1169,7 +1213,7 @@ export default function InboxView({
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 lg:p-5">
                 {!emailMsgs[active.threadId!] ? (
                   <p className="flex items-center gap-2 text-[13px] text-faint">
                     <Loader2 className="h-4 w-4 animate-spin" /> Loading…
@@ -1185,7 +1229,7 @@ export default function InboxView({
                         <SourceTag source="gmail" time={`${mine ? "You" : nameOf(m.from)} · ${fmtTime(m.date)}`} />
                         {html ? (
                           <div
-                            className="w-full overflow-x-auto rounded-2xl border border-line bg-paper px-4 py-3 text-[13px] leading-relaxed text-ink [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-line [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_img]:my-1 [&_img]:h-auto [&_img]:max-w-full [&_p]:my-1.5 [&_table]:max-w-full"
+                            className="w-full overflow-x-auto rounded-2xl border border-line bg-paper px-4 py-3 text-[15px] leading-relaxed lg:text-[13px] text-ink [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-line [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_img]:my-1 [&_img]:h-auto [&_img]:max-w-full [&_p]:my-1.5 [&_table]:max-w-full"
                             dangerouslySetInnerHTML={{ __html: html }}
                           />
                         ) : (
