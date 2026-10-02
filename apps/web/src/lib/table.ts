@@ -47,7 +47,9 @@ export const TD = "px-2.5 py-2 text-[13px] max-md:whitespace-nowrap max-md:py-3"
  *  the star + text hug the card's left edge like the mock instead of floating behind a
  *  wide reserved checkbox gutter. */
 export const TH_LEAD = "pr-2.5 pb-2 pt-1 text-[11.5px] font-medium text-faint";
-export const TD_LEAD = "pr-2.5 py-2 text-[13px] max-md:py-3 max-md:text-[15px] max-lg:pl-1";
+/** Phones: `max-w-0 w-full` lets the lead cell take the spare width and truncate long
+ *  titles, so the status column is never pushed off the edge. */
+export const TD_LEAD = "pr-2.5 py-2 text-[13px] max-md:w-full max-md:max-w-0 max-md:py-3 max-md:text-[15px] max-lg:pl-1";
 
 /** Narrow leading (checkbox) / trailing (⋯) cell — matches the row height. */
 /** Phones: hidden — tapping the row opens the record, where every action lives; the
