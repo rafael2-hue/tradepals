@@ -355,7 +355,7 @@ export default function CaptureDocument({
                 {flagLabel(currentFlags[0].key)}: {currentFlags[0].reason}
               </p>
             ) : null}
-            <div className="min-h-0 flex-1 overflow-y-auto border-t border-line px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
+            <div className="min-h-0 flex-1 overflow-y-auto border-t border-line px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-0">
               <CardBody card={currentPart} fields={fields} flags={flags} editing bare checked={checkedSet.has(currentPart.id)} {...h} />
             </div>
           </div>
