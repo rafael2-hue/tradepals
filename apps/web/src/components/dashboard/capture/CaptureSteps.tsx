@@ -405,8 +405,11 @@ export function CardBody({
   flags,
   editing,
   checked,
+  bare,
   ...h
 }: Omit<ReviewHandlers, "onCheck"> & {
+  /** Fields only — the sheet that holds them already names the part. */
+  bare?: boolean;
   card: CaptureCard;
   fields: CertEditFields;
   flags: Record<string, string>;
@@ -418,7 +421,7 @@ export function CardBody({
     if (editing) {
       return (
         <div>
-          <CardHeader eyebrow="Fix" title={section.title} checked={checked} />
+          {bare ? null : <CardHeader eyebrow="Fix" title={section.title} checked={checked} />}
           <div className="mt-4 grid gap-x-4 gap-y-3 sm:grid-cols-2">
             {section.fields.map((fd) => (
               <ReviewField
@@ -476,7 +479,7 @@ export function CardBody({
     if (editing) {
       return (
         <div>
-          <CardHeader eyebrow={`Fix circuit ${no}`} title={c.circuitDesignation || "Circuit"} checked={checked} />
+          {bare ? null : <CardHeader eyebrow={`Fix circuit ${no}`} title={c.circuitDesignation || "Circuit"} checked={checked} />}
           <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-3">
             {REVIEW_CIRCUIT_COLUMNS.map((col) => (
               <CellField key={col.key} row={card.row} col={col} circuit={c} flag={flags[cellKey(card.row, col.key)]} onCell={h.onCell} />
@@ -564,7 +567,7 @@ export function CardBody({
     const cond = CAPTURE_SECTIONS.find((s) => s.id === "observations")!.fields[0];
     return (
       <div>
-        <CardHeader eyebrow="Fix" title="Observations" checked={checked} />
+        {bare ? null : <CardHeader eyebrow="Fix" title="Observations" checked={checked} />}
         <div className="mt-4 max-w-xs">
           <ReviewField
             def={cond}

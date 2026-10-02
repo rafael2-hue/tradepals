@@ -314,6 +314,15 @@ table {
 }
 
 /* Capture's card checker — the next card rises into place. */
+@keyframes capture-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 @keyframes capture-card-in {
   from {
     opacity: 0.4;
