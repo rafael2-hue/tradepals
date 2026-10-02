@@ -515,7 +515,7 @@ export default function JobsTable() {
                           <td className={`${TD} text-muted hidden lg:table-cell`}>{r.address || "—"}</td>
                         ) : null}
                         {isVisible("status") ? (
-                          <td className={TD} onClick={(e) => e.stopPropagation()}>
+                          <td className={`${TD} max-md:pl-1 max-md:pr-0`} onClick={(e) => e.stopPropagation()}>
                             <Menu>
                               <MenuButton className="rounded-full p-0.5 transition-colors hover:bg-paper data-[open]:bg-paper">
                                 <StatusBadge {...chip} />

@@ -73,7 +73,7 @@ export default function MobileTabBar({ onMore }: { onMore: () => void }) {
             href={item.href}
             aria-label={item.label}
             title={item.label}
-            className={`flex flex-1 flex-col items-center justify-center gap-0.5 pb-1.5 pt-2 transition-colors ${
+            className={`flex flex-1 items-center justify-center py-3 transition-colors ${
               active ? "text-ink" : "text-faint hover:text-muted"
             }`}
           >
@@ -86,7 +86,6 @@ export default function MobileTabBar({ onMore }: { onMore: () => void }) {
                 />
               ) : null}
             </span>
-            <span className={`text-[10.5px] leading-none ${active ? "font-semibold" : "font-medium"}`}>{item.label}</span>
           </Link>
         );
       })}
@@ -95,10 +94,9 @@ export default function MobileTabBar({ onMore }: { onMore: () => void }) {
         onClick={onMore}
         aria-label="More"
         title="More"
-        className="flex flex-1 flex-col items-center justify-center gap-0.5 pb-1.5 pt-2 text-faint transition-colors hover:text-muted"
+        className="flex flex-1 items-center justify-center py-3 text-faint transition-colors hover:text-muted"
       >
         <DotsThree size={22} weight="bold" className="shrink-0" />
-        <span className="text-[10.5px] font-medium leading-none">More</span>
       </button>
     </nav>
   );
