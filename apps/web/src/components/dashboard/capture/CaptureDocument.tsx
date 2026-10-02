@@ -180,7 +180,7 @@ export default function CaptureDocument({
           />
         </div>
         <span className="shrink-0 text-[12px] font-medium tabular-nums text-muted">
-          {done} of {parts.length} checked
+          {done}/{parts.length}
         </span>
         <button
           type="button"
@@ -230,7 +230,7 @@ export default function CaptureDocument({
                       height: 22,
                     }}
                     aria-label={`Checked: ${summaryOf(parts.find((p) => p.id === id)!, fields).eyebrow}. Reopen`}
-                    title="Checked. Tap to change"
+                    title="Change"
                   >
                     <CheckCircle className="h-[22px] w-[22px]" weight="fill" />
                   </button>,
@@ -313,7 +313,7 @@ export default function CaptureDocument({
       {allDone && !editing ? (
         <div className="sticky bottom-2 z-20 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-green-600/40 bg-paper p-3 shadow-lift">
           <CheckCircle className="h-6 w-6 shrink-0 text-green-600" weight="fill" />
-          <p className="min-w-0 flex-1 text-[14px] font-semibold text-ink">Every part checked</p>
+          <p className="min-w-0 flex-1 text-[14px] font-semibold text-ink">All checked</p>
           <button
             type="button"
             onClick={onComplete}
@@ -325,9 +325,7 @@ export default function CaptureDocument({
         </div>
       ) : null}
 
-      <p className="mt-3 text-[11.5px] text-faint">
-        Tick a part if it&apos;s right, or use the pen to change it. Tap a green tick on the page to go back to a part.
-      </p>
+      <p className="mt-3 text-[11.5px] text-faint">Tick if right. Pen to change.</p>
     </div>
   );
 }

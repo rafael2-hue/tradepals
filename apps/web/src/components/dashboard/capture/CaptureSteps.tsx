@@ -189,7 +189,7 @@ export default function CaptureSteps({
           <div className="flex items-baseline justify-between gap-3">
             <p className="min-w-0 truncate text-[15px] font-semibold text-ink">{title}</p>
             <span className="shrink-0 text-[12px] font-medium tabular-nums text-muted">
-              {done} of {parts.length} checked
+              {done}/{parts.length}
             </span>
           </div>
           <div className="mt-2.5 h-1 rounded-sm bg-line">
@@ -270,7 +270,7 @@ export default function CaptureSteps({
         {allDone && !editing ? (
           <div ref={current ? undefined : (currentRef as React.RefObject<HTMLDivElement>)} className="border-t border-line px-5 py-6 text-center sm:px-6 motion-safe:animate-[capture-card-in_240ms_ease-out]">
             <CheckCircle className="mx-auto h-9 w-9 text-green-600" weight="fill" />
-            <p className="mt-2 text-[17px] font-semibold text-ink">Every part checked</p>
+            <p className="mt-2 text-[17px] font-semibold text-ink">All checked</p>
             <p className="mt-0.5 text-[13px] text-muted">
               {fields.circuits.length} circuit{fields.circuits.length === 1 ? "" : "s"} · {fields.observations.length} observation
               {fields.observations.length === 1 ? "" : "s"}
@@ -286,13 +286,12 @@ export default function CaptureSteps({
           </div>
         ) : waiting > 0 ? (
           <p className="border-t border-line px-5 py-3 text-[12.5px] text-faint sm:px-6">
-            {waiting} more part{waiting === 1 ? "" : "s"} to come
+            {waiting} more
           </p>
         ) : null}
       </div>
       <p className="mt-3 text-[11.5px] text-faint">
-        Tick a part if it&apos;s right, or use the pen to change it.
-        <span className="hidden sm:inline"> The → key ticks too.</span>
+        Tick if right. Pen to change.
       </p>
     </div>
   );
@@ -438,7 +437,7 @@ export function CardBody({
     if (card.kind === "installation") {
       return (
         <div>
-          <CardHeader eyebrow="Installation" title={fields.installation_address || "No address read"} checked={checked} />
+          <CardHeader eyebrow="Installation" title={fields.installation_address || "No address"} checked={checked} />
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             <Tile label="Client" value={fields.client_name || "—"} flagged={Boolean(flags[fieldKey("client_name")])} />
             <Tile label="Inspected" value={fmtDate(fields.date_of_inspection)} flagged={Boolean(flags[fieldKey("date_of_inspection")])} />
@@ -452,7 +451,7 @@ export function CardBody({
     const f = (k: keyof CertEditFields) => Boolean(flags[fieldKey(k)]);
     return (
       <div>
-        <CardHeader eyebrow="Supply and earthing" title={fields.earthing_type || "Earthing not read"} checked={checked} />
+        <CardHeader eyebrow="Supply and earthing" title={fields.earthing_type || "No earthing"} checked={checked} />
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           <Tile label="Ze" value={fields.external_loop_impedance ? `${fields.external_loop_impedance} Ω` : "—"} flagged={f("external_loop_impedance")} />
           <Tile label="Ipf" value={fields.prospective_fault_current ? `${fields.prospective_fault_current} kA` : "—"} flagged={f("prospective_fault_current")} />
@@ -488,7 +487,7 @@ export function CardBody({
             onClick={() => h.onRemoveCircuit(card.row)}
             className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted transition-colors hover:text-red-600"
           >
-            <Trash2 className="h-3.5 w-3.5" /> Remove this circuit
+            <Trash2 className="h-3.5 w-3.5" /> Remove circuit
           </button>
         </div>
       );
@@ -549,9 +548,9 @@ export function CardBody({
   if (card.kind === "circuits-empty") {
     return (
       <div>
-        <CardHeader eyebrow="Board and circuits" title="No circuits were read" checked={checked} />
+        <CardHeader eyebrow="Board and circuits" title="No circuits found" checked={checked} />
         <p className="mt-3 text-[14px] leading-relaxed text-muted">
-          Add them here, or go back to Photos and add a clearer photo of the board or the circuit chart.
+          Add them, or retake the board photo.
         </p>
         <Button className="mt-4" onClick={h.onAddCircuit}>
           <Plus className="h-3.5 w-3.5" /> Add circuit
@@ -591,7 +590,7 @@ export function CardBody({
       />
       <p className={`mt-2 flex items-center gap-1.5 text-[14px] font-semibold ${cond === "unsatisfactory" ? "text-red-600" : cond === "satisfactory" ? "text-green-600" : "text-faint"}`}>
         {cond === "satisfactory" ? <CheckCircle className="h-4 w-4" weight="fill" /> : cond === "unsatisfactory" ? <Warning className="h-4 w-4" weight="fill" /> : null}
-        {cond === "satisfactory" ? "Satisfactory" : cond === "unsatisfactory" ? "Unsatisfactory" : "Overall condition not set"}
+        {cond === "satisfactory" ? "Satisfactory" : cond === "unsatisfactory" ? "Unsatisfactory" : "Condition not set"}
       </p>
       {fields.observations.length ? (
         <ul className="mt-4 space-y-2.5">

@@ -113,7 +113,6 @@ export default function CaptureFlow({
   const job = jobs.find((j) => j.id === jobId) ?? null;
   const cards = buildCards(fields);
   const allChecked = cards.every((c) => checked.includes(c.id));
-  const checkedCount = cards.filter((c) => checked.includes(c.id)).length;
   const checkedSections = CAPTURE_SECTIONS.filter((s) =>
     cardIdsForSection(s.id, fields).every((id) => checked.includes(id)),
   ).map((s) => s.id);
@@ -138,10 +137,10 @@ export default function CaptureFlow({
     if (!files.length) return;
     const room = CAPTURE_MAX_PHOTOS - photos.length;
     if (room <= 0) {
-      toast.info(`Up to ${CAPTURE_MAX_PHOTOS} photos at a time.`);
+      toast.info(`Up to ${CAPTURE_MAX_PHOTOS} photos.`);
       return;
     }
-    if (files.length > room) toast.info(`Up to ${CAPTURE_MAX_PHOTOS} photos at a time. Added the first ${room}.`);
+    if (files.length > room) toast.info(`Up to ${CAPTURE_MAX_PHOTOS} photos. Added ${room}.`);
     setPhotos((prev) => [
       ...prev,
       ...files.slice(0, room).map((f) => ({ id: newId(), name: f.name, url: URL.createObjectURL(f), file: f })),
@@ -171,7 +170,7 @@ export default function CaptureFlow({
         try {
           shrunk.current = await shrinkForUpload(files);
         } catch {
-          toast.error("One of the photos couldn't be opened here. Take it again, or use a JPEG or PNG.");
+          toast.error("A photo couldn't be opened. Try a JPEG or PNG.");
           setStep("add");
           return;
         }
@@ -200,11 +199,11 @@ export default function CaptureFlow({
       setChecked([]);
       setStep("review");
       if (!result.fields.circuits?.length) {
-        toast.info("No circuits came back. Add a clearer photo of the board, or fill them in.");
+        toast.info("No circuits found. Try a clearer photo of the board.");
       }
     } catch (e) {
       toast.error(
-        tooBig(e) ? "Those photos were too large to send together. Try fewer photos." : "Couldn't read the photos. Try again.",
+        tooBig(e) ? "Photos too large. Try fewer." : "Couldn't read the photos. Try again.",
       );
       setStep("add");
     }
@@ -338,14 +337,14 @@ export default function CaptureFlow({
           });
           if (!doc.error) saved++;
         }
-        if (saved < shrunk.current.length) toast.info("Some photos couldn't be kept with the job. The certificate is saved.");
+        if (saved < shrunk.current.length) toast.info("Certificate saved. Some photos weren't kept.");
       }
       if (res.warning) toast.info(res.warning);
       else toast.success(job ? `${certLabel} saved to the job.` : `${certLabel} saved.`);
       setDone({ certId: res.certId, photosSaved: saved });
       setStep("done");
     } catch {
-      toast.error("Couldn't save. Your checked capture is still here. Try again.");
+      toast.error("Couldn't save. Try again.");
       setStep("review");
     }
   }
@@ -384,9 +383,6 @@ export default function CaptureFlow({
           </Button>
         ) : step === "review" || saving ? (
           <>
-            <span className="hidden text-[12px] font-medium tabular-nums text-muted sm:inline">
-              {checkedCount} of {cards.length} checked
-            </span>
             <Button onClick={backToPhotos} disabled={saving}>
               <ArrowLeft className="h-3.5 w-3.5" /> Photos
             </Button>
@@ -394,10 +390,10 @@ export default function CaptureFlow({
               variant="primary"
               onClick={complete}
               disabled={!allChecked || saving}
-              title={allChecked ? undefined : "Check every part first"}
+              title={allChecked ? undefined : "Tick every part first"}
             >
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
-              {job ? "Complete & save to job" : "Complete & save"}
+              Complete
             </Button>
           </>
         ) : (
@@ -408,8 +404,7 @@ export default function CaptureFlow({
       {demo ? (
         <p data-demo-note className="mb-6 max-w-3xl text-[12px] leading-relaxed text-faint">
           <span className="mr-1.5 rounded-md border border-line px-1.5 py-0.5 font-medium text-muted">Demo</span>
-          Sample photos of one flat&apos;s board and a pre-read result, so you can try the whole flow. Nothing is sent
-          or saved. In your account, Capture reads your own photos.
+          Sample photos. Nothing is saved.
         </p>
       ) : null}
 
@@ -423,7 +418,7 @@ export default function CaptureFlow({
                 <label className="flex flex-col gap-1.5">
                   <span className={LABEL}>Job</span>
                   <select className={FIELD} value={jobId} onChange={(e) => setJobId(e.target.value)} disabled={reading}>
-                    <option value="">No job. Save the certificate on its own</option>
+                    <option value="">No job</option>
                     {jobs.map((j) => (
                       <option key={j.id} value={j.id}>
                         {j.label}
@@ -466,14 +461,13 @@ export default function CaptureFlow({
           >
             <h3 className={SECTION_TITLE}>Photos</h3>
             <p className="mt-0.5 text-[12px] text-faint">
-              The board with the cover off, the circuit chart, your notes or test sheet. Up to {CAPTURE_MAX_PHOTOS}, read
-              together.
+              Board, circuit chart, test sheet. Up to {CAPTURE_MAX_PHOTOS}.
             </p>
 
             {reading ? (
               <p className="mt-3 flex items-center gap-2 text-[13px] font-medium text-ink">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Reading {photos.length} photo{photos.length === 1 ? "" : "s"}. This usually takes 10 to 30 seconds.
+                Reading… about 20 seconds
               </p>
             ) : null}
 
@@ -515,7 +509,7 @@ export default function CaptureFlow({
                 >
                   {demo ? (
                     <>
-                      <p className="text-[12px] text-muted">Reading your own photos needs an account.</p>
+                      <p className="text-[12px] text-muted">Sign up to use your own photos.</p>
                       <a href="/signup" target="_top" className={buttonClass("primary")}>
                         Get started
                       </a>
@@ -531,7 +525,7 @@ export default function CaptureFlow({
                           <Upload className="h-3.5 w-3.5" /> Add photos
                         </Button>
                       </div>
-                      <p className="hidden text-[11.5px] text-faint sm:block">or drop them here</p>
+                      <p className="hidden text-[11.5px] text-faint sm:block">or drop here</p>
                     </>
                   )}
                 </div>
@@ -562,23 +556,6 @@ export default function CaptureFlow({
             />
           </section>
 
-          <section className="max-w-3xl">
-            <h3 className={SECTION_TITLE}>How it works</h3>
-            <ol className="mt-3 grid gap-3 text-[13px] text-muted sm:grid-cols-3">
-              <li>
-                <span className="font-medium text-ink">1. Photograph it.</span> The board, the chart, your notes. As many
-                as you need.
-              </li>
-              <li>
-                <span className="font-medium text-ink">2. AI fills the boxes.</span> Every reading goes in the right
-                place. Anything it isn&apos;t sure of is flagged.
-              </li>
-              <li>
-                <span className="font-medium text-ink">3. Check and complete.</span> Look over each section, fix anything
-                in a tap, and it&apos;s saved on the job.
-              </li>
-            </ol>
-          </section>
         </div>
       ) : null}
 
@@ -598,7 +575,7 @@ export default function CaptureFlow({
                     view === v ? "bg-paper text-ink shadow-button" : "text-muted hover:text-ink"
                   }`}
                 >
-                  {v === "certificate" ? "Certificate" : v === "steps" ? "Step by step" : "Whole form"}
+                  {v === "certificate" ? "Certificate" : v === "steps" ? "Steps" : "Form"}
                 </button>
               ))}
             </div>
@@ -611,7 +588,7 @@ export default function CaptureFlow({
                 checked={checked}
                 onCheckCard={(id, value) => setCards([id], value)}
                 onComplete={complete}
-                completeLabel={job ? "Complete & save to job" : "Complete & save"}
+                completeLabel="Complete"
                 saving={saving}
                 {...handlers}
               />
@@ -623,7 +600,7 @@ export default function CaptureFlow({
                 checked={checked}
                 onCheckCard={(id, value) => setCards([id], value)}
                 onComplete={complete}
-                completeLabel={job ? "Complete & save to job" : "Complete & save"}
+                completeLabel="Complete"
                 saving={saving}
                 {...handlers}
               />
@@ -651,7 +628,6 @@ export default function CaptureFlow({
                   </button>
                 ))}
               </div>
-              <p className="text-[11.5px] text-faint">Open a photo to compare it with the boxes.</p>
               {!demo && job ? (
                 <label className="flex items-center gap-2 pt-1 text-[12px] text-muted">
                   <input
@@ -660,7 +636,7 @@ export default function CaptureFlow({
                     onChange={(e) => setKeepPhotos(e.target.checked)}
                     className="h-3.5 w-3.5 accent-ink"
                   />
-                  Keep the photos with the job
+                  Keep photos on job
                 </label>
               ) : null}
             </div>
@@ -673,25 +649,12 @@ export default function CaptureFlow({
           <CheckCircle className="h-7 w-7 text-green-600" weight="fill" />
           <div>
             <p className="text-[16px] font-semibold text-ink">
-              {demo ? "That's a certificate filled from three photos." : job ? "Saved to the job." : "Certificate saved."}
+              {demo ? "Certificate filled." : job ? "Saved to the job." : "Certificate saved."}
             </p>
             <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-              {demo ? (
-                <>
-                  In your account this is now an {certLabel} on the job{job ? ` for ${job.customer}` : ""}, with{" "}
-                  {fields.circuits.length} circuits and the photos kept alongside. Open it to sign and download the PDF.
-                </>
-              ) : (
-                <>
-                  {certLabel} with {fields.circuits.length} circuit{fields.circuits.length === 1 ? "" : "s"} and{" "}
-                  {fields.observations.length} observation{fields.observations.length === 1 ? "" : "s"}
-                  {job ? ` on ${job.label}` : ""}.
-                  {done && done.photosSaved > 0
-                    ? ` ${done.photosSaved} photo${done.photosSaved === 1 ? "" : "s"} kept with the job.`
-                    : ""}{" "}
-                  Open it to sign and download the PDF.
-                </>
-              )}
+              {certLabel} · {fields.circuits.length} circuit{fields.circuits.length === 1 ? "" : "s"}
+              {!demo && done && done.photosSaved > 0 ? ` · ${done.photosSaved} photo${done.photosSaved === 1 ? "" : "s"} kept` : ""}
+              . Open it to sign and download.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -706,7 +669,7 @@ export default function CaptureFlow({
               <>
                 {done?.certId ? (
                   <Link href={`/dashboard/certificates/${done.certId}`} className={buttonClass("primary")}>
-                    Open certificate <ArrowRight className="h-3.5 w-3.5" />
+                    Open <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 ) : null}
                 {job ? (

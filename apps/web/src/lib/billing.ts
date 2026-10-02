@@ -48,12 +48,12 @@ export async function checkCertificateAllowance(
     ? {
         ok: false,
         error: `You've used your ${u.limit} trial certificates. Choose a package in Settings, Plan & payments, to keep going.`,
-        short: `You've used your ${u.limit} trial certificates. Choose a package to keep going.`,
+        short: `Trial used (${u.limit} certificates).`,
       }
     : {
         ok: false,
         error: `You've used your ${u.limit} certificates this month. Business has unlimited certificates (Settings, Plan & payments).`,
-        short: `You've used this month's ${u.limit} certificates. Business has unlimited certificates.`,
+        short: `All ${u.limit} certificates used this month.`,
       };
 }
 
