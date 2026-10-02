@@ -19,10 +19,10 @@ function gbp(n: number, dp = 0): string {
   }).format(n);
 }
 
-function Tile({ label, value }: { label: string; value: string }) {
+function Tile({ label, value, className = "" }: { label: string; value: string; className?: string }) {
   return (
-    <div className="rounded-[18px] border border-line bg-paper p-5">
-      <p className="text-[13px] text-faint">{label}</p>
+    <div className={`${className} min-w-0 rounded-[18px] border border-line bg-paper p-3.5 sm:p-5`}>
+      <p className="truncate text-[12px] text-faint sm:text-[13px]">{label}</p>
       <p className="mt-1.5 text-[20px] font-medium tracking-[-0.02em] text-ink">{value}</p>
     </div>
   );
@@ -73,7 +73,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-end gap-2.5">
+      <div className="flex flex-wrap items-center justify-end gap-2.5 max-md:justify-between">
         <select
           value={range}
           onChange={(e) => go({ range: e.target.value as RangeKey })}
@@ -100,18 +100,19 @@ export default function ReportingView({ data }: { data: ReportData }) {
         </div>
         <button
           onClick={exportCsv}
-          className="flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
+          className="flex items-center max-md:hidden gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
         >
           <Download className="h-4 w-4" /> Export
         </button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-5">
         <Tile label="Money in (all time)" value={gbp(totals.moneyIn)} />
         <Tile label="This month" value={gbp(totals.thisMonth)} />
         <Tile label="Outstanding" value={gbp(totals.outstanding)} />
         <Tile label="Paid jobs" value={String(totals.paidCount)} />
         <Tile
+          className="max-lg:col-span-2 lg:col-span-1"
           label="Avg time to paid"
           value={avgTimeToPaidDays != null ? `${avgTimeToPaidDays} day${avgTimeToPaidDays === 1 ? "" : "s"}` : "—"}
         />

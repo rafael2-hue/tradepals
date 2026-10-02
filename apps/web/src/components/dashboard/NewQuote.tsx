@@ -154,7 +154,7 @@ export default function NewQuote({
     <div className="flex items-center gap-2">
       <ToolAssistButtons />
       <button onClick={save} disabled={saving || !canSave} title="Create quote" className={HBTN_PRIMARY}>
-        {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Create quote
+        {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Create<span className="max-sm:hidden"> quote</span>
       </button>
     </div>
   );
@@ -180,7 +180,7 @@ export default function NewQuote({
       {/* Describe the job — drafted from the header's Record voice / Autofill */}
       <section>
         <h2 className="text-[13px] font-semibold text-ink">Describe the job</h2>
-        <p className="mt-0.5 text-[13px] text-faint">
+        <p className="mt-0.5 text-[13px] text-faint max-sm:hidden">
           Type it here, or use <span className="text-ink">Record voice</span> at the top-right — then{" "}
           <span className="text-ink">Autofill with AI</span> drafts the line items to edit below.
         </p>

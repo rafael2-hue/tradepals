@@ -342,17 +342,17 @@ export default function TeamManager({
   const others = staff.filter((m) => !m.is_self).length;
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {/* Invite */}
-      <section className="rounded-[18px] border border-line bg-paper p-5">
+      <section className="rounded-[18px] border border-line bg-paper p-4 sm:p-5">
         <h2 className="text-[13px] font-semibold text-ink">Invite a team member</h2>
-        <form onSubmit={submitInvite} className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+        <form onSubmit={submitInvite} className="mt-3 grid grid-cols-[1fr_auto] gap-2.5 sm:flex sm:flex-row sm:flex-wrap sm:items-center">
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@business.co.uk"
-            className="h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper sm:w-auto sm:min-w-[240px] sm:flex-1"
+            className="h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper max-sm:col-span-2 max-sm:text-[16px] sm:w-auto sm:min-w-[240px] sm:flex-1"
           />
           <select
             value={role}
@@ -367,18 +367,17 @@ export default function TeamManager({
             disabled={invitePending || !email.trim()}
             className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60 sm:w-auto"
           >
-            <UserPlus className="h-4 w-4" /> {invitePending ? "Sending…" : "Send invite"}
+            <UserPlus className="h-4 w-4" /> {invitePending ? "Sending…" : <>Send<span className="max-sm:hidden"> invite</span></>}
           </button>
         </form>
         {msg ? <p className={`mt-3 text-[13px] ${msg.kind === "ok" ? "text-green-600" : "text-red-600"}`}>{msg.text}</p> : null}
         <p className="mt-2 text-[12px] text-faint">
-          Employees get the standard field access — Inbox, Schedule, Tools and Documents, with certificates on and money hidden.
-          Fine-tune each person from their row below. Admins get full access.
+          Employees see Inbox, Schedule, Tools and Documents, with money hidden. Admins see everything.
         </p>
       </section>
 
       {/* Pending invites — always visible (WEB-240) */}
-      <section className="rounded-[18px] border border-line bg-paper p-5">
+      <section className={`rounded-[18px] border border-line bg-paper p-4 sm:p-5 ${invites.length === 0 ? "max-md:hidden" : ""}`}>
         <h2 className="text-[13px] font-semibold text-ink">
           Pending invites <span className="text-faint">· {invites.length}</span>
         </h2>
@@ -387,7 +386,7 @@ export default function TeamManager({
         ) : (
           <ul className="mt-3 divide-y divide-line">
             {invites.map((inv) => (
-              <li key={inv.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+              <li key={inv.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="truncate text-[13px] text-ink">{inv.email}</p>
@@ -397,7 +396,7 @@ export default function TeamManager({
                     {ROLE_META[inv.role].label} · {isExpired(inv) ? "expired" : "expires"} {new Date(inv.expires_at).toLocaleDateString("en-GB")}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2 max-sm:ml-auto">
                   <button
                     onClick={() => resend(inv)}
                     disabled={resendId === inv.id}
@@ -419,10 +418,9 @@ export default function TeamManager({
         )}
       </section>
 
-      {/* Roster */}
-      <section>
-        {/* Seatbar (WEB-422, 19-members.html) — member/invite counts + the PAYG
-            "Unlimited seats" pill (accurate: pay-as-you-go has no per-seat charge). */}
+      {/* Roster — first on phones: the people are what you open this page for. */}
+      <section className="max-md:order-first">
+        {/* Seatbar (WEB-422, 19-members.html) — member/invite counts. */}
         <div className="mb-3 flex flex-wrap items-center gap-2 px-0.5 text-[12px] text-muted">
           <span>
             Team · <span className="font-semibold text-ink">{staff.length}</span>{" "}
@@ -433,9 +431,6 @@ export default function TeamManager({
               </>
             ) : null}
           </span>
-          <span className="inline-flex items-center rounded-md border border-green-600/40 px-2 py-0.5 text-[11px] font-semibold text-green-600">
-            Unlimited seats on Pay-as-you-go
-          </span>
         </div>
         {/* WEB-471 — tighter mobile padding (-mx bleed no longer exceeds the p-4 canvas
             gutter and runs columns off-canvas) + a horizontal-scroll safety net so wide
@@ -443,7 +438,7 @@ export default function TeamManager({
         <div className={`-mx-2.5 ${T_WRAP} sm:-mx-5`}>
           <table className="w-full text-left">
             <thead>
-              <tr className="text-[11.5px] text-faint">
+              <tr className="text-[11.5px] text-faint max-md:hidden">
                 <th className="px-2.5 py-2 font-medium sm:px-5">Member</th>
                 <th className="px-2.5 py-2 font-medium sm:px-5">Role</th>
                 <th className="hidden px-2.5 py-2 font-medium sm:px-5 md:table-cell">Email</th>

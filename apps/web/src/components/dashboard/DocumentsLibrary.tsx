@@ -302,8 +302,8 @@ export default function DocumentsLibrary({
 
   return (
     <div className="flex flex-col gap-6 md:flex-row">
-      {/* ── Folder + tag rail — stacks above the content on mobile (WEB-473) ─ */}
-      <aside className="w-full shrink-0 space-y-5 md:w-52">
+      {/* ── Folder + tag rail — tablet/desktop. Phones get the chip row in Main. ─ */}
+      <aside className="w-full shrink-0 space-y-5 max-md:hidden md:w-52">
         <button
           onClick={() => {
             setFolderSel(null);
@@ -427,6 +427,25 @@ export default function DocumentsLibrary({
 
       {/* ── Main ──────────────────────────────────────────────────────────── */}
       <div className="min-w-0 flex-1">
+        {/* Phones: folders + tags as one scrollable chip row, files straight below. */}
+        <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 md:hidden">
+          {[
+            { key: "all", label: "All", on: folderSel === null && tag === null, pick: () => { setFolderSel(null); setTag(null); setLinkFilter(null); } },
+            ...folders.map((f) => ({ key: f.id, label: f.name, on: folderSel === f.id, pick: () => setFolderSel(folderSel === f.id ? null : f.id) })),
+            ...(hasUnfiled ? [{ key: "unfiled", label: "Unfiled", on: folderSel === "unfiled", pick: () => setFolderSel(folderSel === "unfiled" ? null : "unfiled") }] : []),
+            ...allTags.map((t) => ({ key: "t:" + t, label: "#" + t, on: tag === t, pick: () => setTag(tag === t ? null : t) })),
+          ].map((c) => (
+            <button
+              key={c.key}
+              onClick={c.pick}
+              className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                c.on ? "border-ink bg-ink text-paper" : "border-line bg-paper text-ink"
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
         <div className="mb-4 flex items-center gap-3">
           <button
             type="button"
@@ -439,7 +458,7 @@ export default function DocumentsLibrary({
           </button>
           <input ref={inputRef} type="file" multiple className="hidden" onChange={(e) => onFiles(e.target.files)} />
           {tag ? (
-            <button onClick={() => setTag(null)} className="flex items-center gap-1 text-[13px] text-muted hover:text-ink">
+            <button onClick={() => setTag(null)} className="flex items-center gap-1 max-md:hidden text-[13px] text-muted hover:text-ink">
               <X className="h-3.5 w-3.5" /> Tag: {tag}
             </button>
           ) : null}
@@ -468,7 +487,7 @@ export default function DocumentsLibrary({
               >
                 <FileText className="h-5 w-5 shrink-0 text-faint" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-ink">{d.name}</p>
+                  <p className="truncate text-[15px] font-medium text-ink md:text-[13px]">{d.name}</p>
                   <p className="text-[12px] text-faint">
                     {fmtSize(d.size)} · {d.createdAtLabel}
                   </p>

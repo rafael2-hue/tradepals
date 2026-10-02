@@ -45,14 +45,14 @@ export default function IntegrationsManager({
         const chip = STATUS_META[status] ?? STATUS_META.disconnected;
         const isConnected = status === "connected" || status === "broken";
         return (
-          <section key={p.id} className="rounded-[18px] border border-line bg-paper p-5">
+          <section key={p.id} className="rounded-[18px] border border-line bg-paper p-4 sm:p-5">
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <div className="flex items-center gap-2.5">
-                  <h2 className="text-[13px] font-semibold text-ink">{p.name}</h2>
+                <div className="flex items-center gap-2.5 whitespace-nowrap">
+                  <h2 className="text-[15px] font-semibold text-ink sm:text-[13px]">{p.name}</h2>
                   <StatusBadge {...chip} size="sm" />
                 </div>
-                <p className="mt-1 text-[13px] text-muted">{p.blurb}</p>
+                <p className="mt-1 text-[13px] text-muted max-sm:hidden">{p.blurb}</p>
                 {isConnected && row?.updatedAt ? (
                   <p className="mt-1 text-[12px] text-faint">
                     {row.accountId ? `Account ${row.accountId} · ` : ""}updated{" "}
@@ -70,8 +70,8 @@ export default function IntegrationsManager({
                     {busy === p.id ? "Disconnecting…" : "Disconnect"}
                   </button>
                 ) : (
-                  <span className="rounded-full bg-canvas px-4 py-2 text-[13px] font-medium text-faint">
-                    Connect in the app
+                  <span className="whitespace-nowrap rounded-full bg-canvas px-4 py-2 text-[13px] font-medium text-faint">
+                    <span className="max-sm:hidden">Connect </span>In the app
                   </span>
                 )}
               </div>
@@ -81,8 +81,7 @@ export default function IntegrationsManager({
       })}
       {err ? <p className="text-[13px] text-red-600">{err}</p> : null}
       <p className="text-[12px] text-faint">
-        Connecting a new integration from the web is coming next — for now, connect in the app and manage the
-        connection here.
+        Connect in the TradePals app; manage the connection here.
       </p>
     </div>
   );
