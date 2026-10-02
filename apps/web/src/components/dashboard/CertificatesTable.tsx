@@ -204,13 +204,13 @@ export default function CertificatesTable() {
                     <td className={TD_LEAD}>
                       {/* WEB-435 — the cert's display name `{number} – {type label}` is the
                           row identity; client + address sit underneath as context. */}
-                      <div className="text-[13px] text-ink">{certDisplayName(r.certificateNumber, r.type)}</div>
-                      <div className="text-[13px] text-faint">
+                      <div className="text-[13px] text-ink max-md:text-[15px] max-md:font-medium">{certDisplayName(r.certificateNumber, r.type)}</div>
+                      <div className="truncate text-[13px] text-faint max-md:max-w-[60vw]">
                         {r.address && r.address !== r.client ? `${r.client} · ${r.address}` : r.client}
                       </div>
                     </td>
                     {isVisible("type") ? (
-                      <td className={TD}>
+                      <td className={`${TD} max-md:hidden`}>
                         <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink">
                           <FileText className="h-3.5 w-3.5 shrink-0 text-faint" />
                           {typeChip.label}

@@ -20,7 +20,9 @@
  */
 
 /** <table> — full width, left aligned. */
-export const T_TABLE = "w-full text-left";
+/** Phones (below md): no column-header row — each row reads as a stacked item (the
+ *  lead cell carries the sub-lines), so headings like "Job / Status" are just noise. */
+export const T_TABLE = "w-full text-left max-md:[&>thead]:hidden";
 
 /** Shared horizontal-scroll wrapper for a dashboard table (WEB-471). Wrap every
  *  table in this so wide tables NEVER clip off the canvas edge on tablet: columns
@@ -38,23 +40,27 @@ export const TH = "px-2.5 pb-2 pt-1 text-[11.5px] font-medium text-faint";
 /** Body cell density — 13px, tight (mock td: 8px 10px). Append the text colour
  *  (`text-ink` / `text-muted` / `text-faint`), `text-right tabular-nums` for
  *  numbers, and any responsive modifiers. */
-export const TD = "px-2.5 py-2 text-[13px]";
+export const TD = "px-2.5 py-2 text-[13px] max-md:whitespace-nowrap max-md:py-3";
 
 /** Header / body cell for the FIRST (identifier) column — same as TH/TD but with NO
  *  left padding (WEB-419). The tight leading SEL_CELL supplies the only left inset, so
  *  the star + text hug the card's left edge like the mock instead of floating behind a
  *  wide reserved checkbox gutter. */
 export const TH_LEAD = "pr-2.5 pb-2 pt-1 text-[11.5px] font-medium text-faint";
-export const TD_LEAD = "pr-2.5 py-2 text-[13px]";
+export const TD_LEAD = "pr-2.5 py-2 text-[13px] max-md:py-3 max-md:text-[15px] max-lg:pl-1";
 
 /** Narrow leading (checkbox) / trailing (⋯) cell — matches the row height. */
-export const ICON_CELL = "px-2 py-2";
+/** Phones: hidden — tapping the row opens the record, where every action lives; the
+ *  ⋯ column only crowds the status off the edge. */
+export const ICON_CELL = "px-2 py-2 max-md:hidden";
 
 /** Leading multi-select cell (WEB-419) — collapsed to just the small checkbox's width
  *  with a hair of left inset, so the first data column hugs the card's left edge like
  *  the mock (the checkbox reveals in that tight space on hover — no wide reserved
  *  gutter). Pairs with a small `h-2.5 w-2.5` checkbox, vertically centred in the row. */
-export const SEL_CELL = "w-4 pl-1 pr-0 py-2 align-middle";
+/** Phones/tablets: hidden — select-on-hover has no hover on touch, and the gutter it
+ *  reserves only pushes every row in. */
+export const SEL_CELL = "w-4 pl-1 pr-0 py-2 align-middle max-lg:hidden";
 
 /** The multi-select checkbox itself — small + understated (mock has no heavy control),
  *  onyx accent (never blue — money-only, rule #2). Use `checkboxClass()` to add the

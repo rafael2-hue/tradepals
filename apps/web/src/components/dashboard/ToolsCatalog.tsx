@@ -10,6 +10,7 @@ import {
   Plug,
   Warning,
   Calculator,
+  ChevronRight,
   type LucideIcon,
 } from "@/lib/icons";
 import type { deriveAccess } from "@/lib/access";
@@ -86,26 +87,33 @@ const CATEGORIES: Category[] = [
 
 function ToolTile({ t }: { t: Tool }) {
   const Icon = t.icon;
+  // Phones: a compact row (icon · name · one line), grouped like a settings list.
+  // Wider screens: the card.
   const inner = (
     <>
-      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-canvas text-ink">
-        <Icon className="h-5 w-5" />
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-canvas text-ink sm:h-11 sm:w-11 sm:rounded-xl">
+        <Icon className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
       </div>
-      <div className="mt-3 flex items-center gap-2">
-        <p className="text-[13px] font-semibold text-ink">{t.name}</p>
-        {t.soon ? (
-          <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-faint">Coming soon</span>
-        ) : null}
+      <div className="min-w-0 flex-1 sm:mt-3">
+        <div className="flex items-center gap-2">
+          <p className="text-[15px] font-semibold text-ink sm:text-[13px]">{t.name}</p>
+          {t.soon ? (
+            <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-faint">Coming soon</span>
+          ) : null}
+        </div>
+        <p className="mt-0.5 truncate text-[13px] text-muted sm:mt-1 sm:whitespace-normal">{t.desc}</p>
       </div>
-      <p className="mt-1 text-[13px] text-muted">{t.desc}</p>
+      <ChevronRight className="h-4 w-4 shrink-0 text-faint sm:hidden" />
     </>
   );
+  const shell =
+    "flex min-w-0 items-center gap-3 px-3.5 py-3 sm:block sm:rounded-[18px] sm:border sm:border-line sm:bg-paper sm:p-5";
   return t.href ? (
-    <Link href={t.href} className="rounded-[18px] border border-line bg-paper p-5 transition-colors hover:border-ink/20">
+    <Link href={t.href} className={`${shell} transition-colors active:bg-canvas sm:hover:border-ink/20`}>
       {inner}
     </Link>
   ) : (
-    <div className="rounded-[18px] border border-line bg-paper p-5 opacity-70">{inner}</div>
+    <div className={`${shell} opacity-70`}>{inner}</div>
   );
 }
 
@@ -124,11 +132,11 @@ export default function ToolsCatalogView({ access }: { access: ReturnType<typeof
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       {groups.map((c) => (
         <section key={c.title}>
           <h2 className="mb-3 text-[12px] font-medium text-faint">{c.title}</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid divide-y divide-line overflow-hidden rounded-xl border border-line sm:grid-cols-2 sm:gap-4 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0 lg:grid-cols-3 2xl:grid-cols-4">
             {c.tools.map((t) => (
               <ToolTile key={t.name} t={t} />
             ))}

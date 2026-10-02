@@ -286,6 +286,10 @@ export default function ScheduleView({
   const router = useRouter();
   const [busy, start] = useTransition();
   const [view, setView] = useState<View>(Views.WEEK);
+  // Phones: a week of seven columns is unreadable at this width — open on the day.
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 767px)").matches) setView(Views.DAY);
+  }, []);
   const [anchorISO, setAnchorISO] = useState(todayISO);
 
   // WEB-472 — the 7-column week grid is unusable on a phone (labels truncate, events
@@ -460,7 +464,9 @@ export default function ScheduleView({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {/* Phones: the date leads on its own line, then one row of controls. */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="order-first flex-1 text-[17px] font-semibold text-ink md:hidden">{title}</span>
         <button onClick={() => step(-1)} className={arrow} aria-label="Previous">
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -473,10 +479,10 @@ export default function ScheduleView({
         >
           Today
         </button>
-        <span className="ml-1 text-[13px] font-medium text-ink">{title}</span>
+        <span className="ml-1 text-[13px] font-medium text-ink max-md:hidden">{title}</span>
         {busy ? <Loader2 className="h-4 w-4 animate-spin text-faint" /> : null}
 
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 max-md:ml-0 max-md:w-full max-md:justify-between">
           {feedToken ? <SubscribeMenu token={feedToken} /> : null}
           {staff.length > 0 ? (
             <Menu>
@@ -528,9 +534,10 @@ export default function ScheduleView({
         </div>
       ) : null}
 
-      {/* Engineer colour legend (WEB-205) — only with a team. */}
+      {/* Engineer colour legend (WEB-205) — only with a team. Hidden on phones: each
+          job already carries the engineer's initials, and the key cost two rows. */}
       {staff.length > 0 ? (
-        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 max-md:hidden">
           {staff.map((m) => (
             <span key={m.id} className="flex items-center gap-1.5 text-[11px] text-muted">
               <span className={`h-2.5 w-2.5 rounded-full ${engineerColor(m.id)}`} />

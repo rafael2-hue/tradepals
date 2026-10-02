@@ -291,19 +291,18 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                           className={`shrink-0 rounded p-0.5 transition-colors ${
                             r.favourite
                               ? "text-amber-600"
-                              : "text-faint opacity-0 hover:text-amber-600 group-hover:opacity-100"
+                              : "text-faint opacity-0 hover:text-amber-600 group-hover:opacity-100 max-lg:hidden"
                           }`}
                         >
                           <Star className={`h-3 w-3 ${r.favourite ? "fill-current" : ""}`} />
                         </button>
                         <div className="min-w-0">
-                          <div className="truncate text-[13px] font-medium text-ink">{r.name}</div>
-                          {r.clientCompany ? <div className="truncate text-[12px] text-faint">{r.clientCompany}</div> : null}
-                          {/* WEB-471 — mobile stacked sub-line: the Customer column is hidden below
-                              md, so surface it here so it isn't lost on narrow screens. */}
-                          {r.customerName ? (
-                            <div className="mt-0.5 truncate text-[12px] text-muted md:hidden">{r.customerName}</div>
-                          ) : null}
+                          <div className="truncate text-[13px] font-medium text-ink max-md:text-[15px]">{r.name}</div>
+                          {r.clientCompany ? <div className="truncate text-[12px] text-faint max-md:hidden">{r.clientCompany}</div> : null}
+                          {/* Phones: one line — who it's for and how many jobs. */}
+                          <div className="mt-0.5 truncate text-[13px] text-muted md:hidden">
+                            {[r.customerName || r.clientCompany, `${r.jobCount} job${r.jobCount === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
+                          </div>
                         </div>
                       </div>
                     </td>

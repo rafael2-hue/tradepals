@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight } from "@/lib/icons";
+import { ChevronLeft, ChevronRight } from "@/lib/icons";
 import { NAV_ICON } from "@/lib/nav";
 
 /**
@@ -17,8 +17,30 @@ export type Crumb = { label: string; href?: string };
 export default function Breadcrumb({ items }: { items: Crumb[] }) {
   const pathname = usePathname();
 
+  // Phones and tablets: a plain page title, like a native app — the last crumb, big,
+  // with a back arrow to the nearest parent that has a page (Jobs › a job). Section
+  // labels with no page ("Workspace") are left out; the tab bar does that job.
+  const current = items[items.length - 1];
+  const parent = [...items.slice(0, -1)].reverse().find((c) => c.href);
+  const mobile = (
+    <div className="flex min-w-0 items-center gap-1 lg:hidden">
+      {parent?.href ? (
+        <Link
+          href={parent.href}
+          aria-label={`Back to ${parent.label}`}
+          className="-ml-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink hover:bg-canvas"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </Link>
+      ) : null}
+      <span className="truncate text-[20px] font-semibold tracking-[-0.01em] text-ink">{current?.label}</span>
+    </div>
+  );
+
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[12px] text-faint">
+    <>
+    {mobile}
+    <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-[12px] text-faint lg:flex">
       {items.map((c, i) => {
         const last = i === items.length - 1;
         const href = c.href ?? (last ? pathname : undefined);
@@ -46,5 +68,6 @@ export default function Breadcrumb({ items }: { items: Crumb[] }) {
         );
       })}
     </nav>
+    </>
   );
 }

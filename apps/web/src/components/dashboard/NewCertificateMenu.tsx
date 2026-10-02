@@ -33,7 +33,7 @@ export default function NewCertificateMenu() {
     <Menu>
       <MenuButton disabled={pending} className={buttonClass("primary")}>
         {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" strokeWidth={2} />} New
-        certificate
+        <span className="max-md:hidden">certificate</span>
       </MenuButton>
       <MenuItems align="end" width={280} portal className="p-1.5">
         <p className="px-3 pb-1 pt-1.5 text-[11px] font-medium text-faint">Standard</p>

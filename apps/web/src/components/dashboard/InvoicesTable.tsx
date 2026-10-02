@@ -162,14 +162,20 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
                     onClick={() => router.push(`/dashboard/invoices/${r.id}`)}
                     className={rowClass()}
                   >
-                    <td className={`${TD} text-ink`}>{r.customer}</td>
+                    <td className={`${TD} text-ink max-md:text-[15px] max-md:font-medium`}>
+                      {r.customer}
+                      {/* Phones: the amount and date ride under the name. */}
+                      <span className="mt-0.5 block text-[13px] font-normal text-muted tabular-nums md:hidden">
+                        {[r.amount ? gbp(r.amount) : null, r.date ? new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : null].filter(Boolean).join(" · ")}
+                      </span>
+                    </td>
                     {isVisible("status") ? (
                       <td className={TD}>
                         <StatusBadge {...chip} />
                       </td>
                     ) : null}
                     {isVisible("amount") ? (
-                      <td className={`${TD} text-right text-ink tabular-nums hidden sm:table-cell`}>
+                      <td className={`${TD} text-right text-ink tabular-nums hidden md:table-cell`}>
                         {r.amount ? gbp(r.amount) : "—"}
                       </td>
                     ) : null}

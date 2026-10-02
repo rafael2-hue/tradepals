@@ -386,7 +386,7 @@ export default function JobsTable() {
                     </th>
                   ) : null}
                   {canViewMoney && isVisible("value") ? (
-                    <th className={`${TH} hidden text-right sm:table-cell`}>
+                    <th className={`${TH} hidden text-right md:table-cell`}>
                       <button onClick={() => toggleSort("value")} className="ml-auto flex items-center gap-1 hover:text-ink">
                         Value <ArrowUpDown className="h-3 w-3" />
                       </button>
@@ -502,11 +502,10 @@ export default function JobsTable() {
                           {/* WEB-471 — mobile stacked sub-lines: the Customer column is hidden
                               below md and Value below sm, so surface them here so nothing (esp.
                               money) is lost on narrow screens. */}
-                          {r.customer ? (
-                            <span className="mt-0.5 block truncate text-[12px] text-muted md:hidden">{r.customer}</span>
-                          ) : null}
-                          {canViewMoney && r.value ? (
-                            <span className="mt-0.5 block text-[12px] text-muted tabular-nums sm:hidden">{gbp(r.value)}</span>
+                          {r.customer || (canViewMoney && r.value) ? (
+                            <span className="mt-0.5 block truncate text-[13px] text-muted md:hidden">
+                              {[r.customer, canViewMoney && r.value ? gbp(r.value) : null].filter(Boolean).join(" · ")}
+                            </span>
                           ) : null}
                         </td>
                         {isVisible("customer") ? (
@@ -538,7 +537,7 @@ export default function JobsTable() {
                           </td>
                         ) : null}
                         {canViewMoney && isVisible("value") ? (
-                          <td className={`${TD} text-right text-ink tabular-nums hidden sm:table-cell`}>
+                          <td className={`${TD} text-right text-ink tabular-nums hidden md:table-cell`}>
                             {r.value ? gbp(r.value) : "—"}
                           </td>
                         ) : null}

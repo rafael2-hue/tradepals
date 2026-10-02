@@ -259,7 +259,7 @@ export default function CustomersTable() {
             </th>
             {isVisible("contact") ? <th className={`${TH} hidden md:table-cell`}>Contact</th> : null}
             {isVisible("address") ? <th className={`${TH} hidden lg:table-cell`}>Address</th> : null}
-            {isVisible("tag") ? <th className={`${TH} hidden sm:table-cell`}>Tag</th> : null}
+            {isVisible("tag") ? <th className={`${TH} hidden md:table-cell`}>Tag</th> : null}
             {isVisible("jobs") ? (
               <th className={TH}>
                 <button onClick={() => toggleSort("jobs")} className="flex items-center gap-1 hover:text-ink">
@@ -351,16 +351,16 @@ export default function CustomersTable() {
                       {/* WEB-471 — mobile stacked sub-lines: Contact is hidden below md and
                           Lifetime value below sm, so surface them here so the money column is
                           never lost on narrow screens. */}
-                      {c.email || c.phone ? (
-                        <span className="mt-0.5 block truncate text-[12px] text-muted md:hidden">
-                          {[c.email, c.phone].filter(Boolean).join(" · ")}
-                        </span>
-                      ) : null}
-                      {canViewMoney && c.lifetimeValue ? (
-                        <span className="mt-0.5 block text-[12px] text-muted tabular-nums sm:hidden">
-                          {gbp(c.lifetimeValue)}
-                        </span>
-                      ) : null}
+                      {/* Phones: one line — how to reach them, how many jobs, what they're worth. */}
+                      <span className="mt-0.5 block truncate text-[13px] text-muted md:hidden">
+                        {[
+                          c.phone || c.email,
+                          `${c.jobCount} job${c.jobCount === 1 ? "" : "s"}`,
+                          canViewMoney && c.lifetimeValue ? gbp(c.lifetimeValue) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
                     </td>
                     {isVisible("contact") ? (
                       <td className={`${TD} text-muted hidden md:table-cell`}>
@@ -371,7 +371,7 @@ export default function CustomersTable() {
                       <td className={`${TD} text-muted hidden lg:table-cell`}>{c.address || "—"}</td>
                     ) : null}
                     {isVisible("tag") ? (
-                      <td className={`${TD} hidden sm:table-cell`}>
+                      <td className={`${TD} hidden md:table-cell`}>
                         {(c.tags ?? []).length ? (
                           <span className="flex flex-wrap gap-1">
                             {(c.tags ?? []).map((t) => (
@@ -384,10 +384,10 @@ export default function CustomersTable() {
                       </td>
                     ) : null}
                     {isVisible("jobs") ? (
-                      <td className={`${TD} text-muted tabular-nums`}>{c.jobCount}</td>
+                      <td className={`${TD} text-muted tabular-nums hidden md:table-cell`}>{c.jobCount}</td>
                     ) : null}
                     {canViewMoney && isVisible("value") ? (
-                      <td className={`${TD} text-right text-ink tabular-nums hidden sm:table-cell`}>
+                      <td className={`${TD} text-right text-ink tabular-nums hidden md:table-cell`}>
                         {c.lifetimeValue ? gbp(c.lifetimeValue) : "—"}
                       </td>
                     ) : null}

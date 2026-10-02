@@ -26,7 +26,7 @@ export default async function CertificatesPage() {
         actions={
           <>
             <CertificatesToolbar />
-            <Link href="/dashboard/certificates/templates" className={buttonClass("utility")}>
+            <Link href="/dashboard/certificates/templates" className={buttonClass("utility", "max-md:hidden")}>
               <LayoutTemplate className="h-3.5 w-3.5" /> My templates
             </Link>
             <NewCertificateMenu />

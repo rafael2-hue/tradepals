@@ -128,7 +128,7 @@ export default function CertificatesToolbar() {
       />
 
       {/* Export */}
-      <button onClick={() => exportCsv(f.filtered)} title="Export CSV" aria-label="Export CSV" className={ROUND}>
+      <button onClick={() => exportCsv(f.filtered)} title="Export CSV" aria-label="Export CSV" className={`${ROUND} max-md:hidden`}>
         <Download className="h-4 w-4" strokeWidth={2} />
       </button>
     </>

@@ -36,7 +36,7 @@ export function SettingsSection({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
+    <section className="rounded-[18px] border border-line bg-paper p-4 sm:p-6">
       {title ? <h2 className="text-[14px] font-semibold text-ink">{title}</h2> : null}
       {description ? <p className="mt-0.5 text-[13px] text-faint">{description}</p> : null}
       <div className={title || description ? "mt-4" : ""}>{children}</div>

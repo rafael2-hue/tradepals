@@ -60,11 +60,12 @@ export default function MobileTabBar({ onMore }: { onMore: () => void }) {
       // NOT a fixed overlay — so the white square's bottom always sits above the icons.
       // Surfaceless: no background of its own, so the icons sit on the app background.
       // The extra bottom padding lifts the icons up a touch off the very bottom edge.
-      className="flex shrink-0 items-stretch pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:hidden"
+      className="flex shrink-0 items-stretch border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       {items.map((item) => {
-        const active =
-          item.href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(item.href);
+        // The public demo mirrors /dashboard under /demo.
+        const path = pathname.replace(/^\/demo(?=\/|$)/, "/dashboard");
+        const active = item.href === "/dashboard" ? path === "/dashboard" : path.startsWith(item.href);
         const Icon = item.icon;
         return (
           <Link
@@ -72,12 +73,12 @@ export default function MobileTabBar({ onMore }: { onMore: () => void }) {
             href={item.href}
             aria-label={item.label}
             title={item.label}
-            className={`flex flex-1 items-center justify-center py-3 transition-colors ${
+            className={`flex flex-1 flex-col items-center justify-center gap-0.5 pb-1.5 pt-2 transition-colors ${
               active ? "text-ink" : "text-faint hover:text-muted"
             }`}
           >
             <span className="relative">
-              <Icon size={23} strokeWidth={2} className="shrink-0" />
+              <Icon size={22} strokeWidth={2} weight={active ? "fill" : "bold"} className="shrink-0" />
               {item.href === "/dashboard/inbox" && unread > 0 ? (
                 <span
                   aria-label={`${unread} unread`}
@@ -85,6 +86,7 @@ export default function MobileTabBar({ onMore }: { onMore: () => void }) {
                 />
               ) : null}
             </span>
+            <span className={`text-[10.5px] leading-none ${active ? "font-semibold" : "font-medium"}`}>{item.label}</span>
           </Link>
         );
       })}
@@ -93,9 +95,10 @@ export default function MobileTabBar({ onMore }: { onMore: () => void }) {
         onClick={onMore}
         aria-label="More"
         title="More"
-        className="flex flex-1 items-center justify-center py-3 text-faint transition-colors hover:text-muted"
+        className="flex flex-1 flex-col items-center justify-center gap-0.5 pb-1.5 pt-2 text-faint transition-colors hover:text-muted"
       >
-        <DotsThree size={28} weight="bold" className="shrink-0" />
+        <DotsThree size={22} weight="bold" className="shrink-0" />
+        <span className="text-[10.5px] font-medium leading-none">More</span>
       </button>
     </nav>
   );
