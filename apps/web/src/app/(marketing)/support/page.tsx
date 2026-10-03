@@ -50,11 +50,10 @@ export default function Support() {
 
       <div className="mt-12 space-y-8 text-[15px] leading-relaxed text-muted">
         <section>
-          {/* Packages since 30 September 2026 (lib/packages.ts). */}
+          {/* Pay as you go since 3 October 2026 (lib/fees.ts). */}
           <h2 className="mb-3 text-[18px] font-semibold text-ink">What TradePals costs.</h2>
           <p>
-            Certify is £29 a month plus VAT for one electrician&apos;s certificates, and Business is £59 for the whole
-            firm, changed or cancelled any time in Settings. Invoices paid by card through the app carry a 3.9% fee,
+            TradePals is free to use, for the whole firm. Invoices paid by card through the app carry a 3.9% fee,
             shown before you send, and cash or bank transfer carries none.
           </p>
         </section>

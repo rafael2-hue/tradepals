@@ -221,8 +221,8 @@ export function settingsGroups(ctx: AuthCtx): SettingsGroup[] {
       title: "Company & administration",
       items: [
         ...when(a.isAdmin && pkg("team"), { href: "/dashboard/team", label: "Members", icon: Users }),
-        // Packages are back (30 Sep 2026): your TradePals package + getting paid by customers.
-        { href: "/dashboard/settings/billing", label: "Plan & payments", icon: CreditCard },
+        // Pay as you go (3 Oct 2026): the card fee + getting paid by customers.
+        { href: "/dashboard/settings/billing", label: "Payments", icon: CreditCard },
         { href: "/dashboard/settings/security", label: "Security", icon: ShieldCheck },
         ...when(a.can("accounting") && pkg("integrations"), { href: "/dashboard/integrations", label: "Integrations", icon: Plug }),
         ...when(a.isAdmin && pkg("developers"), { href: "/dashboard/developers", label: "Developers", icon: Code2 }),

@@ -1,3 +1,5 @@
+> **Retired 3 October 2026.** TradePals is pay as you go again (free software, the card fee on invoices paid through the app, and an in-person set-up fee). Nothing below needs setting up; it's kept for reference.
+
 # Taking payment for the packages
 
 Two packages, set in one place: `src/lib/packages.ts`.

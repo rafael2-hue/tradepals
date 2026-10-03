@@ -411,7 +411,7 @@ export default function CaptureFlow({
       {step === "add" || reading ? (
         <div className="space-y-8 pb-10">
           <section>
-            {/* No jobs to pick (Certify has no Jobs, or none yet): just the certificate. */}
+            {/* No jobs to pick (none yet, or no access to Jobs): just the certificate. */}
             <h3 className={SECTION_TITLE}>{jobs.length > 0 ? "Job and certificate" : "Certificate"}</h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:max-w-3xl">
               {jobs.length > 0 ? (

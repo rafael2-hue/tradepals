@@ -21,7 +21,6 @@ import {
 import { InvoicePaidScene, JobRecordScene, TeamScheduleScene } from "@/components/marketing/scenes/job";
 import { APP_SIGNUP_URL, APP_STORE_URL } from "@/lib/links";
 import { PLATFORM_FEE_PCT } from "@/lib/fees";
-import { PACKAGES } from "@/lib/packages";
 import { Camera, Toolbox, Calendar, ShieldCheck, FileText, Receipt, Plug, ListChecks } from "@/lib/icons";
 
 /**
@@ -58,9 +57,9 @@ import { Camera, Toolbox, Calendar, ShieldCheck, FileText, Receipt, Plug, ListCh
  *   every painted colour). Blue is money-only, so there is none on this page.
  * • Primary buttons are onyx with `text-paper` (#13, WEB-307).
  * • Every claim is true today: Capture fills EICR / EIC / Minor Works; photos go to
- *   Google Gemini and aren't used to train our models (privacy policy); prices come
- *   from lib/packages.ts (two packages since 30 September 2026) plus the
- *   PLATFORM_FEE_PCT card fee on invoices paid through the app. Never "free".
+ *   Google Gemini and aren't used to train our models (privacy policy); pricing is
+ *   pay as you go since 3 October 2026: free software, plus the PLATFORM_FEE_PCT
+ *   card fee on invoices paid through the app.
  * • No homepage anchors in the nav (nav-data.ts) — link pages, not fragments.
  * • No testimonials until they're real, no certificate count, no stat panel (the
  *   reasons recorded in git history on this file still stand).
@@ -340,8 +339,8 @@ const FAQ = [
     a: "EICR, EIC and Minor Works, including the full Schedule of Test Results. PAT, fire alarm, emergency lighting, EV charger, solar PV and battery storage certificates are in the app too, filled in by voice or by typing.",
   },
   {
-    q: "What if I want to use TradePals for my whole firm?",
-    a: `Choose Business at £${PACKAGES.business.priceGbp} a month plus VAT, which covers the whole firm with unlimited certificates, jobs, schedule, quotes and invoices. Certify, at £${PACKAGES.certify.priceGbp}, suits one electrician, and invoices paid by card carry a ${FEE} fee.`,
+    q: "What does TradePals cost?",
+    a: `Nothing to use, for the whole firm, with every certificate, job, quote and invoice included. We take ${FEE} when a customer pays an invoice by card through the app.`,
   },
 ];
 

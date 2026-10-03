@@ -1,7 +1,6 @@
 import Link from "next/link";
 import Page from "@/components/dashboard/Page";
 import { Inbox } from "@/lib/icons";
-import { PACKAGES } from "@/lib/packages";
 
 export const dynamic = "force-dynamic";
 
@@ -37,10 +36,8 @@ export default async function DemoCatchAll({ params }: { params: Promise<{ rest:
           </div>
           <p className="text-[15px] font-semibold text-ink">{section.label} is in the full app</p>
           <p className="mt-2 text-[13px] leading-relaxed text-muted">
-            {/* Prices come from lib/packages.ts — never hard-code "free" here. */}
             Everything you&apos;ve clicked so far is the real TradePals. {section.label} needs an
-            account. {section.pitch} Business is £{PACKAGES.business.priceGbp} a month plus VAT for the whole
-            firm; Certify is £{PACKAGES.certify.priceGbp} for the certificates.
+            account. {section.pitch} It&apos;s free to use.
           </p>
           <div className="mt-5 flex items-center justify-center gap-4">
             <a

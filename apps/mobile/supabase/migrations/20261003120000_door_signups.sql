@@ -1,31 +1,31 @@
--- In-person ("door") sign-ups — founder plan, 3 October 2026.
+-- In-person ("door") sign-ups and pay as you go — founder plan, 3 October 2026.
 --
 --   1. The founder takes £25 on Square, then taps "New sign-up" on /dashboard/door.
 --      That makes a ONE-TIME pass (signup_passes) shown as a QR code, so only
 --      someone who has just paid can use it.
 --   2. The electrician scans it, gives a name and email, enters the emailed code and
 --      lands in Capture. redeem_signup_pass() marks the account as an in-person
---      founding member: Certify free for 3 months (billing_status 'founding'), then
---      the founding price, locked for life (lib/packages.ts).
---   3. The rest of the sign-up (company name, phone) is asked the first time they
---      open anything other than Capture (electricians.needs_details).
+--      sign-up. TradePals is pay as you go (free software, 3.9% on invoices paid by
+--      card), so the £25 is a one-off set-up fee and buys no package.
+--   3. The rest of the sign-up (company name, phone, password) is asked the first
+--      time they open anything other than Capture (electricians.needs_details).
+--   4. Pay as you go replaces the two packages of 20260930120000: the monthly
+--      certificate cap trigger is dropped (section 4).
 --
 -- Who counts as a founder is the `founders` table, filled by hand in the SQL editor:
 --   insert into founders (user_id) select id from auth.users where email = '<you>';
 --
--- Everything here is additive. The web app reads these columns defensively, so it
+-- Safe to run more than once. The web app reads these columns defensively, so it
 -- runs (without door sign-ups) before this migration is applied.
 
 -- 1 · Account columns -----------------------------------------------------------------
 
 ALTER TABLE electricians
-  ADD COLUMN IF NOT EXISTS signup_source  text,
-  ADD COLUMN IF NOT EXISTS founding_until timestamptz,
-  ADD COLUMN IF NOT EXISTS needs_details  boolean NOT NULL DEFAULT false;
+  ADD COLUMN IF NOT EXISTS signup_source text,
+  ADD COLUMN IF NOT EXISTS needs_details boolean NOT NULL DEFAULT false;
 
 COMMENT ON COLUMN electricians.signup_source IS 'Where the account came from: in_person (a door sign-up pass), or NULL.';
-COMMENT ON COLUMN electricians.founding_until IS 'End of the free founding period for an in-person sign-up. After it, the account needs a paid package.';
-COMMENT ON COLUMN electricians.needs_details IS 'True until a door sign-up has given its company name and phone.';
+COMMENT ON COLUMN electricians.needs_details IS 'True until a door sign-up has given its company name, phone and password.';
 
 -- 2 · Founders and passes ---------------------------------------------------------------
 
@@ -123,16 +123,11 @@ BEGIN
     RETURN EXISTS (SELECT 1 FROM signup_passes WHERE token = p_token AND redeemed_by = me);
   END IF;
 
-  -- Certify, free until founding_until. An account already paying keeps its package.
+  -- A door sign-up gives only a name and email, so it still owes the rest. An
+  -- existing account that scans a pass (it has a phone already) isn't asked again.
   UPDATE electricians
-     SET signup_source      = 'in_person',
-         founding_until     = now() + interval '3 months',
-         needs_details      = true,
-         subscription_tier  = CASE WHEN billing_status IS NOT NULL AND billing_status <> 'founding'
-                                    THEN subscription_tier ELSE 'starter' END,
-         billing_status     = CASE WHEN billing_status IS NOT NULL AND billing_status <> 'founding'
-                                    THEN billing_status ELSE 'founding' END,
-         billing_updated_at = now()
+     SET signup_source = 'in_person',
+         needs_details = (phone IS NULL OR phone = '')
    WHERE id = me;
 
   RETURN true;
@@ -144,22 +139,8 @@ GRANT EXECUTE ON FUNCTION is_founder(), create_signup_pass(), signup_pass_status
 REVOKE ALL ON FUNCTION check_signup_pass(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION check_signup_pass(text) TO anon, authenticated;
 
--- 4 · The founding period ends ------------------------------------------------------------
--- After founding_until a founding account reads as having no package (the web app
--- applies the same rule to the owner's own row in lib/auth.ts).
+-- 4 · Pay as you go: no monthly certificate cap ------------------------------------------
+-- The packages migration (20260930120000) capped Certify at 30 certificates a month.
+-- Every account is now unlimited; the billing columns and webhook stay, unused.
 
-CREATE OR REPLACE FUNCTION account_subscription_tier()
-RETURNS text
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT CASE
-    WHEN owner.billing_status = 'founding' AND owner.founding_until < now() THEN 'free'
-    ELSE COALESCE(owner.subscription_tier, 'free')
-  END
-  FROM electricians me
-  LEFT JOIN electricians owner ON owner.id = COALESCE(me.account_owner_id, me.id)
-  WHERE me.id = auth.uid();
-$$;
+DROP TRIGGER IF EXISTS eicr_certificates_allowance ON eicr_certificates;

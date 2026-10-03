@@ -16,7 +16,6 @@ import {
 } from "@/components/marketing/scenes/job";
 import StatPanel, { Panel } from "@/components/marketing/StatPanel";
 import { APP_SIGNUP_URL } from "@/lib/links";
-import { PACKAGES } from "@/lib/packages";
 import { PLATFORM_FEE_PCT } from "@/lib/fees";
 
 /**
@@ -63,7 +62,7 @@ const FEE = `${PLATFORM_FEE_PCT.toFixed(1)}%`;
 
 export const metadata: Metadata = {
   title: "How TradePals works: one job, enquiry to paid",
-  description: `One electrical job through TradePals: enquiry, quote, certificate, invoice, paid. Business is £${PACKAGES.business.priceGbp} a month for the whole firm.`,
+  description: `One electrical job through TradePals: enquiry, quote, certificate, invoice, paid. Free to use; we take ${PLATFORM_FEE_PCT.toFixed(1)}% when a customer pays by card.`,
 };
 
 type Step = {
@@ -183,7 +182,7 @@ export default function HowItWorksPage() {
         <SectionHead
           eyebrow="Step 9 · Money"
           title={`The money goes to your bank, and we take ${FEE}.`}
-          lede="Payments settle into your firm's own bank account, and we hold nothing. The fee is on top of your package."
+          lede="Payments settle into your firm's own bank account, and we hold nothing. The software itself is free."
         />
         <div className="mt-10">
           <StatPanel
@@ -193,9 +192,9 @@ export default function HowItWorksPage() {
             }}
             stats={[
               { figure: "£0", label: "on cash or bank transfer" },
-              { figure: "£0", label: "per extra person on Business" },
+              { figure: "£0", label: "a month for the software, at any headcount" },
             ]}
-            note={`Business is £${PACKAGES.business.priceGbp} a month plus VAT for the whole firm. See the pricing page for both packages.`}
+            note="No subscription and no seat fees. See the pricing page for the details."
           />
         </div>
       </Section>

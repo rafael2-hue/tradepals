@@ -119,8 +119,8 @@ function ToolTile({ t }: { t: Tool }) {
 
 export default function ToolsCatalogView({ access }: { access: ReturnType<typeof deriveAccess> }) {
   const canSee = (t: Tool) => {
-    // Quotes and invoices are in Business only (lib/packages.ts); the capability
-    // still decides for staff within the package.
+    // Every account has quotes and invoices (pay as you go, lib/packages.ts); the
+    // capability decides for staff.
     if (t.need === "create_quotes") return access.can("create_quotes") && access.canArea("quotes");
     if (t.need === "view_financials") return access.can("view_financials") && access.canArea("invoices");
     if (t.need === "certificates") return access.can("use_certificates");

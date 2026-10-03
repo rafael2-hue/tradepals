@@ -43,24 +43,17 @@ export default function Terms() {
         </section>
 
         <section>
-          {/* Packages since 30 September 2026 (lib/packages.ts). DRAFT wording — to be
-              reviewed by the founder / a solicitor before charging customers. */}
-          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Packages &amp; billing</h2>
+          {/* Pay as you go (WEB-326; restored 3 October 2026 after the packages of 30 September).
+              The set-up fee sentence is DRAFT wording — to be reviewed by the founder / a solicitor. */}
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Pricing</h2>
           <p>
-            TradePals is offered as monthly packages. The package you choose sets what you can use and, where it
-            applies, how many certificates you can create each calendar month. Prices are shown on our pricing page and
-            exclude VAT, which is added where it applies.
+            TradePals is free to use — there are no subscription plans, recurring charges or usage limits. You pay only
+            when a customer pays an invoice through the app (see &ldquo;Invoice payments &amp; commission&rdquo; below).
+            Pricing may change, and we&rsquo;ll give notice of any change before it applies to you.
           </p>
           <p className="mt-3">
-            Packages are billed monthly in advance through Stripe and renew automatically until you cancel. You can
-            change or cancel your package at any time from Settings, Plan &amp; payments; a cancellation takes effect at
-            the end of the month you have paid for, and we don&rsquo;t refund part months. Certificate allowances reset at
-            the start of each calendar month and unused certificates don&rsquo;t carry over.
-          </p>
-          <p className="mt-3">
-            Prices may change. We&rsquo;ll give you at least 30 days&rsquo; notice by email before a change applies to you,
-            and you can cancel before it does. Separately, a commission applies to invoices paid through the app (see
-            &ldquo;Invoice payments &amp; commission&rdquo; below).
+            If we set your account up with you in person, we may charge a one-off set-up fee, agreed with you before you
+            pay. It isn&rsquo;t a subscription and doesn&rsquo;t renew.
           </p>
         </section>
 

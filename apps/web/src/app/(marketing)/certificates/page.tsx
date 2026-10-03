@@ -13,7 +13,7 @@ import {
 } from "@/components/marketing/scenes/job";
 import { AppStoreBadge } from "@/components/ui/AppStoreBadge";
 import { APP_SIGNUP_URL, APP_STORE_URL } from "@/lib/links";
-import { PACKAGES } from "@/lib/packages";
+import { PLATFORM_FEE_PCT } from "@/lib/fees";
 
 export const metadata: Metadata = {
   title: "Electrical certificates | TradePals",
@@ -215,31 +215,30 @@ export default function CertificatesPage() {
         </div>
       </Section>
 
-      {/* 8 · What it costs — both packages carry every certificate. */}
+      {/* 8 · What it costs — pay as you go (lib/fees.ts). */}
       <Section id="pricing">
         <Panel pad="roomy">
           <SectionHead
             tone="panel"
-            title="Every certificate is in both packages."
-            lede="No certificate module, no add-on. The packages differ in how many you issue a month and what else comes with them."
+            title="Every certificate is free."
+            lede="No certificate module, no monthly limit. We only earn when a customer pays you by card through the app."
           />
 
           <div className="mt-10 grid gap-8 sm:grid-cols-2">
             <div>
               <p className="text-[clamp(2.5rem,5vw,3.5rem)] font-semibold leading-none tracking-[-0.04em] text-panel-ink">
-                £{PACKAGES.certify.priceGbp}
+                £0
               </p>
               <p className="mt-3 text-[14px] leading-relaxed text-panel-muted">
-                Certify, a month plus VAT: Capture and {PACKAGES.certify.certificatesPerMonth} certificates a month,
-                for one electrician.
+                a month for Capture, every certificate and the rest of TradePals, for the whole firm.
               </p>
             </div>
             <div>
               <p className="text-[clamp(2.5rem,5vw,3.5rem)] font-semibold leading-none tracking-[-0.04em] text-panel-ink">
-                £{PACKAGES.business.priceGbp}
+                {PLATFORM_FEE_PCT.toFixed(1)}%
               </p>
               <p className="mt-3 text-[14px] leading-relaxed text-panel-muted">
-                Business, a month plus VAT: unlimited certificates and the rest of TradePals, for the whole firm.
+                of an invoice your customer pays by card through the app. Nothing on cash or bank transfer.
               </p>
             </div>
           </div>

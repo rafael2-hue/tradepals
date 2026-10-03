@@ -45,7 +45,11 @@ function LoginForm() {
     // Hard navigation so the browser leaves the login page immediately (fresh
     // server render with the new auth cookies) rather than holding the spinner
     // through a client-side transition.
-    window.location.assign(needsProfile ? "/onboarding" : "/dashboard");
+    // `next` (set by the proxy) returns them to the page they asked for. Same-site
+    // paths only, so the login page can't be used to send someone elsewhere.
+    const next = params.get("next");
+    const dest = next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+    window.location.assign(needsProfile ? "/onboarding" : dest);
   }
 
   return (

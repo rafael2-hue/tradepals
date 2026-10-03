@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
  *  onboarding / auth callback all target `/dashboard`) resolves through — change the
  *  landing here and everywhere follows. SPARK now opens from the sidebar launcher.
  *
- *  Packages (lib/packages.ts): a Certify account has no Inbox, so it lands on
- *  Capture. The target is always a tab the account can see — requireTabAccess sends
+ *  An account that can't see the Inbox lands on Capture. The target is always a
+ *  tab the account can see — requireTabAccess sends
  *  a hidden tab back here, and landing on one would loop. */
 export default async function DashboardIndex() {
   const { user, ctx } = await getAuthContext();

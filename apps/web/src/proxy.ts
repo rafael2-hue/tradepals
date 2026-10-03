@@ -133,7 +133,8 @@ export async function proxy(req: NextRequest) {
           return NextResponse.redirect(url);
         }
         url.pathname = "/login";
-        url.search = "";
+        // Keep where they were going, so signing in lands there (e.g. /dashboard/door).
+        url.search = pathname === "/dashboard" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
         return NextResponse.redirect(url);
       }
     }

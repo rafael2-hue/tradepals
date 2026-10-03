@@ -15,8 +15,8 @@ export const dynamic = "force-dynamic";
 /**
  * Capture — photograph the board, the chart and the test sheet; the AI fills the
  * certificate; the electrician checks each section and completes it onto the job.
- * `?job=<id>` (from a job's Certificate tab) preselects the job. When the package's
- * certificates are used up (only while packages are enforced) it says so up front,
+ * `?job=<id>` (from a job's Certificate tab) preselects the job. If the account is ever
+ * out of certificates (no cap under pay as you go) it says so up front,
  * before any photos are taken.
  */
 export default async function CapturePage({ searchParams }: { searchParams: Promise<{ job?: string }> }) {
@@ -24,7 +24,7 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
 
-  // Certify has no Jobs, so there's nothing to attach to.
+  // Without Jobs there is nothing to attach to.
   const withJobs = deriveAccess(ctx).canArea("jobs");
   const supabase = await createClient();
   const [{ job }, all, room, { data: biz }] = await Promise.all([

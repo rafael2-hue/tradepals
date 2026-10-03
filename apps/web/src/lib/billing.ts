@@ -1,64 +1,21 @@
-import { createClient } from "@/lib/supabase/server";
 import type { AuthCtx } from "@/lib/access";
-import { monthStartIso, packageForTier, packagesEnforced, TRIAL_CERTIFICATES } from "@/lib/packages";
 
 /**
- * Server-side package checks (see lib/packages.ts for the packages themselves).
- *
- * The certificate count here is the app's check — it gives a clear message before
- * anything is written. The database trigger in
- * apps/mobile/supabase/migrations/20260930120000_packages_billing.sql is the real
- * boundary for Certify's monthly cap (it also covers the phone app).
- */
-
-export type CertificateUsage = {
-  used: number;
-  /** null = unlimited. */
-  limit: number | null;
-  /** "month" = this calendar month; "trial" = ever, for an account without a package. */
-  window: "month" | "trial";
-};
-
-export async function certificateUsage(ctx: AuthCtx): Promise<CertificateUsage> {
-  const pkg = packageForTier(ctx.tier);
-  const supabase = await createClient();
-  let q = supabase
-    .from("eicr_certificates")
-    .select("id", { count: "exact", head: true })
-    .eq("electrician_id", ctx.userId);
-  if (pkg) q = q.gte("created_at", monthStartIso());
-  const { count } = await q;
-  const used = count ?? 0;
-  if (pkg) return { used, limit: pkg.certificatesPerMonth, window: "month" };
-  return { used, limit: TRIAL_CERTIFICATES, window: "trial" };
-}
-
-/**
- * Before creating a certificate: is there room in the package? Always yes while
- * packages aren't enforced. `error` reads on its own (a toast); `short` is for a
- * page that links to Plan & payments next to it.
+ * Certificate allowance checks. Pay as you go since 3 October 2026 (lib/packages.ts):
+ * there is no cap, so the check always passes. Kept so the certificate and Capture
+ * actions keep one place to ask.
  */
 export async function checkCertificateAllowance(
-  ctx: AuthCtx,
+  _ctx: AuthCtx,
 ): Promise<{ ok: true } | { ok: false; error: string; short: string }> {
-  if (!packagesEnforced()) return { ok: true };
-  const u = await certificateUsage(ctx);
-  if (u.limit == null || u.used < u.limit) return { ok: true };
-  return u.window === "trial"
-    ? {
-        ok: false,
-        error: `You've used your ${u.limit} trial certificates. Choose a package in Settings, Plan & payments, to keep going.`,
-        short: `Trial used (${u.limit} certificates).`,
-      }
-    : {
-        ok: false,
-        error: `You've used your ${u.limit} certificates this month. Business has unlimited certificates (Settings, Plan & payments).`,
-        short: `All ${u.limit} certificates used this month.`,
-      };
+  return { ok: true };
 }
 
-/** Map the database trigger's error to the same friendly message. */
+/**
+ * The packages migration's database cap (dropped by 20261003120000). If it is still
+ * installed somewhere, its error reads as this instead of a raw database message.
+ */
 export function friendlyAllowanceError(message: string | null | undefined): string | null {
   if (!message || !/certificate_allowance_reached/i.test(message)) return null;
-  return "You've used this month's certificates on Certify. Business has unlimited certificates (Settings, Plan & payments).";
+  return "This account has an old certificate limit switched on. Email support@tradepals.co and we'll lift it.";
 }

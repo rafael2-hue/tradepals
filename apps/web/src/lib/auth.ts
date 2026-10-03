@@ -51,30 +51,10 @@ export async function getAuthContext(): Promise<AuthState> {
   // working if the migration isn't applied yet — a missing column just means "no".
   const { data: door, error: doorError } = await supabase
     .from("electricians")
-    .select("needs_details, founding_until, billing_status")
+    .select("needs_details")
     .eq("id", user.id)
     .maybeSingle();
-  if (!doorError && door) {
-    const d = door as { needs_details?: boolean | null; founding_until?: string | null; billing_status?: string | null };
-    ctx.needsDetails = !!d.needs_details;
-    ctx.foundingUntil = d.founding_until ?? null;
-    ctx.founding = d.billing_status === "founding";
-    // The free founding period has ended: no package until they pay.
-    if (d.billing_status === "founding" && d.founding_until && new Date(d.founding_until) < new Date()) {
-      ctx.tier = "free";
-    }
-  }
-
-  // The package belongs to the ACCOUNT: staff inherit the owner's. RLS won't let a
-  // member read the owner's row, so the packages migration adds a SECURITY DEFINER
-  // lookup (account_subscription_tier). Asked even while packages aren't enforced, so
-  // an admin's Plan & payments shows the package the account already pays for. If
-  // the function isn't there yet, the member's own row stands.
-  const owner = (e as { account_owner_id?: string | null }).account_owner_id;
-  if (owner && owner !== e.id) {
-    const { data: accountTier, error } = await supabase.rpc("account_subscription_tier");
-    if (!error && typeof accountTier === "string") ctx.tier = accountTier as SubscriptionTier;
-  }
+  if (!doorError && door) ctx.needsDetails = !!(door as { needs_details?: boolean | null }).needs_details;
 
   return { user: slim, ctx, needsProfile: false };
 }

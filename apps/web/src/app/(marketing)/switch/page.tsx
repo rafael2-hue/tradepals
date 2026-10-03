@@ -11,7 +11,7 @@ import { APP_SIGNUP_URL } from "@/lib/links";
 export const metadata: Metadata = {
   title: "Coming from Tradify or Commusoft? | TradePals",
   description:
-    "The job management your firm runs, plus Capture on site. One price for the whole firm: Business is £59 a month plus VAT.",
+    "The job management your firm runs, plus Capture on site. Free to use for the whole firm; we take 3.9% when a customer pays by card.",
 };
 
 /**
@@ -50,8 +50,8 @@ export default function SwitchPage() {
           <SectionHead
             as="h1"
             eyebrow="Coming from another system"
-            title="Keep the job management you know. Drop the per-person price."
-            lede="The same shape of software your firm already runs, so nobody relearns their day. Business is £59 a month plus VAT for the whole firm, however many of you there are."
+            title="Keep the job management you know. Drop the monthly bill."
+            lede="The same shape of software your firm already runs, so nobody relearns their day. TradePals is free to use, however many of you there are."
           />
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
@@ -182,7 +182,7 @@ export default function SwitchPage() {
             rate) on Tradify Pro, Powered Now Professional and Joblogic Standard, whose &ldquo;from
             £45&rdquo; makes those a floor, base plans only. Powered Now excludes VAT, Tradify and
             Joblogic don&apos;t say, Commusoft says it&apos;s built for six or more staff, and TradePals
-            Business is £59 before VAT at any headcount.
+            charges no licence fee at any headcount.
           </p>
         </Panel>
       </Section>
@@ -192,14 +192,14 @@ export default function SwitchPage() {
       <Section>
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
           <SectionHead
-            title="One person running everything pays more with us."
-            lede="Business is £59 a month whatever the headcount, and a single Tradify Pro seat is £37. From three people up, Business costs less than every per-person price in the table."
+            title="Take a lot by card? Do the sums."
+            lede="The software is free, and we take 3.9% of invoices paid by card through the app. £1,000 a month by card is £39, about one Tradify Pro seat."
           />
           <div className="grid gap-8 sm:grid-cols-3 lg:grid-cols-1">
             <div>
-              <h3 className="text-[15px] font-semibold text-ink">On your own?</h3>
+              <h3 className="text-[15px] font-semibold text-ink">Paid by bank transfer?</h3>
               <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
-                Certify is £29 a month for one person doing only the certificates.
+                Cash and bank transfer carry no fee, so you pay nothing at all.
               </p>
             </div>
             <div>
@@ -388,8 +388,8 @@ const VENDORS: {
   },
   {
     name: "TradePals",
-    price: "Business £59 a month for the whole firm, plus VAT. 3.9% on invoices paid by card through the app",
-    sums: ["£708", "£708", "£708"],
+    price: "Free for the whole firm. 3.9% on invoices paid by card through the app",
+    sums: ["£0", "£0", "£0"],
     emphasis: true,
   },
 ];

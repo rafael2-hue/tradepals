@@ -13,5 +13,5 @@ export const COMPANY = {
   governingLaw: "England and Wales",
   lastUpdated: "June 2026",
   /** The Terms changed on their own (packages & billing, 30 Sep 2026). */
-  termsUpdated: "September 2026",
+  termsUpdated: "October 2026",
 } as const;
