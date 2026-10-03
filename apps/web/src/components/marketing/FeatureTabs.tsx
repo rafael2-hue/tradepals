@@ -110,7 +110,8 @@ export default function FeatureTabs({
       aria-labelledby={`${base}-tab-${active}`}
       className="min-w-0"
     >
-      {items[active].visual}
+      {/* Keyed by tab, so a scene plays its moment again each time its tab opens. */}
+      <div key={active}>{items[active].visual}</div>
     </div>
   );
 

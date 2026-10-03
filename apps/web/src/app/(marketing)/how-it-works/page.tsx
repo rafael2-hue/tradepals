@@ -2,7 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Section from "@/components/marketing/Section";
 import SectionHead from "@/components/marketing/SectionHead";
-import ShotFrame from "@/components/marketing/ShotFrame";
+import type { ReactNode } from "react";
+import { OfficeSeesItScene, ScheduleFillScene } from "@/components/marketing/scenes/capture";
+import {
+  InboxToJobScene,
+  InvoiceSendsScene,
+  JobsListScene,
+  PayPageScene,
+  QuoteSentScene,
+  QuoteVoiceScene,
+  SparkScene,
+  TeamScheduleScene,
+} from "@/components/marketing/scenes/job";
 import StatPanel, { Panel } from "@/components/marketing/StatPanel";
 import { APP_SIGNUP_URL } from "@/lib/links";
 import { PACKAGES } from "@/lib/packages";
@@ -58,7 +69,8 @@ type Step = {
   title: string;
   body: string;
   points?: string[];
-  shot: { src?: string; label: string; ratio?: string };
+  /** The step's picture — a scene (components/marketing/scenes), never a screenshot. */
+  scene: ReactNode;
 };
 
 const STEPS: Step[] = [
@@ -68,7 +80,7 @@ const STEPS: Step[] = [
     title: "The enquiry lands in your Inbox and becomes a job.",
     body:
       "Connect your Gmail. Emails group by job. Create job from email fills in the customer and the work.",
-    shot: { src: "/features/inbox.png", label: "The Inbox" },
+    scene: <InboxToJobScene />,
   },
   {
     id: "quote",
@@ -79,10 +91,7 @@ const STEPS: Step[] = [
     points: [
       "Prices are typical UK trade prices for you to adjust, not a live supplier feed.",
     ],
-    shot: {
-      src: "/screenshots/app-dashboard-quotes-new-desktop.png",
-      label: "The quote builder",
-    },
+    scene: <QuoteVoiceScene />,
   },
   {
     id: "send",
@@ -90,7 +99,7 @@ const STEPS: Step[] = [
     title: "The quote goes out.",
     body:
       "The customer gets it by email. No portal to register for, no chat to watch.",
-    shot: { src: "/hero/job-detail.png", label: "The job record" },
+    scene: <QuoteSentScene />,
   },
   {
     id: "schedule",
@@ -101,7 +110,7 @@ const STEPS: Step[] = [
     points: [
       "Staff see only their own jobs, and no job values. That is enforced on the server.",
     ],
-    shot: { src: "/features/schedule.png", label: "The week grid" },
+    scene: <TeamScheduleScene />,
   },
   {
     id: "site",
@@ -109,7 +118,7 @@ const STEPS: Step[] = [
     title: "The record fills itself in on site.",
     body:
       "The engineer adds notes and photos from their phone. They land in the office Inbox.",
-    shot: { label: "Notes on the phone", ratio: "4 / 5" },
+    scene: <OfficeSeesItScene />,
   },
   {
     id: "certificate",
@@ -120,7 +129,7 @@ const STEPS: Step[] = [
     points: [
       "You check every field, correct what it got wrong, then set it complete. Nothing is issued in your name that you have not read.",
     ],
-    shot: { src: "/hero/certificate.png", label: "The certificate editor" },
+    scene: <ScheduleFillScene />,
   },
   {
     id: "invoice",
@@ -132,7 +141,7 @@ const STEPS: Step[] = [
       "Automatic sending needs a connected bank, an amount and a customer email. Without those it stays in your hands.",
       "Xero, QuickBooks and FreeAgent are the accounting connections we have.",
     ],
-    shot: { src: "/hero/invoice.png", label: "The invoice builder" },
+    scene: <InvoiceSendsScene />,
   },
   {
     id: "payment",
@@ -140,7 +149,7 @@ const STEPS: Step[] = [
     title: "The customer pays by card without leaving the page.",
     body: "The pay link opens a plain page with a card field. No account, no password.",
     points: ["Paid in cash or by bank transfer, you mark it paid yourself."],
-    shot: { label: "The customer pay page" },
+    scene: <PayPageScene />,
   },
 ];
 
@@ -178,13 +187,8 @@ export default function HowItWorksPage() {
             Android is not launched yet.
           </p>
         </div>
-        <div className="mt-12">
-          <ShotFrame
-            src="/screenshots/app-dashboard-jobs-desktop.png"
-            label="The Jobs list"
-            ratio="16 / 9"
-            priority
-          />
+        <div className="mx-auto mt-12 max-w-3xl">
+          <JobsListScene ratio="16 / 10" />
         </div>
       </Section>
 
@@ -238,11 +242,7 @@ export default function HowItWorksPage() {
                 ))}
               </ul>
             </div>
-            <ShotFrame
-              frame="bare"
-              src="/screenshots/app-dashboard-assistant-desktop.png"
-              label="SPARK waiting on a Confirm"
-            />
+            <SparkScene />
           </div>
         </Panel>
       </Section>
@@ -274,15 +274,15 @@ export default function HowItWorksPage() {
 }
 
 /**
- * One step: the shot on one side, the copy on the other, alternating down the
- * page. Composed from Section · SectionHead · ShotFrame — no bespoke layout.
+ * One step: the scene on one side, the copy on the other, alternating down the
+ * page. Composed from Section · SectionHead · a scene — no bespoke layout.
  */
 function StepRow({ step, flip }: { step: Step; flip: boolean }) {
   return (
     <Section id={step.id}>
       <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
         <div className={flip ? "lg:order-2" : undefined}>
-          <ShotFrame src={step.shot.src} label={step.shot.label} ratio={step.shot.ratio} />
+          {step.scene}
         </div>
 
         <div className={flip ? "lg:order-1" : undefined}>

@@ -4,7 +4,13 @@ import Section from "@/components/marketing/Section";
 import SectionHead from "@/components/marketing/SectionHead";
 import Card, { CardText } from "@/components/marketing/Card";
 import { Panel } from "@/components/marketing/StatPanel";
-import ShotFrame from "@/components/marketing/ShotFrame";
+import {
+  BoardReadingScene,
+  CertListScene,
+  CertPhoneScene,
+  CertStackScene,
+  ToolsGridScene,
+} from "@/components/marketing/scenes/job";
 import { AppStoreBadge } from "@/components/ui/AppStoreBadge";
 import { APP_SIGNUP_URL, APP_STORE_URL } from "@/lib/links";
 import { PACKAGES } from "@/lib/packages";
@@ -69,11 +75,7 @@ export default function CertificatesPage() {
               In both packages, from £{PACKAGES.certify.priceGbp} a month.
             </p>
           </div>
-          <ShotFrame
-            src="/hero/certificate.png"
-            label="The certificate editor in TradePals."
-            priority
-          />
+          <CertStackScene />
         </div>
       </Section>
 
@@ -91,11 +93,7 @@ export default function CertificatesPage() {
               <li>If a recording or a set of photos is too big to send, it says so.</li>
             </ul>
           </div>
-          <ShotFrame
-            src="/environments/fuse-board.jpg"
-            label="A consumer unit, photographed on site."
-            ratio="4 / 3"
-          />
+          <BoardReadingScene />
         </div>
 
         <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -154,11 +152,8 @@ export default function CertificatesPage() {
           .
         </p>
 
-        <div className="mt-10">
-          <ShotFrame
-            src="/screenshots/app-dashboard-certificates-desktop.png"
-            label="The certificates list in TradePals."
-          />
+        <div className="mx-auto mt-10 max-w-3xl">
+          <CertListScene />
         </div>
       </Section>
 
@@ -170,11 +165,8 @@ export default function CertificatesPage() {
           lede="Each one fills by voice. All but RAMS also fill from a photo."
         />
 
-        <div className="mt-10">
-          <ShotFrame
-            src="/screenshots/app-dashboard-tools-desktop.png"
-            label="The tools catalogue."
-          />
+        <div className="mx-auto mt-10 max-w-3xl">
+          <ToolsGridScene />
         </div>
 
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -211,12 +203,8 @@ export default function CertificatesPage() {
       {/* 7 · Where it lives — job record, handover pack and the phone, in one. */}
       <Section id="job-record">
         <div className="grid items-center gap-10 lg:grid-cols-[0.8fr_1fr] lg:gap-14">
-          <div className="mx-auto w-full max-w-[300px]">
-            <ShotFrame
-              src="/screenshots/app-dashboard-certificates-new-mobile.png"
-              label="Starting a certificate on a phone."
-              ratio="9 / 16"
-            />
+          <div className="mx-auto w-full max-w-[380px]">
+            <CertPhoneScene />
           </div>
           <div>
             <SectionHead

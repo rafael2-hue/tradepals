@@ -2,6 +2,24 @@
 
 @theme {
   /* ─────────────────────────────────────────────────────────────
+     Illustration hues — marketing scenes ONLY (components/marketing/
+     scenes). Founder, 3 Oct 2026: "the illustrations obviously need
+     colour". Drawn from the trade itself: hi-vis amber, earth green,
+     warning coral, and violet for the AI. The UI around a scene stays
+     white / onyx / blue (rule #2); blue stays money-only, here too.
+     Each hue has a `-soft` tint for backgrounds; the tints darken in
+     night mode (`.marketing-dark`).
+     ───────────────────────────────────────────────────────────── */
+  --color-scene-amber: #f5a524;
+  --color-scene-amber-soft: #fff3d9;
+  --color-scene-green: #1f9d61;
+  --color-scene-green-soft: #e1f5e9;
+  --color-scene-coral: #f0614a;
+  --color-scene-coral-soft: #fdeae6;
+  --color-scene-violet: #7155f5;
+  --color-scene-violet-soft: #eeebff;
+
+  /* ─────────────────────────────────────────────────────────────
      TradePals brand blue — #007AFF at 500. Reserved for primary
      and money actions, mirroring the app.
      ───────────────────────────────────────────────────────────── */
@@ -190,6 +208,10 @@
   --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px -16px rgba(0, 0, 0, 0.6);
   --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.45), 0 40px 70px -32px rgba(0, 0, 0, 0.7);
   --shadow-button: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --color-scene-amber-soft: #33270f;
+  --color-scene-green-soft: #0f2a1c;
+  --color-scene-coral-soft: #351813;
+  --color-scene-violet-soft: #211b44;
   color-scheme: dark;
 }
 
@@ -539,3 +561,80 @@ table {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Marketing scenes (components/marketing/scenes). Product pictures built from
+   simplified UI, the way Google draws Gmail's page: each piece enters once when
+   its scene scrolls into view (`data-play="1"`), then a few small loops keep it
+   alive. Transform, opacity, clip-path and stroke only, so the palette gate never
+   sees an in-between colour. Off screen the loops pause (`data-run="0"`). Without
+   JS, or under reduced motion, every scene is static and fully drawn — the static
+   state of every class below IS the finished picture.
+   ───────────────────────────────────────────────────────────── */
+.scene {
+  --s-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .scene[data-play="0"] .s-in {
+    opacity: 0;
+  }
+}
+.scene:not([data-play="1"]) .s-scan,
+.scene .s-flash {
+  opacity: 0;
+}
+.scene[data-play="1"] .s-rise { animation: s-rise 0.9s var(--s-ease) var(--at, 0s) both; }
+.scene[data-play="1"] .s-pop { animation: s-pop 0.7s var(--s-ease) var(--at, 0s) both; }
+.scene[data-play="1"] .s-fade { animation: s-fade 0.8s ease var(--at, 0s) both; }
+.scene[data-play="1"] .s-left { animation: s-left 0.9s var(--s-ease) var(--at, 0s) both; }
+.scene[data-play="1"] .s-right { animation: s-right 0.9s var(--s-ease) var(--at, 0s) both; }
+.scene[data-play="1"] .s-drop { animation: s-drop 0.9s var(--s-ease) var(--at, 0s) both; }
+.scene[data-play="1"] .s-type { animation: s-type var(--dur, 0.7s) steps(var(--n, 8), end) var(--at, 0s) both; }
+.scene[data-play="1"] .s-draw { animation: s-draw 0.55s var(--s-ease) var(--at, 0s) both; }
+.scene[data-play="1"] .s-grow { transform-origin: left center; animation: s-grow var(--dur, 0.9s) var(--s-ease) var(--at, 0s) both; }
+.scene[data-play="1"] .s-stroke { animation: s-stroke var(--dur, 1.4s) ease-in-out var(--at, 0s) both; }
+.scene[data-play="1"] .s-float { animation: s-float 6s ease-in-out calc(var(--at, 0s) + 0.9s) infinite; }
+.scene[data-play="1"] .s-scan { animation: s-scan 3.4s ease-in-out var(--at, 0s) infinite; }
+.scene[data-play="1"] .s-blink { animation: s-blink 1.05s steps(1, end) var(--at, 0s) infinite; }
+.scene[data-play="1"] .s-press { animation: s-press 4.8s var(--s-ease) var(--at, 0s) infinite; }
+.scene[data-play="1"] .s-wave { transform-origin: center; animation: s-wave 0.9s ease-in-out var(--at, 0s) infinite alternate; }
+.scene[data-play="1"] .s-pulse { animation: s-pulse 2s ease-in-out var(--at, 0s) infinite; }
+.scene[data-play="1"] .s-dash { animation: s-dash 1.4s linear infinite; }
+.scene[data-play="1"] .s-drift { animation: s-drift 5.5s ease-in-out var(--at, 0s) infinite; }
+.scene[data-play="1"] .s-toast { animation: s-toast 7s var(--s-ease) var(--at, 0s) infinite; }
+.scene[data-play="1"] .s-hop { animation: s-hop 4.2s var(--s-ease) var(--at, 0s) infinite; }
+.scene[data-play="1"] .s-flash { animation: s-flash 4.8s ease-out var(--at, 0s) infinite; }
+.scene[data-run="0"] * {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene *,
+  .scene *::before,
+  .scene *::after {
+    animation: none !important;
+  }
+  .scene .s-scan {
+    display: none;
+  }
+}
+@keyframes s-rise { from { opacity: 0; translate: 0 4cqw; } to { opacity: 1; translate: 0 0; } }
+@keyframes s-pop { 0% { opacity: 0; scale: 0.6; } 60% { opacity: 1; scale: 1.06; } 100% { opacity: 1; scale: 1; } }
+@keyframes s-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes s-left { from { opacity: 0; translate: -5cqw 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes s-right { from { opacity: 0; translate: 5cqw 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes s-drop { from { opacity: 0; translate: 0 -4cqw; } to { opacity: 1; translate: 0 0; } }
+@keyframes s-type { from { opacity: 1; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+@keyframes s-draw { from { opacity: 0; scale: 1.5; } to { opacity: 1; scale: 1; } }
+@keyframes s-grow { from { opacity: 1; scale: 0 1; } to { opacity: 1; scale: 1 1; } }
+@keyframes s-stroke { from { opacity: 1; stroke-dashoffset: 1; } to { opacity: 1; stroke-dashoffset: 0; } }
+@keyframes s-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1.1cqw; } }
+@keyframes s-scan { 0% { translate: 0 -100%; opacity: 0; } 18%, 82% { opacity: 1; } 100% { translate: 0 500%; opacity: 0; } }
+@keyframes s-blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes s-press { 0%, 72%, 100% { scale: 1; } 78% { scale: 0.86; } 86% { scale: 1.05; } 92% { scale: 1; } }
+@keyframes s-wave { from { scale: 1 0.25; } to { scale: 1 1; } }
+@keyframes s-pulse { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: 0.3; scale: 0.75; } }
+@keyframes s-dash { to { stroke-dashoffset: -12; } }
+@keyframes s-drift { 0%, 100% { translate: 0 0; rotate: -2deg; } 50% { translate: 1.6cqw -1.2cqw; rotate: 1.5deg; } }
+@keyframes s-toast { 0% { opacity: 0; translate: 0 3cqw; } 7%, 80% { opacity: 1; translate: 0 0; } 88%, 100% { opacity: 0; translate: 0 -1.5cqw; } }
+@keyframes s-flash { 0%, 76% { opacity: 0; } 79% { opacity: 0.85; } 95%, 100% { opacity: 0; } }
+@keyframes s-hop { 0% { opacity: 0; scale: 1.4; } 8%, 70% { opacity: 1; scale: 1; } 80%, 100% { opacity: 0; scale: 1; } }

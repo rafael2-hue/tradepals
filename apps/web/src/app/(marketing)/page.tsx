@@ -5,7 +5,20 @@ import Section from "@/components/marketing/Section";
 import SectionHead from "@/components/marketing/SectionHead";
 import FeatureTabs from "@/components/marketing/FeatureTabs";
 import FaqList from "@/components/marketing/FaqList";
-import { HeroVisual, FlagVisual, PrivacyVisual, Shot, PhoneShot } from "@/components/marketing/CaptureVisuals";
+import {
+  CameraScene,
+  CaptureHeroScene,
+  CheckPartsScene,
+  DoneOnSiteScene,
+  FixScene,
+  FlagScene,
+  OfficeSeesItScene,
+  PhotosInScene,
+  PrivacyScene,
+  SavedToJobScene,
+  ScheduleFillScene,
+} from "@/components/marketing/scenes/capture";
+import { InvoicePaidScene, JobRecordScene, TeamScheduleScene } from "@/components/marketing/scenes/job";
 import { APP_SIGNUP_URL, APP_STORE_URL } from "@/lib/links";
 import { PLATFORM_FEE_PCT } from "@/lib/fees";
 import { PACKAGES } from "@/lib/packages";
@@ -34,6 +47,11 @@ import { Camera, Toolbox, Calendar, ShieldCheck, FileText, Receipt, Plug, ListCh
  *   card → final call to action.
  * This supersedes the 21 August "hero + live demo embed, two blocks only" page. The
  * live demo still exists (/demo, and /demo/capture is where "Try Capture" goes).
+ *
+ * Pictures (3 October 2026): every picture is a scene from
+ * components/marketing/scenes — real TradePals UI simplified Gmail-style, with
+ * motion — never a screenshot in a mat and never a phone mock-up (founder: "the
+ * fake iPhone mock looks silly, remove it entirely").
  *
  * ── Rules it keeps ───────────────────────────────────────────────────────────
  * • Palette: white / onyx only here (CLAUDE.md #2; the marketing gate measures
@@ -78,7 +96,7 @@ export default function Home() {
               <UtilityCta href={TRY_CAPTURE}>Try Capture</UtilityCta>
             </div>
           </div>
-          <HeroVisual />
+          <CaptureHeroScene className="mx-auto max-w-[560px]" />
         </div>
       </Section>
 
@@ -96,17 +114,17 @@ export default function Home() {
             {
               title: "Fill in certificates with the help of AI",
               body: "Photograph the board, the circuit chart and your test sheet. Capture reads them all together and fills in the certificate in seconds.",
-              visual: <Shot src="/capture/shots/add.jpg" alt="Capture with three photos added: the board, the circuit chart and the test sheet" />,
+              visual: <PhotosInScene />,
             },
             {
               title: "Get every reading in the right box",
               body: "Devices, ratings, cable sizes, R1+R2, insulation resistance, Zs and RCD times land in the Schedule of Test Results, plus the supply details.",
-              visual: <Shot src="/capture/shots/circuits.jpg" alt="The Schedule of Test Results filled in from the photos" />,
+              visual: <ScheduleFillScene />,
             },
             {
               title: "Save it straight to the job",
               body: "Once every part is ticked, the certificate is saved on the job with your photos kept alongside, ready to sign and download.",
-              visual: <Shot src="/hero/certificate.png" alt="The finished certificate in the TradePals certificate editor" />,
+              visual: <SavedToJobScene />,
             },
           ]}
         />
@@ -125,22 +143,22 @@ export default function Home() {
             {
               title: "We never use your photos to train our AI models",
               body: "Your photos are read only to fill in your certificate. We never use them for training, and you choose what's kept.",
-              visual: <PrivacyVisual />,
+              visual: <PrivacyScene />,
             },
             {
               title: "Every part is checked by you before it's saved",
               body: "The certificate fills in one part at a time. Tap the tick if it's right and the next part then appears.",
-              visual: <Shot src="/capture/shots/checking.jpg" alt="A certificate filling in part by part in Capture, with a circuit open beside its tick and pen" />,
+              visual: <CheckPartsScene />,
             },
             {
               title: "Unclear readings are flagged for you",
               body: "A smudged digit, two numbers for one test or a size without units is flagged, so it gets a second look.",
-              visual: <FlagVisual />,
+              visual: <FlagScene />,
             },
             {
               title: "Fix any reading on site, in seconds",
               body: "Tap the pen and that part opens as its boxes. Change the value, tap the tick and carry on, photos alongside.",
-              visual: <PhoneShot src="/capture/shots/phone-review.jpg" alt="Checking one part of the certificate on a phone" />,
+              visual: <FixScene />,
             },
           ]}
         />
@@ -156,17 +174,17 @@ export default function Home() {
             {
               title: "Every job in one record",
               body: "The enquiry, the customer, notes, photos, the quote, the certificate and the invoice, all kept together on one job.",
-              visual: <Shot src="/hero/job-detail.png" alt="A TradePals job record" />,
+              visual: <JobRecordScene />,
             },
             {
               title: "Schedule the whole team",
               body: "Book the work, assign it to an engineer and everyone knows exactly where they're going next, on any device.",
-              visual: <Shot src="/features/schedule.png" alt="The TradePals week schedule" />,
+              visual: <TeamScheduleScene />,
             },
             {
               title: "Quote, invoice, get paid",
               body: `Quote by voice or hand, invoice from the quote and let customers pay by card for a ${FEE} fee.`,
-              visual: <Shot src="/hero/invoice.png" alt="The TradePals invoice builder" />,
+              visual: <InvoicePaidScene />,
             },
           ]}
         />
@@ -182,17 +200,17 @@ export default function Home() {
             {
               title: "Shoot straight from camera",
               body: "Open TradePals in your phone's browser and Capture opens the camera. Take every photo you need, then continue.",
-              visual: <PhoneShot src="/capture/shots/phone-add.jpg" alt="Adding photos to Capture on a phone" />,
+              visual: <CameraScene />,
             },
             {
               title: "Check it before leaving",
               body: "One part at a time fits a phone screen and thumb, so the certificate's done before you leave.",
-              visual: <PhoneShot src="/capture/shots/phone-review.jpg" alt="Checking one part of the certificate on a phone" />,
+              visual: <DoneOnSiteScene />,
             },
             {
               title: "Office sees it",
               body: "Everything is saved to the job, so the office sees it at once, online and in the app.",
-              visual: <PhoneShot src="/capture/shots/phone-checked.jpg" alt="Every part ticked, ready to save to the job" />,
+              visual: <OfficeSeesItScene />,
             },
           ]}
         />

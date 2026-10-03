@@ -129,6 +129,10 @@ const PALETTE_CHECK = `(() => {
   for (const el of document.querySelectorAll('body *')) {
     // Skip the Next.js dev overlay — it is not our surface and paints its own greys.
     if (el.closest('nextjs-portal, [data-nextjs-toast], #__next-build-watcher')) continue;
+    // Skip the illustrations (components/marketing/scenes). Founder, 3 Oct 2026: the
+    // pictures carry colour (the scene-* hues in globals.css). Everything AROUND them —
+    // text, buttons, nav, panels — is still held to white / onyx / blue here.
+    if (el.closest('.scene')) continue;
     const cs = getComputedStyle(el);
     for (const prop of ['backgroundColor','color','borderTopColor']) {
       const hex = norm(cs[prop]);

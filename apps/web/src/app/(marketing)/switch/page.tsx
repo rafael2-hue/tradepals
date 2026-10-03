@@ -3,7 +3,8 @@ import Link from "next/link";
 import Section from "@/components/marketing/Section";
 import SectionHead from "@/components/marketing/SectionHead";
 import Card from "@/components/marketing/Card";
-import ShotFrame from "@/components/marketing/ShotFrame";
+import { PhotosInScene } from "@/components/marketing/scenes/capture";
+import { DocumentsScene, JobsListScene, SparkScene, TeamScheduleScene } from "@/components/marketing/scenes/job";
 import { Panel } from "@/components/marketing/StatPanel";
 import { APP_SIGNUP_URL } from "@/lib/links";
 
@@ -88,16 +89,8 @@ export default function SwitchPage() {
           Solar PV, battery storage, G98/G99.
         </p>
         <div className="mt-10 grid gap-4 md:grid-cols-2">
-          <ShotFrame
-            src="/screenshots/app-dashboard-jobs-desktop.png"
-            label="The jobs list"
-            ratio="16 / 10"
-          />
-          <ShotFrame
-            src="/screenshots/app-dashboard-schedule-desktop.png"
-            label="The schedule"
-            ratio="16 / 10"
-          />
+          <JobsListScene />
+          <TeamScheduleScene />
         </div>
       </Section>
 
@@ -113,16 +106,8 @@ export default function SwitchPage() {
           ))}
         </div>
         <div className="mt-10 grid gap-4 md:grid-cols-2">
-          <ShotFrame
-            src="/screenshots/app-dashboard-certificates-new-desktop.png"
-            label="A certificate drafted from a photo"
-            ratio="16 / 10"
-          />
-          <ShotFrame
-            src="/screenshots/app-dashboard-assistant-desktop.png"
-            label="SPARK waiting on Confirm"
-            ratio="16 / 10"
-          />
+          <PhotosInScene />
+          <SparkScene />
         </div>
       </Section>
 
@@ -275,11 +260,7 @@ export default function SwitchPage() {
               list pages.
             </p>
           </div>
-          <ShotFrame
-            src="/screenshots/app-dashboard-documents-desktop.png"
-            label="The document folder"
-            ratio="16 / 11"
-          />
+          <DocumentsScene />
         </div>
       </Section>
 
