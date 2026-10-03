@@ -23,6 +23,10 @@ import { Camera, Toolbox, Calendar, ShieldCheck, FileText, Receipt, Plug, ListCh
  * section → saved on the job) is the feature the product is sold on, so the page
  * is Capture first and the rest of TradePals second.
  *
+ * Copy (3 October 2026): every heading, lede, tab title and body matches the word
+ * count of the matching block on Gmail's page, and follows its pattern ("Gemini in
+ * Gmail" → "Capture in TradePals"). Keep the counts when editing.
+ *
  * The structure follows Gmail's page, section for section:
  *   hero (words left, product right) → the AI feature (tabs + picture) → trust and
  *   control (tabs + picture) → get more done (tabs + picture) → on your phone (tabs
@@ -48,13 +52,11 @@ const FEE = `${PLATFORM_FEE_PCT.toFixed(1)}%`;
 const TRY_CAPTURE = "/demo/capture";
 
 export const metadata: Metadata = {
-  title: "TradePals — No more paperwork, thanks to AI",
-  description:
-    "Photograph the board and your test sheet. TradePals fills in the certificate, and you check each section before it's saved. From £29 a month.",
+  title: "TradePals — AI-powered certificates for electricians",
+  description: "Quick, simple and easy-to-use certificates, built for electricians, now filled by AI.",
   openGraph: {
-    title: "No more paperwork, thanks to AI.",
-    description:
-      "Photograph the board and your test sheet. TradePals fills in the certificate, and you check each section before it's saved.",
+    title: "AI-powered certificates for electricians",
+    description: "Quick, simple and easy-to-use certificates, built for electricians, now filled by AI.",
   },
 };
 
@@ -66,19 +68,15 @@ export default function Home() {
         <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
           <div>
             <h1 className="text-[clamp(2.5rem,5.4vw,4rem)] font-semibold leading-[1.03] tracking-[-0.035em] text-ink">
-              No more paperwork, thanks to AI.
+              AI-powered certificates for electricians
             </h1>
             <p className="mt-6 max-w-lg text-[18px] leading-relaxed text-muted">
-              Photograph the board and your test sheet. TradePals fills in the certificate, and you check each
-              section before it&apos;s saved.
+              Quick, simple and easy-to-use certificates, built for electricians, now filled by AI.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <PrimaryCta href={APP_SIGNUP_URL}>Get started</PrimaryCta>
               <UtilityCta href={TRY_CAPTURE}>Try Capture</UtilityCta>
             </div>
-            <p className="mt-4 text-[13.5px] text-faint">
-              From £{PACKAGES.certify.priceGbp} a month + VAT. See it on sample photos first, no account needed.
-            </p>
           </div>
           <HeroVisual />
         </div>
@@ -88,26 +86,26 @@ export default function Home() {
       <Section>
         <SectionHead
           align="center"
-          title="Meet Capture."
-          lede="Capture reads the photos you already take on site and fills in the certificate: every circuit, every reading, in the right box. You check it, complete it, and it's saved on the job."
+          title="Capture in TradePals"
+          lede="With Capture in TradePals, you get a personal, on-site paperwork assistant that reads your photos, fills in every circuit and reading, and leaves you to check each part before it's finally saved."
         />
         <FeatureTabs
           className="mt-14"
           visualSide="left"
           items={[
             {
-              title: "Photograph the board, the chart and your notes",
-              body: "Take as many photos as you need, straight from your phone. Capture reads them together, so the board, the circuit chart and your test sheet become one certificate.",
+              title: "Fill in certificates with the help of AI",
+              body: "Photograph the board, the circuit chart and your test sheet. Capture reads them all together and fills in the certificate in seconds.",
               visual: <Shot src="/capture/shots/add.jpg" alt="Capture with three photos added: the board, the circuit chart and the test sheet" />,
             },
             {
-              title: "Every reading lands in the right box",
-              body: "Devices, ratings, cable sizes, R1+R2, insulation resistance, Zs and RCD times go into the Schedule of Test Results. Supply details and observations too.",
+              title: "Get every reading in the right box",
+              body: "Devices, ratings, cable sizes, R1+R2, insulation resistance, Zs and RCD times land in the Schedule of Test Results, plus the supply details.",
               visual: <Shot src="/capture/shots/circuits.jpg" alt="The Schedule of Test Results filled in from the photos" />,
             },
             {
-              title: "Complete it and it's on the job",
-              body: "The certificate is saved on the job with your photos kept alongside. Open it to sign and download the PDF.",
+              title: "Save it straight to the job",
+              body: "Once every part is ticked, the certificate is saved on the job with your photos kept alongside, ready to sign and download.",
               visual: <Shot src="/hero/certificate.png" alt="The finished certificate in the TradePals certificate editor" />,
             },
           ]}
@@ -118,40 +116,31 @@ export default function Home() {
       <Section>
         <SectionHead
           align="center"
-          title="Check each section of the paperwork quickly, easily and intuitively."
-          lede="Capture does the typing. You stay in charge of what gets signed."
+          title="Paperwork that's accurate, checked and puts you in control"
         />
         <FeatureTabs
           className="mt-14"
           visualSide="right"
           items={[
             {
-              title: "One part at a time, tick by tick",
-              body: "The certificate fills in one part at a time: the installation, the supply, each circuit, the observations. The numbers are big and the checks are marked, so a glance is enough. Tap the tick if it's right and the next part appears. Nothing is saved until every part is ticked.",
+              title: "We never use your photos to train our AI models",
+              body: "Your photos are read only to fill in your certificate. We never use them for training, and you choose what's kept.",
+              visual: <PrivacyVisual />,
+            },
+            {
+              title: "Every part is checked by you before it's saved",
+              body: "The certificate fills in one part at a time. Tap the tick if it's right and the next part then appears.",
               visual: <Shot src="/capture/shots/checking.jpg" alt="A certificate filling in part by part in Capture, with a circuit open beside its tick and pen" />,
             },
             {
-              title: "Anything unclear is flagged",
-              body: "A smudged reading, two numbers for one test, a size written without units. Capture points them out so they get a second look.",
+              title: "Unclear readings are flagged for you",
+              body: "A smudged digit, two numbers for one test or a size without units is flagged, so it gets a second look.",
               visual: <FlagVisual />,
             },
             {
-              title: "Fix anything in a tap",
-              body: "Tap the pen and that part opens as its boxes. Change the value, tap the tick, carry on. Your photos are there to compare against.",
+              title: "Fix any reading on site, in seconds",
+              body: "Tap the pen and that part opens as its boxes. Change the value, tap the tick and carry on, photos alongside.",
               visual: <PhoneShot src="/capture/shots/phone-review.jpg" alt="Checking one part of the certificate on a phone" />,
-            },
-            {
-              title: "Your photos aren't used to train our models",
-              body: (
-                <>
-                  They&apos;re read to fill in the certificate and kept with the job if you choose. The{" "}
-                  <Link href="/privacy" className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
-                    privacy policy
-                  </Link>{" "}
-                  lists exactly who processes what.
-                </>
-              ),
-              visual: <PrivacyVisual />,
             },
           ]}
         />
@@ -159,24 +148,24 @@ export default function Home() {
 
       {/* ══ 4 · THE REST OF THE JOB (Gmail: "Get more done with Gmail") ═════════ */}
       <Section>
-        <SectionHead align="center" title="Get more done with TradePals." />
+        <SectionHead align="center" title="Get more done with TradePals" />
         <FeatureTabs
           className="mt-14"
           visualSide="left"
           items={[
             {
               title: "Every job in one record",
-              body: "The enquiry, the customer, notes, photos, the quote, the certificate and the invoice, all on the job.",
+              body: "The enquiry, the customer, notes, photos, the quote, the certificate and the invoice, all kept together on one job.",
               visual: <Shot src="/hero/job-detail.png" alt="A TradePals job record" />,
             },
             {
-              title: "A schedule the whole team can see",
-              body: "Book the work, assign it, and everyone knows where they're going next.",
+              title: "Schedule the whole team",
+              body: "Book the work, assign it to an engineer and everyone knows exactly where they're going next, on any device.",
               visual: <Shot src="/features/schedule.png" alt="The TradePals week schedule" />,
             },
             {
-              title: "Quotes and invoices from the job",
-              body: `Quote by voice or by hand, invoice from the quote, and let the customer pay by card. We take ${FEE} when they do, and nothing on cash or bank transfer.`,
+              title: "Quote, invoice, get paid",
+              body: `Quote by voice or hand, invoice from the quote and let customers pay by card for a ${FEE} fee.`,
               visual: <Shot src="/hero/invoice.png" alt="The TradePals invoice builder" />,
             },
           ]}
@@ -185,24 +174,24 @@ export default function Home() {
 
       {/* ══ 5 · ON YOUR PHONE (Gmail: "Gmail is better on the app") ════════════ */}
       <Section>
-        <SectionHead align="center" title="Capture works on your phone." />
+        <SectionHead align="center" title="Capture is better on your phone" />
         <FeatureTabs
           className="mt-14"
           visualSide="right"
           items={[
             {
-              title: "Photos straight from the camera",
-              body: "Open TradePals in your phone's browser and Capture opens the camera. No extra app for it.",
+              title: "Shoot straight from camera",
+              body: "Open TradePals in your phone's browser and Capture opens the camera. Take every photo you need, then continue.",
               visual: <PhoneShot src="/capture/shots/phone-add.jpg" alt="Adding photos to Capture on a phone" />,
             },
             {
-              title: "Check it before you leave site",
-              body: "One part at a time fits a phone screen and a thumb, so the certificate is done before you pack up.",
+              title: "Check it before leaving",
+              body: "One part at a time fits a phone screen and thumb, so the certificate's done before you leave.",
               visual: <PhoneShot src="/capture/shots/phone-review.jpg" alt="Checking one part of the certificate on a phone" />,
             },
             {
-              title: "The office sees it straight away",
-              body: "It's saved to the job on your account, on the web and in the iPhone app.",
+              title: "Office sees it",
+              body: "Everything is saved to the job, so the office sees it at once, online and in the app.",
               visual: <PhoneShot src="/capture/shots/phone-checked.jpg" alt="Every part ticked, ready to save to the job" />,
             },
           ]}
@@ -213,7 +202,7 @@ export default function Home() {
       <Section rhythm="tight">
         <div className="mx-auto max-w-4xl rounded-2xl bg-well px-6 py-12 text-center">
           <h2 className="text-[clamp(1.5rem,2.6vw,2rem)] font-semibold tracking-[-0.02em] text-ink">
-            Take TradePals to site on your iPhone.
+            Bring the best of TradePals to every site
           </h2>
           <a
             href={APP_STORE_URL}
@@ -232,14 +221,15 @@ export default function Home() {
         <Section rhythm="normal">
           <div className="grid gap-10 sm:grid-cols-3">
             <Reason icon={<Plug className="h-[18px] w-[18px]" />} title="Works with your accounts">
-              Xero, QuickBooks and FreeAgent connect to your TradePals account.
+              TradePals works with the accounting software you already use, including Xero, QuickBooks and FreeAgent,
+              syncing paid invoices across automatically.
             </Reason>
             <Reason icon={<ShieldCheck className="h-[18px] w-[18px]" />} title="Built to BS 7671">
-              Certificates follow the layout of the official 18th Edition forms, ready to sign and send.
+              Certificates follow the layout of the official 18th Edition model forms, ready to sign, send and file
+              straight away.
             </Reason>
-            <Reason icon={<ListChecks className="h-[18px] w-[18px]" />} title="Every certificate you issue">
-              EICR, EIC and Minor Works, plus PAT, fire alarm, emergency lighting, EV charger, solar PV, battery
-              storage and DNO notifications.
+            <Reason icon={<ListChecks className="h-[18px] w-[18px]" />} title="Every certificate you'll ever issue">
+              EICR, EIC, Minor Works, PAT, fire alarm, EV, solar PV.
             </Reason>
           </div>
         </Section>
@@ -256,19 +246,19 @@ export default function Home() {
             ))}
           </div>
           <h2 className="mt-6 text-[clamp(1.75rem,3.4vw,2.5rem)] font-semibold leading-[1.12] tracking-[-0.025em] text-ink">
-            Capture is part of TradePals.
+            Capture is part of the TradePals app
           </h2>
-          <p className="mt-4 text-[17px] font-medium text-ink">Run the whole job from one place, on any device.</p>
+          <p className="mt-4 text-[17px] font-medium text-ink">Work faster, from any device, at any time, all in one place.</p>
           <p className="mt-3 text-[16px] leading-relaxed text-muted">
-            TradePals runs the job from the first email to the money in your bank: the enquiry, the quote, the
-            schedule, the certificate and the invoice, all on one job record. Certify is £{PACKAGES.certify.priceGbp} a
-            month for the paperwork; Business is £{PACKAGES.business.priceGbp} a month for the whole firm.
+            TradePals is a set of job management and paperwork tools that helps sole traders, teams and growing firms
+            stay on top of every job. It runs the work from the first enquiry to payment, with jobs, customers, the
+            schedule, quotes, certificates and invoices all in one place.
           </p>
           <Link
             href="/how-it-works"
             className="mt-6 inline-block text-[15px] font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
           >
-            See how it works
+            Learn more
           </Link>
         </div>
       </Section>
@@ -276,14 +266,14 @@ export default function Home() {
       {/* ══ 9 · FAQ + help (Gmail: "Find the answers that you need") ═════════ */}
       <div className="bg-paper">
         <Section>
-          <SectionHead align="center" title="Find the answers you need." />
+          <SectionHead align="center" title="Find the answers that you need" />
           <div className="mt-12 grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px]">
             <FaqList items={FAQ} />
             <aside>
               <div className="rounded-2xl border border-line bg-paper p-6 lg:mt-11">
                 <p className="text-[17px] font-semibold text-ink">Need more help?</p>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted">
-                  Email us and a person will reply. How every part of the app works is on the support page.
+                  Browse step-by-step guides made for both new and experienced electricians, or email us.
                 </p>
                 <Link
                   href="/support"
@@ -305,7 +295,7 @@ export default function Home() {
           <h2 className="mt-6 text-[clamp(1.75rem,3.4vw,2.5rem)] font-semibold leading-[1.12] tracking-[-0.025em] text-ink">
             Leave site with the paperwork done.
           </h2>
-          <p className="mt-3 text-[16px] text-muted">Pick a package and try Capture on your next job.</p>
+          <p className="mt-3 text-[16px] text-muted">Get started with certificates that fill themselves.</p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <PrimaryCta href={APP_SIGNUP_URL}>Get started</PrimaryCta>
             <UtilityCta href={TRY_CAPTURE}>Try Capture</UtilityCta>
@@ -320,28 +310,20 @@ export default function Home() {
 
 const FAQ = [
   {
-    q: "How does Capture read my photos?",
-    a: "Your photos are sent to our AI provider, Google Gemini, which reads the board, the circuit chart and your notes together and fills in the certificate. It usually takes 10 to 30 seconds. We don't use your photos to train our own models.",
+    q: "How does TradePals keep my certificate photos secure and private?",
+    a: "Your photos are sent to our AI provider, Google Gemini, only to read them and fill in your certificate. We never use them to train our models, and you choose whether they're kept with the job afterwards.",
   },
   {
-    q: "What if it reads something wrong?",
-    a: "Nothing is saved until you've ticked every part. Anything the AI wasn't sure of, like a smudged reading or two numbers for one test, is flagged on that part, and you can fix any value before you complete it.",
+    q: "What if Capture reads something wrong?",
+    a: "Nothing is saved until you've ticked every part. Anything the AI wasn't sure of, like a smudged reading or two numbers for one test, is flagged on that part, and you can fix any value right there.",
   },
   {
-    q: "Which certificates can Capture fill?",
-    a: "EICR, EIC and Minor Works, including the full Schedule of Test Results. PAT, fire alarm, emergency lighting, EV charger, solar PV, battery storage and DNO notifications are in the app too, filled by voice or by typing.",
+    q: "Which certificates can Capture fill in, and which can I type?",
+    a: "EICR, EIC and Minor Works, including the full Schedule of Test Results. PAT, fire alarm, emergency lighting, EV charger, solar PV and battery storage certificates are in the app too, filled in by voice or by typing.",
   },
   {
-    q: "Does it work on my phone?",
-    a: "Yes. Open TradePals in your phone's browser and Capture opens the camera. The certificate is saved to the job on your account, so the office sees it straight away.",
-  },
-  {
-    q: "What does it cost?",
-    a: `Two packages, both with Capture. Certify is £${PACKAGES.certify.priceGbp} a month plus VAT: every certificate type (${PACKAGES.certify.certificatesPerMonth} a month) and the site tools, for one electrician. Business is £${PACKAGES.business.priceGbp} a month plus VAT for the whole firm: unlimited certificates, plus jobs, customers, schedule, quotes and invoices. When a customer pays an invoice by card through the app, we take ${FEE}.`,
-  },
-  {
-    q: "What happens to my photos afterwards?",
-    a: "If you choose, they're kept with the job next to the certificate, so the evidence is there if anyone asks. You can remove them from the job at any time.",
+    q: "What if I want to use TradePals for my whole firm?",
+    a: `Choose Business at £${PACKAGES.business.priceGbp} a month plus VAT. It covers the whole firm: unlimited certificates, plus jobs, customers, schedule, quotes and invoices. Certify, at £${PACKAGES.certify.priceGbp}, suits one electrician. Customers paying invoices by card carry a ${FEE} fee.`,
   },
 ];
 
