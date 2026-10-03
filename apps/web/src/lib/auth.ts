@@ -47,6 +47,24 @@ export async function getAuthContext(): Promise<AuthState> {
     tier: (e.subscription_tier as SubscriptionTier) ?? "free",
   };
 
+  // Door sign-ups (migration 20261003120000). Read on their own so the app keeps
+  // working if the migration isn't applied yet — a missing column just means "no".
+  const { data: door, error: doorError } = await supabase
+    .from("electricians")
+    .select("needs_details, founding_until, billing_status")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (!doorError && door) {
+    const d = door as { needs_details?: boolean | null; founding_until?: string | null; billing_status?: string | null };
+    ctx.needsDetails = !!d.needs_details;
+    ctx.foundingUntil = d.founding_until ?? null;
+    ctx.founding = d.billing_status === "founding";
+    // The free founding period has ended: no package until they pay.
+    if (d.billing_status === "founding" && d.founding_until && new Date(d.founding_until) < new Date()) {
+      ctx.tier = "free";
+    }
+  }
+
   // The package belongs to the ACCOUNT: staff inherit the owner's. RLS won't let a
   // member read the owner's row, so the packages migration adds a SECURITY DEFINER
   // lookup (account_subscription_tier). Asked even while packages aren't enforced, so

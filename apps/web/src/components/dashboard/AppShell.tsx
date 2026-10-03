@@ -12,6 +12,7 @@ import HelpMenu from "./HelpMenu";
 import FeedbackButton from "./FeedbackButton";
 import AssistantDock from "./AssistantDock";
 import MobileTabBar from "./MobileTabBar";
+import FinishDetails from "./FinishDetails";
 
 /**
  * App shell (WEB-103 + WEB-100): the gray canvas frame + a resizable/collapsible
@@ -270,6 +271,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           bottom (surfaceless — icons on the app background). "More" opens the full
           drawer. Desktop: lg:hidden collapses this row to zero height. */}
       <MobileTabBar onMore={() => setMobileOpen(true)} />
+      <FinishDetails />
       {mobileOpen ? (
         <div
           className="fixed inset-0 z-40 bg-ink/40 lg:hidden"

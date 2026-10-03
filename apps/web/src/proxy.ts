@@ -51,6 +51,7 @@ const AUTH_PREFIXES = [
   "/forgot-password",
   "/onboarding",
   "/auth",
+  "/start", // door sign-up passes (/start/[token]) — signed-out, then the session starts here
 ];
 
 // Routes that require a signed-in user (everything else in the auth surface is

@@ -8,6 +8,7 @@ import { Check } from "@/lib/icons";
 import { certificateUsage } from "@/lib/billing";
 import { PLATFORM_FEE_PCT } from "@/lib/fees";
 import {
+  DOOR,
   PACKAGES,
   PACKAGE_ORDER,
   TRIAL_CERTIFICATES,
@@ -49,7 +50,10 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   ]);
   if (!row) return null;
 
-  const pkg = packageForTier(ctx.tier);
+  // A door sign-up on its free founding period has no Stripe subscription yet: it
+  // chooses a package through the founding-price links, not the portal.
+  const founding = !!ctx.founding;
+  const pkg = founding ? null : packageForTier(ctx.tier);
   const enforced = packagesEnforced();
   const portal = billingPortalUrl();
   const canChange = access.isAdmin;
@@ -69,8 +73,21 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </SettingsSection>
       ) : null}
 
+      {founding ? (
+        <SettingsSection title="Founding member">
+          <p className="text-[13px] text-ink">
+            {ctx.foundingUntil && new Date(ctx.foundingUntil) > new Date()
+              ? `Free until ${new Date(ctx.foundingUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`
+              : "Your free months have ended."}
+          </p>
+          <p className="mt-0.5 text-[13px] text-muted">
+            Then £{DOOR.foundingPriceGbp.certify} a month for Certify or £{DOOR.foundingPriceGbp.business} for Business, for life.
+          </p>
+        </SettingsSection>
+      ) : null}
+
       {/* 1 · Your package */}
-      <SettingsSection title="Your package">
+      {founding ? null : <SettingsSection title="Your package">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[20px] font-semibold tracking-[-0.01em] text-ink">{pkg ? pkg.name : "No package yet"}</p>
@@ -89,7 +106,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           ) : null}
         </div>
         <UsageMeter used={usage.used} limit={pkg ? usage.limit : enforced ? usage.limit : null} window={usage.window} />
-      </SettingsSection>
+      </SettingsSection>}
 
       {/* 2 · Choose or change */}
       <SettingsSection
@@ -104,8 +121,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               current={pkg?.id === id}
               hasPackage={Boolean(pkg)}
               canChange={canChange}
-              link={paymentLinkFor(id, { userId: ctx.userId, email: ctx.email })}
+              link={paymentLinkFor(id, { userId: ctx.userId, email: ctx.email }, { founding })}
               portal={portal}
+              priceGbp={founding ? DOOR.foundingPriceGbp[id] : undefined}
             />
           ))}
         </div>
@@ -173,6 +191,7 @@ function PlanCard({
   canChange,
   link,
   portal,
+  priceGbp,
 }: {
   id: PackageId;
   current: boolean;
@@ -180,6 +199,7 @@ function PlanCard({
   canChange: boolean;
   link: string | null;
   portal: string | null;
+  priceGbp?: number;
 }) {
   const p = PACKAGES[id];
   let action: React.ReactNode;
@@ -213,7 +233,7 @@ function PlanCard({
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-[15px] font-semibold text-ink">{p.name}</p>
         <p className="text-[13px] text-muted">
-          <span className="text-[20px] font-semibold text-ink">£{p.priceGbp}</span> a month + VAT
+          <span className="text-[20px] font-semibold text-ink">£{priceGbp ?? p.priceGbp}</span> a month + VAT
         </p>
       </div>
       <p className="mt-1 text-[13px] text-muted">{p.summary}</p>

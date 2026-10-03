@@ -138,6 +138,19 @@ export const PACKAGES: Record<PackageId, PackageDef> = {
 
 export const PACKAGE_ORDER: PackageId[] = ["certify", "business"];
 
+/**
+ * Door sign-ups (founder plan, 3 October 2026): £25 set-up taken in person on
+ * Square, Capture (Certify) free for `freeMonths`, then the founding price for
+ * life. The free period is set in the database (redeem_signup_pass, 3 months) —
+ * keep the two in step. Founding prices are paid through their own Stripe Payment
+ * Links (NEXT_PUBLIC_STRIPE_LINK_FOUNDING_*).
+ */
+export const DOOR = {
+  setupFeeGbp: 25,
+  freeMonths: 3,
+  foundingPriceGbp: { certify: 15, business: 29 } as Record<PackageId, number>,
+};
+
 /** Certificates an account without a package can create to try it (enforced mode only). */
 export const TRIAL_CERTIFICATES = 3;
 
@@ -174,8 +187,18 @@ export function packageForArea(area: Area): PackageDef {
  * through checkout so the billing webhook can apply the package automatically;
  * `prefilled_email` saves typing. Returns null until the link is configured.
  */
-export function paymentLinkFor(id: PackageId, account?: { userId: string; email?: string }): string | null {
-  const base = id === "certify" ? process.env.NEXT_PUBLIC_STRIPE_LINK_CERTIFY : process.env.NEXT_PUBLIC_STRIPE_LINK_BUSINESS;
+export function paymentLinkFor(
+  id: PackageId,
+  account?: { userId: string; email?: string },
+  opts?: { founding?: boolean },
+): string | null {
+  const base = opts?.founding
+    ? id === "certify"
+      ? process.env.NEXT_PUBLIC_STRIPE_LINK_FOUNDING_CERTIFY
+      : process.env.NEXT_PUBLIC_STRIPE_LINK_FOUNDING_BUSINESS
+    : id === "certify"
+      ? process.env.NEXT_PUBLIC_STRIPE_LINK_CERTIFY
+      : process.env.NEXT_PUBLIC_STRIPE_LINK_BUSINESS;
   if (!base) return null;
   if (!account) return base;
   const params = new URLSearchParams({ client_reference_id: account.userId });

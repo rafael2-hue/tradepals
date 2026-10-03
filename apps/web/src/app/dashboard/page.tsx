@@ -16,6 +16,8 @@ export default async function DashboardIndex() {
   const { user, ctx } = await getAuthContext();
   if (!user) redirect("/login");
   if (!ctx) redirect("/onboarding"); // same as the dashboard layout
+  // A door sign-up starts in Capture until it has finished signing up.
+  if (ctx.needsDetails) redirect("/dashboard/capture");
   const tabs = visibleNav(ctx).filter((t) => !t.hidden && !t.comingSoon);
   const target =
     tabs.find((t) => t.href === "/dashboard/inbox")?.href ??

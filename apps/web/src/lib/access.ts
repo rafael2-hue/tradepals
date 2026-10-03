@@ -100,6 +100,12 @@ export type AuthCtx = {
   role: AccountRole;
   permissions: Record<string, boolean> | null;
   tier: SubscriptionTier;
+  /** Door sign-up (migration 20261003120000): company name and phone still to give. */
+  needsDetails?: boolean;
+  /** Door sign-up: end of the free founding period (ISO), or null. */
+  foundingUntil?: string | null;
+  /** Door sign-up still on its free founding period (billing_status 'founding'). */
+  founding?: boolean;
 };
 
 /** Derived helpers built once from an AuthCtx — used by both server and client. */
