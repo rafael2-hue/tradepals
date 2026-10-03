@@ -32,6 +32,9 @@ export const metadata: Metadata = {
  *     this page has to get shorter again, cut prose — never a caveat, a source
  *     or a gap.
  *
+ * Founder, 3 Oct 2026: Gmail's copy framework — at most two sentences under any
+ * headline, the fine print included. Shorter sentences, never fewer caveats.
+ *
  * Palette: no blue anywhere on this page. There is no money-moving action here.
  */
 
@@ -48,12 +51,8 @@ export default function SwitchPage() {
             as="h1"
             eyebrow="Coming from another system"
             title="Keep the job management you know. Drop the per-person price."
-            lede="The same shape of software your firm already runs. Nobody relearns their day."
+            lede="The same shape of software your firm already runs, so nobody relearns their day. Business is £59 a month plus VAT for the whole firm, however many of you there are."
           />
-          <p className="mt-5 text-[16px] leading-relaxed text-muted">
-            Business is £59 a month plus VAT for the whole firm, however many of you there are. Card payments
-            on invoices carry a 3.9% fee.
-          </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
               href={APP_SIGNUP_URL}
@@ -119,7 +118,7 @@ export default function SwitchPage() {
           <SectionHead
             tone="panel"
             title="Here is what the subscriptions cost."
-            lede={`Each price is the vendor's own, linked, taken on ${PRICES_CHECKED}. A blank means they publish none. The yearly columns are our arithmetic, set out below.`}
+            lede={`Each price is the vendor's own, linked, taken on ${PRICES_CHECKED}, and a blank means they publish none. The yearly columns are our arithmetic, set out below.`}
           />
 
           <div className="mt-10 -mx-2 overflow-x-auto px-2">
@@ -179,13 +178,11 @@ export default function SwitchPage() {
           </div>
 
           <p className="mt-8 border-t border-panel-line pt-5 text-[13px] leading-relaxed text-panel-muted">
-            Prices published by each vendor on {PRICES_CHECKED}. Yearly figures = per-user price ×
-            headcount × 12, or the vendor&apos;s own yearly rate where it publishes one, on Tradify
-            Pro, Powered Now Professional and Joblogic Standard. Joblogic&apos;s Standard is
-            &ldquo;from £45&rdquo;, so those are a floor. Base plans only, not the extras a vendor
-            sells on top. Powered Now excludes VAT. Tradify and Joblogic do not say.
-            Commusoft&apos;s site says it is designed for businesses of six or more staff. TradePals
-            Business is £59 a month before VAT at any headcount.
+            Yearly figures are each vendor&apos;s per-user price × headcount × 12 (or its own yearly
+            rate) on Tradify Pro, Powered Now Professional and Joblogic Standard, whose &ldquo;from
+            £45&rdquo; makes those a floor, base plans only. Powered Now excludes VAT, Tradify and
+            Joblogic don&apos;t say, Commusoft says it&apos;s built for six or more staff, and TradePals
+            Business is £59 before VAT at any headcount.
           </p>
         </Panel>
       </Section>
@@ -196,28 +193,37 @@ export default function SwitchPage() {
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
           <SectionHead
             title="One person running everything pays more with us."
-            lede="Business is £59 a month whatever the headcount. A single Tradify Pro seat is £37. From three people up, Business costs less than every per-person price in the table."
+            lede="Business is £59 a month whatever the headcount, and a single Tradify Pro seat is £37. From three people up, Business costs less than every per-person price in the table."
           />
-          <div>
-            <p className="text-[15px] leading-relaxed text-ink">
-              Certify is £29 a month for one person doing the certificates, with no jobs or invoicing in it.
-            </p>
-            <p className="mt-5 text-[15px] leading-relaxed text-muted">
-              On top of the package, invoices paid by card through the app carry a 3.9% fee. Bank transfer and
-              cash carry none. Card payments cost money on any software:{" "}
-              <a
-                href="https://stripe.com/gb/pricing"
-                target="_blank"
-                rel="noreferrer noopener"
-                className="font-medium text-ink underline decoration-line underline-offset-2"
-              >
-                Stripe&apos;s published UK rate
-              </a>{" "}
-              is 1.5% plus 20p.
-            </p>
-            <p className="mt-4 text-[15px] leading-relaxed text-muted">
-              A job passed through our network also carries its referral cut.
-            </p>
+          <div className="grid gap-8 sm:grid-cols-3 lg:grid-cols-1">
+            <div>
+              <h3 className="text-[15px] font-semibold text-ink">On your own?</h3>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
+                Certify is £29 a month for one person doing only the certificates.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-[15px] font-semibold text-ink">Card payments</h3>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
+                Invoices paid by card through the app carry 3.9%, and cash or bank transfer carry none. Card
+                payments cost money on any software:{" "}
+                <a
+                  href="https://stripe.com/gb/pricing"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="font-medium text-ink underline decoration-line underline-offset-2"
+                >
+                  Stripe&apos;s published UK rate
+                </a>{" "}
+                is 1.5% plus 20p.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-[15px] font-semibold text-ink">Network jobs</h3>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
+                A job passed through our network carries its referral cut.
+              </p>
+            </div>
           </div>
         </div>
       </Section>
@@ -243,7 +249,7 @@ export default function SwitchPage() {
           <div>
             <SectionHead
               title="Here is what happens to your data."
-              lede="There is no importer. Moving half-finished jobs between two systems is how details get lost."
+              lede="There is no importer, because moving half-finished jobs between systems is how details get lost. Everything exports to CSV from its list page, so nothing is trapped."
             />
             <ol className="mt-8 space-y-3">
               {MIGRATION.map((step, i) => (
@@ -255,10 +261,6 @@ export default function SwitchPage() {
                 </li>
               ))}
             </ol>
-            <p className="mt-6 text-[15px] leading-relaxed text-muted">
-              Jobs, customers, quotes, invoices, projects and certificates export to CSV from their
-              list pages.
-            </p>
           </div>
           <DocumentsScene />
         </div>
@@ -336,7 +338,7 @@ const SURFACES = [
 const NEW_THINGS = [
   {
     title: "You say it on site.",
-    body: "Describe the job out loud and the form fills in. Certificates, field tools, quotes. You review before it saves.",
+    body: "Describe the job out loud and the form fills in. Certificates, field tools and quotes, all checked by you before they save.",
   },
   {
     title: "Photograph the board.",
@@ -344,7 +346,7 @@ const NEW_THINGS = [
   },
   {
     title: "The assistant does the admin.",
-    body: "Invoice the Hadley job. Reassign tomorrow's callout. Seventy actions, each waiting on Confirm.",
+    body: "Ask it to invoice a job or reassign tomorrow's callout. Seventy actions, each waiting on your Confirm.",
   },
 ];
 
@@ -408,7 +410,7 @@ const GAPS = [
   },
   {
     q: "Parts ordering",
-    a: "A preview only. The screen says coming soon. Ordering is not built, so do not plan around it.",
+    a: "A preview only: the screen says coming soon. Ordering is not built, so do not plan around it.",
   },
   {
     q: "Repeating jobs",

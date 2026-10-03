@@ -50,6 +50,9 @@ import { PLATFORM_FEE_PCT } from "@/lib/fees";
  * Deliberately absent, because the code does not support them: voice-to-invoice,
  * firm branding on the customer pay page, any certificate count.
  *
+ * Founder, 3 Oct 2026: Gmail's copy framework — at most two sentences under any
+ * headline. The honest lines above live inside those two sentences now.
+ *
  * WEB-4xx copy pass: cut from ~2,000 words to under 550. What went was prose, not
  * caveats — the "two surfaces" and "the record" sections (both restated the hero),
  * the per-step SPARK notes (the SPARK section says it once), the job-stage list and
@@ -68,7 +71,6 @@ type Step = {
   eyebrow: string;
   title: string;
   body: string;
-  points?: string[];
   /** The step's picture — a scene (components/marketing/scenes), never a screenshot. */
   scene: ReactNode;
 };
@@ -79,7 +81,7 @@ const STEPS: Step[] = [
     eyebrow: "Step 1 · Web",
     title: "The enquiry lands in your Inbox and becomes a job.",
     body:
-      "Connect your Gmail. Emails group by job. Create job from email fills in the customer and the work.",
+      "Connect your Gmail and emails group by job. Create job from email fills in the customer and the work.",
     scene: <InboxToJobScene />,
   },
   {
@@ -87,10 +89,7 @@ const STEPS: Step[] = [
     eyebrow: "Step 2 · Web",
     title: "The quote gets built by speaking or by typing.",
     body:
-      "Press Record voice, describe the job, then Autofill with AI. Priced labour and material lines come back, editable.",
-    points: [
-      "Prices are typical UK trade prices for you to adjust, not a live supplier feed.",
-    ],
+      "Press Record voice, describe the job, then Autofill with AI. The priced lines come back editable, at typical UK trade prices rather than a live supplier feed.",
     scene: <QuoteVoiceScene />,
   },
   {
@@ -106,10 +105,7 @@ const STEPS: Step[] = [
     eyebrow: "Step 4 · Web",
     title: "It goes on the calendar with a name against it.",
     body:
-      "Drag the job onto the day, drag its edge for length, click the avatar to assign.",
-    points: [
-      "Staff see only their own jobs, and no job values. That is enforced on the server.",
-    ],
+      "Drag the job onto the day and click an avatar to assign it. Staff see only their own jobs, and never what they're worth.",
     scene: <TeamScheduleScene />,
   },
   {
@@ -125,10 +121,7 @@ const STEPS: Step[] = [
     eyebrow: "Step 6 · Phone and web",
     title: "The certificate gets filled on site.",
     body:
-      "Talk through the install, or photograph the board and its labels. AI drafts the header, a row per way, the observations.",
-    points: [
-      "You check every field, correct what it got wrong, then set it complete. Nothing is issued in your name that you have not read.",
-    ],
+      "Talk through the install or photograph the board, and AI drafts the header, a row per way and the observations. You check every field and sign, so nothing is issued in your name unread.",
     scene: <ScheduleFillScene />,
   },
   {
@@ -136,19 +129,14 @@ const STEPS: Step[] = [
     eyebrow: "Step 7 · Web",
     title: "The invoice follows the quote.",
     body:
-      "Mark the job complete and the invoice sends itself, carrying the quote\u2019s amount. Or send it by hand.",
-    points: [
-      "Automatic sending needs a connected bank, an amount and a customer email. Without those it stays in your hands.",
-      "Xero, QuickBooks and FreeAgent are the accounting connections we have.",
-    ],
+      "Mark the job complete and the invoice sends itself with the quote\u2019s amount. That needs a connected bank, an amount and a customer email, otherwise you send it.",
     scene: <InvoiceSendsScene />,
   },
   {
     id: "payment",
     eyebrow: "Step 8 · Customer",
     title: "The customer pays by card without leaving the page.",
-    body: "The pay link opens a plain page with a card field. No account, no password.",
-    points: ["Paid in cash or by bank transfer, you mark it paid yourself."],
+    body: "The pay link opens a plain page with a card field, no account needed. Paid in cash or by transfer, you mark it paid yourself.",
     scene: <PayPageScene />,
   },
 ];
@@ -163,11 +151,8 @@ export default function HowItWorksPage() {
             as="h1"
             eyebrow="How it works"
             title="One job, from the first email to the money in your bank."
-            lede="Nine steps, in the order the software does them. The office runs on the web, the field runs on the phone."
+            lede="Nine steps, in the order the software does them, on the web and on iPhone. Android isn't launched yet."
           />
-          <p className="mt-4 text-[15px] leading-relaxed text-muted">
-            Every step is a screen that exists today.
-          </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
               href={APP_SIGNUP_URL}
@@ -182,10 +167,6 @@ export default function HowItWorksPage() {
               Try the live demo
             </Link>
           </div>
-          <p className="mt-4 text-[13px] leading-relaxed text-faint">
-            Business is £{PACKAGES.business.priceGbp} a month plus VAT for the whole firm. iPhone and web today,
-            Android is not launched yet.
-          </p>
         </div>
         <div className="mx-auto mt-12 max-w-3xl">
           <JobsListScene ratio="16 / 10" />
@@ -202,7 +183,7 @@ export default function HowItWorksPage() {
         <SectionHead
           eyebrow="Step 9 · Money"
           title={`The money goes to your bank, and we take ${FEE}.`}
-          lede="Payments settle into your firm's own bank account. We hold nothing. The fee is on top of your package."
+          lede="Payments settle into your firm's own bank account, and we hold nothing. The fee is on top of your package."
         />
         <div className="mt-10">
           <StatPanel
@@ -228,19 +209,8 @@ export default function HowItWorksPage() {
                 tone="panel"
                 eyebrow="SPARK"
                 title="SPARK can do most of that for you, and it always asks first."
-                lede="Ask it in plain words."
+                lede="Ask it in plain words and it acts as you, with your permissions. It never starts on its own, and only reads your email if you turn that on."
               />
-              <ul className="mt-7 space-y-2.5">
-                {SPARK_POINTS.map((p) => (
-                  <li key={p} className="flex gap-3 text-[14px] leading-relaxed text-panel-muted">
-                    <span
-                      aria-hidden
-                      className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-panel-muted"
-                    />
-                    <span>{p}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
             <SparkScene />
           </div>
@@ -288,23 +258,8 @@ function StepRow({ step, flip }: { step: Step; flip: boolean }) {
         <div className={flip ? "lg:order-1" : undefined}>
           <SectionHead eyebrow={step.eyebrow} title={step.title} lede={step.body} />
 
-          {step.points?.length ? (
-            <ul className="mt-6 space-y-2.5">
-              {step.points.map((p) => (
-                <li key={p} className="flex gap-3 text-[14px] leading-relaxed text-muted">
-                  <span aria-hidden className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-faint" />
-                  <span>{p}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </div>
       </div>
     </Section>
   );
 }
-
-const SPARK_POINTS = [
-  "It runs as you, with your permissions. It cannot do anything your account cannot.",
-  "It never starts on its own, and nothing reads your email unless you turn that on.",
-];

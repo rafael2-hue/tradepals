@@ -43,7 +43,7 @@ export default function PricingPage() {
           ))}
         </div>
         <p className="mx-auto mt-6 max-w-2xl text-center text-[14px] leading-relaxed text-muted">
-          Prices are per month, plus VAT. Cancel any time. Invoices your customers pay by card through the app carry a{" "}
+          Prices are per month plus VAT, and you can cancel any time. Invoices your customers pay by card through the app carry a{" "}
           {FEE} fee.
         </p>
         <p className="mt-4 text-center text-[14px]">

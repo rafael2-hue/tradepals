@@ -38,6 +38,9 @@ export const metadata: Metadata = {
  * site" caveat, the handover "still listed in the contents" caveat, the send-size
  * limit, and the dated Tradify price source.
  *
+ * Founder, 3 Oct 2026: Gmail's copy framework — at most two sentences under any
+ * headline. Caveats live inside those two sentences or in the one-line notes.
+ *
  * Trimmed 2026-07-31 from ~2,300 words to under 650. Deleted whole: the FAQ (every
  * answer repeated a section above it), the standalone photo-capture, job-record,
  * handover and mobile sections (folded into §2 and §7).
@@ -71,9 +74,6 @@ export default function CertificatesPage() {
                 Try Capture
               </Link>
             </div>
-            <p className="mt-4 text-[13px] text-muted">
-              In both packages, from £{PACKAGES.certify.priceGbp} a month.
-            </p>
           </div>
           <CertStackScene />
         </div>
@@ -86,12 +86,8 @@ export default function CertificatesPage() {
             <SectionHead
               eyebrow="Capture and voice autofill"
               title="Photograph the board, or just say it."
-              lede="Capture reads the board, the circuit chart and your test sheet into a row per way, and flags anything it isn't sure of. Or talk to it like your apprentice and the boxes fill in."
+              lede="Capture reads the board, the circuit chart and your test sheet into a row per way, and flags anything it isn't sure of. Or talk it through, and defects come back with a code, a location and an action."
             />
-            <ul className="mt-8 space-y-3 text-[14px] leading-relaxed text-muted">
-              <li>Defects come back with a code, a location and a recommended action.</li>
-              <li>If a recording or a set of photos is too big to send, it says so.</li>
-            </ul>
           </div>
           <BoardReadingScene />
         </div>
@@ -210,20 +206,8 @@ export default function CertificatesPage() {
             <SectionHead
               eyebrow="Where it lives"
               title="A certificate belongs to a job, not a folder."
-              lede="Link the job to a customer and the client details fill themselves."
+              lede="Link the job to a customer and the client details fill themselves. Engineers get the certificate tools without the money, on the van phone and the office desk alike."
             />
-            <ul className="mt-8 space-y-3 text-[14px] leading-relaxed text-muted">
-              <li>The Certificate tab shows what is issued and what is outstanding.</li>
-              <li>
-                Engineers get the certificate tools without the money. Values are left out of
-                the database read, not just the screen.
-              </li>
-              <li>
-                One branded handover pack: your cover, the certificates and the job&apos;s files
-                in one PDF. Anything that cannot be merged is still listed in the contents.
-              </li>
-              <li>The same record on the van phone and the office desk.</li>
-            </ul>
             <div className="mt-8">
               <AppStoreBadge href={APP_STORE_URL} />
             </div>

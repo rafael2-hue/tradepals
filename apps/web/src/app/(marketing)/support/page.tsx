@@ -27,7 +27,7 @@ export default function Support() {
     <main className="mx-auto max-w-[700px] flex-1 px-5 py-16 sm:px-6 sm:py-24">
       <h1 className="text-[32px] font-bold tracking-tight text-ink sm:text-[40px]">Support</h1>
       <p className="mt-3 text-[15px] leading-relaxed text-muted">
-        Need a hand? We are here to help you get the most out of TradePals.
+        Need a hand? A person reads every email.
       </p>
 
       {/* Primary contact — kept prominent so it is the first thing reviewers and users see. */}
@@ -52,53 +52,27 @@ export default function Support() {
         <section>
           {/* Packages since 30 September 2026 (lib/packages.ts). */}
           <h2 className="mb-3 text-[18px] font-semibold text-ink">What TradePals costs.</h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>
-              Two monthly packages: Certify at £29 plus VAT (Capture, every certificate type, 30 certificates a
-              month, one user) and Business at £59 plus VAT (everything, unlimited certificates, the whole team).
-            </li>
-            <li>You choose, change or cancel your package in the app under Settings, Plan &amp; payments.</li>
-            <li>
-              When a customer pays an invoice by card through the app, we take 3.9% of it. You see the fee and
-              your net figure on the invoice before you send it.
-            </li>
-            <li>
-              If the customer pays you in cash or by bank transfer, you mark the invoice paid and
-              there is no fee.
-            </li>
-          </ul>
+          <p>
+            Certify is £29 a month plus VAT for one electrician&apos;s certificates, and Business is £59 for the whole
+            firm, changed or cancelled any time in Settings. Invoices paid by card through the app carry a 3.9% fee,
+            shown before you send, and cash or bank transfer carries none.
+          </p>
         </section>
 
         <section>
           <h2 className="mb-3 text-[18px] font-semibold text-ink">Here is how the main parts work.</h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>
-              <strong className="font-semibold text-ink">Quotes:</strong> describe the work out loud
-              on site and the quote comes back as labour and material lines you can edit, then send
-              it to the customer by email.
-            </li>
-            <li>
-              <strong className="font-semibold text-ink">Invoices:</strong> the invoice follows the
-              quote, and the customer gets a link to pay by card.
-            </li>
-            <li>
-              <strong className="font-semibold text-ink">Certificates:</strong> fill an EICR on site
-              by voice or from a photo of the board, review every line, then sign it off and
-              download the PDF before you leave.
-            </li>
-            <li>
-              <strong className="font-semibold text-ink">The network:</strong> pass on a job you
-              cannot take, set your cut when you pass it, and earn it when the customer pays.
-            </li>
-          </ul>
+          <p>
+            Say the job and the quote comes back as lines you can edit and send, and the invoice follows it with a
+            link to pay by card. Certificates fill on site by voice or from a photo, and you review and sign before
+            you leave.
+          </p>
         </section>
 
         <section>
           <h2 className="mb-3 text-[18px] font-semibold text-ink">You manage your account inside the app.</h2>
           <p>
-            You can update your business details, payment setup and accounting connections from
-            Settings inside the app. To delete your account and associated data, go to Settings,
-            then Delete Account.
+            Business details, payment setup and accounting connections are all in Settings. To delete
+            your account and its data, go to Settings, then Delete Account.
           </p>
         </section>
 

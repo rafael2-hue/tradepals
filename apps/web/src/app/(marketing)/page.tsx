@@ -269,8 +269,8 @@ export default function Home() {
           <p className="mt-4 text-[17px] font-medium text-ink">Work faster, from any device, at any time, all in one place.</p>
           <p className="mt-3 text-[16px] leading-relaxed text-muted">
             TradePals is a set of job management and paperwork tools that helps sole traders, teams and growing firms
-            stay on top of every job. It runs the work from the first enquiry to payment, with jobs, customers, the
-            schedule, quotes, certificates and invoices all in one place.
+            run every job from the first enquiry to payment, with jobs, customers, quotes, certificates and invoices
+            in one place.
           </p>
           <Link
             href="/how-it-works"
@@ -341,7 +341,7 @@ const FAQ = [
   },
   {
     q: "What if I want to use TradePals for my whole firm?",
-    a: `Choose Business at £${PACKAGES.business.priceGbp} a month plus VAT. It covers the whole firm: unlimited certificates, plus jobs, customers, schedule, quotes and invoices. Certify, at £${PACKAGES.certify.priceGbp}, suits one electrician. Customers paying invoices by card carry a ${FEE} fee.`,
+    a: `Choose Business at £${PACKAGES.business.priceGbp} a month plus VAT, which covers the whole firm with unlimited certificates, jobs, schedule, quotes and invoices. Certify, at £${PACKAGES.certify.priceGbp}, suits one electrician, and invoices paid by card carry a ${FEE} fee.`,
   },
 ];
 
