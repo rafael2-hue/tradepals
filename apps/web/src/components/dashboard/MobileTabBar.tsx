@@ -3,101 +3,214 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { DotsThree } from "@/lib/icons";
-import { primaryNav, workspaceNav } from "@/lib/nav";
+import { Bell, ChevronDown, HelpCircle, List, Settings, User, X } from "@/lib/icons";
+import { primaryNav, settingsGroups, workspaceNav, type NavItem } from "@/lib/nav";
 import { createClient } from "@/lib/supabase/client";
 import { INBOX_UNREAD_EVENT, type InboxUnreadDetail } from "@/lib/inbox-events";
 import { useAuth } from "./AuthProvider";
+import GlobalSearch from "./GlobalSearch";
 
 /**
- * Mobile / tablet bottom tab bar (below `lg`, incl. iPad portrait). A native-app
- * style icon-only tab bar pinned to the bottom of the screen — it replaces the old
- * top-left hamburger as the primary narrow-screen nav. The first few visible
- * destinations sit in the bar; "More" opens the full drawer (all nav + profile +
- * search + help). Desktop is unchanged — it keeps the in-flow sidebar (`lg:block`).
+ * Phones and tablets (below `lg`): the nav, after Square's (founder, 5 Oct 2026).
+ *
+ *   bottom bar   ☰ and the page you're on, on the left; the bell (Inbox) on the right.
+ *   the menu     ☰ opens it full screen: close, then search · inbox · help · profile
+ *                along the top, the business, and one list of the app with an icon
+ *                per row. Settings opens out in place.
+ *
+ * Desktop keeps the sidebar; everything here is lg:hidden.
  */
-export default function MobileTabBar({ onMore }: { onMore: () => void }) {
+
+/** The public demo mirrors /dashboard under /demo. */
+function livePath(pathname: string): string {
+  return pathname.replace(/^\/demo(?=\/|$)/, "/dashboard");
+}
+
+function useUnread(): number {
   const pathname = usePathname();
-  const { ctx } = useAuth();
-
-  // Unread dot on Inbox — mirrors the sidebar badge (notifications + inbound email)
-  // but as a dot only; a full count doesn't belong on a native-style tab bar.
-  const [notesUnread, setNotesUnread] = useState(0);
-  const [emailUnread, setEmailUnread] = useState(0);
-  const unread = notesUnread + emailUnread;
-
-  const refetchNotes = useCallback(async () => {
+  const [notes, setNotes] = useState(0);
+  const [email, setEmail] = useState(0);
+  const refetch = useCallback(async () => {
     const supabase = createClient();
-    const { count } = await supabase
-      .from("notifications")
-      .select("id", { count: "exact", head: true })
-      .is("read_at", null);
-    setNotesUnread(count ?? 0);
+    const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+    setNotes(count ?? 0);
   }, []);
-
   useEffect(() => {
-    void refetchNotes();
-  }, [pathname, refetchNotes]);
-
+    void refetch();
+  }, [pathname, refetch]);
   useEffect(() => {
-    const onChange = (e: Event) => {
-      const detail = (e as CustomEvent<InboxUnreadDetail>).detail;
-      void refetchNotes();
-      if (detail && typeof detail.emailUnread === "number") setEmailUnread(detail.emailUnread);
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<InboxUnreadDetail>).detail;
+      void refetch();
+      if (d && typeof d.emailUnread === "number") setEmail(d.emailUnread);
     };
-    window.addEventListener(INBOX_UNREAD_EVENT, onChange);
-    return () => window.removeEventListener(INBOX_UNREAD_EVENT, onChange);
-  }, [refetchNotes]);
+    window.addEventListener(INBOX_UNREAD_EVENT, on);
+    return () => window.removeEventListener(INBOX_UNREAD_EVENT, on);
+  }, [refetch]);
+  return notes + email;
+}
 
-  // First N visible destinations (skip coming-soon) fill the bar; the rest live in
-  // the drawer behind "More". Access is respected via the shared nav selectors.
-  const items = [...primaryNav(ctx), ...workspaceNav(ctx)].filter((i) => !i.comingSoon).slice(0, 4);
+/** The label of the page you're on, for the bar. */
+function currentLabel(path: string, items: NavItem[], settings: { href: string; label: string }[]): string {
+  const all = [...items, ...settings].sort((a, b) => b.href.length - a.href.length);
+  const hit = all.find((i) => path === i.href || path.startsWith(`${i.href}/`));
+  if (hit) return hit.label;
+  if (path.startsWith("/dashboard/settings")) return "Settings";
+  if (path.startsWith("/dashboard/door")) return "Door sign-ups";
+  return "Menu";
+}
+
+function Badge({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return (
+    <span className="absolute -right-2 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-semibold leading-none text-white">
+      {n > 9 ? "9+" : n}
+    </span>
+  );
+}
+
+export default function MobileTabBar() {
+  const pathname = usePathname();
+  const path = livePath(pathname);
+  const { ctx } = useAuth();
+  const unread = useUnread();
+  const [open, setOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Close on navigation and on Escape.
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.documentElement.style.overflow = "";
+    };
+  }, [open]);
+
+  const items = [...primaryNav(ctx), ...workspaceNav(ctx)].filter((i) => !i.comingSoon);
+  const settings = settingsGroups(ctx).flatMap((g) => g.items);
+  const label = currentLabel(path, items, settings);
+  const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
+  const inSettings = settings.some((s) => isActive(s.href)) || path.startsWith("/dashboard/settings");
+  const inboxHref = items.some((i) => i.href === "/dashboard/inbox") ? "/dashboard/inbox" : "/dashboard";
 
   return (
-    <nav
-      aria-label="Primary"
-      // In-flow row at the very bottom (a flex sibling below the canvas in AppShell),
-      // NOT a fixed overlay — so the white square's bottom always sits above the icons.
-      // Surfaceless: no background of its own, so the icons sit on the app background.
-      // The extra bottom padding lifts the icons up a touch off the very bottom edge.
-      className="flex shrink-0 items-stretch pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:hidden"
-    >
-      {items.map((item) => {
-        // The public demo mirrors /dashboard under /demo.
-        const path = pathname.replace(/^\/demo(?=\/|$)/, "/dashboard");
-        const active = item.href === "/dashboard" ? path === "/dashboard" : path.startsWith(item.href);
-        const Icon = item.icon;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-label={item.label}
-            title={item.label}
-            className={`flex flex-1 items-center justify-center py-3 transition-colors ${
-              active ? "text-ink" : "text-faint hover:text-muted"
-            }`}
-          >
-            <span className="relative">
-              <Icon size={23} strokeWidth={2} className="shrink-0" />
-              {item.href === "/dashboard/inbox" && unread > 0 ? (
-                <span
-                  aria-label={`${unread} unread`}
-                  className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-red-500"
-                />
-              ) : null}
-            </span>
-          </Link>
-        );
-      })}
-      <button
-        type="button"
-        onClick={onMore}
-        aria-label="More"
-        title="More"
-        className="flex flex-1 items-center justify-center py-3 text-faint transition-colors hover:text-muted"
+    <>
+      {/* The bar: an in-flow row under the page, never over it. */}
+      <nav
+        aria-label="Primary"
+        className="flex shrink-0 items-center justify-between border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <DotsThree size={28} weight="bold" className="shrink-0" />
-      </button>
-    </nav>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Open menu"
+          aria-expanded={open}
+          className="flex h-[58px] min-w-0 flex-1 items-center gap-4 pl-5 pr-3 text-left text-ink"
+        >
+          <List size={26} weight="regular" className="shrink-0" />
+          <span className="truncate text-[17px] font-medium">{label}</span>
+        </button>
+        <Link href={inboxHref} aria-label={unread ? `Inbox, ${unread} unread` : "Inbox"} className="flex h-[58px] items-center px-5 text-ink">
+          <span className="relative">
+            <Bell size={25} weight="regular" />
+            <Badge n={unread} />
+          </span>
+        </Link>
+      </nav>
+
+      {/* The menu: full screen. */}
+      {open ? (
+        <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-40 flex flex-col bg-paper lg:hidden motion-safe:animate-[fadeIn_120ms_ease-out]">
+          <div className="flex shrink-0 items-center gap-1 border-b border-line px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close menu"
+              className="flex h-12 w-12 items-center justify-center rounded-full text-ink hover:bg-canvas"
+            >
+              <X size={24} weight="regular" />
+            </button>
+            <div className="ml-auto flex items-center gap-1">
+              <GlobalSearch large />
+              <Link href={inboxHref} aria-label="Inbox" className="flex h-12 w-12 items-center justify-center rounded-full text-ink hover:bg-canvas">
+                <span className="relative">
+                  <Bell size={24} weight="regular" />
+                  <Badge n={unread} />
+                </span>
+              </Link>
+              <Link href="/support" aria-label="Help" className="flex h-12 w-12 items-center justify-center rounded-full text-ink hover:bg-canvas">
+                <HelpCircle size={24} weight="regular" />
+              </Link>
+              <Link href="/dashboard/settings/profile" aria-label="Profile" className="flex h-12 w-12 items-center justify-center rounded-full text-ink hover:bg-canvas">
+                <User size={24} weight="regular" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4">
+            <Link
+              href="/dashboard/settings/profile"
+              className="flex items-center gap-4 rounded-xl border border-line px-5 py-4 text-ink"
+            >
+              <User size={24} weight="regular" className="shrink-0" />
+              <span className="truncate text-[17px] font-medium">{ctx.businessName || "Your business"}</span>
+            </Link>
+
+            <ul className="mt-4 space-y-0.5">
+              {items.map((item) => {
+                const Icon = item.icon;
+                const on = isActive(item.href);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={on ? "page" : undefined}
+                      className={`flex h-12 items-center gap-4 rounded-lg px-4 text-[17px] font-medium text-ink ${on ? "bg-canvas" : "hover:bg-canvas"}`}
+                    >
+                      <Icon size={24} weight="regular" className="shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen((o) => !o)}
+                  aria-expanded={settingsOpen || inSettings}
+                  className="flex h-12 w-full items-center gap-4 rounded-lg px-4 text-left text-[17px] font-medium text-ink hover:bg-canvas"
+                >
+                  <Settings size={24} weight="regular" className="shrink-0" />
+                  <span className="flex-1">Settings</span>
+                  <ChevronDown size={18} weight="regular" className={`text-muted transition-transform ${settingsOpen || inSettings ? "rotate-180" : ""}`} />
+                </button>
+                {settingsOpen || inSettings ? (
+                  <ul className="mt-0.5 space-y-0.5">
+                    {settings.map((s) => {
+                      const on = isActive(s.href);
+                      return (
+                        <li key={s.href}>
+                          <Link
+                            href={s.href}
+                            aria-current={on ? "page" : undefined}
+                            className={`flex h-12 items-center rounded-lg pl-14 pr-4 text-[17px] font-medium text-ink ${on ? "bg-canvas" : "hover:bg-canvas"}`}
+                          >
+                            {s.label}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+              </li>
+            </ul>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }

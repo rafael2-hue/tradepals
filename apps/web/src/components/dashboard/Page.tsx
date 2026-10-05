@@ -30,7 +30,7 @@ export default function Page({
   contentClassName?: string;
 }) {
   return (
-    <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+    <div className="flex h-full flex-col overflow-hidden px-5 pb-4 pt-6 sm:p-6">
       <PageHeader
         breadcrumb={breadcrumb}
         title={title}

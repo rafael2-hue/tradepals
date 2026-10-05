@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
 import { PanelLeft, PanelRight, Sparkles } from "@/lib/icons";
 import { TYPE } from "@/lib/type-scale";
 import { SidebarCtx } from "./sidebar-context";
@@ -123,23 +122,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [width, setWidth] = useState(DEFAULT);
   const [collapsed, setCollapsed] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false); // narrow / mobile drawer (WEB-145)
   const widthRef = useRef(DEFAULT);
-  const pathname = usePathname();
-
-  // Close the mobile drawer on navigation + on Escape (rule #10).
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [mobileOpen]);
-
+  
   useEffect(() => {
     const w = parseInt(localStorage.getItem("tp.sidebar.width") || "", 10);
     if (!Number.isNaN(w)) {
@@ -219,7 +203,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           bottom edge sits above the icons automatically — the padding here is just the
           gap between the square and the tab bar (a touch larger below lg for breathing
           room). */}
-      <div className="relative min-w-0 flex-1 overflow-hidden p-2 pb-3 sm:p-3 lg:pb-3">
+      {/* Phones: the page is the screen, edge to edge, like Square; the frame and its
+          grey gutter are desktop only. */}
+      <div className="relative min-w-0 flex-1 overflow-hidden lg:p-3">
         {/* Resize handle aligned to the white square's left edge + height (WEB-156).
             Anchored at the container's left padding (= the square's edge): w-4/w-6 with
             mx-auto centres the hover line on the edge (8px / 12px); top-2/3 → bottom-16
@@ -255,7 +241,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
-        <main className="h-full overflow-hidden rounded-2xl bg-paper shadow-soft">
+        <main className="h-full overflow-hidden bg-paper lg:rounded-2xl lg:shadow-soft">
           {children}
         </main>
 
@@ -270,27 +256,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile / tablet (below lg): the bottom tab bar as an in-flow row at the very
           bottom (surfaceless — icons on the app background). "More" opens the full
           drawer. Desktop: lg:hidden collapses this row to zero height. */}
-      <MobileTabBar onMore={() => setMobileOpen(true)} />
+      <MobileTabBar />
       <FinishDetails />
-      {mobileOpen ? (
-        <div
-          className="fixed inset-0 z-40 bg-ink/40 lg:hidden"
-          onClick={() => setMobileOpen(false)}
-          aria-hidden
-        />
-      ) : null}
-      <div
-        // WEB-322 — the drawer reuses the stored desktop width (up to 400px),
-        // which can swallow a phone screen; clamp it to 85vw on small screens.
-        style={{ width: `min(${width}px, 85vw)` }}
-        role="dialog"
-        aria-modal="true"
-        className={`fixed inset-y-0 left-0 z-50 bg-canvas shadow-lift transition-transform duration-200 ease-out lg:hidden ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full shadow-none"
-        }`}
-      >
-        <SidebarInner width={width} collapsed={false} onToggle={toggle} />
-      </div>
     </div>
   );
 }

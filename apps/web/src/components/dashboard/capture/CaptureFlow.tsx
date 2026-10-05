@@ -383,9 +383,12 @@ export default function CaptureFlow({
           </Button>
         ) : step === "review" || saving ? (
           <>
-            <Button onClick={backToPhotos} disabled={saving}>
-              <ArrowLeft className="h-3.5 w-3.5" /> Photos
+            {/* Phones: a plain back arrow; Complete waits at the foot of the certificate
+                until every part is ticked, so it isn't a grey button sitting up here. */}
+            <Button onClick={backToPhotos} disabled={saving} aria-label="Back to photos">
+              <ArrowLeft className="h-3.5 w-3.5" /> <span className="hidden lg:inline">Photos</span>
             </Button>
+            <span className="hidden lg:contents">
             <Button
               variant="primary"
               onClick={complete}
@@ -395,6 +398,7 @@ export default function CaptureFlow({
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
               Complete
             </Button>
+            </span>
           </>
         ) : (
           <Button onClick={newCapture}>New capture</Button>
@@ -563,7 +567,7 @@ export default function CaptureFlow({
         <div className="grid grid-cols-[minmax(0,1fr)] gap-8 pb-10 lg:grid-cols-[minmax(0,1fr)_200px]">
           <div className="min-w-0">
             {/* On the certificate itself (default), one part at a time as cards, or the whole form. */}
-            <div className="mb-5 inline-flex rounded-lg border border-line bg-canvas p-0.5" role="tablist" aria-label="Review view">
+            <div className="mb-5 hidden rounded-lg border border-line bg-canvas p-0.5 lg:inline-flex" role="tablist" aria-label="Review view">
               {(["certificate", "steps", "list"] as const).map((v) => (
                 <button
                   key={v}

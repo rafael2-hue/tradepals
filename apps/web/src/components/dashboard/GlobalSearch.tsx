@@ -87,7 +87,8 @@ const TOOLS: { label: string; href: string; keywords: string; icon: LucideIcon; 
   { label: "RAMS", href: "/dashboard/tools/rams", keywords: "rams risk assessment method statement compliance", icon: Warning },
 ];
 
-export default function GlobalSearch() {
+/** `large`: the phone menu's 24px icon button (MobileTabBar). */
+export default function GlobalSearch({ large = false }: { large?: boolean } = {}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -241,9 +242,13 @@ export default function GlobalSearch() {
         onClick={() => setOpen(true)}
         aria-label="Search"
         title="Search (⌘K)"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-paper hover:text-ink"
+        className={
+          large
+            ? "flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ink hover:bg-canvas"
+            : "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-paper hover:text-ink"
+        }
       >
-        <Search className="h-4 w-4" strokeWidth={2} />
+        {large ? <Search size={24} weight="regular" /> : <Search className="h-4 w-4" strokeWidth={2} />}
       </button>
 
       {open

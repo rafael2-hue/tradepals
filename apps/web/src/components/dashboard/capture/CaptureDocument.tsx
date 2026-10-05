@@ -207,7 +207,7 @@ export default function CaptureDocument({
         <button
           type="button"
           onClick={() => setZoomed((z) => !z)}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-muted shadow-button hover:text-ink"
+          className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-muted shadow-button hover:text-ink md:flex"
           aria-label={zoomed ? "Fit the page" : "Zoom in"}
           title={zoomed ? "Fit the page" : "Zoom in"}
         >
@@ -420,7 +420,7 @@ export default function CaptureDocument({
         </div>
       ) : null}
 
-      <p className="mt-3 text-[11.5px] text-faint">Tick if right. Pen to change.</p>
+      <p className="mt-3 hidden text-[11.5px] text-faint md:block">Tick if right. Pen to change.</p>
     </div>
   );
 }

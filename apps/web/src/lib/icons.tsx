@@ -21,6 +21,7 @@ import {
   SlidersHorizontal as _SlidersHorizontal,
   Square as _Square,
   UserPlus as _UserPlus,
+  User as _User,
   Users as _Users,
   Wallet as _Wallet,
   Wrench as _Wrench,
@@ -152,6 +153,7 @@ export const ShieldCheck = reg(_ShieldCheck);
 export const SlidersHorizontal = reg(_SlidersHorizontal);
 export const Square = reg(_Square);
 export const UserPlus = reg(_UserPlus);
+export const User = reg(_User);
 export const Users = reg(_Users);
 export const Wallet = reg(_Wallet);
 export const Wrench = reg(_Wrench);

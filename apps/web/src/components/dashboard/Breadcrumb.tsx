@@ -33,7 +33,7 @@ export default function Breadcrumb({ items }: { items: Crumb[] }) {
           <ChevronLeft className="h-5 w-5" />
         </Link>
       ) : null}
-      <span className="truncate text-[20px] font-semibold tracking-[-0.01em] text-ink">{current?.label}</span>
+      <span className="truncate text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink">{current?.label}</span>
     </div>
   );
 

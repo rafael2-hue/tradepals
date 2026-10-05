@@ -56,7 +56,7 @@ export default function PageHeader({
       </div>
       <h1 className="sr-only">{title}</h1>
       {/* Full-width divider — breaks out of the canvas padding, edge to edge. */}
-      <div className="-mx-4 mt-3 border-b border-line sm:-mx-6" />
+      <div className="-mx-4 mt-3 hidden border-b border-line sm:-mx-6 lg:block" />
     </header>
   );
 }
