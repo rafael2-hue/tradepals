@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, CheckCircle, Pencil, Plus, Trash2, Warning } from "@/lib/icons";
 import Button from "../Button";
 import AmountInput from "../AmountInput";
-import { FlagNote, Observations, ReviewField, QUIET, CALM, FLAGGED, type ReviewHandlers } from "./CaptureReview";
+import { ChoiceField, FlagNote, Observations, ReviewField, QUIET, CALM, FLAGGED, type ReviewHandlers } from "./CaptureReview";
 import {
   CIRCUIT_COLUMNS,
   OBSERVATION_CODE_META,
@@ -19,9 +19,11 @@ import {
   cellKey,
   fieldKey,
   irStatus,
+  partFields,
   rcdStatus,
   zsStatus,
   type CaptureCard,
+  type CaptureCertType,
   type ReadingStatus,
 } from "@/lib/capture";
 
@@ -406,10 +408,13 @@ export function CardBody({
   editing,
   checked,
   bare,
+  certType,
   ...h
 }: Omit<ReviewHandlers, "onCheck"> & {
   /** Fields only — the sheet that holds them already names the part. */
   bare?: boolean;
+  /** Which form: the edit boxes are the ones this type's form has in the part. */
+  certType?: CaptureCertType;
   card: CaptureCard;
   fields: CertEditFields;
   flags: Record<string, string>;
@@ -422,8 +427,8 @@ export function CardBody({
       return (
         <div>
           {bare ? null : <CardHeader eyebrow="Fix" title={section.title} checked={checked} />}
-          <div className="mt-4 grid gap-x-4 gap-y-3 sm:grid-cols-2">
-            {section.fields.map((fd) => (
+          <div className="mt-4 grid gap-x-4 gap-y-4 sm:grid-cols-2">
+            {partFields(card.kind, certType).map((fd) => (
               <ReviewField
                 key={fd.key}
                 def={fd}
@@ -480,8 +485,8 @@ export function CardBody({
       return (
         <div>
           {bare ? null : <CardHeader eyebrow={`Fix circuit ${no}`} title={c.circuitDesignation || "Circuit"} checked={checked} />}
-          <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-3">
-            {REVIEW_CIRCUIT_COLUMNS.map((col) => (
+          <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3">
+            {CIRCUIT_COLUMNS.map((col) => (
               <CellField key={col.key} row={card.row} col={col} circuit={c} flag={flags[cellKey(card.row, col.key)]} onCell={h.onCell} />
             ))}
           </div>
@@ -564,19 +569,24 @@ export function CardBody({
 
   // Observations
   if (editing) {
-    const cond = CAPTURE_SECTIONS.find((s) => s.id === "observations")!.fields[0];
+    const defs = partFields("observations", certType);
     return (
       <div>
         {bare ? null : <CardHeader eyebrow="Fix" title="Observations" checked={checked} />}
-        <div className="mt-4 max-w-xs">
-          <ReviewField
-            def={cond}
-            value={fields.overall_condition}
-            flag={flags[fieldKey("overall_condition")]}
-            onChange={(v) => h.onField("overall_condition", v)}
-            onResolve={() => h.onResolve(fieldKey("overall_condition"))}
-          />
-        </div>
+        {defs.length ? (
+          <div className="mt-4 grid gap-y-4">
+            {defs.map((fd) => (
+              <ReviewField
+                key={fd.key}
+                def={fd}
+                value={fields[fd.key] as string}
+                flag={flags[fieldKey(fd.key)]}
+                onChange={(v) => h.onField(fd.key, v as CertEditFields[typeof fd.key])}
+                onResolve={() => h.onResolve(fieldKey(fd.key))}
+              />
+            ))}
+          </div>
+        ) : null}
         <div className="mt-5">
           <Observations items={fields.observations} {...h} />
         </div>
@@ -648,18 +658,25 @@ function CellField({
   const def = CIRCUIT_COLUMNS.find((c) => c.key === col.key);
   const kind = def?.kind ?? "text";
   const cls = `${QUIET} h-10 ${flag ? FLAGGED : CALM}`;
+  const wideCol = col.key === "circuitDesignation" || col.key === "observations";
+  const button = col.key === "rcdButton" || col.key === "afddButton";
   return (
-    <label className={`flex flex-col gap-1 ${col.key === "circuitDesignation" ? "col-span-2 sm:col-span-3" : ""}`}>
+    <div className={`flex flex-col gap-1 ${wideCol ? "col-span-2 sm:col-span-3" : button || kind === "bool" ? "col-span-2 sm:col-span-1" : ""}`}>
       <span className="text-[11.5px] text-faint">{def?.label ?? col.label}</span>
       {kind === "bool" ? (
-        <span className="flex h-10 items-center">
-          <input
-            type="checkbox"
-            checked={Boolean(circuit[col.key])}
-            onChange={(e) => onCell(row, col.key, e.target.checked)}
-            className="h-5 w-5 accent-ink"
-          />
-        </span>
+        <ChoiceField
+          choice={YES_NO}
+          value={circuit[col.key] === true ? "yes" : circuit[col.key] === false ? "no" : ""}
+          flagged={Boolean(flag)}
+          onChange={(v) => onCell(row, col.key, v === "yes")}
+        />
+      ) : button ? (
+        <ChoiceField
+          choice={TEST_BUTTON}
+          value={String(circuit[col.key] ?? "")}
+          flagged={Boolean(flag)}
+          onChange={(v) => onCell(row, col.key, v)}
+        />
       ) : kind === "num" ? (
         <AmountInput
           className={cls}
@@ -668,9 +685,29 @@ function CellField({
           onChange={(n) => onCell(row, col.key, Number.isNaN(n) ? undefined : n)}
         />
       ) : (
-        <input className={cls} value={(circuit[col.key] as string) ?? ""} onChange={(e) => onCell(row, col.key, e.target.value)} />
+        <input
+          aria-label={def?.label ?? col.label}
+          className={cls}
+          value={(circuit[col.key] as string) ?? ""}
+          onChange={(e) => onCell(row, col.key, e.target.value)}
+        />
       )}
       {flag ? <span className="text-[11px] text-amber-600">{flag}</span> : null}
-    </label>
+    </div>
   );
 }
+
+const YES_NO = {
+  options: [
+    { value: "yes", label: "Yes" },
+    { value: "no", label: "No" },
+  ],
+};
+/** The schedule's test-button columns take a tick, a cross or N/A. */
+const TEST_BUTTON = {
+  options: [
+    { value: "✓", label: "✓" },
+    { value: "✗", label: "✗" },
+    { value: "N/A", label: "N/A" },
+  ],
+};

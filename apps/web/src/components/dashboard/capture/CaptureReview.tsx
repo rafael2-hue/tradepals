@@ -6,6 +6,9 @@ import Button from "../Button";
 import AmountInput from "../AmountInput";
 import {
   CIRCUIT_COLUMNS,
+  FORM_CHOICES,
+  choiceHas,
+  type FormChoice,
   OBSERVATION_CODES,
   OBSERVATION_CODE_META,
   type CertCircuitInput,
@@ -267,17 +270,14 @@ export function ReviewField({
 }) {
   const id = useId();
   const cls = `${QUIET} h-9 ${flag ? FLAGGED : CALM}`;
+  const choice = def.type === "choice" ? FORM_CHOICES[def.key] : undefined;
   return (
     <div className={`flex flex-col gap-1 ${def.full ? "sm:col-span-2" : ""}`}>
       <label htmlFor={id} className={LABEL}>
         {def.label}
       </label>
-      {def.type === "select" ? (
-        <select id={id} className={cls} value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">Not set</option>
-          <option value="satisfactory">Satisfactory</option>
-          <option value="unsatisfactory">Unsatisfactory</option>
-        </select>
+      {choice ? (
+        <ChoiceField id={id} choice={choice} value={value} flagged={Boolean(flag)} onChange={onChange} />
       ) : (
         <input
           id={id}
@@ -289,6 +289,59 @@ export function ReviewField({
         />
       )}
       {flag ? <FlagNote reason={flag} onResolve={onResolve} /> : null}
+    </div>
+  );
+}
+
+/**
+ * A box the form answers by ticking: yes / no, one of, or several of. Tap to choose,
+ * tap the chosen one again to clear it. A value the AI read that isn't one of the
+ * options (say "TN-C-S (PME)") still shows, as its own chosen button.
+ */
+export function ChoiceField({
+  id,
+  choice,
+  value,
+  flagged,
+  onChange,
+}: {
+  id?: string;
+  choice: FormChoice;
+  value: string;
+  flagged?: boolean;
+  onChange: (v: string) => void;
+}) {
+  const known = choice.options.some((o) => choiceHas(value, o.value));
+  const extra = value && !known && !choice.multi ? [{ value, label: value }] : [];
+  const options = [...choice.options, ...extra];
+  function pick(v: string) {
+    if (choice.multi) {
+      const set = new Set(value.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean));
+      if (set.has(v)) set.delete(v);
+      else set.add(v);
+      onChange(choice.options.filter((o) => set.has(o.value)).map((o) => o.value).join(","));
+    } else {
+      onChange(choiceHas(value, v) ? "" : v);
+    }
+  }
+  return (
+    <div id={id} role="group" className={`flex flex-wrap gap-1.5 rounded-md ${flagged ? "outline outline-1 outline-amber-500/70 outline-offset-2" : ""}`}>
+      {options.map((o) => {
+        const on = choiceHas(value, o.value) || (extra.length > 0 && o.value === value);
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={on}
+            onClick={() => pick(o.value)}
+            className={`h-9 rounded-md border px-3 text-[13px] font-medium transition-colors ${
+              on ? "border-ink bg-ink text-paper" : "border-line bg-paper text-ink hover:bg-canvas"
+            }`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

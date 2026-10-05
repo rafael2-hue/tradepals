@@ -164,6 +164,17 @@ export type CertEditFields = {
   external_loop_impedance: string;
   earthing_conductor_csa: string;
   main_bonding_csa: string;
+  // The form's tick boxes and choices (yes / no, one of, several of). Stored with the
+  // supply particulars in type_data.supply, so the form ticks them instead of leaving
+  // them blank and Capture's edit sheet can change them. Values: see FORM_CHOICES.
+  supply_polarity_confirmed: string;
+  earthing_conductor_verified: string;
+  bonding_verified: string;
+  main_bonding_to: string;
+  premises_type: string;
+  alterations_evidence: string;
+  records_available: string;
+  work_type: string;
   reason_for_inspection: string;
   date_of_inspection: string;
   date_of_next_inspection: string;
@@ -181,7 +192,86 @@ export const SUPPLY_PARTICULAR_KEYS = [
   "external_loop_impedance",
   "earthing_conductor_csa",
   "main_bonding_csa",
+  "supply_polarity_confirmed",
+  "earthing_conductor_verified",
+  "bonding_verified",
+  "main_bonding_to",
+  "premises_type",
+  "alterations_evidence",
+  "records_available",
+  "work_type",
 ] as const satisfies readonly (keyof CertEditFields)[];
+
+/** The answers a choice box takes. `multi` boxes store a comma list of values. */
+export type FormChoice = { options: { value: string; label: string }[]; multi?: boolean };
+const YES_NO = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+];
+export const FORM_CHOICES: Partial<Record<keyof CertEditFields, FormChoice>> = {
+  earthing_type: {
+    options: ["TN-S", "TN-C-S", "TT", "TN-C", "IT"].map((v) => ({ value: v, label: v })),
+  },
+  supply_type: {
+    options: ["1-phase 2-wire", "2-phase 3-wire", "3-phase 3-wire", "3-phase 4-wire", "DC"].map((v) => ({ value: v, label: v })),
+  },
+  overall_condition: {
+    options: [
+      { value: "satisfactory", label: "Satisfactory" },
+      { value: "unsatisfactory", label: "Unsatisfactory" },
+    ],
+  },
+  supply_polarity_confirmed: { options: YES_NO },
+  earthing_conductor_verified: { options: YES_NO },
+  bonding_verified: { options: YES_NO },
+  records_available: { options: YES_NO },
+  alterations_evidence: { options: [...YES_NO, { value: "not_apparent", label: "Not apparent" }] },
+  premises_type: {
+    options: [
+      { value: "domestic", label: "Domestic" },
+      { value: "commercial", label: "Commercial" },
+      { value: "industrial", label: "Industrial" },
+      { value: "other", label: "Other" },
+    ],
+  },
+  work_type: {
+    options: [
+      { value: "new", label: "New installation" },
+      { value: "addition", label: "Addition" },
+      { value: "alteration", label: "Alteration" },
+    ],
+  },
+  main_bonding_to: {
+    multi: true,
+    options: [
+      { value: "water", label: "Water" },
+      { value: "gas", label: "Gas" },
+      { value: "oil", label: "Oil" },
+      { value: "steel", label: "Structural steel" },
+      { value: "lightning", label: "Lightning protection" },
+      { value: "other", label: "Other" },
+    ],
+  },
+};
+
+/** Is `option` chosen in a choice box's stored value? Case-insensitive; multi = comma list. */
+export function choiceHas(value: string | null | undefined, option: string): boolean {
+  if (!value) return false;
+  const want = choiceNorm(option);
+  if (choiceNorm(value) === want) return true; // "AC, 1-phase, 2-wire" is "1-phase 2-wire"
+  return String(value)
+    .split(",")
+    .some((v) => choiceNorm(v) === want);
+}
+
+/** Compare answers the way a person would: "TN-C-S (PME)" = "TN-C-S", "AC, 1-phase, 2-wire" = "1-phase 2-wire". */
+function choiceNorm(v: string): string {
+  return v
+    .toLowerCase()
+    .replace(/\(.*?\)/g, "")
+    .replace(/[^a-z0-9]/g, "")
+    .replace(/^ac(?=\d)/, "");
+}
 
 // WEB-445 — the full Generic Schedule of Test Results, one column per field the
 // PDF (`TestResultsSchedule` in cert-pdf/CertForms.tsx) renders, in the official

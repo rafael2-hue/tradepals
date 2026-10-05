@@ -11,7 +11,7 @@
  * renders — never a placeholder dash.
  */
 import { type CertType } from "@/lib/certificates-types";
-import { CERT_TYPE_META } from "@/lib/certificates-types";
+import { CERT_TYPE_META, FORM_CHOICES, choiceHas } from "@/lib/certificates-types";
 import { specialistSpec, isSpecialistType, type SpecialistCertType, type SpecialistTypeData } from "@/lib/specialist-certs";
 import {
   type Row,
@@ -86,6 +86,22 @@ function Header({ r, biz, brand, type }: FormProps & { type: CertType }) {
   );
 }
 
+/** A choice box's answer as the form prints it ("Yes", "Not apparent"…), or "". */
+function choiceText(r: Row, key: keyof typeof FORM_CHOICES): string {
+  const v = supplyVal(r, key);
+  if (!v) return "";
+  const opts = FORM_CHOICES[key]?.options ?? [];
+  return v
+    .split(",")
+    .map((x) => opts.find((o) => o.value === x.trim().toLowerCase())?.label ?? x.trim())
+    .join(", ");
+}
+
+/** Is this option ticked in a stored choice? */
+function ticked(r: Row, key: string, option: string): boolean {
+  return choiceHas(supplyVal(r, key), option);
+}
+
 /* WEB-429 — supply particulars persisted in type_data.supply (jsonb). Reads a single
  * value back for the form cells that used to render blank. */
 function supplyVal(r: Row, key: string): string {
@@ -111,7 +127,7 @@ function SupplyPanel({ r, letter }: { r: Row; letter?: string }) {
       <GridRow top>
         <Cell label="Earthing arrangements (TN-C / TN-S / TN-C-S / TT / IT)" value={r.earthing_type} grow={1.3} />
         <Cell label="Number and type of live conductors" value={r.supply_type} grow={1.6} />
-        <Cell label="Confirmation of supply polarity" value="" grow={1} />
+        <Cell label="Confirmation of supply polarity" value={choiceText(r, "supply_polarity_confirmed")} grow={1} />
       </GridRow>
       <GridRow>
         <Cell label="Nominal voltage, U / U₀ (V)" value={supplyVal(r, "nominal_voltage")} />
@@ -145,24 +161,24 @@ function ParticularsPanel({ r, letter }: { r: Row; letter?: string }) {
       <SectionBar title="Main protective conductors" />
       <GridRow top>
         <Cell label="Earthing conductor — material / csa (mm²)" value={supplyVal(r, "earthing_conductor_csa")} grow={1.4} />
-        <Cell label="Earthing conductor — connection / continuity verified" value="" grow={1.4} />
+        <Cell label="Earthing conductor — connection / continuity verified" value={choiceText(r, "earthing_conductor_verified")} grow={1.4} />
         <Cell
           label="Main protective bonding conductors — material / csa (mm²)"
           value={supplyVal(r, "main_bonding_csa")}
           grow={1.4}
         />
-        <Cell label="Bonding connection / continuity verified" value="" grow={1.3} />
+        <Cell label="Bonding connection / continuity verified" value={choiceText(r, "bonding_verified")} grow={1.3} />
       </GridRow>
-      </CertPart>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-x border-b border-gray-400 px-2 py-1.5">
         <span className="text-[8px] font-semibold uppercase text-gray-500">Main bonding to:</span>
-        <Tick label="Water installation pipes" />
-        <Tick label="Gas installation pipes" />
-        <Tick label="Oil installation pipes" />
-        <Tick label="Structural steel" />
-        <Tick label="Lightning protection" />
-        <Tick label="Other" />
+        <Tick label="Water installation pipes" checked={ticked(r, "main_bonding_to", "water")} />
+        <Tick label="Gas installation pipes" checked={ticked(r, "main_bonding_to", "gas")} />
+        <Tick label="Oil installation pipes" checked={ticked(r, "main_bonding_to", "oil")} />
+        <Tick label="Structural steel" checked={ticked(r, "main_bonding_to", "steel")} />
+        <Tick label="Lightning protection" checked={ticked(r, "main_bonding_to", "lightning")} />
+        <Tick label="Other" checked={ticked(r, "main_bonding_to", "other")} />
       </div>
+      </CertPart>
       <SectionBar title="Main switch / switch-fuse / circuit-breaker / RCD" />
       <GridRow top>
         <Cell label="Location" value="" />
@@ -660,22 +676,22 @@ function EicrForm({ r, biz, brand }: FormProps) {
           <Cell label="Occupier" value={r.installation_occupier} grow={1.2} />
           <Cell label="Address" value={r.installation_address} grow={2.2} />
         </GridRow>
-        </CertPart>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-x border-b border-gray-400 px-2 py-1.5">
           <span className="text-[8px] font-semibold uppercase text-gray-500">Description of premises:</span>
-          <Tick label="Domestic" />
-          <Tick label="Commercial" />
-          <Tick label="Industrial" />
-          <Tick label="Other (include brief description)" />
+          <Tick label="Domestic" checked={ticked(r, "premises_type", "domestic")} />
+          <Tick label="Commercial" checked={ticked(r, "premises_type", "commercial")} />
+          <Tick label="Industrial" checked={ticked(r, "premises_type", "industrial")} />
+          <Tick label="Other (include brief description)" checked={ticked(r, "premises_type", "other")} />
         </div>
         <GridRow>
           <Cell label="Estimated age of wiring system (years)" value="" grow={1.2} />
-          <Cell label="Evidence of additions / alterations (Yes / No / Not apparent) — estimate age (years)" value="" grow={1.6} />
+          <Cell label="Evidence of additions / alterations (Yes / No / Not apparent) — estimate age (years)" value={choiceText(r, "alterations_evidence")} grow={1.6} />
         </GridRow>
         <GridRow>
-          <Cell label="Installation records available? (Regulation 651.1) (Yes / No)" value="" grow={1.6} />
+          <Cell label="Installation records available? (Regulation 651.1) (Yes / No)" value={choiceText(r, "records_available")} grow={1.6} />
           <Cell label="Date of last inspection" value="" grow={1.2} />
         </GridRow>
+        </CertPart>
 
         <SectionBar letter="D" title="Extent and limitations of inspection and testing" />
         <CertPart id="installation">
@@ -798,7 +814,6 @@ function EicForm({ r, biz, brand }: FormProps) {
         <GridRow top>
           <Cell label="Installation address" value={r.installation_address} grow={3} />
         </GridRow>
-        </CertPart>
 
         <SectionBar title="Description and extent of the installation" />
         <div className="flex divide-x divide-gray-400 border-x border-b border-gray-400">
@@ -809,11 +824,12 @@ function EicForm({ r, biz, brand }: FormProps) {
             </div>
           </div>
           <div className="flex w-[34%] shrink-0 flex-col justify-around px-2 py-1">
-            <Tick label="New installation" />
-            <Tick label="Addition to an existing installation" />
-            <Tick label="Alteration to an existing installation" />
+            <Tick label="New installation" checked={ticked(r, "work_type", "new")} />
+            <Tick label="Addition to an existing installation" checked={ticked(r, "work_type", "addition")} />
+            <Tick label="Alteration to an existing installation" checked={ticked(r, "work_type", "alteration")} />
           </div>
         </div>
+        </CertPart>
 
         <SectionBar title="For design" />
         <Declaration>
@@ -961,20 +977,20 @@ function MeiwcForm({ r, biz, brand }: FormProps) {
         <Tick label="TN-C-S" checked={S(r.earthing_type).toUpperCase() === "TN-C-S"} />
         <Tick label="TT" checked={S(r.earthing_type).toUpperCase() === "TT"} />
       </div>
-      </CertPart>
       <GridRow>
         <Cell label="2. Earth fault loop impedance at distribution board (Zdb) supplying the final circuit (Ω)" value="" grow={3} />
       </GridRow>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-x border-b border-gray-400 px-2 py-1.5">
         <span className="text-[8px] font-semibold uppercase text-gray-500">3. Presence of adequate main protective conductors:</span>
-        <Tick label="Earthing conductor" />
+        <Tick label="Earthing conductor" checked={ticked(r, "earthing_conductor_verified", "yes")} />
         <span className="text-[8.5px] text-gray-600">Main protective bonding conductor(s) to:</span>
-        <Tick label="Water" />
-        <Tick label="Gas" />
-        <Tick label="Oil" />
-        <Tick label="Structural steel" />
-        <Tick label="Other" />
+        <Tick label="Water" checked={ticked(r, "main_bonding_to", "water")} />
+        <Tick label="Gas" checked={ticked(r, "main_bonding_to", "gas")} />
+        <Tick label="Oil" checked={ticked(r, "main_bonding_to", "oil")} />
+        <Tick label="Structural steel" checked={ticked(r, "main_bonding_to", "steel")} />
+        <Tick label="Other" checked={ticked(r, "main_bonding_to", "other")} />
       </div>
+      </CertPart>
 
       <CertPart id="circuit:0">
       <SectionBar title="Part 3: Circuit details" />
@@ -988,7 +1004,7 @@ function MeiwcForm({ r, biz, brand }: FormProps) {
       </GridRow>
       <GridRow>
         <Cell label="Circuit overcurrent protective device — BS(EN)" value={S(circuit.overcurrentDevice)} />
-        <Cell label="Type" value="" />
+        <Cell label="Type" value={S(circuit.ocpdType)} />
         <Cell label="Rating (A)" value={S(circuit.overcurrentRating)} />
       </GridRow>
       <GridRow>
@@ -1002,9 +1018,9 @@ function MeiwcForm({ r, biz, brand }: FormProps) {
         <Cell label="or R₂ (Ω)" value={S(circuit.continuityR2)} center />
       </GridRow>
       <GridRow>
-        <Cell label="Continuity of ring final circuit conductors — L/L (Ω)" value="" center />
-        <Cell label="N/N (Ω)" value="" center />
-        <Cell label="cpc/cpc (Ω)" value="" center />
+        <Cell label="Continuity of ring final circuit conductors — L/L (Ω)" value={S(circuit.ringLine)} center />
+        <Cell label="N/N (Ω)" value={S(circuit.ringNeutral)} center />
+        <Cell label="cpc/cpc (Ω)" value={S(circuit.ringCpc)} center />
       </GridRow>
       <GridRow>
         <Cell label="Insulation resistance — Live-Live (MΩ)" value={S(circuit.insulationResistanceLN)} center />
@@ -1015,7 +1031,7 @@ function MeiwcForm({ r, biz, brand }: FormProps) {
       <GridRow>
         <Cell label="RCD operation — Rated residual operating current IΔn (mA)" value={S(circuit.rcdRating)} center />
         <Cell label="Disconnection time (ms)" value={S(circuit.rcdTripTime)} center />
-        <Cell label="Satisfactory test button operation" value="" center />
+        <Cell label="Satisfactory test button operation" value={S(circuit.rcdButton)} center />
       </GridRow>
       </CertPart>
 

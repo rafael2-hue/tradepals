@@ -39,7 +39,7 @@ type ReadInput = {
 
 /** Supply-particular keys Capture asks for on top of the shared header shape. */
 const SUPPLY_JSON_FIELDS =
-  '"nominal_voltage": string (volts), "nominal_frequency": string (Hz), "prospective_fault_current": string (kA), "external_loop_impedance": string (Ze, ohms), "earthing_conductor_csa": string (material + mm2), "main_bonding_csa": string (material + mm2)';
+  '"nominal_voltage": string (volts), "nominal_frequency": string (Hz), "prospective_fault_current": string (kA), "external_loop_impedance": string (Ze, ohms), "earthing_conductor_csa": string (material + mm2), "main_bonding_csa": string (material + mm2), "supply_polarity_confirmed": "yes" | "no", "earthing_conductor_verified": "yes" | "no", "bonding_verified": "yes" | "no", "main_bonding_to": string (comma list of water, gas, oil, steel, lightning, other), "premises_type": "domestic" | "commercial" | "industrial" | "other", "alterations_evidence": "yes" | "no" | "not_apparent", "records_available": "yes" | "no", "work_type": "new" | "addition" | "alteration". Leave any of these out unless the photos show it';
 
 const CHECK_JSON_FIELD =
   '"check": [{"field": string (a top-level key above), "reason": string} | {"circuit": number (0-based index into circuits), "column": string (a circuits key), "reason": string}]';

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, CheckCircle, MagnifyingGlassMinus, MagnifyingGlassPlus, Pencil, Warning } from "@/lib/icons";
+import { Check, CheckCircle, MagnifyingGlassMinus, MagnifyingGlassPlus, Pencil, Warning, X } from "@/lib/icons";
 import { CertForm, type Biz } from "@/components/cert-pdf/CertForms";
 import type { CertEditFields } from "@/lib/certificates-types";
 import { buildCards, cardOfFlag, fieldsToCertRow, type CaptureCertType } from "@/lib/capture";
@@ -144,11 +144,15 @@ export default function CaptureDocument({
     el?.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
   }, [current]);
 
-  // Phones: with the sheet open, lift the part into the space above it.
+  // With the edit open, bring the part into view: on a phone into the space above the
+  // sheet; on a wide screen beside the panel, once the page has re-fitted to its column.
   useEffect(() => {
-    if (wide || !editing) return;
-    const el = docRef.current?.querySelector(`[data-cert-part="${CSS.escape(editing)}"]`);
-    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!editing) return;
+    const t = window.setTimeout(() => {
+      const el = docRef.current?.querySelector(`[data-cert-part="${CSS.escape(editing)}"]`);
+      el?.scrollIntoView({ behavior: "smooth", block: wide ? "center" : "start" });
+    }, wide ? 120 : 0);
+    return () => window.clearTimeout(t);
   }, [editing, wide]);
 
   // Phones: the demo's own floating buttons would sit over the bar at the foot of the
@@ -188,7 +192,7 @@ export default function CaptureDocument({
   const summary = currentPart ? summaryOf(currentPart, fields) : null;
 
   return (
-    <div className="min-w-0">
+    <div className={`min-w-0 ${editing && wide ? "pr-[min(416px,calc(40vw+16px))]" : ""}`}>
       {/* How far through, and the zoom. */}
       <div className="mb-2.5 flex items-center gap-3">
         <div className="h-1 min-w-0 flex-1 rounded-sm bg-line">
@@ -267,7 +271,7 @@ export default function CaptureDocument({
           ))}
 
           {/* Wide screens: the tick and pen right beside it. */}
-          {wide && anchor && currentPart ? (
+          {wide && anchor && currentPart && !editing ? (
             <div className="absolute flex flex-col gap-2" style={{ top: anchor.top, left: docW + 12 }}>
               <TickButton editing={Boolean(editing)} onClick={() => tick(currentPart.id)} />
               {editing ? null : <PenButton onClick={() => setEditingId(currentPart.id)} />}
@@ -275,29 +279,25 @@ export default function CaptureDocument({
           ) : null}
 
           {/* Wide screens: what the AI flagged on this part, then its boxes when the pen is open. */}
-          {wide && last && currentPart && (currentFlags.length || editing) ? (
+          {wide && last && currentPart && currentFlags.length && !editing ? (
             <div
               className="absolute z-10 rounded-lg border border-line bg-paper p-4 shadow-soft"
               style={{ top: last.top + last.height + 8, left: Math.max(0, last.left), width: Math.min(last.width, docW) }}
             >
-              {editing ? (
-                <CardBody card={currentPart} fields={fields} flags={flags} editing checked={checkedSet.has(currentPart.id)} {...h} />
-              ) : (
-                <ul className="space-y-1.5">
-                  {currentFlags.map((f) => (
-                    <li key={f.key}>
-                      <FlagNote reason={`${flagLabel(f.key)}: ${f.reason}`} onResolve={() => h.onResolve(f.key)} />
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <ul className="space-y-1.5">
+                {currentFlags.map((f) => (
+                  <li key={f.key}>
+                    <FlagNote reason={`${flagLabel(f.key)}: ${f.reason}`} onResolve={() => h.onResolve(f.key)} />
+                  </li>
+                ))}
+              </ul>
             </div>
           ) : null}
         </div>
       </div>
 
       {/* A part with nowhere on this form (or a phone): the bar at the foot of the screen. */}
-      {currentPart && (!wide || !anchor) && !(editing && !wide) ? (
+      {currentPart && (!wide || !anchor) && !editing ? (
         <div className="sticky bottom-2 z-20 mt-3 rounded-xl border border-line bg-paper p-3 shadow-lift">
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
@@ -318,11 +318,53 @@ export default function CaptureDocument({
               ))}
             </ul>
           ) : null}
-          {editing && wide ? (
-            <div className="mt-3 max-h-[45vh] overflow-y-auto border-t border-line pt-3">
-              <CardBody card={currentPart} fields={fields} flags={flags} editing checked={checkedSet.has(currentPart.id)} {...h} />
+        </div>
+      ) : null}
+
+      {/* Wide screens: the pen opens the part's boxes in a panel on the right. It has
+          its own scroll, so the certificate beside it scrolls as normal and updates as
+          you type; nothing is pinned over the page. */}
+      {editing && wide && currentPart ? (
+        <div
+          role="dialog"
+          aria-label={`Edit ${summary?.eyebrow ?? "part"}`}
+          className="fixed bottom-4 right-4 top-4 z-40 flex w-[min(400px,40vw)] flex-col rounded-xl border border-line bg-paper shadow-lift motion-safe:animate-[fadeIn_150ms_ease-out]"
+        >
+          <div className="flex shrink-0 items-center gap-3 px-5 pb-4 pt-5">
+            <div className="min-w-0 flex-1">
+              <p className="text-[12px] font-medium text-faint">{summary?.eyebrow}</p>
+              <p className="truncate text-[15px] font-semibold text-ink">{summary?.line}</p>
             </div>
+            <button
+              type="button"
+              onClick={() => setEditingId(null)}
+              aria-label="Close"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-canvas hover:text-ink"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          {currentFlags.length ? (
+            <ul className="mx-5 mb-3 space-y-1.5">
+              {currentFlags.map((f) => (
+                <li key={f.key}>
+                  <FlagNote reason={`${flagLabel(f.key)}: ${f.reason}`} onResolve={() => h.onResolve(f.key)} />
+                </li>
+              ))}
+            </ul>
           ) : null}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-line px-5 pb-5">
+            <CardBody card={currentPart} certType={certType} fields={fields} flags={flags} editing bare checked={checkedSet.has(currentPart.id)} {...h} />
+          </div>
+          <div className="shrink-0 border-t border-line p-4">
+            <button
+              type="button"
+              onClick={() => tick(currentPart.id)}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-ink text-[14px] font-semibold text-paper transition-colors hover:bg-ink-700"
+            >
+              <Check className="h-4 w-4" weight="bold" /> Done
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -356,7 +398,7 @@ export default function CaptureDocument({
               </p>
             ) : null}
             <div className="min-h-0 flex-1 overflow-y-auto border-t border-line px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-0">
-              <CardBody card={currentPart} fields={fields} flags={flags} editing bare checked={checkedSet.has(currentPart.id)} {...h} />
+              <CardBody card={currentPart} certType={certType} fields={fields} flags={flags} editing bare checked={checkedSet.has(currentPart.id)} {...h} />
             </div>
           </div>
         </>

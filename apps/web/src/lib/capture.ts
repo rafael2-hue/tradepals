@@ -62,7 +62,15 @@ export const cellKey = (row: number, column: keyof CertCircuitInput) => `c:${row
 
 export type CaptureSectionId = "installation" | "supply" | "circuits" | "observations";
 
-export type CaptureFieldDef = { key: keyof CertEditFields; label: string; type?: "text" | "date" | "select"; full?: boolean };
+export type CaptureFieldDef = {
+  key: keyof CertEditFields;
+  label: string;
+  /** "choice": tap-to-choose buttons, options from FORM_CHOICES. */
+  type?: "text" | "date" | "choice";
+  full?: boolean;
+  /** The certificate types whose form has this box (all three when unset). */
+  only?: readonly CaptureCertType[];
+};
 
 export const CAPTURE_SECTIONS: {
   id: CaptureSectionId;
@@ -77,9 +85,16 @@ export const CAPTURE_SECTIONS: {
     hint: "Where the work is and when it was inspected.",
     fields: [
       { key: "client_name", label: "Client" },
-      { key: "date_of_inspection", label: "Date of inspection", type: "date" },
+      { key: "date_of_inspection", label: "Date", type: "date" },
+      { key: "client_address", label: "Client address", full: true, only: ["eicr", "eic"] },
+      { key: "reason_for_inspection", label: "Reason for the report", full: true, only: ["eicr"] },
+      { key: "installation_occupier", label: "Occupier", only: ["eicr"] },
       { key: "installation_address", label: "Installation address", full: true },
+      { key: "premises_type", label: "Premises", type: "choice", full: true, only: ["eicr"] },
+      { key: "alterations_evidence", label: "Evidence of additions or alterations", type: "choice", full: true, only: ["eicr"] },
+      { key: "records_available", label: "Installation records available", type: "choice", only: ["eicr"] },
       { key: "installation_description", label: "Description", full: true },
+      { key: "work_type", label: "Type of work", type: "choice", full: true, only: ["eic"] },
     ],
   },
   {
@@ -87,14 +102,18 @@ export const CAPTURE_SECTIONS: {
     title: "Supply and earthing",
     hint: "The supply characteristics and main protective conductors.",
     fields: [
-      { key: "earthing_type", label: "Earthing arrangement" },
-      { key: "supply_type", label: "Live conductors" },
-      { key: "nominal_voltage", label: "Nominal voltage (V)" },
-      { key: "nominal_frequency", label: "Frequency (Hz)" },
-      { key: "external_loop_impedance", label: "Ze (Ω)" },
-      { key: "prospective_fault_current", label: "Ipf (kA)" },
-      { key: "earthing_conductor_csa", label: "Earthing conductor" },
-      { key: "main_bonding_csa", label: "Main bonding" },
+      { key: "earthing_type", label: "Earthing arrangement", type: "choice", full: true },
+      { key: "supply_type", label: "Live conductors", type: "choice", full: true, only: ["eicr", "eic"] },
+      { key: "supply_polarity_confirmed", label: "Supply polarity confirmed", type: "choice", only: ["eicr", "eic"] },
+      { key: "nominal_voltage", label: "Nominal voltage (V)", only: ["eicr", "eic"] },
+      { key: "nominal_frequency", label: "Frequency (Hz)", only: ["eicr", "eic"] },
+      { key: "external_loop_impedance", label: "Ze (Ω)", only: ["eicr", "eic"] },
+      { key: "prospective_fault_current", label: "Ipf (kA)", only: ["eicr", "eic"] },
+      { key: "earthing_conductor_csa", label: "Earthing conductor (mm²)", only: ["eicr", "eic"] },
+      { key: "earthing_conductor_verified", label: "Earthing conductor verified", type: "choice" },
+      { key: "main_bonding_csa", label: "Main bonding (mm²)", only: ["eicr", "eic"] },
+      { key: "bonding_verified", label: "Bonding verified", type: "choice", only: ["eicr", "eic"] },
+      { key: "main_bonding_to", label: "Main bonding to", type: "choice", full: true },
     ],
   },
   {
@@ -107,9 +126,18 @@ export const CAPTURE_SECTIONS: {
     id: "observations",
     title: "Observations",
     hint: "Anything coded C1, C2, C3 or FI, and the overall condition.",
-    fields: [{ key: "overall_condition", label: "Overall condition", type: "select" }],
+    fields: [
+      { key: "overall_condition", label: "Overall condition", type: "choice", full: true, only: ["eicr"] },
+      { key: "overall_comments", label: "General condition", full: true, only: ["eicr"] },
+    ],
   },
 ];
+
+/** The boxes one part of this certificate type's form holds, in form order. */
+export function partFields(id: CaptureSectionId, type?: CaptureCertType): CaptureFieldDef[] {
+  const s = CAPTURE_SECTIONS.find((x) => x.id === id);
+  return (s?.fields ?? []).filter((f) => !type || !f.only || f.only.includes(type));
+}
 
 /** Which section a flagged top-level field belongs to (circuit cells → "circuits"). */
 export function sectionOfField(field: keyof CertEditFields): CaptureSectionId {
@@ -170,6 +198,14 @@ export function emptyCertEditFields(): CertEditFields {
     external_loop_impedance: "",
     earthing_conductor_csa: "",
     main_bonding_csa: "",
+    supply_polarity_confirmed: "",
+    earthing_conductor_verified: "",
+    bonding_verified: "",
+    main_bonding_to: "",
+    premises_type: "",
+    alterations_evidence: "",
+    records_available: "",
+    work_type: "",
     reason_for_inspection: "",
     date_of_inspection: "",
     date_of_next_inspection: "",
