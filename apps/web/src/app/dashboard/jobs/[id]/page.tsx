@@ -207,7 +207,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       {/* WEB-446 — ONE centre column, directly on the canvas: no inner card (rule #17)
           and no right-hand rail. The record head stays fixed above the tab row; only the
           tab's content changes beneath it. */}
-      <div className="min-h-0 flex-1 overflow-y-auto pt-5">
+      <div className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 pt-5 sm:mx-0 sm:px-0">
         {/* Record head — title · status · star · Value · actions · map (unchanged). */}
         <div className={`relative ${showMap ? "min-h-[154px]" : ""}`}>
           <div className={`space-y-3.5 ${showMap ? "pr-[200px]" : ""}`}>

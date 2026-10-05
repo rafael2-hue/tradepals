@@ -313,6 +313,22 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* The app (AppShell sets .app-shell on <html>): the screen itself never moves. Only
+   the page's own scroll area scrolls, and only up and down — no rubber-banding the
+   whole app, no dragging the page sideways (founder, 5 Oct 2026). */
+html.app-shell,
+html.app-shell body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+@media (max-width: 1023.98px) {
+  html.app-shell main .overflow-y-auto {
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Functional UI text sits at medium (500) — tables read heavier than body (WEB-119).
    Explicit weight utilities (font-medium / font-semibold) on cells still win. */
 table {

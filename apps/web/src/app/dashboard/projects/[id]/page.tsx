@@ -150,7 +150,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             </>
           }
         />
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 sm:gap-5">
+        <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 sm:mx-0 sm:gap-5 sm:px-0 lg:overflow-hidden">
           <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-5">
             {/* Main panel — mirrors 22-project-detail.html (minus the Phase timeline). */}
             <Panel className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto">

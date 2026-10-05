@@ -124,6 +124,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [dragging, setDragging] = useState(false);
   const widthRef = useRef(DEFAULT);
   
+  // Lock the browser's own scrolling while the app is up (globals.css .app-shell).
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("app-shell");
+    return () => root.classList.remove("app-shell");
+  }, []);
+
   useEffect(() => {
     const w = parseInt(localStorage.getItem("tp.sidebar.width") || "", 10);
     if (!Number.isNaN(w)) {

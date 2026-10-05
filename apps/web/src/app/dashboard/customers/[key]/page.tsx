@@ -96,7 +96,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           }
         />
         {/* Two panels — each scrolls independently */}
-        <div className="flex min-h-0 flex-1 flex-col gap-4 pt-4 lg:flex-row lg:gap-5">
+        <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 sm:mx-0 sm:px-0 lg:flex-row lg:gap-5 lg:overflow-hidden">
           {/* Main panel — inline-editable (WEB-242) */}
           <Panel className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto">
             <div className="space-y-6 p-5 sm:p-6">

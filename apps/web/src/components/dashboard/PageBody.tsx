@@ -15,7 +15,9 @@ export default function PageBody({
   className?: string;
 }) {
   return (
-    <div className={`min-h-0 flex-1 pt-4 ${scroll ? "overflow-y-auto" : "overflow-hidden"} ${className}`}>
+    // Phones: the scroll area runs to the screen edge (-mx-5 px-5 against Page's
+    // padding), so the scrollbar sits at the edge, clear of the content.
+    <div className={`-mx-5 min-h-0 flex-1 px-5 pt-4 sm:mx-0 sm:px-0 ${scroll ? "overflow-y-auto" : "overflow-hidden"} ${className}`}>
       {children}
     </div>
   );

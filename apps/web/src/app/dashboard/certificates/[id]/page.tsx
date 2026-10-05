@@ -128,7 +128,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
         <HeaderSlotProvider>
           {header}
           {/* WEB-432 — full-width form, no right rail. */}
-          <div className="min-w-0 flex-1 space-y-5 overflow-y-auto pt-4">
+          <div className="-mx-4 min-w-0 flex-1 space-y-5 overflow-y-auto px-4 pt-4 sm:mx-0 sm:px-0">
             {identity}
             {editFields ? (
               <SpecialistCertEditor
@@ -152,7 +152,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
       <HeaderSlotProvider>
         {header}
         {/* WEB-432 — full-width form, no right rail. */}
-        <div className="min-w-0 flex-1 space-y-5 overflow-y-auto pt-4">
+        <div className="-mx-4 min-w-0 flex-1 space-y-5 overflow-y-auto px-4 pt-4 sm:mx-0 sm:px-0">
           {identity}
           {editFields ? (
             <CertificateEditor
