@@ -10,9 +10,12 @@ import type { AudioCapture } from "@/lib/useMicRecorder";
 import { toast } from "@/lib/toast";
 import AmountInput from "./AmountInput";
 import CertCustomerLinkCard, { type CertLinkJob } from "./CertCustomerLinkCard";
+import { ChoiceField } from "./capture/CaptureReview";
 import {
+  FORM_CHOICES,
   OBSERVATION_CODES,
   OBSERVATION_CODE_META,
+  type CertType,
   type CertEditFields,
   type CertObservationInput,
   type CertCircuitInput,
@@ -21,8 +24,10 @@ import {
 } from "@/lib/certificates-types";
 
 const FIELD =
-  "h-[42px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
+  "h-10 w-full rounded-md border border-transparent bg-canvas px-3 text-[14px] text-ink outline-none transition-colors hover:border-line focus:border-ink/30 focus:bg-paper";
 const LABEL = "text-[12px] text-faint";
+const CELL =
+  "h-9 rounded-md border border-transparent bg-canvas px-2 text-[13px] text-ink outline-none hover:border-line focus:border-ink/30 focus:bg-paper";
 
 /** A fresh, empty circuit row (all required strings present, numbers left unset). */
 function emptyCircuit(): CertCircuitInput {
@@ -42,60 +47,97 @@ function emptyCircuit(): CertCircuitInput {
   };
 }
 
-type TextField = { key: keyof CertEditFields; label: string; type?: string; full?: boolean };
+type FieldSpec = {
+  key: keyof CertEditFields;
+  label: string;
+  type?: "text" | "email" | "date" | "choice";
+  full?: boolean;
+  /** The certificate types whose form has this box (all when unset). */
+  only?: CertType[];
+};
 
-const TEXT_SECTIONS: { id: string; title: string; fields: TextField[] }[] = [
+/**
+ * The editor's sections, in the order the boxes sit on the form. Every box the form
+ * prints is here; tick boxes and choices are tap-to-choose (FORM_CHOICES).
+ */
+const SECTIONS: { id: string; title: string; fields: FieldSpec[] }[] = [
   {
     id: "client",
-    title: "Client & installation",
+    title: "Client and installation",
     fields: [
-      { key: "client_name", label: "Client name" },
-      { key: "client_phone", label: "Client phone" },
-      { key: "client_email", label: "Client email", type: "email" },
+      { key: "client_name", label: "Client" },
+      { key: "client_phone", label: "Phone" },
+      { key: "client_email", label: "Email", type: "email" },
+      { key: "installation_occupier", label: "Occupier", only: ["eicr"] },
       { key: "client_address", label: "Client address", full: true },
       { key: "installation_address", label: "Installation address", full: true },
-      { key: "installation_description", label: "Installation description", full: true },
-      { key: "installation_occupier", label: "Occupier" },
-    ],
-  },
-  {
-    id: "contractor",
-    title: "Contractor & inspector",
-    fields: [
-      { key: "contractor_name", label: "Contractor name" },
-      { key: "contractor_registration", label: "Registration / scheme no." },
-      { key: "contractor_phone", label: "Contractor phone" },
-      { key: "contractor_email", label: "Contractor email", type: "email" },
-      { key: "inspector_name", label: "Inspector name" },
-      { key: "inspector_position", label: "Inspector position" },
+      { key: "installation_description", label: "Description of the work or installation", full: true },
+      { key: "premises_type", label: "Premises", type: "choice", full: true, only: ["eicr"] },
+      { key: "work_type", label: "Type of work", type: "choice", full: true, only: ["eic"] },
+      { key: "alterations_evidence", label: "Evidence of additions or alterations", type: "choice", full: true, only: ["eicr"] },
+      { key: "records_available", label: "Installation records available", type: "choice", only: ["eicr"] },
+      { key: "reason_for_inspection", label: "Reason for the report", full: true, only: ["eicr"] },
+      { key: "date_of_inspection", label: "Date", type: "date" },
+      { key: "date_of_next_inspection", label: "Next inspection due", type: "date", only: ["eicr", "eic"] },
     ],
   },
   {
     id: "supply",
-    title: "Supply, earthing & dates",
+    title: "Supply and earthing",
     fields: [
-      { key: "supply_type", label: "Number and type of live conductors" },
-      { key: "earthing_type", label: "Earthing arrangement (TN-S / TN-C-S / TT …)" },
-      // WEB-429 — supply particulars + main protective conductors, so the official
-      // form's "Supply characteristics" + "Particulars" panels fill in.
-      { key: "nominal_voltage", label: "Nominal voltage, U / U₀ (V)" },
-      { key: "nominal_frequency", label: "Nominal frequency, f (Hz)" },
-      { key: "prospective_fault_current", label: "Prospective fault current, Ipf (kA)" },
-      { key: "external_loop_impedance", label: "External loop impedance, Ze (Ω)" },
-      { key: "earthing_conductor_csa", label: "Earthing conductor — material / csa (mm²)" },
-      { key: "main_bonding_csa", label: "Main protective bonding — material / csa (mm²)" },
-      { key: "reason_for_inspection", label: "Reason for inspection", full: true },
-      { key: "date_of_inspection", label: "Date of inspection", type: "date" },
-      { key: "date_of_next_inspection", label: "Next inspection due", type: "date" },
+      { key: "earthing_type", label: "Earthing arrangement", type: "choice", full: true },
+      { key: "supply_type", label: "Live conductors", type: "choice", full: true, only: ["eicr", "eic"] },
+      { key: "supply_polarity_confirmed", label: "Supply polarity confirmed", type: "choice", only: ["eicr", "eic"] },
+      { key: "nominal_voltage", label: "Nominal voltage (V)", only: ["eicr", "eic"] },
+      { key: "nominal_frequency", label: "Frequency (Hz)", only: ["eicr", "eic"] },
+      { key: "external_loop_impedance", label: "Ze (Ω)", only: ["eicr", "eic"] },
+      { key: "prospective_fault_current", label: "Ipf (kA)", only: ["eicr", "eic"] },
+      { key: "earthing_conductor_csa", label: "Earthing conductor (mm²)", only: ["eicr", "eic"] },
+      { key: "earthing_conductor_verified", label: "Earthing conductor verified", type: "choice" },
+      { key: "main_bonding_csa", label: "Main bonding (mm²)", only: ["eicr", "eic"] },
+      { key: "bonding_verified", label: "Bonding verified", type: "choice", only: ["eicr", "eic"] },
+      { key: "main_bonding_to", label: "Main bonding to", type: "choice", full: true },
     ],
   },
 ];
 
-function Card({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+/** Your own details — the same on every certificate, so folded away by default. */
+const YOUR_DETAILS: FieldSpec[] = [
+  { key: "contractor_name", label: "Company" },
+  { key: "contractor_registration", label: "Registration / scheme no." },
+  { key: "contractor_phone", label: "Company phone" },
+  { key: "contractor_email", label: "Company email", type: "email" },
+  { key: "inspector_name", label: "Inspector" },
+  { key: "inspector_position", label: "Position" },
+  { key: "certificate_number", label: "Certificate no." },
+  { key: "certification_body", label: "Certification body" },
+];
+
+/** The schedule columns shown unless "All columns" is on — the ones read most. */
+const MAIN_COLUMNS = new Set<keyof CertCircuitInput>([
+  "circuitNumber",
+  "circuitDesignation",
+  "ocpdType",
+  "overcurrentRating",
+  "rcdRating",
+  "conductorSizeLive",
+  "conductorSizeCpc",
+  "continuityR1R2",
+  "insulationResistanceLPE",
+  "zs",
+  "maxZsPermitted",
+  "rcdTripTime",
+  "polarity",
+]);
+
+function Section({ id, title, aside, children }: { id: string; title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section id={id} className="scroll-mt-24">
-      <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
-      <div className="mt-3">{children}</div>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+        {aside}
+      </div>
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
@@ -107,11 +149,14 @@ function Card({ id, title, children }: { id: string; title: string; children: Re
  */
 export default function CertificateEditor({
   id,
+  type,
   seed,
   jobs,
   linkedJobId,
 }: {
   id: string;
+  /** Which form (EICR / EIC / Minor Works): only that form's boxes are shown. */
+  type: CertType;
   seed: CertEditFields;
   jobs: CertLinkJob[];
   linkedJobId: string | null;
@@ -119,6 +164,8 @@ export default function CertificateEditor({
   const router = useRouter();
   const [f, setF] = useState<CertEditFields>(seed);
   const [pending, start] = useTransition();
+  const [allColumns, setAllColumns] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   function set<K extends keyof CertEditFields>(key: K, value: CertEditFields[K]) {
     setF((prev) => ({ ...prev, [key]: value }));
@@ -192,11 +239,35 @@ export default function CertificateEditor({
       return next;
     });
   }
-  // WEB-378 — the standard EIC/EICR/MEIWC editor renders editable immediately (no "Edit
-  // certificate" gate). WEB-428 — the four header actions (Autofill / Photo / Save /
-  // Download) portal into the pinned PageHeader; no in-content action bar.
+  const shows = (fl: FieldSpec) => !fl.only || fl.only.includes(type);
+
+  function field(fl: FieldSpec) {
+    const choice = fl.type === "choice" ? FORM_CHOICES[fl.key] : undefined;
+    return (
+      <div key={fl.key} className={`flex flex-col gap-1.5 ${fl.full ? "sm:col-span-2" : ""}`}>
+        <span className={LABEL}>{fl.label}</span>
+        {choice ? (
+          <ChoiceField choice={choice} value={f[fl.key] as string} onChange={(v) => set(fl.key, v as CertEditFields[typeof fl.key])} />
+        ) : (
+          <input
+            aria-label={fl.label}
+            className={FIELD}
+            type={fl.type ?? "text"}
+            value={f[fl.key] as string}
+            onChange={(e) => set(fl.key, e.target.value as CertEditFields[typeof fl.key])}
+          />
+        )}
+      </div>
+    );
+  }
+
+  const columns = allColumns ? CIRCUIT_COLUMNS : CIRCUIT_COLUMNS.filter((c) => MAIN_COLUMNS.has(c.key));
+
+  // WEB-378 — editable immediately. WEB-428 — the header actions (Autofill / Photo /
+  // Save / Download) portal into the pinned PageHeader. Laid out flat, in the form's
+  // order, headings and space only (CLAUDE.md #17).
   return (
-    <div className="space-y-5">
+    <div className="max-w-[880px] space-y-12 pb-16">
       <HeaderSlot>
         <CertHeaderActions
           certId={id}
@@ -207,86 +278,53 @@ export default function CertificateEditor({
           saving={pending}
         />
       </HeaderSlot>
+
       <CertCustomerLinkCard certId={id} jobs={jobs} linkedJobId={linkedJobId} />
 
-      {/* Certificate */}
-      <Card id="cert" title="Certificate">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Certificate no.</span>
-            <input className={FIELD} value={f.certificate_number} onChange={(e) => set("certificate_number", e.target.value)} />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Certification body</span>
-            <input className={FIELD} value={f.certification_body} onChange={(e) => set("certification_body", e.target.value)} />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Overall condition</span>
-            <select className={FIELD} value={f.overall_condition} onChange={(e) => set("overall_condition", e.target.value)}>
-              <option value="">—</option>
-              <option value="satisfactory">Satisfactory</option>
-              <option value="unsatisfactory">Unsatisfactory</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Status</span>
-            <select className={FIELD} value={f.status} onChange={(e) => set("status", e.target.value)}>
-              <option value="in_progress">In progress</option>
-              <option value="completed">Completed</option>
-            </select>
-          </label>
-        </div>
-      </Card>
-
-      {/* Config-driven text sections */}
-      {TEXT_SECTIONS.map((sec) => (
-        <Card key={sec.id} id={sec.id} title={sec.title}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {sec.fields.map((fl) => (
-              <label key={fl.key} className={`flex flex-col gap-1.5 ${fl.full ? "sm:col-span-2" : ""}`}>
-                <span className={LABEL}>{fl.label}</span>
-                <input
-                  className={FIELD}
-                  type={fl.type ?? "text"}
-                  value={f[fl.key] as string}
-                  onChange={(e) => set(fl.key, e.target.value as CertEditFields[typeof fl.key])}
-                />
-              </label>
-            ))}
-          </div>
-        </Card>
+      {SECTIONS.map((sec) => (
+        <Section key={sec.id} id={sec.id} title={sec.title}>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">{sec.fields.filter(shows).map(field)}</div>
+        </Section>
       ))}
 
-      {/* Circuits — Schedule of Test Results (WEB-445): the full column set the PDF
-          renders, entered as a wide horizontally-scrolling grid (founder's pick). */}
-      <Card id="circuits" title={`Schedule of test results (${f.circuits.length})`}>
+      {/* Circuits — the Schedule of Test Results (WEB-445). The columns read most by
+          default; "All columns" opens every one the form prints. */}
+      <Section
+        id="circuits"
+        title={`Circuits${f.circuits.length ? ` (${f.circuits.length})` : ""}`}
+        aside={
+          f.circuits.length ? (
+            <button type="button" onClick={() => setAllColumns((v) => !v)} className="text-[13px] font-medium text-muted hover:text-ink">
+              {allColumns ? "Fewer columns" : "All columns"}
+            </button>
+          ) : null
+        }
+      >
         {f.circuits.length === 0 ? (
-          <p className="mb-3 text-[13px] text-faint">
-            No circuits yet. Add one below, or use{" "}
-            <span className="text-muted">Autofill / Photo Capture with AI</span> to read the consumer-unit board.
-          </p>
+          <p className="text-[13px] text-faint">No circuits yet. Add one, or fill them from photos.</p>
         ) : (
-          <div className="overflow-x-auto pb-1">
-            <table className="w-max border-separate border-spacing-0">
+          <div className="-mx-1 overflow-x-auto pb-1">
+            <table className="w-max border-separate border-spacing-x-1 border-spacing-y-1">
               <thead>
                 <tr>
-                  {CIRCUIT_COLUMNS.map((col) => (
-                    <th key={col.key} className="whitespace-nowrap px-1 pb-2 text-left text-[11px] font-medium text-faint">
+                  {columns.map((col) => (
+                    <th key={col.key} className="whitespace-nowrap px-1 pb-1 text-left text-[11.5px] font-medium text-faint">
                       {col.label}
                     </th>
                   ))}
-                  <th className="px-1 pb-2" />
+                  <th />
                 </tr>
               </thead>
               <tbody>
                 {f.circuits.map((c, i) => (
-                  <tr key={i}>
-                    {CIRCUIT_COLUMNS.map((col) => (
-                      <td key={col.key} className="px-0.5 py-0.5 align-middle">
+                  <tr key={i} className="group">
+                    {columns.map((col) => (
+                      <td key={col.key} className="align-middle">
                         {col.kind === "bool" ? (
                           <div className={`flex ${col.w} items-center justify-center`}>
                             <input
                               type="checkbox"
+                              aria-label={col.label}
                               checked={Boolean(c[col.key])}
                               onChange={(e) => setCircuit(i, { [col.key]: e.target.checked } as Partial<CertCircuitInput>)}
                               className="h-4 w-4 accent-ink"
@@ -294,24 +332,26 @@ export default function CertificateEditor({
                           </div>
                         ) : col.kind === "num" ? (
                           <AmountInput
-                            className={`${col.w} h-8 rounded-md border border-line bg-paper px-2 text-[12px] text-ink outline-none focus:border-ink/40`}
+                            className={`${col.w} ${CELL}`}
                             keepEmpty
                             value={c[col.key] == null ? undefined : Number(c[col.key])}
                             onChange={(n) => setCircuit(i, { [col.key]: Number.isNaN(n) ? undefined : n } as Partial<CertCircuitInput>)}
                           />
                         ) : (
                           <input
-                            className={`${col.w} h-8 rounded-md border border-line bg-paper px-2 text-[12px] text-ink outline-none focus:border-ink/40`}
+                            aria-label={col.label}
+                            className={`${col.w} ${CELL}`}
                             value={(c[col.key] as string) ?? ""}
                             onChange={(e) => setCell(i, col.key, col.kind, e.target.value)}
                           />
                         )}
                       </td>
                     ))}
-                    <td className="px-1">
+                    <td>
                       <button
+                        type="button"
                         onClick={() => setF((p) => ({ ...p, circuits: p.circuits.filter((_, x) => x !== i) }))}
-                        className="rounded-md p-1.5 text-faint hover:bg-canvas hover:text-red-600"
+                        className="rounded-md p-1.5 text-faint opacity-0 transition-opacity hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
                         aria-label="Remove circuit"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -324,94 +364,123 @@ export default function CertificateEditor({
           </div>
         )}
         <button
+          type="button"
           onClick={() => setF((p) => ({ ...p, circuits: [...p.circuits, emptyCircuit()] }))}
           className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
         >
           <Plus className="h-3.5 w-3.5" /> Add circuit
         </button>
-      </Card>
+      </Section>
 
-      {/* Observations */}
-      <Card id="observations" title="Observations">
-        {/* Classification codes (IET Guidance Note 3, 2022) */}
-        <div className="mb-3 grid gap-1.5 rounded-xl border border-line bg-canvas p-3 sm:grid-cols-2">
-          {OBSERVATION_CODES.map((c) => (
-            <p key={c} className="text-[12px] text-muted">
-              <span className={`mr-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${OBSERVATION_CODE_META[c].tone}`}>{c}</span>
-              {OBSERVATION_CODE_META[c].meaning}
-            </p>
-          ))}
-        </div>
-        <div className="space-y-3">
+      {/* Observations and the overall outcome. */}
+      <Section id="observations" title="Observations">
+        {type === "eicr" ? (
+          <div className="mb-6 flex flex-col gap-1.5">
+            <span className={LABEL}>Overall condition</span>
+            <ChoiceField choice={FORM_CHOICES.overall_condition!} value={f.overall_condition} onChange={(v) => set("overall_condition", v)} />
+          </div>
+        ) : null}
+        <ul className="space-y-5">
           {f.observations.map((o, i) => (
-            <div key={i} className="rounded-xl border border-line bg-canvas p-3">
-              <div className="flex items-start gap-2">
-                <select
-                  className="h-[42px] w-20 shrink-0 rounded-lg border border-line bg-paper px-2 text-[13px] text-ink outline-none focus:border-ink/40"
-                  value={o.code}
-                  onChange={(e) => setObs(i, { code: e.target.value })}
-                >
-                  <option value="">—</option>
-                  {OBSERVATION_CODES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
+            <li key={i} className="group space-y-2">
+              <div className="flex items-center gap-2">
+                <div className="flex gap-1" role="group" aria-label="Code">
+                  {OBSERVATION_CODES.map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      title={OBSERVATION_CODE_META[code].meaning}
+                      aria-pressed={o.code === code}
+                      onClick={() => setObs(i, { code: o.code === code ? "" : code })}
+                      className={`h-9 w-11 rounded-md border text-[12.5px] font-semibold transition-colors ${
+                        o.code === code ? "border-ink bg-ink text-paper" : "border-line bg-paper text-muted hover:text-ink"
+                      }`}
+                    >
+                      {code}
+                    </button>
                   ))}
-                </select>
+                </div>
                 <input
-                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-ink/40"
-                  placeholder="Observation"
+                  aria-label="Observation"
+                  className={FIELD}
+                  placeholder="What you found"
                   value={o.description}
                   onChange={(e) => setObs(i, { description: e.target.value })}
                 />
                 <button
+                  type="button"
                   onClick={() => setF((p) => ({ ...p, observations: p.observations.filter((_, x) => x !== i) }))}
-                  className="shrink-0 rounded-lg p-2.5 text-faint hover:bg-paper hover:text-red-600"
+                  className="shrink-0 rounded-md p-2 text-faint opacity-0 transition-opacity hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
                   aria-label="Remove observation"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input aria-label="Location" className={FIELD} placeholder="Where" value={o.location} onChange={(e) => setObs(i, { location: e.target.value })} />
                 <input
-                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-ink/40"
-                  placeholder="Location"
-                  value={o.location}
-                  onChange={(e) => setObs(i, { location: e.target.value })}
-                />
-                <input
-                  className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-ink/40"
+                  aria-label="Recommendation"
+                  className={FIELD}
                   placeholder="Recommendation"
                   value={o.recommendation}
                   onChange={(e) => setObs(i, { recommendation: e.target.value })}
                 />
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
         <button
+          type="button"
           onClick={() =>
             setF((p) => ({
               ...p,
               observations: [...p.observations, { code: "", description: "", location: "", recommendation: "" }],
             }))
           }
-          className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
+          className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
         >
           <Plus className="h-3.5 w-3.5" /> Add observation
         </button>
-      </Card>
+        <div className="mt-6 flex flex-col gap-1.5">
+          <span className={LABEL}>{type === "eicr" ? "General condition of the installation" : "Comments"}</span>
+          <textarea
+            aria-label="Comments"
+            className="w-full rounded-md border border-transparent bg-canvas px-3 py-2.5 text-[14px] text-ink outline-none hover:border-line focus:border-ink/30 focus:bg-paper"
+            rows={3}
+            value={f.overall_comments}
+            onChange={(e) => set("overall_comments", e.target.value)}
+          />
+        </div>
+      </Section>
 
-      {/* Comments */}
-      <Card id="comments" title="Overall comments">
-        <textarea
-          className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper"
-          rows={3}
-          value={f.overall_comments}
-          onChange={(e) => set("overall_comments", e.target.value)}
-        />
-      </Card>
-
+      {/* Your details: the same on every certificate, so out of the way until needed. */}
+      <Section
+        id="details"
+        title="Your details"
+        aside={
+          <button type="button" onClick={() => setDetailsOpen((v) => !v)} className="text-[13px] font-medium text-muted hover:text-ink" aria-expanded={detailsOpen}>
+            {detailsOpen ? "Hide" : "Show"}
+          </button>
+        }
+      >
+        {detailsOpen ? (
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            {YOUR_DETAILS.map(field)}
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <span className={LABEL}>Status</span>
+              <ChoiceField
+                choice={{ options: [{ value: "in_progress", label: "In progress" }, { value: "completed", label: "Completed" }] }}
+                value={f.status}
+                onChange={(v) => set("status", v || "in_progress")}
+              />
+            </div>
+          </div>
+        ) : (
+          <p className="text-[13px] text-muted">
+            {[f.contractor_name, f.inspector_name, f.certificate_number].filter(Boolean).join(" · ") || "Company, inspector and certificate number."}
+          </p>
+        )}
+      </Section>
     </div>
   );
 }

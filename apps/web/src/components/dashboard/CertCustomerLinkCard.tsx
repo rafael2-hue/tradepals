@@ -60,10 +60,10 @@ export default function CertCustomerLinkCard({
 
   return (
     <section>
-      <h3 className="text-[13px] font-semibold text-ink">Customer / job</h3>
+      <h2 className="text-[15px] font-semibold text-ink">Job</h2>
 
       {linkedJobId ? (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="inline-flex items-center gap-1.5 text-[13px] text-ink">
             <LinkIcon className="h-4 w-4 text-faint" />
             Linked to {linked?.label ?? "a job"}
@@ -81,17 +81,14 @@ export default function CertCustomerLinkCard({
         </div>
       ) : (
         <>
-          <p className="mt-1 text-[12px] text-muted">
-            Link this certificate to a job to pull the client name, address, phone and email from the customer.
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2.5">
+          <div className="mt-4 flex max-w-[520px] flex-wrap items-center gap-2">
             <select
               value={choice}
               onChange={(e) => setChoice(e.target.value)}
               disabled={jobs.length === 0}
-              className="h-[42px] min-w-[240px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper disabled:opacity-60"
+              className="h-10 min-w-[220px] flex-1 rounded-md border border-transparent bg-canvas px-3 text-[14px] text-ink outline-none hover:border-line focus:border-ink/30 focus:bg-paper disabled:opacity-60"
             >
-              <option value="">Select a job…</option>
+              <option value="">Link to a job (fills the client)</option>
               {jobs.map((j) => (
                 <option key={j.id} value={j.id}>
                   {j.label}
@@ -101,7 +98,7 @@ export default function CertCustomerLinkCard({
             <button
               onClick={link}
               disabled={pending || !choice}
-              className="inline-flex h-[42px] items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
             >
               {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <LinkIcon className="h-4 w-4" />} Link
             </button>
