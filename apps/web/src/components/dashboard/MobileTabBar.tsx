@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
-import { Bell, ChevronDown, HelpCircle, List, Settings, User, X } from "@/lib/icons";
+import { Bell, ChatCircleText, Check, ChevronDown, HelpCircle, List, Loader2, Settings, User, X } from "@/lib/icons";
+import { submitFeedback } from "@/app/dashboard/feedback/actions";
 import { primaryNav, settingsGroups, workspaceNav, type NavItem } from "@/lib/nav";
 import { createClient } from "@/lib/supabase/client";
 import { INBOX_UNREAD_EVENT, type InboxUnreadDetail } from "@/lib/inbox-events";
@@ -76,6 +77,7 @@ export default function MobileTabBar() {
   const unread = useUnread();
   const [open, setOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   // Close on navigation and on Escape.
   useEffect(() => setOpen(false), [pathname]);
@@ -207,10 +209,104 @@ export default function MobileTabBar() {
                   </ul>
                 ) : null}
               </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    setFeedbackOpen(true);
+                  }}
+                  className="flex h-12 w-full items-center gap-4 rounded-lg px-4 text-left text-[17px] font-medium text-ink hover:bg-canvas"
+                >
+                  <ChatCircleText size={24} weight="regular" className="shrink-0" />
+                  <span>Send feedback</span>
+                </button>
+              </li>
             </ul>
           </div>
         </div>
       ) : null}
+
+      {feedbackOpen ? <FeedbackSheet pagePath={pathname} onClose={() => setFeedbackOpen(false)} /> : null}
     </>
+  );
+}
+
+/** Phones: report a problem or an idea from wherever you are (stored + emailed, WEB-197). */
+function FeedbackSheet({ pagePath, onClose }: { pagePath: string; onClose: () => void }) {
+  const [kind, setKind] = useState<"issue" | "idea">("issue");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  const [pending, start] = useTransition();
+
+  function send() {
+    setError(null);
+    start(async () => {
+      const r = await submitFeedback({ type: kind, message, pageUrl: pagePath });
+      if (r.error) setError(r.error);
+      else setSent(true);
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end bg-black/30 lg:hidden" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-label="Send feedback"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full rounded-t-2xl bg-paper px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4 motion-safe:animate-[capture-sheet-up_220ms_ease-out]"
+      >
+        <div className="flex items-center justify-between">
+          <p className="text-[20px] font-bold text-ink">{sent ? "Thank you" : "Send feedback"}</p>
+          <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-canvas">
+            <X size={22} weight="regular" />
+          </button>
+        </div>
+        {sent ? (
+          <div className="pb-4 pt-2">
+            <p className="flex items-center gap-2 text-[16px] text-muted">
+              <Check size={18} className="text-green-600" /> We&apos;ve got it and we&apos;ll be in touch.
+            </p>
+            <button type="button" onClick={onClose} className="mt-6 h-12 w-full rounded-xl bg-ink text-[16px] font-semibold text-paper">
+              Done
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="mt-3 flex gap-2">
+              {(["issue", "idea"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={kind === k}
+                  onClick={() => setKind(k)}
+                  className={`h-10 rounded-lg border px-4 text-[15px] font-medium ${kind === k ? "border-ink bg-ink text-paper" : "border-line text-ink"}`}
+                >
+                  {k === "issue" ? "Something's wrong" : "An idea"}
+                </button>
+              ))}
+            </div>
+            <textarea
+              autoFocus
+              rows={4}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder={kind === "issue" ? "What happened, and what did you expect?" : "What would make TradePals better?"}
+              className="mt-4 w-full rounded-xl border border-line bg-canvas px-4 py-3 text-[16px] text-ink outline-none focus:border-ink/30 focus:bg-paper"
+            />
+            {error ? <p className="mt-2 text-[14px] text-red-600">{error}</p> : null}
+            <button
+              type="button"
+              onClick={send}
+              disabled={pending || !message.trim()}
+              className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[16px] font-semibold text-paper disabled:opacity-50"
+            >
+              {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send
+            </button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
