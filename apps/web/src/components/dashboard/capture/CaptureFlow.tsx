@@ -504,9 +504,11 @@ export default function CaptureFlow({
           <section>
             {/* No jobs to pick (none yet, or no access to Jobs): just the certificate. */}
             <h3 className={SECTION_TITLE}>{jobs.length > 0 ? "Job and certificate" : "Certificate"}</h3>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:max-w-3xl">
+            {/* From a tablet up the two boxes sit on the photo grid's four columns (two
+                each), so their edges line up with the photos below. */}
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-4">
               {jobs.length > 0 ? (
-                <label className="flex flex-col gap-1.5">
+                <label className="flex flex-col gap-1.5 md:col-span-2">
                   <span className={LABEL}>Job</span>
                   <select className={FIELD} value={jobId} onChange={(e) => setJobId(e.target.value)} disabled={reading}>
                     <option value="">No job</option>
@@ -518,7 +520,7 @@ export default function CaptureFlow({
                   </select>
                 </label>
               ) : null}
-              <div className="flex min-w-0 flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
                 <span className={LABEL}>{jobs.length > 0 ? "Certificate" : "Type"}</span>
                 <CertTypePicker value={certType} onChange={setCertType} disabled={reading} />
               </div>
@@ -560,7 +562,7 @@ export default function CaptureFlow({
               </p>
             ) : null}
 
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {photos.map((p, i) => (
                 <figure key={p.id} className="group relative">
                   <button
@@ -594,7 +596,7 @@ export default function CaptureFlow({
                 <div
                   className={`flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-3 text-center transition-colors ${
                     dragging ? "border-ink/40 bg-canvas" : "border-line"
-                  } ${photos.length === 0 ? "col-span-2" : ""}`}
+                  } ${photos.length === 0 ? "col-span-2 md:col-span-4 md:aspect-auto md:min-h-[220px]" : ""}`}
                 >
                   {demo ? (
                     <>
@@ -663,24 +665,59 @@ export default function CaptureFlow({
       ) : null}
 
       {step === "review" || saving ? (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 pb-10 lg:grid-cols-[minmax(0,1fr)_200px]">
+        // From a tablet up the certificate takes the full width: the photos sit in the
+        // row above it, not in a column beside it. While the desktop edit panel is open
+        // (CaptureDocument, [data-capture-panel]) everything here makes room for it, so
+        // the panel sits beside the page instead of over it.
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 pb-10 [--capture-panel:clamp(320px,30vw,400px)] md:block has-[[data-capture-panel]]:pr-[calc(var(--capture-panel)+24px)]">
           <div className="min-w-0">
-            {/* On the certificate itself (default), one part at a time as cards, or the whole form. */}
-            <div className="mb-5 hidden rounded-lg border border-line bg-canvas p-0.5 lg:inline-flex" role="tablist" aria-label="Review view">
-              {(["certificate", "steps", "list"] as const).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={view === v}
-                  onClick={() => setView(v)}
-                  className={`rounded-md px-3 py-1 text-[12.5px] font-medium transition-colors ${
-                    view === v ? "bg-paper text-ink shadow-button" : "text-muted hover:text-ink"
-                  }`}
-                >
-                  {v === "certificate" ? "Certificate" : v === "steps" ? "Steps" : "Form"}
-                </button>
-              ))}
+            <div className="mb-4 hidden flex-wrap items-center gap-x-4 gap-y-2 md:flex">
+              {/* On the certificate itself (default), one part at a time as cards, or the whole form. */}
+              <div className="hidden shrink-0 rounded-lg border border-line bg-canvas p-0.5 lg:inline-flex" role="tablist" aria-label="Review view">
+                {(["certificate", "steps", "list"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="tab"
+                    aria-selected={view === v}
+                    onClick={() => setView(v)}
+                    className={`rounded-md px-3 py-1 text-[12.5px] font-medium transition-colors ${
+                      view === v ? "bg-paper text-ink shadow-button" : "text-muted hover:text-ink"
+                    }`}
+                  >
+                    {v === "certificate" ? "Certificate" : v === "steps" ? "Steps" : "Form"}
+                  </button>
+                ))}
+              </div>
+              <div className="ml-auto flex min-w-0 items-center gap-3">
+                {!demo && job ? (
+                  <label className="flex shrink-0 items-center gap-2 text-[12px] text-muted">
+                    <input
+                      type="checkbox"
+                      checked={keepPhotos}
+                      onChange={(e) => setKeepPhotos(e.target.checked)}
+                      className="h-3.5 w-3.5 accent-ink"
+                    />
+                    Keep photos on job
+                  </label>
+                ) : null}
+                <span className={`${LABEL} shrink-0`}>Your photos</span>
+                <div className="flex min-w-0 gap-1.5 overflow-x-auto">
+                  {photos.map((p, i) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setViewing(i)}
+                      className="block h-10 w-[54px] shrink-0 overflow-hidden rounded-md border border-line bg-canvas transition-opacity hover:opacity-80"
+                      aria-label={`View photo ${i + 1}`}
+                      title={p.sample ? p.name : `Photo ${i + 1}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- local object URLs + static samples */}
+                      <img src={p.url} alt={p.name} className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
             {view === "certificate" ? (
               <CaptureDocument
@@ -712,18 +749,18 @@ export default function CaptureFlow({
             )}
           </div>
 
-          {/* Beside the review on a desktop; under the certificate on a phone, so the part
-              you're checking is the first thing on screen. */}
-          <aside>
-            <div className="space-y-2 lg:sticky lg:top-0">
+          {/* Phones: under the certificate, so the part you're checking is the first
+              thing on screen. (Tablet and up: in the row above the certificate.) */}
+          <aside className="md:hidden">
+            <div className="space-y-2">
               <p className={LABEL}>Your photos</p>
-              <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+              <div className="flex gap-2 overflow-x-auto pb-1">
                 {photos.map((p, i) => (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => setViewing(i)}
-                    className="block aspect-[4/3] w-32 shrink-0 overflow-hidden rounded-lg border border-line bg-canvas lg:w-full"
+                    className="block aspect-[4/3] w-32 shrink-0 overflow-hidden rounded-lg border border-line bg-canvas"
                     aria-label={`View photo ${i + 1}`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- local object URLs + static samples */}

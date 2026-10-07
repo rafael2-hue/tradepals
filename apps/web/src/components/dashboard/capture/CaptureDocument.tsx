@@ -47,17 +47,25 @@ const TICK = { icon: 20, minIcon: 12, inset: 6, minInset: 3, hit: 28, touch: 32 
 /** `head`: the height of the dark section title bar the part opens with, if any. */
 type Box = { top: number; left: number; width: number; height: number; head: number };
 
-function useWide(): boolean {
-  const [wide, setWide] = useState(true);
+/** The form never grows past this on a big screen. */
+const MAX_SCALE = 1.12;
+
+function useMin(px: number): boolean {
+  const [on, setOn] = useState(true);
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 768px)");
-    const on = () => setWide(mq.matches);
-    on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return wide;
+    const mq = window.matchMedia(`(min-width: ${px}px)`);
+    const sync = () => setOn(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, [px]);
+  return on;
 }
+
+/** Tablet and up: the tick and pen sit beside the page. */
+const useWide = () => useMin(768);
+/** Desktop: the pen opens a panel beside the page (a tablet uses the bottom sheet). */
+const useDesk = () => useMin(1024);
 
 export default function CaptureDocument({
   certType,
@@ -72,6 +80,7 @@ export default function CaptureDocument({
   ...h
 }: Props) {
   const wide = useWide();
+  const desk = useDesk();
   const parts = useMemo(() => buildCards(fields), [fields]);
   const checkedSet = useMemo(() => new Set(checked), [checked]);
   const row = useMemo(() => fieldsToCertRow(fields), [fields]);
@@ -110,9 +119,40 @@ export default function CaptureDocument({
     setFrameW(el.clientWidth);
     return () => ro.disconnect();
   }, []);
-  const gutter = wide ? GUTTER : 0;
-  const fit = frameW ? Math.min(1, (frameW - gutter - 2) / DOC_W) : 0.6;
-  const scale = zoomed ? Math.max(fit, 0.85) : fit;
+  // Desktop with the panel open: the tick and pen are in the panel, so the page takes
+  // their gutter too.
+  const panelOpen = Boolean(editing && desk);
+  const sheetOpen = Boolean(editing && !desk);
+  const gutter = wide && !panelOpen ? GUTTER : 0;
+  const fit = frameW ? Math.min(wide ? MAX_SCALE : 1, (frameW - gutter - 2) / DOC_W) : 0.6;
+  const scale = zoomed ? Math.max(wide ? fit * 1.3 : fit, 0.85) : fit;
+
+  // The desktop edit panel lines up with the page's content area (below the header,
+  // inside the canvas gutter), so it never covers the header's buttons.
+  const [area, setArea] = useState<{ top: number; bottom: number; right: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!panelOpen) return;
+    let box = frameRef.current?.parentElement ?? null;
+    while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    if (!box) return;
+    const el = box;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setArea({
+        top: r.top + parseFloat(getComputedStyle(el).paddingTop || "0"),
+        bottom: window.innerHeight - r.bottom,
+        right: document.documentElement.clientWidth - (r.left + el.clientLeft + el.clientWidth),
+      });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [panelOpen]);
 
   // Where each part sits on the page, relative to the stage the marks are drawn on.
   const [boxes, setBoxes] = useState<Record<string, Box[]>>({});
@@ -150,27 +190,27 @@ export default function CaptureDocument({
     el?.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
   }, [current]);
 
-  // With the edit open, bring the part into view: on a phone into the space above the
-  // sheet; on a wide screen beside the panel, once the page has re-fitted to its column.
+  // With the edit open, bring the part into view: on a phone or tablet into the space
+  // above the sheet; on a desktop beside the panel, once the page has re-fitted to its column.
   useEffect(() => {
     if (!editing) return;
     const t = window.setTimeout(() => {
       const el = docRef.current?.querySelector(`[data-cert-part="${CSS.escape(editing)}"]`);
-      el?.scrollIntoView({ behavior: "smooth", block: wide ? "center" : "start" });
-    }, wide ? 120 : 0);
+      el?.scrollIntoView({ behavior: "smooth", block: desk ? "center" : "start" });
+    }, desk ? 120 : 0);
     return () => window.clearTimeout(t);
-  }, [editing, wide]);
+  }, [editing, desk]);
 
-  // Phones: the demo's own floating buttons would sit over the bar at the foot of the
-  // screen, so they step aside while this view is up (app/demo/DemoOverlay).
+  // Phones (and a tablet's edit sheet): the demo's own floating buttons would sit over
+  // the bar or sheet at the foot of the screen, so they step aside (app/demo/DemoOverlay).
   useEffect(() => {
-    if (wide) return;
+    if (wide && !sheetOpen) return;
     const root = document.documentElement;
     root.dataset.demoOverlay = "off";
     return () => {
       delete root.dataset.demoOverlay;
     };
-  }, [wide]);
+  }, [wide, sheetOpen]);
 
   function tick(id: string) {
     onCheckCard(id, true);
@@ -198,7 +238,7 @@ export default function CaptureDocument({
   const summary = currentPart ? summaryOf(currentPart, fields) : null;
 
   return (
-    <div className={`min-w-0 ${editing && wide ? "pr-[min(416px,calc(40vw+16px))]" : ""}`}>
+    <div className="min-w-0">
       {/* How far through, and the zoom. */}
       <div className="mb-2.5 flex items-center gap-3">
         <div className="h-1 min-w-0 flex-1 rounded-sm bg-line">
@@ -222,7 +262,8 @@ export default function CaptureDocument({
       </div>
 
       <div ref={frameRef} className="overflow-x-auto rounded-lg bg-well p-px">
-        <div ref={stageRef} className="relative" style={{ width: docW + gutter }}>
+        {/* Tablet and up: the page sits in the middle of the well, like a PDF viewer. */}
+        <div ref={stageRef} className="relative md:mx-auto" style={{ width: docW + gutter }}>
           {/* The certificate — the printable form, filled live. Stays light, like the PDF. */}
           <div ref={docRef} style={{ width: DOC_W, zoom: scale }} className="space-y-3 py-2 text-[#111]">
             <CertForm type={certType} r={row} biz={biz} brand="#0d0d0d" />
@@ -340,14 +381,17 @@ export default function CaptureDocument({
         </div>
       ) : null}
 
-      {/* Wide screens: the pen opens the part's boxes in a panel on the right. It has
-          its own scroll, so the certificate beside it scrolls as normal and updates as
-          you type; nothing is pinned over the page. */}
-      {editing && wide && currentPart ? (
+      {/* Desktop: the pen opens the part's boxes in a panel on the right of the content
+          area (CaptureFlow makes room for it via [data-capture-panel]). It has its own
+          scroll, so the certificate beside it scrolls as normal and updates as you type;
+          nothing is pinned over the page. */}
+      {panelOpen && currentPart ? (
         <div
           role="dialog"
+          data-capture-panel
           aria-label={`Edit ${summary?.eyebrow ?? "part"}`}
-          className="fixed bottom-4 right-4 top-4 z-40 flex w-[min(400px,40vw)] flex-col rounded-xl border border-line bg-paper shadow-lift motion-safe:animate-[fadeIn_150ms_ease-out]"
+          className="fixed z-30 flex w-[var(--capture-panel,360px)] flex-col rounded-lg border border-line bg-paper motion-safe:animate-[fadeIn_150ms_ease-out]"
+          style={area ? { top: area.top, bottom: area.bottom, right: area.right } : { top: 16, bottom: 16, right: 16 }}
         >
           <div className="flex shrink-0 items-center gap-3 px-5 pb-4 pt-5">
             <div className="min-w-0 flex-1">
@@ -387,9 +431,9 @@ export default function CaptureDocument({
         </div>
       ) : null}
 
-      {/* Phones: the pen opens the part's boxes in a sheet that slides up from the
-          bottom, so the certificate stays in view above it and updates as you type. */}
-      {editing && !wide && currentPart ? (
+      {/* Phones and tablets: the pen opens the part's boxes in a sheet that slides up
+          from the bottom, so the certificate stays in view above it and updates as you type. */}
+      {sheetOpen && currentPart ? (
         <>
           <button
             type="button"
@@ -400,7 +444,7 @@ export default function CaptureDocument({
           <div
             role="dialog"
             aria-label={`Edit ${summary?.eyebrow ?? "part"}`}
-            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[62vh] flex-col rounded-t-2xl border-t border-line bg-paper shadow-lift motion-safe:animate-[capture-sheet-up_220ms_ease-out]"
+            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[62vh] flex-col rounded-t-2xl border-t border-line bg-paper shadow-lift motion-safe:animate-[capture-sheet-up_220ms_ease-out] md:mx-auto md:max-w-[640px] md:border-x"
           >
             <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line" aria-hidden />
             <div className="flex shrink-0 items-center gap-3 px-4 pb-3 pt-2">
