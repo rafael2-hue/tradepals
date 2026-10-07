@@ -207,12 +207,14 @@ export async function getCertEditFields(ctx: AuthCtx, id: string): Promise<CertE
       description: String(o.description ?? ""),
       location: String(o.location ?? ""),
       recommendation: String(o.recommendation ?? ""),
+      rectified: o.rectified === true,
     })),
     circuits: (Array.isArray(r.circuits) ? (r.circuits as Record<string, unknown>[]) : []).map((c) => {
       const num = (k: string) => (c[k] == null || c[k] === "" ? undefined : Number(c[k]));
       return {
         circuitNumber: num("circuitNumber"),
         circuitDesignation: String(c.circuitDesignation ?? ""),
+        pointsServed: num("pointsServed"),
         typeOfWiring: String(c.typeOfWiring ?? ""),
         referenceMethod: String(c.referenceMethod ?? ""),
         overcurrentDevice: String(c.overcurrentDevice ?? ""),

@@ -9,9 +9,11 @@ import { rateLimit } from "@/lib/rate-limit";
 import { checkCertificateAllowance, friendlyAllowanceError } from "@/lib/billing";
 import { CERT_HEADER_JSON_FIELDS, CIRCUIT_ROW_JSON_SHAPE, parseCertEditFields } from "@/lib/cert-extract";
 import { CERT_TYPE_META, newCertReference, type CertEditFields, type CertType } from "@/lib/certificates-types";
+import { getCertEditFields } from "@/lib/certificates";
 import { isSpecialistType, specialistSpec, type SpecialistCertType, type SpecialistTypeData } from "@/lib/specialist-certs";
 import {
   CAPTURE_MAX_PHOTOS,
+  copyBaseFromCert,
   isCaptureCertType,
   parseCaptureChecks,
   type CaptureCertType,
@@ -46,7 +48,12 @@ import {
 type ReadInput = {
   certType: CaptureCertType;
   images: { base64: string; mime?: string }[];
+  /** The electrician's own notes from the job: typed, pasted or dictated. */
+  notes?: string;
 };
+
+/** Longest notes one read takes (a long job's worth of notes is well under this). */
+const MAX_NOTES = 8000;
 
 /** Supply-particular keys Capture asks for on top of the shared header shape. */
 const SUPPLY_JSON_FIELDS =
@@ -64,7 +71,8 @@ export async function readCapturePhotos(
   if (!isCaptureCertType(input.certType)) return { ok: false, error: "Choose a certificate type." };
 
   const images = (input.images ?? []).filter((i) => i && typeof i.base64 === "string" && i.base64.length > 0);
-  if (images.length === 0) return { ok: false, error: "Add at least one photo." };
+  const notes = typeof input.notes === "string" ? input.notes.trim().slice(0, MAX_NOTES) : "";
+  if (images.length === 0 && !notes) return { ok: false, error: "Add a photo or your notes." };
   if (images.length > CAPTURE_MAX_PHOTOS) return { ok: false, error: `Up to ${CAPTURE_MAX_PHOTOS} photos at a time.` };
 
   // Don't spend an AI read on a certificate the package can't hold.
@@ -78,15 +86,32 @@ export async function readCapturePhotos(
   const meta = CERT_TYPE_META[input.certType];
   const prompt = [
     `You are reading photos an electrician took on site, to fill a UK ${meta.label} (${meta.full}).`,
-    `There are ${images.length} photo(s). They can show the consumer unit or distribution board, the circuit chart on the board door, handwritten notes, a paper test sheet or a test instrument's screen. Read every photo and combine them into ONE certificate.`,
+    images.length
+      ? `There are ${images.length} photo(s). They can show the consumer unit or distribution board, the circuit chart on the board door, handwritten notes, a paper test sheet (possibly photographed sideways) or a test instrument's screen. Read every photo and combine them into ONE certificate.`
+      : "There are no photos: fill the certificate from the electrician's notes below.",
     "Schedule of Test Results: output ONE 'circuits' row per circuit / way, in circuit-number order. Take the device type, rating, BS EN number and RCD / RCBO from the board; circuit descriptions from the circuit chart or labels; cable sizes from the chart or notes; test readings (R1+R2, R2, ring r1/rn/r2, insulation resistance, Zs, RCD disconnection time, polarity) ONLY from the notes, test sheet or instrument photos.",
     "Never invent a test reading. If a reading is not in the photos, leave it out.",
     "Readings like '>999' or '>200' for insulation resistance: return the number (999, 200).",
     "You may fill maxZsPermitted from the BS 7671 tables using the device type and rating (the review labels that column as looked up, so don't add those to 'check').",
     "Anything hard to read, conflicting between photos, or inferred rather than read: still fill it if you reasonably can, and add it to 'check' with a short reason (under 12 words) so the electrician looks at it.",
-    "Observations: record anything the notes code as C1, C2, C3 or FI.",
+    "Observations: record anything the notes or photos code as C1, C2, C3 or FI. Keep the electrician's code where they gave one.",
+    ...(notes
+      ? [
+          "",
+          "THE ELECTRICIAN'S NOTES from this job (typed, pasted or dictated; shorthand is normal):",
+          '"""',
+          notes,
+          '"""',
+          "Use the notes as a source as reliable as the photos:",
+          "- A circuit list like '4 downstairs sockets kitchen x8' means circuit 4, described 'Downstairs sockets (kitchen)', serving 8 points (pointsServed: 8). 'spare' is a spare way. Use the notes' descriptions and circuit numbers where the photos don't contradict them.",
+          "- Each defect in the notes becomes one observation: a short, professional description, and the location if given. If the notes give a code (C1, C2, C3, FI) use it. If not, suggest the code an inspector would normally give under BS 7671 / IET Guidance Note 3 and set \"suggested\": true on that observation: the electrician confirms every suggested code.",
+          "- A defect marked fixed, sorted, replaced or rectified on the day: still record it, with \"rectified\": true.",
+          "- Things outside BS 7671 (for example a missing heat or smoke detector) go in as observations with no code (empty string) and a recommendation, unless the notes give a code.",
+          "- Addresses, flat numbers and dates in the notes fill installation_address and date_of_inspection (YYYY-MM-DD) if the photos don't.",
+        ]
+      : []),
     "Return ONLY a JSON object (no markdown) with any of these keys you can determine; OMIT keys you can't:",
-    `{${CERT_HEADER_JSON_FIELDS}, ${SUPPLY_JSON_FIELDS}, "circuits": [${CIRCUIT_ROW_JSON_SHAPE}], ${CHECK_JSON_FIELD}}`,
+    `{${CERT_HEADER_JSON_FIELDS.replace('"recommendation": string}', '"recommendation": string, "rectified": boolean, "suggested": boolean}')}, ${SUPPLY_JSON_FIELDS}, "circuits": [${CIRCUIT_ROW_JSON_SHAPE}], ${CHECK_JSON_FIELD}}`,
   ].join("\n");
 
   let parsed: Record<string, unknown>;
@@ -360,4 +385,21 @@ export async function captureSpecialistCert(
   if (input.jobId) revalidatePath(`/dashboard/jobs/${input.jobId}`);
   const photoFolder = input.jobId && jobOwner && !warning ? `${jobOwner}/jobs/${input.jobId}` : null;
   return { ok: true, certId, photoFolder, read: images.length > 0, warning };
+}
+
+/**
+ * Start a capture from an earlier certificate (lib/capture.ts copyBaseFromCert): the
+ * board, circuits, supply and firm carry over; readings, defects, address and date
+ * don't. Read through the owner's own rows only (getCertEditFields).
+ */
+export async function loadCopySource(
+  id: string,
+): Promise<{ ok: true; fields: CertEditFields } | { ok: false; error: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  if (!deriveAccess(ctx).can("use_certificates")) return { ok: false, error: "Certificates are turned off for your account." };
+  if (typeof id !== "string" || !id) return { ok: false, error: "Choose a certificate." };
+  const f = await getCertEditFields(ctx, id);
+  if (!f) return { ok: false, error: "That certificate wasn't found." };
+  return { ok: true, fields: copyBaseFromCert(f) };
 }

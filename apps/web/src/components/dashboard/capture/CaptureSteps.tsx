@@ -619,6 +619,16 @@ export function CardBody({
               <span className="min-w-0">
                 <span className="block text-[14px] font-medium text-ink">{o.description || "No description"}</span>
                 {o.location ? <span className="block text-[12.5px] text-muted">{o.location}</span> : null}
+                {o.rectified || (o.suggested && o.code) ? (
+                  <span className="mt-1 flex flex-wrap gap-1.5">
+                    {o.rectified ? (
+                      <span className="rounded-md bg-green-50 px-1.5 py-0.5 text-[11.5px] font-medium text-green-700">Fixed on site</span>
+                    ) : null}
+                    {o.suggested && o.code ? (
+                      <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11.5px] font-medium text-amber-700">Suggested code</span>
+                    ) : null}
+                  </span>
+                ) : null}
               </span>
             </li>
           ))}

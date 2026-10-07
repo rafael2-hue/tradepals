@@ -497,46 +497,86 @@ export function Observations({
   return (
     <div className="space-y-3">
       <p className={LABEL}>Observations</p>
-      {items.length === 0 ? <p className="text-[13px] text-faint">None were read from the photos.</p> : null}
-      {items.map((o, i) => (
-        <div key={i} className="flex flex-col gap-2 sm:flex-row sm:items-start">
-          <select
-            aria-label="Code"
-            className={`${QUIET} ${CALM} h-9 sm:w-20`}
-            value={o.code}
-            onChange={(e) => onObservation(i, { code: e.target.value })}
-          >
-            <option value="">Code</option>
-            {OBSERVATION_CODES.map((c) => (
-              <option key={c} value={c} title={OBSERVATION_CODE_META[c].meaning}>
-                {c}
-              </option>
-            ))}
-          </select>
-          <input
-            aria-label="Observation"
-            className={`${QUIET} ${CALM} h-9 flex-1`}
-            value={o.description}
-            placeholder="Observation"
-            onChange={(e) => onObservation(i, { description: e.target.value })}
-          />
-          <input
-            aria-label="Location"
-            className={`${QUIET} ${CALM} h-9 sm:w-48`}
-            value={o.location}
-            placeholder="Location"
-            onChange={(e) => onObservation(i, { location: e.target.value })}
-          />
-          <button
-            type="button"
-            onClick={() => onRemoveObservation(i)}
-            className="self-start rounded-md p-2 text-faint transition-colors hover:bg-canvas hover:text-red-600"
-            aria-label="Remove observation"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
-      ))}
+      {items.length === 0 ? <p className="text-[13px] text-faint">None found.</p> : null}
+      <ul className="space-y-4">
+        {items.map((o, i) => (
+          <li key={i} className="space-y-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div role="group" aria-label="Code" className="flex gap-1">
+                {OBSERVATION_CODES.map((c) => {
+                  const on = o.code === c;
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-pressed={on}
+                      title={OBSERVATION_CODE_META[c].meaning}
+                      // Choosing a code, even the same one, confirms it: it's no longer the AI's suggestion.
+                      onClick={() => onObservation(i, { code: on && !o.suggested ? "" : c, suggested: false })}
+                      className={`h-9 w-11 rounded-md border text-[12.5px] font-semibold transition-colors ${
+                        on
+                          ? o.suggested
+                            ? "border-amber-500 bg-amber-50 text-amber-800"
+                            : "border-ink bg-ink text-paper"
+                          : "border-line bg-paper text-muted hover:text-ink"
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                aria-pressed={Boolean(o.rectified)}
+                onClick={() => onObservation(i, { rectified: !o.rectified })}
+                className={`h-9 rounded-md border px-3 text-[12.5px] font-medium transition-colors ${
+                  o.rectified ? "border-green-600 bg-green-50 text-green-700" : "border-line bg-paper text-muted hover:text-ink"
+                }`}
+              >
+                {o.rectified ? "Fixed on site ✓" : "Fixed on site"}
+              </button>
+              <button
+                type="button"
+                onClick={() => onRemoveObservation(i)}
+                className="ml-auto rounded-md p-2 text-faint transition-colors hover:bg-canvas hover:text-red-600"
+                aria-label="Remove observation"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+            {o.suggested && o.code ? (
+              <p className="flex items-center gap-1.5 text-[12px] text-amber-700">
+                <Warning className="h-3.5 w-3.5 shrink-0" weight="fill" />
+                {o.code} is a suggestion. Tap a code to confirm it.
+              </p>
+            ) : null}
+            <input
+              aria-label="Observation"
+              className={`${QUIET} ${CALM} h-9`}
+              value={o.description}
+              placeholder="Observation"
+              onChange={(e) => onObservation(i, { description: e.target.value })}
+            />
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                aria-label="Location"
+                className={`${QUIET} ${CALM} h-9`}
+                value={o.location}
+                placeholder="Location"
+                onChange={(e) => onObservation(i, { location: e.target.value })}
+              />
+              <input
+                aria-label="Recommendation"
+                className={`${QUIET} ${CALM} h-9`}
+                value={o.recommendation}
+                placeholder="Recommendation"
+                onChange={(e) => onObservation(i, { recommendation: e.target.value })}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
       <button
         type="button"
         onClick={onAddObservation}

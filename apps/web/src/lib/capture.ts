@@ -382,3 +382,94 @@ export function fieldsToCertRow(f: CertEditFields): Record<string, unknown> {
   const supply = Object.fromEntries(SUPPLY_PARTICULAR_KEYS.map((k) => [k, f[k]]));
   return { ...f, type_data: { supply }, circuits: f.circuits, observations: f.observations };
 }
+
+/* ── Start from a previous certificate ─────────────────────────────────────────
+ * Blocks of flats and repeat landlords: the board, the circuits and the supply are
+ * the same from one flat to the next, so a new capture can start from an earlier
+ * certificate (founder, 7 Oct 2026, from a first customer's three flats in one day).
+ * What carries over is what's the same flat to flat; what's measured or found on the
+ * day (readings, defects, the address and date) never does.
+ */
+
+/** A certificate the electrician can start from, for the picker. */
+export type CaptureCopySource = { id: string; type: CaptureCertType; label: string };
+
+/** The test readings on a circuit row: taken fresh on every job, never copied. */
+const READING_KEYS: (keyof CertCircuitInput)[] = [
+  "continuityR1R2",
+  "continuityR2",
+  "ringLine",
+  "ringNeutral",
+  "ringCpc",
+  "insulationResistanceLN",
+  "insulationResistanceLPE",
+  "zs",
+  "ipf",
+  "rcdTripTime",
+];
+
+/** The parts of an earlier certificate worth starting from: everything but the day's findings. */
+export function copyBaseFromCert(f: CertEditFields): CertEditFields {
+  const base = emptyCertEditFields();
+  const keep: (keyof CertEditFields)[] = [
+    "client_name",
+    "client_address",
+    "client_phone",
+    "client_email",
+    "contractor_name",
+    "contractor_registration",
+    "contractor_phone",
+    "contractor_email",
+    "inspector_name",
+    "inspector_position",
+    "certification_body",
+    "reason_for_inspection",
+    "premises_type",
+    "work_type",
+    "supply_type",
+    "earthing_type",
+    "nominal_voltage",
+    "nominal_frequency",
+    "earthing_conductor_csa",
+    "main_bonding_csa",
+    "main_bonding_to",
+  ];
+  for (const k of keep) (base as Record<string, unknown>)[k] = f[k];
+  base.circuits = f.circuits.map((c) => {
+    // Polarity and the test buttons are results too: never carried over as passed.
+    const row: CertCircuitInput = { ...c, observations: "", rcdButton: "", afddButton: "", polarity: false };
+    for (const k of READING_KEYS) delete (row as Record<string, unknown>)[k];
+    return row;
+  });
+  return base;
+}
+
+/**
+ * Lay what was read today over the copied certificate. Top-level boxes: today wins
+ * when it has a value. Circuits: matched by circuit number, today's values filling in
+ * over the copied row (so the copied descriptions, devices and cables stay unless the
+ * photos or notes say otherwise); circuits only one side has are kept.
+ */
+export function mergeOntoCopy(base: CertEditFields, found: Partial<CertEditFields>): CertEditFields {
+  const { circuits: foundCircuits, ...rest } = found;
+  const next = mergeCaptureFields(base, rest);
+  if (!foundCircuits?.length) return next;
+  if (!base.circuits.length || foundCircuits.some((c) => c.circuitNumber == null)) {
+    next.circuits = foundCircuits;
+    return next;
+  }
+  const byNo = new Map(foundCircuits.map((c) => [c.circuitNumber, c]));
+  const merged = base.circuits.map((b) => {
+    const f = byNo.get(b.circuitNumber);
+    if (!f) return b;
+    byNo.delete(b.circuitNumber);
+    const row: Record<string, unknown> = { ...b };
+    for (const [k, v] of Object.entries(f)) {
+      if (v == null || (typeof v === "string" && !v.trim())) continue;
+      row[k] = v;
+    }
+    return row as CertCircuitInput;
+  });
+  next.circuits = [...merged, ...byNo.values()].sort((a, b) => (a.circuitNumber ?? 0) - (b.circuitNumber ?? 0));
+  return next;
+}

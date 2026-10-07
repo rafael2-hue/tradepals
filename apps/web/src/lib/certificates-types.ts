@@ -133,6 +133,10 @@ export type CertObservationInput = {
   description: string;
   location: string;
   recommendation: string;
+  /** Put right on the day: printed as rectified, not as an open defect. */
+  rectified?: boolean;
+  /** Capture only, never saved: the code is the AI's suggestion, still to be confirmed. */
+  suggested?: boolean;
 };
 
 /** Per-circuit inspection-schedule row (WEB-61). Mirrors the app's EICRCircuit
@@ -140,6 +144,8 @@ export type CertObservationInput = {
 export type CertCircuitInput = {
   circuitNumber?: number;
   circuitDesignation: string;
+  /** "Number of points served" on the schedule. */
+  pointsServed?: number;
   typeOfWiring: string;
   referenceMethod: string;
   overcurrentDevice: string;
@@ -327,6 +333,7 @@ export const CIRCUIT_COLUMNS: { key: keyof CertCircuitInput; label: string; kind
   { key: "rcdRating", label: "RCD IΔn (mA)", kind: "num", w: "w-24" },
   { key: "maxZsPermitted", label: "Max Zs (Ω)", kind: "num", w: "w-24" },
   { key: "referenceMethod", label: "Ref. method", kind: "text", w: "w-24" },
+  { key: "pointsServed", label: "Points", kind: "num", w: "w-16" },
   { key: "conductorSizeLive", label: "Live (mm²)", kind: "text", w: "w-20" },
   { key: "conductorSizeCpc", label: "cpc (mm²)", kind: "text", w: "w-20" },
   { key: "ringLine", label: "r₁ line", kind: "num", w: "w-20" },

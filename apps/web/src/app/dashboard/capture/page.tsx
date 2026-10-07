@@ -8,7 +8,14 @@ import type { Biz } from "@/components/cert-pdf/CertForms";
 import Page from "@/components/dashboard/Page";
 import { HeaderSlotProvider, HeaderSlotTarget } from "@/components/dashboard/HeaderSlot";
 import CaptureFlow from "@/components/dashboard/capture/CaptureFlow";
-import type { CaptureJobOption } from "@/lib/capture";
+import {
+  CAPTURE_CERT_TYPES,
+  isCaptureCertType,
+  type CaptureCertType,
+  type CaptureCopySource,
+  type CaptureJobOption,
+} from "@/lib/capture";
+import { CERT_TYPE_META } from "@/lib/certificates-types";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +34,7 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
   // Without Jobs there is nothing to attach to.
   const withJobs = deriveAccess(ctx).canArea("jobs");
   const supabase = await createClient();
-  const [{ job }, all, room, { data: biz }] = await Promise.all([
+  const [{ job }, all, room, { data: biz }, { data: recent }] = await Promise.all([
     searchParams,
     withJobs ? listJobs(ctx) : Promise.resolve([]),
     checkCertificateAllowance(ctx),
@@ -37,7 +44,23 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
       .select("business_name, logo_url, phone, email, company_number, company_email, based_city, operating_city")
       .eq("id", ctx.userId)
       .maybeSingle(),
+    // Earlier certificates to start from (blocks of flats, repeat landlords).
+    supabase
+      .from("eicr_certificates")
+      .select("id, certificate_type, installation_address, client_name, date_of_inspection, created_at")
+      .eq("electrician_id", ctx.userId)
+      .in("certificate_type", [...CAPTURE_CERT_TYPES])
+      .order("created_at", { ascending: false })
+      .limit(20),
   ]);
+  const copySources: CaptureCopySource[] = ((recent ?? []) as Record<string, string | null>[])
+    .filter((c) => isCaptureCertType(c.certificate_type))
+    .map((c) => {
+      const where = c.installation_address?.trim() || c.client_name?.trim() || "No address";
+      const when = (c.date_of_inspection || c.created_at || "").slice(0, 10);
+      const type = c.certificate_type as CaptureCertType;
+      return { id: c.id as string, type, label: `${CERT_TYPE_META[type].label} · ${where}${when ? ` · ${when}` : ""}` };
+    });
   const jobs: CaptureJobOption[] = all.map((jb) => {
     const hint = jb.address?.trim() || jb.jobSummary?.trim() || "";
     return { id: jb.id, label: hint ? `${jb.customer} — ${hint}` : jb.customer, customer: jb.customer, address: jb.address ?? "" };
@@ -55,7 +78,13 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
             </Link>
           </p>
         )}
-        <CaptureFlow mode="live" jobs={jobs} initialJobId={initialJobId} biz={(biz ?? null) as Biz} />
+        <CaptureFlow
+          mode="live"
+          jobs={jobs}
+          initialJobId={initialJobId}
+          biz={(biz ?? null) as Biz}
+          copySources={copySources}
+        />
       </Page>
     </HeaderSlotProvider>
   );

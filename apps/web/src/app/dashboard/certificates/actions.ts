@@ -90,6 +90,7 @@ export async function saveCertificate(id: string, f: CertEditFields): Promise<{ 
       description: o.description.trim() || null,
       location: o.location.trim() || null,
       recommendation: o.recommendation.trim() || null,
+      ...(o.rectified ? { rectified: true } : {}),
     }));
 
   const circuits = f.circuits

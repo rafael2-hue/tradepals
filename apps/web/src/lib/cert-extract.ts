@@ -20,7 +20,7 @@ export const CERT_HEADER_JSON_FIELDS =
 
 /** One Schedule of Test Results row, in the official form's column vocabulary. */
 export const CIRCUIT_ROW_JSON_SHAPE =
-  '{"circuitNumber": number, "circuitDesignation": string, "overcurrentDevice": string (protective device BS EN no.), "ocpdType": string (B/C/D), "overcurrentRating": number (amps), "breakingCapacity": number (kA), "rcdPresent": boolean, "rcdRating": number (mA), "maxZsPermitted": number (ohms), "referenceMethod": string, "conductorSizeLive": string (mm2), "conductorSizeCpc": string (mm2), "ringLine": number, "ringNeutral": number, "ringCpc": number, "continuityR1R2": number, "continuityR2": number, "testVoltage": number (volts), "insulationResistanceLN": number (Mohms, live-live), "insulationResistanceLPE": number (Mohms, live-earth), "polarity": boolean, "zs": number (ohms, measured), "rcdTripTime": number (ms), "rcdButton": string, "afddButton": string, "observations": string}';
+  '{"circuitNumber": number, "circuitDesignation": string, "pointsServed": number (number of points served), "overcurrentDevice": string (protective device BS EN no.), "ocpdType": string (B/C/D), "overcurrentRating": number (amps), "breakingCapacity": number (kA), "rcdPresent": boolean, "rcdRating": number (mA), "maxZsPermitted": number (ohms), "referenceMethod": string, "conductorSizeLive": string (mm2), "conductorSizeCpc": string (mm2), "ringLine": number, "ringNeutral": number, "ringCpc": number, "continuityR1R2": number, "continuityR2": number, "testVoltage": number (volts), "insulationResistanceLN": number (Mohms, live-live), "insulationResistanceLPE": number (Mohms, live-earth), "polarity": boolean, "zs": number (ohms, measured), "rcdTripTime": number (ms), "rcdButton": string, "afddButton": string, "observations": string}';
 
 /** The full extraction shape the certificate editor's autofill asks for. */
 export const CERT_EXTRACT_JSON_SHAPE = `{${CERT_HEADER_JSON_FIELDS}, "circuits": [${CIRCUIT_ROW_JSON_SHAPE}]}`;
@@ -85,12 +85,15 @@ export function parseCertEditFields(parsed: Record<string, unknown>): Partial<Ce
       description: String(o.description ?? ""),
       location: String(o.location ?? ""),
       recommendation: String(o.recommendation ?? ""),
+      ...(bool(o.rectified) ? { rectified: true } : {}),
+      ...(bool(o.suggested) ? { suggested: true } : {}),
     }));
   }
   if (Array.isArray(parsed.circuits)) {
     fields.circuits = (parsed.circuits as Record<string, unknown>[]).map((c): CertCircuitInput => ({
       circuitNumber: num(c.circuitNumber),
       circuitDesignation: String(c.circuitDesignation ?? ""),
+      pointsServed: num(c.pointsServed),
       typeOfWiring: String(c.typeOfWiring ?? ""),
       referenceMethod: String(c.referenceMethod ?? ""),
       overcurrentDevice: String(c.overcurrentDevice ?? ""),

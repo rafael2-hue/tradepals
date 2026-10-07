@@ -47,10 +47,29 @@ const ROWS: Row[] = [
   [9, "Immersion heater", 16, "2.5", "1.5", 0.36, 0.6, 24, 2.73],
 ];
 
+/** Points served per circuit, as the demo notes give them (circuit number → points). */
+const DEMO_POINTS: Record<number, number> = { 1: 1, 2: 8, 3: 9, 4: 7, 5: 3, 6: 1, 7: 11, 8: 8, 9: 1 };
+
+/** The demo's notes: shorthand the way an electrician writes them on site. */
+export const DEMO_CAPTURE_NOTES = `Flat 2, 2 Crescent Ct
+1 cooker x1
+2 kitchen sockets x8
+3 downstairs sockets x9
+4 down lights x7
+5 smokes x3
+6 shower x1
+7 upstairs sockets x11
+8 up lights x8
+9 immersion x1
+Bathroom light pull cord broken
+Cracked socket front in lounge (replaced)
+No heat detector in kitchen`;
+
 function circuit([no, name, rating, live, cpc, r1r2, zs, trip, maxZs, ring]: Row): CertCircuitInput {
   return {
     circuitNumber: no,
     circuitDesignation: name,
+    pointsServed: DEMO_POINTS[no],
     typeOfWiring: "",
     referenceMethod: "",
     overcurrentDevice: "BS EN 60898",
@@ -106,6 +125,27 @@ export function demoCaptureResult(today: string): CaptureResult {
           description: "Consumer unit enclosure is plastic, under the stairs.",
           location: "Under the stairs",
           recommendation: "Consider a non-combustible enclosure when the board is next changed.",
+        },
+        {
+          code: "C2",
+          description: "Bathroom light pull-cord switch broken, internal parts exposed.",
+          location: "Bathroom",
+          recommendation: "Replace the pull-cord switch.",
+          suggested: true,
+        },
+        {
+          code: "C2",
+          description: "Cracked socket-outlet front.",
+          location: "Lounge",
+          recommendation: "",
+          rectified: true,
+          suggested: true,
+        },
+        {
+          code: "",
+          description: "No heat detector in the kitchen.",
+          location: "Kitchen",
+          recommendation: "Fit a heat detector (BS 5839-6).",
         },
       ],
       circuits: ROWS.map(circuit),

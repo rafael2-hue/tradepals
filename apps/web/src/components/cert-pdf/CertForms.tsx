@@ -521,7 +521,7 @@ function ConditionReportInspectionSchedule() {
  * ------------------------------------------------------------------------- */
 function TestResultsSchedule({ r }: { r: Row }) {
   const circuits = Array.isArray(r.circuits) ? (r.circuits as Row[]) : [];
-  // Columns 1–25 of the BS 7671 Generic Schedule of Test Results (p08). Grouped bands
+  // Columns 1–26 of the BS 7671 Generic Schedule of Test Results (p08). Grouped bands
   // + form column numbers. Fields we don't store (type, breaking capacity, max permitted
   // Zs, ring-final continuity r1/rn/r2, test voltage, RCD/AFDD button ops) print blank.
   const cols: Col[] = [
@@ -534,22 +534,23 @@ function TestResultsSchedule({ r }: { r: Row }) {
     { key: "rcdRating", label: "RCD IΔn (mA)", no: 7, group: "Protective device", center: true },
     { key: "maxZsPermitted", label: "Maximum permitted Zs (Ω)", no: 8, group: "Protective device", center: true },
     { key: "referenceMethod", label: "Reference Method", no: 9, group: "Conductor details", center: true },
-    { key: "conductorSizeLive", label: "Live (mm²)", no: 10, group: "Conductor details", center: true },
-    { key: "conductorSizeCpc", label: "cpc (mm²)", no: 11, group: "Conductor details", center: true },
-    { key: "ringLine", label: "r₁ (line)", no: 12, group: "Ring final circuit continuity (Ω)", center: true },
-    { key: "ringNeutral", label: "rₙ (neutral)", no: 13, group: "Ring final circuit continuity (Ω)", center: true },
-    { key: "ringCpc", label: "r₂ (cpc)", no: 14, group: "Ring final circuit continuity (Ω)", center: true },
-    { key: "continuityR1R2", label: "(R₁+R₂)", no: 15, group: "Continuity (Ω)", center: true },
-    { key: "continuityR2", label: "R₂", no: 16, group: "Continuity (Ω)", center: true },
-    { key: "testVoltage", label: "Test Voltage (V)", no: 17, group: "Insulation Resistance (MΩ)", center: true },
-    { key: "insulationResistanceLN", label: "Live-Live", no: 18, group: "Insulation Resistance (MΩ)", center: true },
-    { key: "insulationResistanceLPE", label: "Live-Earth", no: 19, group: "Insulation Resistance (MΩ)", center: true },
-    { key: "polarity", label: "Polarity", no: 20, w: "4%", center: true },
-    { key: "zs", label: "Maximum measured Zs (Ω)", no: 21, w: "6%", center: true },
-    { key: "rcdTripTime", label: "Disconnection time (ms)", no: 22, group: "RCD", center: true },
-    { key: "rcdButton", label: "RCD test button operation", no: 23, group: "RCD", center: true },
-    { key: "afddButton", label: "Manual AFDD test button operation", no: 24, w: "6%", center: true },
-    { key: "observations", label: "Remarks", no: 25, w: "9%" },
+    { key: "pointsServed", label: "Number of points served", no: 10, group: "Conductor details", center: true },
+    { key: "conductorSizeLive", label: "Live (mm²)", no: 11, group: "Conductor details", center: true },
+    { key: "conductorSizeCpc", label: "cpc (mm²)", no: 12, group: "Conductor details", center: true },
+    { key: "ringLine", label: "r₁ (line)", no: 13, group: "Ring final circuit continuity (Ω)", center: true },
+    { key: "ringNeutral", label: "rₙ (neutral)", no: 14, group: "Ring final circuit continuity (Ω)", center: true },
+    { key: "ringCpc", label: "r₂ (cpc)", no: 15, group: "Ring final circuit continuity (Ω)", center: true },
+    { key: "continuityR1R2", label: "(R₁+R₂)", no: 16, group: "Continuity (Ω)", center: true },
+    { key: "continuityR2", label: "R₂", no: 17, group: "Continuity (Ω)", center: true },
+    { key: "testVoltage", label: "Test Voltage (V)", no: 18, group: "Insulation Resistance (MΩ)", center: true },
+    { key: "insulationResistanceLN", label: "Live-Live", no: 19, group: "Insulation Resistance (MΩ)", center: true },
+    { key: "insulationResistanceLPE", label: "Live-Earth", no: 20, group: "Insulation Resistance (MΩ)", center: true },
+    { key: "polarity", label: "Polarity", no: 21, w: "4%", center: true },
+    { key: "zs", label: "Maximum measured Zs (Ω)", no: 22, w: "6%", center: true },
+    { key: "rcdTripTime", label: "Disconnection time (ms)", no: 23, group: "RCD", center: true },
+    { key: "rcdButton", label: "RCD test button operation", no: 24, group: "RCD", center: true },
+    { key: "afddButton", label: "Manual AFDD test button operation", no: 25, w: "6%", center: true },
+    { key: "observations", label: "Remarks", no: 26, w: "9%" },
   ];
   const render = (row: Row, col: Col): string => {
     switch (col.key) {
@@ -619,7 +620,9 @@ function ObservationsPanel({ r }: { r: Row }) {
   const rows: Row[] = observations.map((o, i) => ({
     no: i + 1,
     location: S(o.location),
-    observation: [S(o.description), S(o.recommendation)].filter(Boolean).join(" — "),
+    observation: [S(o.description), S(o.recommendation), o.rectified === true ? "Rectified on site" : ""]
+      .filter(Boolean)
+      .join(" — "),
     classification: S(o.code),
   }));
   return (

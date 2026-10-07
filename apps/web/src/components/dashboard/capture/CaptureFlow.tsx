@@ -15,7 +15,7 @@ import type { Biz } from "@/components/cert-pdf/CertForms";
 import { toast } from "@/lib/toast";
 import { createClient } from "@/lib/supabase/client";
 import { addDocument } from "@/app/dashboard/documents/actions";
-import { readCapturePhotos, completeCapture, captureSpecialistCert } from "@/app/dashboard/capture/actions";
+import { readCapturePhotos, completeCapture, captureSpecialistCert, loadCopySource } from "@/app/dashboard/capture/actions";
 import { shrinkForUpload, type ShrunkImage } from "@/lib/image-compress";
 import {
   CERT_TYPE_META,
@@ -40,12 +40,15 @@ import {
   emptyCertEditFields,
   fieldKey,
   mergeCaptureFields,
+  mergeOntoCopy,
+  type CaptureCopySource,
   type CaptureCertType,
   type CaptureJobOption,
   type CaptureResult,
   type CaptureSectionId,
 } from "@/lib/capture";
-import { DEMO_CAPTURE_PHOTOS, demoCaptureResult } from "@/lib/capture-demo";
+import { DEMO_CAPTURE_NOTES, DEMO_CAPTURE_PHOTOS, demoCaptureResult } from "@/lib/capture-demo";
+import CaptureNotes from "./CaptureNotes";
 
 /**
  * Capture — photos in, a checked certificate out, saved on the job.
@@ -97,12 +100,15 @@ export default function CaptureFlow({
   jobs,
   initialJobId,
   biz = null,
+  copySources = [],
 }: {
   mode: "live" | "demo";
   jobs: CaptureJobOption[];
   initialJobId: string | null;
   /** The firm's details for the certificate's title block (the check shows the real form). */
   biz?: Biz;
+  /** Earlier certificates a capture can start from (blocks of flats, repeat landlords). */
+  copySources?: CaptureCopySource[];
 }) {
   const demo = mode === "demo";
   const [step, setStep] = useState<Step>("add");
@@ -124,6 +130,13 @@ export default function CaptureFlow({
   const [view, setView] = useState<"certificate" | "steps" | "list">("certificate");
   const [viewing, setViewing] = useState<number | null>(null);
   const [keepPhotos, setKeepPhotos] = useState(true);
+  // The electrician's own notes from the job (typed, pasted or dictated): read with the photos.
+  const [notes, setNotes] = useState(() => (demo ? DEMO_CAPTURE_NOTES : ""));
+  const hasNotes = notes.trim().length > 0;
+  // Start from an earlier certificate: its board, circuits and supply, none of its readings.
+  const [copyFrom, setCopyFrom] = useState("");
+  const copySource = copySources.find((c) => c.id === copyFrom) ?? null;
+  const canCopy = !demo && copySources.length > 0;
   const [dragging, setDragging] = useState(false);
   const [done, setDone] = useState<{ certId: string | null; photosSaved: number } | null>(null);
   const shrunk = useRef<ShrunkImage[]>([]);
@@ -248,17 +261,31 @@ export default function CaptureFlow({
 
   async function read() {
     if (specialist) return startSpecialist();
-    if (!photos.length || step === "reading") return;
+    if ((!photos.length && !hasNotes && !copySource) || step === "reading") return;
     setStep("reading");
     try {
       let result: CaptureResult;
-      if (demo) {
+      // The certificate this one starts from, if any (loaded first, so a bad pick stops here).
+      let base = emptyCertEditFields();
+      if (copySource) {
+        const src = await loadCopySource(copySource.id);
+        if (!src.ok) {
+          toast.error(src.error);
+          setStep("add");
+          return;
+        }
+        base = src.fields;
+      }
+      if (copySource && !photos.length && !hasNotes) {
+        // Nothing new to read: straight to checking the copy.
+        result = { fields: {}, checks: [] };
+      } else if (demo) {
         await new Promise((r) => setTimeout(r, 2200));
         result = demoCaptureResult(todayISO());
       } else {
         const files = photos.map((p) => p.file).filter((f): f is File => Boolean(f));
         try {
-          shrunk.current = await shrinkForUpload(files);
+          shrunk.current = files.length ? await shrinkForUpload(files) : [];
         } catch {
           toast.error("A photo couldn't be opened. Try a JPEG or PNG.");
           setStep("add");
@@ -267,6 +294,7 @@ export default function CaptureFlow({
         const res = await readCapturePhotos({
           certType: captureType,
           images: shrunk.current.map((s) => ({ base64: s.base64, mime: s.mime })),
+          notes,
         });
         if (!res.ok) {
           toast.error(res.error);
@@ -278,8 +306,9 @@ export default function CaptureFlow({
 
       // The job fills what photos rarely show (who and where), and today is the
       // inspection date unless the photos say otherwise. All of it stays editable.
-      const next = mergeCaptureFields(emptyCertEditFields(), result.fields);
-      if (!next.client_name && job?.customer) next.client_name = job.customer;
+      const next = copySource ? mergeOntoCopy(base, result.fields) : mergeCaptureFields(base, result.fields);
+      // A copied certificate carries its old customer; the chosen job's customer wins.
+      if (job?.customer && (copySource || !next.client_name)) next.client_name = job.customer;
       if (!next.installation_address && job?.address) next.installation_address = job.address;
       // A date input only takes YYYY-MM-DD; anything else would show as blank.
       if (!/^\d{4}-\d{2}-\d{2}$/.test(next.date_of_inspection)) next.date_of_inspection = todayISO();
@@ -288,7 +317,7 @@ export default function CaptureFlow({
       setFlags(Object.fromEntries(result.checks.map((c) => [checkKey(c), c.reason])));
       setChecked([]);
       setStep("review");
-      if (!result.fields.circuits?.length) {
+      if (!next.circuits.length) {
         toast.info("No circuits found. Try a clearer photo of the board.");
       }
     } catch (e) {
@@ -454,7 +483,7 @@ export default function CaptureFlow({
           <Button
             variant="primary"
             onClick={read}
-            disabled={reading || (specialist ? demo : !photos.length)}
+            disabled={reading || (specialist ? demo : !photos.length && !hasNotes && !copySource)}
             title={specialist && demo ? "Sign up to use this certificate" : undefined}
           >
             {reading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
@@ -463,10 +492,14 @@ export default function CaptureFlow({
                 ? "Reading…"
                 : "Starting…"
               : photos.length
-                ? `Read ${photos.length} photo${photos.length === 1 ? "" : "s"}`
+                ? `Read ${photos.length} photo${photos.length === 1 ? "" : "s"}${hasNotes && !specialist ? " + notes" : ""}`
                 : specialist
                   ? "Start without photos"
-                  : "Read photos"}
+                  : hasNotes
+                    ? "Read notes"
+                    : copySource
+                      ? "Start from copy"
+                      : "Read photos"}
           </Button>
         ) : step === "review" || saving ? (
           <>
@@ -524,6 +557,34 @@ export default function CaptureFlow({
                 <span className={LABEL}>{jobs.length > 0 ? "Certificate" : "Type"}</span>
                 <CertTypePicker value={certType} onChange={setCertType} disabled={reading} />
               </div>
+              {canCopy && !specialist ? (
+                <label className="flex flex-col gap-1.5 sm:col-span-2 md:col-span-4">
+                  <span className={LABEL}>Start from a previous certificate</span>
+                  <select
+                    className={FIELD}
+                    value={copyFrom}
+                    disabled={reading}
+                    onChange={(e) => {
+                      setCopyFrom(e.target.value);
+                      const src = copySources.find((c) => c.id === e.target.value);
+                      if (src) setCertType(src.type);
+                    }}
+                  >
+                    <option value="">No, start fresh</option>
+                    {copySources.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                  {copySource ? (
+                    <span className="text-[12px] text-faint">
+                      Copies the board, circuits, supply and your details. Readings, defects, address and date come from
+                      today.
+                    </span>
+                  ) : null}
+                </label>
+              ) : null}
             </div>
             {specialist ? (
               <p className="mt-2.5 max-w-3xl text-[12px] leading-relaxed text-faint">
@@ -660,6 +721,10 @@ export default function CaptureFlow({
               }}
             />
           </section>
+
+          {specialist ? null : (
+            <CaptureNotes value={notes} onChange={setNotes} disabled={reading} demo={demo} />
+          )}
 
         </div>
       ) : null}
