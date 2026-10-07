@@ -8,7 +8,8 @@ import { callGeminiJSON } from "@/lib/gemini";
 import { rateLimit } from "@/lib/rate-limit";
 import { checkCertificateAllowance, friendlyAllowanceError } from "@/lib/billing";
 import { CERT_HEADER_JSON_FIELDS, CIRCUIT_ROW_JSON_SHAPE, parseCertEditFields } from "@/lib/cert-extract";
-import { CERT_TYPE_META, newCertReference, type CertEditFields } from "@/lib/certificates-types";
+import { CERT_TYPE_META, newCertReference, type CertEditFields, type CertType } from "@/lib/certificates-types";
+import { isSpecialistType, specialistSpec, type SpecialistCertType, type SpecialistTypeData } from "@/lib/specialist-certs";
 import {
   CAPTURE_MAX_PHOTOS,
   isCaptureCertType,
@@ -16,10 +17,16 @@ import {
   type CaptureCertType,
   type CaptureResult,
 } from "@/lib/capture";
-import { linkCertToCustomer, saveCertificate } from "@/app/dashboard/certificates/actions";
+import {
+  autofillSpecialistCert,
+  linkCertToCustomer,
+  saveCertificate,
+  saveSpecialistCert,
+  type SpecialistCertFields,
+} from "@/app/dashboard/certificates/actions";
 
 /**
- * Capture (the photo → certificate flow). Two actions:
+ * Capture (the photo → certificate flow). Three actions:
  *
  *   readCapturePhotos  — every photo in ONE Gemini turn, so the board, the circuit
  *                        chart and the test sheet are cross-referenced into one
@@ -29,7 +36,11 @@ import { linkCertToCustomer, saveCertificate } from "@/app/dashboard/certificate
  *                        certificate, link it to the job (which pulls the customer
  *                        snapshot, WEB-351), and save what they approved.
  *
- * Nothing is written until completeCapture — reading is side-effect free.
+ *   captureSpecialistCert — the specialist types (PAT, fire, EV, solar…): read the
+ *                        photos into that type's own fields, create the certificate
+ *                        on the job and hand back its id; it's checked in its editor.
+ *
+ * For EICR / EIC / MEIWC nothing is written until completeCapture — reading is side-effect free.
  */
 
 type ReadInput = {
@@ -196,4 +207,157 @@ export async function completeCapture(
   if (input.jobId) revalidatePath(`/dashboard/jobs/${input.jobId}`);
   const photoFolder = input.jobId && jobOwner && !warning ? `${jobOwner}/jobs/${input.jobId}` : null;
   return { ok: true, certId, photoFolder, warning };
+}
+
+type SpecialistInput = {
+  certType: SpecialistCertType;
+  jobId: string | null;
+  /** The photos to read. None = start the certificate blank. */
+  images: { base64: string; mime?: string }[];
+  /** The electrician's today (YYYY-MM-DD): the inspection date unless the photos say otherwise. */
+  today: string;
+};
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Capture for the specialist types (PAT, fire alarm, emergency lighting, EV charger,
+ * solar PV, battery storage, G98/G99 DNO). Their fields are spec-driven (`type_data`),
+ * so Capture's part-by-part check for EICR / EIC / MEIWC doesn't fit them; the type's
+ * own certificate editor is where they're checked. So: read the photos into that
+ * type's fields (the same specialist autofill the editor's Scan uses), create the
+ * certificate in progress, link it to the job (customer + address from the job) and
+ * return its id for the editor. Nothing is created if the read fails.
+ */
+export async function captureSpecialistCert(
+  input: SpecialistInput,
+): Promise<
+  | { ok: true; certId: string; photoFolder: string | null; read: boolean; warning?: string }
+  | { ok: false; error: string }
+> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  if (!deriveAccess(ctx).can("use_certificates")) return { ok: false, error: "Certificates are turned off for your account." };
+  if (typeof input.certType !== "string" || !isSpecialistType(input.certType as CertType)) {
+    return { ok: false, error: "Choose a certificate type." };
+  }
+  const type = input.certType;
+
+  const images = (input.images ?? []).filter((i) => i && typeof i.base64 === "string" && i.base64.length > 0);
+  if (images.length > CAPTURE_MAX_PHOTOS) return { ok: false, error: `Up to ${CAPTURE_MAX_PHOTOS} photos at a time.` };
+
+  const room = await checkCertificateAllowance(ctx);
+  if (!room.ok) return { ok: false, error: room.error };
+
+  const supabase = await createClient();
+
+  // The job is read through RLS first, so a job id the caller can't see stops here,
+  // before any AI read is spent.
+  let jobOwner: string | null = null;
+  if (input.jobId) {
+    const { data: job } = await supabase.from("jobs").select("id, electrician_id").eq("id", input.jobId).maybeSingle();
+    if (!job) return { ok: false, error: "That job wasn't found." };
+    jobOwner = (job as { electrician_id: string }).electrician_id;
+  }
+
+  // 1 · Read the photos into this type's header, details and tables.
+  const spec = specialistSpec(type);
+  let header: Record<string, string> = {};
+  let typeData: SpecialistTypeData = {};
+  if (images.length > 0) {
+    const gate = rateLimit(`capture:${ctx.userId}`, 30, 10 * 60 * 1000);
+    if (!gate.ok) return { ok: false, error: "That's a lot of reads in a short time. Try again in a few minutes." };
+    const res = await autofillSpecialistCert({ type, images });
+    if (!res.ok) return { ok: false, error: res.error };
+    header = res.header;
+    // Keep only the boxes this certificate has, so nothing stray lands in type_data.
+    const detailKeys = new Set(spec.details.map((d) => d.key));
+    const details = Object.fromEntries(Object.entries(res.details).filter(([k]) => detailKeys.has(k)));
+    const tables: Record<string, Array<Record<string, string>>> = {};
+    for (const t of spec.tables) {
+      const cols = new Set(t.columns.map((c) => c.key));
+      const rows = (res.tables[t.key] ?? [])
+        .map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => cols.has(k))))
+        .filter((r) => Object.keys(r).length > 0);
+      if (rows.length) tables[t.key] = rows;
+    }
+    typeData = { details, tables };
+  }
+
+  // 2 · Create the certificate, in progress: it's checked and signed in its editor.
+  const { data: created, error: createErr } = await supabase
+    .from("eicr_certificates")
+    .insert({
+      electrician_id: ctx.userId,
+      certificate_type: type,
+      status: "in_progress",
+      installation_address: "",
+      certificate_number: newCertReference(type),
+      type_data: {},
+    })
+    .select("id, certificate_number")
+    .single();
+  if (createErr || !created) {
+    return {
+      ok: false,
+      error: friendlyAllowanceError(createErr?.message) ?? createErr?.message ?? "Couldn't create the certificate.",
+    };
+  }
+  const certId = created.id as string;
+
+  // 3 · Link to the job: stamps job_id + project_id and pulls the customer onto the cert.
+  let fromJob: Record<string, string> = {};
+  let warning: string | undefined;
+  const linked = input.jobId ? await linkCertToCustomer(certId, input.jobId) : null;
+  if (linked?.error) {
+    warning = "Saved the certificate, but couldn't link it to the job. Link it from the certificate.";
+  } else if (input.jobId) {
+    const { data: snap } = await supabase
+      .from("eicr_certificates")
+      .select("client_name, client_phone, client_email, client_address, installation_address")
+      .eq("id", certId)
+      .maybeSingle();
+    if (snap) {
+      fromJob = Object.fromEntries(
+        Object.entries(snap as Record<string, string | null>).map(([k, v]) => [k, v ?? ""]),
+      );
+    }
+  }
+
+  // 4 · Save what was read on top. A box the photos didn't cover keeps the job's
+  // value; dates go in only as YYYY-MM-DD (they're date columns).
+  const pick = (k: string) => (header[k]?.trim() ? header[k].trim() : fromJob[k] ?? "");
+  const date = (v: string | undefined) => (v && ISO_DATE.test(v.trim()) ? v.trim() : "");
+  const fields: SpecialistCertFields = {
+    status: "in_progress",
+    certificate_number: (created.certificate_number as string | null) ?? "",
+    client_name: pick("client_name"),
+    client_address: pick("client_address"),
+    client_phone: pick("client_phone"),
+    client_email: pick("client_email"),
+    installation_address: pick("installation_address"),
+    installation_description: pick("installation_description"),
+    installation_occupier: pick("installation_occupier"),
+    contractor_name: pick("contractor_name"),
+    contractor_registration: pick("contractor_registration"),
+    contractor_phone: "",
+    contractor_email: "",
+    inspector_name: pick("inspector_name"),
+    inspector_position: pick("inspector_position"),
+    date_of_inspection: date(header.date_of_inspection) || date(input.today),
+    date_of_next_inspection: date(header.date_of_next_inspection),
+    overall_comments: "",
+    type_data: typeData,
+  };
+  const saved = await saveSpecialistCert(certId, fields);
+  if (saved.error) {
+    // Don't leave an empty certificate behind for a capture that didn't save.
+    await supabase.from("eicr_certificates").delete().eq("id", certId).eq("electrician_id", ctx.userId);
+    return { ok: false, error: saved.error };
+  }
+
+  revalidatePath("/dashboard/capture");
+  if (input.jobId) revalidatePath(`/dashboard/jobs/${input.jobId}`);
+  const photoFolder = input.jobId && jobOwner && !warning ? `${jobOwner}/jobs/${input.jobId}` : null;
+  return { ok: true, certId, photoFolder, read: images.length > 0, warning };
 }

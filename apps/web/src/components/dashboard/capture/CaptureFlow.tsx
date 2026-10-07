@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Camera, CheckCircle, ArrowLeft, ArrowRight, Loader2, Sparkles, Upload, X } from "@/lib/icons";
 import Button, { buttonClass } from "../Button";
 import { HeaderSlot } from "../HeaderSlot";
 import PreviewOverlay from "../PreviewOverlay";
+import CertTypePicker from "../CertTypePicker";
 import CaptureReview from "./CaptureReview";
 import CaptureSteps from "./CaptureSteps";
 import CaptureDocument from "./CaptureDocument";
@@ -13,12 +15,21 @@ import type { Biz } from "@/components/cert-pdf/CertForms";
 import { toast } from "@/lib/toast";
 import { createClient } from "@/lib/supabase/client";
 import { addDocument } from "@/app/dashboard/documents/actions";
-import { readCapturePhotos, completeCapture } from "@/app/dashboard/capture/actions";
+import { readCapturePhotos, completeCapture, captureSpecialistCert } from "@/app/dashboard/capture/actions";
 import { shrinkForUpload, type ShrunkImage } from "@/lib/image-compress";
-import { CERT_TYPE_META, type CertCircuitInput, type CertEditFields, type CertObservationInput } from "@/lib/certificates-types";
 import {
-  CAPTURE_CERT_OPTIONS,
+  CERT_TYPE_META,
+  CERT_TYPE_PICK,
+  type CertCircuitInput,
+  type CertEditFields,
+  type CertObservationInput,
+  type CertType,
+} from "@/lib/certificates-types";
+import { isSpecialistType } from "@/lib/specialist-certs";
+import {
   CAPTURE_MAX_PHOTOS,
+  CAPTURE_PHOTO_HINT,
+  isCaptureCertType,
   CAPTURE_SECTIONS,
   buildCards,
   cardIdsForSection,
@@ -47,6 +58,10 @@ import { DEMO_CAPTURE_PHOTOS, demoCaptureResult } from "@/lib/capture-demo";
  *               AI-flagged values called out. Complete unlocks when all four are done.
  *   4 · Done    the certificate is on the job (in progress — signatures + issue happen
  *               in the certificate editor) and the photos are kept with the job.
+ *
+ * The specialist types (PAT, fire alarm, emergency lighting, EV, solar, battery, DNO)
+ * skip 3–4: their photos are read into the type's own fields, the certificate is
+ * created on the job and its editor opens to check and complete it.
  *
  * `mode="demo"` is the public demo (/demo/capture): sample photos, a pre-read result,
  * no AI call and nothing saved — and it says so on screen.
@@ -92,7 +107,12 @@ export default function CaptureFlow({
   const demo = mode === "demo";
   const [step, setStep] = useState<Step>("add");
   const [jobId, setJobId] = useState<string>(initialJobId ?? "");
-  const [certType, setCertType] = useState<CaptureCertType>("eicr");
+  const router = useRouter();
+  const [certType, setCertType] = useState<CertType>("eicr");
+  // EICR / EIC / MEIWC are read and checked here, part by part. The specialist types
+  // are read into their own fields and checked in their certificate editor.
+  const specialist = isSpecialistType(certType);
+  const captureType: CaptureCertType = isCaptureCertType(certType) ? certType : "eicr";
   const [photos, setPhotos] = useState<Photo[]>(() =>
     demo ? DEMO_CAPTURE_PHOTOS.map((p) => ({ ...p, sample: true })) : [],
   );
@@ -157,7 +177,77 @@ export default function CaptureFlow({
 
   /* ── 2 · Read ───────────────────────────────────────────────────────────── */
 
+  /** Keep the shrunk photos on the job (the job owner's `jobs/<id>` folder). Returns how many saved. */
+  async function savePhotosToJob(folder: string): Promise<number> {
+    const supabase = createClient();
+    const stamp = todayISO();
+    let saved = 0;
+    for (const [i, img] of shrunk.current.entries()) {
+      const path = `${folder}/${Date.now()}-capture-${i + 1}.jpg`;
+      const { error } = await supabase.storage
+        .from("documents")
+        .upload(path, img.blob, { upsert: false, contentType: "image/jpeg" });
+      if (error) continue;
+      const doc = await addDocument({
+        name: `Capture ${stamp} photo ${i + 1}.jpg`,
+        path,
+        size: img.blob.size,
+        mime: "image/jpeg",
+        jobId: jobId || null,
+        kind: "image",
+      });
+      if (!doc.error) saved++;
+    }
+    return saved;
+  }
+
+  /**
+   * Specialist types: read the photos into the type's own fields, create the
+   * certificate on the job, keep the photos there, and open its editor to check it.
+   * With no photos it starts the certificate blank.
+   */
+  async function startSpecialist() {
+    if (!isSpecialistType(certType) || demo || step === "reading") return;
+    setStep("reading");
+    try {
+      const files = photos.map((p) => p.file).filter((f): f is File => Boolean(f));
+      try {
+        shrunk.current = files.length ? await shrinkForUpload(files) : [];
+      } catch {
+        toast.error("A photo couldn't be opened. Try a JPEG or PNG.");
+        setStep("add");
+        return;
+      }
+      const res = await captureSpecialistCert({
+        certType,
+        jobId: jobId || null,
+        images: shrunk.current.map((s) => ({ base64: s.base64, mime: s.mime })),
+        today: todayISO(),
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        setStep("add");
+        return;
+      }
+      let saved = 0;
+      if (keepPhotos && res.photoFolder && shrunk.current.length) {
+        saved = await savePhotosToJob(res.photoFolder);
+        if (saved < shrunk.current.length) toast.info("Certificate saved. Some photos weren't kept.");
+      }
+      if (res.warning) toast.info(res.warning);
+      else {
+        const name = CERT_TYPE_PICK[certType].name;
+        toast.success(res.read ? `${name} filled from your photos. Check it and complete.` : `${name} started.`);
+      }
+      router.push(`/dashboard/certificates/${res.certId}`);
+    } catch (e) {
+      toast.error(tooBig(e) ? "Photos too large. Try fewer." : "Couldn't read the photos. Try again.");
+      setStep("add");
+    }
+  }
+
   async function read() {
+    if (specialist) return startSpecialist();
     if (!photos.length || step === "reading") return;
     setStep("reading");
     try {
@@ -175,7 +265,7 @@ export default function CaptureFlow({
           return;
         }
         const res = await readCapturePhotos({
-          certType,
+          certType: captureType,
           images: shrunk.current.map((s) => ({ base64: s.base64, mime: s.mime })),
         });
         if (!res.ok) {
@@ -311,7 +401,7 @@ export default function CaptureFlow({
     }
     setStep("saving");
     try {
-      const res = await completeCapture({ certType, jobId: jobId || null, fields });
+      const res = await completeCapture({ certType: captureType, jobId: jobId || null, fields });
       if (!res.ok) {
         toast.error(res.error);
         setStep("review");
@@ -319,24 +409,7 @@ export default function CaptureFlow({
       }
       let saved = 0;
       if (keepPhotos && res.photoFolder && shrunk.current.length) {
-        const supabase = createClient();
-        const stamp = todayISO();
-        for (const [i, img] of shrunk.current.entries()) {
-          const path = `${res.photoFolder}/${Date.now()}-capture-${i + 1}.jpg`;
-          const { error } = await supabase.storage
-            .from("documents")
-            .upload(path, img.blob, { upsert: false, contentType: "image/jpeg" });
-          if (error) continue;
-          const doc = await addDocument({
-            name: `Capture ${stamp} photo ${i + 1}.jpg`,
-            path,
-            size: img.blob.size,
-            mime: "image/jpeg",
-            jobId: jobId || null,
-            kind: "image",
-          });
-          if (!doc.error) saved++;
-        }
+        saved = await savePhotosToJob(res.photoFolder);
         if (saved < shrunk.current.length) toast.info("Certificate saved. Some photos weren't kept.");
       }
       if (res.warning) toast.info(res.warning);
@@ -377,9 +450,23 @@ export default function CaptureFlow({
     <>
       <HeaderSlot>
         {step === "add" || reading ? (
-          <Button variant="primary" onClick={read} disabled={!photos.length || reading}>
+          // A specialist certificate can also start blank; the demo can't save one.
+          <Button
+            variant="primary"
+            onClick={read}
+            disabled={reading || (specialist ? demo : !photos.length)}
+            title={specialist && demo ? "Sign up to use this certificate" : undefined}
+          >
             {reading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-            {reading ? "Reading…" : photos.length ? `Read ${photos.length} photo${photos.length === 1 ? "" : "s"}` : "Read photos"}
+            {reading
+              ? photos.length || !specialist
+                ? "Reading…"
+                : "Starting…"
+              : photos.length
+                ? `Read ${photos.length} photo${photos.length === 1 ? "" : "s"}`
+                : specialist
+                  ? "Start without photos"
+                  : "Read photos"}
           </Button>
         ) : step === "review" || saving ? (
           <>
@@ -431,22 +518,20 @@ export default function CaptureFlow({
                   </select>
                 </label>
               ) : null}
-              <label className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <span className={LABEL}>{jobs.length > 0 ? "Certificate" : "Type"}</span>
-                <select
-                  className={FIELD}
-                  value={certType}
-                  onChange={(e) => setCertType(e.target.value as CaptureCertType)}
-                  disabled={reading}
-                >
-                  {CAPTURE_CERT_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}: {o.full}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <CertTypePicker value={certType} onChange={setCertType} disabled={reading} />
+              </div>
             </div>
+            {specialist ? (
+              <p className="mt-2.5 max-w-3xl text-[12px] leading-relaxed text-faint">
+                {demo
+                  ? "Sign up to use this certificate. The demo fills an EICR."
+                  : `Your photos are read into the ${CERT_TYPE_PICK[certType].name} certificate${
+                      job ? ", it's saved to the job," : ""
+                    } and it opens for you to check and complete. No photos? Start it blank.`}
+              </p>
+            ) : null}
           </section>
 
           <section
@@ -465,13 +550,13 @@ export default function CaptureFlow({
           >
             <h3 className={SECTION_TITLE}>Photos</h3>
             <p className="mt-0.5 text-[12px] text-faint">
-              Board, circuit chart, test sheet. Up to {CAPTURE_MAX_PHOTOS}.
+              {CAPTURE_PHOTO_HINT[certType]} Up to {CAPTURE_MAX_PHOTOS}.
             </p>
 
             {reading ? (
               <p className="mt-3 flex items-center gap-2 text-[13px] font-medium text-ink">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Reading… about 20 seconds
+                {photos.length ? "Reading… about 20 seconds" : "Starting the certificate…"}
               </p>
             ) : null}
 
@@ -536,6 +621,20 @@ export default function CaptureFlow({
               ) : null}
             </div>
 
+            {/* Specialist types go straight to their editor, so the choice is made here. */}
+            {specialist && !demo && job && photos.length > 0 ? (
+              <label className="mt-3 flex items-center gap-2 text-[12px] text-muted">
+                <input
+                  type="checkbox"
+                  checked={keepPhotos}
+                  onChange={(e) => setKeepPhotos(e.target.checked)}
+                  disabled={reading}
+                  className="h-3.5 w-3.5 accent-ink"
+                />
+                Keep photos on job
+              </label>
+            ) : null}
+
             <input
               ref={cameraInput}
               type="file"
@@ -585,7 +684,7 @@ export default function CaptureFlow({
             </div>
             {view === "certificate" ? (
               <CaptureDocument
-                certType={certType}
+                certType={captureType}
                 biz={biz}
                 fields={fields}
                 flags={flags}
@@ -598,7 +697,7 @@ export default function CaptureFlow({
               />
             ) : view === "steps" ? (
               <CaptureSteps
-                title={CERT_TYPE_META[certType].full}
+                title={CERT_TYPE_META[captureType].full}
                 fields={fields}
                 flags={flags}
                 checked={checked}

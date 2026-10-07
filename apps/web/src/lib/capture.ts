@@ -11,7 +11,6 @@
  * flags with `parseCaptureChecks`, and the review UI renders the same sections.
  */
 import {
-  CERT_TYPE_META,
   CIRCUIT_COLUMNS,
   SUPPLY_PARTICULAR_KEYS,
   type CertCircuitInput,
@@ -19,7 +18,7 @@ import {
   type CertType,
 } from "@/lib/certificates-types";
 
-/** The certificate types Capture fills — the three with a Schedule of Test Results. */
+/** The certificate types Capture reads and checks itself — the three with a Schedule of Test Results. */
 export const CAPTURE_CERT_TYPES = ["eicr", "eic", "meiwc"] as const satisfies readonly CertType[];
 export type CaptureCertType = (typeof CAPTURE_CERT_TYPES)[number];
 
@@ -27,11 +26,24 @@ export function isCaptureCertType(v: unknown): v is CaptureCertType {
   return typeof v === "string" && (CAPTURE_CERT_TYPES as readonly string[]).includes(v);
 }
 
-export const CAPTURE_CERT_OPTIONS = CAPTURE_CERT_TYPES.map((t) => ({
-  value: t,
-  label: CERT_TYPE_META[t].label,
-  full: CERT_TYPE_META[t].full,
-}));
+/**
+ * Every certificate type can be started from Capture. EICR / EIC / MEIWC are read and
+ * checked here, part by part (CAPTURE_CERT_TYPES). The specialist types (PAT, fire
+ * alarm, emergency lighting, EV, solar, battery, DNO) are read by AI into that type's
+ * own fields, created on the job, and checked in their certificate editor.
+ */
+export const CAPTURE_PHOTO_HINT: Record<CertType, string> = {
+  eicr: "Board, circuit chart, test sheet.",
+  eic: "Board, circuit chart, test sheet.",
+  meiwc: "Board, circuit chart, test sheet.",
+  pat: "Appliance labels, your test sheet or the tester's screen.",
+  fire_alarm: "Panel, zone chart, device labels, your test notes.",
+  emergency_lighting: "Fittings, the test log, your notes.",
+  ev_charger: "Charger rating plate, board, your test sheet.",
+  solar_pv: "Inverter and panel labels, the string test sheet.",
+  battery_storage: "Battery and inverter rating plates, your notes.",
+  dno_notification: "Inverter or generator rating plate, the supply cut-out.",
+};
 
 /** Most photos one read takes. More than this and the request outgrows the body cap. */
 export const CAPTURE_MAX_PHOTOS = 8;

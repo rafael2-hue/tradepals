@@ -29,6 +29,44 @@ export const CERT_TYPE_META: Record<CertType, { label: string; full: string }> =
   dno_notification: { label: "G98/G99 DNO", full: "DNO Connection Notification (EREC G98 / G99)" },
 };
 
+/**
+ * The certificate categories — the ONE grouping every "pick a certificate" surface
+ * uses (Capture's picker, the New certificate menu, the Tools catalog). Every CertType
+ * sits in exactly one category; the check below fails the build if one is left out.
+ */
+export type CertCategoryId = "electrical" | "testing" | "fire_safety" | "renewables";
+export type CertCategory = { id: CertCategoryId; label: string; types: readonly CertType[] };
+
+export const CERT_CATEGORIES = [
+  { id: "electrical", label: "Electrical installation", types: ["eicr", "eic", "meiwc"] },
+  { id: "testing", label: "Testing", types: ["pat"] },
+  { id: "fire_safety", label: "Fire and safety", types: ["fire_alarm", "emergency_lighting"] },
+  { id: "renewables", label: "Renewables and EV", types: ["ev_charger", "solar_pv", "battery_storage", "dno_notification"] },
+] as const satisfies readonly CertCategory[];
+
+// Compile-time: every CertType is in a category.
+type CategorisedCertType = (typeof CERT_CATEGORIES)[number]["types"][number];
+const EVERY_TYPE_CATEGORISED: Exclude<CertType, CategorisedCertType> extends never ? true : never = true;
+void EVERY_TYPE_CATEGORISED;
+
+/** A certificate type's short name + one-line description, for pickers. */
+export const CERT_TYPE_PICK: Record<CertType, { name: string; blurb: string }> = {
+  eicr: { name: "EICR", blurb: "Condition report on an existing installation" },
+  eic: { name: "EIC", blurb: "New installation, addition or new circuit" },
+  meiwc: { name: "Minor Works", blurb: "Small job that doesn't add a circuit" },
+  pat: { name: "PAT", blurb: "Portable appliance inspection and test" },
+  fire_alarm: { name: "Fire alarm", blurb: "Fire detection and alarm (BS 5839-1)" },
+  emergency_lighting: { name: "Emergency lighting", blurb: "Emergency lighting (BS 5266-1)" },
+  ev_charger: { name: "EV charger", blurb: "Electric vehicle charge point" },
+  solar_pv: { name: "Solar PV", blurb: "Solar photovoltaic installation" },
+  battery_storage: { name: "Battery storage", blurb: "Battery energy storage system" },
+  dno_notification: { name: "G98/G99 DNO", blurb: "Tell the DNO about a generator or battery" },
+};
+
+export function certCategoryOf(type: CertType): CertCategory {
+  return CERT_CATEGORIES.find((c) => (c.types as readonly CertType[]).includes(type)) ?? CERT_CATEGORIES[0];
+}
+
 /** WEB-435 — a readable per-type reference token: the CertType key with underscores
  *  stripped, uppercased (e.g. `eicr → EICR`, `solar_pv → SOLARPV`). Used as the prefix
  *  of an auto-generated certificate number `{TYPE}-{YYYY}-{4 digits}`. */

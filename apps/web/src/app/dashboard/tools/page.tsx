@@ -21,6 +21,7 @@ import {
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import Page from "@/components/dashboard/Page";
+import { CERT_CATEGORIES, type CertType } from "@/lib/certificates-types";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,20 @@ type Tool = {
 
 type Category = { title: string; tools: Tool[] };
 
+/** Each certificate's tile, grouped on the page by the shared CERT_CATEGORIES. */
+const CERT_TOOLS: Record<CertType, Tool> = {
+  eic: { name: "EIC", desc: "Electrical Installation Certificate — certify new work or an addition.", icon: ShieldCheck, href: "/dashboard/certificates/new?type=eic", need: "certificates" },
+  eicr: { name: "EICR", desc: "Electrical Installation Condition Report — inspect and test an existing installation.", icon: ShieldCheck, href: "/dashboard/certificates/new?type=eicr", need: "certificates" },
+  meiwc: { name: "Minor Works", desc: "Minor Electrical Installation Works Certificate for a single-circuit job.", icon: ShieldCheck, href: "/dashboard/certificates/new?type=meiwc", need: "certificates" },
+  pat: { name: "PAT testing", desc: "Portable appliance inspection & test report — appliance register with pass/fail.", icon: ScanLine, href: "/dashboard/certificates/new?type=pat", need: "certificates" },
+  fire_alarm: { name: "Fire alarm (BS 5839)", desc: "Fire detection & alarm system certificate — design/install/commission/periodic.", icon: Bell, href: "/dashboard/certificates/new?type=fire_alarm", need: "certificates" },
+  emergency_lighting: { name: "Emergency lighting (BS 5266)", desc: "Emergency lighting completion & periodic inspection certificate.", icon: Sun, href: "/dashboard/certificates/new?type=emergency_lighting", need: "certificates" },
+  ev_charger: { name: "EV charger", desc: "EV charging installation certificate (BS 7671 + IET Code of Practice).", icon: Plug, href: "/dashboard/certificates/new?type=ev_charger", need: "certificates" },
+  solar_pv: { name: "Solar PV", desc: "Solar photovoltaic installation certificate — DC string tests, inverter, MCS & DNO refs.", icon: Sun, href: "/dashboard/certificates/new?type=solar_pv", need: "certificates" },
+  battery_storage: { name: "Battery storage", desc: "Electrical energy storage system certificate — capacity, chemistry, location & protection.", icon: BatteryCharging, href: "/dashboard/certificates/new?type=battery_storage", need: "certificates" },
+  dno_notification: { name: "G98/G99 DNO notification", desc: "Notify the DNO of a generator / storage connection under EREC G98 / G99.", icon: Broadcast, href: "/dashboard/certificates/new?type=dno_notification", need: "certificates" },
+};
+
 const CATEGORIES: Category[] = [
   {
     title: "Quote & bill",
@@ -53,21 +68,10 @@ const CATEGORIES: Category[] = [
       { name: "Invoice", desc: "Create and send an invoice for payment.", icon: Receipt, href: "/dashboard/invoices/new", need: "view_financials" },
     ],
   },
-  {
-    title: "Certificates",
-    tools: [
-      { name: "EIC", desc: "Electrical Installation Certificate — certify new work or an addition.", icon: ShieldCheck, href: "/dashboard/certificates/new?type=eic", need: "certificates" },
-      { name: "EICR", desc: "Electrical Installation Condition Report — inspect and test an existing installation.", icon: ShieldCheck, href: "/dashboard/certificates/new?type=eicr", need: "certificates" },
-      { name: "Minor Works", desc: "Minor Electrical Installation Works Certificate for a single-circuit job.", icon: ShieldCheck, href: "/dashboard/certificates/new?type=meiwc", need: "certificates" },
-      { name: "PAT testing", desc: "Portable appliance inspection & test report — appliance register with pass/fail.", icon: ScanLine, href: "/dashboard/certificates/new?type=pat", need: "certificates" },
-      { name: "Fire alarm (BS 5839)", desc: "Fire detection & alarm system certificate — design/install/commission/periodic.", icon: Bell, href: "/dashboard/certificates/new?type=fire_alarm", need: "certificates" },
-      { name: "Emergency lighting (BS 5266)", desc: "Emergency lighting completion & periodic inspection certificate.", icon: Sun, href: "/dashboard/certificates/new?type=emergency_lighting", need: "certificates" },
-      { name: "EV charger", desc: "EV charging installation certificate (BS 7671 + IET Code of Practice).", icon: Plug, href: "/dashboard/certificates/new?type=ev_charger", need: "certificates" },
-      { name: "Solar PV", desc: "Solar photovoltaic installation certificate — DC string tests, inverter, MCS & DNO refs.", icon: Sun, href: "/dashboard/certificates/new?type=solar_pv", need: "certificates" },
-      { name: "Battery storage", desc: "Electrical energy storage system certificate — capacity, chemistry, location & protection.", icon: BatteryCharging, href: "/dashboard/certificates/new?type=battery_storage", need: "certificates" },
-      { name: "G98/G99 DNO notification", desc: "Notify the DNO of a generator / storage connection under EREC G98 / G99.", icon: Broadcast, href: "/dashboard/certificates/new?type=dno_notification", need: "certificates" },
-    ],
-  },
+  ...CERT_CATEGORIES.map((c) => ({
+    title: `Certificates · ${c.label}`,
+    tools: c.types.map((t) => CERT_TOOLS[t]),
+  })),
   {
     title: "Testing",
     tools: [
