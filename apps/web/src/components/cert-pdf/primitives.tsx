@@ -132,7 +132,7 @@ export function TitleBlock({
 /** A dark section bar heading (Section A, B …). */
 export function SectionBar({ letter, title }: { letter?: string; title: string }) {
   return (
-    <div className="mt-3 flex items-center gap-2 bg-gray-800 px-2 py-[3px] text-white">
+    <div data-cert-bar className="mt-3 flex items-center gap-2 bg-gray-800 px-2 py-[3px] text-white">
       {letter ? (
         <span className="flex h-[15px] w-[15px] items-center justify-center rounded-sm bg-white/20 text-[9px] font-bold">
           {letter}

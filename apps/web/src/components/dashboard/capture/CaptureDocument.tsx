@@ -40,8 +40,12 @@ type Props = Omit<ReviewHandlers, "onCheck"> & {
 const DOC_W = 900;
 /** Room on the right of the page for the tick and pen (wide screens). */
 const GUTTER = 64;
+/** A ticked part's tick: its size and inset at full page size (scaled with the page,
+ *  never below the minimums), and its tap area with a mouse and on a phone. */
+const TICK = { icon: 20, minIcon: 12, inset: 6, minInset: 3, hit: 28, touch: 32 };
 
-type Box = { top: number; left: number; width: number; height: number };
+/** `head`: the height of the dark section title bar the part opens with, if any. */
+type Box = { top: number; left: number; width: number; height: number; head: number };
 
 function useWide(): boolean {
   const [wide, setWide] = useState(true);
@@ -123,7 +127,9 @@ export default function CaptureDocument({
         const id = el.dataset.certPart!;
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) return;
-        (next[id] ??= []).push({ top: r.top - s.top, left: r.left - s.left, width: r.width, height: r.height });
+        const bar = el.firstElementChild?.matches("[data-cert-bar]") ? el.firstElementChild.getBoundingClientRect() : null;
+        const head = bar ? Math.max(0, bar.bottom - r.top) : 0;
+        (next[id] ??= []).push({ top: r.top - s.top, left: r.left - s.left, width: r.width, height: r.height, head });
       });
       setBoxes((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     };
@@ -236,29 +242,42 @@ export default function CaptureDocument({
               : [],
           )}
 
-          {/* Ticked parts: a green tick on the page, which reopens the part. */}
-          {Object.entries(boxes).flatMap(([id, bs]) =>
-            checkedSet.has(id) && id !== current && bs[0]
-              ? [
-                  <button
-                    key={`${id}-tick`}
-                    type="button"
-                    onClick={() => setEditingId(id)}
-                    className="absolute flex items-center justify-center rounded-full bg-white text-green-600 shadow-button transition-transform hover:scale-110"
-                    style={{
-                      top: bs[0].top + Math.min(4, bs[0].height / 4),
-                      left: bs[0].left + bs[0].width - 26,
-                      width: 22,
-                      height: 22,
-                    }}
-                    aria-label={`Checked: ${summaryOf(parts.find((p) => p.id === id)!, fields).eyebrow}. Reopen`}
-                    title="Change"
-                  >
-                    <CheckCircle className="h-[22px] w-[22px]" weight="fill" />
-                  </button>,
-                ]
-              : [],
-          )}
+          {/* Ticked parts: a green tick on the page, which reopens the part. The tick
+              scales with the page and sits just inside the top-right corner of the part,
+              below its section title bar (centred on a short circuit row); its tap
+              area fills that corner of the box, larger than the tick but never past
+              the box's edge. */}
+          {Object.entries(boxes).flatMap(([id, bs]) => {
+            const b = bs[0];
+            if (!checkedSet.has(id) || id === current || !b) return [];
+            const k = Math.min(1, scale);
+            const inset = Math.max(TICK.minInset, TICK.inset * k);
+            const size = Math.max(TICK.minIcon, TICK.icon * k);
+            const head = b.height - b.head >= size + 2 * inset ? b.head : 0;
+            const h = b.height - head;
+            const icon = Math.min(h - 2, size);
+            const top = h < icon * 2.5 ? (h - icon) / 2 : inset;
+            const hitW = Math.min(b.width, wide ? TICK.hit : TICK.touch);
+            const hitH = Math.min(h, hitW);
+            return [
+              <button
+                key={`${id}-tick`}
+                type="button"
+                onClick={() => setEditingId(id)}
+                className="group absolute focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+                style={{ top: b.top + head, left: b.left + b.width - hitW, width: hitW, height: hitH }}
+                aria-label={`Checked: ${summaryOf(parts.find((p) => p.id === id)!, fields).eyebrow}. Reopen`}
+                title="Change"
+              >
+                <span
+                  className="absolute rounded-full bg-white text-green-600 transition-transform group-hover:scale-110"
+                  style={{ top, right: inset, width: icon, height: icon }}
+                >
+                  <CheckCircle className="block h-full w-full" weight="fill" />
+                </span>
+              </button>,
+            ];
+          })}
 
           {/* The part being checked: outlined. */}
           {cur.map((b, i) => (
