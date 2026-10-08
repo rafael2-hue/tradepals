@@ -372,7 +372,7 @@ export default function CertificateEditor({
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                 <input
                   className="h-[42px] w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-ink/40"
                   placeholder="Location"
@@ -385,6 +385,17 @@ export default function CertificateEditor({
                   value={o.recommendation}
                   onChange={(e) => setObs(i, { recommendation: e.target.value })}
                 />
+                {/* Put right on the day: printed as "Rectified on site" on the certificate. */}
+                <button
+                  type="button"
+                  aria-pressed={Boolean(o.rectified)}
+                  onClick={() => setObs(i, { rectified: !o.rectified })}
+                  className={`h-[42px] min-w-[124px] justify-self-start whitespace-nowrap rounded-lg border px-3 text-[13px] font-medium transition-colors ${
+                    o.rectified ? "border-green-600 bg-green-50 text-green-700" : "border-line bg-paper text-muted hover:text-ink"
+                  }`}
+                >
+                  {o.rectified ? "Fixed on site ✓" : "Fixed on site"}
+                </button>
               </div>
             </div>
           ))}
