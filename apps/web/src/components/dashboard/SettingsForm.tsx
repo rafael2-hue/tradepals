@@ -29,8 +29,9 @@ type Initial = {
 };
 
 const FIELD =
-  "h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
-const LABEL = "text-[13px] font-medium text-muted";
+  "h-[40px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
+const LABEL = "text-[12px] text-faint";
+const H2 = "text-[14px] font-semibold text-ink";
 
 export default function SettingsForm({
   initial,
@@ -53,15 +54,15 @@ export default function SettingsForm({
     last_name: initial.last_name,
     phone: initial.phone,
   });
-  const [pPending, pStart] = useTransition();
+  const [pending, start] = useTransition();
 
-  // Branding
-  const [b, setB] = useState({
+  // Branding — remembered as loaded, so Save only writes it when it changed.
+  const [b0] = useState({
     invoice_brand_color: initial.invoice_brand_color || "#007aff",
     invoice_secondary_color: initial.invoice_secondary_color || "#0d0d0d",
     invoice_button_text: initial.invoice_button_text || "Pay now",
   });
-  const [bPending, bStart] = useTransition();
+  const [b, setB] = useState(b0);
 
   // WEB-479 — invoice/certificate branding fields (VAT · payment terms · scheme
   // registrations). The columns now exist on `electricians`, so these are read
@@ -77,167 +78,157 @@ export default function SettingsForm({
 
   const [copied, setCopied] = useState(false);
 
-  // Save actions live in the pinned PageHeader (rule #16); status goes through the
-  // one toast surface (rule #18), not inline "Saved ✓". Callable from the portaled
-  // header button (onClick) or the form's Enter-key submit — the event is optional.
-  function saveProfile(e?: React.FormEvent) {
+  // One Save, in the pinned PageHeader (rule #16; simplicity first, founder, 9 Oct 2026):
+  // the profile, then the branding when it changed. Status goes through the one toast
+  // surface (rule #18). Callable from the header button or the form's Enter-key submit.
+  function save(e?: React.FormEvent) {
     e?.preventDefault();
-    pStart(async () => {
+    start(async () => {
       const { error } = await updateProfile({ ...p, ...d });
-      if (error) toast.error(error);
-      else {
-        toast.success("Profile saved");
-        router.refresh();
+      if (error) {
+        toast.error(error);
+        return;
       }
-    });
-  }
-
-  function saveBranding(e?: React.FormEvent) {
-    e?.preventDefault();
-    bStart(async () => {
-      const { error } = await updateBranding(b);
-      if (error) toast.error(error);
-      else {
-        toast.success("Branding saved");
-        router.refresh();
+      if (canBranding && JSON.stringify(b) !== JSON.stringify(b0)) {
+        const r = await updateBranding(b);
+        if (r.error) {
+          toast.error(r.error);
+          return;
+        }
       }
+      toast.success("Saved");
+      router.refresh();
     });
   }
 
   return (
-    <div className="space-y-5">
-      {/* Company profile (WEB-412) */}
-      <form onSubmit={saveProfile} className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-        <h2 className="text-[14px] font-semibold text-ink">Company profile</h2>
-        <p className="mt-0.5 text-[13px] text-faint">Shown on your quotes, invoices and customer portal.</p>
-        <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5 sm:col-span-2">
-            <span className={LABEL}>Company name</span>
-            <input className={FIELD} value={p.business_name} onChange={(e) => setP({ ...p, business_name: e.target.value })} />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Company email</span>
-            <input className={FIELD} type="email" value={p.company_email} onChange={(e) => setP({ ...p, company_email: e.target.value })} />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Company phone</span>
-            <input className={FIELD} value={p.phone} onChange={(e) => setP({ ...p, phone: e.target.value })} />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Company number</span>
-            <input className={FIELD} value={p.company_number} onChange={(e) => setP({ ...p, company_number: e.target.value })} placeholder="Optional" />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>City based in</span>
-            <input className={FIELD} value={p.based_city} onChange={(e) => setP({ ...p, based_city: e.target.value })} placeholder="e.g. Manchester" />
-          </label>
-          <label className="flex flex-col gap-1.5 sm:col-span-2">
-            <span className={LABEL}>City / area operated in</span>
-            <input className={FIELD} value={p.operating_city} onChange={(e) => setP({ ...p, operating_city: e.target.value })} placeholder="e.g. Greater Manchester" />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Your first name</span>
-            <input className={FIELD} value={p.first_name} onChange={(e) => setP({ ...p, first_name: e.target.value })} />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Your last name</span>
-            <input className={FIELD} value={p.last_name} onChange={(e) => setP({ ...p, last_name: e.target.value })} />
-          </label>
-        </div>
+    <>
+      <form onSubmit={save} className="space-y-10">
+        {/* Company profile (WEB-412) */}
+        <section>
+          <h2 className={H2}>Company profile</h2>
+          <p className="mt-0.5 text-[13px] text-faint">Shown on your quotes, invoices and customer portal.</p>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 sm:col-span-2">
+              <span className={LABEL}>Company name</span>
+              <input className={FIELD} value={p.business_name} onChange={(e) => setP({ ...p, business_name: e.target.value })} />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Company email</span>
+              <input className={FIELD} type="email" value={p.company_email} onChange={(e) => setP({ ...p, company_email: e.target.value })} />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Company phone</span>
+              <input className={FIELD} value={p.phone} onChange={(e) => setP({ ...p, phone: e.target.value })} />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Company number</span>
+              <input className={FIELD} value={p.company_number} onChange={(e) => setP({ ...p, company_number: e.target.value })} placeholder="Optional" />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>City based in</span>
+              <input className={FIELD} value={p.based_city} onChange={(e) => setP({ ...p, based_city: e.target.value })} placeholder="e.g. Manchester" />
+            </label>
+            <label className="flex flex-col gap-1 sm:col-span-2">
+              <span className={LABEL}>City / area operated in</span>
+              <input className={FIELD} value={p.operating_city} onChange={(e) => setP({ ...p, operating_city: e.target.value })} placeholder="e.g. Greater Manchester" />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Your first name</span>
+              <input className={FIELD} value={p.first_name} onChange={(e) => setP({ ...p, first_name: e.target.value })} />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Your last name</span>
+              <input className={FIELD} value={p.last_name} onChange={(e) => setP({ ...p, last_name: e.target.value })} />
+            </label>
+          </div>
+        </section>
 
         {/* WEB-479 — VAT · payment terms · scheme registrations. Persisted to
             `electricians` and saved together with the rest of the profile; VAT
             flows onto the generated invoice PDF (WEB-411). */}
-        <div className="mt-6">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-[12px] font-medium text-muted">Invoice &amp; certificate details</span>
-          </div>
-          <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <label className="flex flex-col gap-1.5">
+        <section>
+          <h2 className={H2}>Invoices and certificates</h2>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1">
               <span className={LABEL}>VAT number</span>
               <input className={FIELD} value={d.vat_number} onChange={(e) => setD({ ...d, vat_number: e.target.value })} placeholder="e.g. GB123456789" />
             </label>
-            <label className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1">
               <span className={LABEL}>Payment terms</span>
               <input className={FIELD} value={d.payment_terms} onChange={(e) => setD({ ...d, payment_terms: e.target.value })} placeholder="e.g. Payment due within 14 days" />
             </label>
-            <label className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1">
               <span className={LABEL}>NICEIC registration</span>
               <input className={FIELD} value={d.niceic_number} onChange={(e) => setD({ ...d, niceic_number: e.target.value })} placeholder="Optional" />
             </label>
-            <label className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1">
               <span className={LABEL}>NAPIT registration</span>
               <input className={FIELD} value={d.napit_number} onChange={(e) => setD({ ...d, napit_number: e.target.value })} placeholder="Optional" />
             </label>
-            <label className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1">
               <span className={LABEL}>Stroma registration</span>
               <input className={FIELD} value={d.stroma_number} onChange={(e) => setD({ ...d, stroma_number: e.target.value })} placeholder="Optional" />
             </label>
           </div>
-        </div>
-        {/* Save profile lives in the pinned header (rule #16), not at the card bottom. */}
+        </section>
+
+        {/* Invoice branding */}
+        <section>
+          <h2 className={H2}>Invoice branding</h2>
+          <p className="mt-0.5 text-[13px] text-faint">
+            How your invoices and pay page look.{canBranding ? "" : " Ask an admin to change these."}
+          </p>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Brand colour</span>
+              <div className="flex items-center gap-2">
+                <input type="color" disabled={!canBranding} value={b.invoice_brand_color} onChange={(e) => setB({ ...b, invoice_brand_color: e.target.value })} className="h-[40px] w-11 shrink-0 rounded-lg border border-line bg-canvas disabled:opacity-50" />
+                <input disabled={!canBranding} className={FIELD} value={b.invoice_brand_color} onChange={(e) => setB({ ...b, invoice_brand_color: e.target.value })} />
+              </div>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Secondary colour</span>
+              <div className="flex items-center gap-2">
+                <input type="color" disabled={!canBranding} value={b.invoice_secondary_color} onChange={(e) => setB({ ...b, invoice_secondary_color: e.target.value })} className="h-[40px] w-11 shrink-0 rounded-lg border border-line bg-canvas disabled:opacity-50" />
+                <input disabled={!canBranding} className={FIELD} value={b.invoice_secondary_color} onChange={(e) => setB({ ...b, invoice_secondary_color: e.target.value })} />
+              </div>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Pay button text</span>
+              <input disabled={!canBranding} className={FIELD} value={b.invoice_button_text} onChange={(e) => setB({ ...b, invoice_button_text: e.target.value })} />
+            </label>
+          </div>
+        </section>
+
         <HeaderSlot>
-          <button type="button" onClick={() => saveProfile()} disabled={pPending} title="Save profile" className={buttonClass("primary")}>
-            {pPending ? "Saving…" : "Save profile"}
+          <button type="button" onClick={() => save()} disabled={pending} title="Save" className={buttonClass("primary")}>
+            {pending ? "Saving…" : "Save"}
           </button>
         </HeaderSlot>
       </form>
 
       {/* Your quote link */}
-      <div className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-        <h2 className="text-[14px] font-semibold text-ink">Your quote link</h2>
+      <section>
+        <h2 className={H2}>Your quote link</h2>
         <p className="mt-0.5 text-[13px] text-faint">Share this so customers can self-quote.</p>
         <div className="mt-3 flex items-center gap-2">
-          <code className="flex-1 truncate rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-ink">{quoteUrl}</code>
+          <code className="flex-1 truncate rounded-lg border border-line bg-canvas px-3 py-2.5 text-[13px] text-ink">{quoteUrl}</code>
           <button
+            type="button"
             onClick={() => {
               navigator.clipboard.writeText(`https://${quoteUrl}`).then(() => {
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1800);
               });
             }}
-            className="flex h-[42px] items-center gap-2 rounded-xl px-3.5 text-[13px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink"
+            className="flex h-[40px] items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink"
           >
             {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
             {copied ? "Copied" : "Copy"}
           </button>
         </div>
-      </div>
-
-      {/* Invoice branding */}
-      <form onSubmit={saveBranding} className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-        <h2 className="text-[14px] font-semibold text-ink">Invoice branding</h2>
-        <p className="mt-0.5 text-[13px] text-faint">
-          How your invoices + pay page look.{canBranding ? "" : " Ask an admin to change these."}
-        </p>
-        <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Brand colour</span>
-            <div className="flex items-center gap-2">
-              <input type="color" disabled={!canBranding} value={b.invoice_brand_color} onChange={(e) => setB({ ...b, invoice_brand_color: e.target.value })} className="h-[46px] w-12 rounded-xl border border-line bg-canvas disabled:opacity-50" />
-              <input disabled={!canBranding} className={FIELD} value={b.invoice_brand_color} onChange={(e) => setB({ ...b, invoice_brand_color: e.target.value })} />
-            </div>
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Secondary colour</span>
-            <div className="flex items-center gap-2">
-              <input type="color" disabled={!canBranding} value={b.invoice_secondary_color} onChange={(e) => setB({ ...b, invoice_secondary_color: e.target.value })} className="h-[46px] w-12 rounded-xl border border-line bg-canvas disabled:opacity-50" />
-              <input disabled={!canBranding} className={FIELD} value={b.invoice_secondary_color} onChange={(e) => setB({ ...b, invoice_secondary_color: e.target.value })} />
-            </div>
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Pay button text</span>
-            <input disabled={!canBranding} className={FIELD} value={b.invoice_button_text} onChange={(e) => setB({ ...b, invoice_button_text: e.target.value })} />
-          </label>
-        </div>
-        {canBranding ? (
-          <HeaderSlot>
-            <button type="button" onClick={() => saveBranding()} disabled={bPending} title="Save branding" className={buttonClass("primary")}>
-              {bPending ? "Saving…" : "Save branding"}
-            </button>
-          </HeaderSlot>
-        ) : null}
-      </form>
-    </div>
+      </section>
+    </>
   );
 }

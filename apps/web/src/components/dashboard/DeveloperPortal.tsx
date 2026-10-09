@@ -149,8 +149,8 @@ export default function DeveloperPortal({
       ) : null}
 
       {/* Create */}
-      <section className="rounded-[18px] border border-line bg-paper p-5">
-        <h2 className="text-[13px] font-semibold text-ink">Create an API key</h2>
+      <section>
+        <h2 className="text-[14px] font-semibold text-ink">Create an API key</h2>
         <p className="mt-1 text-[13px] text-muted">
           Keys are scoped and can be revoked any time. Choose only what the integration needs.
         </p>
@@ -200,7 +200,7 @@ export default function DeveloperPortal({
 
       {/* Keys list */}
       <section>
-        <h2 className="mb-3 text-[13px] font-semibold text-ink">Your keys</h2>
+        <h2 className="mb-3 text-[14px] font-semibold text-ink">Your keys</h2>
         {active.length === 0 && revoked.length === 0 ? (
           <p className="rounded-[18px] border border-dashed border-line bg-paper px-5 py-8 text-center text-[13px] text-faint">
             No keys yet. Create one above to start building.
@@ -264,9 +264,9 @@ export default function DeveloperPortal({
 
       {/* Docs */}
       <section className="space-y-5">
-        <h2 className="text-[13px] font-semibold text-ink">Documentation</h2>
+        <h2 className="text-[14px] font-semibold text-ink">Documentation</h2>
 
-        <div className="rounded-[18px] border border-line bg-paper p-5">
+        <div>
           <h3 className="text-[13px] font-semibold text-ink">Quickstart</h3>
           <p className="mt-1 mb-3 text-[13px] text-muted">
             Authenticate with your key as a bearer token. All reads are scoped to your account.
@@ -275,7 +275,7 @@ export default function DeveloperPortal({
   -H "Authorization: Bearer YOUR_KEY"`}</Code>
         </div>
 
-        <div className="rounded-[18px] border border-line bg-paper p-5">
+        <div>
           <h3 className="text-[13px] font-semibold text-ink">Resources</h3>
           <div className="mt-3 overflow-hidden rounded-xl border border-line">
             <table className="w-full text-left text-[13px]">
@@ -302,7 +302,7 @@ export default function DeveloperPortal({
           </p>
         </div>
 
-        <div className="rounded-[18px] border border-line bg-paper p-5">
+        <div>
           <h3 className="text-[13px] font-semibold text-ink">Webhooks</h3>
           <p className="mt-1 mb-3 text-[13px] text-muted">
             Register an HTTPS endpoint (needs a <code className="font-mono">webhooks:write</code> key) and
@@ -322,7 +322,7 @@ export default function DeveloperPortal({
           </p>
         </div>
 
-        <div className="rounded-[18px] border border-line bg-paper p-5">
+        <div>
           <h3 className="text-[13px] font-semibold text-ink">MCP server (AI assistants)</h3>
           <p className="mt-1 mb-3 text-[13px] text-muted">
             Connect Claude, ChatGPT or Gemini to your account. Add this remote MCP server with your key:

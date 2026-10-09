@@ -76,7 +76,7 @@ export default function LogoUpload({
   invoiceUrl: string | null;
 }) {
   return (
-    <div className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
+    <section>
       <h2 className="text-[14px] font-semibold text-ink">Photo &amp; logos</h2>
       <p className="mt-0.5 text-[13px] text-faint">
         PNG, JPG or WebP, up to 5MB. Your photo shows next to your name across the team; logos appear on invoices + quotes.
@@ -86,6 +86,6 @@ export default function LogoUpload({
         <Slot label="Company logo" kind="company" url={companyUrl} />
         <Slot label="Invoice logo" kind="invoice" url={invoiceUrl} />
       </div>
-    </div>
+    </section>
   );
 }

@@ -65,9 +65,10 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
   }
 
   return (
-    <div className="space-y-5">
-      <section className="rounded-[18px] border border-dashed border-line bg-paper p-5">
-        <h2 className="text-[13px] font-semibold text-ink">Create a template</h2>
+    <div className="space-y-10">
+      {/* Straight on the canvas, no boxes (simplicity first, founder, 9 Oct 2026). */}
+      <section>
+        <h2 className="text-[14px] font-semibold text-ink">Create a template</h2>
         <p className="mt-0.5 text-[13px] text-faint">
           Upload a blank certificate / form — we detect its fillable fields so you can reuse the layout. Fill it in on the app.
         </p>
@@ -75,23 +76,23 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
         <button
           onClick={() => fileRef.current?.click()}
           disabled={busy}
-          className="mt-3 inline-flex h-[44px] items-center gap-2 rounded-full bg-primary px-5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-60"
+          className="mt-3 inline-flex h-[40px] items-center gap-2 rounded-lg bg-primary px-5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload a blank form
         </button>
         {error ? <p className="mt-3 text-[13px] text-red-600">{error}</p> : null}
       </section>
 
-      <section className="overflow-hidden rounded-[18px] border border-line bg-paper">
-        <h2 className="px-5 pt-5 text-[13px] font-semibold text-ink">
-          My templates <span className="text-faint">· {blueprints.length}</span>
+      <section>
+        <h2 className="text-[14px] font-semibold text-ink">
+          My templates <span className="font-normal text-faint">{blueprints.length}</span>
         </h2>
         {blueprints.length === 0 ? (
-          <p className="px-5 py-8 text-center text-[13px] text-faint">No templates yet. Upload a blank form to create one.</p>
+          <p className="mt-2 text-[13px] text-faint">No templates yet.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-line">
+          <ul className="mt-2 divide-y divide-line">
             {blueprints.map((b) => (
-              <li key={b.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
+              <li key={b.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   {editingId === b.id ? (
                     <div className="flex items-center gap-2">

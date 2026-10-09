@@ -42,8 +42,9 @@ const LIST_W_MIN = 240;
 const LIST_W_MAX = 640;
 
 /**
- * Per-source tag (WEB-164): a small icon + label so the owner can tell at a glance
- * where each item came from. Distinct icon + muted tint (never blue — money-only).
+ * Per-source mark (WEB-164): a small icon so the owner can tell at a glance where each
+ * item came from. Distinct icon + muted tint (never blue — money-only). Simplicity first
+ * (founder, 9 Oct 2026): the icon alone, the label is its accessible name.
  */
 const SOURCE_META: Record<InboxSource, { label: string; Icon: typeof Mail; tint: string }> = {
   note: { label: "Job note", Icon: StickyNote, tint: "text-amber-600" },
@@ -58,27 +59,24 @@ const SOURCE_META: Record<InboxSource, { label: string; Icon: typeof Mail; tint:
 function SourceIcon({ source, className = "h-3.5 w-3.5 shrink-0" }: { source: InboxSource; className?: string }) {
   if (source === "gmail") {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src="/icons/google.svg" alt="" className={className} />;
+    return <img src="/icons/google.svg" alt={SOURCE_META.gmail.label} title={SOURCE_META.gmail.label} className={className} />;
   }
   const m = SOURCE_META[source];
-  return <m.Icon className={`${className} ${m.tint}`} />;
+  return <m.Icon role="img" aria-label={m.label} className={`${className} ${m.tint}`} />;
 }
 
 function SourceTag({ source, time, author }: { source: InboxSource; time?: string; author?: { name: string } }) {
-  const m = SOURCE_META[source];
   return (
     <span className="flex items-center gap-1.5 text-[11px] text-faint">
       <SourceIcon source={source} />
-      <span>{m.label}</span>
-      {/* Note author as the 3rd element (WEB-196) — avatar + name between label and time. */}
+      {/* Note author (WEB-196) — avatar + name between the icon and the time. */}
       {author ? (
         <>
-          <span>·</span>
           <Avatar name={author.name} size="xs" />
           <span>{author.name}</span>
         </>
       ) : null}
-      {time ? <span>· {time}</span> : null}
+      {time ? <span>{author ? `· ${time}` : time}</span> : null}
     </span>
   );
 }
@@ -893,7 +891,6 @@ export default function InboxView({
               </p>
             ) : (
               visible.map((t) => {
-                const sm = SOURCE_META[t.source];
                 const selected = selectedEmails.has(t.key);
                 return (
                   <div
@@ -935,8 +932,7 @@ export default function InboxView({
                       <div className="flex min-w-0 items-center gap-1.5">
                         <SourceIcon source={t.source} />
                         <span className="truncate text-[13px] text-muted lg:text-[12px]">
-                          <span className="text-faint max-lg:hidden">{sm.label}</span>
-                          {t.preview ? <><span className="max-lg:hidden"> · </span>{t.preview}</> : ""}
+                          {t.preview}
                         </span>
                         {t.kind === "email" && t.threadId ? <LinkBadge state={linkMap[t.threadId]} /> : null}
                       </div>

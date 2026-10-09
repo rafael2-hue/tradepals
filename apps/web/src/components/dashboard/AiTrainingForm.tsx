@@ -20,13 +20,13 @@ const HBTN_PRIMARY =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-medium text-white hover:bg-primary-hover disabled:opacity-50";
 
 const FIELD =
-  "h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
-const LABEL = "text-[13px] font-medium text-muted";
+  "h-[40px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
+const LABEL = "text-[12px] text-faint";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-      <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
+    <section>
+      <h2 className="text-[14px] font-semibold text-ink">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -131,7 +131,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="max-w-[720px] space-y-10">
       <Section title="How you charge">
         <div className="grid gap-4 sm:grid-cols-3">
           {RATE_FIELDS.map((f) => (

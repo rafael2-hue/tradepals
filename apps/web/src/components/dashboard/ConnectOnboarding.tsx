@@ -71,8 +71,8 @@ export default function ConnectOnboarding({
   const num = (v: string) => (v === "" ? 0 : Number(v));
 
   return (
-    <div className="rounded-[18px] border border-line bg-paper p-5">
-      <h2 className="text-[13px] font-semibold text-ink">{alreadyEnabled ? "Payouts" : "Set up payouts"}</h2>
+    <section>
+      <h2 className="text-[14px] font-semibold text-ink">{alreadyEnabled ? "Payouts" : "Set up payouts"}</h2>
       <p className="mt-1 text-[13px] text-faint">
         {alreadyEnabled
           ? "Your Stripe Connect account is set up. Re-submit to update your details."
@@ -80,7 +80,7 @@ export default function ConnectOnboarding({
       </p>
 
       {/* The setup action lives in the pinned header (rule #16). Opening it reveals
-          the form below; the form's own Submit / Cancel stay in the card. */}
+          the form below; the form's own Submit / Cancel stay with it. */}
       {!open ? (
         <HeaderSlot>
           <button onClick={() => setOpen(true)} title={alreadyEnabled ? "Update bank details" : "Set up payouts"} className={buttonClass("primary")}>
@@ -126,6 +126,6 @@ export default function ConnectOnboarding({
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

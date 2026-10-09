@@ -19,13 +19,14 @@ export function SettingsShell({ title, children }: { title: string; children: Re
         title={title}
         actions={<HeaderSlotTarget />}
       >
-        <div className="space-y-5">{children}</div>
+        <div className="max-w-[720px] space-y-10 pb-6">{children}</div>
       </Page>
     </HeaderSlotProvider>
   );
 }
 
-/** A grouped card on a settings tab — white surface, subtle border (design #12). */
+/** A group on a settings tab — a heading and its rows, straight on the canvas; spacing
+ *  separates one group from the next (simplicity first, founder, 9 Oct 2026). */
 export function SettingsSection({
   title,
   description,
@@ -36,7 +37,7 @@ export function SettingsSection({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[18px] border border-line bg-paper p-4 sm:p-6">
+    <section>
       {title ? <h2 className="text-[14px] font-semibold text-ink">{title}</h2> : null}
       {description ? <p className="mt-0.5 text-[13px] text-faint">{description}</p> : null}
       <div className={title || description ? "mt-4" : ""}>{children}</div>

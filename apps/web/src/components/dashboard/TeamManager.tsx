@@ -342,22 +342,22 @@ export default function TeamManager({
   const others = staff.filter((m) => !m.is_self).length;
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Invite */}
-      <section className="rounded-[18px] border border-line bg-paper p-4 sm:p-5">
-        <h2 className="text-[13px] font-semibold text-ink">Invite a team member</h2>
+    <div className="flex flex-col gap-10">
+      {/* Invite — straight on the canvas, no box (simplicity first, founder, 9 Oct 2026). */}
+      <section>
+        <h2 className="text-[14px] font-semibold text-ink">Invite a team member</h2>
         <form onSubmit={submitInvite} className="mt-3 grid grid-cols-[1fr_auto] gap-2.5 sm:flex sm:flex-row sm:flex-wrap sm:items-center">
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@business.co.uk"
-            className="h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper max-sm:col-span-2 max-sm:text-[16px] sm:w-auto sm:min-w-[240px] sm:flex-1"
+            className="h-[40px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper max-sm:col-span-2 max-sm:text-[16px] sm:w-auto sm:min-w-[240px] sm:flex-1"
           />
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as "employee" | "admin")}
-            className="h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper sm:w-auto"
+            className="h-[40px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper sm:w-auto"
           >
             <option value="employee">Employee</option>
             <option value="admin">Admin</option>
@@ -365,7 +365,7 @@ export default function TeamManager({
           <button
             type="submit"
             disabled={invitePending || !email.trim()}
-            className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-60 sm:w-auto"
+            className="inline-flex h-[40px] w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-60 sm:w-auto"
           >
             <UserPlus className="h-4 w-4" /> {invitePending ? "Sending…" : <>Send<span className="max-sm:hidden"> invite</span></>}
           </button>
@@ -376,14 +376,12 @@ export default function TeamManager({
         </p>
       </section>
 
-      {/* Pending invites — always visible (WEB-240) */}
-      <section className={`rounded-[18px] border border-line bg-paper p-4 sm:p-5 ${invites.length === 0 ? "max-md:hidden" : ""}`}>
-        <h2 className="text-[13px] font-semibold text-ink">
-          Pending invites <span className="text-faint">· {invites.length}</span>
-        </h2>
-        {invites.length === 0 ? (
-          <p className="mt-2 text-[13px] text-faint">No pending invites.</p>
-        ) : (
+      {/* Pending invites (WEB-240) — shown while there are any. */}
+      {invites.length > 0 ? (
+        <section>
+          <h2 className="text-[14px] font-semibold text-ink">
+            Pending invites <span className="font-normal text-faint">{invites.length}</span>
+          </h2>
           <ul className="mt-3 divide-y divide-line">
             {invites.map((inv) => (
               <li key={inv.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 first:pt-0 last:pb-0">
@@ -415,8 +413,8 @@ export default function TeamManager({
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      ) : null}
 
       {/* Roster — first on phones: the people are what you open this page for. */}
       <section className="max-md:order-first">
@@ -456,11 +454,11 @@ export default function TeamManager({
           </table>
         </div>
         {others === 0 ? (
-          <div className="mt-3 flex flex-col items-center justify-center rounded-2xl border border-line px-6 py-10 text-center">
+          <div className="mt-3 flex flex-col items-center justify-center px-6 py-10 text-center">
             <Users className="h-7 w-7 text-faint" />
             <p className="mt-3 text-[14px] font-medium text-ink">No team members yet</p>
             <p className="mt-1 max-w-sm text-[13px] text-faint">
-              It&apos;s just you so far. Invite your first team member using the form above — employees can be given access per capability.
+              It&apos;s just you so far. Invite someone above.
             </p>
           </div>
         ) : null}

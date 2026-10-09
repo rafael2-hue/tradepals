@@ -42,14 +42,14 @@ export default function AccountActions({ email }: { email: string }) {
   }
 
   const FIELD =
-    "h-[44px] w-full rounded-xl border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
+    "h-[40px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-10">
       {/* Change password — the "Update password" action lives in the pinned header
-          (rule #16); the inputs stay in the card. */}
-      <div className="rounded-[18px] border border-line bg-paper p-5">
-        <h2 className="text-[13px] font-semibold text-ink">Change password</h2>
+          (rule #16); the inputs stay here. */}
+      <section>
+        <h2 className="text-[14px] font-semibold text-ink">Change password</h2>
         <div className="mt-3 flex flex-col gap-2.5">
           <input
             type="password"
@@ -79,11 +79,11 @@ export default function AccountActions({ email }: { email: string }) {
             {pwPending ? "Saving…" : "Update password"}
           </button>
         </HeaderSlot>
-      </div>
+      </section>
 
       {/* Delete account */}
-      <div className="rounded-[18px] border border-red-200 bg-paper p-5">
-        <h2 className="text-[13px] font-semibold text-red-700">Delete account</h2>
+      <section>
+        <h2 className="text-[14px] font-semibold text-red-700">Delete account</h2>
         <p className="mt-1 text-[13px] text-muted">
           Permanently deletes your account and data. This can&apos;t be undone. Type{" "}
           <span className="font-medium text-ink">{email}</span> to confirm.
@@ -100,13 +100,13 @@ export default function AccountActions({ email }: { email: string }) {
           <button
             onClick={removeAccount}
             disabled={delPending || confirmEmail.trim().toLowerCase() !== email.toLowerCase()}
-            className="h-[44px] self-start rounded-xl bg-red-600 px-5 text-[13px] font-medium text-white hover:bg-red-700 disabled:opacity-50"
+            className={buttonClass("danger", "self-start max-sm:h-9 max-sm:px-4 max-sm:text-[13px]")}
           >
             {delPending ? "Deleting…" : "Delete my account"}
           </button>
           {delError ? <p className="text-[13px] text-red-600">{delError}</p> : null}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

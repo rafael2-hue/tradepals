@@ -25,7 +25,7 @@ export default async function ProfilePage() {
 
   return (
     <SettingsShell title="Profile">
-      <div className="flex items-center gap-4 rounded-[18px] border border-line bg-paper p-6">
+      <div className="flex items-center gap-4">
         <Avatar name={row.business_name ?? ctx.businessName} src={row.logo_url ?? ctx.logoUrl} size="md" />
         <div className="min-w-0">
           <p className="text-[15px] font-semibold text-ink">{row.business_name || "Your business"}</p>
