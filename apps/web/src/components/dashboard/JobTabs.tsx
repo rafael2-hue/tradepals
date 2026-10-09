@@ -22,19 +22,15 @@ export default function JobTabs({
   quote,
   invoice,
   certificate,
-  parts,
   photos,
   notes,
-  activity,
 }: {
   overview: React.ReactNode;
   quote: React.ReactNode;
   invoice: React.ReactNode;
   certificate: React.ReactNode;
-  parts: React.ReactNode;
   photos: React.ReactNode;
   notes: React.ReactNode;
-  activity: React.ReactNode;
 }) {
   const ctx = useJobTabs();
   const [localActive, setLocalActive] = useState<Tab>("Overview");
@@ -45,10 +41,8 @@ export default function JobTabs({
     Quote: quote,
     Invoice: invoice,
     Certificate: certificate,
-    Parts: parts,
     Photos: photos,
     Notes: notes,
-    Activity: activity,
   };
 
   return (

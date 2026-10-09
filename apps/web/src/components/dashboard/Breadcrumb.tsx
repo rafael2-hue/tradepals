@@ -14,7 +14,7 @@ import { NAV_ICON } from "@/lib/nav";
  */
 export type Crumb = { label: string; href?: string };
 
-export default function Breadcrumb({ items }: { items: Crumb[] }) {
+export default function Breadcrumb({ items, mobileTitle = true }: { items: Crumb[]; mobileTitle?: boolean }) {
   const pathname = usePathname();
 
   // Phones and tablets: a plain page title, like a native app — the last crumb, big,
@@ -22,7 +22,21 @@ export default function Breadcrumb({ items }: { items: Crumb[] }) {
   // labels with no page ("Workspace") are left out; the tab bar does that job.
   const current = items[items.length - 1];
   const parent = [...items.slice(0, -1)].reverse().find((c) => c.href);
-  const mobile = (
+  // A record page that heads itself with its own (editable) title asks for just the way
+  // back on phones — "‹ Jobs" — so the name isn't said twice.
+  const mobile = !mobileTitle ? (
+    <div className="flex min-w-0 items-center lg:hidden">
+      {parent?.href ? (
+        <Link
+          href={parent.href}
+          className="-ml-2 flex h-9 items-center gap-0.5 rounded-full pl-1 pr-3 text-[16px] font-medium text-ink transition-colors hover:bg-ink/5 active:bg-ink/10"
+        >
+          <ChevronLeft className="h-5 w-5" />
+          {parent.label}
+        </Link>
+      ) : null}
+    </div>
+  ) : (
     <div className="flex min-w-0 items-center gap-1 lg:hidden">
       {parent?.href ? (
         <Link

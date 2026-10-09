@@ -17,6 +17,7 @@ export default function PageHeader({
   tabs,
   actions,
   create,
+  mobileTitle = true,
 }: {
   breadcrumb: Crumb[];
   title: string;
@@ -24,6 +25,8 @@ export default function PageHeader({
   tabs?: React.ReactNode;
   actions?: React.ReactNode;
   create?: { href: string; label: string };
+  /** false: on phones show only "‹ Parent" (the page heads itself with its own title). */
+  mobileTitle?: boolean;
 }) {
   return (
     <header className="shrink-0">
@@ -37,7 +40,7 @@ export default function PageHeader({
         {/* Sub-page tabs wrap under the breadcrumb when there isn't room beside it
             (phones), instead of squeezing the page name down to "I…". */}
         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2">
-          <Breadcrumb items={breadcrumb} />
+          <Breadcrumb items={breadcrumb} mobileTitle={mobileTitle} />
           {titleAccessory}
           {tabs}
         </div>

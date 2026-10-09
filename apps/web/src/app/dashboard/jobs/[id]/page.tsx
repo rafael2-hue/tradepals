@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Star } from "@/lib/icons";
+import { ChevronDown } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getJob, getJobEvents, getLinkedCerts, listStaff, listAccountMembers, listLinkableCerts } from "@/lib/jobs";
@@ -33,7 +33,6 @@ import JobInvoiceOverlay from "@/components/dashboard/JobInvoiceOverlay";
 import JobProofOfWork from "@/components/dashboard/JobProofOfWork";
 import JobTabs from "@/components/dashboard/JobTabs";
 import { JobTabsProvider } from "@/components/dashboard/JobTabsContext";
-import PartsPanel from "@/components/dashboard/PartsPanel";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +53,15 @@ const SECTION = "text-[13px] font-semibold text-ink";
 function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(n);
 }
+
+/** Where a job came from, in words, for the faint line under its description. Jobs
+ *  added by hand (or with no source) say nothing. */
+const SOURCE_LINE: Record<string, string> = {
+  phone: "Came in by phone.",
+  web: "Came in through your website.",
+  referral: "Came in through a referral.",
+  network: "Came in through the TradePals network.",
+};
 
 function fmtDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
@@ -200,7 +208,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       <PageHeader
         breadcrumb={[{ label: "Workspace" }, { label: "Jobs", href: "/dashboard/jobs" }, { label: displayName }]}
         title={displayName}
-        titleAccessory={<span className="text-[13px] capitalize text-faint">{job.source} job</span>}
+        mobileTitle={false}
         actions={<JobRecordMenu jobId={job.id} />}
       />
 
@@ -221,10 +229,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   "use server";
                   await updateJobFields(id, { jobSummary: v });
                 }}
-                className="-ml-1 text-[17px] font-semibold tracking-[-0.01em] text-ink"
+                className="-ml-1 text-[17px] font-semibold tracking-[-0.01em] text-ink max-lg:text-[24px] max-lg:font-bold max-lg:tracking-[-0.02em]"
               />
               <StatusBadge kind={statusMeta.kind} label={statusMeta.label} tint={statusMeta.tint} />
-              <Star className="h-3.5 w-3.5 shrink-0 text-faint" aria-hidden />
             </div>
 
             {canViewMoney ? (
@@ -279,7 +286,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           ) : null}
         </div>
 
-        {/* The tab row — Overview · Quote · Invoice · Certificate · Photos · Notes · Activity. */}
+        {/* The tab row — Overview · Quote · Invoice · Certificate · Photos · Notes. */}
         <div className="mt-5">
           <JobTabsProvider>
             <JobTabs
@@ -289,7 +296,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               overview={
                 <div className="space-y-7">
                   <section>
-                    <h3 className={SECTION}>Properties</h3>
+                    <h3 className={SECTION}>Details</h3>
                     <div className="mt-2.5">
                       {/* Inline-editable exactly as before (WEB-210/212) — only the flow
                           changed: 3 columns across the canvas, not a 360px rail. */}
@@ -317,7 +324,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   </section>
 
                   <section>
-                    <h3 className={SECTION}>Job description</h3>
+                    <h3 className={SECTION}>Description</h3>
                     <div className="mt-2.5 max-w-[95ch]">
                       <InlineField
                         value={job.description ?? ""}
@@ -331,6 +338,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                       />
                     </div>
                   </section>
+                  {SOURCE_LINE[(job.source ?? "").toLowerCase()] ? (
+                    <p className="text-[12px] text-faint">{SOURCE_LINE[(job.source ?? "").toLowerCase()]}</p>
+                  ) : null}
                 </div>
               }
               quote={
@@ -464,7 +474,6 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 )
               }
               certificate={<JobCertificates jobId={job.id} certs={certRows} linkableCerts={linkableCerts} />}
-              parts={<PartsPanel scope="job" />}
               photos={
                 <div className="space-y-6">
                   {job.photos.length > 0 ? (
@@ -499,11 +508,18 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               notes={
                 <div className="max-w-[95ch]">
                   <JobNotes jobId={job.id} legacyNotes={job.notes} authoredNotes={authoredNotes} />
-                </div>
-              }
-              activity={
-                <div className="max-w-[95ch]">
-                  <JobActivity events={events} />
+                  {/* What happened to the job and when — folded away under the notes. */}
+                  {events.length > 0 ? (
+                    <details className="group mt-8">
+                      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full py-1 text-[13px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                        History
+                        <ChevronDown className="h-3.5 w-3.5 text-faint transition-transform group-open:rotate-180" />
+                      </summary>
+                      <div className="mt-3">
+                        <JobActivity events={events} />
+                      </div>
+                    </details>
+                  ) : null}
                 </div>
               }
             />

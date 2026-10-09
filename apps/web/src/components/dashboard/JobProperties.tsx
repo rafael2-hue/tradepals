@@ -195,6 +195,9 @@ export default function JobProperties({
   const [pending, start] = useTransition();
   const [labels, setLabels] = useState<string[]>(initialLabels);
   const [draft, setDraft] = useState("");
+  // Optional details show once they have a value, or all of them under More details.
+  const [allDetails, setAllDetails] = useState(false);
+  const show = (has: boolean) => allDetails || has;
 
   // Optimistic assignee (WEB-271) — reflect the pick instantly, then sync from the
   // server props after refresh/realtime (keep our name if the server can't resolve it).
@@ -253,6 +256,8 @@ export default function JobProperties({
 
   return (
     <dl className={LAYOUT[layout]}>
+      {/* Simplicity first (founder, 9 Oct 2026): the four details every job needs are
+          always here; the rest show once they have a value, or under More details. */}
       {/* Status — settable work stage (WEB-188) */}
       <Row label="Status">
         <Menu>
@@ -273,48 +278,18 @@ export default function JobProperties({
         </Menu>
       </Row>
 
-      {/* Priority */}
-      <Row label="Priority">
+      {/* Customer — pick an existing contact or create one inline (WEB-447). Always
+          offers an affordance: the row read "" on an account with no contacts. */}
+      <Row label="Customer">
         <Menu>
           <MenuButton className={TRIGGER} disabled={pending}>
-            <PriorityBadge level={toLevel(priority)} size="sm" />
+            {customer.trim() ? <span className="truncate">{customer}</span> : <Add label="Add customer" />}
           </MenuButton>
-          <MenuItems align="start" width={170}>
-            {PRIORITIES.map((p) => (
-              <button key={p} onClick={() => setMeta({ priority: p })} className={ITEM}>
-                <PriorityBadge level={toLevel(p)} size="sm" />
-                {priority === p ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
-              </button>
-            ))}
-            <button onClick={() => setMeta({ priority: null })} className={ITEM}>
-              <PriorityBadge level="none" size="sm" />
-              {!priority ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
-            </button>
-          </MenuItems>
-        </Menu>
-      </Row>
-
-      {/* Target date */}
-      <Row label="Target date">
-        <Menu>
-          <MenuButton className={TRIGGER} disabled={pending}>
-            {targetDate ? <span>{fmtDate(targetDate)}</span> : <Add label="Add date" />}
-          </MenuButton>
-          <MenuItems align="start" width={230} closeOnClick={false} className="p-2">
-            <input
-              type="date"
-              defaultValue={targetDate ?? ""}
-              onChange={(e) => setMeta({ targetDate: e.target.value || null })}
-              className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40"
-            />
-            {targetDate ? (
-              <button
-                onClick={() => setMeta({ targetDate: null })}
-                className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"
-              >
-                Clear date
-              </button>
-            ) : null}
+          {/* portal (WEB-366): the create form is the tallest panel here and the canvas
+              is overflow-hidden — un-portalled it would be clipped at the canvas edge,
+              putting "Create customer" out of reach. */}
+          <MenuItems align="start" width={250} closeOnClick={false} portal>
+            <CustomerPanel jobId={jobId} contacts={contacts} />
           </MenuItems>
         </Menu>
       </Row>
@@ -344,34 +319,33 @@ export default function JobProperties({
         </Menu>
       </Row>
 
-      {/* Duration (WEB-203) — minutes; also resizable on the Schedule calendar */}
-      <Row label="Duration">
-        <Menu>
-          <MenuButton className={TRIGGER} disabled={pending}>
-            {fmtDuration(estimatedDuration)}
-          </MenuButton>
-          <MenuItems align="start" width={180} closeOnClick={false} className="p-2">
-            <AmountInput
-              decimals={0}
-              min={15}
-              value={estimatedDuration}
-              onChange={(v) => setMeta({ estimatedDuration: v })}
-              className="mb-1.5 w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40"
-            />
-            {DURATIONS.map((d) => (
-              <button key={d} onClick={() => setMeta({ estimatedDuration: d })} className={ITEM}>
-                {fmtDuration(d)}
-                {estimatedDuration === d ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
-              </button>
-            ))}
-          </MenuItems>
-        </Menu>
-      </Row>
-
-      {/* Repeat (WEB-208) — self-contained RRULE control; anchor = the Scheduled date. */}
-      <Row label="Repeat">
-        <RepeatControl entity="job" id={jobId} />
-      </Row>
+      {show(Boolean(scheduledAt)) ? (
+        <>
+        {/* Duration (WEB-203) — minutes; also resizable on the Schedule calendar */}
+        <Row label="Duration">
+          <Menu>
+            <MenuButton className={TRIGGER} disabled={pending}>
+              {fmtDuration(estimatedDuration)}
+            </MenuButton>
+            <MenuItems align="start" width={180} closeOnClick={false} className="p-2">
+              <AmountInput
+                decimals={0}
+                min={15}
+                value={estimatedDuration}
+                onChange={(v) => setMeta({ estimatedDuration: v })}
+                className="mb-1.5 w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40"
+              />
+              {DURATIONS.map((d) => (
+                <button key={d} onClick={() => setMeta({ estimatedDuration: d })} className={ITEM}>
+                  {fmtDuration(d)}
+                  {estimatedDuration === d ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
+                </button>
+              ))}
+            </MenuItems>
+          </Menu>
+        </Row>
+        </>
+      ) : null}
 
       {/* Assignee */}
       <Row label="Assignee">
@@ -407,95 +381,166 @@ export default function JobProperties({
         )}
       </Row>
 
-      {/* Customer — pick an existing contact or create one inline (WEB-447). Always
-          offers an affordance: the row read "" on an account with no contacts. */}
-      <Row label="Customer">
-        <Menu>
-          <MenuButton className={TRIGGER} disabled={pending}>
-            {customer.trim() ? <span className="truncate">{customer}</span> : <Add label="Add customer" />}
-          </MenuButton>
-          {/* portal (WEB-366): the create form is the tallest panel here and the canvas
-              is overflow-hidden — un-portalled it would be clipped at the canvas edge,
-              putting "Create customer" out of reach. */}
-          <MenuItems align="start" width={250} closeOnClick={false} portal>
-            <CustomerPanel jobId={jobId} contacts={contacts} />
-          </MenuItems>
-        </Menu>
-      </Row>
-
-      {/* Project (WEB-222, restored as a property row by WEB-447) — pick an existing
-          project or unlink; jobs.project_id via the projects link/unlink actions. */}
-      <Row label="Project">
-        <Menu>
-          <MenuButton className={TRIGGER} disabled={pending}>
-            {projectName ? <span className="truncate">{projectName}</span> : <Add label="Add project" />}
-          </MenuButton>
-          {/* portal (WEB-366) — caps to the viewport + scrolls internally, so a long
-              project list is never clipped by the overflow-hidden canvas. */}
-          <MenuItems align="start" width={240} portal>
-            {projects.length === 0 ? (
-              <p className="px-4 py-2 text-[13px] text-faint">No projects yet</p>
-            ) : (
-              projects.map((p) => (
-                <button key={p.id} onClick={() => run(() => linkJobToProject(p.id, jobId))} className={ITEM}>
-                  <span className="truncate">{p.name}</span>
-                  {projectId === p.id ? <Check className="h-3.5 w-3.5 shrink-0 text-ink" /> : null}
+      {show(toLevel(priority) !== "none") ? (
+        <>
+        {/* Priority */}
+        <Row label="Priority">
+          <Menu>
+            <MenuButton className={TRIGGER} disabled={pending}>
+              <PriorityBadge level={toLevel(priority)} size="sm" />
+            </MenuButton>
+            <MenuItems align="start" width={170}>
+              {PRIORITIES.map((p) => (
+                <button key={p} onClick={() => setMeta({ priority: p })} className={ITEM}>
+                  <PriorityBadge level={toLevel(p)} size="sm" />
+                  {priority === p ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
                 </button>
-              ))
-            )}
-            {projectId ? (
-              <button onClick={() => run(() => unlinkJobFromProject(projectId, jobId))} className={ITEM}>
-                Remove from project
+              ))}
+              <button onClick={() => setMeta({ priority: null })} className={ITEM}>
+                <PriorityBadge level="none" size="sm" />
+                {!priority ? <Check className="h-3.5 w-3.5 text-ink" /> : null}
               </button>
-            ) : null}
-          </MenuItems>
-        </Menu>
-      </Row>
+            </MenuItems>
+          </Menu>
+        </Row>
+        </>
+      ) : null}
 
-      {/* Labels */}
-      <Row label="Labels">
-        <Menu>
-          <MenuButton className={TRIGGER} disabled={pending}>
-            {labels.length > 0 ? (
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                {labels.map((l) => (
-                  <LabelChip key={l} name={l} size="sm" />
-                ))}
-              </span>
-            ) : (
-              <Add label="Add label" />
-            )}
-          </MenuButton>
-          <MenuItems align="start" width={240} closeOnClick={false} className="p-2">
-            {labels.length > 0 ? (
-              <div className="mb-2 flex flex-wrap gap-1.5">
-                {labels.map((l) => (
-                  <button
-                    key={l}
-                    onClick={() => removeLabel(l)}
-                    className="flex items-center gap-1.5 rounded-md border border-line px-2 py-0.5 text-[12px] text-muted hover:text-ink"
-                    title="Remove"
-                  >
-                    <LabelChip name={l} size="sm" /> ✕
+      {show(Boolean(targetDate)) ? (
+        <>
+        {/* Target date */}
+        <Row label="Target date">
+          <Menu>
+            <MenuButton className={TRIGGER} disabled={pending}>
+              {targetDate ? <span>{fmtDate(targetDate)}</span> : <Add label="Add date" />}
+            </MenuButton>
+            <MenuItems align="start" width={230} closeOnClick={false} className="p-2">
+              <input
+                type="date"
+                defaultValue={targetDate ?? ""}
+                onChange={(e) => setMeta({ targetDate: e.target.value || null })}
+                className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40"
+              />
+              {targetDate ? (
+                <button
+                  onClick={() => setMeta({ targetDate: null })}
+                  className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"
+                >
+                  Clear date
+                </button>
+              ) : null}
+            </MenuItems>
+          </Menu>
+        </Row>
+        </>
+      ) : null}
+
+      {show(false) ? (
+        <>
+        {/* Repeat (WEB-208) — self-contained RRULE control; anchor = the Scheduled date. */}
+        <Row label="Repeat">
+          <RepeatControl entity="job" id={jobId} />
+        </Row>
+        </>
+      ) : null}
+
+      {show(Boolean(projectName)) ? (
+        <>
+        {/* Project (WEB-222, restored as a property row by WEB-447) — pick an existing
+            project or unlink; jobs.project_id via the projects link/unlink actions. */}
+        <Row label="Project">
+          <Menu>
+            <MenuButton className={TRIGGER} disabled={pending}>
+              {projectName ? <span className="truncate">{projectName}</span> : <Add label="Add project" />}
+            </MenuButton>
+            {/* portal (WEB-366) — caps to the viewport + scrolls internally, so a long
+                project list is never clipped by the overflow-hidden canvas. */}
+            <MenuItems align="start" width={240} portal>
+              {projects.length === 0 ? (
+                <p className="px-4 py-2 text-[13px] text-faint">No projects yet</p>
+              ) : (
+                projects.map((p) => (
+                  <button key={p.id} onClick={() => run(() => linkJobToProject(p.id, jobId))} className={ITEM}>
+                    <span className="truncate">{p.name}</span>
+                    {projectId === p.id ? <Check className="h-3.5 w-3.5 shrink-0 text-ink" /> : null}
                   </button>
-                ))}
-              </div>
-            ) : null}
-            <input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addLabel();
-                }
-              }}
-              placeholder="Add a label…"
-              className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40"
-            />
-          </MenuItems>
-        </Menu>
-      </Row>
+                ))
+              )}
+              {projectId ? (
+                <button onClick={() => run(() => unlinkJobFromProject(projectId, jobId))} className={ITEM}>
+                  Remove from project
+                </button>
+              ) : null}
+            </MenuItems>
+          </Menu>
+        </Row>
+        </>
+      ) : null}
+
+      {show(labels.length > 0) ? (
+        <>
+        {/* Labels */}
+        <Row label="Labels">
+          <Menu>
+            <MenuButton className={TRIGGER} disabled={pending}>
+              {labels.length > 0 ? (
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {labels.map((l) => (
+                    <LabelChip key={l} name={l} size="sm" />
+                  ))}
+                </span>
+              ) : (
+                <Add label="Add label" />
+              )}
+            </MenuButton>
+            <MenuItems align="start" width={240} closeOnClick={false} className="p-2">
+              {labels.length > 0 ? (
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {labels.map((l) => (
+                    <button
+                      key={l}
+                      onClick={() => removeLabel(l)}
+                      className="flex items-center gap-1.5 rounded-md border border-line px-2 py-0.5 text-[12px] text-muted hover:text-ink"
+                      title="Remove"
+                    >
+                      <LabelChip name={l} size="sm" /> ✕
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addLabel();
+                  }
+                }}
+                placeholder="Add a label…"
+                className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-[13px] text-ink outline-none focus:border-ink/40"
+              />
+            </MenuItems>
+          </Menu>
+        </Row>
+        </>
+      ) : null}
+
+      <div className="col-span-full pt-1">
+        <button
+          type="button"
+          onClick={() => setAllDetails((v) => !v)}
+          className="-ml-1.5 inline-flex items-center gap-1.5 rounded-full px-1.5 py-1 text-[13px] text-faint transition-colors hover:bg-ink/5 hover:text-ink"
+        >
+          {allDetails ? (
+            "Fewer details"
+          ) : (
+            <>
+              <Plus className="h-3.5 w-3.5" /> More details
+            </>
+          )}
+        </button>
+      </div>
     </dl>
   );
 }
