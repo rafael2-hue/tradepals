@@ -10,7 +10,7 @@ import Page from "./Page";
 import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 import { toast } from "@/lib/toast";
 import AmountInput from "./AmountInput";
-import { commissionOf, netOf, PLATFORM_FEE_PCT } from "@/lib/fees";
+import { netOf, PLATFORM_FEE_PCT } from "@/lib/fees";
 
 // Header action pills (rule #16 · #13) — Save = utility (white); Create & send = onyx
 // primary (a "send", NOT a payment, so never blue — blue is the customer Pay only).
@@ -49,9 +49,19 @@ type InitialJob = {
 const FIELD =
   "h-[40px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 const LABEL = "text-[12px] text-faint";
+// "+ Phone and address", "+ VAT", "+ Add item": the small links that reveal what most
+// invoices don't need.
+const ADD_LINK =
+  "-ml-2 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[13px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink";
 
 const gbp = (n: number) =>
   new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(Number.isFinite(n) ? n : 0);
+
+/** "23 Oct" for the More options summary. */
+function shortDate(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
 
 function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -84,6 +94,10 @@ export default function InvoiceBuilder({
   const [sectionHeading, setSectionHeading] = useState(initialJob?.sectionHeading || "For services rendered");
   const [footerNote, setFooterNote] = useState(initialJob?.footerNote || "Thanks for your business!");
   const [message, setMessage] = useState("");
+  // What stays tucked away until it's wanted (or already has a value).
+  const [showContact, setShowContact] = useState(Boolean(initialJob?.recip.phone || initialJob?.recip.address));
+  const [showVat, setShowVat] = useState((initialJob?.taxRate ?? 0) > 0);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   // WEB-324 — send blocked because the bank isn't connected → link to Settings → Payments.
@@ -96,7 +110,6 @@ export default function InvoiceBuilder({
   // WEB-468 — surface the PAYG 3.9% platform fee + the net the electrician actually
   // receives. Display only (the fee is taken by Stripe when the customer pays through
   // the app); the rate comes from the shared source of truth, never hardcoded.
-  const fee = commissionOf(total);
   const net = netOf(total);
 
   function setLine(i: number, patch: Partial<Line>) {
@@ -122,6 +135,7 @@ export default function InvoiceBuilder({
         });
       }
       if (Object.keys(res.billTo).length) {
+        if (res.billTo.phone || res.billTo.address) setShowContact(true);
         setRecip((r) => ({
           name: res.billTo.name ?? r.name,
           email: res.billTo.email ?? r.email,
@@ -292,41 +306,43 @@ export default function InvoiceBuilder({
       ) : null}
       <div className="grid gap-6 lg:grid-cols-2">
       {/* ── Form ───────────────────────────────────────────────────────────── */}
-      <div className="space-y-6">
+      {/* Simplicity first (founder, 9 Oct 2026): on show is only what sending an invoice
+          needs — the job, the customer, the items and the total. Phone and address, VAT
+          and the invoice's own details wait behind small links and "More options". */}
+      <div className="space-y-7">
         <section>
-          <h2 className="text-[13px] font-semibold text-ink">Describe the invoice</h2>
-          <p className="mt-0.5 text-[13px] text-faint">
-            <span className="sm:hidden">Say or type the work and parts, and AI fills in the lines below.</span>
-            <span className="hidden sm:inline">
-              Type the work and parts here, or use <span className="text-ink">Record voice</span> at the top-right — then{" "}
-              <span className="text-ink">Autofill with AI</span> drafts the line items (and bill-to) below to edit.
-            </span>
-          </p>
+          <h2 className="text-[13px] font-semibold text-ink">Describe the job</h2>
           <textarea
-            className={`${FIELD} mt-3 h-auto py-2.5`}
+            className={`${FIELD} mt-2 h-auto py-2.5`}
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder='e.g. "2 hours labour, replaced a 32A RCBO and fitted two double sockets for Jane Doe at 14 Elm Road."'
+            placeholder='e.g. "2 hours labour, new 32A RCBO and two double sockets for Jane Doe, 14 Elm Road"'
           />
           <div className="mt-2 sm:hidden">
             <ToolAssistButtons showLabels />
           </div>
+          <p className="mt-1.5 hidden text-[12px] text-faint sm:block">
+            Then <span className="text-ink">Autofill with AI</span>, top right, fills in the customer and the items.
+          </p>
         </section>
 
         <section>
           <div className="flex items-center justify-between">
-            <h2 className="text-[13px] font-semibold text-ink">Bill to</h2>
+            <h2 className="text-[13px] font-semibold text-ink">Customer</h2>
             {customers.length > 0 ? (
               <Menu>
-                <MenuButton className="flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-muted hover:bg-canvas hover:text-ink">
+                <MenuButton className="flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5">
                   Pick customer <ChevronDown className="h-3.5 w-3.5" />
                 </MenuButton>
                 <MenuItems align="end" width={240} className="max-h-64 overflow-y-auto">
                   {customers.map((c) => (
                     <button
                       key={c.id}
-                      onClick={() => setRecip({ name: c.name, phone: c.phone, email: c.email, address: c.address })}
+                      onClick={() => {
+                        setRecip({ name: c.name, phone: c.phone, email: c.email, address: c.address });
+                        if (c.phone || c.address) setShowContact(true);
+                      }}
                       className="flex w-full flex-col items-start px-4 py-2 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink"
                     >
                       <span className="text-ink">{c.name}</span>
@@ -337,50 +353,25 @@ export default function InvoiceBuilder({
               </Menu>
             ) : null}
           </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="flex flex-col gap-1">
-              <span className={LABEL}>Name</span>
-              <input className={FIELD} value={recip.name} onChange={(e) => setRecip({ ...recip, name: e.target.value })} />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className={LABEL}>Email</span>
-              <input className={FIELD} type="email" value={recip.email} onChange={(e) => setRecip({ ...recip, email: e.target.value })} />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className={LABEL}>Phone</span>
-              <input className={FIELD} value={recip.phone} onChange={(e) => setRecip({ ...recip, phone: e.target.value })} />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className={LABEL}>Address</span>
-              <input className={FIELD} value={recip.address} onChange={(e) => setRecip({ ...recip, address: e.target.value })} />
-            </label>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <input aria-label="Name" placeholder="Name" className={FIELD} value={recip.name} onChange={(e) => setRecip({ ...recip, name: e.target.value })} />
+            <input aria-label="Email" placeholder="Email" type="email" className={FIELD} value={recip.email} onChange={(e) => setRecip({ ...recip, email: e.target.value })} />
+            {showContact ? (
+              <>
+                <input aria-label="Phone" placeholder="Phone" type="tel" className={FIELD} value={recip.phone} onChange={(e) => setRecip({ ...recip, phone: e.target.value })} />
+                <input aria-label="Address" placeholder="Address" className={FIELD} value={recip.address} onChange={(e) => setRecip({ ...recip, address: e.target.value })} />
+              </>
+            ) : null}
           </div>
+          {!showContact ? (
+            <button type="button" onClick={() => setShowContact(true)} className={`mt-2 ${ADD_LINK}`}>
+              <Plus className="h-3.5 w-3.5" /> Phone and address
+            </button>
+          ) : null}
         </section>
 
         <section>
-          <h2 className="text-[13px] font-semibold text-ink">Invoice details</h2>
-          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <label className="col-span-2 flex flex-col gap-1 sm:col-span-1">
-              <span className={LABEL}>Invoice no.</span>
-              <input className={FIELD} value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className={LABEL}>Issued</span>
-              <input className={FIELD} type="date" value={issuedDate} onChange={(e) => setIssuedDate(e.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className={LABEL}>Due</span>
-              <input className={FIELD} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-            </label>
-          </div>
-          <label className="mt-3 flex flex-col gap-1">
-            <span className={LABEL}>Heading</span>
-            <input className={FIELD} value={sectionHeading} onChange={(e) => setSectionHeading(e.target.value)} />
-          </label>
-        </section>
-
-        <section>
-          <h2 className="text-[13px] font-semibold text-ink">Line items</h2>
+          <h2 className="text-[13px] font-semibold text-ink">Items</h2>
           {/* Computers: one row per line. Phones: the description gets the full width, with
               quantity × price, the line total and remove on a row underneath. */}
           <div className="mt-3 divide-y divide-line sm:space-y-2 sm:divide-y-0">
@@ -425,77 +416,108 @@ export default function InvoiceBuilder({
           </div>
           <button
             onClick={() => setLines((a) => [...a, { description: "", quantity: 1, unitPrice: 0 }])}
-            className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
+            className={`mt-2 ${ADD_LINK}`}
           >
-            <Plus className="h-3.5 w-3.5" /> Add line
+            <Plus className="h-3.5 w-3.5" /> Add item
           </button>
 
           <div className="mt-4 space-y-1.5 border-t border-line pt-3 text-[13px]">
-            <div className="flex items-center justify-between">
-              <span className="text-muted">Subtotal</span>
-              <span className="text-ink">{gbp(subtotal)}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-muted">
-                Tax
-                <AmountInput
-                  className="h-7 w-12 rounded-md border border-line bg-canvas px-1.5 text-right text-[12px] text-ink outline-none focus:border-ink/40"
-                  value={taxRate}
-                  min={0}
-                  onChange={(n) => setTaxRate(n)}
-                />
-                %
-              </span>
-              <span className="text-ink">{gbp(tax)}</span>
-            </div>
+            {showVat ? (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted">Subtotal</span>
+                  <span className="text-ink">{gbp(subtotal)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-muted">
+                    VAT
+                    <AmountInput
+                      className="h-7 w-12 rounded-md border border-line bg-canvas px-1.5 text-right text-[12px] text-ink outline-none focus:border-ink/40"
+                      value={taxRate}
+                      min={0}
+                      onChange={(n) => setTaxRate(n)}
+                    />
+                    %
+                  </span>
+                  <span className="text-ink">{gbp(tax)}</span>
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowVat(true);
+                  if (!taxRate) setTaxRate(20);
+                }}
+                className={ADD_LINK}
+              >
+                <Plus className="h-3.5 w-3.5" /> VAT
+              </button>
+            )}
             <div className="flex items-center justify-between pt-1 text-[15px] font-semibold">
               <span className="text-ink">Total</span>
               <span className="text-ink">{gbp(total)}</span>
             </div>
-            {/* WEB-468 — PAYG fee + net payout. Styled neutral (not blue — blue stays the
-                customer Pay action only, rule #2/#13). */}
-            <div className="mt-2 space-y-1 border-t border-line pt-2.5">
-              <div className="flex items-center justify-between text-faint">
-                <span>TradePals fee ({PLATFORM_FEE_PCT}%)</span>
-                <span>−{gbp(fee)}</span>
-              </div>
-              <div className="flex items-center justify-between font-medium">
-                <span className="text-muted">You receive</span>
-                <span className="text-ink">{gbp(net)}</span>
-              </div>
-              <p className="pt-0.5 text-[11px] text-faint">
-                The 3.9% fee is only taken when the customer pays through TradePals.
-              </p>
-            </div>
+            {/* WEB-468 — the PAYG card fee, in one line (neutral, never blue). */}
+            <p className="text-[12px] text-faint">
+              You receive {gbp(net)} when they pay by card ({PLATFORM_FEE_PCT}% fee).
+            </p>
           </div>
         </section>
 
+        {/* The invoice's own details have good defaults, so they wait here. */}
         <section>
-          <label className="flex flex-col gap-1">
-            <span className={LABEL}>Footer note</span>
-            <textarea
-              className={`${FIELD} h-auto py-2`}
-              rows={2}
-              value={footerNote}
-              onChange={(e) => setFooterNote(e.target.value)}
-            />
-          </label>
+          <button
+            type="button"
+            onClick={() => setMoreOpen((o) => !o)}
+            aria-expanded={moreOpen}
+            className="flex w-full items-center justify-between gap-3 text-left"
+          >
+            <span className="text-[13px] font-semibold text-ink">More options</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-faint">
+              <span className="truncate">
+                {invoiceNumber} · due {shortDate(dueDate)}
+              </span>
+              <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${moreOpen ? "rotate-180" : ""}`} />
+            </span>
+          </button>
+          {moreOpen ? (
+            <div className="mt-3 space-y-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <label className="col-span-2 flex flex-col gap-1 sm:col-span-1">
+                  <span className={LABEL}>Invoice no.</span>
+                  <input className={FIELD} value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className={LABEL}>Issued</span>
+                  <input className={FIELD} type="date" value={issuedDate} onChange={(e) => setIssuedDate(e.target.value)} />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className={LABEL}>Due</span>
+                  <input className={FIELD} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                </label>
+              </div>
+              <label className="flex flex-col gap-1">
+                <span className={LABEL}>Heading</span>
+                <input className={FIELD} value={sectionHeading} onChange={(e) => setSectionHeading(e.target.value)} />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={LABEL}>Note on the invoice</span>
+                <textarea className={`${FIELD} h-auto py-2`} rows={2} value={footerNote} onChange={(e) => setFooterNote(e.target.value)} />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={LABEL}>Message in the email</span>
+                <textarea
+                  className={`${FIELD} h-auto py-2`}
+                  rows={2}
+                  placeholder="Optional, shown above the Pay button"
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                />
+              </label>
+            </div>
+          ) : null}
         </section>
-
-        {/* WEB-281 — the email copy (distinct from the invoice footer note above). */}
-        <section>
-          <label className="flex flex-col gap-1">
-            <span className={LABEL}>Message to customer (in the email)</span>
-            <textarea
-              className={`${FIELD} h-auto py-2`}
-              rows={3}
-              placeholder="Optional personal note — shown in the email above the Pay button. Leave blank for the standard message."
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-            />
-          </label>
-        </section>
-
       </div>
 
       {/* Phones: phones don't show a PDF inside a page well, so the same generated PDF

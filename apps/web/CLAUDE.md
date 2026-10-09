@@ -13,6 +13,8 @@ The electrician-facing **desktop hub**. A different frontend over the **same Sup
 
 ## Design principles — non-negotiable
 
+> **Simplicity and minimalism are the philosophy (founder, 9 Oct 2026) — every screen should feel it.** Show only what the main job on that screen needs; tuck the rest behind a "More options" row or a small "+ Add …" link that opens it in place; prefer good defaults to fields, one short line to a paragraph, placeholders to separate labels where the content speaks for itself, and spacing to lines and boxes. Fewer buttons, fewer words, fewer choices. When in doubt, take something away. (The new-invoice page is the worked example: describe the job · customer · items · total, and everything else under More options.)
+
 > **Build shared layout primitives (AppShell · Canvas · PageHeader · Menu) and compose EVERY page from them — never re-implement layout per page. Bespoke per-page layout is the #1 cause of inconsistency.**
 
 1. **One persistent canvas (like the Linear app).** The whole app is a **gray background + a single fixed, rounded white canvas** (≈80% of the screen, to the right of the sidebar, with a consistent gray gutter on all sides). It **never moves or resizes between pages — only its contents change.**
