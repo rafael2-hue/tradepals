@@ -176,7 +176,7 @@ export function MenuItems({
         role="menu"
         onClick={closeOnClick ? () => setOpen(false) : undefined}
         style={style}
-        className={`absolute z-50 overflow-hidden rounded-2xl bg-paper shadow-lift ${
+        className={`app-frame-pop absolute z-50 overflow-hidden rounded-2xl bg-paper shadow-lift ${
           align === "end" ? "right-0" : "left-0"
         } ${className}`}
       >

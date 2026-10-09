@@ -104,7 +104,7 @@ export default function MobileTabBar() {
       {/* The bar: an in-flow row under the page, never over it. */}
       <nav
         aria-label="Primary"
-        className="flex shrink-0 items-center justify-between border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="app-frame flex shrink-0 items-center justify-between border-t border-line bg-frame pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         <button
           type="button"
@@ -126,7 +126,7 @@ export default function MobileTabBar() {
 
       {/* The menu: full screen. */}
       {open ? (
-        <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-40 flex flex-col bg-paper lg:hidden motion-safe:animate-[fadeIn_120ms_ease-out]">
+        <div role="dialog" aria-modal="true" aria-label="Menu" className="app-frame fixed inset-0 z-40 flex flex-col bg-frame lg:hidden motion-safe:animate-[fadeIn_120ms_ease-out]">
           <div className="flex shrink-0 items-center gap-1 border-b border-line px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
             <button
               type="button"

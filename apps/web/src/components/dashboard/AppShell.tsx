@@ -14,8 +14,8 @@ import MobileTabBar from "./MobileTabBar";
 import FinishDetails from "./FinishDetails";
 
 /**
- * App shell (WEB-103 + WEB-100): the gray canvas frame + a resizable/collapsible
- * sidebar, Linear-style.
+ * App shell (WEB-103 + WEB-100): the canvas frame + a resizable/collapsible
+ * sidebar, Linear-style. The frame is onyx with white symbols (.app-frame, 9 Oct 2026).
  *  • The resize handle IS the canvas's left edge — drag to resize, click to collapse.
  *  • `[` toggles collapse; width + collapsed state persist in localStorage.
  *  • Collapse = an icon-only RAIL (~56px), NOT hidden: the sidebar stays visible
@@ -192,7 +192,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-canvas">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-frame">
       {/* Row: sidebar + canvas. The mobile tab bar is a sibling BELOW this row (in
           normal flow), so the white square can never render under the icons — no
           fixed overlay, no iOS 100vh / safe-area overlap. Desktop: the tab bar is
@@ -201,7 +201,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {/* In-flow sidebar (desktop). Collapsed → a narrow icon rail (RAIL), not hidden. */}
         <div
           style={{ width: collapsed ? RAIL : width }}
-          className="relative hidden shrink-0 lg:block"
+          className="app-frame relative hidden shrink-0 lg:block"
         >
         <SidebarInner width={collapsed ? RAIL : width} collapsed={collapsed} onToggle={toggle} />
       </div>
@@ -222,7 +222,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div
             onMouseDown={onHandleMouseDown}
             title="Drag to resize · Click to collapse  ["
-            className="group absolute bottom-2 left-0 top-2 z-30 hidden w-4 cursor-col-resize sm:bottom-3 sm:top-3 sm:w-6 lg:block"
+            className="app-frame group absolute bottom-2 left-0 top-2 z-30 hidden w-4 cursor-col-resize sm:bottom-3 sm:top-3 sm:w-6 lg:block"
           >
             {/* Hover hint (WEB-143/156): a thin line in the standard `line` grey, inset
                 from top/bottom so it stays clear of the square's rounded corners. The

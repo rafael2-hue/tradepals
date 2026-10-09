@@ -194,7 +194,7 @@ export default function FeedbackButton() {
     <div ref={rootRef} className="relative">
       {/* Expanded: absolute popover above the button (unchanged). */}
       {open && !collapsed ? (
-        <div className="absolute bottom-full left-0 z-40 mb-2 w-[280px] rounded-xl border border-line bg-paper p-3 shadow-lg">
+        <div className="app-frame-pop absolute bottom-full left-0 z-40 mb-2 w-[280px] rounded-xl border border-line bg-paper p-3 shadow-lg">
           {panelBody}
         </div>
       ) : null}
