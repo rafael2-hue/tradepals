@@ -25,7 +25,7 @@ function QuoteCard({ title, q }: { title: string; q: Quote }) {
   const lineItems = q.line_items ?? [];
   const materials = q.materials ?? [];
   return (
-    <section className="rounded-[18px] border border-line bg-paper p-5">
+    <section>
       <div className="flex items-baseline justify-between">
         <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
         <span className="text-[13px] font-medium text-ink">{totalLabel(q)}</span>
@@ -108,8 +108,9 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
         </span>
       }
     >
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-5">
+      {/* Straight on the canvas, no boxes (simplicity first, founder, 9 Oct 2026). */}
+      <div className="grid gap-10 lg:grid-cols-3">
+        <div className="space-y-9 lg:col-span-2">
           <QuoteEditor jobId={detail.id} seed={detail.official ?? detail.estimate ?? null} />
           {detail.official ? <QuoteCard title="Official quote" q={detail.official} /> : null}
           {detail.estimate ? (
@@ -120,8 +121,8 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
           ) : null}
         </div>
 
-        <div className="space-y-5">
-          <section className="rounded-[18px] border border-line bg-paper p-5">
+        <div className="space-y-8">
+          <section>
             <h2 className="text-[13px] font-semibold text-ink">Customer</h2>
             <dl className="mt-3 space-y-2">
               <div><dt className="text-[12px] text-faint">Email</dt><dd className="text-[13px] text-ink">{detail.email || "—"}</dd></div>
@@ -134,7 +135,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
           <div className="flex flex-col gap-2">
             <QuoteSend jobId={detail.id} hasEmail={!!detail.email} />
             <Link
-              href={detail.invoiced ? `/dashboard/invoices/${detail.id}` : "/dashboard/invoices"}
+              href={detail.invoiced ? `/dashboard/invoices/${detail.id}` : `/dashboard/invoices/new?job=${detail.id}`}
               className="flex h-[44px] items-center justify-center rounded-full text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
             >
               {detail.invoiced ? "View invoice" : "Convert to invoice"}

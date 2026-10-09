@@ -36,14 +36,14 @@ export default function RecordLinks({ links, exclude = [] }: { links: JobLinks; 
   if (items.length === 0) return null;
 
   return (
-    <section className="rounded-[18px] border border-line bg-paper p-5">
+    <section>
       <h2 className="text-[13px] font-semibold text-ink">Linked</h2>
-      <div className="mt-3 space-y-2">
+      <div className="-mx-2 mt-2">
         {items.map((it, i) => (
           <Link
             key={i}
             href={it.href}
-            className="flex items-center justify-between rounded-lg border border-line px-3 py-2 text-[13px] transition-colors hover:bg-canvas"
+            className="flex items-center justify-between rounded-lg px-2 py-1.5 text-[13px] transition-colors hover:bg-ink/5"
           >
             <span className="text-faint">{it.label}</span>
             <span className="font-medium text-ink">{it.value}</span>

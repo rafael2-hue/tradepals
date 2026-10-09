@@ -94,15 +94,15 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
     return (
       <button
         onClick={() => setOpen(true)}
-        className="flex w-full items-center justify-center gap-2 rounded-[18px] py-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
+        className="-ml-2 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[13px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink"
       >
-        <Pencil className="h-4 w-4" /> {seed?.line_items?.length ? "Edit official quote" : "Build official quote"}
+        <Pencil className="h-3.5 w-3.5" /> {seed?.line_items?.length ? "Edit official quote" : "Build official quote"}
       </button>
     );
   }
 
   return (
-    <section className="rounded-[18px] border border-line bg-paper p-5">
+    <section>
       <h2 className="text-[13px] font-semibold text-ink">Official quote</h2>
 
       <label className="mt-3 block">

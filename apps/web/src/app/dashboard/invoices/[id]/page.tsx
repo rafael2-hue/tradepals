@@ -49,17 +49,16 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
       title={inv.customer}
       titleAccessory={<StatusBadge {...chip} />}
     >
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-5">
-          <section className="rounded-[18px] border border-line bg-paper p-5">
+      {/* Straight on the canvas, no boxes (simplicity first, founder, 9 Oct 2026). */}
+      <div className="grid gap-10 lg:grid-cols-3">
+        <div className="space-y-9 lg:col-span-2">
+          <section>
             <p className="text-[13px] text-faint">Invoice amount</p>
             <p className="mt-1 text-[24px] font-medium tracking-[-0.02em] text-ink">{gbp(inv.amount)}</p>
-            <dl className="mt-4 grid grid-cols-1 gap-2.5 border-t border-line pt-4">
-              <Field label="Pay link" value={inv.payUrl ? "Pay link active" : "No link yet"} />
-            </dl>
+            <p className="mt-1 text-[13px] text-faint">{inv.payUrl ? "Pay link active" : "No pay link yet"}</p>
           </section>
 
-          <section className="rounded-[18px] border border-line bg-paper p-5">
+          <section>
             <h2 className="text-[13px] font-semibold text-ink">Customer</h2>
             <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <Field label="Name" value={inv.customer} />
@@ -76,13 +75,13 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           </section>
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-8">
           <InvoiceActions jobId={inv.id} payUrl={inv.payUrl} status={inv.status} />
           <a
             href={`/dashboard/invoices/${inv.id}/pdf`}
             target="_blank"
             rel="noopener noreferrer"
-            className="block rounded-lg px-4 py-2 text-center text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
+            className="-ml-2 inline-flex rounded-full px-2 py-1 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
           >
             Download invoice PDF
           </a>

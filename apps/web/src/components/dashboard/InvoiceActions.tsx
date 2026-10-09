@@ -58,9 +58,8 @@ export default function InvoiceActions({
   const settled = status === "paid" || status === "refunded";
 
   return (
-    <div className="rounded-[18px] border border-line bg-paper p-5">
-      <h3 className="text-[13px] font-semibold text-ink">Actions</h3>
-      <div className="mt-4 flex flex-wrap gap-2">
+    <div>
+      <div className="flex flex-wrap gap-2">
         {!settled ? (
           <Button variant="money" onClick={send} disabled={pending}>
             {pending ? "Working…" : payUrl ? "Resend invoice" : "Send invoice"}
@@ -75,7 +74,7 @@ export default function InvoiceActions({
         ) : null}
 
         {!settled ? (
-          <Button variant="money" onClick={markPaid} disabled={pending}>
+          <Button variant="utility" onClick={markPaid} disabled={pending}>
             Mark as paid
           </Button>
         ) : null}
