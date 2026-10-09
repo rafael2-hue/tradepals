@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, X, ChevronDown } from "@/lib/icons";
+import { Plus, X } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import Avatar from "./Avatar";
 import { linkJobToProject, unlinkJobFromProject } from "@/app/dashboard/projects/actions";
@@ -15,7 +15,8 @@ import type { ProjectJobLite } from "@/lib/projects";
  * customer subtitle · Status · Scheduled · Value · Assignee) that mirrors the Jobs-tab
  * tokens, plus the add/unlink interactions this section used to lack. Money-blind staff
  * (`canMoney === false`) never see the Value column (it's also 0 server-side, WEB-413).
- * Onyx primary; blue is reserved for the money (Value) figures.
+ * Simplicity first (founder, 9 Oct 2026): a plain "Jobs" heading with a small "+ Add job",
+ * and on phones just the job, its status and its value.
  */
 
 const gbp = (n: number) =>
@@ -89,11 +90,13 @@ export default function ProjectLinkedJobs({
     <section>
       {/* Section header — title + count on the left, "+ Add job" picker on the right. */}
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[11.5px] font-medium text-faint">Jobs in this project · {jobs.length}</span>
+        <h2 className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+          Jobs <span className="font-normal text-faint">{jobs.length}</span>
+        </h2>
         {linkable.length > 0 ? (
           <Menu>
-            <MenuButton className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink disabled:opacity-50">
-              <Plus className="h-3.5 w-3.5" /> Add job <ChevronDown className="h-3.5 w-3.5" />
+            <MenuButton className="-mr-1.5 inline-flex items-center gap-1.5 rounded-full px-1.5 py-1 text-[13px] text-faint transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 disabled:opacity-50">
+              <Plus className="h-3.5 w-3.5" /> Add job
             </MenuButton>
             <MenuItems align="end" width={260} className="max-h-64 overflow-y-auto">
               {linkable.map((j) => (
@@ -112,20 +115,18 @@ export default function ProjectLinkedJobs({
       </div>
 
       {jobs.length === 0 ? (
-        <p className="text-[13px] text-faint">
-          No jobs in this project yet. Use &ldquo;Add job&rdquo; to group existing jobs under it.
-        </p>
+        <p className="text-[13px] text-faint">No jobs in this project yet.</p>
       ) : (
         <div className="-mx-2.5 overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                <th className={`${th} w-[34%]`}>Job</th>
-                <th className={`${th} w-[16%]`}>Status</th>
-                <th className={`${th} w-[15%]`}>Scheduled</th>
-                {canMoney ? <th className={`${th} w-[12%] text-right`}>Value</th> : null}
-                <th className={`${th} w-[18%] pl-6`}>Assignee</th>
-                <th className={`${th} w-8`} aria-label="Actions" />
+                <th className={`${th} w-[34%] max-sm:w-full`}>Job</th>
+                <th className={`${th} w-[16%] max-sm:w-auto`}>Status</th>
+                <th className={`${th} w-[15%] max-sm:hidden`}>Scheduled</th>
+                {canMoney ? <th className={`${th} w-[12%] text-right max-sm:w-auto`}>Value</th> : null}
+                <th className={`${th} w-[18%] pl-6 max-sm:hidden`}>Assignee</th>
+                <th className={`${th} w-8 max-sm:hidden`} aria-label="Actions" />
               </tr>
             </thead>
             <tbody>
@@ -139,24 +140,24 @@ export default function ProjectLinkedJobs({
                       ) : null}
                     </Link>
                   </td>
-                  <td className={`${td} group-hover:bg-canvas`}>
+                  <td className={`${td} whitespace-nowrap group-hover:bg-canvas ${canMoney ? "" : "max-sm:rounded-r-lg"}`}>
                     <StatusDot status={j.status} />
                   </td>
-                  <td className={`${td} text-muted group-hover:bg-canvas`} suppressHydrationWarning>
+                  <td className={`${td} text-muted group-hover:bg-canvas max-sm:hidden`} suppressHydrationWarning>
                     {formatScheduled(j.scheduledAt)}
                   </td>
                   {canMoney ? (
-                    <td className={`${td} text-right tabular-nums text-brand-500 group-hover:bg-canvas`}>
+                    <td className={`${td} text-right tabular-nums group-hover:bg-canvas max-sm:rounded-r-lg`}>
                       {j.value ? gbp(j.value) : "—"}
                     </td>
                   ) : null}
-                  <td className={`${td} pl-6 group-hover:bg-canvas`}>
+                  <td className={`${td} pl-6 group-hover:bg-canvas max-sm:hidden`}>
                     <span className="flex items-center gap-1.5">
                       <Avatar name={j.assignedName} src={j.assignedAvatar} size="xs" />
                       <span className="truncate text-muted">{j.assignedName}</span>
                     </span>
                   </td>
-                  <td className={`${td} rounded-r-lg text-right group-hover:bg-canvas`}>
+                  <td className={`${td} rounded-r-lg text-right group-hover:bg-canvas max-sm:hidden`}>
                     <button
                       onClick={() => run(() => unlinkJobFromProject(projectId, j.id))}
                       disabled={pending}

@@ -72,7 +72,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   // One quiet line under the name instead of a stats block (simplicity, 9 Oct 2026).
   const summary = [
     kind === "business" && c.companyName ? c.companyName : null,
-    c.jobCount ? `${c.jobCount} ${c.jobCount === 1 ? "job" : "jobs"}` : "No jobs yet",
+    c.jobCount ? `${c.jobCount} ${c.jobCount === 1 ? "job" : "jobs"}` : null,
     canViewMoney && c.lifetimeValue > 0 ? `${gbp(c.lifetimeValue)} spent` : null,
   ]
     .filter(Boolean)
@@ -111,7 +111,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
             no cards — who they are and how to reach them on the left, their jobs, money,
             paperwork and notes on the right. Each column scrolls on its own on computers. */}
         <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-9 overflow-y-auto px-4 pt-5 sm:mx-0 sm:px-0 lg:flex-row lg:gap-12 lg:overflow-hidden">
-          <div className="min-w-0 flex-1 space-y-6 lg:min-h-0 lg:overflow-y-auto">
+          <div className="min-w-0 space-y-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
             {/* De-dupe warning (WEB-245) */}
             {cid && duplicates.length ? <DuplicateWarning contactId={cid} duplicates={duplicates} /> : null}
 
@@ -133,7 +133,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                 ) : (
                   <h2 className="text-[22px] font-medium tracking-[-0.02em] text-ink max-lg:text-[24px] max-lg:font-bold">{c.name}</h2>
                 )}
-                <p className="mt-0.5 text-[13px] text-faint">{summary}</p>
+                {summary ? <p className="mt-0.5 text-[13px] text-faint">{summary}</p> : null}
               </div>
               {/* Tags / segments (WEB-245) */}
               {cid ? <CustomerTags contactId={cid} tags={c.tags ?? []} /> : null}

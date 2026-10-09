@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
@@ -13,7 +14,6 @@ import { listProjectAttachments } from "@/lib/documents";
 import type { DocItem } from "@/lib/documents";
 import { updateProject } from "@/app/dashboard/projects/actions";
 import { FileText, ShieldCheck } from "@/lib/icons";
-import Panel from "@/components/dashboard/Panel";
 import PageHeader from "@/components/dashboard/PageHeader";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import CollapsibleCard from "@/components/dashboard/CollapsibleCard";
@@ -23,6 +23,7 @@ import JobActivity from "@/components/dashboard/JobActivity";
 import ProjectLinkedJobs from "@/components/dashboard/ProjectLinkedJobs";
 import ProjectRecordMenu from "@/components/dashboard/ProjectRecordMenu";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
+import MoreDetails from "@/components/dashboard/MoreDetails";
 
 export const dynamic = "force-dynamic";
 
@@ -79,7 +80,7 @@ function EditPropRow({ label, children }: { label: string; children: React.React
   return (
     <div className="flex items-center justify-between gap-3 py-[3px] text-[13px]">
       <span className="shrink-0 text-muted">{label}</span>
-      <div className="flex min-w-0 justify-end">{children}</div>
+      <div className="-mr-1 flex min-w-0 justify-end">{children}</div>
     </div>
   );
 }
@@ -120,12 +121,80 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   // value is already 0 for money-blind staff, so the sum is naturally hidden).
   const projectValue = canMoney ? jobs.reduce((sum, j) => sum + (j.value || 0), 0) : 0;
 
-  // ── WEB-423/426 — record header meta line: "Client · Address · N jobs · £Value".
-  const metaParts: { text: string; strong?: boolean; money?: boolean }[] = [];
-  if (client) metaParts.push({ text: client, strong: true });
-  if (project.siteAddress) metaParts.push({ text: project.siteAddress });
-  metaParts.push({ text: `${project.jobCount} ${project.jobCount === 1 ? "job" : "jobs"}` });
-  if (canMoney) metaParts.push({ text: projectValue > 0 ? gbp(projectValue) : "—", money: true });
+  // One quiet line under the title (simplicity, 9 Oct 2026): client · N jobs · value.
+  // The address and the rest live in Details, so nothing shows twice.
+  const summary = [
+    client,
+    project.jobCount ? `${project.jobCount} ${project.jobCount === 1 ? "job" : "jobs"}` : null,
+    canMoney && projectValue > 0 ? gbp(projectValue) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  // Details: client and address always; type and dates once they're set, the empty
+  // ones under More details. Lead is set from the members UI, so it only shows when set.
+  const optional = [
+    {
+      key: "type",
+      set: Boolean(projectType),
+      row: (
+        <EditPropRow label="Type">
+          <InlineField
+            value={projectType}
+            placeholder="Add type"
+            addIcon={false}
+            onSave={async (v) => {
+              "use server";
+              return await updateProject(id, { meta: { type: v.trim() } });
+            }}
+            className="font-medium text-ink"
+          />
+        </EditPropRow>
+      ),
+    },
+    {
+      key: "started",
+      set: Boolean(project.startsOn),
+      row: (
+        <EditPropRow label="Started">
+          <InlineField
+            value={project.startsOn ? project.startsOn.slice(0, 10) : ""}
+            display={fmt(project.startsOn)}
+            placeholder="Set date"
+            inputType="date"
+            addIcon={false}
+            onSave={async (v) => {
+              "use server";
+              return await updateProject(id, { startsOn: v || null });
+            }}
+            className="font-medium text-ink"
+          />
+        </EditPropRow>
+      ),
+    },
+    {
+      key: "handover",
+      set: Boolean(project.dueOn),
+      row: (
+        <EditPropRow label="Target handover">
+          <InlineField
+            value={project.dueOn ? project.dueOn.slice(0, 10) : ""}
+            display={fmt(project.dueOn)}
+            placeholder="Set date"
+            inputType="date"
+            addIcon={false}
+            onSave={async (v) => {
+              "use server";
+              return await updateProject(id, { dueOn: v || null });
+            }}
+            className="font-medium text-ink"
+          />
+        </EditPropRow>
+      ),
+    },
+  ];
+  const unset = optional.filter((o) => !o.set);
+  const docCount = projectCerts.length + projectDocs.length;
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
@@ -143,6 +212,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             { label: displayName },
           ]}
           title={displayName}
+          mobileTitle={false}
           actions={
             <>
               <ProjectRecordMenu projectId={project.id} />
@@ -150,142 +220,93 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             </>
           }
         />
-        <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 sm:mx-0 sm:gap-5 sm:px-0 lg:overflow-hidden">
-          <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-5">
-            {/* Main panel — mirrors 22-project-detail.html (minus the Phase timeline). */}
-            <Panel className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto">
-              <div className="p-5 sm:p-6">
-                {/* rec-top — title + status chip. The heading IS the canonical project
-                    name (editing propagates to breadcrumb + Properties); it renders as
-                    plain text until clicked, matching the mock. */}
-                <div className="flex items-center gap-3">
+        {/* Simplicity first (founder, 9 Oct 2026): straight on the canvas, no cards — the
+            project and its jobs on the left, its details and paperwork on the right. */}
+        <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-9 overflow-y-auto px-4 pt-5 sm:mx-0 sm:px-0 lg:flex-row lg:gap-12 lg:overflow-hidden">
+          <div className="min-w-0 space-y-7 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            {/* Title + status, then one summary line. The heading IS the canonical project
+                name (editing propagates to the breadcrumb). */}
+            <div>
+              <div className="flex items-center gap-3">
+                <InlineField
+                  id="project-title"
+                  value={project.name ?? ""}
+                  placeholder="Add a name"
+                  addIcon={false}
+                  onSave={async (v) => {
+                    "use server";
+                    return await updateProject(id, { name: v });
+                  }}
+                  className="-ml-1 text-[17px] font-semibold tracking-[-0.01em] text-ink max-lg:text-[24px] max-lg:font-bold max-lg:tracking-[-0.02em]"
+                />
+                <StatusBadge {...chip} />
+              </div>
+              {summary ? <p className="mt-0.5 text-[13px] text-faint">{summary}</p> : null}
+            </div>
+
+            {/* Jobs in this project — add/unlink, the same title/status/value/assignee as
+                the Jobs tab (WEB-426). */}
+            <ProjectLinkedJobs projectId={id} jobs={jobs} linkable={linkableJobs} canMoney={canMoney} />
+          </div>
+
+          <RecordAside>
+            <div className="flex shrink-0 flex-col gap-6 lg:w-[340px] lg:min-h-0 lg:overflow-y-auto">
+              <CollapsibleCard title="Details">
+                {/* Editable inline fields — each calls updateProject(id, {...}) (WEB-426). */}
+                <EditPropRow label="Client">
                   <InlineField
-                    id="project-title"
-                    value={project.name ?? ""}
-                    placeholder="Add a name"
+                    value={project.clientCompany ?? ""}
+                    placeholder="Add client"
                     addIcon={false}
                     onSave={async (v) => {
                       "use server";
-                      return await updateProject(id, { name: v });
+                      return await updateProject(id, { clientCompany: v });
                     }}
-                    className="-ml-1 text-[17px] font-semibold tracking-[-0.01em] text-ink"
+                    className="font-medium text-ink"
                   />
-                  <StatusBadge {...chip} />
-                </div>
-
-                {/* meta line — Client · Address · N jobs · £Value */}
-                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
-                  {metaParts.map((p, i) => (
-                    <span key={i} className="flex items-center gap-2">
-                      {i > 0 ? <span className="text-line">·</span> : null}
-                      <span className={p.money ? "font-medium text-brand-500" : p.strong ? "font-medium text-ink" : ""}>
-                        {p.text}
-                      </span>
-                    </span>
+                </EditPropRow>
+                <EditPropRow label="Address">
+                  <InlineField
+                    value={project.siteAddress ?? ""}
+                    placeholder="Add address"
+                    addIcon={false}
+                    onSave={async (v) => {
+                      "use server";
+                      return await updateProject(id, { siteAddress: v });
+                    }}
+                    className="font-medium text-ink"
+                  />
+                </EditPropRow>
+                {lead ? <PropRow label="Lead">{lead}</PropRow> : null}
+                {optional
+                  .filter((o) => o.set)
+                  .map((o) => (
+                    <Fragment key={o.key}>{o.row}</Fragment>
                   ))}
-                </div>
-
-                {/* Jobs in this project — real, editable mini table (add/unlink + populated
-                    columns) with the same title/status/value/assignee as the Jobs tab (WEB-426). */}
-                <div className="mt-6">
-                  <ProjectLinkedJobs projectId={id} jobs={jobs} linkable={linkableJobs} canMoney={canMoney} />
-                </div>
-              </div>
-            </Panel>
-
-            {/* Aside — Properties · Linked documents · Activity (mock's 3 cards). */}
-            <RecordAside>
-              <div className="flex shrink-0 flex-col gap-4 lg:w-[360px] lg:min-h-0 lg:overflow-y-auto">
-                <CollapsibleCard title="Properties">
-                  <div className="-mt-1">
-                    {/* Editable inline fields — same InlineField + "use server" wrapper the
-                        project title uses; each calls updateProject(id, {...}) (WEB-426). */}
-                    <EditPropRow label="Client">
-                      <InlineField
-                        value={project.clientCompany ?? ""}
-                        placeholder="Add client"
-                        addIcon={false}
-                        onSave={async (v) => {
-                          "use server";
-                          return await updateProject(id, { clientCompany: v });
-                        }}
-                        className="font-medium text-ink"
-                      />
-                    </EditPropRow>
-                    <EditPropRow label="Address">
-                      <InlineField
-                        value={project.siteAddress ?? ""}
-                        placeholder="Add address"
-                        addIcon={false}
-                        onSave={async (v) => {
-                          "use server";
-                          return await updateProject(id, { siteAddress: v });
-                        }}
-                        className="font-medium text-ink"
-                      />
-                    </EditPropRow>
-                    {/* Lead is members-based (set via the members UI) — read-only here (FLAGGED). */}
-                    <PropRow label="Lead">{lead ?? "—"}</PropRow>
-                    {/* Value — computed sum of linked jobs' value (money-gated); read-only, blue. */}
-                    {canMoney ? (
-                      <PropRow label="Value">
-                        {projectValue > 0 ? <span className="text-brand-500">{gbp(projectValue)}</span> : "—"}
-                      </PropRow>
-                    ) : null}
-                    <PropRow label="Jobs">{project.jobCount}</PropRow>
-                    <EditPropRow label="Type">
-                      <InlineField
-                        value={projectType}
-                        placeholder="Add type"
-                        addIcon={false}
-                        onSave={async (v) => {
-                          "use server";
-                          return await updateProject(id, { meta: { type: v.trim() } });
-                        }}
-                        className="font-medium text-ink"
-                      />
-                    </EditPropRow>
-                    <EditPropRow label="Started">
-                      <InlineField
-                        value={project.startsOn ? project.startsOn.slice(0, 10) : ""}
-                        display={fmt(project.startsOn)}
-                        placeholder="Set date"
-                        inputType="date"
-                        addIcon={false}
-                        onSave={async (v) => {
-                          "use server";
-                          return await updateProject(id, { startsOn: v || null });
-                        }}
-                        className="font-medium text-ink"
-                      />
-                    </EditPropRow>
-                    <EditPropRow label="Target handover">
-                      <InlineField
-                        value={project.dueOn ? project.dueOn.slice(0, 10) : ""}
-                        display={fmt(project.dueOn)}
-                        placeholder="Set date"
-                        inputType="date"
-                        addIcon={false}
-                        onSave={async (v) => {
-                          "use server";
-                          return await updateProject(id, { dueOn: v || null });
-                        }}
-                        className="font-medium text-ink"
-                      />
-                    </EditPropRow>
+                {unset.length ? (
+                  <div className="mt-1">
+                    <MoreDetails>
+                      {unset.map((o) => (
+                        <Fragment key={o.key}>{o.row}</Fragment>
+                      ))}
+                    </MoreDetails>
                   </div>
-                </CollapsibleCard>
+                ) : null}
+              </CollapsibleCard>
 
-                <CollapsibleCard title="Linked documents" count={projectCerts.length + projectDocs.length}>
+              {docCount > 0 ? (
+                <CollapsibleCard title="Documents" count={docCount}>
                   <LinkedDocs certs={projectCerts} docs={projectDocs} />
                 </CollapsibleCard>
+              ) : null}
 
-                <CollapsibleCard title="Activity" count={events.length}>
+              {events.length > 0 ? (
+                <CollapsibleCard title="History" count={events.length} defaultOpen={false}>
                   <JobActivity events={events.map((e) => ({ ...e, body: null }))} />
                 </CollapsibleCard>
-              </div>
-            </RecordAside>
-          </div>
+              ) : null}
+            </div>
+          </RecordAside>
         </div>
       </RecordDetailsProvider>
     </div>
@@ -293,9 +314,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 }
 
 /**
- * Linked documents (mock: icon tile · title · subtitle · status pill). Certs
- * carry a status; plain documents don't (DocItem has no status field), so their
- * pill slot is empty — FLAGGED as a data gap, not invented.
+ * The project's certificates and files, one plain row each. Certs carry a status;
+ * plain documents don't (DocItem has no status field), so theirs shows the date.
  */
 function LinkedDocs({
   certs,
@@ -304,34 +324,22 @@ function LinkedDocs({
   certs: { id: string; type: string; status: string | null }[];
   docs: DocItem[];
 }) {
-  if (certs.length === 0 && docs.length === 0) {
-    return <p className="text-[13px] text-faint">No documents linked yet.</p>;
-  }
   return (
-    <div className="-mt-1 space-y-0.5">
+    <ul className="space-y-0.5">
       {certs.map((c) => (
-        <div key={c.id} className="flex items-center gap-2.5 py-1.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-canvas text-muted">
-            <ShieldCheck className="h-3.5 w-3.5" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <div className="truncate text-[12.5px] font-medium text-ink">{c.type}</div>
-            <div className="text-[11px] text-faint">Certificate</div>
-          </span>
+        <li key={c.id} className="flex items-center gap-2.5 py-1.5">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-faint" />
+          <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{c.type}</span>
           {c.status ? <RawStatus value={c.status} /> : null}
-        </div>
+        </li>
       ))}
       {docs.map((d) => (
-        <div key={d.id} className="flex items-center gap-2.5 py-1.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-canvas text-muted">
-            <FileText className="h-3.5 w-3.5" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <div className="truncate text-[12.5px] font-medium text-ink">{d.name}</div>
-            <div className="text-[11px] text-faint">{d.createdAtLabel}</div>
-          </span>
-        </div>
+        <li key={d.id} className="flex items-center gap-2.5 py-1.5">
+          <FileText className="h-4 w-4 shrink-0 text-faint" />
+          <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{d.name}</span>
+          <span className="shrink-0 text-[12px] text-faint">{d.createdAtLabel}</span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
