@@ -4,9 +4,10 @@ import { useState } from "react";
 import { ChevronDown } from "@/lib/icons";
 
 /**
- * Collapsible right-panel card (WEB-77) — the shared kit for the Linear-style
- * record view. A titled card whose body expands/collapses; used identically on
- * the Customer and Lead/Job detail pages.
+ * A titled, collapsible section of a record's side column (WEB-77), used on the
+ * Customer and Project pages. Simplicity first (founder, 9 Oct 2026): a heading with
+ * its count and a chevron, the content under it — no box, border or shadow; spacing
+ * separates one section from the next.
  */
 export default function CollapsibleCard({
   title,
@@ -21,19 +22,20 @@ export default function CollapsibleCard({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <section className="rounded-2xl border border-line bg-paper shadow-soft">
+    <section>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-2 px-5 py-3.5 text-left"
+        aria-expanded={open}
+        className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-ink/5"
       >
-        <span className="flex items-center gap-2 text-[13px] font-medium text-ink-700">
+        <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
           {title}
           {typeof count === "number" ? <span className="text-[13px] font-normal text-faint">{count}</span> : null}
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-faint transition-transform ${open ? "" : "-rotate-90"}`} />
       </button>
-      {open ? <div className="px-5 pb-4">{children}</div> : null}
+      {open ? <div className="mt-2">{children}</div> : null}
     </section>
   );
 }

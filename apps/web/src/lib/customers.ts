@@ -29,6 +29,7 @@ export type { Customer } from "@/lib/customers-types";
 // read as the last jobValue fallback. 'estimate' ← the old jobs.quote, 'final' ← official_quote.
 type QuoteEmbed = {
   stage: "estimate" | "final";
+  job_summary?: string | null;
   total_estimate_low: number | null;
   total_estimate_high: number | null;
 };
@@ -72,7 +73,7 @@ type ContactRow = {
 
 const SELECT =
   "id, customer_name, customer_phone, customer_email, contact_id, amount_held, work_status, created_at, " +
-  "quotes(stage, total_estimate_low, total_estimate_high), " +
+  "quotes(stage, job_summary, total_estimate_low, total_estimate_high), " +
   "invoices(status, amount), " +
   "payments(status)";
 
@@ -184,6 +185,8 @@ export async function listCustomers(ctx: AuthCtx): Promise<Customer[]> {
 
 export type CustomerHistoryRow = {
   id: string;
+  /** The job's title (its quote's summary, as on the Jobs list); "" when it has none. */
+  title: string;
   status: JobStatus;
   value: number;
   paid: boolean;
@@ -227,6 +230,7 @@ async function buildDetail(
 ): Promise<CustomerDetail> {
   const history: CustomerHistoryRow[] = mine.map((j) => ({
     id: j.id,
+    title: (quoteRow(j, "final") ?? quoteRow(j, "estimate"))?.job_summary?.trim() || "",
     // effectiveStatus only cares about the "paid" comparison — feed it the derived
     // invoice/payment statuses off the tables (kept in sync with the old jobs columns).
     status: effectiveStatus({

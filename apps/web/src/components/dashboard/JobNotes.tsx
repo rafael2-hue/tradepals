@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { X, Loader2 } from "@/lib/icons";
 import Avatar from "./Avatar";
+import Button from "./Button";
 import { saveJobNotes, addJobNote, deleteJobNote } from "@/lib/job-notes-actions";
 import type { AuthoredNote } from "@/lib/job-notes";
 
@@ -64,10 +65,8 @@ export default function JobNotes({
 
   return (
     <div>
-      {empty ? (
-        <p className="text-[13px] text-faint">No notes yet.</p>
-      ) : (
-        <ul className="space-y-2.5">
+      {empty ? null : (
+        <ul className="mb-3 space-y-2.5">
           {authoredNotes.map((n) => (
             <li key={n.id} className="group rounded-xl border border-line bg-canvas px-3.5 py-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -111,27 +110,33 @@ export default function JobNotes({
         </ul>
       )}
 
-      <div className="mt-3 flex flex-col gap-2.5">
+      {/* One line until you type; the button shows once there's a note to add. */}
+      <div>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") add();
           }}
-          rows={2}
+          rows={text ? 3 : 1}
           placeholder="Add a note about this job…"
-          className="w-full resize-y rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-ink outline-none placeholder:text-faint focus:border-ink/40"
+          className={`w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[13px] text-ink outline-none placeholder:text-faint focus:border-ink/40 ${
+            text ? "resize-y" : "resize-none"
+          }`}
         />
-        <div className="flex items-center gap-3">
-          <button
-            onClick={add}
-            disabled={pending || !text.trim()}
-            className="h-[44px] rounded-full px-5 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
-          >
-            Add note
-          </button>
-          {pending ? <Loader2 className="h-4 w-4 animate-spin text-faint" /> : null}
-        </div>
+        {text.trim() || pending ? (
+          <div className="mt-2 flex items-center gap-3">
+            <Button
+              variant="primary"
+              onClick={add}
+              disabled={pending || !text.trim()}
+              className="max-sm:h-9 max-sm:px-4 max-sm:text-[13px]"
+            >
+              Add note
+            </Button>
+            {pending ? <Loader2 className="h-4 w-4 animate-spin text-faint" /> : null}
+          </div>
+        ) : null}
       </div>
       {error ? <p className="mt-3 text-[13px] text-red-600">{error}</p> : null}
     </div>

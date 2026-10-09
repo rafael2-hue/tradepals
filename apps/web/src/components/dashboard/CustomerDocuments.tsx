@@ -28,11 +28,11 @@ export default function CustomerDocuments({ docs }: { docs: DocItem[] }) {
   if (docs.length === 0) return <p className="text-[13px] text-faint">No documents yet.</p>;
 
   return (
-    <ul className="space-y-1.5">
+    <ul className="-mx-2">
       {docs.map((d) => {
         const jobLink = d.links.find((l) => l.type === "job");
         return (
-          <li key={d.id} className="group flex items-center gap-2.5 rounded-lg border border-line px-3 py-2">
+          <li key={d.id} className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-ink/5">
             <FileText className="h-4 w-4 shrink-0 text-faint" />
             <button onClick={() => open(d.path)} className="min-w-0 flex-1 text-left">
               <span className="block truncate text-[13px] font-medium text-ink hover:underline">{d.name}</span>
