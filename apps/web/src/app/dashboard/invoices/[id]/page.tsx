@@ -28,7 +28,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   if (!inv) {
     return (
       <Page
-        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Invoices", href: "/dashboard/invoices" }]}
+        breadcrumb={[{ label: "Workspace" }, { label: "More tools", href: "/dashboard/tools" }, { label: "Invoices", href: "/dashboard/invoices" }]}
         title="Invoice"
       >
         <p className="text-[13px] text-muted">Invoice not found.</p>
@@ -42,7 +42,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     <Page
       breadcrumb={[
         { label: "Workspace" },
-        { label: "Tools", href: "/dashboard/tools" },
+        { label: "More tools", href: "/dashboard/tools" },
         { label: "Invoices", href: "/dashboard/invoices" },
         { label: inv.customer },
       ]}

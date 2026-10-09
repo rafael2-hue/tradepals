@@ -10,7 +10,7 @@ export default async function CalculatorsPage() {
 
   return (
     <Page
-      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Calculators" }]}
+      breadcrumb={[{ label: "Workspace" }, { label: "More tools", href: "/dashboard/tools" }, { label: "Calculators" }]}
       title="Calculators"
     >
       <CalculatorsTool />

@@ -300,7 +300,7 @@ export default function ServiceReportTool({
 
   return (
     <Page
-      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Service report" }]}
+      breadcrumb={[{ label: "Workspace" }, { label: "More tools", href: "/dashboard/tools" }, { label: "Service report" }]}
       title="Service report"
       actions={headerActions}
     >

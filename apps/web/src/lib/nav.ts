@@ -3,7 +3,6 @@ import {
   Toolbox,
   CraneTower,
   Contact,
-  Screwdriver,
   ShieldCheck,
   FileText,
   Receipt,
@@ -21,6 +20,7 @@ import {
   CreditCard,
   LayoutTemplate,
   Camera,
+  GridPlus,
   type LucideIcon,
 } from "@/lib/icons";
 import { deriveAccess, type AuthCtx } from "@/lib/access";
@@ -86,7 +86,6 @@ const NAV: NavItem[] = [
   { href: "/dashboard/jobs", area: "jobs", label: "Jobs", icon: Toolbox, ticket: "WEB-33", section: "workspace", show: (a) => a.isAdmin },
   { href: "/dashboard/projects", area: "projects", label: "Projects", icon: CraneTower, ticket: "WEB-98", section: "workspace", show: (a) => a.isAdmin },
   { href: "/dashboard/customers", area: "customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace", show: (a) => a.isAdmin },
-  { href: "/dashboard/tools", area: "tools", label: "Tools", icon: Screwdriver, ticket: "WEB-99", section: "workspace" },
   // Certificates is a first-class Workspace destination (WEB-379) — the full certs list,
   // also reachable via Tools. WEB-413: gated by the `use_certificates` capability (ON by
   // default for employees) so cert-enabled staff can create + see their certs, while it
@@ -115,6 +114,9 @@ const NAV: NavItem[] = [
   // Reached via the "+ Use a template" button on Jobs/Projects, not the sidebar (WEB-260).
   { href: "/dashboard/templates", area: "templates", label: "Templates", icon: LayoutTemplate, ticket: "WEB-209", section: "workspace", hidden: true },
   { href: "/dashboard/documents", area: "documents", label: "Documents", icon: Folder, ticket: "WEB-128", section: "workspace" },
+  // The tools catalog (WEB-99), last in the list as "More tools" with Square's
+  // "Channels" mark (founder, 9 Oct 2026).
+  { href: "/dashboard/tools", area: "tools", label: "More tools", icon: GridPlus, ticket: "WEB-99", section: "workspace" },
 
   // ── Admin / run-the-business tools — live in the Settings page (WEB-82) ─────
   {

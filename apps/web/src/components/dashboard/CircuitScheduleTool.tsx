@@ -166,7 +166,7 @@ export default function CircuitScheduleTool({
     <>
       {/* ---- editor (hidden when printing) ------------------------------- */}
       <Page
-        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Circuit schedule" }]}
+        breadcrumb={[{ label: "Workspace" }, { label: "More tools", href: "/dashboard/tools" }, { label: "Circuit schedule" }]}
         title="Circuit schedule"
         actions={
           <div className="flex items-center gap-2">

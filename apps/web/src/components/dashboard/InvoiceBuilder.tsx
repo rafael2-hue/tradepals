@@ -269,7 +269,7 @@ export default function InvoiceBuilder({
   const pageLabel = initialJob ? "Edit invoice" : "New invoice";
   return (
     <Page
-      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: pageLabel }]}
+      breadcrumb={[{ label: "Workspace" }, { label: "More tools", href: "/dashboard/tools" }, { label: pageLabel }]}
       title={pageLabel}
       actions={headerActions}
     >

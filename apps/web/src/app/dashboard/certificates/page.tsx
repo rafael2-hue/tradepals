@@ -21,7 +21,7 @@ export default async function CertificatesPage() {
   return (
     <CertificatesFilterProvider rows={rows}>
       <Page
-        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Certificates" }]}
+        breadcrumb={[{ label: "Workspace" }, { label: "More tools", href: "/dashboard/tools" }, { label: "Certificates" }]}
         title="Certificates"
         actions={
           <>

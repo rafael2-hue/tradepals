@@ -91,7 +91,7 @@ export default function EdnTool({ business, contractor, today, now }: { business
     <>
       {/* ---- editor (hidden when printing) ------------------------------- */}
       <Page
-        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Danger notification" }]}
+        breadcrumb={[{ label: "Workspace" }, { label: "More tools", href: "/dashboard/tools" }, { label: "Danger notification" }]}
         title="Danger notification"
         actions={headerActions}
       >

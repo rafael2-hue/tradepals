@@ -151,7 +151,7 @@ export default function HandoverTool({
 
   return (
     <Page
-      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Handover pack" }]}
+      breadcrumb={[{ label: "Workspace" }, { label: "More tools", href: "/dashboard/tools" }, { label: "Handover pack" }]}
       title="Handover pack"
       actions={headerActions}
     >

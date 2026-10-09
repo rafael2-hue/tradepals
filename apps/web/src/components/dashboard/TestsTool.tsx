@@ -52,7 +52,7 @@ export default function TestsTool({
 
   if (!type) {
     return (
-      <Page breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: TOOLS_HREF }, { label: "Tests" }]} title="Tests">
+      <Page breadcrumb={[{ label: "Workspace" }, { label: "More tools", href: TOOLS_HREF }, { label: "Tests" }]} title="Tests">
         <TypePicker />
       </Page>
     );
@@ -201,7 +201,7 @@ function Editor({
     <Page
       breadcrumb={[
         { label: "Workspace" },
-        { label: "Tools", href: TOOLS_HREF },
+        { label: "More tools", href: TOOLS_HREF },
         { label: "Tests", href: TESTS_HREF },
         { label: type.name },
       ]}

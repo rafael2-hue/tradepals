@@ -82,7 +82,7 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
     <>
       {/* ---- editor (hidden when printing) ------------------------------- */}
       <Page
-        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "RAMS" }]}
+        breadcrumb={[{ label: "Workspace" }, { label: "More tools", href: "/dashboard/tools" }, { label: "RAMS" }]}
         title="RAMS"
         actions={headerActions}
       >

@@ -12,7 +12,7 @@ export default async function PdfEditorPage() {
   const docs = await listDocuments(ctx);
 
   return (
-    <Page breadcrumb={[{ label: "Tools", href: "/dashboard/tools" }, { label: "PDF editor" }]} title="PDF editor">
+    <Page breadcrumb={[{ label: "More tools", href: "/dashboard/tools" }, { label: "PDF editor" }]} title="PDF editor">
       <PdfEditorClient userId={ctx.userId} docs={docs} />
     </Page>
   );

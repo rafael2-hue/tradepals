@@ -10,7 +10,7 @@ export default function DemoToolsPage() {
   const access = deriveAccess(DEMO_CTX);
 
   return (
-    <Page breadcrumb={[{ label: "Workspace" }, { label: "Tools" }]} title="Tools">
+    <Page breadcrumb={[{ label: "Workspace" }, { label: "More tools" }]} title="More tools">
       <ToolsCatalogView access={access} />
     </Page>
   );

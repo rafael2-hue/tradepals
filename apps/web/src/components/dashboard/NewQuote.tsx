@@ -161,7 +161,7 @@ export default function NewQuote({
 
   return (
     <Page
-      breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "New quote" }]}
+      breadcrumb={[{ label: "Workspace" }, { label: "More tools", href: "/dashboard/tools" }, { label: "New quote" }]}
       title="New quote"
       actions={headerActions}
     >

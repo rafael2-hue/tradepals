@@ -82,7 +82,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
   if (!detail) {
     return (
       <Page
-        breadcrumb={[{ label: "Workspace" }, { label: "Tools", href: "/dashboard/tools" }, { label: "Quotes", href: "/dashboard/quotes" }]}
+        breadcrumb={[{ label: "Workspace" }, { label: "More tools", href: "/dashboard/tools" }, { label: "Quotes", href: "/dashboard/quotes" }]}
         title="Quote"
       >
         <p className="text-[13px] text-muted">Quote not found.</p>
@@ -96,7 +96,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
     <Page
       breadcrumb={[
         { label: "Workspace" },
-        { label: "Tools", href: "/dashboard/tools" },
+        { label: "More tools", href: "/dashboard/tools" },
         { label: "Quotes", href: "/dashboard/quotes" },
         { label: detail.customer },
       ]}

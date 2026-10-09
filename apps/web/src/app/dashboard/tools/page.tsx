@@ -174,7 +174,7 @@ export default async function ToolsPage() {
   );
 
   return (
-    <Page breadcrumb={[{ label: "Workspace" }, { label: "Tools" }]} title="Tools">
+    <Page breadcrumb={[{ label: "Workspace" }, { label: "More tools" }]} title="More tools">
       <div className="space-y-8">
         {groups.map((c) => (
           <section key={c.title}>

@@ -250,3 +250,28 @@ export const Lightbulb = reg(_Lightbulb);
 export const Lightning = reg(_Lightning);
 export const Cube = reg(_Cube);
 export const Megaphone = reg(_Megaphone);
+
+/**
+ * Square's "Channels" mark (founder, 9 Oct 2026): three squares and a plus on a 2×2
+ * grid. Phosphor has no such glyph, so it's drawn here on Phosphor's grid and stroke
+ * (1.5 at regular, 2.25 at the default bold), so it sits with the others.
+ */
+export const GridPlus: LucideIcon = ({ size = "1em", weight, strokeWidth, ...rest }: IconProps) => (
+  <svg
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={strokeWidth ?? (weight === "regular" || weight === "light" || weight === "thin" ? 1.5 : 2.25)}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    {...rest}
+  >
+    <rect x="3.75" y="3.75" width="6.5" height="6.5" rx="1.25" />
+    <rect x="13.75" y="3.75" width="6.5" height="6.5" rx="1.25" />
+    <rect x="3.75" y="13.75" width="6.5" height="6.5" rx="1.25" />
+    <path d="M17 13.75v6.5M13.75 17h6.5" />
+  </svg>
+);

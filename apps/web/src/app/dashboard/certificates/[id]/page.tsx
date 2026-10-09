@@ -64,7 +64,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
         <PageHeader
           breadcrumb={[
             { label: "Workspace" },
-            { label: "Tools", href: "/dashboard/tools" },
+            { label: "More tools", href: "/dashboard/tools" },
             { label: "Certificates", href: "/dashboard/certificates" },
           ]}
           title="Certificate"
@@ -84,7 +84,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   // leaf crumb; the record's human name sits inside the main column.
   const breadcrumb: Crumb[] = [
     { label: "Workspace" },
-    { label: "Tools", href: "/dashboard/tools" },
+    { label: "More tools", href: "/dashboard/tools" },
     { label: "Certificates", href: "/dashboard/certificates" },
     { label: typeChip.label },
   ];

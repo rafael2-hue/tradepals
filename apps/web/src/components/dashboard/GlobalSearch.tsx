@@ -47,7 +47,7 @@ const COMMANDS: { label: string; href: string; keywords: string }[] = [
   { label: "Jobs", href: "/dashboard/jobs", keywords: "jobs leads pipeline" },
   { label: "Projects", href: "/dashboard/projects", keywords: "projects sites builds" },
   { label: "Customers", href: "/dashboard/customers", keywords: "customers contacts clients people" },
-  { label: "Tools", href: "/dashboard/tools", keywords: "tools quote invoice certificate test" },
+  { label: "More tools", href: "/dashboard/tools", keywords: "more tools quote invoice certificate test calculators" },
   { label: "Documents", href: "/dashboard/documents", keywords: "documents files folder storage" },
   { label: "Money & payouts", href: "/dashboard/money", keywords: "money payouts cash out bank stripe payments" },
   { label: "Reporting", href: "/dashboard/reporting", keywords: "reporting reports analytics revenue stats" },
