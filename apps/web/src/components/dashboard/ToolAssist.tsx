@@ -163,17 +163,20 @@ const PILL =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition-colors disabled:opacity-60";
 
 /** The header cluster: Record voice · Autofill with AI · (Scan/Photo). Renders
- *  nothing until a tool registers (e.g. Tests before a test type is picked). */
-export function ToolAssistButtons() {
+ *  nothing until a tool registers (e.g. Tests before a test type is picked).
+ *  `showLabels` keeps the words on small screens too (a phone form that puts the
+ *  cluster in its body rather than the header), with the status on its own line. */
+export function ToolAssistButtons({ showLabels = false }: { showLabels?: boolean } = {}) {
   const a = useToolAssistCtx();
   const fileRef = useRef<HTMLInputElement>(null);
   if (!a.active) return null;
+  const label = showLabels ? "" : "hidden sm:inline";
 
   return (
-    <div className="flex items-center gap-2">
+    <div className={showLabels ? "flex flex-wrap items-center gap-2" : "flex items-center gap-2"}>
       {a.status ? (
         <span
-          className={`hidden max-w-[220px] truncate text-[12px] lg:inline ${a.status.ok ? "text-faint" : "text-red-600"}`}
+          className={`${showLabels ? "order-last w-full" : "hidden max-w-[220px] lg:inline"} truncate text-[12px] ${a.status.ok ? "text-faint" : "text-red-600"}`}
         >
           {a.busy ? "Thinking…" : a.status.text}
         </span>
@@ -193,7 +196,7 @@ export function ToolAssistButtons() {
             className={`${PILL} text-muted hover:bg-ink/5 hover:text-ink`}
           >
             <Mic className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Record voice</span>
+            <span className={label}>Record voice</span>
           </button>
         )
       ) : null}
@@ -211,7 +214,7 @@ export function ToolAssistButtons() {
           className={`${PILL} text-muted hover:bg-ink/5 hover:text-ink`}
         >
           <Sparkles className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Autofill with AI</span>
+          <span className={label}>Autofill with AI</span>
           {a.held ? <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden /> : null}
         </button>
       )}
@@ -239,7 +242,7 @@ export function ToolAssistButtons() {
             className={`${PILL} text-muted hover:bg-ink/5 hover:text-ink`}
           >
             <ScanLine className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Scan / Photo</span>
+            <span className={label}>Scan / Photo</span>
           </button>
         </>
       ) : null}

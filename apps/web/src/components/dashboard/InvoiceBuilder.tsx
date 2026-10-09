@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, Trash2, Loader2, ChevronDown, Send } from "@/lib/icons";
+import { Plus, Trash2, Loader2, ChevronDown, Send, FileText } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { createInvoice, previewInvoicePdf, sendInvoice, updateInvoiceDraft, generateInvoiceDraft } from "@/app/dashboard/invoices/actions";
 import Page from "./Page";
@@ -14,10 +14,11 @@ import { commissionOf, netOf, PLATFORM_FEE_PCT } from "@/lib/fees";
 
 // Header action pills (rule #16 · #13) — Save = utility (white); Create & send = onyx
 // primary (a "send", NOT a payment, so never blue — blue is the customer Pay only).
+// Phones: a thumb-sized Save and Send (max-sm), the voice / AI pair moves into the form.
 const HBTN_PRIMARY =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-medium text-white hover:bg-primary-hover disabled:opacity-50";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-medium text-white hover:bg-primary-hover disabled:opacity-50 max-sm:h-9 max-sm:px-4 max-sm:text-[14px]";
 const HBTN_UTIL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50 max-sm:h-9 max-sm:px-4 max-sm:text-[14px] max-sm:text-ink active:bg-ink/10"
 
 /**
  * Full invoice builder (WEB-136). Form on the left; on the right a live preview of the
@@ -256,12 +257,18 @@ export default function InvoiceBuilder({
 
   const headerActions = (
     <div className="flex items-center gap-2">
-      <ToolAssistButtons />
+      <div className="hidden sm:contents">
+        <ToolAssistButtons />
+      </div>
       <button onClick={() => save(false)} disabled={pending} title="Save invoice" className={HBTN_UTIL}>
-        {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Save invoice
+        {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+        <span className="sm:hidden">Save</span>
+        <span className="hidden sm:inline">Save invoice</span>
       </button>
       <button onClick={() => save(true)} disabled={pending} title={initialJob ? "Save & send" : "Create & send"} className={HBTN_PRIMARY}>
-        <Send className="h-3.5 w-3.5" /> {initialJob ? "Save & send" : "Create & send"}
+        <Send className="h-3.5 w-3.5" />
+        <span className="sm:hidden">Send</span>
+        <span className="hidden sm:inline">{initialJob ? "Save & send" : "Create & send"}</span>
       </button>
     </div>
   );
@@ -289,8 +296,11 @@ export default function InvoiceBuilder({
         <section>
           <h2 className="text-[13px] font-semibold text-ink">Describe the invoice</h2>
           <p className="mt-0.5 text-[13px] text-faint">
-            Type the work and parts here, or use <span className="text-ink">Record voice</span> at the top-right — then{" "}
-            <span className="text-ink">Autofill with AI</span> drafts the line items (and bill-to) below to edit.
+            <span className="sm:hidden">Say or type the work and parts, and AI fills in the lines below.</span>
+            <span className="hidden sm:inline">
+              Type the work and parts here, or use <span className="text-ink">Record voice</span> at the top-right — then{" "}
+              <span className="text-ink">Autofill with AI</span> drafts the line items (and bill-to) below to edit.
+            </span>
           </p>
           <textarea
             className={`${FIELD} mt-3 h-auto py-2.5`}
@@ -299,6 +309,9 @@ export default function InvoiceBuilder({
             onChange={(e) => setDescription(e.target.value)}
             placeholder='e.g. "2 hours labour, replaced a 32A RCBO and fitted two double sockets for Jane Doe at 14 Elm Road."'
           />
+          <div className="mt-2 sm:hidden">
+            <ToolAssistButtons showLabels />
+          </div>
         </section>
 
         <section>
@@ -346,8 +359,8 @@ export default function InvoiceBuilder({
 
         <section>
           <h2 className="text-[13px] font-semibold text-ink">Invoice details</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <label className="flex flex-col gap-1">
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <label className="col-span-2 flex flex-col gap-1 sm:col-span-1">
               <span className={LABEL}>Invoice no.</span>
               <input className={FIELD} value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} />
             </label>
@@ -368,36 +381,45 @@ export default function InvoiceBuilder({
 
         <section>
           <h2 className="text-[13px] font-semibold text-ink">Line items</h2>
-          <div className="mt-3 space-y-2">
+          {/* Computers: one row per line. Phones: the description gets the full width, with
+              quantity × price, the line total and remove on a row underneath. */}
+          <div className="mt-3 divide-y divide-line sm:space-y-2 sm:divide-y-0">
             {lines.map((l, i) => (
-              <div key={i} className="flex items-center gap-2">
+              <div key={i} className="py-3 first:pt-0 sm:flex sm:items-center sm:gap-2 sm:py-0">
                 <input
                   className={FIELD}
                   placeholder="Description"
                   value={l.description}
                   onChange={(e) => setLine(i, { description: e.target.value })}
                 />
-                <AmountInput
-                  className="h-[40px] w-14 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40"
-                  title="Qty"
-                  value={l.quantity}
-                  onChange={(n) => setLine(i, { quantity: n })}
-                />
-                <AmountInput
-                  className="h-[40px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40"
-                  title="Unit price (£)"
-                  placeholder="£ unit"
-                  value={l.unitPrice}
-                  onChange={(n) => setLine(i, { unitPrice: n })}
-                />
-                <span className="w-20 shrink-0 text-right text-[13px] text-muted">{gbp(lineTotal(l))}</span>
-                <button
-                  onClick={() => setLines((arr) => (arr.length > 1 ? arr.filter((_, x) => x !== i) : arr))}
-                  className="shrink-0 rounded-full p-2 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10"
-                  aria-label="Remove line"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="mt-2 flex items-center gap-2 sm:contents">
+                  <AmountInput
+                    className="h-[40px] w-14 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40"
+                    title="Qty"
+                    value={l.quantity}
+                    onChange={(n) => setLine(i, { quantity: n })}
+                  />
+                  <span className="text-[13px] text-faint sm:hidden" aria-hidden>
+                    ×
+                  </span>
+                  <AmountInput
+                    className="h-[40px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40"
+                    title="Unit price (£)"
+                    placeholder="£ unit"
+                    value={l.unitPrice}
+                    onChange={(n) => setLine(i, { unitPrice: n })}
+                  />
+                  <span className="ml-auto shrink-0 text-right text-[14px] font-medium text-ink sm:ml-0 sm:w-20 sm:text-[13px] sm:font-normal sm:text-muted">
+                    {gbp(lineTotal(l))}
+                  </span>
+                  <button
+                    onClick={() => setLines((arr) => (arr.length > 1 ? arr.filter((_, x) => x !== i) : arr))}
+                    className="shrink-0 rounded-full p-2 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10"
+                    aria-label="Remove line"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -476,9 +498,32 @@ export default function InvoiceBuilder({
 
       </div>
 
+      {/* Phones: phones don't show a PDF inside a page well, so the same generated PDF
+          opens in its own tab instead. */}
+      <div className="sm:hidden">
+        {pdfUrl ? (
+          <a
+            href={pdfUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-11 items-center justify-center gap-2 rounded-full text-[14px] font-medium text-ink transition-colors active:bg-ink/10"
+          >
+            <FileText className="h-4 w-4" /> Preview the PDF
+          </a>
+        ) : (
+          <p className="flex h-11 items-center justify-center gap-2 text-[13px] text-faint">
+            {previewError ?? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" /> Preparing the PDF…
+              </>
+            )}
+          </p>
+        )}
+      </div>
+
       {/* ── Live preview — the REAL generated invoice PDF (WEB-329), the same
           artifact that gets sent/downloaded. Always light — print artifact (#14). */}
-      <div className="lg:sticky lg:top-0 lg:self-start">
+      <div className="hidden sm:block lg:sticky lg:top-0 lg:self-start">
         <div className="force-light relative overflow-hidden rounded-2xl border border-line bg-paper shadow-soft">
           {pdfUrl ? (
             <iframe
