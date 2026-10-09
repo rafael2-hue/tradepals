@@ -90,7 +90,7 @@ export default function TemplatesView({ templates }: { templates: JobTemplate[] 
               <button
                 onClick={() => newJob(t.id)}
                 disabled={pending}
-                className="mt-3 rounded-lg border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas disabled:opacity-50"
+                className="mt-3 rounded-lg px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
               >
                 New job from this
               </button>
@@ -183,7 +183,7 @@ function TemplateModal({ template, onClose }: { template: JobTemplate | null; on
                 placeholder="Add a label…"
                 className={`${FIELD} h-[36px] flex-1`}
               />
-              <button onClick={addLabel} className="shrink-0 rounded-lg border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas">
+              <button onClick={addLabel} className="shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5">
                 Add
               </button>
             </div>

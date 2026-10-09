@@ -272,7 +272,7 @@ export default function PartsPanel({ scope = "workspace" }: { scope?: "workspace
                         <button
                           type="button"
                           onClick={() => setQty(product.id, qty - 1)}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-line bg-paper text-ink transition-colors hover:bg-canvas"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-ink transition-colors hover:bg-ink/5"
                           aria-label={`Decrease ${product.name}`}
                         >
                           <Minus className="h-3 w-3" />
@@ -281,7 +281,7 @@ export default function PartsPanel({ scope = "workspace" }: { scope?: "workspace
                         <button
                           type="button"
                           onClick={() => setQty(product.id, qty + 1)}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-line bg-paper text-ink transition-colors hover:bg-canvas"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-ink transition-colors hover:bg-ink/5"
                           aria-label={`Increase ${product.name}`}
                         >
                           <Plus className="h-3 w-3" />

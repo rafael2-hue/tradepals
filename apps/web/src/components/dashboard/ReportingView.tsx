@@ -100,7 +100,7 @@ export default function ReportingView({ data }: { data: ReportData }) {
         </div>
         <button
           onClick={exportCsv}
-          className="flex items-center max-md:hidden gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
+          className="flex items-center transition-colors hover:bg-ink/5 max-md:hidden gap-2 rounded-full px-3.5 py-2 text-[13px] font-medium text-muted hover:text-ink"
         >
           <Download className="h-4 w-4" /> Export
         </button>

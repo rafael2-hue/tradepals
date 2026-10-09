@@ -66,7 +66,7 @@ export default function PassLead({ jobId }: { jobId: string }) {
           <button
             onClick={send}
             disabled={pending || !email.trim()}
-            className="flex items-center justify-center gap-2 rounded-lg border border-line bg-paper px-4 py-2 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas disabled:opacity-50"
+            className="flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
           >
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send lead
           </button>

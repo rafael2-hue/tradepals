@@ -239,7 +239,7 @@ export default function CaptureSteps({
                         onClick={() => tick(p.id)}
                         aria-label={isEditing ? "Done, this part is right" : "This part is right"}
                         title={isEditing ? "Done" : "It's right"}
-                        className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-600 text-white shadow-button transition-colors hover:bg-green-700"
+                        className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-600 text-white transition-colors hover:bg-green-700"
                       >
                         <Check className="h-6 w-6" weight="bold" />
                       </button>
@@ -249,7 +249,7 @@ export default function CaptureSteps({
                           onClick={() => setEditingId(p.id)}
                           aria-label="Edit this part"
                           title="Edit"
-                          className="flex h-12 w-12 items-center justify-center rounded-lg border border-line bg-paper text-ink shadow-button transition-colors hover:bg-canvas"
+                          className="flex h-12 w-12 items-center justify-center rounded-lg text-ink transition-colors hover:bg-ink/5"
                         >
                           <Pencil className="h-5 w-5" />
                         </button>
@@ -281,7 +281,7 @@ export default function CaptureSteps({
               type="button"
               onClick={onComplete}
               disabled={saving}
-              className="mt-5 inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-lg bg-ink text-[15px] font-semibold text-paper shadow-button transition-colors hover:bg-ink-700 disabled:opacity-60"
+              className="mt-5 inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-lg bg-ink text-[15px] font-semibold text-paper transition-colors hover:bg-ink-700 disabled:opacity-60"
             >
               <CheckCircle className="h-4 w-4" /> {saving ? "Saving…" : completeLabel}
             </button>

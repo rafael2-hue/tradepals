@@ -66,7 +66,7 @@ function copyLink(path: string) {
 
 // Bulk-bar button — utility style, rounded to match JobsTable's bar (CLAUDE.md #13).
 const BULK_BTN =
-  "inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50";
 
 /**
  * Customers list (WEB-112/113). Sort + tag filter come from CustomersFilter (the

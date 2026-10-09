@@ -42,7 +42,7 @@ export default function ThemeToggle() {
   }
 
   return (
-    <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5">
+    <div className="inline-flex gap-0.5">
       {OPTIONS.map(({ value, label, Icon }) => (
         <button
           key={value}
@@ -50,7 +50,7 @@ export default function ThemeToggle() {
           onClick={() => choose(value)}
           aria-pressed={mode === value}
           className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
-            mode === value ? "bg-paper text-ink shadow-button" : "text-muted hover:text-ink"
+            mode === value ? "bg-ink/5 text-ink" : "text-muted hover:bg-ink/5 hover:text-ink"
           }`}
         >
           <Icon className="h-4 w-4" />

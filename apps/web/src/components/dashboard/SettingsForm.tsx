@@ -196,7 +196,7 @@ export default function SettingsForm({
                 setTimeout(() => setCopied(false), 1800);
               });
             }}
-            className="flex h-[42px] items-center gap-2 rounded-xl border border-line px-3.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
+            className="flex h-[42px] items-center gap-2 rounded-xl px-3.5 text-[13px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink"
           >
             {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
             {copied ? "Copied" : "Copy"}

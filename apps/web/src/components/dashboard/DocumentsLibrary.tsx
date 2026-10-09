@@ -439,7 +439,7 @@ export default function DocumentsLibrary({
               key={c.key}
               onClick={c.pick}
               className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                c.on ? "border-ink bg-ink text-paper" : "border-line bg-paper text-ink"
+                c.on ? "border-ink bg-ink text-paper" : "border-transparent text-ink hover:bg-ink/5"
               }`}
             >
               {c.label}
@@ -451,7 +451,7 @@ export default function DocumentsLibrary({
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={busy}
-            className="inline-flex h-[38px] items-center gap-2 rounded-full bg-paper px-4 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas disabled:opacity-50"
+            className="inline-flex h-[38px] items-center gap-2 rounded-full px-4 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             Upload
@@ -598,7 +598,7 @@ export default function DocumentsLibrary({
                   <p className="text-[13px] text-muted">Preview isn&apos;t available for this file type.</p>
                   <button
                     onClick={() => download(viewing.path)}
-                    className="rounded-full bg-paper px-4 py-2 text-[13px] font-medium text-ink shadow-button hover:bg-canvas"
+                    className="rounded-full px-4 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
                   >
                     Download
                   </button>

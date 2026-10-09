@@ -40,7 +40,7 @@ function CopyButton({ value }: { value: string }) {
           /* clipboard blocked — no-op */
         }
       }}
-      className="inline-flex items-center gap-1.5 rounded-md border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-muted hover:bg-canvas hover:text-ink"
+      className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink"
     >
       {done ? <Check size={13} /> : <Copy size={13} />}
       {done ? "Copied" : "Copy"}
@@ -241,7 +241,7 @@ export default function DeveloperPortal({
                     <button
                       onClick={() => revoke(k.id)}
                       disabled={busy === k.id}
-                      className="rounded-md border border-line px-4 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
+                      className="rounded-md px-4 py-2 text-[13px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50"
                     >
                       {busy === k.id ? "…" : "Revoke"}
                     </button>
@@ -250,7 +250,7 @@ export default function DeveloperPortal({
                       onClick={() => remove(k.id)}
                       disabled={busy === k.id}
                       title="Delete permanently"
-                      className="rounded-full border border-line p-2 text-faint hover:bg-canvas hover:text-red-600 disabled:opacity-50"
+                      className="rounded-full p-2 text-faint hover:bg-ink/5 hover:text-red-600 disabled:opacity-50"
                     >
                       <Trash2 size={15} />
                     </button>

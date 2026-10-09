@@ -65,7 +65,7 @@ export default function IntegrationsManager({
                   <button
                     onClick={() => disconnect(p.id)}
                     disabled={busy === p.id}
-                    className="rounded-full border border-line px-4 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
+                    className="rounded-full px-4 py-2 text-[13px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50"
                   >
                     {busy === p.id ? "Disconnecting…" : "Disconnect"}
                   </button>

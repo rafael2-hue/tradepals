@@ -50,7 +50,7 @@ export default function DemoOverlay() {
         href="/"
         title="Exit the demo"
         aria-label="Exit the demo"
-        className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-paper px-2 py-1.5 text-[12.5px] font-medium text-muted shadow-button hover:text-ink lg:px-3.5"
+        className="flex items-center gap-1.5 whitespace-nowrap rounded-md bg-paper px-2 py-1.5 text-[12.5px] font-medium text-muted transition-colors hover:bg-canvas hover:text-ink lg:px-3.5"
       >
         <CornersIn className="h-[13px] w-[13px]" />
         <span className="hidden lg:inline">Exit full screen</span>

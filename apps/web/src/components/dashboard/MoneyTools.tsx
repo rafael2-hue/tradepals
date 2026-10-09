@@ -104,7 +104,7 @@ export default function MoneyTools({
         </button>
         <button
           onClick={exportCsv}
-          className="flex h-[44px] items-center justify-center gap-2 rounded-full border border-line bg-paper text-[13px] font-medium text-ink hover:bg-canvas"
+          className="flex h-[44px] items-center justify-center gap-2 rounded-full text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
         >
           <Download className="h-4 w-4" /> Export ledger (CSV)
         </button>

@@ -31,7 +31,7 @@ export default function DuplicateWarning({
       <div className="mt-2 flex flex-wrap gap-2">
         <Link
           href={`/dashboard/customers/c:${first.id}`}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-ink transition-colors hover:bg-ink/5"
         >
           <ArrowRight className="h-3.5 w-3.5" /> Open {first.name}
         </Link>

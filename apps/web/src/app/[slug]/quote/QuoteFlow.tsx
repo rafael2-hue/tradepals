@@ -244,7 +244,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
               type="button"
               onClick={() => setStep('form')}
               disabled={booking}
-              className="sm:w-1/3 rounded-full border border-line bg-paper text-ink hover:bg-canvas font-medium py-3.5 transition-colors disabled:opacity-50"
+              className="sm:w-1/3 rounded-full text-ink font-medium py-3.5 transition-colors hover:bg-ink/5 disabled:opacity-50"
             >
               Edit details
             </button>
@@ -252,7 +252,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
               type="button"
               onClick={handleBook}
               disabled={booking}
-              className="flex-1 rounded-full bg-brand-500 hover:bg-brand-600 text-white font-medium py-3.5 shadow-soft transition-colors disabled:opacity-50"
+              className="flex-1 rounded-full bg-brand-500 hover:bg-brand-600 text-white font-medium py-3.5 transition-colors disabled:opacity-50"
             >
               {booking ? 'Booking…' : 'Book this job'}
             </button>
@@ -360,7 +360,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
       ) : null}
 
       {/* Photos */}
-      <label className="mt-4 w-full bg-paper rounded-full border border-line shadow-soft py-3.5 flex items-center justify-center gap-2 text-ink font-medium cursor-pointer hover:bg-canvas transition-colors">
+      <label className="mt-4 w-full rounded-full py-3.5 flex items-center justify-center gap-2 text-ink font-medium cursor-pointer transition-colors hover:bg-ink/5">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" />
           <circle cx="12" cy="13" r="4" />
@@ -420,7 +420,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-full bg-brand-500 hover:bg-brand-600 text-white font-medium py-3.5 shadow-soft transition-colors disabled:opacity-60 inline-flex items-center justify-center gap-2"
+            className="w-full rounded-full bg-brand-500 hover:bg-brand-600 text-white font-medium py-3.5 transition-colors disabled:opacity-60 inline-flex items-center justify-center gap-2"
           >
             {submitting ? (
               <>

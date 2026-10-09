@@ -253,7 +253,7 @@ export default function CaptureDocument({
         <button
           type="button"
           onClick={() => setZoomed((z) => !z)}
-          className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-muted shadow-button hover:text-ink md:flex"
+          className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-ink/5 hover:text-ink md:flex"
           aria-label={zoomed ? "Fit the page" : "Zoom in"}
           title={zoomed ? "Fit the page" : "Zoom in"}
         >
@@ -476,7 +476,7 @@ export default function CaptureDocument({
             type="button"
             onClick={onComplete}
             disabled={saving}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-ink px-5 text-[14px] font-semibold text-paper shadow-button transition-colors hover:bg-ink-700 disabled:opacity-60"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-ink px-5 text-[14px] font-semibold text-paper transition-colors hover:bg-ink-700 disabled:opacity-60"
           >
             <CheckCircle className="h-4 w-4" /> {saving ? "Saving…" : completeLabel}
           </button>
@@ -495,7 +495,7 @@ function TickButton({ editing, onClick }: { editing: boolean; onClick: () => voi
       onClick={onClick}
       aria-label={editing ? "Done, this part is right" : "This part is right"}
       title={editing ? "Done" : "It's right"}
-      className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-600 text-white shadow-button transition-colors hover:bg-green-700"
+      className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-600 text-white transition-colors hover:bg-green-700"
     >
       <Check className="h-6 w-6" weight="bold" />
     </button>
@@ -509,7 +509,7 @@ function PenButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       aria-label="Edit this part"
       title="Edit"
-      className="flex h-12 w-12 items-center justify-center rounded-lg border border-line bg-paper text-ink shadow-button transition-colors hover:bg-canvas"
+      className="flex h-12 w-12 items-center justify-center rounded-lg text-ink transition-colors hover:bg-ink/5"
     >
       <Pencil className="h-5 w-5" />
     </button>

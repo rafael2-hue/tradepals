@@ -29,7 +29,7 @@ export default async function StartPage({ params }: { params: Promise<{ token: s
         <p className="mt-2 text-[15px] text-muted">Ask for a new code, or log in if you already have an account.</p>
         <Link
           href="/login"
-          className="mt-7 inline-flex h-[50px] w-full items-center justify-center rounded-xl border border-line bg-paper text-[15px] font-medium text-ink shadow-button"
+          className="mt-7 inline-flex h-[50px] w-full items-center justify-center rounded-xl text-[15px] font-medium text-ink transition-colors hover:bg-ink/5"
         >
           Log in
         </Link>

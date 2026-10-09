@@ -78,7 +78,7 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
               key={c.key}
               onClick={() => setStage(c.key)}
               className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                stage === c.key ? "bg-ink text-paper" : "border border-line bg-paper text-muted hover:bg-canvas"
+                stage === c.key ? "bg-ink text-paper" : "text-muted hover:bg-ink/5 hover:text-ink"
               }`}
             >
               {c.label}
@@ -88,7 +88,7 @@ export default function QuotesTable({ rows }: { rows: QuoteRow[] }) {
         <div className="ml-auto flex items-center gap-2.5">
           {/* WEB-418 — icon-only sliders toggle (no standalone "Display" text pill). */}
           <DisplayProperties columns={QUOTE_COLUMNS} isVisible={isVisible} toggle={toggle} reset={reset} label={false} />
-          <button onClick={exportCsv} className="flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink">
+          <button onClick={exportCsv} className="flex items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink">
             <Download className="h-4 w-4" /> Export
           </button>
         </div>

@@ -710,7 +710,7 @@ export default function InboxView({
         setNeedsLinkingOnly(false);
       }}
       className={`rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors ${
-        folder === f.key ? "bg-canvas text-ink" : "text-muted hover:text-ink"
+        folder === f.key ? "bg-ink/5 text-ink" : "text-muted hover:bg-ink/5 hover:text-ink"
       }`}
     >
       {f.label}
@@ -752,7 +752,7 @@ export default function InboxView({
                   )
                 ) : null}
               </div>
-              <div className="flex items-center rounded-full bg-paper p-0.5 shadow-button">{FOLDERS.map(folderSeg)}</div>
+              <div className="flex items-center gap-0.5">{FOLDERS.map(folderSeg)}</div>
               {/* Needs-linking filter (WEB-257) — inbox only, shown once there's a queue. */}
               {gmailStatus === "connected" && folder === "inbox" && (needsLinkingCount > 0 || needsLinkingOnly) ? (
                 <button
@@ -950,7 +950,7 @@ export default function InboxView({
                 <button
                   onClick={loadOlder}
                   disabled={loadingOlder}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-line bg-paper px-4 py-2 text-[12px] font-medium text-muted shadow-button transition-colors hover:bg-canvas hover:text-ink disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50"
                 >
                   {loadingOlder ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                   Load older conversations
@@ -966,7 +966,7 @@ export default function InboxView({
                 <button
                   onClick={loadOlderEmails}
                   disabled={loadingOlderEmails}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-line bg-paper px-4 py-2 text-[12px] font-medium text-muted shadow-button transition-colors hover:bg-canvas hover:text-ink disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50"
                 >
                   {loadingOlderEmails ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                   Load older emails
@@ -1157,7 +1157,7 @@ export default function InboxView({
                     <button
                       type="button"
                       onClick={createJobFromActiveEmail}
-                      className="mr-1 flex h-9 items-center gap-1.5 rounded-lg bg-ink px-3 text-[13px] font-semibold text-paper shadow-button hover:bg-ink-700 lg:h-8 lg:text-[12px]"
+                      className="mr-1 flex h-9 items-center gap-1.5 rounded-lg bg-ink px-3 text-[13px] font-semibold text-paper hover:bg-ink-700 lg:h-8 lg:text-[12px]"
                     >
                       <Plus className="h-3.5 w-3.5" /> Create job
                     </button>
@@ -1249,7 +1249,7 @@ export default function InboxView({
                                 onClick={() => downloadAttachment(m.id, att)}
                                 disabled={downloadingId === att.attachmentId}
                                 title={`Download ${att.filename}`}
-                                className="flex items-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[12px] text-muted hover:border-ink/20 hover:text-ink disabled:opacity-50"
+                                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50"
                               >
                                 {downloadingId === att.attachmentId ? (
                                   <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />

@@ -124,7 +124,7 @@ export default function CaptureReview({
                 key={s.id}
                 type="button"
                 onClick={() => jump(s.id)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-paper px-2.5 py-1 text-[12px] font-medium text-muted shadow-button transition-colors hover:text-ink"
+                className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink"
               >
                 {done ? (
                   <CheckCircle className="h-3.5 w-3.5 text-green-600" weight="fill" />

@@ -67,7 +67,7 @@ export default function CustomerTags({ contactId, tags }: { contactId: string; t
             <button
               key={s}
               onClick={() => add(s)}
-              className="inline-flex items-center gap-1 rounded-md border border-dashed border-line px-1.5 py-0.5 text-[12px] text-faint transition-colors hover:bg-canvas hover:text-ink"
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] text-faint transition-colors hover:bg-ink/5 hover:text-ink"
             >
               <Plus className="h-3 w-3" /> {s}
             </button>

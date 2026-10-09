@@ -76,7 +76,7 @@ export default function CaptureNotes({
             aria-label={listening ? "Stop dictating" : "Dictate notes"}
             title={listening ? "Stop" : "Dictate"}
             className={`absolute right-2 top-2 flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${
-              listening ? "bg-red-600 text-white" : "bg-paper text-ink shadow-button hover:bg-canvas"
+              listening ? "bg-red-600 text-white" : "text-ink hover:bg-ink/5"
             }`}
           >
             <Mic className="h-[18px] w-[18px]" />

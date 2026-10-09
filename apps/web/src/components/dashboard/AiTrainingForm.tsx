@@ -376,7 +376,7 @@ export default function AiTrainingForm({ initial }: { initial: AiTraining }) {
               type="button"
               onClick={addCustomWholesaler}
               disabled={!wholesalerInput.trim()}
-              className="inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-lg border border-line bg-canvas px-3 text-[13px] font-medium text-ink hover:bg-paper disabled:opacity-50"
+              className="inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
             >
               <Plus className="h-3.5 w-3.5" /> Add
             </button>

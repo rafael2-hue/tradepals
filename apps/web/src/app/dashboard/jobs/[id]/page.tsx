@@ -267,10 +267,10 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   className="h-full w-full object-cover"
                 />
                 <div className="absolute bottom-1 left-1 flex gap-1">
-                  <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" title="Open in Google Maps" className="rounded-md border border-line bg-paper/95 px-2 py-0.5 text-[11px] font-medium text-ink shadow-button backdrop-blur-sm transition-colors hover:bg-canvas">
+                  <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" title="Open in Google Maps" className="rounded-md bg-paper/95 px-2 py-0.5 text-[11px] font-medium text-ink backdrop-blur-sm transition-colors hover:bg-canvas">
                     Google
                   </a>
-                  <a href={appleMapsUrl} target="_blank" rel="noopener noreferrer" title="Open in Apple Maps" className="rounded-md border border-line bg-paper/95 px-2 py-0.5 text-[11px] font-medium text-ink shadow-button backdrop-blur-sm transition-colors hover:bg-canvas">
+                  <a href={appleMapsUrl} target="_blank" rel="noopener noreferrer" title="Open in Apple Maps" className="rounded-md bg-paper/95 px-2 py-0.5 text-[11px] font-medium text-ink backdrop-blur-sm transition-colors hover:bg-canvas">
                     Apple
                   </a>
                 </div>

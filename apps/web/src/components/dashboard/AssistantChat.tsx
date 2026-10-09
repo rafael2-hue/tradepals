@@ -313,7 +313,7 @@ export default function AssistantChat({
             <p className="mt-1 text-[13px] text-faint">Ask about your business, or tell me to draft something.</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {STARTERS.map((s) => (
-                <button key={s} onClick={() => ask(s)} className="rounded-full border border-line bg-canvas px-3 py-1.5 text-[13px] text-muted hover:bg-paper hover:text-ink">
+                <button key={s} onClick={() => ask(s)} className="rounded-full px-3 py-1.5 text-[13px] text-muted transition-colors hover:bg-ink/5 hover:text-ink">
                   {s}
                 </button>
               ))}

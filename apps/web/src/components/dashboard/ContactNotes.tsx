@@ -84,7 +84,7 @@ export default function ContactNotes({ contactId, notes }: { contactId: string; 
           <button
             onClick={add}
             disabled={pending || !text.trim()}
-            className="h-[44px] rounded-full border border-line bg-paper px-5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50"
+            className="h-[44px] rounded-full px-5 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
           >
             Add note
           </button>

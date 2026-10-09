@@ -4,8 +4,8 @@ import Link from "next/link";
 import type { LucideIcon } from "@/lib/icons";
 
 /**
- * Round action button for the page header (WEB-110) — our style: white circle,
- * soft shadow (not a literal Linear copy). Renders a link (href) or a button.
+ * Round action button for the page header (WEB-110): just the icon, with a light
+ * grey circle on hover (founder, 9 Oct 2026). Renders a link (href) or a button.
  */
 export default function RoundIconButton({
   icon: Icon,
@@ -20,7 +20,7 @@ export default function RoundIconButton({
   onClick?: () => void;
   active?: boolean;
 }) {
-  const cls = `relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper shadow-button transition-colors hover:text-ink ${
+  const cls = `relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ink/5 hover:text-ink ${
     active ? "text-ink" : "text-muted"
   }`;
   const inner = <Icon className="h-4 w-4" strokeWidth={2} />;

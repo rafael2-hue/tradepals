@@ -65,7 +65,7 @@ export default function CustomerRecordMenu({
         <MenuButton
           title="Customer actions"
           aria-label="Customer actions"
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink data-[open]:text-ink"
+          className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink"
         >
           <DotsThree className="h-4 w-4" />
         </MenuButton>

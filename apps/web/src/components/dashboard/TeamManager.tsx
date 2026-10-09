@@ -400,14 +400,14 @@ export default function TeamManager({
                   <button
                     onClick={() => resend(inv)}
                     disabled={resendId === inv.id}
-                    className="inline-flex items-center gap-1 rounded-md border border-line px-3 py-1.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-[13px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50"
                   >
                     {resendId === inv.id ? "Resending…" : "Resend"}
                   </button>
                   <button
                     onClick={() => cancel(inv.id)}
                     disabled={cancelId === inv.id}
-                    className="inline-flex items-center gap-1 rounded-md border border-line px-3 py-1.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-[13px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50"
                   >
                     <X className="h-3.5 w-3.5" /> {cancelId === inv.id ? "Cancelling…" : "Cancel"}
                   </button>

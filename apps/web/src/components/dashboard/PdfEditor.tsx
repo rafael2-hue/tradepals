@@ -453,7 +453,7 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
                   <Upload className="h-4 w-4" /> Upload
                   <input type="file" accept="application/pdf" className="hidden" onChange={(e) => loadFile(e.target.files?.[0] ?? null)} />
                 </label>
-                <button onClick={() => setPickOpen(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-paper px-4 text-[13px] font-medium text-ink shadow-button hover:bg-canvas">
+                <button onClick={() => setPickOpen(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5">
                   <Folder className="h-4 w-4" /> Open from Documents
                 </button>
               </div>
@@ -549,11 +549,11 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
         ) : null}
 
         <div className="ml-auto flex items-center gap-2">
-          <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-paper px-3 text-[13px] font-medium text-ink shadow-button hover:bg-canvas">
+          <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5">
             <Upload className="h-4 w-4" /> Replace
             <input type="file" accept="application/pdf" className="hidden" onChange={(e) => loadFile(e.target.files?.[0] ?? null)} />
           </label>
-          <button onClick={saveToDocuments} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-paper px-4 text-[13px] font-medium text-ink shadow-button hover:bg-canvas disabled:opacity-50">
+          <button onClick={saveToDocuments} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Folder className="h-4 w-4" />} Save
           </button>
           <button onClick={exportPdf} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50">

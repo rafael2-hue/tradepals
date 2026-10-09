@@ -24,7 +24,7 @@ import { toast } from "@/lib/toast";
  * like the other header actions (grey → hover ink), and the icons inherit that same muted
  * text colour — no violet, no accent at all (WEB-430 — dropped both the old violet→indigo
  * gradient label AND the violet icon tint, which stuck out). Save is the onyx primary;
- * Download is a white utility button (WEB-461 — blue is money-only, so it can't be blue).
+ * Download is a plain utility button (WEB-461 — blue is money-only, so it can't be blue).
  * Near-square radius (#8).
  */
 
@@ -32,9 +32,9 @@ export type AssistResult = { ok: boolean; error?: string };
 
 // Filled output actions (Save / Download) — near-square, not a pill.
 const BTN =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium shadow-button transition-colors disabled:opacity-60";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition-colors disabled:opacity-60";
 const SAVE_BTN = `${BTN} bg-ink text-paper hover:bg-ink-700`;
-const DOWNLOAD_BTN = `${BTN} bg-paper text-ink hover:bg-canvas`;
+const DOWNLOAD_BTN = `${BTN} text-ink hover:bg-ink/5`;
 // AI actions (WEB-430) — no fill, no pill: fully neutral medium text that matches the
 // other header actions, plus a subtle hover. Icons inherit the muted text colour — no
 // violet, no accent.

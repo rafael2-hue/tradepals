@@ -176,7 +176,7 @@ export function RecordingPill({
   className?: string;
 }) {
   const base = cn(
-    "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md bg-ink px-2.5 text-paper shadow-button",
+    "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md bg-ink px-2.5 text-paper",
     className,
   );
   const inner = processing ? (

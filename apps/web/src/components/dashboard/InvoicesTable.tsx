@@ -96,7 +96,7 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
               key={c.key}
               onClick={() => setStatus(c.key)}
               className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                status === c.key ? "bg-ink text-paper" : "border border-line bg-paper text-muted hover:bg-canvas"
+                status === c.key ? "bg-ink text-paper" : "text-muted hover:bg-ink/5 hover:text-ink"
               }`}
             >
               {c.label}
@@ -108,7 +108,7 @@ export default function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
           <DisplayProperties columns={INVOICE_COLUMNS} isVisible={isVisible} toggle={toggle} reset={reset} label={false} />
           <button
             onClick={exportCsv}
-            className="flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink"
+            className="flex items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink"
           >
             <Download className="h-4 w-4" /> Export
           </button>

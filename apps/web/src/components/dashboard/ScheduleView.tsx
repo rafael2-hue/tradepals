@@ -227,7 +227,7 @@ function SubscribeMenu({ token }: { token: string }) {
   const url = typeof window !== "undefined" ? window.location.origin + path : path;
   return (
     <Menu>
-      <MenuButton className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-muted transition-colors hover:text-ink data-[open]:text-ink">
+      <MenuButton className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink">
         <Calendar className="h-3.5 w-3.5" /> Subscribe
       </MenuButton>
       <MenuItems align="end" width={340} closeOnClick={false} className="p-3">
@@ -248,7 +248,7 @@ function SubscribeMenu({ token }: { token: string }) {
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             }}
-            className="shrink-0 rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-canvas"
+            className="shrink-0 rounded-lg px-3 py-1.5 text-[12px] font-medium text-ink transition-colors hover:bg-ink/5"
           >
             {copied ? "Copied" : "Copy"}
           </button>
@@ -456,9 +456,9 @@ export default function ScheduleView({
   const engineerLabel =
     engineer === "all" ? "All engineers" : engineer === "unassigned" ? "Unassigned" : staff.find((m) => m.id === engineer)?.name ?? "Engineer";
   const arrow =
-    "flex h-7 w-7 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink";
+    "flex h-7 w-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink";
   const segBtn = (active: boolean) =>
-    `rounded-full px-3 py-1 text-[12px] font-medium capitalize transition-colors ${active ? "bg-paper text-ink shadow-button" : "text-muted hover:text-ink"}`;
+    `rounded-full px-3 py-1 text-[12px] font-medium capitalize transition-colors ${active ? "bg-ink/5 text-ink" : "text-muted hover:bg-ink/5 hover:text-ink"}`;
   const titleFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const title = view === Views.MONTH ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(anchor) : titleFmt.format(anchor);
 
@@ -475,7 +475,7 @@ export default function ScheduleView({
         </button>
         <button
           onClick={() => setAnchorISO(todayISO)}
-          className="rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas"
+          className="rounded-full px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
         >
           Today
         </button>
@@ -486,7 +486,7 @@ export default function ScheduleView({
           {feedToken ? <SubscribeMenu token={feedToken} /> : null}
           {staff.length > 0 ? (
             <Menu>
-              <MenuButton className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-muted transition-colors hover:text-ink data-[open]:text-ink">
+              <MenuButton className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink">
                 {engineerLabel}
                 <ChevronDown className="h-3 w-3" />
               </MenuButton>
@@ -513,7 +513,7 @@ export default function ScheduleView({
           ) : null}
           {/* WEB-472 — shrink-0 so the segmented toggle wraps as a whole unit on mobile
               instead of "Month" clipping off the right edge. */}
-          <div className="inline-flex shrink-0 rounded-full border border-line bg-canvas p-0.5">
+          <div className="inline-flex shrink-0 gap-0.5">
             {([Views.DAY, Views.WEEK, Views.MONTH] as View[]).map((v) => (
               <button key={v} onClick={() => setView(v)} className={segBtn(view === v)}>
                 {v}

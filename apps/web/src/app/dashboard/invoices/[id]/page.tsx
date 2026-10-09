@@ -82,7 +82,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             href={`/dashboard/invoices/${inv.id}/pdf`}
             target="_blank"
             rel="noopener noreferrer"
-            className="block rounded-lg border border-line bg-paper px-4 py-2 text-center text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
+            className="block rounded-lg px-4 py-2 text-center text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
           >
             Download invoice PDF
           </a>

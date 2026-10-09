@@ -135,13 +135,13 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
             <QuoteSend jobId={detail.id} hasEmail={!!detail.email} />
             <Link
               href={detail.invoiced ? `/dashboard/invoices/${detail.id}` : "/dashboard/invoices"}
-              className="flex h-[44px] items-center justify-center rounded-full border border-line bg-paper text-[13px] font-medium text-ink shadow-button hover:bg-canvas"
+              className="flex h-[44px] items-center justify-center rounded-full text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
             >
               {detail.invoiced ? "View invoice" : "Convert to invoice"}
             </Link>
             <Link
               href={`/dashboard/jobs/${detail.id}`}
-              className="flex h-[44px] items-center justify-center rounded-full border border-line bg-paper text-[13px] font-medium text-ink shadow-button hover:bg-canvas"
+              className="flex h-[44px] items-center justify-center rounded-full text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
             >
               View the job
             </Link>
@@ -149,7 +149,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
               href={`/pdf/quote/${detail.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-[44px] items-center justify-center rounded-full border border-line bg-paper text-[13px] font-medium text-ink shadow-button hover:bg-canvas"
+              className="flex h-[44px] items-center justify-center rounded-full text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
             >
               Download PDF
             </a>

@@ -18,7 +18,7 @@ import { toast } from "@/lib/toast";
 const HBTN_PRIMARY =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
 const HBTN_UTIL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-paper px-3 text-[12px] font-medium text-muted shadow-button hover:text-ink disabled:opacity-50";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50";
 
 /**
  * Electrical Danger Notification tool (WEB-343 · header voice/AI WEB-371 · canvas

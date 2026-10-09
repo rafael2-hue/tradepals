@@ -11,7 +11,7 @@ import { PROJECT_COLUMNS } from "@/lib/table-columns";
  * reflects in the ProjectsTable body live. Neutral icon, no blue (rule #6).
  */
 const ROUND =
-  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink data-[open]:text-ink";
+  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink";
 
 export default function ProjectsToolbar() {
   const { isVisible, toggle, reset } = useColumnVisibility("projects", PROJECT_COLUMNS);

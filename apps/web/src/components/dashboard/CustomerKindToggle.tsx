@@ -22,7 +22,7 @@ export default function CustomerKindToggle({ value, onSave }: { value: string; o
   }
 
   return (
-    <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5">
+    <div className="inline-flex gap-0.5">
       {KINDS.map((k) => (
         <button
           key={k}
@@ -30,7 +30,7 @@ export default function CustomerKindToggle({ value, onSave }: { value: string; o
           onClick={() => set(k)}
           disabled={pending}
           className={`rounded-md px-3 py-1 text-[13px] font-medium capitalize transition-colors disabled:opacity-60 ${
-            value === k ? "bg-paper text-ink shadow-button" : "text-muted hover:text-ink"
+            value === k ? "bg-ink/5 text-ink" : "text-muted hover:bg-ink/5 hover:text-ink"
           }`}
         >
           {k}

@@ -63,8 +63,8 @@ export default function VoiceMaterials({
             onClick={toggleMic}
             disabled={busy}
             aria-label={mic.recording ? "Stop and add" : "Add parts by voice"}
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-button disabled:opacity-50 ${
-              mic.recording ? "bg-red-600 text-white" : "border border-line bg-paper text-ink hover:bg-canvas"
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50 ${
+              mic.recording ? "bg-red-600 text-white" : "text-ink hover:bg-ink/5"
             }`}
           >
             {mic.recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}

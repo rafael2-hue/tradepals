@@ -147,7 +147,7 @@ export default function HomeLauncher({
               <Link
                 key={c.href}
                 href={c.href}
-                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink shadow-button transition-colors hover:bg-canvas"
+                className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
               >
                 <c.icon className="h-4 w-4 text-muted" />
                 {c.label}

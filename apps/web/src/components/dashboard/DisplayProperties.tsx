@@ -82,7 +82,7 @@ export default function DisplayProperties({
         title="Display properties"
         className={
           buttonClassName ??
-          "flex h-8 items-center gap-1.5 rounded-full border border-line bg-paper px-3 text-[12px] font-medium text-muted shadow-button transition-colors hover:bg-canvas hover:text-ink data-[open]:text-ink"
+          "flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink"
         }
       >
         <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />

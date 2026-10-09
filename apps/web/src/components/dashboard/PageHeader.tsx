@@ -47,7 +47,7 @@ export default function PageHeader({
               href={create.href}
               title={create.label}
               aria-label={create.label}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink"
             >
               <Plus className="h-4 w-4" strokeWidth={2} />
             </Link>

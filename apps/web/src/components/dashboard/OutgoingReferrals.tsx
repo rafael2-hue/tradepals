@@ -70,7 +70,7 @@ export default function OutgoingReferrals({ rows }: { rows: OutgoingReferral[] }
                   <button
                     onClick={() => cancel(r.id)}
                     disabled={busyId === r.id}
-                    className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50"
                   >
                     <X className="h-3.5 w-3.5" /> {busyId === r.id ? "…" : "Cancel"}
                   </button>

@@ -644,7 +644,7 @@ export default function CaptureFlow({
                     <button
                       type="button"
                       onClick={() => removePhoto(p.id)}
-                      className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-md bg-paper text-muted shadow-button transition-colors hover:text-red-600"
+                      className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-md bg-paper text-muted transition-colors hover:text-red-600"
                       aria-label={`Remove photo ${i + 1}`}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -738,7 +738,7 @@ export default function CaptureFlow({
           <div className="min-w-0">
             <div className="mb-4 hidden flex-wrap items-center gap-x-4 gap-y-2 md:flex">
               {/* On the certificate itself (default), one part at a time as cards, or the whole form. */}
-              <div className="hidden shrink-0 rounded-lg border border-line bg-canvas p-0.5 lg:inline-flex" role="tablist" aria-label="Review view">
+              <div className="hidden shrink-0 gap-0.5 lg:inline-flex" role="tablist" aria-label="Review view">
                 {(["certificate", "steps", "list"] as const).map((v) => (
                   <button
                     key={v}
@@ -747,7 +747,7 @@ export default function CaptureFlow({
                     aria-selected={view === v}
                     onClick={() => setView(v)}
                     className={`rounded-md px-3 py-1 text-[12.5px] font-medium transition-colors ${
-                      view === v ? "bg-paper text-ink shadow-button" : "text-muted hover:text-ink"
+                      view === v ? "bg-ink/5 text-ink" : "text-muted hover:bg-ink/5 hover:text-ink"
                     }`}
                   >
                     {v === "certificate" ? "Certificate" : v === "steps" ? "Steps" : "Form"}
@@ -904,7 +904,7 @@ export default function CaptureFlow({
                 <button
                   type="button"
                   onClick={() => setViewing((v) => (v === null ? v : (v - 1 + photos.length) % photos.length))}
-                  className="absolute left-4 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md bg-paper text-ink shadow-button"
+                  className="absolute left-4 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md bg-paper text-ink"
                   aria-label="Previous photo"
                 >
                   <ArrowLeft className="h-4 w-4" />
@@ -912,7 +912,7 @@ export default function CaptureFlow({
                 <button
                   type="button"
                   onClick={() => setViewing((v) => (v === null ? v : (v + 1) % photos.length))}
-                  className="absolute right-4 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md bg-paper text-ink shadow-button"
+                  className="absolute right-4 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md bg-paper text-ink"
                   aria-label="Next photo"
                 >
                   <ArrowRight className="h-4 w-4" />

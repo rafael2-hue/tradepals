@@ -53,7 +53,7 @@ function Slot({
         <button
           onClick={() => inputRef.current?.click()}
           disabled={pending}
-          className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-60"
+          className="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-60"
         >
           {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
           {url ? "Replace" : "Upload"}

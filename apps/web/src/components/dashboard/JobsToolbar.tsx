@@ -20,7 +20,7 @@ const chips: { key: JobStatus | "all"; label: string }[] = [
   ...JOB_STATUS_ORDER.map((s) => ({ key: s, label: JOB_STATUS_META[s].label })),
 ];
 const ROUND =
-  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper text-muted shadow-button transition-colors hover:text-ink data-[open]:text-ink";
+  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink";
 
 function exportRows(list: JobRow[], canViewMoney: boolean) {
   const headers = ["Job", "Customer", "Address", "Status", "Assigned to", "Value", "Date"];
@@ -72,7 +72,7 @@ export default function JobsToolbar() {
                 key={c.key}
                 onClick={() => f.setStatus(c.key)}
                 className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                  f.status === c.key ? "bg-ink text-paper" : "border border-line text-muted hover:bg-canvas"
+                  f.status === c.key ? "bg-ink text-paper" : "text-muted hover:bg-ink/5 hover:text-ink"
                 }`}
               >
                 {c.label}
@@ -121,7 +121,7 @@ export default function JobsToolbar() {
                 key={v}
                 onClick={() => f.setView(v)}
                 className={`flex-1 rounded-lg px-3 py-1.5 text-[13px] font-medium capitalize transition-colors ${
-                  f.view === v ? "bg-ink text-paper" : "border border-line text-muted hover:bg-canvas"
+                  f.view === v ? "bg-ink text-paper" : "text-muted hover:bg-ink/5 hover:text-ink"
                 }`}
               >
                 {v}

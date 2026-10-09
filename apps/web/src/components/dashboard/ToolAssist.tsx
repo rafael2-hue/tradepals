@@ -160,7 +160,7 @@ export function useRegisterToolAssist(autofill: ToolAssistFn, opts: { camera?: b
 }
 
 const PILL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium shadow-button transition-colors disabled:opacity-60";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition-colors disabled:opacity-60";
 
 /** The header cluster: Record voice · Autofill with AI · (Scan/Photo). Renders
  *  nothing until a tool registers (e.g. Tests before a test type is picked). */
@@ -190,7 +190,7 @@ export function ToolAssistButtons() {
             disabled={a.busy}
             title="Record voice"
             aria-label="Record voice"
-            className={`${PILL} bg-paper text-muted hover:text-ink`}
+            className={`${PILL} text-muted hover:bg-ink/5 hover:text-ink`}
           >
             <Mic className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Record voice</span>
@@ -208,7 +208,7 @@ export function ToolAssistButtons() {
           disabled={a.recording}
           title="Autofill with AI"
           aria-label="Autofill with AI"
-          className={`${PILL} bg-paper text-muted hover:text-ink`}
+          className={`${PILL} text-muted hover:bg-ink/5 hover:text-ink`}
         >
           <Sparkles className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Autofill with AI</span>
@@ -236,7 +236,7 @@ export function ToolAssistButtons() {
             disabled={a.busy || a.recording}
             title="Scan or photograph"
             aria-label="Scan or photograph"
-            className={`${PILL} bg-paper text-muted hover:text-ink`}
+            className={`${PILL} text-muted hover:bg-ink/5 hover:text-ink`}
           >
             <ScanLine className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Scan / Photo</span>
