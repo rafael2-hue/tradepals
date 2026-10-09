@@ -7,6 +7,7 @@ import { Menu, MenuButton, MenuItems } from "./Menu";
 import Button from "./Button";
 import { duplicateProject, deleteProject } from "@/app/dashboard/projects/actions";
 import { toast } from "@/lib/toast";
+import Tip from "./Tip";
 
 /**
  * Project detail record-actions overflow (WEB-250 Round 2) — mirrors JobRecordMenu
@@ -43,11 +44,11 @@ export default function ProjectRecordMenu({ projectId }: { projectId: string }) 
     <>
       <Menu>
         <MenuButton
-          title="Project actions"
           aria-label="Project actions"
-          className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink"
+          className="group/tip relative flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink active:bg-ink/10"
         >
           <DotsThree className="h-4 w-4" />
+          <Tip label="More" align="end" />
         </MenuButton>
         <MenuItems align="end" width={200}>
           <button onClick={edit} className={ITEM}>

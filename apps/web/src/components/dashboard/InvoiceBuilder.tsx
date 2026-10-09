@@ -15,7 +15,7 @@ import { commissionOf, netOf, PLATFORM_FEE_PCT } from "@/lib/fees";
 // Header action pills (rule #16 · #13) — Save = utility (white); Create & send = onyx
 // primary (a "send", NOT a payment, so never blue — blue is the customer Pay only).
 const HBTN_PRIMARY =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-medium text-white hover:bg-primary-hover disabled:opacity-50";
 const HBTN_UTIL =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50";
 
@@ -393,7 +393,7 @@ export default function InvoiceBuilder({
                 <span className="w-20 shrink-0 text-right text-[13px] text-muted">{gbp(lineTotal(l))}</span>
                 <button
                   onClick={() => setLines((arr) => (arr.length > 1 ? arr.filter((_, x) => x !== i) : arr))}
-                  className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600"
+                  className="shrink-0 rounded-full p-2 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10"
                   aria-label="Remove line"
                 >
                   <Trash2 className="h-4 w-4" />

@@ -434,7 +434,7 @@ function CircuitsTable({
                     <button
                       type="button"
                       onClick={() => onRemoveCircuit(i)}
-                      className="rounded-md p-1.5 text-faint transition-colors hover:bg-canvas hover:text-red-600"
+                      className="rounded-full p-1.5 text-faint transition-colors hover:bg-ink/5 hover:text-red-600 active:bg-ink/10"
                       aria-label={`Remove circuit ${c.circuitNumber ?? i + 1}`}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -539,7 +539,7 @@ export function Observations({
               <button
                 type="button"
                 onClick={() => onRemoveObservation(i)}
-                className="ml-auto rounded-md p-2 text-faint transition-colors hover:bg-canvas hover:text-red-600"
+                className="ml-auto rounded-full p-2 text-faint transition-colors hover:bg-ink/5 hover:text-red-600 active:bg-ink/10"
                 aria-label="Remove observation"
               >
                 <Trash2 className="h-4 w-4" />

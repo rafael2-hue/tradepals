@@ -252,7 +252,7 @@ export default function PartsPanel({ scope = "workspace" }: { scope?: "workspace
               <button
                 type="button"
                 onClick={() => setBasketOpen(false)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-faint transition-colors hover:bg-canvas hover:text-ink"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-faint transition-colors hover:bg-ink/5 hover:text-ink active:bg-ink/10"
                 aria-label="Close basket"
               >
                 <X className="h-4 w-4" />
@@ -272,7 +272,7 @@ export default function PartsPanel({ scope = "workspace" }: { scope?: "workspace
                         <button
                           type="button"
                           onClick={() => setQty(product.id, qty - 1)}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-ink transition-colors hover:bg-ink/5"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/5 active:bg-ink/10"
                           aria-label={`Decrease ${product.name}`}
                         >
                           <Minus className="h-3 w-3" />
@@ -281,7 +281,7 @@ export default function PartsPanel({ scope = "workspace" }: { scope?: "workspace
                         <button
                           type="button"
                           onClick={() => setQty(product.id, qty + 1)}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-ink transition-colors hover:bg-ink/5"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/5 active:bg-ink/10"
                           aria-label={`Increase ${product.name}`}
                         >
                           <Plus className="h-3 w-3" />

@@ -59,7 +59,7 @@ export default function ComposeModal({ onClose, onSent }: { onClose: () => void;
           <button
             onClick={onClose}
             aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink transition-colors active:bg-ink/10"
           >
             <X className="h-4 w-4" />
           </button>
@@ -101,7 +101,7 @@ export default function ComposeModal({ onClose, onSent }: { onClose: () => void;
             onClick={() => fileRef.current?.click()}
             aria-label="Attach files"
             title="Attach files"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink transition-colors active:bg-ink/10"
           >
             <Paperclip className="h-4 w-4" />
           </button>
@@ -113,7 +113,7 @@ export default function ComposeModal({ onClose, onSent }: { onClose: () => void;
             <button
               onClick={send}
               disabled={pending || !to.trim() || !body.trim()}
-              className="flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-50"
             >
               {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Send
             </button>

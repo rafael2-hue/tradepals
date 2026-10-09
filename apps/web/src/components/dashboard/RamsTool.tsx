@@ -17,7 +17,7 @@ import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type To
 // Header action pill (rule #16 · #13) — the tool's primary action sits in the
 // PageHeader cluster next to the voice/AI buttons. Primary (non-money) = onyx.
 const HBTN_PRIMARY =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-[12px] font-medium text-white hover:bg-primary-hover disabled:opacity-50";
 
 /**
  * RAMS tool (WEB-300 · header voice/AI WEB-371 · canvas WEB-380) — fill a standard
@@ -118,7 +118,7 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
                 <div key={i} className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-[12px] font-semibold text-muted">Hazard {i + 1}</h3>
-                    <button type="button" onClick={() => setHazards((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-1.5 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove hazard">
+                    <button type="button" onClick={() => setHazards((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-full p-1.5 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10" aria-label="Remove hazard">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
@@ -161,7 +161,7 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
               <div key={i} className="flex items-start gap-2">
                 <span className="mt-2 w-5 shrink-0 text-right text-[13px] text-faint">{i + 1}.</span>
                 <textarea rows={2} className={AREA} value={step} onChange={(e) => setMethod((arr) => arr.map((s, x) => (x === i ? e.target.value : s)))} />
-                <button type="button" onClick={() => setMethod((arr) => arr.filter((_, x) => x !== i))} className="mt-1 shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove step">
+                <button type="button" onClick={() => setMethod((arr) => arr.filter((_, x) => x !== i))} className="mt-1 shrink-0 rounded-full p-2 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10" aria-label="Remove step">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>

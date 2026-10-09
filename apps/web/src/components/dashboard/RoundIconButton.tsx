@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { LucideIcon } from "@/lib/icons";
+import Tip from "./Tip";
 
 /**
  * Round action button for the page header (WEB-110): just the icon, with a light
@@ -20,17 +21,19 @@ export default function RoundIconButton({
   onClick?: () => void;
   active?: boolean;
 }) {
-  const cls = `relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ink/5 hover:text-ink ${
+  const cls = `group/tip relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ink/5 hover:text-ink ${
     active ? "text-ink" : "text-muted"
   }`;
   const inner = <Icon className="h-4 w-4" strokeWidth={2} />;
   return href ? (
-    <Link href={href} title={label} aria-label={label} className={cls}>
+    <Link href={href} aria-label={label} className={cls}>
       {inner}
+      <Tip label={label} align="end" />
     </Link>
   ) : (
-    <button type="button" onClick={onClick} title={label} aria-label={label} className={cls}>
+    <button type="button" onClick={onClick} aria-label={label} className={cls}>
       {inner}
+      <Tip label={label} align="end" />
       {active ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-ink" /> : null}
     </button>
   );

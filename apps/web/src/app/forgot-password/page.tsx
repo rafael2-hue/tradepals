@@ -8,7 +8,7 @@ import { requestPasswordReset } from "./actions";
 const FIELD =
   "h-[50px] w-full rounded-xl border border-line bg-canvas px-4 text-[15px] text-ink outline-none transition-colors focus:border-ink/40 focus:bg-paper";
 const BTN =
-  "mt-1 inline-flex h-[50px] w-full items-center justify-center rounded-xl bg-ink text-[15px] font-medium text-paper transition-colors hover:bg-ink-700 disabled:opacity-60";
+  "mt-1 inline-flex h-[50px] w-full items-center justify-center rounded-xl bg-primary text-[15px] font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-60";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");

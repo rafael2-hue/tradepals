@@ -97,7 +97,7 @@ export default function MoneyTools({
         <button
           onClick={cashOut}
           disabled={pending || !canCashOut}
-          className="flex h-[44px] items-center justify-center gap-2 rounded-full bg-brand-500 text-[13px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+          className="flex h-[44px] items-center justify-center gap-2 rounded-full bg-primary text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-50"
         >
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {canCashOut ? `Cash out ${gbp(availableNow)}` : "Cash out"}

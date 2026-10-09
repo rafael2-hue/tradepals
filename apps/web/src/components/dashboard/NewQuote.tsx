@@ -28,7 +28,7 @@ const rowAmount = (r: { qty: number; unitPrice: number }) => (Number(r.qty) || 0
 
 // Header action pill (rule #16 · #13) — primary (non-money) = onyx.
 const HBTN_PRIMARY =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-medium text-white hover:bg-primary-hover disabled:opacity-50";
 
 /** Originate a quote on the web (WEB-71): customer + AI/voice generate + manual
  *  line-item editor → create_guest_job. */
@@ -217,7 +217,7 @@ export default function NewQuote({
               <AmountInput className="h-[42px] w-14 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" title="Quantity (hours)" placeholder="qty" value={it.qty} onChange={(n) => setItem(i, { qty: n })} />
               <AmountInput className="h-[42px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" title="Unit price (£)" placeholder="£ unit" value={it.unitPrice} onChange={(n) => setItem(i, { unitPrice: n })} />
               <span className="w-20 shrink-0 text-right text-[13px] text-muted">{gbp(rowAmount(it))}</span>
-              <button onClick={() => setItems((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove line"><Trash2 className="h-4 w-4" /></button>
+              <button onClick={() => setItems((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-full p-2 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10" aria-label="Remove line"><Trash2 className="h-4 w-4" /></button>
             </div>
           ))}
         </div>
@@ -232,7 +232,7 @@ export default function NewQuote({
               <AmountInput className="h-[42px] w-14 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" title="Quantity" placeholder="qty" value={m.qty} onChange={(n) => setMat(i, { qty: n })} />
               <AmountInput className="h-[42px] w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" title="Unit price (£)" placeholder="£ unit" value={m.unitPrice} onChange={(n) => setMat(i, { unitPrice: n })} />
               <span className="w-20 shrink-0 text-right text-[13px] text-muted">{gbp(rowAmount(m))}</span>
-              <button onClick={() => setMaterials((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove material"><Trash2 className="h-4 w-4" /></button>
+              <button onClick={() => setMaterials((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-full p-2 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10" aria-label="Remove material"><Trash2 className="h-4 w-4" /></button>
             </div>
           ))}
         </div>

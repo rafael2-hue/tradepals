@@ -91,7 +91,7 @@ export default function RepeatControl({ entity, id }: { entity: "job" | "project
         {!rule ? (
           <button
             onClick={() => persist(DEFAULT_RECURRENCE)}
-            className="w-full rounded-lg bg-ink px-3 py-2 text-[13px] font-medium text-paper hover:bg-ink-700"
+            className="w-full rounded-lg bg-primary px-3 py-2 text-[13px] font-medium text-white hover:bg-primary-hover"
           >
             Turn on repeat
           </button>

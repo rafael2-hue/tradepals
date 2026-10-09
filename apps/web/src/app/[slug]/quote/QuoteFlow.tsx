@@ -252,7 +252,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
               type="button"
               onClick={handleBook}
               disabled={booking}
-              className="flex-1 rounded-full bg-brand-500 hover:bg-brand-600 text-white font-medium py-3.5 transition-colors disabled:opacity-50"
+              className="flex-1 rounded-full bg-primary hover:bg-primary-hover text-white font-medium py-3.5 transition-colors disabled:opacity-50"
             >
               {booking ? 'Booking…' : 'Book this job'}
             </button>
@@ -420,7 +420,7 @@ export default function QuoteFlow({ electricianId, contactFirstName }: Props) {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-full bg-brand-500 hover:bg-brand-600 text-white font-medium py-3.5 transition-colors disabled:opacity-60 inline-flex items-center justify-center gap-2"
+            className="w-full rounded-full bg-primary hover:bg-primary-hover text-white font-medium py-3.5 transition-colors disabled:opacity-60 inline-flex items-center justify-center gap-2"
           >
             {submitting ? (
               <>

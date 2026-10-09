@@ -67,7 +67,7 @@ export default async function ElectricianLandingPage({
 
           <Link
             href={`/${electrician.slug}/quote`}
-            className="mt-8 inline-flex h-[52px] w-full items-center justify-center rounded-full bg-brand-500 text-[16px] font-medium tracking-tight text-white transition-colors duration-200 ease-out hover:bg-brand-600"
+            className="mt-8 inline-flex h-[52px] w-full items-center justify-center rounded-full bg-primary text-[16px] font-medium tracking-tight text-white transition-colors duration-200 ease-out hover:bg-primary-hover"
           >
             Get a quote
           </Link>

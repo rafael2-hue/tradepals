@@ -41,7 +41,7 @@ export default function DemoOverlay() {
       <a
         href="/signup"
         target="_top"
-        className="whitespace-nowrap rounded-md bg-ink px-3 py-1.5 text-[12px] font-medium text-paper shadow-lg lg:px-4 lg:text-[12.5px]"
+        className="whitespace-nowrap rounded-md bg-primary transition-colors hover:bg-primary-hover px-3 py-1.5 text-[12px] font-medium text-white shadow-lg lg:px-4 lg:text-[12.5px]"
       >
         <span className="hidden lg:inline">You&apos;re in the live demo. </span>
         <span className="font-semibold">Get started →</span>

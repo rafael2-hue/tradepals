@@ -8,10 +8,9 @@ import { cn } from "@/lib/cn";
  *
  *   • utility  — just the word (and its icon), no border or shadow; a light grey
  *                background on hover (founder, 9 Oct 2026). Secondary actions.
- *   • primary  — Onyx fill (`bg-ink`/`text-paper`, both invert by theme — WEB-307).
- *                Non-money primaries: Create, Save, Mark complete, etc.
- *   • money    — Blue fill (`bg-brand-500`). Blue is money-only (#2) — Send invoice,
- *                Mark as paid, Download-a-paid-artifact, etc.
+ *   • primary  — Blue fill #0066cc (`bg-primary`, white label; founder, 9 Oct 2026).
+ *                Create, Save, Mark complete, etc.
+ *   • money    — The same blue — Send invoice, Mark as paid, Download-a-paid-artifact, etc.
  *   • danger   — Red fill, for destructive CONFIRM actions only (Delete in a confirm
  *                dialog). Same geometry as the others — it's the restrained-red accent
  *                (rule #18), not a fourth style in the primary hierarchy (#13).
@@ -31,8 +30,8 @@ const BASE =
 
 const VARIANTS: Record<ButtonVariant, string> = {
   utility: "text-ink hover:bg-ink/5",
-  primary: "bg-ink text-paper hover:bg-ink-700",
-  money: "bg-brand-500 text-white hover:bg-brand-600",
+  primary: "bg-primary text-white hover:bg-primary-hover",
+  money: "bg-primary text-white hover:bg-primary-hover",
   danger: "bg-red-600 text-white hover:bg-red-700",
 };
 

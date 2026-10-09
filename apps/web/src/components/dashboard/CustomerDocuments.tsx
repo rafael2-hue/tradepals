@@ -45,7 +45,7 @@ export default function CustomerDocuments({ docs }: { docs: DocItem[] }) {
             <button
               onClick={() => open(d.path)}
               aria-label="Download"
-              className="shrink-0 rounded-md p-1 text-faint opacity-0 transition hover:text-ink group-hover:opacity-100"
+              className="shrink-0 rounded-full p-1 text-faint opacity-0 transition hover:bg-ink/5 hover:text-ink group-hover:opacity-100 active:bg-ink/10"
             >
               <Download className="h-3.5 w-3.5" />
             </button>

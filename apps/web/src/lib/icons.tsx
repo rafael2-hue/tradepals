@@ -116,6 +116,7 @@ import {
   Lightning as _Lightning,
   Cube as _Cube,
   Camera as _Camera,
+  Megaphone as _Megaphone,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -248,3 +249,4 @@ export const Package = reg(_Package);
 export const Lightbulb = reg(_Lightbulb);
 export const Lightning = reg(_Lightning);
 export const Cube = reg(_Cube);
+export const Megaphone = reg(_Megaphone);

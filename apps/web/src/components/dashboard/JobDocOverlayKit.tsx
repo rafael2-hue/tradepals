@@ -81,7 +81,7 @@ export function VoiceFillMic({
       title={title}
       aria-label={title}
       aria-pressed={mic.recording}
-      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-canvas disabled:opacity-60 ${
+      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ink/5 disabled:opacity-60 ${
         mic.recording ? "text-red-600" : "text-ink"
       }`}
     >

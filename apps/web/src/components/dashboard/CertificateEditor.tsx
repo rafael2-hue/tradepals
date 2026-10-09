@@ -311,7 +311,7 @@ export default function CertificateEditor({
                     <td className="px-1">
                       <button
                         onClick={() => setF((p) => ({ ...p, circuits: p.circuits.filter((_, x) => x !== i) }))}
-                        className="rounded-md p-1.5 text-faint hover:bg-canvas hover:text-red-600"
+                        className="rounded-full p-1.5 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10"
                         aria-label="Remove circuit"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -366,7 +366,7 @@ export default function CertificateEditor({
                 />
                 <button
                   onClick={() => setF((p) => ({ ...p, observations: p.observations.filter((_, x) => x !== i) }))}
-                  className="shrink-0 rounded-lg p-2.5 text-faint hover:bg-paper hover:text-red-600"
+                  className="shrink-0 rounded-full p-2.5 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10"
                   aria-label="Remove observation"
                 >
                   <Trash2 className="h-4 w-4" />

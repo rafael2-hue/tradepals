@@ -26,7 +26,7 @@ export type PreviewAction = {
 
 const ACTION_BASE =
   "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors disabled:opacity-50";
-const PRIMARY = `${ACTION_BASE} bg-ink text-paper hover:bg-ink-700`;
+const PRIMARY = `${ACTION_BASE} bg-primary text-white hover:bg-primary-hover`;
 const UTILITY = `${ACTION_BASE} text-ink hover:bg-ink/5`;
 
 function ActionButton({ action, onAfter }: { action: PreviewAction; onAfter?: () => void }) {

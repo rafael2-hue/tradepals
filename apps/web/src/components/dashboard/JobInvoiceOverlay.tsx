@@ -210,7 +210,7 @@ export default function JobInvoiceOverlay({
                       onClick={() => setLines((prev) => (prev.length > 1 ? prev.filter((_, x) => x !== i) : [{ ...BLANK }]))}
                       disabled={pending}
                       aria-label="Remove item"
-                      className="flex h-[38px] w-7 items-center justify-center rounded-md text-faint transition-colors hover:text-red-600 disabled:opacity-50"
+                      className="flex h-[38px] w-[38px] items-center justify-center rounded-full text-faint transition-colors hover:bg-ink/5 hover:text-red-600 disabled:opacity-50 active:bg-ink/10"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

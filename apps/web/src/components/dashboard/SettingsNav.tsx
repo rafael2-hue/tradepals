@@ -38,7 +38,7 @@ export default function SettingsNav() {
           href="/dashboard/inbox"
           title="Back to workspace"
           aria-label="Back to workspace"
-          className={`flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-line hover:text-ink`}
+          className={`flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-line hover:text-ink`}
         >
           <ChevronLeft size={16} strokeWidth={2} className="shrink-0" />
         </Link>

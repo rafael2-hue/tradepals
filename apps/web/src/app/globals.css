@@ -43,6 +43,8 @@
   --color-muted: #57606b; /* secondary text */
   --color-faint: #8b929c; /* tertiary / captions */
   --color-line: #e8eaee; /* hairline border */
+  --color-primary: #0066cc; /* primary + money buttons, both themes (founder, 9 Oct 2026) */
+  --color-primary-hover: #0057ad;
   --color-frame: #0d0d0d; /* onyx app frame round the page, both themes (.app-frame) */
 
   /* ─────────────────────────────────────────────────────────────
@@ -706,3 +708,15 @@ table {
 @keyframes s-toast { 0% { opacity: 0; translate: 0 3cqw; } 7%, 80% { opacity: 1; translate: 0 0; } 88%, 100% { opacity: 0; translate: 0 -1.5cqw; } }
 @keyframes s-flash { 0%, 76% { opacity: 0; } 79% { opacity: 0.85; } 95%, 100% { opacity: 0; } }
 @keyframes s-hop { 0% { opacity: 0; scale: 1.4; } 8%, 70% { opacity: 1; scale: 1; } 80%, 100% { opacity: 0; scale: 1; } }
+
+/* The notifications panel slides in from the right (Square-style, 9 Oct 2026). */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

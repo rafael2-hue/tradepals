@@ -449,7 +449,7 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
               <span className="text-[14px] font-medium text-ink">Import a PDF to edit</span>
               <span className="text-[13px] text-faint">Fill it in, sign it, mark it up — then export or save.</span>
               <div className="mt-1 flex items-center gap-2.5">
-                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-white hover:bg-primary-hover">
                   <Upload className="h-4 w-4" /> Upload
                   <input type="file" accept="application/pdf" className="hidden" onChange={(e) => loadFile(e.target.files?.[0] ?? null)} />
                 </label>
@@ -535,16 +535,16 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
 
         {/* Zoom */}
         <div className="inline-flex items-center gap-0.5">
-          <button onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(2)))} className="flex h-9 w-8 items-center justify-center rounded-lg text-ink hover:bg-canvas"><Minus className="h-4 w-4" /></button>
+          <button onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(2)))} className="flex h-9 w-9 items-center justify-center rounded-full text-ink hover:bg-ink/5 transition-colors active:bg-ink/10"><Minus className="h-4 w-4" /></button>
           <span className="w-10 text-center text-[12px] text-muted">{Math.round(zoom * 100)}%</span>
-          <button onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.1).toFixed(2)))} className="flex h-9 w-8 items-center justify-center rounded-lg text-ink hover:bg-canvas"><Plus className="h-4 w-4" /></button>
+          <button onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.1).toFixed(2)))} className="flex h-9 w-9 items-center justify-center rounded-full text-ink hover:bg-ink/5 transition-colors active:bg-ink/10"><Plus className="h-4 w-4" /></button>
         </div>
 
         {numPages > 1 ? (
           <div className="ml-1 flex items-center gap-1 text-[13px] text-muted">
-            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-canvas disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
+            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-ink/5 disabled:opacity-40 transition-colors active:bg-ink/10"><ChevronLeft className="h-4 w-4" /></button>
             {page} / {numPages}
-            <button onClick={() => setPage((p) => Math.min(numPages, p + 1))} disabled={page >= numPages} className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-canvas disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
+            <button onClick={() => setPage((p) => Math.min(numPages, p + 1))} disabled={page >= numPages} className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-ink/5 disabled:opacity-40 transition-colors active:bg-ink/10"><ChevronRight className="h-4 w-4" /></button>
           </div>
         ) : null}
 
@@ -556,7 +556,7 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
           <button onClick={saveToDocuments} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Folder className="h-4 w-4" />} Save
           </button>
-          <button onClick={exportPdf} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50">
+          <button onClick={exportPdf} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-50">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
           </button>
         </div>
@@ -634,7 +634,7 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
             <div className="mt-3 flex items-center justify-end gap-2">
               <button onClick={() => sigRef.current?.clear()} className="rounded-full px-3 py-1.5 text-[13px] text-muted hover:text-ink">Clear</button>
               <button onClick={() => setSigning(false)} className="rounded-full px-3 py-1.5 text-[13px] text-muted hover:text-ink">Cancel</button>
-              <button onClick={() => { const c = sigRef.current; if (!c || c.isEmpty()) return; addSig(c.getCanvas().toDataURL("image/png")); }} className="rounded-full bg-ink px-4 py-1.5 text-[13px] font-medium text-paper hover:bg-ink-700">Add signature</button>
+              <button onClick={() => { const c = sigRef.current; if (!c || c.isEmpty()) return; addSig(c.getCanvas().toDataURL("image/png")); }} className="rounded-full bg-primary px-4 py-1.5 text-[13px] font-medium text-white hover:bg-primary-hover">Add signature</button>
             </div>
           </div>
         </div>
@@ -715,14 +715,14 @@ function FloatingBar({ el, onPatch, onDuplicate, onDelete }: { el: El; onPatch: 
           <BarBtn active={el.bold} onClick={() => onPatch({ bold: !el.bold })} label="Bold"><span className="text-[13px] font-bold">B</span></BarBtn>
           <BarBtn active={el.italic} onClick={() => onPatch({ italic: !el.italic })} label="Italic"><span className="text-[13px] italic">I</span></BarBtn>
           <span className="mx-0.5 inline-flex items-center rounded-md">
-            <button onClick={() => onPatch({ fontSize: Math.max(6, (el.fontSize ?? 14) - 1) })} className="flex h-6 w-6 items-center justify-center rounded-md text-muted hover:bg-canvas"><Minus className="h-3.5 w-3.5" /></button>
+            <button onClick={() => onPatch({ fontSize: Math.max(6, (el.fontSize ?? 14) - 1) })} className="flex h-6 w-6 items-center justify-center rounded-full text-muted hover:bg-ink/5 transition-colors active:bg-ink/10"><Minus className="h-3.5 w-3.5" /></button>
             <Menu>
               <MenuButton className="h-6 min-w-[34px] rounded-md px-1 text-[12px] text-ink hover:bg-canvas data-[open]:bg-canvas">{el.fontSize ?? 14}</MenuButton>
               <MenuItems align="start" width={70} className="max-h-56 overflow-y-auto">
                 {SIZES.map((s) => <button key={s} onClick={() => onPatch({ fontSize: s })} className="flex w-full px-3 py-1.5 text-left text-[13px] text-muted hover:bg-canvas hover:text-ink">{s}</button>)}
               </MenuItems>
             </Menu>
-            <button onClick={() => onPatch({ fontSize: Math.min(96, (el.fontSize ?? 14) + 1) })} className="flex h-6 w-6 items-center justify-center rounded-md text-muted hover:bg-canvas"><Plus className="h-3.5 w-3.5" /></button>
+            <button onClick={() => onPatch({ fontSize: Math.min(96, (el.fontSize ?? 14) + 1) })} className="flex h-6 w-6 items-center justify-center rounded-full text-muted hover:bg-ink/5 transition-colors active:bg-ink/10"><Plus className="h-3.5 w-3.5" /></button>
           </span>
           <Menu>
             <MenuButton className="h-6 rounded-md px-1.5 text-[12px] text-ink hover:bg-canvas data-[open]:bg-canvas">{el.font ?? "Helvetica"}</MenuButton>
@@ -776,7 +776,7 @@ function DocPicker({ docs, onPick, onClose }: { docs: DocItem[]; onPick: (d: Doc
       <div className="w-full max-w-md rounded-2xl border border-line bg-paper p-5 shadow-lift" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <p className="text-[14px] font-medium text-ink">Open from Documents</p>
-          <button onClick={onClose} className="rounded-md p-1 text-faint hover:text-ink"><X className="h-4 w-4" /></button>
+          <button onClick={onClose} className="rounded-full p-1 text-faint hover:text-ink transition-colors hover:bg-ink/5 active:bg-ink/10"><X className="h-4 w-4" /></button>
         </div>
         <div className="mt-3 max-h-80 overflow-y-auto">
           {docs.length === 0 ? (

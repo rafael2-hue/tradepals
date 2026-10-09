@@ -43,7 +43,7 @@ export default async function DemoCatchAll({ params }: { params: Promise<{ rest:
             <a
               href="/signup"
               target="_top"
-              className="rounded-lg bg-ink px-4 py-2 text-[13px] font-medium text-paper"
+              className="rounded-lg bg-primary transition-colors hover:bg-primary-hover px-4 py-2 text-[13px] font-medium text-white"
             >
               Get started
             </a>

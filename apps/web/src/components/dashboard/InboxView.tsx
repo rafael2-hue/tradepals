@@ -112,9 +112,9 @@ function LinkBadge({ state }: { state?: EmailLinkState }) {
 const REPLY_INPUT =
   "h-[44px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[16px] text-ink lg:h-[40px] lg:text-[13px] outline-none focus:border-ink/40 focus:bg-paper";
 const SEND_BTN =
-  "flex h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 lg:h-[40px] text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
-const BULK_BTN = "flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-paper hover:text-ink";
-const HEADER_ICON_BTN = "flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink disabled:opacity-50";
+  "flex h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 lg:h-[40px] text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-50";
+const BULK_BTN = "flex h-7 w-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink active:bg-ink/10";
+const HEADER_ICON_BTN = "flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink active:bg-ink/10 disabled:opacity-50";
 
 // ── Email helpers (parse "Name <email>" headers; format times) ───────────────
 function emailOf(addr: string | null | undefined): string {
@@ -227,12 +227,15 @@ export default function InboxView({
   hasMore,
   nextCursor,
   query: serverQuery,
+  initialOpen = null,
 }: {
   threads: InboxThread[];
   unreadCount: number;
   projectThreads: ProjectInboxThread[];
   hasMore: boolean; // older threads exist beyond the activity cursor (WEB-414)
   nextCursor: number | null; // ?before=<n> to reveal the next page (WEB-414)
+  /** `?open=job:<id>` — the thread a notification points at, opened on arrival. */
+  initialOpen?: string | null;
   query: string; // active server-side search from the URL (WEB-414)
 }) {
   const router = useRouter();
@@ -326,10 +329,10 @@ export default function InboxView({
     const internal = folderCfg.showJobs ? [...jobItems, ...projects] : [];
     return [...internal, ...emailThreads].sort((a, b) => b.lastTs - a.lastTs);
   }, [jobItems, projectItems, emailThreads, debouncedQuery, folderCfg.showJobs]);
-  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [activeKey, setActiveKey] = useState<string | null>(initialOpen);
   // Phones and tablets (below lg): one pane at a time — the list, or the open
   // conversation full screen with a back arrow. Desktop keeps the two panes.
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(Boolean(initialOpen));
   // Keep a valid selection — pick the first item when none is selected or the current
   // one falls out of view (archived, or filtered out by search — WEB-191).
   useEffect(() => {
@@ -745,7 +748,7 @@ export default function InboxView({
                     <button
                       onClick={() => setQuery("")}
                       aria-label="Clear search"
-                      className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-faint hover:text-ink"
+                      className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-faint hover:text-ink transition-colors hover:bg-ink/5 active:bg-ink/10"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -1021,7 +1024,7 @@ export default function InboxView({
                   type="button"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Back to inbox"
-                  className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-canvas lg:hidden"
+                  className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-ink/5 lg:hidden transition-colors active:bg-ink/10"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
@@ -1084,7 +1087,7 @@ export default function InboxView({
                   type="button"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Back to inbox"
-                  className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-canvas lg:hidden"
+                  className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-ink/5 lg:hidden transition-colors active:bg-ink/10"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
@@ -1139,7 +1142,7 @@ export default function InboxView({
                   type="button"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Back to inbox"
-                  className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-canvas lg:hidden"
+                  className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-ink/5 lg:hidden transition-colors active:bg-ink/10"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
@@ -1157,7 +1160,7 @@ export default function InboxView({
                     <button
                       type="button"
                       onClick={createJobFromActiveEmail}
-                      className="mr-1 flex h-9 items-center gap-1.5 rounded-lg bg-ink px-3 text-[13px] font-semibold text-paper hover:bg-ink-700 lg:h-8 lg:text-[12px]"
+                      className="mr-1 flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-[13px] font-semibold text-white hover:bg-primary-hover lg:h-8 lg:text-[12px]"
                     >
                       <Plus className="h-3.5 w-3.5" /> Create job
                     </button>
@@ -1295,7 +1298,7 @@ export default function InboxView({
                     onClick={() => replyFileRef.current?.click()}
                     aria-label="Attach files"
                     title="Attach files"
-                    className="flex h-[40px] w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-canvas hover:text-ink"
+                    className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink transition-colors active:bg-ink/10"
                   >
                     <Paperclip className="h-4 w-4" />
                   </button>

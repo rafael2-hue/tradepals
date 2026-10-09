@@ -101,7 +101,7 @@ export default function CertCustomerLinkCard({
             <button
               onClick={link}
               disabled={pending || !choice}
-              className="inline-flex h-[42px] items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
+              className="inline-flex h-[42px] items-center gap-2 rounded-full bg-primary px-4 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-60"
             >
               {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <LinkIcon className="h-4 w-4" />} Link
             </button>

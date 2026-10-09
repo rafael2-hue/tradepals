@@ -75,7 +75,7 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
         <button
           onClick={() => fileRef.current?.click()}
           disabled={busy}
-          className="mt-3 inline-flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60"
+          className="mt-3 inline-flex h-[44px] items-center gap-2 rounded-full bg-primary px-5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload a blank form
         </button>
@@ -102,7 +102,7 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
                         onKeyDown={(e) => e.key === "Enter" && saveRename(b.id)}
                         className="h-[36px] w-full max-w-xs rounded-lg border border-line bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-ink/40"
                       />
-                      <button onClick={() => saveRename(b.id)} className="rounded-lg p-2 text-green-600 hover:bg-canvas" aria-label="Save name">
+                      <button onClick={() => saveRename(b.id)} className="rounded-full p-2 text-green-600 hover:bg-ink/5 transition-colors active:bg-ink/10" aria-label="Save name">
                         <Check className="h-4 w-4" />
                       </button>
                     </div>
@@ -120,12 +120,12 @@ export default function TemplatesManager({ blueprints }: { blueprints: Blueprint
                       setEditingId(b.id);
                       setEditName(b.name);
                     }}
-                    className="rounded-lg p-2 text-faint hover:bg-canvas hover:text-ink"
+                    className="rounded-full p-2 text-faint hover:bg-ink/5 hover:text-ink transition-colors active:bg-ink/10"
                     aria-label="Rename"
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
-                  <button onClick={() => remove(b.id)} className="rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Delete">
+                  <button onClick={() => remove(b.id)} className="rounded-full p-2 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10" aria-label="Delete">
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>

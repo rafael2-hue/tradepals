@@ -3,6 +3,7 @@
 import { SlidersHorizontal, Check } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import type { ColumnDef } from "@/lib/use-column-visibility";
+import Tip from "./Tip";
 
 type ColumnControls = {
   columns: ColumnDef[];
@@ -79,7 +80,6 @@ export default function DisplayProperties({
     <Menu>
       <MenuButton
         aria-label="Display properties"
-        title="Display properties"
         className={
           buttonClassName ??
           "flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink"
@@ -87,6 +87,7 @@ export default function DisplayProperties({
       >
         <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />
         {label && !buttonClassName ? <span className="text-[12px] font-medium">Display</span> : null}
+        {buttonClassName ? <Tip label="Display" align="end" /> : null}
       </MenuButton>
       <MenuItems align="end" width={220} closeOnClick={false} className="p-1.5">
         <ColumnOptions columns={columns} isVisible={isVisible} toggle={toggle} reset={reset} />

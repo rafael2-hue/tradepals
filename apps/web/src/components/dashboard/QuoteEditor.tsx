@@ -118,7 +118,7 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
             <input className={FIELD} placeholder="Description" value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />
             <AmountInput className="w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" placeholder="hrs" value={it.estimated_hours} onChange={(n) => setItem(i, { estimated_hours: n })} />
             <AmountInput className="w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" placeholder="£" value={it.estimated_cost} onChange={(n) => setItem(i, { estimated_cost: n })} />
-            <button onClick={() => setItems((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove line">
+            <button onClick={() => setItems((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-full p-2 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10" aria-label="Remove line">
               <Trash2 className="h-4 w-4" />
             </button>
           </div>
@@ -136,7 +136,7 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
             <input className={FIELD} placeholder="Material" value={m.name} onChange={(e) => setMat(i, { name: e.target.value })} />
             <AmountInput className="w-16 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" placeholder="qty" value={m.quantity} onChange={(n) => setMat(i, { quantity: n })} />
             <AmountInput className="w-24 shrink-0 rounded-lg border border-line bg-canvas px-2 py-2 text-right text-[13px] text-ink outline-none focus:border-ink/40" placeholder="£" value={m.estimated_cost} onChange={(n) => setMat(i, { estimated_cost: n })} />
-            <button onClick={() => setMaterials((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-lg p-2 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove material">
+            <button onClick={() => setMaterials((arr) => arr.filter((_, x) => x !== i))} className="shrink-0 rounded-full p-2 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10" aria-label="Remove material">
               <Trash2 className="h-4 w-4" />
             </button>
           </div>
@@ -184,7 +184,7 @@ export default function QuoteEditor({ jobId, seed }: { jobId: string; seed: Quot
       </div>
 
       <div className="mt-4 flex items-center gap-3">
-        <button onClick={save} disabled={pending} className="flex h-[44px] items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60">
+        <button onClick={save} disabled={pending} className="flex h-[44px] items-center gap-2 rounded-full bg-primary px-5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-60">
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save official quote
         </button>
         <button onClick={() => setOpen(false)} className="text-[13px] text-muted hover:text-ink">Cancel</button>

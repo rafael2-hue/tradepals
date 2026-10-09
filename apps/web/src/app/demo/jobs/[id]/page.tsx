@@ -151,7 +151,7 @@ export default async function DemoJobRecord({ params }: { params: Promise<{ id: 
             <a
               href="/signup"
               target="_top"
-              className="rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-paper"
+              className="rounded-lg bg-primary transition-colors hover:bg-primary-hover px-4 py-2 text-[13px] font-semibold text-white"
             >
               Get started
             </a>

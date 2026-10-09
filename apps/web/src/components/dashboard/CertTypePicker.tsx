@@ -167,7 +167,7 @@ function CertTypeSheet({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-2 flex h-11 w-11 items-center justify-center rounded-lg text-ink hover:bg-canvas"
+            className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-ink/5 transition-colors active:bg-ink/10"
           >
             <X className="h-5 w-5" />
           </button>

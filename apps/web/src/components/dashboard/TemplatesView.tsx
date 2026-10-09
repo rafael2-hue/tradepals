@@ -47,7 +47,7 @@ export default function TemplatesView({ templates }: { templates: JobTemplate[] 
         <p className="text-[13px] text-muted">Reusable defaults for common job types — title, duration, labels and standard notes.</p>
         <button
           onClick={() => setEditing("new")}
-          className="flex shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-paper hover:bg-ink-700"
+          className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[13px] font-medium text-white hover:bg-primary-hover"
         >
           <Plus className="h-4 w-4" /> New template
         </button>
@@ -67,14 +67,14 @@ export default function TemplatesView({ templates }: { templates: JobTemplate[] 
               <div className="flex items-start justify-between gap-2">
                 <p className="text-[14px] font-medium text-ink">{t.name}</p>
                 <span className="flex shrink-0 gap-0.5">
-                  <button onClick={() => setEditing(t)} aria-label="Edit" className="rounded-md p-1 text-faint transition-colors hover:bg-canvas hover:text-ink">
+                  <button onClick={() => setEditing(t)} aria-label="Edit" className="rounded-full p-1 text-faint transition-colors hover:bg-ink/5 hover:text-ink active:bg-ink/10">
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
                   <button
                     onClick={() => remove(t.id)}
                     disabled={pending}
                     aria-label="Delete"
-                    className="rounded-md p-1 text-faint transition-colors hover:bg-canvas hover:text-ink disabled:opacity-40"
+                    className="rounded-full p-1 text-faint transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-40 active:bg-ink/10"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -144,7 +144,7 @@ function TemplateModal({ template, onClose }: { template: JobTemplate | null; on
       <div className="relative z-[81] flex max-h-[88vh] w-full max-w-[480px] flex-col rounded-2xl border border-line bg-canvas shadow-lift">
         <div className="flex shrink-0 items-center justify-between border-b border-line bg-paper px-5 py-3">
           <p className="text-[14px] font-medium text-ink">{template ? "Edit template" : "New template"}</p>
-          <button onClick={onClose} aria-label="Close" className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink">
+          <button onClick={onClose} aria-label="Close" className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink transition-colors active:bg-ink/10">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -214,7 +214,7 @@ function TemplateModal({ template, onClose }: { template: JobTemplate | null; on
           <button
             onClick={save}
             disabled={pending || !name.trim()}
-            className="flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-50"
           >
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {template ? "Save" : "Create"}
           </button>

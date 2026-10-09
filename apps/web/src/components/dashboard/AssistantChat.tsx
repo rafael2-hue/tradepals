@@ -339,7 +339,7 @@ export default function AssistantChat({
                       {argLines(m.action).map((l, k) => <li key={k}>{l}</li>)}
                     </ul>
                     <div className="mt-2.5 flex gap-2">
-                      <button onClick={() => runAction(i, m.action!)} className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1.5 text-[12px] font-medium text-paper hover:bg-ink-700">
+                      <button onClick={() => runAction(i, m.action!)} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-primary-hover">
                         Confirm <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                       <button onClick={() => cancelAction(i)} className="rounded-full px-3 py-1.5 text-[12px] text-muted hover:text-ink">Cancel</button>
@@ -418,14 +418,14 @@ export default function AssistantChat({
                   listening
                     ? "flex h-8 w-8 items-center justify-center rounded-full border border-red-300 bg-red-50 text-red-600"
                     : ghost
-                } ${!browserSupportsSpeechRecognition ? "opacity-40" : ""}`}
+                } ${!browserSupportsSpeechRecognition ? "opacity-40" : ""} transition-colors`}
               >
                 <Mic className="h-4 w-4" />
               </button>
               <button
                 onClick={() => ask(input)}
                 disabled={pending || uploading || (!input.trim() && attachments.length === 0)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-paper hover:bg-ink-700 disabled:opacity-40"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40"
                 aria-label="Send"
               >
                 <Send className="h-4 w-4" />

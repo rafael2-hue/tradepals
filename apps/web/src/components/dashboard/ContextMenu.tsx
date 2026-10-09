@@ -94,7 +94,7 @@ export function RowDots({
           onClick={(e) => e.stopPropagation()}
           aria-label={label}
           title={label}
-          className={`flex h-7 w-7 items-center justify-center rounded-md text-faint outline-none transition-opacity hover:bg-paper hover:text-ink data-[state=open]:opacity-100 ${
+          className={`flex h-7 w-7 items-center justify-center rounded-full text-faint outline-none transition-opacity hover:bg-ink/5 hover:text-ink data-[state=open]:opacity-100 ${
             alwaysVisible ? "opacity-100" : "opacity-0 group-hover:opacity-100"
           }`}
         >

@@ -153,7 +153,7 @@ export default function JobProofOfWork({ jobId, entries }: { jobId: string; entr
                   onClick={() => remove(e.id)}
                   disabled={pending}
                   aria-label="Remove entry"
-                  className="ml-auto shrink-0 rounded-md p-1 text-faint opacity-0 transition hover:bg-canvas hover:text-red-600 group-hover:opacity-100"
+                  className="ml-auto shrink-0 rounded-full p-1 text-faint opacity-0 transition hover:bg-ink/5 hover:text-red-600 group-hover:opacity-100 active:bg-ink/10"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>

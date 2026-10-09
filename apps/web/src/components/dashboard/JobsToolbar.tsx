@@ -8,6 +8,7 @@ import { JOB_STATUS_META, JOB_STATUS_ORDER, type JobRow, type JobStatus } from "
 import { ColumnOptions } from "./DisplayProperties";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
 import { jobsColumns } from "@/lib/table-columns";
+import Tip from "./Tip";
 
 /**
  * Jobs header action cluster (WEB-113): Filter + View/Display round buttons that
@@ -20,7 +21,7 @@ const chips: { key: JobStatus | "all"; label: string }[] = [
   ...JOB_STATUS_ORDER.map((s) => ({ key: s, label: JOB_STATUS_META[s].label })),
 ];
 const ROUND =
-  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink";
+  "group/tip relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink";
 
 function exportRows(list: JobRow[], canViewMoney: boolean) {
   const headers = ["Job", "Customer", "Address", "Status", "Assigned to", "Value", "Date"];
@@ -56,13 +57,14 @@ export default function JobsToolbar() {
   return (
     <>
       <Menu>
-        <MenuButton title="Filter" aria-label="Filter" className={ROUND}>
+        <MenuButton aria-label="Filter" className={ROUND}>
           <span className="relative flex">
             <Filter className="h-4 w-4" strokeWidth={2} />
             {f.activeFilterCount ? (
               <span className="absolute -right-1.5 -top-1.5 h-1.5 w-1.5 rounded-full bg-ink" />
             ) : null}
           </span>
+          <Tip label="Filter" align="end" />
         </MenuButton>
         <MenuItems align="end" width={250} closeOnClick={false} className="p-3">
           <p className="px-1 pb-1.5 text-[11px] font-medium text-faint">Stage</p>
@@ -110,8 +112,9 @@ export default function JobsToolbar() {
       </Menu>
 
       <Menu>
-        <MenuButton title="View" aria-label="View options" className={ROUND}>
+        <MenuButton aria-label="View options" className={ROUND}>
           <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />
+          <Tip label="View" align="end" />
         </MenuButton>
         <MenuItems align="end" width={220} closeOnClick={false} className="p-2">
           <p className="px-2 pb-1 text-[11px] font-medium text-faint">Layout</p>

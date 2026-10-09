@@ -223,7 +223,7 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
               onClick={remove}
               disabled={removing}
               title="Remove from team"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted opacity-0 transition-colors hover:bg-paper hover:text-red-600 group-hover:opacity-100 disabled:opacity-50"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted opacity-0 transition-colors hover:bg-ink/5 hover:text-red-600 group-hover:opacity-100 disabled:opacity-50 active:bg-ink/10"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -365,7 +365,7 @@ export default function TeamManager({
           <button
             type="submit"
             disabled={invitePending || !email.trim()}
-            className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60 sm:w-auto"
+            className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-60 sm:w-auto"
           >
             <UserPlus className="h-4 w-4" /> {invitePending ? "Sending…" : <>Send<span className="max-sm:hidden"> invite</span></>}
           </button>

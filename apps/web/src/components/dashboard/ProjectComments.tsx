@@ -50,7 +50,7 @@ export default function ProjectComments({ projectId, comments }: { projectId: st
                       onClick={() => remove(c.id)}
                       disabled={pending}
                       aria-label="Delete comment"
-                      className="rounded-full p-0.5 text-faint opacity-0 transition-opacity hover:text-ink group-hover:opacity-100 disabled:opacity-40"
+                      className="rounded-full p-0.5 text-faint opacity-0 transition-opacity hover:bg-ink/5 hover:text-ink group-hover:opacity-100 disabled:opacity-40 active:bg-ink/10"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>

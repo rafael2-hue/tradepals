@@ -160,7 +160,7 @@ export default function ProjectLinkedJobs({
                     <button
                       onClick={() => run(() => unlinkJobFromProject(projectId, j.id))}
                       disabled={pending}
-                      className="rounded-md p-1 text-faint opacity-0 transition hover:bg-paper hover:text-red-600 group-hover:opacity-100 disabled:opacity-50"
+                      className="rounded-full p-1 text-faint opacity-0 transition hover:bg-ink/5 hover:text-red-600 group-hover:opacity-100 disabled:opacity-50 active:bg-ink/10"
                       aria-label={`Unlink ${j.title}`}
                       title="Unlink from project"
                     >

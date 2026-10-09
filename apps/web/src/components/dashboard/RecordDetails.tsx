@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { PanelRight } from "@/lib/icons";
+import Tip from "./Tip";
 
 /**
  * Open-details state for record views (WEB-110 #9). The header's open-details
@@ -40,14 +41,14 @@ export function OpenDetailsToggle() {
     <button
       type="button"
       onClick={ctx.toggle}
-      title={ctx.open ? "Hide details" : "Show details"}
       aria-label="Toggle details panel"
       aria-pressed={ctx.open}
-      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ink/5 hover:text-ink ${
+      className={`group/tip relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ink/5 hover:text-ink ${
         ctx.open ? "bg-ink/5 text-ink" : "text-muted"
       }`}
     >
       <PanelRight className="h-4 w-4" strokeWidth={2} />
+      <Tip label={ctx.open ? "Hide details" : "Show details"} align="end" />
     </button>
   );
 }

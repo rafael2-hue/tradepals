@@ -227,7 +227,7 @@ export default function SpecialistCertEditor({
                       </td>
                     ))}
                     <td className="px-1">
-                      <button type="button" onClick={() => removeRow(tbl.key, i)} className="rounded-lg p-1.5 text-faint hover:bg-canvas hover:text-red-600" aria-label="Remove row">
+                      <button type="button" onClick={() => removeRow(tbl.key, i)} className="rounded-full p-1.5 text-faint hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10" aria-label="Remove row">
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </td>

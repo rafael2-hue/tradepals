@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus } from "@/lib/icons";
 import Breadcrumb, { type Crumb } from "./Breadcrumb";
+import Tip from "./Tip";
 
 /**
  * The consistent in-canvas page header (WEB-110 + CLAUDE.md #9):
@@ -45,11 +46,11 @@ export default function PageHeader({
           {create ? (
             <Link
               href={create.href}
-              title={create.label}
               aria-label={create.label}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink"
+              className="group/tip relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink active:bg-ink/10"
             >
               <Plus className="h-4 w-4" strokeWidth={2} />
+              <Tip label={create.label} align="end" />
             </Link>
           ) : null}
         </div>

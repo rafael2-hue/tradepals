@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PanelLeft, PanelRight, Sparkles } from "@/lib/icons";
-import { TYPE } from "@/lib/type-scale";
+import Link from "next/link";
+import { CreditCard, PanelLeft, PanelRight, Sparkles } from "@/lib/icons";
+import { deriveAccess } from "@/lib/access";
 import { SidebarCtx } from "./sidebar-context";
+import { useAuth } from "./AuthProvider";
 import ProfileMenu from "./ProfileMenu";
 import GlobalSearch from "./GlobalSearch";
 import DashboardNav from "./DashboardNav";
@@ -12,6 +14,9 @@ import FeedbackButton from "./FeedbackButton";
 import AssistantDock from "./AssistantDock";
 import MobileTabBar from "./MobileTabBar";
 import FinishDetails from "./FinishDetails";
+import NotificationsButton from "./NotificationsButton";
+import Tip from "./Tip";
+import FeatureIntroGate from "./FeatureIntro";
 
 /**
  * App shell (WEB-103 + WEB-100): the canvas frame + a resizable/collapsible
@@ -20,7 +25,12 @@ import FinishDetails from "./FinishDetails";
  *  • `[` toggles collapse; width + collapsed state persist in localStorage.
  *  • Collapse = an icon-only RAIL (~56px), NOT hidden: the sidebar stays visible
  *    showing just centred icons (labels via tooltip). The collapse/expand control
- *    is the footer button (above Feedback); desktop (lg) only.
+ *    is the last icon in the bottom row.
+ *  • Laid out like Square's sidebar (founder, 9 Oct 2026), on our black frame: the
+ *    business box and a search field at the top, the nav, then a row of icon buttons
+ *    (notifications, feedback, help, SPARK, collapse) with their names on hover, and
+ *    Take payment (a new invoice) at the very bottom.
+ *  • Shown from md (768px) up, so iPads get the sidebar too; phones keep the bottom bar.
  */
 const MIN = 180;
 const MAX = 400;
@@ -36,82 +46,78 @@ function SidebarInner({
   collapsed: boolean;
   onToggle: () => void;
 }) {
+  const { ctx } = useAuth();
+  const canTakePayment = deriveAccess(ctx).can("view_financials");
+  const tipSide = collapsed ? "right" : "top";
   return (
     <SidebarCtx.Provider value={{ collapsed }}>
       <div
         className="flex h-full flex-col"
         style={{ width, transform: collapsed ? "translateX(6px)" : undefined }}
       >
-        {/* Profile + search. Rail: stacked + centred, icon-only. */}
-        <div
-          className={
-            collapsed
-              ? "flex flex-col items-center gap-1 px-2 pt-4"
-              : "flex items-center gap-1 px-3 pt-4"
-          }
-        >
-          <div className={collapsed ? "" : "min-w-0 flex-1"}>
-            <ProfileMenu />
-          </div>
-          <GlobalSearch />
+        {/* The business, then search. Rail: stacked + centred, icon-only. */}
+        <div className={collapsed ? "flex flex-col items-center gap-1.5 px-2 pt-4" : "flex flex-col gap-2.5 px-3 pt-4"}>
+          <ProfileMenu />
+          <GlobalSearch field={!collapsed} />
         </div>
-        {/* Global "Ask SPARK" launcher (WEB-465). Home held the old command-bar entry
-            point; with Home gone, SPARK needs an always-available home. This opens the
-            non-modal assistant dock from anywhere via openAssistant() → OPEN_ASSISTANT_EVENT.
-            Neutral / onyx styling — NOT blue (blue is money-only). It lives here in the
-            shell (above DashboardNav) so it also shows in the Settings sidebar mode.
-            In the rail it collapses to just the Sparkles icon (no "Coming soon" pill).
-            INTERIM placement — the permanent home for the SPARK launcher is a design call. */}
-        <div className={collapsed ? "flex justify-center px-2 pt-2" : "px-3 pt-2"}>
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            title="Ask SPARK"
-            className={
-              collapsed
-                ? "flex h-9 w-9 cursor-default select-none items-center justify-center rounded-lg text-faint"
-                : `flex w-full cursor-default select-none items-center gap-2.5 rounded-lg px-2 py-1.5 ${TYPE.navItem} text-faint`
-            }
-          >
-            <Sparkles size={collapsed ? 16 : 15} strokeWidth={2} className="shrink-0" />
-            {!collapsed ? <span>Ask SPARK</span> : null}
-          </button>
-        </div>
-        <div className="mt-1 flex-1 overflow-y-auto pb-2">
+        <div className="mt-3 flex-1 overflow-y-auto pb-2">
           <DashboardNav />
         </div>
+        {/* The bottom row of icon buttons (names on hover), then Take payment. The row's
+            menus render as icons whatever the sidebar's state, so they're wrapped as
+            "collapsed"; their panels open above, anchored to the icon. */}
         <div
           className={
             collapsed
-              ? "flex shrink-0 flex-col items-center px-2 pt-2 pb-[var(--footer-y)]"
-              : "shrink-0 px-3 pt-2 pb-[var(--footer-y)]"
+              ? "flex shrink-0 flex-col items-center border-t border-line px-2 pt-3 pb-[var(--footer-y)]"
+              : "shrink-0 border-t border-line px-3 pt-3 pb-[var(--footer-y)]"
           }
         >
-          {/* Collapse / expand — the primary collapse control (icon-rail). Desktop
-              only; the mobile drawer never collapses. Sits directly above Feedback. */}
-          <button
-            type="button"
-            onClick={onToggle}
-            title={collapsed ? "Expand sidebar  [" : "Collapse sidebar  ["}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className={
-              collapsed
-                ? "hidden h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink lg:flex"
-                : `hidden h-[var(--footer-row)] w-full items-center gap-2.5 rounded-xl px-3 ${TYPE.item} text-muted hover:bg-paper hover:text-ink lg:flex`
-            }
-          >
-            {collapsed ? (
-              <PanelRight size={16} strokeWidth={2} className="shrink-0" />
+          <SidebarCtx.Provider value={{ collapsed: true }}>
+            <div className={collapsed ? "flex flex-col items-center gap-1" : "flex items-center justify-center gap-2"}>
+              <NotificationsButton tipSide={tipSide} tipAlign="start" />
+              <FeedbackButton tipSide={tipSide} />
+              <HelpMenu tipSide={tipSide} />
+              {/* SPARK (the assistant) is coming soon: an icon with its name, no action yet. */}
+              <span
+                role="button"
+                aria-disabled="true"
+                aria-label="Ask SPARK, coming soon"
+                className="group/tip relative flex h-9 w-9 cursor-default select-none items-center justify-center rounded-full text-faint"
+              >
+                <Sparkles size={18} weight="regular" />
+                <Tip label="Ask SPARK · coming soon" side={tipSide} />
+              </span>
+              <button
+                type="button"
+                onClick={onToggle}
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                className="group/tip relative hidden h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-paper md:flex"
+              >
+                {collapsed ? <PanelRight size={18} weight="regular" /> : <PanelLeft size={18} weight="regular" />}
+                <Tip label={collapsed ? "Expand  [" : "Collapse  ["} side={tipSide} />
+              </button>
+            </div>
+          </SidebarCtx.Provider>
+          {canTakePayment ? (
+            collapsed ? (
+              <Link
+                href="/dashboard/invoices/new"
+                aria-label="Take payment"
+                className="group/tip relative mt-2 flex h-9 w-9 items-center justify-center rounded-full bg-paper text-ink transition-colors hover:bg-line"
+              >
+                <CreditCard size={18} weight="regular" />
+                <Tip label="Take payment" side="right" />
+              </Link>
             ) : (
-              <>
-                <PanelLeft size={14} strokeWidth={2} className="shrink-0" />
-                <span className="flex-1 text-left">Collapse</span>
-              </>
-            )}
-          </button>
-          <FeedbackButton />
-          <HelpMenu />
+              <Link
+                href="/dashboard/invoices/new"
+                className="mt-3 flex h-10 w-full items-center justify-center rounded-full bg-paper text-[14px] font-medium text-ink transition-colors hover:bg-line"
+              >
+                Take payment
+              </Link>
+            )
+          ) : null}
         </div>
       </div>
     </SidebarCtx.Provider>
@@ -196,12 +202,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {/* Row: sidebar + canvas. The mobile tab bar is a sibling BELOW this row (in
           normal flow), so the white square can never render under the icons — no
           fixed overlay, no iOS 100vh / safe-area overlap. Desktop: the tab bar is
-          lg:hidden (zero height), so this row fills the screen as before. */}
+          md:hidden (zero height), so this row fills the screen as before. */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* In-flow sidebar (desktop). Collapsed → a narrow icon rail (RAIL), not hidden. */}
         <div
           style={{ width: collapsed ? RAIL : width }}
-          className="app-frame relative hidden shrink-0 lg:block"
+          className="app-frame relative z-20 hidden shrink-0 md:block"
         >
         <SidebarInner width={collapsed ? RAIL : width} collapsed={collapsed} onToggle={toggle} />
       </div>
@@ -212,7 +218,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           room). */}
       {/* Phones: the page is the screen, edge to edge, like Square; the frame and its
           grey gutter are desktop only. */}
-      <div className="relative min-w-0 flex-1 overflow-hidden lg:p-3">
+      <div className="relative min-w-0 flex-1 overflow-hidden md:p-3">
         {/* Resize handle aligned to the white square's left edge + height (WEB-156).
             Anchored at the container's left padding (= the square's edge): w-4/w-6 with
             mx-auto centres the hover line on the edge (8px / 12px); top-2/3 → bottom-16
@@ -222,7 +228,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div
             onMouseDown={onHandleMouseDown}
             title="Drag to resize · Click to collapse  ["
-            className="app-frame group absolute bottom-2 left-0 top-2 z-30 hidden w-4 cursor-col-resize sm:bottom-3 sm:top-3 sm:w-6 lg:block"
+            className="app-frame group absolute bottom-2 left-0 top-2 z-30 hidden w-4 cursor-col-resize sm:bottom-3 sm:top-3 sm:w-6 md:block"
           >
             {/* Hover hint (WEB-143/156): a thin line in the standard `line` grey, inset
                 from top/bottom so it stays clear of the square's rounded corners. The
@@ -248,8 +254,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
-        <main className="h-full overflow-hidden bg-paper lg:rounded-2xl lg:shadow-soft">
-          {children}
+        <main className="relative h-full overflow-hidden bg-paper md:rounded-2xl md:shadow-soft">
+          {/* First visit to an area: its intro shows over the page (FeatureIntro.tsx). */}
+          <FeatureIntroGate>{children}</FeatureIntroGate>
         </main>
 
         {/* Assistant launcher — pinned bottom-right in the canvas bottom gutter (WEB-139). */}
@@ -260,9 +267,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      {/* Mobile / tablet (below lg): the bottom tab bar as an in-flow row at the very
+      {/* Phones (below md): the bottom tab bar as an in-flow row at the very
           bottom (surfaceless — icons on the app background). "More" opens the full
-          drawer. Desktop: lg:hidden collapses this row to zero height. */}
+          menu. iPad and desktop: md:hidden collapses this row to zero height. */}
       <MobileTabBar />
       <FinishDetails />
     </div>

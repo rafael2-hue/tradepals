@@ -87,8 +87,9 @@ const TOOLS: { label: string; href: string; keywords: string; icon: LucideIcon; 
   { label: "RAMS", href: "/dashboard/tools/rams", keywords: "rams risk assessment method statement compliance", icon: Warning },
 ];
 
-/** `large`: the phone menu's 24px icon button (MobileTabBar). */
-export default function GlobalSearch({ large = false }: { large?: boolean } = {}) {
+/** `large`: the phone menu's 24px icon button (MobileTabBar). `field`: the sidebar's
+ *  search box (Square-style, 9 Oct 2026) — looks like a field, opens the same search. */
+export default function GlobalSearch({ large = false, field = false }: { large?: boolean; field?: boolean } = {}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -241,14 +242,26 @@ export default function GlobalSearch({ large = false }: { large?: boolean } = {}
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Search"
-        title="Search (⌘K)"
+        title={field ? undefined : "Search (⌘K)"}
         className={
-          large
-            ? "flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ink hover:bg-canvas"
-            : "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-paper hover:text-ink"
+          field
+            ? "flex h-10 w-full items-center gap-2.5 rounded-full border border-line px-3.5 text-left text-[14px] text-muted transition-colors hover:bg-paper"
+            : large
+              ? "flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ink hover:bg-canvas"
+              : "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink transition-colors hover:bg-paper"
         }
       >
-        {large ? <Search size={24} weight="regular" /> : <Search className="h-4 w-4" strokeWidth={2} />}
+        {field ? (
+          <>
+            <Search size={18} weight="regular" className="shrink-0 text-ink" />
+            <span className="flex-1">Search</span>
+            <span className="text-[12px] text-faint">⌘K</span>
+          </>
+        ) : large ? (
+          <Search size={24} weight="regular" />
+        ) : (
+          <Search size={18} weight="regular" />
+        )}
       </button>
 
       {open

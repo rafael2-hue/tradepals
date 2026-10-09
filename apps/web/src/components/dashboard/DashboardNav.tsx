@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown } from "@/lib/icons";
 import { primaryNav, workspaceNav, type NavItem } from "@/lib/nav";
 import { TYPE } from "@/lib/type-scale";
 import { createClient } from "@/lib/supabase/client";
@@ -15,8 +14,8 @@ import SettingsNav from "./SettingsNav";
 import { useSidebarCollapsed } from "./sidebar-context";
 
 /**
- * The control-center sidebar nav (WEB-82). Inbox leads; the Workspace group
- * (Jobs · Projects · Customers · Tools) collapses. In Settings (WEB-118) the whole
+ * The control-center sidebar nav (WEB-82), laid out like Square's (9 Oct 2026): the
+ * main destinations, a thin line, then the workspace list (Jobs · Projects · …). In Settings (WEB-118) the whole
  * sidebar swaps to the Admin & tools list with a "back to workspace". Only tabs
  * the account's tier + role can see render (lib/nav.ts).
  */
@@ -40,7 +39,6 @@ export default function DashboardNav() {
   const pathname = usePathname();
   const { ctx } = useAuth();
   const collapsed = useSidebarCollapsed();
-  const [open, setOpen] = useState(true);
 
   // Unread badge on Inbox (WEB-182) — unread notes + inbound emails. Notes are a
   // cheap count (refetched on every navigation); email is the heavier Gmail fetch
@@ -119,23 +117,12 @@ export default function DashboardNav() {
         />
       ))}
 
-      {/* Workspace group. In the rail the header (label + chevron) is dropped — the
-          items are always shown, separated by spacing only (no line, CLAUDE.md #7). */}
-      {collapsed ? (
-        <div className="mt-3" aria-hidden />
-      ) : (
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          className={`mt-3 flex w-full items-center justify-between px-2 pb-1 ${TYPE.navSection} text-faint hover:text-muted`}
-        >
-          <span>Workspace</span>
-          <ChevronDown className={`h-3 w-3 transition-transform ${open ? "" : "-rotate-90"}`} />
-        </button>
-      )}
-      {collapsed || open
-        ? workspace.map((item) => <NavLink key={item.href} item={item} pathname={pathname} />)
-        : null}
+      {/* The workspace list sits under a thin line, as Square's sidebar does
+          (founder, 9 Oct 2026); the old collapsible "Workspace" heading is gone. */}
+      <div aria-hidden className={collapsed ? "my-2 h-px w-6 bg-line" : "mx-2.5 my-2 h-px bg-line"} />
+      {workspace.map((item) => (
+        <NavLink key={item.href} item={item} pathname={pathname} />
+      ))}
     </nav>
   );
 }
@@ -149,9 +136,9 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
         <div
           aria-disabled="true"
           title={label}
-          className="flex h-9 w-9 cursor-default select-none items-center justify-center rounded-lg text-faint"
+          className="flex h-9 w-9 cursor-default select-none items-center justify-center rounded-full text-faint"
         >
-          <Icon size={16} strokeWidth={2} className="shrink-0" />
+          <Icon size={18} weight="regular" className="shrink-0" />
         </div>
       );
     }
@@ -159,9 +146,9 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
       <div
         aria-disabled="true"
         title={label}
-        className={`flex cursor-default select-none items-center gap-2.5 rounded-lg px-2 py-1.5 ${TYPE.navItem} text-faint`}
+        className={`flex cursor-default select-none items-center gap-3 rounded-lg px-2.5 py-2 ${TYPE.navItem} text-faint`}
       >
-        <Icon size={15} strokeWidth={2} className="shrink-0" />
+        <Icon size={18} weight="regular" className="shrink-0" />
         <span>{label}</span>
       </div>
     );
@@ -173,11 +160,11 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
         href={href}
         title={label}
         aria-label={label}
-        className={`relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
-          active ? "bg-line text-ink" : "text-muted hover:bg-line hover:text-ink"
+        className={`relative flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors ${
+          active ? "bg-line" : "hover:bg-paper"
         }`}
       >
-        <Icon size={16} strokeWidth={2} className="shrink-0" />
+        <Icon size={18} weight="regular" className="shrink-0" />
         {/* Unread → a small dot in the corner (the full count doesn't fit the rail). */}
         {badge > 0 ? (
           <span
@@ -191,11 +178,11 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
   return (
     <Link
       href={href}
-      className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 ${TYPE.navItem} transition-colors ${
-        active ? "bg-line text-ink" : "text-muted hover:bg-line hover:text-ink"
+      className={`flex items-center gap-3 rounded-lg px-2.5 py-2 ${TYPE.navItem} text-ink transition-colors ${
+        active ? "bg-line" : "hover:bg-paper"
       }`}
     >
-      <Icon size={15} strokeWidth={2} className="shrink-0" />
+      <Icon size={18} weight="regular" className="shrink-0" />
       <span>{label}</span>
       <NavBadge count={badge} />
     </Link>

@@ -7,6 +7,7 @@ import { useCustomersFilter } from "./CustomersFilter";
 import { ColumnOptions } from "./DisplayProperties";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
 import { customersColumns } from "@/lib/table-columns";
+import Tip from "./Tip";
 
 /**
  * Customers header filter / view button (WEB-113 / WEB-245) — the round sliders
@@ -49,12 +50,12 @@ export default function CustomersActions() {
   return (
     <Menu>
       <MenuButton
-        title="Filter & view"
         aria-label="Filter & view"
-        className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink"
+        className="group/tip relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink"
       >
         <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />
         {tag ? <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-ink" /> : null}
+        <Tip label="Filter & view" align="end" />
       </MenuButton>
       <MenuItems align="end" width={220} closeOnClick={false} className="p-1.5">
         {allTags.length > 0 ? (

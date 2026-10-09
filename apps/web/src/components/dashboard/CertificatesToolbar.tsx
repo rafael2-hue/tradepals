@@ -4,6 +4,7 @@ import { Search, Filter, Download } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import DisplayProperties from "./DisplayProperties";
 import { useCertsFilter, CERT_COLUMNS } from "./CertificatesFilter";
+import Tip from "./Tip";
 import {
   CERT_TYPE_META,
   CERT_STATUS_META,
@@ -24,7 +25,7 @@ const TYPES: CertType[] = ["eicr", "eic", "meiwc", "pat", "fire_alarm", "emergen
 const STATUSES: CertStatus[] = ["in_progress", "completed"];
 
 const ROUND =
-  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink";
+  "group/tip relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink";
 const CHIP_ON = "bg-canvas text-ink"; // subtle grey highlight — NOT bg-ink (#2/#7)
 const CHIP_OFF = "text-muted hover:bg-canvas hover:text-ink";
 
@@ -67,13 +68,14 @@ export default function CertificatesToolbar() {
     <>
       {/* Filter — search + type + status */}
       <Menu>
-        <MenuButton title="Filter" aria-label="Filter" className={ROUND}>
+        <MenuButton aria-label="Filter" className={ROUND}>
           <span className="relative flex">
             <Filter className="h-4 w-4" strokeWidth={2} />
             {f.activeFilterCount ? (
               <span className="absolute -right-1.5 -top-1.5 h-1.5 w-1.5 rounded-full bg-ink" />
             ) : null}
           </span>
+          <Tip label="Filter" align="end" />
         </MenuButton>
         <MenuItems align="end" width={280} closeOnClick={false} className="p-3">
           <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 focus-within:border-ink/40">

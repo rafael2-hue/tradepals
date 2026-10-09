@@ -82,7 +82,7 @@ export default function JobNotes({
                       onClick={() => removeAuthored(n.id)}
                       disabled={pending}
                       aria-label="Delete note"
-                      className="rounded-full p-0.5 text-faint opacity-0 transition-opacity hover:text-ink group-hover:opacity-100 disabled:opacity-40"
+                      className="rounded-full p-0.5 text-faint opacity-0 transition-opacity hover:bg-ink/5 hover:text-ink group-hover:opacity-100 disabled:opacity-40 active:bg-ink/10"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -102,7 +102,7 @@ export default function JobNotes({
                 onClick={() => removeLegacy(i)}
                 disabled={pending}
                 aria-label="Delete note"
-                className="shrink-0 rounded-full p-1 text-faint opacity-0 transition-opacity hover:bg-paper hover:text-ink group-hover:opacity-100 disabled:opacity-40"
+                className="shrink-0 rounded-full p-1 text-faint opacity-0 transition-opacity hover:bg-ink/5 hover:text-ink group-hover:opacity-100 disabled:opacity-40 active:bg-ink/10"
               >
                 <X className="h-4 w-4" />
               </button>

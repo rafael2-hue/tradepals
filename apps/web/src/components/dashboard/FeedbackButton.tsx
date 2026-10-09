@@ -7,6 +7,7 @@ import { ChatCircleText, ChevronUp, Loader2, Check, Mic } from "@/lib/icons";
 import { TYPE } from "@/lib/type-scale";
 import { submitFeedback } from "@/app/dashboard/feedback/actions";
 import { useSidebarCollapsed } from "./sidebar-context";
+import Tip from "./Tip";
 
 /**
  * In-app feedback (WEB-197) — a permanent, always-available control above Help & resources.
@@ -19,7 +20,7 @@ const KINDS = [
   { key: "feature", label: "Feature" },
 ] as const;
 
-export default function FeedbackButton() {
+export default function FeedbackButton({ tipSide = "top" }: { tipSide?: "top" | "right" } = {}) {
   const collapsed = useSidebarCollapsed();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<string>("issue");
@@ -177,7 +178,7 @@ export default function FeedbackButton() {
         <button
           onClick={submit}
           disabled={pending}
-          className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1.5 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-primary-hover disabled:opacity-50"
         >
           {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Send
         </button>
@@ -215,15 +216,15 @@ export default function FeedbackButton() {
       <button
         ref={btnRef}
         onClick={toggle}
-        title={collapsed ? "Feedback" : undefined}
         aria-label={collapsed ? "Feedback" : undefined}
         className={
           collapsed
-            ? "flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink"
+            ? `group/tip relative flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-paper ${open ? "bg-paper" : ""}`
             : `flex h-[var(--footer-row)] w-full items-center gap-2.5 rounded-xl px-3 ${TYPE.item} text-muted hover:bg-paper hover:text-ink`
         }
       >
-        <ChatCircleText size={collapsed ? 16 : 14} className="shrink-0" />
+        <ChatCircleText size={collapsed ? 18 : 14} weight={collapsed ? "regular" : undefined} className="shrink-0" />
+        {collapsed && !open ? <Tip label="Feedback" side={tipSide} /> : null}
         {!collapsed ? (
           <>
             <span className="flex-1 text-left">Feedback</span>

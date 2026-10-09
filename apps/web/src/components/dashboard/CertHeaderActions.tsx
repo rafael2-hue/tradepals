@@ -33,7 +33,7 @@ export type AssistResult = { ok: boolean; error?: string };
 // Filled output actions (Save / Download) — near-square, not a pill.
 const BTN =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition-colors disabled:opacity-60";
-const SAVE_BTN = `${BTN} bg-ink text-paper hover:bg-ink-700`;
+const SAVE_BTN = `${BTN} bg-primary text-white hover:bg-primary-hover`;
 const DOWNLOAD_BTN = `${BTN} text-ink hover:bg-ink/5`;
 // AI actions (WEB-430) — no fill, no pill: fully neutral medium text that matches the
 // other header actions, plus a subtle hover. Icons inherit the muted text colour — no

@@ -253,7 +253,7 @@ export default function CaptureDocument({
         <button
           type="button"
           onClick={() => setZoomed((z) => !z)}
-          className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-ink/5 hover:text-ink md:flex"
+          className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink md:flex active:bg-ink/10"
           aria-label={zoomed ? "Fit the page" : "Zoom in"}
           title={zoomed ? "Fit the page" : "Zoom in"}
         >
@@ -402,7 +402,7 @@ export default function CaptureDocument({
               type="button"
               onClick={() => setEditingId(null)}
               aria-label="Close"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-canvas hover:text-ink"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink active:bg-ink/10"
             >
               <X className="h-4 w-4" />
             </button>
@@ -423,7 +423,7 @@ export default function CaptureDocument({
             <button
               type="button"
               onClick={() => tick(currentPart.id)}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-ink text-[14px] font-semibold text-paper transition-colors hover:bg-ink-700"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover"
             >
               <Check className="h-4 w-4" weight="bold" /> Done
             </button>
@@ -476,7 +476,7 @@ export default function CaptureDocument({
             type="button"
             onClick={onComplete}
             disabled={saving}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-ink px-5 text-[14px] font-semibold text-paper transition-colors hover:bg-ink-700 disabled:opacity-60"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
           >
             <CheckCircle className="h-4 w-4" /> {saving ? "Saving…" : completeLabel}
           </button>
@@ -509,7 +509,7 @@ function PenButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       aria-label="Edit this part"
       title="Edit"
-      className="flex h-12 w-12 items-center justify-center rounded-lg text-ink transition-colors hover:bg-ink/5"
+      className="flex h-12 w-12 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/5 active:bg-ink/10"
     >
       <Pencil className="h-5 w-5" />
     </button>

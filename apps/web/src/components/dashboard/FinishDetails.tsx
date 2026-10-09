@@ -63,7 +63,7 @@ export default function FinishDetails() {
           <button
             type="submit"
             disabled={busy}
-            className="mt-1 inline-flex h-[50px] w-full items-center justify-center rounded-xl bg-ink text-[15px] font-semibold text-paper disabled:opacity-60"
+            className="mt-1 inline-flex h-[50px] w-full items-center justify-center rounded-xl bg-primary transition-colors hover:bg-primary-hover text-[15px] font-semibold text-white disabled:opacity-60"
           >
             {busy ? "Saving…" : "Continue"}
           </button>

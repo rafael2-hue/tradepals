@@ -555,21 +555,21 @@ export default function DocumentsLibrary({
               <button
                 onClick={() => download(viewing.path)}
                 title="Download"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink transition-colors active:bg-ink/10"
               >
                 <Download className="h-4 w-4" />
               </button>
               <button
                 onClick={() => remove(viewing)}
                 title="Delete"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-red-600"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-red-600 transition-colors active:bg-ink/10"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
               <button
                 onClick={() => setViewing(null)}
                 title="Close"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink transition-colors active:bg-ink/10"
               >
                 <X className="h-4 w-4" />
               </button>

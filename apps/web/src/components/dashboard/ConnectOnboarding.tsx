@@ -119,7 +119,7 @@ export default function ConnectOnboarding({
           </div>
 
           <div className="flex items-center gap-3 pt-1">
-            <button onClick={submit} disabled={pending} className="flex h-[44px] items-center gap-2 rounded-lg bg-ink px-5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-60">
+            <button onClick={submit} disabled={pending} className="flex h-[44px] items-center gap-2 rounded-lg bg-primary px-5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-60">
               {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Submit
             </button>
             <button onClick={() => setOpen(false)} className="text-[13px] text-muted hover:text-ink">Cancel</button>

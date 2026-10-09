@@ -28,7 +28,7 @@ export default function Breadcrumb({ items }: { items: Crumb[] }) {
         <Link
           href={parent.href}
           aria-label={`Back to ${parent.label}`}
-          className="-ml-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink hover:bg-canvas"
+          className="-ml-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink hover:bg-ink/5 transition-colors active:bg-ink/10"
         >
           <ChevronLeft className="h-5 w-5" />
         </Link>

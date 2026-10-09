@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function InboxPage({
   searchParams,
 }: {
-  searchParams: Promise<{ before?: string; q?: string }>;
+  searchParams: Promise<{ before?: string; q?: string; open?: string }>;
 }) {
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
@@ -37,6 +37,7 @@ export default async function InboxPage({
         hasMore={inbox.hasMore}
         nextCursor={inbox.nextCursor}
         query={query}
+        initialOpen={sp.open ?? null}
       />
     </>
   );

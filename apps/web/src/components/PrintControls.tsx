@@ -7,7 +7,7 @@ export default function PrintControls() {
     <div className="mb-6 flex items-center gap-3 print:hidden">
       <button
         onClick={() => window.print()}
-        className="h-[44px] rounded-full bg-brand-500 px-5 text-[14px] font-medium text-white hover:bg-brand-600"
+        className="h-[44px] rounded-full bg-primary px-5 text-[14px] font-medium text-white hover:bg-primary-hover"
       >
         Print / Save as PDF
       </button>

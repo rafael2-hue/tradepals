@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   HelpCircle,
+  Lightbulb,
   Search,
   BookOpen,
   Mail,
@@ -14,7 +16,9 @@ import {
 import { TYPE } from "@/lib/type-scale";
 import { CHANGELOG } from "@/lib/changelog";
 import { Menu, MenuButton, MenuItems } from "./Menu";
+import Tip from "./Tip";
 import { useSidebarCollapsed } from "./sidebar-context";
+import { introFor, SHOW_INTRO_EVENT } from "./FeatureIntro";
 
 /**
  * Bottom-left help & resources menu (WEB-82). Built on the Menu primitive
@@ -29,21 +33,24 @@ const ITEMS = [
   { label: "Community", icon: Users2, href: "#" },
 ];
 
-export default function HelpMenu() {
+export default function HelpMenu({ tipSide = "top" }: { tipSide?: "top" | "right" } = {}) {
   const collapsed = useSidebarCollapsed();
+  const pathname = usePathname();
+  const hasIntro = introFor(pathname) !== null;
   return (
     <Menu>
       <MenuButton
-        title={collapsed ? "Help & resources" : undefined}
+        aria-label="Help & resources"
         className={
           collapsed
-            ? "flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink"
+            ? "group/tip relative flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-paper data-[open]:bg-paper"
             : `flex h-[var(--footer-row)] w-full items-center gap-2.5 rounded-xl px-3 ${TYPE.item} text-muted hover:bg-paper hover:text-ink`
         }
       >
         {(open) => (
           <>
-            <HelpCircle size={collapsed ? 16 : 14} strokeWidth={2} className="shrink-0" />
+            <HelpCircle size={collapsed ? 18 : 14} weight={collapsed ? "regular" : undefined} strokeWidth={2} className="shrink-0" />
+            {collapsed ? <Tip label="Help & resources" side={tipSide} /> : null}
             {!collapsed ? (
               <>
                 <span className="flex-1 text-left">Help &amp; resources</span>
@@ -60,6 +67,16 @@ export default function HelpMenu() {
           `transform` containing block — full readable width, anchored to the
           trigger, opening upward. Expanded stays non-portal (unchanged). */}
       <MenuItems side="top" align="start" width={300} portal={collapsed}>
+        {/* Brings back this page's first-visit intro (FeatureIntro.tsx). */}
+        {hasIntro ? (
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event(SHOW_INTRO_EVENT))}
+            className={`flex w-full items-center gap-3 whitespace-nowrap px-4 py-2.5 text-left ${TYPE.item} text-muted hover:bg-canvas hover:text-ink`}
+          >
+            <Lightbulb className="h-4 w-4" strokeWidth={2} /> How this page works
+          </button>
+        ) : null}
         {ITEMS.map(({ label, icon: Icon, href }) => (
           <Link
             key={label}

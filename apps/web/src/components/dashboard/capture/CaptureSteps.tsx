@@ -249,7 +249,7 @@ export default function CaptureSteps({
                           onClick={() => setEditingId(p.id)}
                           aria-label="Edit this part"
                           title="Edit"
-                          className="flex h-12 w-12 items-center justify-center rounded-lg text-ink transition-colors hover:bg-ink/5"
+                          className="flex h-12 w-12 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/5 active:bg-ink/10"
                         >
                           <Pencil className="h-5 w-5" />
                         </button>
@@ -281,7 +281,7 @@ export default function CaptureSteps({
               type="button"
               onClick={onComplete}
               disabled={saving}
-              className="mt-5 inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-lg bg-ink text-[15px] font-semibold text-paper transition-colors hover:bg-ink-700 disabled:opacity-60"
+              className="mt-5 inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-lg bg-primary text-[15px] font-semibold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
             >
               <CheckCircle className="h-4 w-4" /> {saving ? "Saving…" : completeLabel}
             </button>
@@ -327,7 +327,7 @@ function CheckedLine({
         onClick={onEdit}
         aria-label={`Edit ${eyebrow}`}
         title="Edit"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-canvas hover:text-ink"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink active:bg-ink/10"
       >
         <Pencil className="h-4 w-4" />
       </button>

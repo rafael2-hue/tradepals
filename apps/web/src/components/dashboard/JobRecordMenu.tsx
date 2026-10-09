@@ -7,6 +7,7 @@ import { Menu, MenuButton, MenuItems } from "./Menu";
 import Button from "./Button";
 import { duplicateJob, deleteJob } from "@/app/dashboard/jobs/actions";
 import { toast } from "@/lib/toast";
+import Tip from "./Tip";
 
 /**
  * Record-level action overflow on the job detail (WEB-213) — the kebab in the header
@@ -44,11 +45,11 @@ export default function JobRecordMenu({ jobId }: { jobId: string }) {
     <>
       <Menu>
         <MenuButton
-          title="Job actions"
           aria-label="Job actions"
-          className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink"
+          className="group/tip relative flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink data-[open]:bg-ink/5 data-[open]:text-ink active:bg-ink/10"
         >
           <DotsThree className="h-4 w-4" />
+          <Tip label="More" align="end" />
         </MenuButton>
         <MenuItems align="end" width={200}>
           <button onClick={edit} className={ITEM}>

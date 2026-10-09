@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTransition } from "react";
-import { ChevronDown } from "@/lib/icons";
+import { ChevronDown, User } from "@/lib/icons";
 import { TYPE } from "@/lib/type-scale";
 import { useAuth } from "./AuthProvider";
 import { signOut } from "@/app/dashboard/actions";
@@ -39,7 +39,9 @@ function LogoutButton() {
 
 /**
  * Top-left profile menu (WEB-82) — profile management only. Built on the Menu
- * primitive (CLAUDE.md #10): dismissible, exclusive, closes on select.
+ * primitive (CLAUDE.md #10): dismissible, exclusive, closes on select. The trigger is
+ * Square's business box (founder, 9 Oct 2026): an outlined box with the business's
+ * picture (or a person icon) and its name.
  */
 export default function ProfileMenu() {
   const { ctx, isAdmin } = useAuth();
@@ -53,26 +55,22 @@ export default function ProfileMenu() {
         title={collapsed ? ctx.businessName : undefined}
         className={
           collapsed
-            ? "flex h-9 w-9 items-center justify-center rounded-lg hover:bg-paper"
-            : "flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-paper"
+            ? "flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-paper data-[open]:bg-paper"
+            : "flex h-11 w-full items-center gap-2.5 rounded-xl border border-line px-3 transition-colors hover:bg-paper data-[open]:bg-paper"
         }
       >
         {(open) => (
           <>
-            {/* WEB-416 — a rounded-square onyx tile (matches the mock's profile mark),
-                not a blue circle (blue is money-only, CLAUDE.md #2). `bg-ink`/`text-paper`
-                invert together so it stays high-contrast in dark mode (WEB-307). */}
+            {/* The business's picture when it has one; otherwise Square's person icon. */}
             {ctx.avatarUrl ?? ctx.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={(ctx.avatarUrl ?? ctx.logoUrl) as string} alt="" className="h-6 w-6 rounded-lg bg-canvas object-cover" />
+              <img src={(ctx.avatarUrl ?? ctx.logoUrl) as string} alt="" className="h-6 w-6 shrink-0 rounded-full bg-canvas object-cover" />
             ) : (
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-ink text-[11px] font-semibold text-paper">
-                {initial}
-              </span>
+              <User size={20} weight="regular" className="shrink-0 text-ink" aria-label={initial} />
             )}
             {!collapsed ? (
               <>
-                <span className={`min-w-0 flex-1 truncate text-left ${TYPE.trigger} text-ink`}>
+                <span className="min-w-0 flex-1 truncate text-left text-[14px] font-medium text-ink">
                   {ctx.businessName}
                 </span>
                 <ChevronDown

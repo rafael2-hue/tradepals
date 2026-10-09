@@ -7,7 +7,7 @@ import PasswordField from "@/components/auth/PasswordField";
 import { createClient } from "@/lib/supabase/client";
 
 const BTN =
-  "mt-1 inline-flex h-[50px] w-full items-center justify-center rounded-xl bg-ink text-[15px] font-medium text-paper transition-colors hover:bg-ink-700 disabled:opacity-60";
+  "mt-1 inline-flex h-[50px] w-full items-center justify-center rounded-xl bg-primary text-[15px] font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-60";
 
 /**
  * Set a new password (WEB-32 / WEB-417). Reached from the reset email via

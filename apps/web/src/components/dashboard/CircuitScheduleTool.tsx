@@ -12,7 +12,7 @@ import type { CertCircuitInput } from "@/lib/certificates-types";
 
 // Header action pills (rule #16 · #13) — primary (non-money) = onyx; utility = white.
 const HBTN_PRIMARY =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[12px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50";
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-[12px] font-medium text-white hover:bg-primary-hover disabled:opacity-50";
 const HBTN_UTIL =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50";
 
@@ -244,7 +244,7 @@ export default function CircuitScheduleTool({
                     </td>
                     <td className="px-1 py-1"><input className={`${CELL} min-w-[64px]`} value={r.rcdRating ?? ""} onChange={(e) => setCell(i, { rcdRating: e.target.value === "" ? undefined : Number(e.target.value) || undefined })} /></td>
                     <td className="px-1 py-1">
-                      <button onClick={() => removeRow(i)} className="rounded-md p-1.5 text-faint opacity-0 transition hover:bg-canvas hover:text-red-600 group-hover:opacity-100" aria-label="Remove circuit">
+                      <button onClick={() => removeRow(i)} className="rounded-full p-1.5 text-faint opacity-0 transition hover:bg-ink/5 hover:text-red-600 group-hover:opacity-100 active:bg-ink/10" aria-label="Remove circuit">
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </td>

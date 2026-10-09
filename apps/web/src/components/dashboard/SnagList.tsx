@@ -152,7 +152,7 @@ export default function SnagList({ projectId, snags }: { projectId: string; snag
               <button
                 onClick={() => run(() => removeSnag(projectId, s.id))}
                 disabled={pending}
-                className="shrink-0 rounded-md p-1 text-faint opacity-0 transition hover:bg-canvas hover:text-red-600 group-hover:opacity-100"
+                className="shrink-0 rounded-full p-1 text-faint opacity-0 transition hover:bg-ink/5 hover:text-red-600 group-hover:opacity-100 active:bg-ink/10"
                 aria-label="Remove item"
               >
                 <X className="h-3.5 w-3.5" />
@@ -176,7 +176,7 @@ export default function SnagList({ projectId, snags }: { projectId: string; snag
             <button
               onClick={add}
               disabled={pending || !f.title.trim()}
-              className="flex h-[34px] items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
+              className="flex h-[34px] items-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-50"
             >
               {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Add item
             </button>

@@ -148,7 +148,7 @@ export default function AssistantDock() {
                       }}
                       title="Delete conversation"
                       aria-label="Delete conversation"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-faint opacity-0 transition-opacity hover:text-ink group-hover:opacity-100"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-faint opacity-0 transition-opacity hover:bg-ink/5 hover:text-ink group-hover:opacity-100 active:bg-ink/10"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

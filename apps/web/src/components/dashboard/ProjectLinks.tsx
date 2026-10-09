@@ -52,7 +52,7 @@ export default function ProjectLinks({
                 onClick={() => run(() => unlinkCertFromProject(projectId, c.id))}
                 disabled={pending}
                 aria-label={`Unlink ${c.type}`}
-                className="rounded-full p-0.5 text-faint hover:text-red-600 disabled:opacity-50"
+                className="rounded-full p-0.5 text-faint hover:text-red-600 disabled:opacity-50 transition-colors hover:bg-ink/5 active:bg-ink/10"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

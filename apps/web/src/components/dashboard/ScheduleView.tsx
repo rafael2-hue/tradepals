@@ -22,6 +22,7 @@ import { Menu, MenuButton, MenuItems } from "./Menu";
 import Avatar from "./Avatar";
 import { updateJobMeta, reassignJob } from "@/app/dashboard/jobs/actions";
 import { rotateCalendarToken, quickCreateJob } from "@/app/dashboard/schedule/actions";
+import Tip from "./Tip";
 
 /**
  * Schedule calendar (WEB-204) — react-big-calendar (NOT hand-rolled). Day/Week are a
@@ -456,7 +457,7 @@ export default function ScheduleView({
   const engineerLabel =
     engineer === "all" ? "All engineers" : engineer === "unassigned" ? "Unassigned" : staff.find((m) => m.id === engineer)?.name ?? "Engineer";
   const arrow =
-    "flex h-7 w-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink";
+    "group/tip relative flex h-7 w-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink active:bg-ink/10";
   const segBtn = (active: boolean) =>
     `rounded-full px-3 py-1 text-[12px] font-medium capitalize transition-colors ${active ? "bg-ink/5 text-ink" : "text-muted hover:bg-ink/5 hover:text-ink"}`;
   const titleFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -469,9 +470,11 @@ export default function ScheduleView({
         <span className="order-first flex-1 text-[17px] font-semibold text-ink md:hidden">{title}</span>
         <button onClick={() => step(-1)} className={arrow} aria-label="Previous">
           <ChevronLeft className="h-4 w-4" />
+          <Tip label="Previous" />
         </button>
         <button onClick={() => step(1)} className={arrow} aria-label="Next">
           <ChevronRight className="h-4 w-4" />
+          <Tip label="Next" />
         </button>
         <button
           onClick={() => setAnchorISO(todayISO)}

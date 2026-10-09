@@ -155,7 +155,7 @@ export default function JobSetupModal({ email, onClose }: { email: EmailSeed; on
           <button
             onClick={onClose}
             aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink transition-colors active:bg-ink/10"
           >
             <X className="h-4 w-4" />
           </button>
@@ -290,7 +290,7 @@ export default function JobSetupModal({ email, onClose }: { email: EmailSeed; on
                     <button
                       onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, j) => j !== i) : ls))}
                       aria-label="Remove line"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-faint hover:bg-canvas hover:text-ink"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-faint hover:bg-ink/5 hover:text-ink transition-colors active:bg-ink/10"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -319,7 +319,7 @@ export default function JobSetupModal({ email, onClose }: { email: EmailSeed; on
           <button
             onClick={create}
             disabled={pending || !name.trim()}
-            className="flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-[13px] font-medium text-paper hover:bg-ink-700 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-50"
           >
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Create job
           </button>

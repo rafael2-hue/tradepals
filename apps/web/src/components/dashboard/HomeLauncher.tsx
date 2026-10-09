@@ -133,7 +133,7 @@ export default function HomeLauncher({
               onClick={submit}
               disabled={!q.trim()}
               aria-label="Ask"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-ink text-paper transition-colors hover:bg-ink-700 disabled:opacity-40"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-white transition-colors hover:bg-primary-hover disabled:opacity-40"
             >
               <ArrowRight className="h-4 w-4" />
             </button>

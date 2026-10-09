@@ -184,7 +184,7 @@ function VariantCard({
             type="button"
             onClick={copyHtml}
             title="Copy HTML"
-            className="flex h-6 w-6 items-center justify-center rounded-md text-muted transition-colors hover:bg-canvas hover:text-ink"
+            className="flex h-6 w-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink active:bg-ink/10"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
           </button>
@@ -192,7 +192,7 @@ function VariantCard({
             type="button"
             onClick={send}
             disabled={pending}
-            className="inline-flex items-center gap-1.5 rounded-md bg-ink px-2.5 py-1 text-[12px] font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-md bg-primary transition-colors hover:bg-primary-hover px-2.5 py-1 text-[12px] font-medium text-white disabled:opacity-60"
           >
             {pending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

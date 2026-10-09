@@ -113,7 +113,7 @@ export default function NetworkPassLead({ jobs, defaultCut = 10 }: { jobs: Refer
             <button
               onClick={send}
               disabled={pending || !email.trim() || !jobId}
-              className="flex items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2 text-[13px] font-medium text-paper transition-colors hover:bg-ink-700 disabled:opacity-50"
+              className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
             >
               {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send lead
             </button>
