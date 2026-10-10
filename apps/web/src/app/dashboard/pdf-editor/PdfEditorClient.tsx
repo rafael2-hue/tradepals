@@ -14,6 +14,6 @@ const PdfEditor = dynamic(() => import("@/components/dashboard/PdfEditor"), {
   ),
 });
 
-export default function PdfEditorClient({ userId, docs }: { userId: string; docs: DocItem[] }) {
-  return <PdfEditor userId={userId} docs={docs} />;
+export default function PdfEditorClient({ docs }: { docs: DocItem[] }) {
+  return <PdfEditor docs={docs} />;
 }

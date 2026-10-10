@@ -14,5 +14,5 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
   const today = new Date().toISOString().slice(0, 10);
   const { type } = await searchParams;
 
-  return <TestsTool typeId={type ?? null} userId={ctx.userId} engineer={ctx.contactName || ""} today={today} />;
+  return <TestsTool typeId={type ?? null} engineer={ctx.contactName || ""} today={today} />;
 }

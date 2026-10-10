@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Loader2, ChevronDown } from "@/lib/icons";
+import { Plus, Trash2, Loader2, ChevronDown, Mic } from "@/lib/icons";
 import { generateQuoteDraft, createQuote } from "@/app/dashboard/quotes/actions";
 import { toast } from "@/lib/toast";
 import Page from "./Page";
@@ -86,8 +86,9 @@ export default function NewQuote({
   const total = round2(discounted + tax);
   const net = netOf(total);
 
-  // WEB-369 — the header's Record voice / Autofill with AI cluster drafts the quote from
-  // the spoken/typed description. WEB-375: no Scan/Photo (a quote has no artifact to shoot).
+  // WEB-369 — the header mic drafts the quote from what was said (with the typed job
+  // description as context) the moment recording stops — one tap, founder 10 Oct 2026.
+  // WEB-375: no Scan/Photo (a quote has no artifact to shoot).
   const autofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
     const res = await generateQuoteDraft({
       ...c,
@@ -179,9 +180,7 @@ export default function NewQuote({
 
   const headerActions = (
     <div className="flex items-center gap-2">
-      <div className="hidden sm:contents">
-        <ToolAssistButtons />
-      </div>
+      <ToolAssistButtons />
       <button onClick={save} disabled={saving} title="Create quote" className={HBTN_PRIMARY}>
         {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
         <span>
@@ -240,11 +239,8 @@ export default function NewQuote({
             onChange={(e) => setDescription(e.target.value)}
             placeholder="e.g. Replace consumer unit + add two double sockets in the kitchen"
           />
-          <div className="mt-2 sm:hidden">
-            <ToolAssistButtons showLabels />
-          </div>
-          <p className="mt-1.5 hidden text-[12px] text-faint sm:block">
-            Then <span className="text-ink">Autofill with AI</span>, top right, drafts the items.
+          <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-faint">
+            <Mic className="h-3.5 w-3.5 shrink-0" /> Or tap the mic at the top and say it. The items fill in by themselves.
           </p>
         </section>
 

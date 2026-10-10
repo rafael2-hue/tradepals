@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, Trash2, Loader2, ChevronDown, Send, FileText } from "@/lib/icons";
+import { Plus, Trash2, Loader2, ChevronDown, Send, FileText, Mic } from "@/lib/icons";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { createInvoice, previewInvoicePdf, sendInvoice, updateInvoiceDraft, generateInvoiceDraft } from "@/app/dashboard/invoices/actions";
 import Page from "./Page";
@@ -18,7 +18,7 @@ import { netOf, PLATFORM_FEE_PCT } from "@/lib/fees";
 const HBTN_PRIMARY =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-medium text-white hover:bg-primary-hover disabled:opacity-50 max-sm:h-9 max-sm:px-4 max-sm:text-[14px]";
 const HBTN_UTIL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50 max-sm:h-9 max-sm:px-4 max-sm:text-[14px] max-sm:text-ink active:bg-ink/10"
+  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50 max-sm:h-9 max-sm:px-2.5 max-sm:text-[14px] max-sm:text-ink active:bg-ink/10"
 
 /**
  * Full invoice builder (WEB-136). Form on the left; on the right a live preview of the
@@ -116,13 +116,12 @@ export default function InvoiceBuilder({
     setLines((arr) => arr.map((l, x) => (x === i ? { ...l, ...patch } : l)));
   }
 
-  // WEB-376 — the header's Record voice / Autofill with AI cluster drafts the WHOLE
-  // invoice (labour + materials line items, plus any bill-to details mentioned) from a
-  // spoken or typed description. No Scan/Photo — an invoice has no artifact to shoot.
-  const [description, setDescription] = useState("");
+  // WEB-376 — the header mic drafts the WHOLE invoice (labour + materials line items,
+  // plus any bill-to details mentioned) from what was said, the moment recording stops
+  // (one tap, founder 10 Oct 2026). No Scan/Photo — an invoice has no artifact to shoot.
   const assistAutofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
     const res = await generateInvoiceDraft({
-      description,
+      description: "",
       audioBase64: input.audioBase64,
       audioMime: input.audioMime,
     });
@@ -271,16 +270,14 @@ export default function InvoiceBuilder({
 
   const headerActions = (
     <div className="flex items-center gap-2">
-      <div className="hidden sm:contents">
-        <ToolAssistButtons />
-      </div>
+      <ToolAssistButtons />
       <button onClick={() => save(false)} disabled={pending} title="Save invoice" className={HBTN_UTIL}>
         {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
         <span className="sm:hidden">Save</span>
         <span className="hidden sm:inline">Save invoice</span>
       </button>
       <button onClick={() => save(true)} disabled={pending} title={initialJob ? "Save & send" : "Create & send"} className={HBTN_PRIMARY}>
-        <Send className="h-3.5 w-3.5" />
+        <Send className="h-3.5 w-3.5 max-sm:hidden" />
         <span className="sm:hidden">Send</span>
         <span className="hidden sm:inline">{initialJob ? "Save & send" : "Create & send"}</span>
       </button>
@@ -310,22 +307,11 @@ export default function InvoiceBuilder({
           needs — the job, the customer, the items and the total. Phone and address, VAT
           and the invoice's own details wait behind small links and "More options". */}
       <div className="space-y-7">
-        <section>
-          <h2 className="text-[13px] font-semibold text-ink">Describe the job</h2>
-          <textarea
-            className={`${FIELD} mt-2 h-auto py-2.5`}
-            rows={2}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder='e.g. "2 hours labour, new 32A RCBO and two double sockets for Jane Doe, 14 Elm Road"'
-          />
-          <div className="mt-2 sm:hidden">
-            <ToolAssistButtons showLabels />
-          </div>
-          <p className="mt-1.5 hidden text-[12px] text-faint sm:block">
-            Then <span className="text-ink">Autofill with AI</span>, top right, fills in the customer and the items.
-          </p>
-        </section>
+        {/* Voice fills it (founder, 10 Oct 2026): one tap on the header mic, say what you
+            did, and the customer and the items fill in — no box to type into first. */}
+        <p className="flex items-center gap-1.5 text-[13px] text-faint">
+          <Mic className="h-4 w-4 shrink-0" /> Tap the mic at the top and say what you did. The customer and the items fill in by themselves.
+        </p>
 
         <section>
           <div className="flex items-center justify-between">

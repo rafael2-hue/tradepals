@@ -4,7 +4,7 @@ import Section from "@/components/marketing/Section";
 import SectionHead from "@/components/marketing/SectionHead";
 import Card from "@/components/marketing/Card";
 import { PhotosInScene } from "@/components/marketing/scenes/capture";
-import { DocumentsScene, JobsListScene, SparkScene, TeamScheduleScene } from "@/components/marketing/scenes/job";
+import { JobRecordScene, JobsListScene, SparkScene, TeamScheduleScene } from "@/components/marketing/scenes/job";
 import { Panel } from "@/components/marketing/StatPanel";
 import { APP_SIGNUP_URL } from "@/lib/links";
 
@@ -262,7 +262,7 @@ export default function SwitchPage() {
               ))}
             </ol>
           </div>
-          <DocumentsScene />
+          <JobRecordScene />
         </div>
       </Section>
 
@@ -328,7 +328,6 @@ const SURFACES = [
   "Field tools",
   "Team",
   "Reporting",
-  "Documents",
 ];
 
 /**

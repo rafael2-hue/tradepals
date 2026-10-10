@@ -131,7 +131,7 @@ export default function HandoverTool({
         return;
       }
       setResult({ name: res.name, url: res.url, skipped: res.skipped });
-      toast.success("Handover pack saved to Documents");
+      toast.success(recipient.startsWith("job:") ? "Handover pack saved to the job" : "Handover pack ready to download");
     });
   }
 

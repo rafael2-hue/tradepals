@@ -42,13 +42,15 @@ type Result = {
  * and offers navigation commands (Settings, Integrations, Money, …). RLS-scoped.
  */
 const COMMANDS: { label: string; href: string; keywords: string }[] = [
+  { label: "Capture", href: "/dashboard/capture", keywords: "capture new certificate photo board start" },
   { label: "Inbox", href: "/dashboard/inbox", keywords: "inbox messages" },
   { label: "Schedule", href: "/dashboard/schedule", keywords: "schedule calendar dispatch" },
   { label: "Jobs", href: "/dashboard/jobs", keywords: "jobs leads pipeline" },
   { label: "Projects", href: "/dashboard/projects", keywords: "projects sites builds" },
   { label: "Customers", href: "/dashboard/customers", keywords: "customers contacts clients people" },
   { label: "More tools", href: "/dashboard/tools", keywords: "more tools quote invoice certificate test calculators" },
-  { label: "Documents", href: "/dashboard/documents", keywords: "documents files folder storage" },
+  // Off the sidebar since 9 Oct 2026, so search keeps the full list one step away.
+  { label: "Your certificates", href: "/dashboard/certificates", keywords: "certificates certs list all my certificates" },
   { label: "Money & payouts", href: "/dashboard/money", keywords: "money payouts cash out bank stripe payments" },
   { label: "Reporting", href: "/dashboard/reporting", keywords: "reporting reports analytics revenue stats" },
   { label: "Team", href: "/dashboard/team", keywords: "team staff members seats roles" },
@@ -66,9 +68,9 @@ const COMMANDS: { label: string; href: string; keywords: string }[] = [
 const TOOLS: { label: string; href: string; keywords: string; icon: LucideIcon; soon?: boolean }[] = [
   { label: "Quote", href: "/dashboard/quotes/new", keywords: "quote estimate price proposal", icon: FileText },
   { label: "Invoice", href: "/dashboard/invoices/new", keywords: "invoice bill payment pay get paid", icon: Receipt },
-  { label: "EICR", href: "/dashboard/certificates", keywords: "eicr electrical installation condition report certificate inspection periodic", icon: ShieldCheck },
-  { label: "EIC", href: "/dashboard/certificates", keywords: "eic electrical installation certificate new work", icon: ShieldCheck },
-  { label: "Minor Works", href: "/dashboard/certificates", keywords: "minor works meiwc certificate single circuit", icon: ShieldCheck },
+  { label: "EICR", href: "/dashboard/capture?type=eicr", keywords: "eicr electrical installation condition report certificate inspection periodic", icon: ShieldCheck },
+  { label: "EIC", href: "/dashboard/capture?type=eic", keywords: "eic electrical installation certificate new work", icon: ShieldCheck },
+  { label: "Minor Works", href: "/dashboard/capture?type=meiwc", keywords: "minor works meiwc certificate single circuit", icon: ShieldCheck },
   { label: "Schedule of Test Results", href: "/dashboard/tools/tests", keywords: "test schedule of test results testing form", icon: FlaskConical },
   { label: "PDF editor", href: "/dashboard/pdf-editor", keywords: "pdf editor fill sign date document", icon: Pencil },
   { label: "Cable size calculator", href: "/dashboard/tools/calculators#cable-size", keywords: "cable size csa current carrying capacity calculator", icon: Calculator },
@@ -80,10 +82,10 @@ const TOOLS: { label: string; href: string; keywords: string; icon: LucideIcon; 
   { label: "R1+R2 calculator", href: "/dashboard/tools/calculators#r1-r2", keywords: "r1 r2 continuity expected resistance calculator", icon: Calculator },
   { label: "RCD disconnection time", href: "/dashboard/tools/calculators#rcd-time", keywords: "rcd disconnection trip time calculator", icon: Calculator },
   { label: "Lighting calculator", href: "/dashboard/tools/calculators#lighting", keywords: "lighting lux lumen method calculator luminaires", icon: Calculator },
-  { label: "PAT testing", href: "/dashboard/certificates", keywords: "pat testing portable appliance certificate", icon: ScanLine },
-  { label: "Fire alarm (BS 5839)", href: "/dashboard/certificates", keywords: "fire alarm bs 5839 detection certificate", icon: Bell },
-  { label: "Emergency lighting (BS 5266)", href: "/dashboard/certificates", keywords: "emergency lighting bs 5266 certificate", icon: Sun },
-  { label: "EV charger", href: "/dashboard/certificates", keywords: "ev charger electric vehicle charge point certificate", icon: Plug },
+  { label: "PAT testing", href: "/dashboard/capture?type=pat", keywords: "pat testing portable appliance certificate", icon: ScanLine },
+  { label: "Fire alarm (BS 5839)", href: "/dashboard/capture?type=fire_alarm", keywords: "fire alarm bs 5839 detection certificate", icon: Bell },
+  { label: "Emergency lighting (BS 5266)", href: "/dashboard/capture?type=emergency_lighting", keywords: "emergency lighting bs 5266 certificate", icon: Sun },
+  { label: "EV charger", href: "/dashboard/capture?type=ev_charger", keywords: "ev charger electric vehicle charge point certificate", icon: Plug },
   { label: "RAMS", href: "/dashboard/tools/rams", keywords: "rams risk assessment method statement compliance", icon: Warning },
 ];
 

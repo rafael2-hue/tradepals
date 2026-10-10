@@ -7,7 +7,6 @@ import {
   CreditCard,
   FileText,
   FlaskConical,
-  Folder,
   Link as LinkIcon,
   Mail,
   Mic,
@@ -52,7 +51,6 @@ import {
  * people in the pictures are the site photos in /public/environments.
  */
 
-const SHEET = "/capture/sample-sheet.svg";
 const ON_THE_TOOLS = "/environments/fuse-board.jpg";
 const EV = "/environments/ev-charger.jpg";
 const SOLAR = "/environments/solar.jpg";
@@ -456,7 +454,7 @@ export function QuoteVoiceScene() {
       </Layer>
       <Layer x={6} b={10} at={0.9} enter="pop" float={0.5} z={3}>
         <Chip icon={Sparkles} tone="violet">
-          Autofill with AI
+          Filled from your voice
         </Chip>
       </Layer>
     </Scene>
@@ -511,7 +509,7 @@ export function QuoteSentScene() {
   );
 }
 
-/* ── Lists: jobs, documents ───────────────────────────────────────────────── */
+/* ── Lists: jobs ──────────────────────────────────────────────────────────── */
 
 const JOBS: [string, string, Hue, string, Hue][] = [
   ["Outdoor sockets + security lights", "GL", "green", "New", "amber"],
@@ -560,64 +558,6 @@ export function JobsListScene({ ratio }: { ratio?: string }) {
     </Scene>
   );
 }
-
-/** The document folder: folders as chips, files as tiles, one arriving. */
-export function DocumentsScene() {
-  const files: { src?: string; icon?: typeof Mail; hue?: Hue }[] = [
-    { icon: FileText, hue: "coral" },
-    { src: ON_THE_TOOLS },
-    { icon: Receipt, hue: "amber" },
-    { icon: FileText, hue: "violet" },
-    { src: SHEET },
-    { icon: ShieldCheck, hue: "green" },
-  ];
-  return (
-    <Scene label="The document folder with certificates, quotes and site photos filed by job">
-      <Backdrop hue="amber" x={40} y={40} w={60} h={60} round="full" float={2} />
-      <Layer x={3} y={5} w={94} at={0} z={1}>
-        <Card lift style={{ padding: "3cqw 3.4cqw" }}>
-          <div className="flex" style={{ gap: "1.2cqw" }}>
-            {["All", "Certificates", "Site photos"].map((f, i) => (
-              <span
-                key={f}
-                className={i === 0 ? "rounded-full bg-ink font-medium text-paper" : "rounded-full border border-line bg-paper font-medium text-ink"}
-                style={{ padding: "1.1cqw 2cqw", fontSize: "2cqw" }}
-              >
-                {f}
-              </span>
-            ))}
-          </div>
-          <div className="grid grid-cols-3" style={{ gap: "2cqw", marginTop: "3cqw" }}>
-            {files.map((f, i) => (
-              <Layer key={i} enter={i === 5 ? "drop" : "rise"} at={i === 5 ? 1.4 : 0.2 + i * 0.08} className="!static">
-                <div className={i === 5 ? "rounded-[1.6cqw] border border-line bg-paper shadow-lift" : "rounded-[1.6cqw] border border-line bg-paper"} style={{ padding: "1.6cqw" }}>
-                  {f.src ? (
-                    <Photo src={f.src} border={0} className="!shadow-none" ratio="16 / 9" />
-                  ) : (
-                    <span className={`flex items-center justify-center rounded-[1cqw] ${f.hue === "coral" ? "bg-scene-coral-soft text-scene-coral" : f.hue === "amber" ? "bg-scene-amber-soft text-scene-amber" : f.hue === "violet" ? "bg-scene-violet-soft text-scene-violet" : "bg-scene-green-soft text-scene-green"}`} style={{ aspectRatio: "16 / 9", fontSize: "3.4cqw" }}>
-                      {f.icon ? <f.icon className="h-[1em] w-[1em]" /> : null}
-                    </span>
-                  )}
-                  <span className="mt-[1.4cqw] flex flex-col" style={{ gap: "0.9cqw" }}>
-                    <Bar w="80%" h={1} tone={i === 5 ? "faint" : "line"} />
-                    <Bar w="50%" h={0.9} />
-                  </span>
-                </div>
-              </Layer>
-            ))}
-          </div>
-        </Card>
-      </Layer>
-      <Layer r={6} b={6} at={1.9} enter="pop" float={0.5} z={3}>
-        <Chip icon={Folder} tone="green" solid>
-          Filed to the job
-        </Chip>
-      </Layer>
-    </Scene>
-  );
-}
-
-/* ── SPARK ────────────────────────────────────────────────────────────────── */
 
 /** Ask in plain words; SPARK proposes, you confirm. */
 export function SparkScene() {

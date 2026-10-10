@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Download, Loader2 } from "@/lib/icons";
+import { useState } from "react";
+import { Download } from "@/lib/icons";
 import {
   DANGER_CODE_META,
   ISOLATION_OPTIONS,
@@ -9,23 +9,19 @@ import {
   type DangerCode,
   type EdnFields,
 } from "@/lib/edn";
-import { saveEdnToDocuments, generateEdn } from "@/app/dashboard/tools/edn/actions";
+import { generateEdn } from "@/app/dashboard/tools/edn/actions";
 import Page from "./Page";
 import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
-import { toast } from "@/lib/toast";
 
-// Header action pills (rule #16 · #13) — primary (non-money) = onyx; utility = white.
+// Header action pill (rule #16 · #13) — primary = blue.
 const HBTN_PRIMARY =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-[12px] font-medium text-white hover:bg-primary-hover disabled:opacity-50";
-const HBTN_UTIL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50";
 
 /**
  * Electrical Danger Notification tool (WEB-343 · header voice/AI WEB-371 · canvas
- * WEB-380) — fill the one-page notice (manually or by voice/AI/photo of the defect),
- * print it to PDF, or save a branded PDF into the Document Folder. The Record voice /
- * Autofill with AI / Scan-photo cluster lives in the shared PageHeader (WEB-369
- * ToolAssist); content sits directly on the canvas (#17).
+ * WEB-380) — fill the one-page notice (manually or by voice/AI/photo of the defect)
+ * and print it to PDF. The mic / Scan-photo pair lives in the shared PageHeader
+ * (WEB-369 ToolAssist); content sits directly on the canvas (#17).
  */
 const FIELD =
   "h-[38px] w-full rounded-lg border border-line bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
@@ -40,18 +36,16 @@ const codeChip: Record<DangerCode, string> = {
 
 export default function EdnTool({ business, contractor, today, now }: { business: string; contractor: string; today: string; now: string }) {
   const [f, setF] = useState<EdnFields>(() => emptyEdn({ contractorName: contractor || business, date: today, time: now }));
-  const [description, setDescription] = useState("");
-  const [busy, start] = useTransition();
 
   const set = (patch: Partial<EdnFields>) => {
     setF((prev) => ({ ...prev, ...patch }));
   };
 
-  // WEB-371 — the header's Record voice / Autofill with AI / Scan-photo cluster fills
+  // WEB-371 — the header mic (one tap: record, stop, filled) or a photo fills
   // the danger fields from the typed notes, a spoken note, or a photo of the defect.
   const autofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
     const res = await generateEdn({
-      description,
+      description: "",
       audioBase64: input.audioBase64,
       audioMime: input.audioMime,
       imageBase64: input.imageBase64,
@@ -62,27 +56,14 @@ export default function EdnTool({ business, contractor, today, now }: { business
   };
   useRegisterToolAssist(autofill, { camera: true });
 
-  function save() {
-    start(async () => {
-      const res = await saveEdnToDocuments(f);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("Saved to Documents", res.url ? { action: { label: "Download", onClick: () => window.open(res.url!, "_blank") } } : undefined);
-    });
-  }
-
   const code = DANGER_CODE_META[f.dangerCode];
 
   const headerActions = (
     <div className="flex items-center gap-2">
       <ToolAssistButtons />
       <button type="button" onClick={() => window.print()} title="Save as PDF" className={HBTN_PRIMARY}>
-        <Download className="h-3.5 w-3.5" /> Save as PDF
-      </button>
-      <button onClick={save} disabled={busy} title="Save to Documents" className={HBTN_UTIL}>
-        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Save
+        <Download className="h-3.5 w-3.5 max-sm:hidden" />
+        <span className="max-sm:hidden">Save as</span> PDF
       </button>
     </div>
   );
@@ -97,23 +78,9 @@ export default function EdnTool({ business, contractor, today, now }: { business
       >
       <div className="space-y-6 print:hidden">
         <p className="text-[13px] text-muted">
-          Issue a formal notice when an installation is left in a dangerous condition — or describe it below and use{" "}
-          <span className="text-ink">Record voice</span> / <span className="text-ink">Scan / Photo</span> at the top-right to draft it.
+          Issue a formal notice when an installation is left in a dangerous condition. Fill it in by hand, or tap the mic
+          at the top and describe the danger (or photograph it) and the notice fills in.
         </p>
-
-        <section>
-          <h2 className="text-[13px] font-semibold text-ink">Describe the danger</h2>
-          <p className="mt-0.5 text-[13px] text-faint">
-            Type it here, then <span className="text-ink">Autofill with AI</span> fills the notice below to review.
-          </p>
-          <textarea
-            className={`${AREA} mt-3`}
-            rows={2}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder='e.g. "Exposed live tails at the consumer unit in the hallway, no main earth. Made safe, isolated at the main switch. Occupier advised urgent remedial work."'
-          />
-        </section>
 
         <section>
           <h2 className="text-[13px] font-semibold text-ink">Classification</h2>

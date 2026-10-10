@@ -30,21 +30,19 @@ export default function PageHeader({
 }) {
   return (
     <header className="shrink-0">
-      {/* WEB-471 — the row wraps on small screens so the action cluster drops to its
-          own line (right-aligned via ml-auto) instead of running off the right edge;
-          the cluster itself wraps too. On wide screens everything sits on one line,
-          so desktop is unchanged. */}
+      {/* One row: the title (or breadcrumb) on the left, the buttons on the right —
+          on phones too (founder, 10 Oct 2026: buttons sit beside the title, not under
+          it). The title takes what's left and truncates; the buttons only drop to a
+          line of their own if they alone are wider than the screen (WEB-471). */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {/* Nav moved to a bottom tab bar on mobile, so the breadcrumb starts at the
-            left edge again (no top-left hamburger to clear). */}
-        {/* Sub-page tabs wrap under the breadcrumb when there isn't room beside it
-            (phones), instead of squeezing the page name down to "I…". */}
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2">
+        {/* Sub-page tabs sit beside the title, and wrap under it only when there
+            isn't room. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-2">
           <Breadcrumb items={breadcrumb} mobileTitle={mobileTitle} />
           {titleAccessory}
           {tabs}
         </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
           {actions}
           {create ? (
             <Link

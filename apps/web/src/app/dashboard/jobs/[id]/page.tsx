@@ -229,7 +229,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   "use server";
                   await updateJobFields(id, { jobSummary: v });
                 }}
-                className="-ml-1 text-[17px] font-semibold tracking-[-0.01em] text-ink max-lg:text-[24px] max-lg:font-bold max-lg:tracking-[-0.02em]"
+                className="-ml-1 text-[17px] font-semibold tracking-[-0.01em] text-ink max-lg:text-[20px]"
               />
               <StatusBadge kind={statusMeta.kind} label={statusMeta.label} tint={statusMeta.tint} />
             </div>

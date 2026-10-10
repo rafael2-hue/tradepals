@@ -128,10 +128,10 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                       "use server";
                       await updateContactFields(cid, { name: v });
                     }}
-                    className="-ml-1 text-[22px] font-medium tracking-[-0.02em] text-ink max-lg:text-[24px] max-lg:font-bold"
+                    className="-ml-1 text-[22px] font-medium tracking-[-0.02em] text-ink max-lg:text-[20px] max-lg:font-semibold"
                   />
                 ) : (
-                  <h2 className="text-[22px] font-medium tracking-[-0.02em] text-ink max-lg:text-[24px] max-lg:font-bold">{c.name}</h2>
+                  <h2 className="text-[22px] font-medium tracking-[-0.02em] text-ink max-lg:text-[20px] max-lg:font-semibold">{c.name}</h2>
                 )}
                 {summary ? <p className="mt-0.5 text-[13px] text-faint">{summary}</p> : null}
               </div>

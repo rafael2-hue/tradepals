@@ -30,7 +30,9 @@ export default async function InboxPage({
       {/* Email is Gmail-backed (no postgres table); this surfaces in-app messages,
           job-notes and project comments live. */}
       <RealtimeRefresh subs={[{ table: "messages" }, { table: "job_notes" }, { table: "project_comments" }]} />
+      {/* Keyed by ?open, so a notification tapped while already in the Inbox opens its thread. */}
       <InboxView
+        key={sp.open ?? "inbox"}
         threads={inbox.threads}
         unreadCount={inbox.unreadCount}
         projectThreads={projectThreads}

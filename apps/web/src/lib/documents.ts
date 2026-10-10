@@ -2,9 +2,10 @@ import { createClient } from "@/lib/supabase/server";
 import { type AuthCtx } from "@/lib/access";
 
 /**
- * Document Folder data layer (WEB-128). Files live in the private `documents`
- * storage bucket; this table is the index (name + path + size + optional job/
- * customer link), RLS-scoped to the electrician. Timestamps formatted server-side.
+ * Files data layer (WEB-128). Files live in the private `documents` storage bucket;
+ * this table is the index (name + path + size + optional job/customer link), RLS-
+ * scoped to the electrician. Timestamps formatted server-side. The Document Folder
+ * page was removed (founder, 9 Oct 2026): files show on their job, customer and project.
  */
 export type DocLinkType = "job" | "project" | "customer";
 export type DocLink = { type: DocLinkType; id: string; name: string };
@@ -22,7 +23,6 @@ export type DocItem = {
   createdAtLabel: string;
 };
 
-export type Folder = { id: string; name: string };
 
 /** id+name records a document can be linked to (WEB-262 pickers). */
 export type LinkTargets = { jobs: DocLink[]; projects: DocLink[]; customers: DocLink[] };
@@ -108,17 +108,6 @@ export async function listLinkTargets(ctx: AuthCtx): Promise<LinkTargets> {
       name: (r.name ?? "").trim() || "Customer",
     })),
   };
-}
-
-/** The account's document folders (WEB-261), alphabetical. */
-export async function listFolders(ctx: AuthCtx): Promise<Folder[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("folders")
-    .select("id, name")
-    .eq("electrician_id", ctx.userId)
-    .order("name", { ascending: true });
-  return (data ?? []) as Folder[];
 }
 
 /** Files attached to a specific job (WEB-223). */

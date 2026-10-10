@@ -22,7 +22,7 @@ const HBTN_PRIMARY =
 /**
  * RAMS tool (WEB-300 · header voice/AI WEB-371 · canvas WEB-380) — fill a standard
  * electrical Risk Assessment + Method Statement (manually, or tailored to the works by
- * voice/AI) and print it to PDF. The Record voice / Autofill with AI cluster lives in
+ * voice/AI) and print it to PDF. The voice mic lives in
  * the shared PageHeader (WEB-369 ToolAssist); no camera (a RAMS is authored from the
  * job description, not a physical artifact). Content sits directly on the canvas (#17).
  */
@@ -53,7 +53,7 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
   const togglePpe = (item: string) =>
     setPpe((arr) => (arr.includes(item) ? arr.filter((p) => p !== item) : [...arr, item]));
 
-  // WEB-371 — the header's Record voice / Autofill with AI cluster tailors the RAMS to
+  // WEB-371 — the header mic (one tap: record, stop, filled) tailors the RAMS to
   // the works (spoken or from the "Description of works" field). No camera (no artifact).
   const autofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
     const res = await generateRams({ description, audioBase64: input.audioBase64, audioMime: input.audioMime });
@@ -73,7 +73,8 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
     <div className="flex items-center gap-2">
       <ToolAssistButtons />
       <button type="button" onClick={() => window.print()} title="Save as PDF" className={HBTN_PRIMARY}>
-        <Download className="h-3.5 w-3.5" /> Save as PDF
+        <Download className="h-3.5 w-3.5 max-sm:hidden" />
+        <span className="max-sm:hidden">Save as</span> PDF
       </button>
     </div>
   );
@@ -88,9 +89,8 @@ export default function RamsTool({ business, preparedBy, today }: { business: st
       >
       <div className="space-y-6 print:hidden">
         <p className="text-[13px] text-muted">
-          Fill in the pack and tailor the hazards, or set <span className="text-ink">Description of works</span> below and use{" "}
-          <span className="text-ink">Record voice</span> / <span className="text-ink">Autofill with AI</span> at the top-right to draft
-          it, then edit.
+          Fill in the pack and tailor the hazards, or tap the mic at the top and describe the job, and the pack drafts
+          itself for you to edit.
         </p>
 
         <section>

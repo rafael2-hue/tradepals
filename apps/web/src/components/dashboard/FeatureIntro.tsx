@@ -19,11 +19,9 @@ import {
   Folder,
   Mail,
   Mic,
-  Search,
   Send,
   ShieldCheck,
   Tag,
-  Upload,
   UserPlus,
   Users,
   Wallet,
@@ -31,7 +29,7 @@ import {
 } from "@/lib/icons";
 import { CaptureHeroScene, SavedToJobScene } from "@/components/marketing/scenes/capture";
 import { InboxToJobScene, JobRecordScene, PayPageScene, QuoteVoiceScene, TeamScheduleScene } from "@/components/marketing/scenes/job";
-import { CustomerCardScene, DocumentsFiledScene, ProjectStagesScene } from "./intro-scenes";
+import { CustomerCardScene, ProjectStagesScene } from "./intro-scenes";
 
 /**
  * First-visit feature intros (founder, 9 Oct 2026, after Square's): the first time
@@ -171,20 +169,6 @@ const INTROS: Intro[] = [
       { icon: Download, title: "PDF in one tap", body: "Download a print-ready certificate whenever you need it." },
       { icon: Briefcase, title: "Linked to the job", body: "Each certificate sits with its job and its customer." },
       { icon: Copy, title: "Start from a previous one", body: "Re-inspections begin from last time's details." },
-    ],
-  },
-  {
-    key: "documents",
-    path: "/dashboard/documents",
-    scene: DocumentsFiledScene,
-    title: "Your paperwork, kept with the work",
-    body: "Upload certificates, quotes, photos and anything else, sort them into folders and tags, and link each one to its job or customer.",
-    action: { label: "Open my documents" },
-    benefits: [
-      { icon: Folder, title: "Folders and tags", body: "Organise files your way, and link them to the job or customer they belong to." },
-      { icon: Search, title: "Easy to find", body: "Filter by type, folder or tag, or just search." },
-      { icon: Download, title: "Preview and download", body: "Open a file to look, or download it to send on." },
-      { icon: Upload, title: "Upload anything", body: "Add your own files, like drawings or supplier quotes." },
     ],
   },
   {

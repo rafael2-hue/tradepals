@@ -1,34 +1,28 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { Plus, Trash2, Loader2, Download } from "@/lib/icons";
-import { createClient } from "@/lib/supabase/client";
-import { addDocument } from "@/app/dashboard/documents/actions";
+import { useState } from "react";
+import { Plus, Trash2, Download } from "@/lib/icons";
 import { generateCircuits } from "@/app/dashboard/tools/circuit-schedule/actions";
-import { toast } from "@/lib/toast";
 import Page from "./Page";
 import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 import type { CertCircuitInput } from "@/lib/certificates-types";
 
-// Header action pills (rule #16 · #13) — primary (non-money) = onyx; utility = white.
+// Header action pill (rule #16 · #13) — primary = blue.
 const HBTN_PRIMARY =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-[12px] font-medium text-white hover:bg-primary-hover disabled:opacity-50";
-const HBTN_UTIL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50";
 
 /**
  * Consumer-unit / Distribution-board circuit schedule (WEB-344 · header WEB-371 ·
  * canvas WEB-380) — the printable door-legend chart. Board header + a repeating circuit
- * table reusing `CertCircuitInput`. Fill by voice/AI/photo of the board (the Record
- * voice / Autofill with AI / Scan-photo cluster lives in the shared PageHeader —
- * WEB-369 ToolAssist); content sits directly on the canvas (#17).
+ * table reusing `CertCircuitInput`. Fill by voice or a photo of the board (the mic /
+ * Scan-photo pair lives in the shared PageHeader — WEB-369 ToolAssist); content sits
+ * directly on the canvas (#17).
  */
 const FIELD =
   "h-[38px] w-full rounded-lg border border-line bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
 const LABEL = "text-[12px] text-faint";
 const CELL =
   "h-[34px] w-full min-w-[90px] rounded-md border border-line bg-canvas px-2 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
-const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 const COLUMNS = ["Way", "Circuit designation", "Wiring", "Ref", "Protective device", "Rating (A)", "Live (mm²)", "CPC (mm²)", "RCD", "RCD (mA)"];
 
@@ -54,12 +48,10 @@ function emptyCircuit(n: number): CertCircuitInput {
 }
 
 export default function CircuitScheduleTool({
-  userId,
   business,
   preparedBy,
   today,
 }: {
-  userId: string;
   business: string;
   preparedBy: string;
   today: string;
@@ -72,24 +64,17 @@ export default function CircuitScheduleTool({
   const [date, setDate] = useState(today);
   const [rows, setRows] = useState<CertCircuitInput[]>([emptyCircuit(1), emptyCircuit(2), emptyCircuit(3)]);
 
-  const [description, setDescription] = useState("");
-  const [busy, startBusy] = useTransition();
-
-  const filename = useMemo(
-    () => `Circuit schedule${board ? ` ${board}` : ""}${date ? ` ${date}` : ""}.xlsx`.replace(/[\\/:*?"<>|]/g, "-"),
-    [board, date],
-  );
 
   const setCell = (i: number, patch: Partial<CertCircuitInput>) =>
     setRows((arr) => arr.map((r, x) => (x === i ? { ...r, ...patch } : r)));
   const addRow = () => setRows((arr) => [...arr, emptyCircuit(arr.length + 1)]);
   const removeRow = (i: number) => setRows((arr) => (arr.length > 1 ? arr.filter((_, x) => x !== i) : arr));
 
-  // WEB-371 — the header's Record voice / Autofill with AI / Scan-photo cluster fills
-  // the circuit table from the typed walk-through, a spoken note, or a photo of the board.
+  // WEB-371 — the header mic (one tap: record, stop, filled — founder 10 Oct 2026) or a
+  // photo of the board fills the circuit table.
   const autofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
     const res = await generateCircuits({
-      description,
+      description: "",
       audioBase64: input.audioBase64,
       audioMime: input.audioMime,
       imageBase64: input.imageBase64,
@@ -107,61 +92,6 @@ export default function CircuitScheduleTool({
   };
   useRegisterToolAssist(autofill, { camera: true });
 
-  async function buildBuffer(): Promise<ArrayBuffer> {
-    const ExcelJS = (await import("exceljs")).default;
-    const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet("Circuit schedule");
-    ws.addRow(["Distribution board circuit schedule"]);
-    ws.getRow(1).font = { bold: true, size: 14 };
-    ws.addRow([`Board: ${board}`, `Location: ${location}`, `Supply: ${phases}`, `Main switch: ${mainSwitch}`]);
-    ws.addRow([`Installer: ${installer}`, `Date: ${date}`]);
-    ws.addRow([]);
-    const header = ws.addRow(COLUMNS);
-    header.font = { bold: true };
-    rows.forEach((r) =>
-      ws.addRow([
-        r.circuitNumber ?? "",
-        r.circuitDesignation,
-        r.typeOfWiring,
-        r.referenceMethod,
-        r.overcurrentDevice,
-        r.overcurrentRating ?? "",
-        r.conductorSizeLive,
-        r.conductorSizeCpc,
-        r.rcdPresent ? "Yes" : "No",
-        r.rcdRating ?? "",
-      ]),
-    );
-    ws.columns.forEach((col) => {
-      col.width = 18;
-    });
-    return wb.xlsx.writeBuffer() as Promise<ArrayBuffer>;
-  }
-
-  function saveToDocuments() {
-    startBusy(async () => {
-      try {
-        const buf = await buildBuffer();
-        const blob = new Blob([buf], { type: XLSX_MIME });
-        const supabase = createClient();
-        const path = `${userId}/circuit-schedules/schedule-${Date.now()}.xlsx`;
-        const { error: upErr } = await supabase.storage.from("documents").upload(path, blob, { upsert: true });
-        if (upErr) {
-          toast.error("Couldn't save to Documents.");
-          return;
-        }
-        const res = await addDocument({ name: filename, path, size: blob.size, mime: XLSX_MIME, kind: "document" });
-        if (res.error) {
-          toast.error(res.error);
-          return;
-        }
-        toast.success("Saved to Documents");
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Save failed.");
-      }
-    });
-  }
-
   return (
     <>
       {/* ---- editor (hidden when printing) ------------------------------- */}
@@ -172,18 +102,16 @@ export default function CircuitScheduleTool({
           <div className="flex items-center gap-2">
             <ToolAssistButtons />
             <button type="button" onClick={() => window.print()} title="Save as PDF" className={HBTN_PRIMARY}>
-              <Download className="h-3.5 w-3.5" /> Save as PDF
-            </button>
-            <button onClick={saveToDocuments} disabled={busy} title="Save to Documents" className={HBTN_UTIL}>
-              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Save
+              <Download className="h-3.5 w-3.5 max-sm:hidden" />
+              <span className="max-sm:hidden">Save as</span> PDF
             </button>
           </div>
         }
       >
       <div className="space-y-6 print:hidden">
         <p className="text-[13px] text-muted">
-          Fill the board legend by hand, or use <span className="text-ink">Record voice</span> /{" "}
-          <span className="text-ink">Scan / Photo</span> at the top-right to fill the table below.
+          Fill the board legend in by hand, or tap the mic at the top and talk through the board way by way (or
+          photograph it) and the table fills in.
         </p>
 
         <section>
@@ -201,20 +129,6 @@ export default function CircuitScheduleTool({
             <label className="flex flex-col gap-1"><span className={LABEL}>Installer</span><input className={FIELD} value={installer} onChange={(e) => setInstaller(e.target.value)} /></label>
             <label className="flex flex-col gap-1"><span className={LABEL}>Date</span><input type="date" className={FIELD} value={date} onChange={(e) => setDate(e.target.value)} /></label>
           </div>
-        </section>
-
-        <section>
-          <h2 className="text-[13px] font-semibold text-ink">Describe the board</h2>
-          <p className="mt-0.5 text-[13px] text-faint">
-            Talk through the board way by way (or type it), then <span className="text-ink">Autofill with AI</span> fills the table below.
-          </p>
-          <textarea
-            className={`${FIELD} mt-3 h-auto py-2.5`}
-            rows={2}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder='e.g. "Way one, 32 amp type B RCBO, ground floor sockets, 2.5 twin and earth. Way two, 6 amp, upstairs lights, 1.0mm."'
-          />
         </section>
 
         <section>

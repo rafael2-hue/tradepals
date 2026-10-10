@@ -13,7 +13,6 @@ export const dynamic = "force-dynamic";
 const SECTIONS: Record<string, { label: string; pitch: string }> = {
   inbox: { label: "Inbox", pitch: "It brings email, job threads and project comments into one place." },
   projects: { label: "Projects", pitch: "Group jobs under one roof with members, comments and an activity feed." },
-  documents: { label: "The document folder", pitch: "Every quote, invoice, certificate and PDF the firm produces, filed by job." },
   certificates: { label: "Certificates", pitch: "EICR, EIC, Minor Works and the specialist certs, filled by voice or typed." },
   quotes: { label: "The quote builder", pitch: "Build a priced quote by voice or by hand and send it from the job." },
   invoices: { label: "The invoice builder", pitch: "Invoice from the quote and take card payment on it." },

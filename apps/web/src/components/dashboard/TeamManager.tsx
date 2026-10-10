@@ -237,7 +237,7 @@ function MemberRow({ member, active, presence }: { member: StaffMember; active: 
               {/* The Employee bundle (WEB-413) — what every employee gets by default. */}
               <p className="text-[13px] font-medium text-ink">Employee access</p>
               <p className="mt-0.5 text-[12px] text-faint">
-                Standard field access — Inbox, Schedule (their assigned jobs, with the value hidden), Tools and Documents.
+                Standard field access — Inbox, Schedule (their assigned jobs, with the value hidden) and Tools.
                 Money, quotes and invoices stay off unless you grant them below.
               </p>
               {/* Fine-grained overrides, grouped by area. */}
@@ -372,7 +372,7 @@ export default function TeamManager({
         </form>
         {msg ? <p className={`mt-3 text-[13px] ${msg.kind === "ok" ? "text-green-600" : "text-red-600"}`}>{msg.text}</p> : null}
         <p className="mt-2 text-[12px] text-faint">
-          Employees see Inbox, Schedule, Tools and Documents, with money hidden. Admins see everything.
+          Employees see Inbox, Schedule and Tools, with money hidden. Admins see everything.
         </p>
       </section>
 

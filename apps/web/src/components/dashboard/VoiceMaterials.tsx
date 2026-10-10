@@ -103,7 +103,7 @@ export default function VoiceMaterials({
       ) : (
         <p className="mt-1.5 px-1 text-[11px] text-faint">
           {hideMic
-            ? "Type the parts, or use Record voice / Scan-photo at the top-right — added as priced lines you can edit."
+            ? "Type the parts, or tap the mic at the top and say them. They're added as priced lines you can edit."
             : "Speak the parts and prices — the AI adds them as priced line items you can edit."}
         </p>
       )}

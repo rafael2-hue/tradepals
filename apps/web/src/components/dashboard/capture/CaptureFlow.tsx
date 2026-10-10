@@ -15,7 +15,13 @@ import type { Biz } from "@/components/cert-pdf/CertForms";
 import { toast } from "@/lib/toast";
 import { createClient } from "@/lib/supabase/client";
 import { addDocument } from "@/app/dashboard/documents/actions";
-import { readCapturePhotos, completeCapture, captureSpecialistCert, loadCopySource } from "@/app/dashboard/capture/actions";
+import {
+  readCapturePhotos,
+  completeCapture,
+  captureSpecialistCert,
+  loadCopySource,
+  startBlankCertificate,
+} from "@/app/dashboard/capture/actions";
 import { shrinkForUpload, type ShrunkImage } from "@/lib/image-compress";
 import {
   CERT_TYPE_META,
@@ -99,12 +105,15 @@ export default function CaptureFlow({
   mode,
   jobs,
   initialJobId,
+  initialType = "eicr",
   biz = null,
   copySources = [],
 }: {
   mode: "live" | "demo";
   jobs: CaptureJobOption[];
   initialJobId: string | null;
+  /** `?type=` — the certificate a More tools tile or a search result asked for. */
+  initialType?: CertType;
   /** The firm's details for the certificate's title block (the check shows the real form). */
   biz?: Biz;
   /** Earlier certificates a capture can start from (blocks of flats, repeat landlords). */
@@ -114,7 +123,7 @@ export default function CaptureFlow({
   const [step, setStep] = useState<Step>("add");
   const [jobId, setJobId] = useState<string>(initialJobId ?? "");
   const router = useRouter();
-  const [certType, setCertType] = useState<CertType>("eicr");
+  const [certType, setCertType] = useState<CertType>(initialType);
   // EICR / EIC / MEIWC are read and checked here, part by part. The specialist types
   // are read into their own fields and checked in their certificate editor.
   const specialist = isSpecialistType(certType);
@@ -259,9 +268,28 @@ export default function CaptureFlow({
     }
   }
 
+  /**
+   * No photos, notes or earlier certificate: start the certificate blank on the job
+   * and open it to fill in by hand (Capture is where every certificate begins).
+   */
+  async function startBlank() {
+    if (demo || step === "reading") return;
+    setStep("reading");
+    const res = await startBlankCertificate({ certType: captureType, jobId: jobId || null });
+    if (!res.ok) {
+      toast.error(res.error);
+      setStep("add");
+      return;
+    }
+    if (res.warning) toast.info(res.warning);
+    else toast.success(`${CERT_TYPE_PICK[captureType].name} started.`);
+    router.push(`/dashboard/certificates/${res.certId}`);
+  }
+
   async function read() {
     if (specialist) return startSpecialist();
-    if ((!photos.length && !hasNotes && !copySource) || step === "reading") return;
+    if (step === "reading") return;
+    if (!photos.length && !hasNotes && !copySource) return startBlank();
     setStep("reading");
     try {
       let result: CaptureResult;
@@ -479,16 +507,20 @@ export default function CaptureFlow({
     <>
       <HeaderSlot>
         {step === "add" || reading ? (
-          // A specialist certificate can also start blank; the demo can't save one.
           <Button
             variant="primary"
             onClick={read}
-            disabled={reading || (specialist ? demo : !photos.length && !hasNotes && !copySource)}
-            title={specialist && demo ? "Sign up to use this certificate" : undefined}
+            // Nothing to read starts the certificate blank (any type); the demo can't save one.
+            disabled={reading || (demo && (specialist || (!photos.length && !hasNotes && !copySource)))}
+            title={demo && specialist ? "Sign up to use this certificate" : undefined}
           >
-            {reading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {reading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : photos.length || (hasNotes && !specialist) ? (
+              <Sparkles className="h-3.5 w-3.5" />
+            ) : null}
             {reading
-              ? photos.length || !specialist
+              ? photos.length || (!specialist && (hasNotes || copySource))
                 ? "Reading…"
                 : "Starting…"
               : photos.length
@@ -499,7 +531,7 @@ export default function CaptureFlow({
                     ? "Read notes"
                     : copySource
                       ? "Start from copy"
-                      : "Read photos"}
+                      : "Start without photos"}
           </Button>
         ) : step === "review" || saving ? (
           <>
@@ -586,13 +618,15 @@ export default function CaptureFlow({
                 </label>
               ) : null}
             </div>
-            {specialist ? (
+            {specialist || !demo ? (
               <p className="mt-2.5 max-w-3xl text-[12px] leading-relaxed text-faint">
-                {demo
-                  ? "Sign up to use this certificate. The demo fills an EICR."
-                  : `Your photos are read into the ${CERT_TYPE_PICK[certType].name} certificate${
-                      job ? ", it's saved to the job," : ""
-                    } and it opens for you to check and complete. No photos? Start it blank.`}
+                {!specialist
+                  ? `Your photos are read into the ${CERT_TYPE_PICK[certType].name} and you check each part. No photos? Start it blank and fill it in yourself.`
+                  : demo
+                    ? "Sign up to use this certificate. The demo fills an EICR."
+                    : `Your photos are read into the ${CERT_TYPE_PICK[certType].name} certificate${
+                        job ? ", it's saved to the job," : ""
+                      } and it opens for you to check and complete. No photos? Start it blank.`}
               </p>
             ) : null}
           </section>

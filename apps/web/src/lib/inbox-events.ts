@@ -8,8 +8,16 @@ export const INBOX_UNREAD_EVENT = "inbox:unread-changed";
 
 export type InboxUnreadDetail = { emailUnread: number };
 
+/** The last email-unread count anyone reported, so a bell that mounts later (the phone
+ *  menu's) starts from it instead of 0. */
+let lastEmailUnread: number | null = null;
+export function lastInboxEmailUnread(): number | null {
+  return lastEmailUnread;
+}
+
 /** Dispatch the unread-changed event with the current email-unread count. */
 export function signalInboxUnread(emailUnread: number) {
   if (typeof window === "undefined") return;
+  lastEmailUnread = emailUnread;
   window.dispatchEvent(new CustomEvent<InboxUnreadDetail>(INBOX_UNREAD_EVENT, { detail: { emailUnread } }));
 }

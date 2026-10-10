@@ -83,7 +83,7 @@ const CATEGORIES: Category[] = [
       },
       {
         name: "Circuit schedule",
-        desc: "Consumer-unit / distribution-board door legend — fill the circuit table by voice, print to PDF or save to Documents.",
+        desc: "Consumer-unit / distribution-board door legend — fill the circuit table by voice and print it to PDF.",
         icon: LayoutTemplate,
         href: "/dashboard/tools/circuit-schedule",
       },
@@ -108,7 +108,7 @@ const CATEGORIES: Category[] = [
     tools: [
       {
         name: "Service / callout report",
-        desc: "Reactive-visit report — fault, findings, work done, parts & recommendations by voice, save a PDF to Documents.",
+        desc: "Reactive-visit report — fault, findings, work done, parts & recommendations by voice, as a PDF or saved on the job.",
         icon: Wrench,
         href: "/dashboard/tools/service-report",
       },
@@ -118,7 +118,7 @@ const CATEGORIES: Category[] = [
     title: "Compliance",
     tools: [
       { name: "RAMS", desc: "Risk assessment + method statement pack — fill a standard electrical template and save it as a PDF.", icon: Warning, href: "/dashboard/tools/rams" },
-      { name: "Danger notification", desc: "Electrical Danger Notification (BS 7671 / GN3) — issue a formal notice for a C1/C2 dangerous condition, print or save to Documents.", icon: StickyNote, href: "/dashboard/tools/edn" },
+      { name: "Danger notification", desc: "Electrical Danger Notification (BS 7671 / GN3) — issue a formal notice for a C1/C2 dangerous condition and print it.", icon: StickyNote, href: "/dashboard/tools/edn" },
     ],
   },
   {

@@ -15,18 +15,19 @@ import {
   type CaptureCopySource,
   type CaptureJobOption,
 } from "@/lib/capture";
-import { CERT_TYPE_META } from "@/lib/certificates-types";
+import { CERT_TYPE_META, type CertType } from "@/lib/certificates-types";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Capture — photograph the board, the chart and the test sheet; the AI fills the
  * certificate; the electrician checks each section and completes it onto the job.
- * `?job=<id>` (from a job's Certificate tab) preselects the job. If the account is ever
+ * `?job=<id>` (from a job's Certificate tab) preselects the job, `?type=<cert type>` (from a
+ * More tools tile or a search result) the certificate. If the account is ever
  * out of certificates (no cap under pay as you go) it says so up front,
  * before any photos are taken.
  */
-export default async function CapturePage({ searchParams }: { searchParams: Promise<{ job?: string }> }) {
+export default async function CapturePage({ searchParams }: { searchParams: Promise<{ job?: string; type?: string }> }) {
   await requireTabAccess("/dashboard/capture");
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
@@ -34,7 +35,7 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
   // Without Jobs there is nothing to attach to.
   const withJobs = deriveAccess(ctx).canArea("jobs");
   const supabase = await createClient();
-  const [{ job }, all, room, { data: biz }, { data: recent }] = await Promise.all([
+  const [{ job, type }, all, room, { data: biz }, { data: recent }] = await Promise.all([
     searchParams,
     withJobs ? listJobs(ctx) : Promise.resolve([]),
     checkCertificateAllowance(ctx),
@@ -66,6 +67,7 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
     return { id: jb.id, label: hint ? `${jb.customer} — ${hint}` : jb.customer, customer: jb.customer, address: jb.address ?? "" };
   });
   const initialJobId = job && jobs.some((j) => j.id === job) ? job : null;
+  const initialType: CertType = type && type in CERT_TYPE_META ? (type as CertType) : "eicr";
 
   return (
     <HeaderSlotProvider>
@@ -82,6 +84,7 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
           mode="live"
           jobs={jobs}
           initialJobId={initialJobId}
+          initialType={initialType}
           biz={(biz ?? null) as Biz}
           copySources={copySources}
         />

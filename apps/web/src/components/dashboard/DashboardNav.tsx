@@ -7,7 +7,7 @@ import { primaryNav, workspaceNav, type NavItem } from "@/lib/nav";
 import { TYPE } from "@/lib/type-scale";
 import { createClient } from "@/lib/supabase/client";
 import { listGmail } from "@/app/dashboard/inbox/gmail-actions";
-import { INBOX_UNREAD_EVENT, type InboxUnreadDetail } from "@/lib/inbox-events";
+import { INBOX_UNREAD_EVENT, signalInboxUnread, type InboxUnreadDetail } from "@/lib/inbox-events";
 import NavBadge from "./NavBadge";
 import { useAuth } from "./AuthProvider";
 import SettingsNav from "./SettingsNav";
@@ -62,7 +62,11 @@ export default function DashboardNav() {
 
   const refetchEmail = useCallback(async () => {
     const r = await listGmail();
-    setEmailUnread(r.ok ? (r.messages ?? []).filter((m) => m.unread).length : 0);
+    const n = r.ok ? (r.messages ?? []).filter((m) => m.unread).length : 0;
+    setEmailUnread(n);
+    // Every bell counts the same email (the phone's too — this nav is mounted there,
+    // just hidden), so the badge and the notifications panel agree.
+    signalInboxUnread(n);
   }, []);
 
   useEffect(() => {

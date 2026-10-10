@@ -3,17 +3,24 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, Megaphone, X } from "@/lib/icons";
+import { Bell, Briefcase, FolderKanban, Mail, Megaphone, Receipt, StickyNote, X } from "@/lib/icons";
 import { CHANGELOG } from "@/lib/changelog";
-import { getNotificationsFeed, type NotificationItem } from "@/app/dashboard/notifications-actions";
+import {
+  getNotificationsFeed,
+  markNotificationRead,
+  type NotificationItem,
+  type NotificationKind,
+} from "@/app/dashboard/notifications-actions";
 import { useUnread } from "./useUnread";
 import Tip from "./Tip";
 
 /**
  * The bell, and the notifications panel it opens (founder, 9 Oct 2026, after Square):
  * a panel from the right over a dimmed page, a round close, "Notifications", and two
- * tabs. Account lists the conversations with something unread (each opens its thread
- * in the Inbox); What's new is the changelog. Nothing unread: "You're up to date!".
+ * tabs. Account lists what the bell counts — unread emails, alerts (notes, a job
+ * assigned to you, project comments, an invoice paid) and conversations with unread
+ * messages — each opening where it belongs; What's new is the changelog. Nothing
+ * unread: "You're up to date!".
  *
  * `variant` sizes the bell for where it sits: the sidebar's bottom row, the phone's
  * bottom bar, or the phone menu's top row. The panel is portalled to <body>, so it
@@ -135,10 +142,13 @@ function NotificationsPanel({ onClose }: { onClose: () => void }) {
                     <li key={n.key}>
                       <Link
                         href={n.href}
-                        onClick={onClose}
+                        onClick={() => {
+                          if (n.notificationId) void markNotificationRead(n.notificationId);
+                          onClose();
+                        }}
                         className="flex gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-ink/5 active:bg-ink/10"
                       >
-                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-600" aria-hidden />
+                        <KindIcon kind={n.kind} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-baseline justify-between gap-3">
                             <span className="truncate text-[14px] font-semibold text-ink">{n.title}</span>
@@ -176,6 +186,22 @@ function NotificationsPanel({ onClose }: { onClose: () => void }) {
       </aside>
     </div>,
     document.body,
+  );
+}
+
+/** What an item is, at a glance: the Gmail mark for email, otherwise a neutral icon. */
+function KindIcon({ kind }: { kind: NotificationKind }) {
+  const Icon =
+    kind === "note" ? StickyNote : kind === "assigned" ? Briefcase : kind === "comment" ? FolderKanban : kind === "paid" ? Receipt : kind === "message" ? Mail : Bell;
+  return (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/5 text-ink" aria-hidden>
+      {kind === "email" ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src="/icons/google.svg" alt="" className="h-4 w-4" />
+      ) : (
+        <Icon className="h-4 w-4" />
+      )}
+    </span>
   );
 }
 

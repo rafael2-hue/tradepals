@@ -4,15 +4,16 @@ import { useRef, useState } from "react";
 import { Mic, Image as ImageIcon, Download, Loader2 } from "@/lib/icons";
 import { useMicRecorder, type AudioCapture } from "@/lib/useMicRecorder";
 import { RecordingPill } from "./RecordingPill";
+import Tip from "./Tip";
 import { toast } from "@/lib/toast";
 
 /**
  * The certificate editor's header action cluster (WEB-428) — EXACTLY four actions,
  * portaled into the pinned PageHeader via <HeaderSlot>:
  *
- *   1. Autofill with AI   — record voice → transcribe → fill the boxes (one button;
- *                           the old standalone "Record voice" is merged in here).
- *   2. Photo Capture w/AI — take as many equipment photos as you want → AI reads the
+ *   1. The mic            — tap to record, tap to stop, and the boxes fill in (one
+ *                           tap; founder 10 Oct 2026: just the microphone icon).
+ *   2. The camera         — take as many equipment photos as you want → AI reads the
  *                           cert's table titles + images and fills the tables.
  *   3. Save certificate   — persist (keeps status In progress). Onyx primary.
  *   4. Download           — opens the rendered certificate in a NEW TAB (WEB-434); the
@@ -35,11 +36,10 @@ const BTN =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition-colors disabled:opacity-60";
 const SAVE_BTN = `${BTN} bg-primary text-white hover:bg-primary-hover`;
 const DOWNLOAD_BTN = `${BTN} text-ink hover:bg-ink/5`;
-// AI actions (WEB-430) — no fill, no pill: fully neutral medium text that matches the
-// other header actions, plus a subtle hover. Icons inherit the muted text colour — no
-// violet, no accent.
+// The voice and photo actions — just their icons in a round button that turns light grey
+// on hover, named on hover (rule #13; founder, 10 Oct 2026). Neutral, never blue.
 const AI_BTN =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted transition-colors hover:bg-canvas hover:text-ink disabled:opacity-60";
+  "group/tip relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/5 active:bg-ink/10 disabled:opacity-60 lg:h-8 lg:w-8 lg:text-muted lg:hover:text-ink";
 
 async function fileToBase64(file: File): Promise<{ base64: string; mime: string }> {
   const buf = await file.arrayBuffer();
@@ -71,7 +71,7 @@ export default function CertHeaderActions({
   const [downloading, setDownloading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // 1 · Autofill with AI — one button records, and on the second press stops + fills.
+  // 1 · The mic — one button records, and on the second press stops + fills.
   async function toggleAutofill() {
     if (mic.recording) {
       const audio = await mic.stop();
@@ -156,9 +156,9 @@ export default function CertHeaderActions({
 
   return (
     <div className="flex items-center gap-2">
-      {/* 1 · Autofill with AI — records on first press; while recording/processing the
-          button becomes a black pill showing the live mic waveform, then the animated
-          dots while the audio is transcribed. */}
+      {/* 1 · The mic — records on first press; while recording/processing the button
+          becomes a black pill showing the live mic waveform, then the animated dots while
+          the audio is transcribed and the boxes fill in. */}
       {mic.recording || busy ? (
         <RecordingPill
           stream={mic.stream}
@@ -167,15 +167,9 @@ export default function CertHeaderActions({
           title={busy ? "Filling from your voice…" : "Tap to stop & fill"}
         />
       ) : (
-        <button
-          type="button"
-          onClick={toggleAutofill}
-          title="Autofill with AI — record your voice and let AI fill the boxes"
-          aria-label="Autofill with AI"
-          className={AI_BTN}
-        >
-          <Mic className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Autofill with AI</span>
+        <button type="button" onClick={toggleAutofill} aria-label="Fill in by voice" className={AI_BTN}>
+          <Mic className="h-[18px] w-[18px] lg:h-4 lg:w-4" />
+          <Tip label="Fill in by voice" align="end" />
         </button>
       )}
 
@@ -197,12 +191,11 @@ export default function CertHeaderActions({
         type="button"
         onClick={() => fileRef.current?.click()}
         disabled={working || mic.recording}
-        title="Photo Capture with AI — snap equipment photos and let AI fill the tables"
-        aria-label="Photo Capture with AI"
+        aria-label="Fill in from photos"
         className={AI_BTN}
       >
-        <ImageIcon className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">Photo Capture with AI</span>
+        <ImageIcon className="h-[18px] w-[18px] lg:h-4 lg:w-4" />
+        <Tip label="Fill in from photos" align="end" />
       </button>
 
       {/* 3 · Save certificate */}

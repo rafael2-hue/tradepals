@@ -17,9 +17,10 @@ export type Crumb = { label: string; href?: string };
 export default function Breadcrumb({ items, mobileTitle = true }: { items: Crumb[]; mobileTitle?: boolean }) {
   const pathname = usePathname();
 
-  // Phones and tablets: a plain page title, like a native app — the last crumb, big,
-  // with a back arrow to the nearest parent that has a page (Jobs › a job). Section
-  // labels with no page ("Workspace") are left out; the tab bar does that job.
+  // Phones and tablets: a plain page title, like a native app — the last crumb, with a
+  // back arrow to the nearest parent that has a page (Jobs › a job). Section labels with
+  // no page ("Workspace") are left out; the tab bar does that job. Founder, 10 Oct 2026:
+  // the title is a modest 20px, so the page's buttons fit on the same row beside it.
   const current = items[items.length - 1];
   const parent = [...items.slice(0, -1)].reverse().find((c) => c.href);
   // A record page that heads itself with its own (editable) title asks for just the way
@@ -47,7 +48,7 @@ export default function Breadcrumb({ items, mobileTitle = true }: { items: Crumb
           <ChevronLeft className="h-5 w-5" />
         </Link>
       ) : null}
-      <span className="truncate text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink">{current?.label}</span>
+      <span className="truncate text-[20px] font-semibold leading-tight tracking-[-0.01em] text-ink">{current?.label}</span>
     </div>
   );
 

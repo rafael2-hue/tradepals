@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { Plus, Trash2, Loader2, Download, FlaskConical } from "@/lib/icons";
-import { createClient } from "@/lib/supabase/client";
-import { addDocument } from "@/app/dashboard/documents/actions";
 import { generateTestRows } from "@/app/dashboard/tools/tests/actions";
 import { toast } from "@/lib/toast";
 import { TEST_TYPES, getTestType, type TestType } from "@/lib/tests-types";
@@ -23,28 +21,24 @@ const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const TOOLS_HREF = "/dashboard/tools";
 const TESTS_HREF = "/dashboard/tools/tests";
 
-// Header action pills (rule #16 · #13) — primary (non-money) = onyx; utility = white.
+// Header action pill (rule #16 · #13) — primary = blue.
 const HBTN_PRIMARY =
   "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-medium text-white hover:bg-primary-hover disabled:opacity-50";
-const HBTN_UTIL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50";
 
 /**
  * Tests tool (WEB-83 · redesign WEB-363). Pick a test type → fill the results table
- * (by hand, or by voice → AI) → export a real .xlsx or save it to the Document Folder.
+ * (by hand, or by voice → AI) → export a real .xlsx.
  * The page is composed from the shared <Page> shell so it matches every other tab:
- * breadcrumb trail + an action cluster in the header that holds the two-step voice
- * flow — record the electrician's voice, then Autofill with AI (Gemini reads the
+ * breadcrumb trail + an action cluster in the header that holds the voice mic — one
+ * tap records the electrician's voice and, when it stops, fills (Gemini reads the
  * labelled columns + the recording and fills the rows).
  */
 export default function TestsTool({
   typeId,
-  userId,
   engineer,
   today,
 }: {
   typeId: string | null;
-  userId: string;
   engineer: string;
   today: string;
 }) {
@@ -59,7 +53,7 @@ export default function TestsTool({
   }
   return (
     <ToolAssistProvider>
-      <Editor key={type.id} type={type} userId={userId} engineer={engineer} today={today} />
+      <Editor key={type.id} type={type} engineer={engineer} today={today} />
     </ToolAssistProvider>
   );
 }
@@ -89,12 +83,10 @@ function TypePicker() {
 
 function Editor({
   type,
-  userId,
   engineer,
   today,
 }: {
   type: TestType;
-  userId: string;
   engineer: string;
   today: string;
 }) {
@@ -117,7 +109,7 @@ function Editor({
     setRows((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== r) : prev));
   }
 
-  // WEB-375 — the shared header cluster (Record voice / Autofill with AI / Scan-photo)
+  // WEB-375 — the shared header mic + Scan-photo (one tap each, founder 10 Oct 2026)
   // fills the results table from a spoken note or a photo of the handwritten test sheet
   // / MFT instrument screen. Existing filled rows are kept; the AI's rows are appended.
   const assistAutofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
@@ -173,30 +165,6 @@ function Editor({
     });
   }
 
-  function saveToDocuments() {
-    startBusy(async () => {
-      try {
-        const buf = await buildBuffer();
-        const blob = new Blob([buf], { type: XLSX_MIME });
-        const supabase = createClient();
-        const path = `${userId}/tests/${type.id}-${Date.now()}.xlsx`;
-        const { error: upErr } = await supabase.storage.from("documents").upload(path, blob, { upsert: true });
-        if (upErr) {
-          toast.error("Couldn't save to Documents.");
-          return;
-        }
-        const res = await addDocument({ name: filename, path, size: blob.size, mime: XLSX_MIME });
-        if (res.error) {
-          toast.error(res.error);
-          return;
-        }
-        toast.success("Saved to Documents");
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Save failed.");
-      }
-    });
-  }
-
   return (
     <Page
       breadcrumb={[
@@ -210,10 +178,8 @@ function Editor({
         <div className="flex items-center gap-2">
           <ToolAssistButtons />
           <button onClick={exportXlsx} disabled={busy} title="Export Excel" className={HBTN_PRIMARY}>
-            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Export Excel
-          </button>
-          <button onClick={saveToDocuments} disabled={busy} title="Save to Documents" className={HBTN_UTIL}>
-            Save
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5 max-sm:hidden" />}
+            <span className="max-sm:hidden">Export</span> Excel
           </button>
         </div>
       }

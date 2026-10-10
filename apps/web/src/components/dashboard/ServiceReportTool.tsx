@@ -20,7 +20,7 @@ const HBTN_UTIL =
 /**
  * Service / Callout / Maintenance report tool (WEB-357 · header WEB-372 · canvas
  * WEB-380) — fill a reactive-visit report (manually or by voice/AI/photo), then export
- * a PDF or save it into the Document Folder. The Record voice / Autofill with AI /
+ * a PDF, or save it onto the job, project or customer it's attached to. The voice mic /
  * Scan-photo cluster lives in the shared PageHeader (WEB-369 ToolAssist); content sits
  * directly on the canvas (no inner cards, #17). PDF via pdf-lib.
  */
@@ -86,7 +86,6 @@ export default function ServiceReportTool({
     recommendations: "",
   });
 
-  const [description, setDescription] = useState("");
   const [busy, startBusy] = useTransition();
 
   const allTargets = useMemo(
@@ -111,11 +110,11 @@ export default function ServiceReportTool({
     if (match && !site.trim()) setSite(match.name);
   }
 
-  // WEB-372 — the header's Record voice / Autofill with AI / Scan-photo cluster fills
-  // the report from the typed notes, a spoken note, or a photo of the fault.
+  // WEB-372 — the header mic (one tap: record, stop, filled — founder 10 Oct 2026) or a
+  // photo of the fault fills the report.
   const autofill = async (input: ToolAssistInput): Promise<ToolAssistResult> => {
     const res = await generateServiceReport({
-      description,
+      description: "",
       audioBase64: input.audioBase64,
       audioMime: input.audioMime,
       imageBase64: input.imageBase64,
@@ -253,7 +252,11 @@ export default function ServiceReportTool({
     });
   }
 
-  function saveToDocuments() {
+  // Saving puts the report on the job / project / customer it's attached to (the
+  // Document Folder was removed, 9 Oct 2026), so it only shows once one is picked.
+  const linkType = linkValue ? (linkValue.split(":")[0] as DocLinkType) : null;
+
+  function saveToRecord() {
     startBusy(async () => {
       try {
         const blob = await buildPdfBlob();
@@ -261,7 +264,7 @@ export default function ServiceReportTool({
         const path = `${userId}/service-reports/${Date.now()}.pdf`;
         const { error: upErr } = await supabase.storage.from("documents").upload(path, blob, { upsert: true });
         if (upErr) {
-          toast.error("Couldn't save to Documents.");
+          toast.error("Couldn't save the report. Try again.");
           return;
         }
         const [type, id] = linkValue ? (linkValue.split(":") as [DocLinkType, string]) : [null, null];
@@ -279,7 +282,7 @@ export default function ServiceReportTool({
           toast.error(res.error);
           return;
         }
-        toast.success("Saved to Documents");
+        toast.success(`Saved to the ${type}`);
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Save failed.");
       }
@@ -290,11 +293,14 @@ export default function ServiceReportTool({
     <div className="flex items-center gap-2">
       <ToolAssistButtons />
       <button onClick={downloadPdf} disabled={busy} title="Download PDF" className={HBTN_PRIMARY}>
-        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Download PDF
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5 max-sm:hidden" />}
+        <span className="max-sm:hidden">Download</span> PDF
       </button>
-      <button onClick={saveToDocuments} disabled={busy} title="Save to Documents" className={HBTN_UTIL}>
-        Save
-      </button>
+      {linkType ? (
+        <button onClick={saveToRecord} disabled={busy} title={`Save to the ${linkType}`} className={HBTN_UTIL}>
+          Save to {linkType}
+        </button>
+      ) : null}
     </div>
   );
 
@@ -350,21 +356,6 @@ export default function ServiceReportTool({
             <input className={FIELD} value={customerSig} onChange={(e) => setCustomerSig(e.target.value)} placeholder="Optional" />
           </label>
         </div>
-      </section>
-
-      <section>
-        <h2 className="text-[13px] font-semibold text-ink">Describe the visit</h2>
-        <p className="mt-0.5 text-[13px] text-faint">
-          Type it here, or use <span className="text-ink">Record voice</span> / <span className="text-ink">Scan / Photo</span> at the
-          top-right — then <span className="text-ink">Autofill with AI</span> splits it into the report fields below to edit.
-        </p>
-        <textarea
-          className={`${AREA} mt-3`}
-          rows={2}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder='e.g. "Customer reported tripping RCD in the kitchen. Found a faulty dishwasher element. Isolated the circuit, advised replacement, fitted a new 20A RCBO. Recommend replacing the dishwasher."'
-        />
       </section>
 
       <section>

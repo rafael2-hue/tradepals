@@ -181,7 +181,7 @@ export async function buildHandoverPack(input: BuildHandoverInput): Promise<Buil
   const { error: upErr } = await supabase.storage
     .from("documents")
     .upload(path, mergedBytes, { upsert: true, contentType: "application/pdf" });
-  if (upErr) return { ok: false, error: "Couldn't save the pack to Documents." };
+  if (upErr) return { ok: false, error: "Couldn't save the pack. Try again." };
 
   const { error: insErr } = await supabase.from("documents").insert({
     electrician_id: ctx.userId,
@@ -194,7 +194,6 @@ export async function buildHandoverPack(input: BuildHandoverInput): Promise<Buil
   });
   if (insErr) return { ok: false, error: insErr.message };
 
-  revalidatePath("/dashboard/documents");
   if (input.jobId) revalidatePath(`/dashboard/jobs/${input.jobId}`);
 
   const { data: signed } = await supabase.storage.from("documents").createSignedUrl(path, 3600);

@@ -15,7 +15,7 @@ description: The same job management your firm already runs, plus voice on site 
 H1: Keep the job management you know. Drop the subscription.
 
 Body:
-TradePals runs jobs, the schedule, customers, quotes, invoices, your team, reporting and documents. It is the same shape of software your firm already uses, so nobody has to relearn their day.
+TradePals runs jobs, the schedule, customers, quotes, invoices, your team and reporting. It is the same shape of software your firm already uses, so nobody has to relearn their day.
 
 It adds three things that generation of software cannot do. You speak the paperwork on site instead of typing it at the kitchen table. You photograph a board and the observations come back coded. And an assistant does the admin rather than describing how to do it.
 
@@ -29,7 +29,7 @@ Detail:
 Visual: none. Text only on the light ground, so the first onyx panel further down lands harder.
 
 Evidence:
-- Jobs, schedule, customers, tools, certificates, documents, team, reporting are all real nav destinations: `src/lib/nav.ts:52-140` (the `NAV` array, closing at `:141`)
+- Jobs, schedule, customers, tools, team, reporting are all real nav destinations: `src/lib/nav.ts` (the `NAV` array). Certificates start in Capture (off the sidebar since 9 Oct 2026); the Document Folder was removed on 9 Oct 2026.
 - Fee rate and the "only when paid through the app" scope: `src/lib/fees.ts:11`, `src/components/dashboard/InvoiceBuilder.tsx:445`
 - No plans or tiers exist to choose between — **in code**, not just in a doc: `src/lib/access.ts:14-16` ("WEB-326 (PAYG pivot): there are NO plans any more — every feature is available to every account… nothing may gate or render on tier"). Doc mirror: `CLAUDE.md:70`
 - Voice on certificates and field tools: `src/components/dashboard/CertHeaderActions.tsx:74-75`, `src/app/dashboard/certificates/actions.ts:452-503`
@@ -59,14 +59,13 @@ Detail (row title in bold, then the exact subtitle):
 - **Field tools.** Schedule of test results, circuit schedule, RAMS, electrical danger notification, service and callout report, handover pack, and nine electrical calculators.
 - **Team.** Invite staff, set the role, and set what each person can see and do, one capability at a time.
 - **Reporting.** Money in, this month, outstanding, paid jobs, average time to paid, revenue over time and revenue per engineer.
-- **Documents.** One folder for the firm's files, with folders and tags, so the pack is one click away on site.
 
 Visual: two real app screenshots side by side, no browser chrome, subtle border per app rule #12.
 - `public/screenshots/app-dashboard-jobs-desktop.png` (exists, verified 2026-07-30)
 - `public/screenshots/app-dashboard-schedule-desktop.png` (exists, verified 2026-07-30)
 
 Evidence:
-- Jobs / Projects / Customers / Tools / Certificates / Documents / Schedule / Inbox as nav destinations: `src/lib/nav.ts:52-96`
+- Jobs / Projects / Customers / Tools / Schedule / Inbox as nav destinations, Certificates through Capture: `src/lib/nav.ts`
 - Reporting `src/lib/nav.ts:107`, Team `src/lib/nav.ts:108`
 - Job record fields (status, assignee, labels, notes, linked certs): `src/lib/jobs.ts:145`, `src/app/dashboard/assistant/actions.ts:125-136`
 - Schedule scoping, engineer sees own jobs, admin sees all with a per-engineer filter: `src/app/dashboard/schedule/page.tsx:16-21`
@@ -80,7 +79,6 @@ Evidence:
 - Field tools: schedule of test results `src/app/dashboard/tools/page.tsx:74-79`, circuit schedule `:80-85`, service and callout report `:105-110`, RAMS `:116`, danger notification `:117`, handover pack `:123`, and exactly nine calculators at `:91-99`
 - Per-person capabilities: `src/lib/team-types.ts:44-54`, `:95-105`
 - Reporting metrics: `src/components/dashboard/ReportingView.tsx:110-118` (tiles), `:120-122` (revenue over time), `:195-205` (per-staff revenue)
-- Documents with folders and tags: `src/components/dashboard/DocumentsLibrary.tsx:23`
 
 ---
 
@@ -303,18 +301,16 @@ Detail (numbered):
 2. **Finish the open jobs where they are.** A job that is half quoted and half invoiced should end its life in the system it started in.
 3. **Start every new enquiry here.** Within a few weeks the new system holds all the live work and the old one holds history.
 4. **Bring across the customers you actually work for,** not the whole list. Add them as the work comes in, or paste a batch into the assistant and it will create the records for you, each one behind a confirm.
-5. **Put the files you need on site into the Document folder.** Certificates, manuals, compliance packs, anything you want one click away from the van.
-6. **Keep the old system's export as your archive,** and get it into your own hands before you cancel anything.
+5. **Keep the old system's export as your archive,** and get it into your own hands before you cancel anything.
 
 Then, as running copy under the list:
 Getting back out is the same promise in reverse. Jobs, customers, quotes, invoices, projects and certificates all export to CSV from their own list pages. There is no plan to be on and nothing to unlock first. Your data was never hostage to a subscription and it is not hostage to us.
 
-Visual: `public/screenshots/app-dashboard-documents-desktop.png` (exists, verified 2026-07-30)
+Visual: the job record scene (`JobRecordScene`, components/marketing/scenes/job.tsx) — the documents screenshot went with the Document Folder (removed 9 Oct 2026).
 
 Evidence:
 - No importer exists: repo-wide search, 2026-07-30, as recorded in section 8
 - The assistant can create customers, jobs, quotes and projects, each behind a confirm: `src/app/dashboard/assistant/actions.ts:110-113`, `:130`, and the confirm gate at `src/components/dashboard/AssistantChat.tsx:334`, `:343`
-- Documents upload with folders and tags: `src/components/dashboard/DocumentsLibrary.tsx:23`
 - CSV export on all six list pages, each verified 2026-07-30: `CustomersActions.tsx:24`/`:77-81`, `JobsToolbar.tsx:42`/`:138`, `QuotesTable.tsx:45`/`:91`, `InvoicesTable.tsx:58`/`:110`, `CertificatesTable.tsx:86`, `ProjectsTable.tsx:105`, plus `CustomersTable.tsx:177`
 - No subscription to cancel: `src/lib/fees.ts:11`, `src/lib/access.ts:14-16`
 - **Pulled:** "it is the one most firms end up taking even where an importer exists" — an unmeasured claim about most firms. The reason it gives is kept; the statistic is gone.

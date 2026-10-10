@@ -262,8 +262,8 @@ export default function CertificateEditor({
       <Card id="circuits" title={`Schedule of test results (${f.circuits.length})`}>
         {f.circuits.length === 0 ? (
           <p className="mb-3 text-[13px] text-faint">
-            No circuits yet. Add one below, or use{" "}
-            <span className="text-muted">Autofill / Photo Capture with AI</span> to read the consumer-unit board.
+            No circuits yet. Add one below, or tap the mic or the camera at the top to read the consumer-unit
+            board.
           </p>
         ) : (
           <div className="overflow-x-auto pb-1">

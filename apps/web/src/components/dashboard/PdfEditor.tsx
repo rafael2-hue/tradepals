@@ -25,7 +25,6 @@ import {
   ChevronDown,
   Calendar,
   Folder,
-  Check,
   Copy,
   Trash2,
   Pencil,
@@ -41,7 +40,6 @@ import {
   ArrowCounterClockwise,
 } from "@/lib/icons";
 import { createClient } from "@/lib/supabase/client";
-import { addDocument } from "@/app/dashboard/documents/actions";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import type { DocItem } from "@/lib/documents";
 
@@ -101,7 +99,7 @@ function hexToRgb(hex: string): RGB {
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 }
 
-export default function PdfEditor({ userId, docs }: { userId: string; docs: DocItem[] }) {
+export default function PdfEditor({ docs }: { docs: DocItem[] }) {
   const [mounted, setMounted] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [numPages, setNumPages] = useState(0);
@@ -118,7 +116,6 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
   const [busy, startBusy] = useTransition();
   const [loadingDoc, setLoadingDoc] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
   const sigRef = useRef<SignatureCanvas | null>(null);
   const history = useRef<El[][]>([]);
@@ -178,7 +175,6 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
     setPage(1);
     setNumPages(0);
     setError(null);
-    setSavedMsg(null);
     history.current = [];
   }
 
@@ -378,27 +374,6 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
       }
     });
   }
-  function saveToDocuments() {
-    setError(null);
-    setSavedMsg(null);
-    startBusy(async () => {
-      try {
-        const out = await bakeBytes();
-        if (!out) return;
-        const blob = new Blob([out as BlobPart], { type: MIME });
-        const supabase = createClient();
-        const path = `${userId}/edited/${baseName()}-${Date.now()}.pdf`;
-        const { error: upErr } = await supabase.storage.from("documents").upload(path, blob, { upsert: true });
-        if (upErr) return setError("Couldn't save to Documents.");
-        const res = await addDocument({ name: `${baseName()} (edited).pdf`, path, size: blob.size, mime: MIME });
-        if (res.error) return setError(res.error);
-        setSavedMsg("Saved a flattened copy to the Document Folder (original kept).");
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Save failed.");
-      }
-    });
-  }
-
   // ── Page ops ─────────────────────────────────────────────────────────────
   function applyPageOp(op: (src: PDFDocument) => Promise<PDFDocument | void>) {
     if (!file) return;
@@ -447,14 +422,14 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
             <>
               <Upload className="h-8 w-8 text-faint" />
               <span className="text-[14px] font-medium text-ink">Import a PDF to edit</span>
-              <span className="text-[13px] text-faint">Fill it in, sign it, mark it up — then export or save.</span>
+              <span className="text-[13px] text-faint">Fill it in, sign it, mark it up, then export it.</span>
               <div className="mt-1 flex items-center gap-2.5">
                 <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-white hover:bg-primary-hover">
                   <Upload className="h-4 w-4" /> Upload
                   <input type="file" accept="application/pdf" className="hidden" onChange={(e) => loadFile(e.target.files?.[0] ?? null)} />
                 </label>
                 <button onClick={() => setPickOpen(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5">
-                  <Folder className="h-4 w-4" /> Open from Documents
+                  <Folder className="h-4 w-4" /> Open a saved PDF
                 </button>
               </div>
               {error ? <p className="mt-1 text-[13px] text-red-600">{error}</p> : null}
@@ -553,16 +528,12 @@ export default function PdfEditor({ userId, docs }: { userId: string; docs: DocI
             <Upload className="h-4 w-4" /> Replace
             <input type="file" accept="application/pdf" className="hidden" onChange={(e) => loadFile(e.target.files?.[0] ?? null)} />
           </label>
-          <button onClick={saveToDocuments} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Folder className="h-4 w-4" />} Save
-          </button>
           <button onClick={exportPdf} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-50">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
           </button>
         </div>
       </div>
       {error ? <p className="mb-2 text-[13px] text-red-600">{error}</p> : null}
-      {savedMsg ? <p className="mb-2 inline-flex items-center gap-1 text-[13px] text-green-600"><Check className="h-4 w-4" /> {savedMsg}</p> : null}
 
       {showForms && formFields.length > 0 ? (
         <section className="mb-3 rounded-2xl border border-line bg-paper p-4">
@@ -775,12 +746,12 @@ function DocPicker({ docs, onPick, onClose }: { docs: DocItem[]; onPick: (d: Doc
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div className="w-full max-w-md rounded-2xl border border-line bg-paper p-5 shadow-lift" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <p className="text-[14px] font-medium text-ink">Open from Documents</p>
+          <p className="text-[14px] font-medium text-ink">Open a saved PDF</p>
           <button onClick={onClose} className="rounded-full p-1 text-faint hover:text-ink transition-colors hover:bg-ink/5 active:bg-ink/10"><X className="h-4 w-4" /></button>
         </div>
         <div className="mt-3 max-h-80 overflow-y-auto">
           {docs.length === 0 ? (
-            <p className="py-8 text-center text-[13px] text-faint">No PDFs in the Document Folder yet.</p>
+            <p className="py-8 text-center text-[13px] text-faint">No saved PDFs yet. PDFs on your jobs show here.</p>
           ) : (
             <ul className="space-y-1">
               {docs.map((d) => (

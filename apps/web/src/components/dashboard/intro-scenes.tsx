@@ -1,6 +1,6 @@
 import Scene from "@/components/marketing/scenes/Scene";
-import { Avatar, Backdrop, Bar, Card, Chip, Dot, Glyph, Layer, Row, Tick, type Hue } from "@/components/marketing/scenes/kit";
-import { Briefcase, FileText, Folder, Image as ImageIcon, Receipt, ShieldCheck, Tag, Users } from "@/lib/icons";
+import { Avatar, Backdrop, Bar, Card, Chip, Dot, Glyph, Layer, Row, Tick } from "@/components/marketing/scenes/kit";
+import { Briefcase, Receipt, ShieldCheck, Tag, Users } from "@/lib/icons";
 
 /**
  * Pictures for the first-visit intros (FeatureIntro.tsx) of the areas the marketing
@@ -76,39 +76,6 @@ export function CustomerCardScene() {
       </Layer>
       <Layer x={64} y={4} at={0.5} enter="pop" z={2}>
         <Chip icon={Tag} tone="violet">Landlord</Chip>
-      </Layer>
-    </Scene>
-  );
-}
-
-/** The paperwork, filed by job. */
-export function DocumentsFiledScene() {
-  const files: [typeof FileText, Hue, string][] = [
-    [ShieldCheck, "green", "EICR, 2 Crescent Ct"],
-    [Receipt, "amber", "Invoice 1042"],
-    [ImageIcon, "coral", "Board photos"],
-    [FileText, "violet", "Quote, rewire"],
-  ];
-  return (
-    <Scene label="Certificates, invoices, photos and quotes filed in a job's folder" autoplay>
-      <Backdrop hue="green" x={40} y={0} w={58} h={70} float={2} />
-      <Layer x={8} y={9} w={62} at={0} z={1}>
-        <Card lift>
-          <div className="flex items-center" style={{ gap: "2cqw", padding: "3.2cqw 3.6cqw" }}>
-            <Glyph icon={Folder} size={5} />
-            <p className="font-semibold text-ink" style={{ fontSize: "2.8cqw" }}>EICR for a 6-flat HMO</p>
-          </div>
-          {files.map(([Icon, hue, name]) => (
-            <Row key={name}>
-              <Glyph icon={Icon} hue={hue} size={4.6} />
-              <span className="flex-1 text-ink" style={{ fontSize: "2.3cqw" }}>{name}</span>
-              <Bar w={6} h={1} tone="line" />
-            </Row>
-          ))}
-        </Card>
-      </Layer>
-      <Layer x={58} y={78} at={0.6} enter="pop" z={2}>
-        <Chip icon={Folder} tone="green">Filed by job</Chip>
       </Layer>
     </Scene>
   );

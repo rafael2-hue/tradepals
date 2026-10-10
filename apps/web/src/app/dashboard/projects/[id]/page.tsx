@@ -237,7 +237,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     "use server";
                     return await updateProject(id, { name: v });
                   }}
-                  className="-ml-1 text-[17px] font-semibold tracking-[-0.01em] text-ink max-lg:text-[24px] max-lg:font-bold max-lg:tracking-[-0.02em]"
+                  className="-ml-1 text-[17px] font-semibold tracking-[-0.01em] text-ink max-lg:text-[20px]"
                 />
                 <StatusBadge {...chip} />
               </div>

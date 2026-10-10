@@ -9,7 +9,7 @@ import type { DocItem } from "@/lib/documents";
  * (WEB-252). Files live in the private `documents` bucket; clicking opens a
  * short-lived signed URL. No upload/delete here — this is a surfacing view of
  * files already linked to the contact or one of their jobs (managed on the
- * Job record or the Document Folder).
+ * Job record).
  */
 function fmtSize(n: number | null): string {
   if (!n) return "";

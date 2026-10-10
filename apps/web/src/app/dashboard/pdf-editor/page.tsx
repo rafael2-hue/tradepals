@@ -5,7 +5,7 @@ import PdfEditorClient from "./PdfEditorClient";
 
 export const dynamic = "force-dynamic";
 
-/** PDF editor (WEB-131). Import (device or Document Folder), edit, save back / export. */
+/** PDF editor (WEB-131). Import (device, or a PDF saved on a job), edit, export. */
 export default async function PdfEditorPage() {
   const { ctx } = await getAuthContext();
   if (!ctx) return null;
@@ -13,7 +13,7 @@ export default async function PdfEditorPage() {
 
   return (
     <Page breadcrumb={[{ label: "More tools", href: "/dashboard/tools" }, { label: "PDF editor" }]} title="PDF editor">
-      <PdfEditorClient userId={ctx.userId} docs={docs} />
+      <PdfEditorClient docs={docs} />
     </Page>
   );
 }

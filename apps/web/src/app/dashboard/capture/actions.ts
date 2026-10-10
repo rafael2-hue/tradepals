@@ -41,6 +41,8 @@ import {
  *   captureSpecialistCert — the specialist types (PAT, fire, EV, solar…): read the
  *                        photos into that type's own fields, create the certificate
  *                        on the job and hand back its id; it's checked in its editor.
+ *   startBlankCertificate — no photos at all: an EICR / EIC / MEIWC started blank on
+ *                        the job, filled in by hand in its editor.
  *
  * For EICR / EIC / MEIWC nothing is written until completeCapture — reading is side-effect free.
  */
@@ -385,6 +387,60 @@ export async function captureSpecialistCert(
   if (input.jobId) revalidatePath(`/dashboard/jobs/${input.jobId}`);
   const photoFolder = input.jobId && jobOwner && !warning ? `${jobOwner}/jobs/${input.jobId}` : null;
   return { ok: true, certId, photoFolder, read: images.length > 0, warning };
+}
+
+/**
+ * Start an EICR / EIC / Minor Works with no photos (founder, 9 Oct 2026: Capture is
+ * where every certificate begins, photos or not). Creates it in progress, puts it on
+ * the job when one is chosen (which pulls the customer onto it, WEB-351) and hands
+ * back its id, so it opens in its editor to fill in by hand. Specialist types start
+ * blank through captureSpecialistCert.
+ */
+export async function startBlankCertificate(input: {
+  certType: string;
+  jobId?: string | null;
+}): Promise<{ ok: true; certId: string; warning?: string } | { ok: false; error: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "Not signed in" };
+  if (!deriveAccess(ctx).can("use_certificates")) return { ok: false, error: "Certificates are turned off for your account." };
+  if (!isCaptureCertType(input.certType)) return { ok: false, error: "Choose a certificate type." };
+  const type = input.certType;
+
+  const room = await checkCertificateAllowance(ctx);
+  if (!room.ok) return { ok: false, error: room.error };
+
+  const supabase = await createClient();
+  // Read the job through RLS first, so a job the caller can't see stops here.
+  if (input.jobId) {
+    const { data: job } = await supabase.from("jobs").select("id").eq("id", input.jobId).maybeSingle();
+    if (!job) return { ok: false, error: "That job wasn't found." };
+  }
+
+  const { data: created, error } = await supabase
+    .from("eicr_certificates")
+    .insert({
+      electrician_id: ctx.userId,
+      certificate_type: type,
+      status: "in_progress",
+      installation_address: "",
+      certificate_number: newCertReference(type),
+      type_data: {},
+    })
+    .select("id")
+    .single();
+  if (error || !created) {
+    return { ok: false, error: friendlyAllowanceError(error?.message) ?? error?.message ?? "Couldn't start the certificate." };
+  }
+  const certId = created.id as string;
+
+  let warning: string | undefined;
+  if (input.jobId) {
+    const linked = await linkCertToCustomer(certId, input.jobId);
+    if (linked.error) warning = "Started the certificate, but couldn't put it on the job. Link it from the certificate.";
+    revalidatePath(`/dashboard/jobs/${input.jobId}`);
+  }
+  revalidatePath("/dashboard/certificates");
+  return { ok: true, certId, warning };
 }
 
 /**

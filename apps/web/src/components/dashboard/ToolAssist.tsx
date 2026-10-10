@@ -1,22 +1,25 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Mic, Sparkles, ScanLine } from "@/lib/icons";
+import { Mic, ScanLine } from "@/lib/icons";
 import { useMicRecorder } from "@/lib/useMicRecorder";
+import { toast } from "@/lib/toast";
 import { RecordingPill } from "./RecordingPill";
+import Tip from "./Tip";
 
 /**
- * Universal tool-interaction control (WEB-369). The founder's "Emergency Lighting
- * Test" pattern, generalised into the shared PageHeader cluster for every typing
- * tool:
- *   [🎤 Record voice]     — capture + HOLD a spoken note
- *   [✨ Autofill with AI] — send the held audio (or the tool's typed text) to Gemini
- *   [📷 Scan / Photo]     — capture an image and autofill from it (camera=true only)
+ * One-tap voice fill (founder, 10 Oct 2026 — replaces the two-step Record voice +
+ * Autofill with AI of WEB-369). The shared header control on every tool, the quote and
+ * the invoice:
+ *   [🎤] tap to record, tap again to stop — what you said fills the page straight away
+ *   [📷] photograph the thing (camera=true only) — it fills straight away too
+ * Just the icons (round, grey on hover, their names on hover — rule #13). While it
+ * records, the mic becomes the black pill with the live waveform; while it fills, the
+ * same pill with the dots. Outcomes go through the toasts (rule #18). Never blue.
  *
- * The provider owns the mic (useMicRecorder) + busy/status; the tool's editor owns
- * turning the AI result into its fields/table by registering a per-tool autofill via
- * useRegisterToolAssist(). Autofill/voice/camera never use blue — blue is money-only
- * (CLAUDE.md #2/#13); the recording state is red.
+ * The provider owns the mic (useMicRecorder) + busy state; the tool's editor owns
+ * turning the AI result into its fields by registering a per-tool autofill via
+ * useRegisterToolAssist().
  */
 export type ToolAssistInput = {
   audioBase64?: string;
@@ -37,11 +40,8 @@ type Ctx = {
   recording: boolean;
   micSupported: boolean;
   micStream: MediaStream | null;
-  held: boolean;
   busy: boolean;
-  status: { ok: boolean; text: string } | null;
   toggleRecord: () => void;
-  autofill: () => void;
   scan: (file: File) => void;
 };
 
@@ -55,14 +55,20 @@ async function fileToBase64(file: File): Promise<{ base64: string; mime: string 
   return { base64: btoa(bin), mime: file.type || "image/jpeg" };
 }
 
+/** A long recording can pass the Server Action's 4 MB body cap — say so kindly. */
+function failText(e: unknown): string {
+  const msg = e instanceof Error ? e.message : "";
+  return /body exceeded|413|too large|payload/i.test(msg)
+    ? "That was too long to send in one go. Try a shorter recording."
+    : "Couldn't fill it in. Try again.";
+}
+
 export function ToolAssistProvider({ children }: { children: ReactNode }) {
   const mic = useMicRecorder();
   const regRef = useRef<Registration>(null);
   const [active, setActive] = useState(false);
   const [camera, setCamera] = useState(false);
-  const [heldAudio, setHeldAudio] = useState<{ base64: string; mime: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   const register = useCallback((r: Registration) => {
     regRef.current = r;
@@ -70,46 +76,43 @@ export function ToolAssistProvider({ children }: { children: ReactNode }) {
     setCamera(!!r?.camera);
   }, []);
 
-  const run = useCallback(async (input: ToolAssistInput) => {
+  // A blocked or missing mic is reported by the recorder as a message.
+  useEffect(() => {
+    if (mic.error) toast.error(mic.error);
+  }, [mic.error]);
+
+  const run = useCallback(async (input: ToolAssistInput, done: string) => {
     const reg = regRef.current;
     if (!reg) return;
     setBusy(true);
-    setStatus(null);
     try {
       const res = await reg.autofill(input);
-      setStatus(res.ok ? { ok: true, text: "Filled — review below." } : { ok: false, text: res.error || "Couldn't autofill." });
+      if (res.ok) toast.success(done);
+      else toast.error(res.error || "Couldn't fill it in. Try again.");
     } catch (e) {
-      setStatus({ ok: false, text: e instanceof Error ? e.message : "Autofill failed." });
+      toast.error(failText(e));
     }
     setBusy(false);
   }, []);
 
+  // Tap: record. Tap again: stop, and fill in from what was said — no second button.
   const toggleRecord = useCallback(async () => {
     if (mic.recording) {
       const audio = await mic.stop();
-      if (audio) {
-        setHeldAudio(audio);
-        setStatus({ ok: true, text: "Voice captured — tap Autofill." });
-      } else {
-        setStatus({ ok: false, text: "No audio captured — try again or type it." });
+      if (!audio) {
+        toast.error("No sound came through. Try again.");
+        return;
       }
+      await run({ audioBase64: audio.base64, audioMime: audio.mime }, "Filled in from your voice. Check it over.");
     } else {
-      setStatus(null);
-      setHeldAudio(null);
       mic.start();
     }
-  }, [mic]);
-
-  const autofill = useCallback(async () => {
-    const input: ToolAssistInput = heldAudio ? { audioBase64: heldAudio.base64, audioMime: heldAudio.mime } : {};
-    await run(input);
-    setHeldAudio(null);
-  }, [heldAudio, run]);
+  }, [mic, run]);
 
   const scan = useCallback(
     async (file: File) => {
       const { base64, mime } = await fileToBase64(file);
-      await run({ imageBase64: base64, imageMime: mime });
+      await run({ imageBase64: base64, imageMime: mime }, "Filled in from your photo. Check it over.");
     },
     [run],
   );
@@ -123,11 +126,8 @@ export function ToolAssistProvider({ children }: { children: ReactNode }) {
         recording: mic.recording,
         micSupported: mic.supported,
         micStream: mic.stream,
-        held: !!heldAudio,
         busy,
-        status: mic.error ? { ok: false, text: mic.error } : status,
         toggleRecord,
-        autofill,
         scan,
       }}
     >
@@ -159,67 +159,32 @@ export function useRegisterToolAssist(autofill: ToolAssistFn, opts: { camera?: b
   }, [ctx, camera]);
 }
 
-const PILL =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition-colors disabled:opacity-60";
+const ICON_BTN =
+  "group/tip relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/5 active:bg-ink/10 disabled:opacity-50 lg:h-8 lg:w-8 lg:text-muted lg:hover:text-ink";
 
-/** The header cluster: Record voice · Autofill with AI · (Scan/Photo). Renders
- *  nothing until a tool registers (e.g. Tests before a test type is picked).
- *  `showLabels` keeps the words on small screens too (a phone form that puts the
- *  cluster in its body rather than the header), with the status on its own line. */
-export function ToolAssistButtons({ showLabels = false }: { showLabels?: boolean } = {}) {
+/** The mic (and, where a photo helps, the camera) for the page header. Renders nothing
+ *  until a tool registers (e.g. Tests before a test type is picked). */
+export function ToolAssistButtons() {
   const a = useToolAssistCtx();
   const fileRef = useRef<HTMLInputElement>(null);
   if (!a.active) return null;
-  const label = showLabels ? "" : "hidden sm:inline";
 
   return (
-    <div className={showLabels ? "flex flex-wrap items-center gap-2" : "flex items-center gap-2"}>
-      {a.status ? (
-        <span
-          className={`${showLabels ? "order-last w-full" : "hidden max-w-[220px] lg:inline"} truncate text-[12px] ${a.status.ok ? "text-faint" : "text-red-600"}`}
-        >
-          {a.busy ? "Thinking…" : a.status.text}
-        </span>
-      ) : null}
-
-      {a.micSupported ? (
-        a.recording ? (
-          // Recording → the button becomes a black pill with the live mic waveform.
-          <RecordingPill stream={a.micStream} onClick={a.toggleRecord} title="Stop recording" />
-        ) : (
-          <button
-            type="button"
-            onClick={a.toggleRecord}
-            disabled={a.busy}
-            title="Record voice"
-            aria-label="Record voice"
-            className={`${PILL} text-muted hover:bg-ink/5 hover:text-ink`}
-          >
-            <Mic className="h-3.5 w-3.5" />
-            <span className={label}>Record voice</span>
-          </button>
-        )
-      ) : null}
-
+    <div className="flex items-center gap-1">
       {a.busy ? (
-        // Processing → the animated dots inside the black pill, not a spinner.
-        <RecordingPill stream={null} processing title="Filling from your voice…" />
-      ) : (
-        <button
-          type="button"
-          onClick={a.autofill}
-          disabled={a.recording}
-          title="Autofill with AI"
-          aria-label="Autofill with AI"
-          className={`${PILL} text-muted hover:bg-ink/5 hover:text-ink`}
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          <span className={label}>Autofill with AI</span>
-          {a.held ? <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden /> : null}
+        // Filling → the animated dots inside the black pill.
+        <RecordingPill stream={null} processing title="Filling it in…" />
+      ) : a.recording ? (
+        // Recording → the live waveform; tap it to stop and fill in.
+        <RecordingPill stream={a.micStream} onClick={a.toggleRecord} title="Tap to stop and fill in" />
+      ) : a.micSupported ? (
+        <button type="button" onClick={a.toggleRecord} aria-label="Fill in by voice" className={ICON_BTN}>
+          <Mic className="h-[18px] w-[18px] lg:h-4 lg:w-4" />
+          <Tip label="Fill in by voice" align="end" />
         </button>
-      )}
+      ) : null}
 
-      {a.camera ? (
+      {a.camera && !a.recording && !a.busy ? (
         <>
           <input
             ref={fileRef}
@@ -233,16 +198,9 @@ export function ToolAssistButtons({ showLabels = false }: { showLabels?: boolean
             }}
             className="hidden"
           />
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            disabled={a.busy || a.recording}
-            title="Scan or photograph"
-            aria-label="Scan or photograph"
-            className={`${PILL} text-muted hover:bg-ink/5 hover:text-ink`}
-          >
-            <ScanLine className="h-3.5 w-3.5" />
-            <span className={label}>Scan / Photo</span>
+          <button type="button" onClick={() => fileRef.current?.click()} aria-label="Fill in from a photo" className={ICON_BTN}>
+            <ScanLine className="h-[18px] w-[18px] lg:h-4 lg:w-4" />
+            <Tip label="Fill in from a photo" align="end" />
           </button>
         </>
       ) : null}

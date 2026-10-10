@@ -89,7 +89,6 @@ const NAV_PATHS = [
   "/dashboard/customers",
   "/dashboard/certificates",
   "/dashboard/certificates/templates",
-  "/dashboard/documents",
   "/dashboard/tools",
   "/dashboard/tools/tests",
   "/dashboard/pdf-editor",
@@ -1119,11 +1118,7 @@ export async function runAssistantTool(
           kind: str(args.kind) || null,
         });
         if (r.error) return { ok: false, message: r.error };
-        const gotoPath = jobId
-          ? `/dashboard/jobs/${jobId}`
-          : projectId
-            ? `/dashboard/projects/${projectId}`
-            : "/dashboard/documents";
+        const gotoPath = jobId ? `/dashboard/jobs/${jobId}` : projectId ? `/dashboard/projects/${projectId}` : undefined;
         return { ok: true, message: "File attached.", gotoPath };
       }
       case "delete_document": {
@@ -1132,7 +1127,7 @@ export async function runAssistantTool(
         if (!id || !path) return { ok: false, message: "Find the document first (search kind:documents), then I can delete it." };
         const r = await deleteDocument(id, path);
         if (r.error) return { ok: false, message: r.error };
-        return { ok: true, message: "Document deleted.", gotoPath: "/dashboard/documents" };
+        return { ok: true, message: "Document deleted." };
       }
       // ── WEB-232 — Team / Admin / Business settings parity ──────────────────
       case "invite_staff": {

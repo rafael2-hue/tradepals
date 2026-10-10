@@ -88,7 +88,7 @@ const STEPS: Step[] = [
     eyebrow: "Step 2 · Web",
     title: "The quote gets built by speaking or by typing.",
     body:
-      "Press Record voice, describe the job, then Autofill with AI. The priced lines come back editable, at typical UK trade prices rather than a live supplier feed.",
+      "Tap the mic and describe the job. When you stop, the priced lines fill in, editable, at typical UK trade prices rather than a live supplier feed.",
     scene: <QuoteVoiceScene />,
   },
   {

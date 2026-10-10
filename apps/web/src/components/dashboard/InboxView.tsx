@@ -331,11 +331,33 @@ export default function InboxView({
   // Phones and tablets (below lg): one pane at a time — the list, or the open
   // conversation full screen with a back arrow. Desktop keeps the two panes.
   const [mobileOpen, setMobileOpen] = useState(Boolean(initialOpen));
+  // `?open=` — the conversation a notification points at (9 Oct 2026). Job and project
+  // threads are here on arrival; an email arrives with the Gmail list, so the selection
+  // waits for it, then opens it (which fetches its messages).
+  const pendingOpen = useRef<string | null>(initialOpen);
   // Keep a valid selection — pick the first item when none is selected or the current
   // one falls out of view (archived, or filtered out by search — WEB-191).
   useEffect(() => {
+    if (pendingOpen.current) return;
     if (allItems.length && !allItems.some((t) => t.key === activeKey)) setActiveKey(allItems[0].key);
   }, [allItems, activeKey]);
+  useEffect(() => {
+    const key = pendingOpen.current;
+    if (!key) return;
+    const t = allItems.find((x) => x.key === key);
+    if (t) {
+      pendingOpen.current = null;
+      openThread(t);
+      return;
+    }
+    if (key.startsWith("mail:") && gmailStatus === "loading") return;
+    // Not there (read elsewhere, or older than the first page): back to the list.
+    pendingOpen.current = null;
+    setMobileOpen(false);
+    if (allItems.length) setActiveKey(allItems[0].key);
+    // openThread is a plain function of this render; the list and Gmail state drive this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allItems, gmailStatus]);
 
   // "Needs linking" (WEB-257) — email threads whose sender is a known contact but
   // couldn't be auto-attached to a single open job. Count feeds the filter chip.
@@ -718,6 +740,32 @@ export default function InboxView({
     </button>
   );
 
+  // Inbox search (WEB-191) — Gmail `q` for email + client-filter notes.
+  const searchBox = (
+    <div className="relative w-full lg:w-auto">
+      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
+      <input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search"
+        className="h-10 w-full rounded-full border border-line bg-paper pl-8 pr-7 text-[16px] text-ink lg:h-8 lg:w-[170px] lg:text-[12px] outline-none placeholder:text-faint focus:border-ink/30"
+      />
+      {query ? (
+        searching ? (
+          <Loader2 className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-faint" />
+        ) : (
+          <button
+            onClick={() => setQuery("")}
+            aria-label="Clear search"
+            className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-faint hover:text-ink transition-colors hover:bg-ink/5 active:bg-ink/10"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )
+      ) : null}
+    </div>
+  );
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Phones: an open conversation gets the whole screen (its own back arrow). */}
@@ -729,30 +777,10 @@ export default function InboxView({
             // Toolbar grouped on the LEFT (WEB-194); the right edge is reserved for the
             // connected badge. De-cluttered: the All/Unread filter + Mark-all-read fold
             // into a small "view options" overflow.
-            <div className="flex flex-wrap items-center gap-1.5 lg:flex-nowrap">
-              {/* Inbox search (WEB-191) — Gmail `q` for email + client-filter notes. */}
-              <div className="relative order-last w-full lg:order-none lg:w-auto">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search"
-                  className="h-10 w-full rounded-full border border-line bg-paper pl-8 pr-7 text-[16px] text-ink lg:h-8 lg:w-[170px] lg:text-[12px] outline-none placeholder:text-faint focus:border-ink/30"
-                />
-                {query ? (
-                  searching ? (
-                    <Loader2 className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-faint" />
-                  ) : (
-                    <button
-                      onClick={() => setQuery("")}
-                      aria-label="Clear search"
-                      className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-faint hover:text-ink transition-colors hover:bg-ink/5 active:bg-ink/10"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )
-                ) : null}
-              </div>
+            <div className="flex items-center gap-0.5 lg:gap-1.5">
+              {/* Inbox search (WEB-191) — in the toolbar on computers; on phones it gets
+                  the row under the title, so the folders sit beside "Inbox". */}
+              <div className="hidden lg:block">{searchBox}</div>
               <div className="flex items-center gap-0.5">{FOLDERS.map(folderSeg)}</div>
               {/* Needs-linking filter (WEB-257) — inbox only, shown once there's a queue. */}
               {gmailStatus === "connected" && folder === "inbox" && (needsLinkingCount > 0 || needsLinkingOnly) ? (
@@ -818,6 +846,8 @@ export default function InboxView({
             ) : null
           }
         />
+        {/* Phones: the search gets its own row under the title and folders. */}
+        <div className="mt-3 lg:hidden">{searchBox}</div>
       </div>
 
       {/* Single-canvas two-pane (WEB-180): list ↔ conversation in one white box. */}
@@ -1005,7 +1035,11 @@ export default function InboxView({
 
         {/* Right — conversation */}
         <div className={`${mobileOpen ? "flex" : "hidden lg:flex"} min-h-0 min-w-0 flex-1 flex-col overflow-hidden`}>
-          {!active ? (
+          {!active && pendingOpen.current ? (
+            <div className="flex min-h-[260px] flex-1 items-center justify-center gap-2 text-[13px] text-faint">
+              <Loader2 className="h-4 w-4 animate-spin" /> Opening…
+            </div>
+          ) : !active ? (
             <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center text-center">
               <Mail className="h-8 w-8 text-faint" strokeWidth={1.5} />
               <p className="mt-3 text-[13px] font-medium text-ink">No conversation selected</p>
