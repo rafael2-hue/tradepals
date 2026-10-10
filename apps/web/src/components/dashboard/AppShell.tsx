@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { CreditCard, PanelLeft, PanelRight, Sparkles } from "@/lib/icons";
+import { PanelLeft, PanelRight, Sparkles } from "@/lib/icons";
 import { deriveAccess } from "@/lib/access";
 import { SidebarCtx } from "./sidebar-context";
 import { useAuth } from "./AuthProvider";
@@ -17,6 +16,7 @@ import FinishDetails from "./FinishDetails";
 import NotificationsButton from "./NotificationsButton";
 import Tip from "./Tip";
 import FeatureIntroGate from "./FeatureIntro";
+import TakePayment from "./TakePayment";
 
 /**
  * App shell (WEB-103 + WEB-100): the canvas frame + a resizable/collapsible
@@ -29,7 +29,8 @@ import FeatureIntroGate from "./FeatureIntro";
  *  • Laid out like Square's sidebar (founder, 9 Oct 2026), on our black frame: the
  *    business box and a search field at the top, the nav, then a row of icon buttons
  *    (notifications, feedback, help, SPARK, collapse) with their names on hover, and
- *    Take payment (a new invoice) at the very bottom.
+ *    Take payment at the very bottom (TakePayment: a card payment now, or under its
+ *    arrow, an invoice).
  *  • Shown from md (768px) up, so iPads get the sidebar too; phones keep the bottom bar.
  */
 const MIN = 180;
@@ -99,25 +100,7 @@ function SidebarInner({
               </button>
             </div>
           </SidebarCtx.Provider>
-          {canTakePayment ? (
-            collapsed ? (
-              <Link
-                href="/dashboard/invoices/new"
-                aria-label="Take payment"
-                className="group/tip relative mt-2 flex h-9 w-9 items-center justify-center rounded-full bg-paper text-ink transition-colors hover:bg-line"
-              >
-                <CreditCard size={18} weight="regular" />
-                <Tip label="Take payment" side="right" />
-              </Link>
-            ) : (
-              <Link
-                href="/dashboard/invoices/new"
-                className="mt-3 flex h-10 w-full items-center justify-center rounded-full bg-paper text-[14px] font-medium text-ink transition-colors hover:bg-line"
-              >
-                Take payment
-              </Link>
-            )
-          ) : null}
+          {canTakePayment ? <TakePayment variant={collapsed ? "rail" : "sidebar"} /> : null}
         </div>
       </div>
     </SidebarCtx.Provider>

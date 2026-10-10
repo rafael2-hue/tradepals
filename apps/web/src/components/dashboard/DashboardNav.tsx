@@ -157,7 +157,7 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
       </div>
     );
   }
-  const active = href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
+  const active = href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(item.match ?? href);
   if (collapsed) {
     return (
       <Link

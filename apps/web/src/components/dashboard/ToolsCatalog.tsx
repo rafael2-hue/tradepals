@@ -13,16 +13,21 @@ import {
   ChevronRight,
   BatteryCharging,
   Broadcast,
+  LayoutTemplate,
+  StickyNote,
+  Layers,
+  Wrench,
+  Truck,
   type LucideIcon,
 } from "@/lib/icons";
 import type { deriveAccess } from "@/lib/access";
 import { CERT_CATEGORIES, type CertType } from "@/lib/certificates-types";
 
 /**
- * Tools catalog content (WEB-99 · WEB-296 · WEB-309), extracted from the
- * dashboard page so the public live demo (WEB-325) renders the identical
- * catalog from fixtures. Live tools open their flow; not-yet-built ones
- * (`soon`) render greyed with a "Coming soon" badge.
+ * The More tools catalog (WEB-99 · WEB-296 · WEB-309) — the one list, rendered by
+ * both /dashboard/tools and the public demo (WEB-325), so the two never drift. Live
+ * tools open their flow; not-yet-built ones (`soon`) render greyed with a "Coming
+ * soon" badge.
  */
 type Tool = {
   name: string;
@@ -81,6 +86,12 @@ const CATEGORIES: Category[] = [
         icon: FlaskConical,
         href: "/dashboard/tools/tests",
       },
+      {
+        name: "Circuit schedule",
+        desc: "Consumer-unit / distribution-board door legend — fill the circuit table by voice and print it to PDF.",
+        icon: LayoutTemplate,
+        href: "/dashboard/tools/circuit-schedule",
+      },
     ],
   },
   {
@@ -98,9 +109,35 @@ const CATEGORIES: Category[] = [
     ],
   },
   {
+    title: "Reports",
+    tools: [
+      {
+        name: "Service / callout report",
+        desc: "Reactive-visit report — fault, findings, work done, parts & recommendations by voice, as a PDF or saved on the job.",
+        icon: Wrench,
+        href: "/dashboard/tools/service-report",
+      },
+    ],
+  },
+  {
     title: "Compliance",
     tools: [
       { name: "RAMS", desc: "Risk assessment + method statement pack — fill a standard electrical template and save it as a PDF.", icon: Warning, href: "/dashboard/tools/rams" },
+      { name: "Danger notification", desc: "Electrical Danger Notification (BS 7671 / GN3) — issue a formal notice for a C1/C2 dangerous condition and print it.", icon: StickyNote, href: "/dashboard/tools/edn" },
+    ],
+  },
+  {
+    title: "Handover",
+    tools: [
+      { name: "Handover pack", desc: "Bundle a job's certificates + saved test-result/RAMS files into one branded client O&M PDF.", icon: Layers, href: "/dashboard/tools/handover" },
+    ],
+  },
+  // Parts left the sidebar for here (founder, 10 Oct 2026). Still a front-end preview
+  // (WEB-486), so it's a coming-soon tile.
+  {
+    title: "Materials",
+    tools: [
+      { name: "Parts", desc: "Order materials by voice and compare wholesaler prices.", icon: Truck, href: null, soon: true },
     ],
   },
 ];

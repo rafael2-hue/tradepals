@@ -365,6 +365,8 @@ export async function createInvoice(input: {
   dueDate?: string;
   footerNote?: string;
   sectionHeading?: string;
+  /** The job's title — only where the person typed one (a custom payment's "what for"). */
+  jobTitle?: string;
 }): Promise<{ error: string | null; jobId?: string }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "Not signed in" };
@@ -393,7 +395,7 @@ export async function createInvoice(input: {
   const quote = {
     customer_name: input.name.trim() || "Customer",
     customer_address: input.address?.trim() || "",
-    job_summary: "",
+    job_summary: input.jobTitle?.trim() || "",
     line_items: items.map((l) => ({
       description: l.description.trim(),
       estimated_hours: Number(l.quantity) || 0,
@@ -455,6 +457,111 @@ export async function createInvoice(input: {
   revalidatePath("/dashboard/jobs");
   revalidatePath("/dashboard");
   return { error: null, jobId };
+}
+
+/** Stripe's most for a single card payment in pounds. */
+const MAX_CARD_PAYMENT = 999_999.99;
+
+/**
+ * Take a payment now, for any amount (founder, 10 Oct 2026: the sidebar's "Take
+ * payment" used to only start an invoice). It's a one-line invoice on a new job, and
+ * the same Stripe payment page an invoice email links to (send-invoice, with no email),
+ * so the Stripe webhook marks it paid, the card fee applies and it's paid out like any
+ * invoice. Card payments must be set up first (Settings → Payments); that's checked
+ * before anything is created, and a payment page that can't be made leaves nothing
+ * behind. Returns the Stripe page to open.
+ */
+export async function startCustomPayment(input: {
+  amount: number;
+  description: string;
+  customerName?: string;
+}): Promise<{ ok: true; url: string; jobId: string } | { ok: false; error: string; code?: string }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { ok: false, error: "You're not signed in." };
+  if (!deriveAccess(ctx).can("view_financials")) return { ok: false, error: "You don't have permission to take payments." };
+
+  const amount = Math.round(Number(input.amount) * 100) / 100;
+  if (!Number.isFinite(amount) || amount < 0.5) return { ok: false, error: "Enter an amount of at least £0.50." };
+  if (amount > MAX_CARD_PAYMENT) return { ok: false, error: "That's more than one card payment can take." };
+  const what = (input.description ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || "Payment";
+  const customer = (input.customerName ?? "").trim().slice(0, 120);
+
+  const supabase = await createClient();
+  const { data: me } = await supabase
+    .from("electricians")
+    .select("stripe_charges_enabled, stripe_payouts_enabled")
+    .eq("id", ctx.userId)
+    .maybeSingle();
+  const ready = me as { stripe_charges_enabled?: boolean | null; stripe_payouts_enabled?: boolean | null } | null;
+  if (!ready?.stripe_charges_enabled || !ready?.stripe_payouts_enabled) {
+    return { ok: false, code: "payouts_not_ready", error: "Card payments aren't set up yet." };
+  }
+
+  const created = await createInvoice({
+    name: customer,
+    phone: "",
+    email: "",
+    lineItems: [{ description: what, quantity: 1, unitPrice: amount }],
+    sectionHeading: "Payment",
+    jobTitle: what,
+  });
+  if (created.error || !created.jobId) return { ok: false, error: created.error || "Couldn't start the payment." };
+  const jobId = created.jobId;
+
+  const { data, error } = await supabase.functions.invoke("send-invoice", {
+    body: {
+      job_id: jobId,
+      electrician_id: ctx.userId,
+      amount,
+      customer_name: customer || null,
+      customer_email: null,
+      customer_phone: null,
+      job_summary: what,
+      // Taken in person: the page opens here, so no email goes out.
+      send_email: false,
+    },
+  });
+  const url = typeof data?.paymentUrl === "string" && /^https:\/\//.test(data.paymentUrl) ? (data.paymentUrl as string) : null;
+  if (error || !data?.success || !url) {
+    // Nothing half-made is left behind: the job only existed for this payment.
+    await supabase.from("jobs").delete().eq("id", jobId).eq("electrician_id", ctx.userId);
+    let body: { error?: string; code?: string } | null = null;
+    const ctxResp = (error as { context?: unknown } | null)?.context;
+    if (ctxResp instanceof Response) {
+      try {
+        body = (await ctxResp.clone().json()) as { error?: string; code?: string };
+      } catch {
+        body = null;
+      }
+    }
+    const code = body?.code ?? (data?.code as string | undefined);
+    if (code === "payouts_not_ready") return { ok: false, code, error: "Card payments aren't set up yet." };
+    console.error("[startCustomPayment] send-invoice failed:", body?.error ?? error?.message ?? data?.error);
+    return { ok: false, error: "Couldn't open a payment page just now. Try again." };
+  }
+
+  // As after sending an invoice: it's out, waiting to be paid.
+  await supabase
+    .from("jobs")
+    .update({
+      invoice_amount: amount,
+      invoice_sent_at: new Date().toISOString(),
+      invoice_status: "sent",
+      payment_status: "invoiced",
+      work_status: "invoiced",
+    })
+    .eq("id", jobId)
+    .neq("payment_status", "paid");
+  await supabase.rpc("append_job_event", {
+    p_job_id: jobId,
+    p_type: "invoice_sent",
+    p_title: "Payment page opened",
+  });
+  await trackServer(ctx.userId, "invoice_sent", { invoice_id: jobId, amount });
+
+  revalidatePath("/dashboard/jobs");
+  revalidatePath("/dashboard");
+  return { ok: true, url, jobId };
 }
 
 /**

@@ -46,6 +46,8 @@ export type NavItem = {
   show?: (a: ReturnType<typeof deriveAccess>) => boolean;
   /** Which part of the app this is, for package gating (lib/packages.ts). */
   area?: Area;
+  /** Highlighted on every page under this path, when that's wider than `href`. */
+  match?: string;
 };
 
 const NAV: NavItem[] = [
@@ -77,6 +79,19 @@ const NAV: NavItem[] = [
     ticket: "WEB-129",
     section: "primary",
   },
+  // The invoice tool (founder, 10 Oct 2026: it's where TradePals earns, so it's on the
+  // sidebar, not only under More tools). Opens a new invoice; lit on every invoice page.
+  // Route gating stays on the hidden /dashboard/invoices entry below.
+  {
+    href: "/dashboard/invoices/new",
+    match: "/dashboard/invoices",
+    area: "invoices",
+    label: "Invoice",
+    icon: Receipt,
+    ticket: "WEB-36",
+    section: "primary",
+    show: (a) => a.can("view_financials"),
+  },
 
   // ── Workspace ─────────────────────────────────────────────────────────────
   // WEB-413: the full Jobs / Projects / Customers tabs are owner/admin-only. An
@@ -99,9 +114,10 @@ const NAV: NavItem[] = [
     hidden: true,
     show: (a) => a.can("use_certificates"),
   },
-  // Parts (WEB-486) — a first-class Workspace destination alongside Certificates: order
-  // materials by voice → AI list → wholesaler price comparison → cart → tracking. Phase 1
-  // is a FRONT-END PREVIEW only (placeholder data; ordering back-end not built yet).
+  // Parts (WEB-486) — order materials by voice → AI list → wholesaler price comparison →
+  // cart → tracking. Phase 1 is a FRONT-END PREVIEW only (placeholder data; ordering
+  // back-end not built yet). Off the sidebar since 10 Oct 2026 (founder): it's a tool, a
+  // "coming soon" tile under More tools. Kept here, hidden, to gate /dashboard/parts.
   {
     href: "/dashboard/parts",
     area: "parts",
@@ -109,6 +125,7 @@ const NAV: NavItem[] = [
     icon: Truck,
     ticket: "WEB-486",
     section: "workspace",
+    hidden: true,
     comingSoon: true,
   },
   // Reached via the "+ Use a template" button on Jobs/Projects, not the sidebar (WEB-260).

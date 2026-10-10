@@ -9,6 +9,7 @@ import { primaryNav, settingsGroups, workspaceNav, type NavItem } from "@/lib/na
 import { useAuth } from "./AuthProvider";
 import GlobalSearch from "./GlobalSearch";
 import NotificationsButton from "./NotificationsButton";
+import TakePayment from "./TakePayment";
 import { deriveAccess } from "@/lib/access";
 
 /**
@@ -30,7 +31,9 @@ function livePath(pathname: string): string {
 
 /** The label of the page you're on, for the bar. */
 function currentLabel(path: string, items: NavItem[], settings: { href: string; label: string }[]): string {
-  const all = [...items, ...settings].sort((a, b) => b.href.length - a.href.length);
+  const all = [...items.map((i) => ({ href: i.match ?? i.href, label: i.label })), ...settings].sort(
+    (a, b) => b.href.length - a.href.length,
+  );
   const hit = all.find((i) => path === i.href || path.startsWith(`${i.href}/`));
   if (hit) return hit.label;
   if (path.startsWith("/dashboard/settings")) return "Settings";
@@ -124,7 +127,7 @@ export default function MobileTabBar() {
             <ul className="mt-4 space-y-0.5">
               {items.map((item) => {
                 const Icon = item.icon;
-                const on = isActive(item.href);
+                const on = isActive(item.match ?? item.href);
                 return (
                   <li key={item.href}>
                     <Link
@@ -182,15 +185,9 @@ export default function MobileTabBar() {
                 </button>
               </li>
             </ul>
-            {/* Take payment, as at the foot of the sidebar: a new invoice to send. */}
-            {canTakePayment ? (
-              <Link
-                href="/dashboard/invoices/new"
-                className="mt-6 flex h-12 w-full items-center justify-center rounded-full bg-paper text-[16px] font-medium text-ink transition-colors active:bg-line"
-              >
-                Take payment
-              </Link>
-            ) : null}
+            {/* Take payment, as at the foot of the sidebar: a card payment now, or under
+                its arrow, an invoice. */}
+            {canTakePayment ? <TakePayment variant="menu" /> : null}
           </div>
         </div>
       ) : null}
