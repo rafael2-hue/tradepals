@@ -6,7 +6,7 @@ import { CertForm, type Biz } from "@/components/cert-pdf/CertForms";
 import type { CertEditFields } from "@/lib/certificates-types";
 import { buildCards, cardOfFlag, fieldsToCertRow, type CaptureCertType } from "@/lib/capture";
 import { FlagNote, type ReviewHandlers } from "./CaptureReview";
-import { CardBody, flagLabel, summaryOf } from "./CaptureSteps";
+import { AllCircuitsButton, CardBody, circuitsToTick, flagLabel, summaryOf } from "./CaptureSteps";
 
 /**
  * Capture's check, on the certificate itself — the same form the PDF prints
@@ -21,7 +21,9 @@ import { CardBody, flagLabel, summaryOf } from "./CaptureSteps";
  *   tick  the part is right: it gets a green tick on the page and the next one shows
  *   pen   its boxes open under it; the certificate updates as you type; tick confirms
  *
- * A ticked part's tick on the page reopens it. Nothing here saves.
+ * A ticked part's tick on the page reopens it. Once the check reaches the circuits
+ * they're all uncovered, to be looked through, and the ones the AI didn't flag can be
+ * ticked in one go (AllCircuitsButton). Nothing here saves.
  */
 
 type Props = Omit<ReviewHandlers, "onCheck"> & {
@@ -31,6 +33,8 @@ type Props = Omit<ReviewHandlers, "onCheck"> & {
   flags: Record<string, string>;
   checked: string[];
   onCheckCard: (id: string, value: boolean) => void;
+  /** Tick several parts at once (the circuits). */
+  onCheckAll: (ids: string[]) => void;
   onComplete: () => void;
   completeLabel: string;
   saving: boolean;
@@ -74,6 +78,7 @@ export default function CaptureDocument({
   flags,
   checked,
   onCheckCard,
+  onCheckAll,
   onComplete,
   completeLabel,
   saving,
@@ -92,11 +97,6 @@ export default function CaptureDocument({
   const current = editing ?? (allDone ? null : parts[firstOpen].id);
   const currentPart = parts.find((p) => p.id === current) ?? null;
   const done = parts.filter((p) => checkedSet.has(p.id)).length;
-  // Parts after the first unchecked one haven't been reached: they stay covered.
-  const waiting = useMemo(
-    () => new Set(allDone ? [] : parts.slice(firstOpen + 1).filter((p) => !checkedSet.has(p.id)).map((p) => p.id)),
-    [parts, firstOpen, allDone, checkedSet],
-  );
 
   const flagsByPart = useMemo(() => {
     const out: Record<string, { key: string; reason: string }[]> = {};
@@ -104,6 +104,23 @@ export default function CaptureDocument({
     return out;
   }, [flags]);
   const currentFlags = current ? flagsByPart[current] ?? [] : [];
+
+  // Parts after the first unchecked one haven't been reached: they stay covered —
+  // except, once the check reaches them, all the circuits, to look through.
+  const bulk = circuitsToTick(parts, firstOpen, checkedSet, flagsByPart);
+  const waiting = useMemo(
+    () =>
+      new Set(
+        allDone
+          ? []
+          : parts
+              .slice(firstOpen + 1)
+              .filter((p) => !checkedSet.has(p.id) && !(bulk.onCircuits && p.kind === "circuit"))
+              .map((p) => p.id),
+      ),
+    [parts, firstOpen, allDone, checkedSet, bulk.onCircuits],
+  );
+  const showBulk = bulk.ids.length > 1 && !editing;
 
   // Fit the page to the column; "zoom in" shows it at full size with a sideways scroll.
   const frameRef = useRef<HTMLDivElement>(null);
@@ -214,6 +231,11 @@ export default function CaptureDocument({
 
   function tick(id: string) {
     onCheckCard(id, true);
+    setEditingId(null);
+  }
+
+  function tickCircuits() {
+    onCheckAll(bulk.ids);
     setEditingId(null);
   }
 
@@ -378,6 +400,23 @@ export default function CaptureDocument({
               ))}
             </ul>
           ) : null}
+          {showBulk ? (
+            <AllCircuitsButton
+              count={bulk.ids.length}
+              flagged={bulk.flagged}
+              onClick={tickCircuits}
+              className="mt-2.5 border-t border-line pt-2.5"
+            />
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Wide screens (the tick and pen are beside the page): the circuits' one tick
+          waits at the foot while they're looked through. */}
+      {showBulk && wide && anchor ? (
+        <div className="sticky bottom-2 z-20 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-paper p-3 shadow-lift">
+          <p className="min-w-0 flex-1 text-[13px] text-muted">Looked through the circuits? Tick them in one go.</p>
+          <AllCircuitsButton count={bulk.ids.length} flagged={bulk.flagged} onClick={tickCircuits} />
         </div>
       ) : null}
 

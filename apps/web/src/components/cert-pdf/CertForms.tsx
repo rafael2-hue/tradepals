@@ -33,6 +33,9 @@ import {
   SigLine,
   SignatureBlock,
   SignatoryColumn,
+  ScheduleSignOff,
+  signatureOf,
+  inspectorSignedOn,
   Declaration,
   CertPart,
 } from "./primitives";
@@ -463,7 +466,7 @@ const CONDITION_REPORT_INSPECTION: InspSection[] = [
 ];
 
 /** Schedule of Inspections (EIC — new installation work only). */
-function NewWorkInspectionSchedule() {
+function NewWorkInspectionSchedule({ r }: { r: Row }) {
   return (
     <>
       <p className="mb-1 text-[11px] font-bold uppercase">Schedule of Inspections (for new installation work only)</p>
@@ -473,18 +476,18 @@ function NewWorkInspectionSchedule() {
         particular item.
       </p>
       <InspectionScheduleTable sections={NEW_WORK_INSPECTION} outcomeHeader={<>Outcome</>} />
-      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-[9px]">
-        <span className="font-bold uppercase">Inspected by:</span>
-        <span>Name (Capitals) _________________________</span>
-        <span>Signature _________________________</span>
-        <span>Date __________</span>
-      </div>
+      <ScheduleSignOff
+        label="Inspected by:"
+        name={S(r.inspector_name)}
+        signature={signatureOf(r, "inspector")}
+        date={inspectorSignedOn(r)}
+      />
     </>
   );
 }
 
 /** Condition Report Inspection Schedule (EICR) with the OUTCOMES key. */
-function ConditionReportInspectionSchedule() {
+function ConditionReportInspectionSchedule({ r }: { r: Row }) {
   return (
     <>
       <p className="mb-1 text-[11px] font-bold uppercase">Condition Report Inspection Schedule</p>
@@ -506,12 +509,12 @@ function ConditionReportInspectionSchedule() {
           </>
         }
       />
-      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-[9px]">
-        <span className="font-bold uppercase">Inspected by:</span>
-        <span>Name (Capitals) _________________________</span>
-        <span>Signature _________________________</span>
-        <span>Date __________</span>
-      </div>
+      <ScheduleSignOff
+        label="Inspected by:"
+        name={S(r.inspector_name)}
+        signature={signatureOf(r, "inspector")}
+        date={inspectorSignedOn(r)}
+      />
     </>
   );
 }
@@ -588,12 +591,13 @@ function TestResultsSchedule({ r }: { r: Row }) {
         Continuity ______ · Insulation resistance ______ · Earth fault loop impedance ______ · RCD ______ · Earth
         electrode resistance ______
       </div>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-[9px]">
-        <span className="font-bold uppercase">Tested by:</span>
-        <span>Name (Capitals) _________________________</span>
-        <span>Signature _________________________</span>
-        <span>Date __________</span>
-      </div>
+      <ScheduleSignOff
+        label="Tested by:"
+        name={S(r.inspector_name)}
+        signature={signatureOf(r, "inspector")}
+        date={inspectorSignedOn(r)}
+        className="mt-1"
+      />
     </>
   );
 }
@@ -758,13 +762,15 @@ function EicrForm({ r, biz, brand }: FormProps) {
             name={S(r.inspector_name)}
             position={S(r.inspector_position)}
             company={S(r.contractor_name)}
-            date={fmtDate(r.date_of_inspection)}
+            date={inspectorSignedOn(r)}
+            signature={signatureOf(r, "inspector")}
           />
           <SignatoryColumn
             role="Report authorised for issue by"
             name={S(r.contractor_name)}
             company={S(r.contractor_registration)}
             date={fmtDate(r.date_of_inspection)}
+            signature={signatureOf(r, "authoriser")}
           />
         </div>
 
@@ -785,7 +791,7 @@ function EicrForm({ r, biz, brand }: FormProps) {
 
       <FormSheet>
         <Header r={r} biz={biz} brand={brand} type="eicr" />
-        <ConditionReportInspectionSchedule />
+        <ConditionReportInspectionSchedule r={r} />
       </FormSheet>
 
       <FormSheet landscape>
@@ -849,7 +855,7 @@ function EicForm({ r, biz, brand }: FormProps) {
           The extent of liability of the signatory or signatories is limited to the work described above as the subject of
           this Certificate.
         </div>
-        <SigLine role="Designer No 1" name={S(r.inspector_name)} date={inspDate} />
+        <SigLine role="Designer No 1" name={S(r.inspector_name)} date={inspDate} signature={signatureOf(r, "designer")} />
         <SigLine role="Designer No 2 (where there is mutual responsibility for the design)" name="" date="" />
 
         <SectionBar title="For construction" />
@@ -861,7 +867,7 @@ function EicForm({ r, biz, brand }: FormProps) {
           detailed as follows:
         </Declaration>
         <TextBlock label="Details of departures from BS 7671 (Regulations 120.3 and 133.5)" value="" minH={22} />
-        <SigLine role="Constructor" name={S(r.contractor_name)} date={inspDate} />
+        <SigLine role="Constructor" name={S(r.contractor_name)} date={inspDate} signature={signatureOf(r, "installer")} />
 
         <SectionBar title="For inspection & testing" />
         <Declaration>
@@ -872,7 +878,12 @@ function EicForm({ r, biz, brand }: FormProps) {
           departures, if any, detailed as follows:
         </Declaration>
         <TextBlock label="Details of departures from BS 7671 (Regulations 120.3 and 133.5)" value="" minH={22} />
-        <SigLine role="Inspector" name={S(r.inspector_name)} date={inspDate} />
+        <SigLine
+          role="Inspector"
+          name={S(r.inspector_name)}
+          date={inspectorSignedOn(r)}
+          signature={signatureOf(r, "inspector")}
+        />
 
         <SectionBar title="Next inspection" />
         <GridRow top>
@@ -925,7 +936,7 @@ function EicForm({ r, biz, brand }: FormProps) {
 
       <FormSheet>
         <Header r={r} biz={biz} brand={brand} type="eic" />
-        <NewWorkInspectionSchedule />
+        <NewWorkInspectionSchedule r={r} />
       </FormSheet>
 
       <FormSheet landscape>
@@ -1052,7 +1063,8 @@ function MeiwcForm({ r, biz, brand }: FormProps) {
           company={S(r.contractor_name)}
           position={S(r.inspector_position)}
           address=""
-          date={fmtDate(r.date_of_inspection)}
+          date={inspectorSignedOn(r)}
+          signature={signatureOf(r, "installer") ?? signatureOf(r, "inspector")}
         />
       </div>
     </FormSheet>
@@ -1152,7 +1164,8 @@ function PatForm({ r, biz, brand }: FormProps) {
             role="Inspected & tested by"
             name={S(r.inspector_name)}
             position={S(r.inspector_position)}
-            date={fmtDate(r.date_of_inspection)}
+            date={inspectorSignedOn(r)}
+            signature={signatureOf(r, "inspector")}
           />
           <SignatureBlock
             role="For / on behalf of (duty-holder)"
@@ -1247,7 +1260,8 @@ function SpecialistForm({ r, biz, brand, type }: FormProps & { type: SpecialistC
           role="Inspected & tested by"
           name={S(r.inspector_name)}
           position={S(r.inspector_position)}
-          date={fmtDate(r.date_of_inspection)}
+          date={inspectorSignedOn(r)}
+          signature={signatureOf(r, "inspector")}
         />
         <SignatureBlock
           role="For / on behalf of"

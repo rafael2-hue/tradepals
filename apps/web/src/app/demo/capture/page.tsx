@@ -32,6 +32,7 @@ export default async function DemoCapturePage({ searchParams }: { searchParams: 
           initialJobId={DEMO_CAPTURE_JOB_ID}
           initialType={initialType}
           biz={{ business_name: `${DEMO_CTX.businessName} Electrical`, phone: "0161 496 0732", email: "office@hartleyandsons.co.uk", based_city: "Manchester" }}
+          signerName={DEMO_CTX.contactName}
         />
       </Page>
     </HeaderSlotProvider>

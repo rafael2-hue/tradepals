@@ -10,6 +10,7 @@ import { checkCertificateAllowance, friendlyAllowanceError } from "@/lib/billing
 import { CERT_HEADER_JSON_FIELDS, CIRCUIT_ROW_JSON_SHAPE, parseCertEditFields } from "@/lib/cert-extract";
 import { CERT_TYPE_META, newCertReference, type CertEditFields, type CertType } from "@/lib/certificates-types";
 import { getCertEditFields } from "@/lib/certificates";
+import { isSignatureDataUrl, writeInspectorSignature } from "@/lib/cert-signature";
 import { isSpecialistType, specialistSpec, type SpecialistCertType, type SpecialistTypeData } from "@/lib/specialist-certs";
 import {
   CAPTURE_MAX_PHOTOS,
@@ -36,7 +37,8 @@ import {
  *                        flagged as unsure, which the review surfaces for checking.
  *   completeCapture    — the electrician has checked every section: create the
  *                        certificate, link it to the job (which pulls the customer
- *                        snapshot, WEB-351), and save what they approved.
+ *                        snapshot, WEB-351), and save what they approved — signed
+ *                        and completed when they signed at the end of Capture.
  *
  *   captureSpecialistCert — the specialist types (PAT, fire, EV, solar…): read the
  *                        photos into that type's own fields, create the certificate
@@ -132,23 +134,31 @@ type CompleteInput = {
   certType: CaptureCertType;
   jobId: string | null;
   fields: CertEditFields;
+  /** The inspector's signature from Capture's last step (a PNG data URL). With it the
+   *  certificate is saved signed and completed, ready to download; without, in progress. */
+  signature?: string | null;
 };
 
 /**
- * Save a checked capture as a certificate on the job. Returns the new cert id and,
- * when there is a job, the storage folder the photos go in — the job OWNER's uid +
- * `jobs/<id>`, the same prefix the job's own attachments use (FileAttachments), so
- * `addDocument`'s WEB-337 path check accepts them and they show on the job.
+ * Save a checked capture as a certificate on the job. Returns the new cert id, whether
+ * it was signed (and so completed) and, when there is a job, the storage folder the
+ * photos go in — the job OWNER's uid + `jobs/<id>`, the same prefix the job's own
+ * attachments use (FileAttachments), so `addDocument`'s WEB-337 path check accepts
+ * them and they show on the job.
  */
 export async function completeCapture(
   input: CompleteInput,
 ): Promise<
-  { ok: true; certId: string; photoFolder: string | null; warning?: string } | { ok: false; error: string }
+  | { ok: true; certId: string; signed: boolean; photoFolder: string | null; warning?: string }
+  | { ok: false; error: string }
 > {
   const { ctx } = await getAuthContext();
   if (!ctx) return { ok: false, error: "Not signed in" };
   if (!deriveAccess(ctx).can("use_certificates")) return { ok: false, error: "Certificates are turned off for your account." };
   if (!isCaptureCertType(input.certType)) return { ok: false, error: "Choose a certificate type." };
+  if (input.signature != null && !isSignatureDataUrl(input.signature)) {
+    return { ok: false, error: "That signature couldn't be saved. Clear it and sign again." };
+  }
 
   const room = await checkCertificateAllowance(ctx);
   if (!room.ok) return { ok: false, error: room.error };
@@ -210,11 +220,21 @@ export async function completeCapture(
     }
   }
 
+  // Signed at the end of Capture: the signature goes on first, and the certificate is
+  // completed only if it did, so it's never completed unsigned.
+  let signed = false;
+  if (input.signature) {
+    const sig = await writeInspectorSignature(supabase, ctx.userId, certId, input.signature);
+    if (sig.error) {
+      warning = [warning, "The signature didn't save. Open the certificate to sign it."].filter(Boolean).join(" ");
+    } else signed = true;
+  }
+
   const f = input.fields;
   const keep = (captured: string, fallback: string | undefined) => (captured?.trim() ? captured : fallback ?? "");
   const merged: CertEditFields = {
     ...f,
-    status: "in_progress", // signatures + issue happen in the certificate editor
+    status: signed ? "completed" : "in_progress",
     certificate_number: (created.certificate_number as string | null) ?? f.certificate_number,
     client_name: keep(f.client_name, fromJob.client_name),
     client_phone: keep(f.client_phone, fromJob.client_phone),
@@ -232,8 +252,8 @@ export async function completeCapture(
 
   revalidatePath("/dashboard/capture");
   if (input.jobId) revalidatePath(`/dashboard/jobs/${input.jobId}`);
-  const photoFolder = input.jobId && jobOwner && !warning ? `${jobOwner}/jobs/${input.jobId}` : null;
-  return { ok: true, certId, photoFolder, warning };
+  const photoFolder = input.jobId && jobOwner && !linked?.error ? `${jobOwner}/jobs/${input.jobId}` : null;
+  return { ok: true, certId, signed, photoFolder, warning };
 }
 
 type SpecialistInput = {

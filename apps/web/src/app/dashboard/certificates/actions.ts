@@ -11,6 +11,7 @@ import { CERT_TYPE_META, newCertReference, SUPPLY_PARTICULAR_KEYS, type CertEdit
 import { specialistSpec, type SpecialistTypeData, type SpecialistCertType } from "@/lib/specialist-certs";
 import { trackServer } from "@/lib/analytics/server";
 import { checkCertificateAllowance, friendlyAllowanceError } from "@/lib/billing";
+import { writeInspectorSignature } from "@/lib/cert-signature";
 
 /** WEB-407 — fetch the cert type and fire certificate_completed for a just-completed cert. */
 async function trackCertCompleted(
@@ -161,6 +162,22 @@ export async function saveCertificate(id: string, f: CertEditFields): Promise<{ 
   revalidatePath(`/dashboard/certificates/${id}`);
   revalidatePath("/dashboard/certificates");
   revalidatePath("/dashboard");
+  return { error: null };
+}
+
+/**
+ * The inspector's drawn signature (SignaturePad) on a certificate, or `null` to take it
+ * off. It's the phone app's slot, so the signature shows there too (lib/cert-signature).
+ */
+export async function signCertificate(id: string, signature: string | null): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in" };
+  const res = await writeInspectorSignature(supabase, user.id, id, signature);
+  if (res.error) return res;
+  revalidatePath(`/dashboard/certificates/${id}`);
   return { error: null };
 }
 

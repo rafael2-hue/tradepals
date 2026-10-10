@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { type AuthCtx } from "@/lib/access";
+import { isSignatureDataUrl } from "@/lib/cert-signature";
 import {
   type CertType,
   type CertStatus,
@@ -137,6 +138,8 @@ export type CertDetail = {
   observations: CertObservation[];
   // declaration
   inspectorName: string | null;
+  /** The inspector's drawn signature (PNG data URL) — signed on the web or the phone. */
+  signature: string | null;
   // meta
   createdAt: string | null;
   completedAt: string | null;
@@ -252,6 +255,7 @@ export async function getCertificate(ctx: AuthCtx, id: string): Promise<CertDeta
   if (!data) return null;
   const r = data as Record<string, unknown>;
   const str = (k: string) => (typeof r[k] === "string" && (r[k] as string).trim() ? (r[k] as string) : null);
+  const sigs = r.signatures && typeof r.signatures === "object" ? (r.signatures as Record<string, unknown>) : {};
 
   return {
     id: r.id as string,
@@ -275,6 +279,7 @@ export async function getCertificate(ctx: AuthCtx, id: string): Promise<CertDeta
     circuitCount: Array.isArray(r.circuits) ? (r.circuits as unknown[]).length : 0,
     observations: Array.isArray(r.observations) ? (r.observations as CertObservation[]) : [],
     inspectorName: str("inspector_name"),
+    signature: isSignatureDataUrl(sigs.inspector) ? sigs.inspector : null,
     createdAt: str("created_at"),
     completedAt: str("completed_at"),
   };

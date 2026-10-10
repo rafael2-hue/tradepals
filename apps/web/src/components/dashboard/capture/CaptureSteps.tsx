@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CheckCircle, Pencil, Plus, Trash2, Warning } from "@/lib/icons";
+import { Check, CheckCircle, Checks, Pencil, Plus, Trash2, Warning } from "@/lib/icons";
 import Button from "../Button";
 import AmountInput from "../AmountInput";
 import { ChoiceField, FlagNote, Observations, ReviewField, QUIET, CALM, FLAGGED, type ReviewHandlers } from "./CaptureReview";
@@ -39,8 +39,10 @@ import {
  *
  * A checked part can be reopened with its pen. Readings are big, with a mark beside
  * the ones that can be judged at a glance (Zs against its max, insulation
- * resistance, RCD time) and an amber outline on anything the AI flagged. Nothing
- * here saves: checking every part shows Complete at the foot of the certificate.
+ * resistance, RCD time) and an amber outline on anything the AI flagged. Once the
+ * check reaches the circuits they're all listed, and the ones the AI didn't flag can
+ * be ticked in one go (AllCircuitsButton). Nothing here saves: checking every part
+ * shows the finish button (Sign and finish) at the foot of the certificate.
  */
 
 type Props = Omit<ReviewHandlers, "onCheck"> & {
@@ -50,6 +52,8 @@ type Props = Omit<ReviewHandlers, "onCheck"> & {
   flags: Record<string, string>;
   checked: string[];
   onCheckCard: (id: string, value: boolean) => void;
+  /** Tick several parts at once (the circuits). */
+  onCheckAll: (ids: string[]) => void;
   onComplete: () => void;
   completeLabel: string;
   saving: boolean;
@@ -122,12 +126,62 @@ export function summaryOf(part: CaptureCard, f: CertEditFields): { eyebrow: stri
   }
 }
 
+/**
+ * The circuits' one tick (founder, 10 Oct 2026: no tick per circuit once they've been
+ * looked through): every circuit not ticked yet that the AI didn't flag. Flagged ones
+ * keep their own tick, so they're still looked at one by one.
+ */
+export function AllCircuitsButton({
+  count,
+  flagged,
+  onClick,
+  className = "",
+}: {
+  count: number;
+  flagged: number;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <button
+        type="button"
+        onClick={onClick}
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-green-600 px-4 text-[14px] font-semibold text-white transition-colors hover:bg-green-700"
+      >
+        <Checks className="h-4 w-4 shrink-0" />
+        {flagged ? `${count} circuits look right` : `All ${count} circuits look right`}
+      </button>
+      {flagged ? (
+        <p className="mt-1.5 text-[12px] text-faint">
+          {flagged} flagged: check {flagged === 1 ? "it" : "them"} one by one.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The circuits to tick in one go, once the check has reached them (see AllCircuitsButton). */
+export function circuitsToTick(
+  parts: CaptureCard[],
+  firstOpen: number,
+  checked: Set<string>,
+  flagsByPart: Record<string, unknown[]>,
+): { onCircuits: boolean; ids: string[]; flagged: number } {
+  const onCircuits = firstOpen !== -1 && parts[firstOpen]?.kind === "circuit";
+  if (!onCircuits) return { onCircuits, ids: [], flagged: 0 };
+  const open = parts.filter((p) => p.kind === "circuit" && !checked.has(p.id));
+  const ids = open.filter((p) => !flagsByPart[p.id]?.length).map((p) => p.id);
+  return { onCircuits, ids, flagged: open.length - ids.length };
+}
+
 export default function CaptureSteps({
   title,
   fields,
   flags,
   checked,
   onCheckCard,
+  onCheckAll,
   onComplete,
   completeLabel,
   saving,
@@ -142,9 +196,6 @@ export default function CaptureSteps({
   const firstOpen = parts.findIndex((p) => !checkedSet.has(p.id));
   const allDone = firstOpen === -1;
   const current = editing ?? (allDone ? null : parts[firstOpen].id);
-  // Everything up to the first unchecked part is on the sheet; the rest hasn't appeared yet.
-  const shown = allDone ? parts : parts.slice(0, firstOpen + 1);
-  const waiting = allDone ? 0 : parts.length - firstOpen - 1;
   const done = parts.filter((p) => checkedSet.has(p.id)).length;
 
   const flagsByPart = useMemo(() => {
@@ -152,6 +203,12 @@ export default function CaptureSteps({
     for (const [key, reason] of Object.entries(flags)) (out[cardOfFlag(key)] ??= []).push({ key, reason });
     return out;
   }, [flags]);
+
+  // Everything up to the first unchecked part is on the sheet; the rest hasn't appeared
+  // yet — except, once the check reaches them, all the circuits, to look through.
+  const bulk = circuitsToTick(parts, firstOpen, checkedSet, flagsByPart);
+  const shown = allDone ? parts : parts.filter((p, i) => i <= firstOpen || (bulk.onCircuits && p.kind === "circuit"));
+  const waiting = parts.length - shown.length;
 
   // Bring the part being checked into view as the sheet grows.
   const currentRef = useRef<HTMLElement>(null);
@@ -230,6 +287,17 @@ export default function CaptureSteps({
                             </li>
                           ))}
                         </ul>
+                      ) : null}
+                      {p.kind === "circuit" && bulk.ids.length > 1 && !isEditing ? (
+                        <AllCircuitsButton
+                          count={bulk.ids.length}
+                          flagged={bulk.flagged}
+                          onClick={() => {
+                            onCheckAll(bulk.ids);
+                            setEditingId(null);
+                          }}
+                          className="mt-5 max-w-xs"
+                        />
                       ) : null}
                     </div>
                     {/* The two choices, next to the part — big enough for a thumb on site. */}

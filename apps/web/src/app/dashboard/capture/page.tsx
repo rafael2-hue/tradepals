@@ -87,6 +87,7 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
           initialType={initialType}
           biz={(biz ?? null) as Biz}
           copySources={copySources}
+          signerName={ctx.contactName}
         />
       </Page>
     </HeaderSlotProvider>

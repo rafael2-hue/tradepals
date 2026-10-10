@@ -1,15 +1,17 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "@/lib/icons";
-import { saveCertificate, autofillCertificate } from "@/app/dashboard/certificates/actions";
+import { saveCertificate, autofillCertificate, signCertificate } from "@/app/dashboard/certificates/actions";
 import { HeaderSlot } from "./HeaderSlot";
 import CertHeaderActions, { type AssistResult } from "./CertHeaderActions";
 import type { AudioCapture } from "@/lib/useMicRecorder";
 import { toast } from "@/lib/toast";
 import AmountInput from "./AmountInput";
 import CertCustomerLinkCard, { type CertLinkJob } from "./CertCustomerLinkCard";
+import SignaturePad from "./SignaturePad";
+import { signatureNote } from "@/lib/cert-signature";
 import {
   OBSERVATION_CODES,
   OBSERVATION_CODE_META,
@@ -18,6 +20,7 @@ import {
   type CertCircuitInput,
   CIRCUIT_COLUMNS,
   type CircuitColumnKind,
+  type CertType,
 } from "@/lib/certificates-types";
 
 const FIELD =
@@ -107,17 +110,24 @@ function Card({ id, title, children }: { id: string; title: string; children: Re
  */
 export default function CertificateEditor({
   id,
+  certType,
   seed,
+  signature = null,
   jobs,
   linkedJobId,
 }: {
   id: string;
+  certType: CertType;
   seed: CertEditFields;
+  /** The inspector's drawn signature, if it's been signed (here, in Capture or on the phone). */
+  signature?: string | null;
   jobs: CertLinkJob[];
   linkedJobId: string | null;
 }) {
   const router = useRouter();
   const [f, setF] = useState<CertEditFields>(seed);
+  const [sig, setSig] = useState<string | null>(signature);
+  const savedSig = useRef<string | null>(signature);
   const [pending, start] = useTransition();
 
   function set<K extends keyof CertEditFields>(key: K, value: CertEditFields[K]) {
@@ -146,9 +156,14 @@ export default function CertificateEditor({
   }
 
   /** Persist the current editor state and resolve — shared by the Save button and the
-   *  save-before-download flow (so the PDF always reflects what's on screen). */
-  function persist(): Promise<{ error: string | null }> {
-    return saveCertificate(id, f);
+   *  save-before-download flow (so the PDF always reflects what's on screen), the
+   *  signature included when it's changed. */
+  async function persist(): Promise<{ error: string | null }> {
+    const res = await saveCertificate(id, f);
+    if (res.error || sig === savedSig.current) return res;
+    const signed = await signCertificate(id, sig);
+    if (!signed.error) savedSig.current = sig;
+    return signed;
   }
 
   function save() {
@@ -423,6 +438,13 @@ export default function CertificateEditor({
         />
       </Card>
 
+      {/* Signed on the screen; saved with the certificate (Save, or before Download). */}
+      <Card id="signature" title="Signature">
+        <div className="max-w-xl">
+          <SignaturePad value={sig} onChange={setSig} disabled={pending} />
+          <p className="mt-2 text-[12px] text-faint">{signatureNote(certType)}</p>
+        </div>
+      </Card>
     </div>
   );
 }

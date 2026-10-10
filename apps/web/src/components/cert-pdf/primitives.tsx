@@ -459,13 +459,35 @@ export function OutcomeKey() {
   );
 }
 
+/** A role's drawn signature (the phone app's `signatures` jsonb, SPT-292 — the web
+ *  signs into the same slots, lib/cert-signature), if there is one. */
+export function signatureOf(r: Row, role: "inspector" | "installer" | "designer" | "authoriser"): string | undefined {
+  const all = r.signatures;
+  const v = all && typeof all === "object" ? (all as Record<string, unknown>)[role] : undefined;
+  return typeof v === "string" && /^data:image\/(png|jpe?g);base64,/.test(v) ? v : undefined;
+}
+
+/** The date beside the inspector's signature: the day they signed, else the inspection's. */
+export function inspectorSignedOn(r: Row): string {
+  return fmtDate(S(r.inspector_signature_date).trim() || r.date_of_inspection);
+}
+
+/** A drawn signature sitting on its line; blank (the line alone) when there isn't one. */
+function SigMark({ src }: { src?: string }) {
+  if (!src) return <>{NBSP}</>;
+  // eslint-disable-next-line @next/next/no-img-element -- an inline data URL on a print document
+  return <img src={src} alt="Signature" className="inline-block h-auto max-h-[26px] w-auto max-w-[130px] align-bottom" />;
+}
+
 /** One inline "Signature: ___ Date: ___ Name (IN BLOCK LETTERS): ___ [role]" line —
  *  the EIC signatory rows (Designer / Constructor / Inspector). */
-export function SigLine({ role, name, date }: { role: string; name?: string; date?: string }) {
+export function SigLine({ role, name, date, signature }: { role: string; name?: string; date?: string; signature?: string }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-1.5 border-x border-b border-gray-400 px-2 py-1.5 text-[9.5px]">
       <span className="text-gray-600">Signature:</span>
-      <span className="inline-block min-w-[90px] border-b border-gray-400">{NBSP}</span>
+      <span className="inline-block min-w-[90px] border-b border-gray-400">
+        <SigMark src={signature} />
+      </span>
       <span className="ml-1 text-gray-600">Date:</span>
       <span className="inline-block min-w-[70px] border-b border-gray-400">{S(date) || NBSP}</span>
       <span className="ml-1 text-gray-600">Name (IN BLOCK LETTERS):</span>
@@ -486,6 +508,7 @@ export function SignatoryColumn({
   company,
   address,
   date,
+  signature,
 }: {
   role: string;
   name?: string;
@@ -493,23 +516,24 @@ export function SignatoryColumn({
   company?: string;
   address?: string;
   date?: string;
+  signature?: string;
 }) {
-  const line = (label: string, value?: string) => (
+  const line = (label: string, value?: ReactNode) => (
     <div className="flex items-baseline gap-1.5">
       <span className="w-[86px] shrink-0 text-[8px] text-gray-500">{label}</span>
-      <span className="min-h-[13px] flex-1 border-b border-gray-400 text-[10px]">{S(value) || NBSP}</span>
+      <span className="min-h-[13px] flex-1 border-b border-gray-400 text-[10px]">{value || NBSP}</span>
     </div>
   );
   return (
     <div className="min-w-0 flex-1 px-1.5 py-1">
       <div className="text-[9px] font-bold text-gray-800">{role}</div>
       <div className="mt-1 space-y-1">
-        {line("Name (Capitals)", name)}
-        {line("Signature", "")}
-        {line("For/on behalf of", company)}
-        {line("Position", position)}
-        {line("Address", address)}
-        {line("Date", date)}
+        {line("Name (Capitals)", S(name))}
+        {line("Signature", signature ? <SigMark src={signature} /> : "")}
+        {line("For/on behalf of", S(company))}
+        {line("Position", S(position))}
+        {line("Address", S(address))}
+        {line("Date", S(date))}
       </div>
     </div>
   );
@@ -522,12 +546,14 @@ export function SignatureBlock({
   position,
   date,
   company,
+  signature,
 }: {
   role: string;
   name?: string;
   position?: string;
   date?: string;
   company?: string;
+  signature?: string;
 }) {
   return (
     <div className="min-w-0 flex-1 px-1.5 py-1">
@@ -539,7 +565,9 @@ export function SignatureBlock({
         </div>
         <div>
           <div className="text-[7.5px] uppercase text-gray-500">Signature</div>
-          <div className="min-h-[13px] border-b border-gray-400 text-[10px]">{NBSP}</div>
+          <div className="min-h-[13px] border-b border-gray-400 text-[10px]">
+            <SigMark src={signature} />
+          </div>
         </div>
         <div>
           <div className="text-[7.5px] uppercase text-gray-500">{company ? "For / on behalf of" : "Position"}</div>
@@ -550,6 +578,34 @@ export function SignatureBlock({
           <div className="min-h-[13px] border-b border-gray-400 text-[10px]">{S(date) || NBSP}</div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** A schedule's sign-off line ("Inspected by:" / "Tested by:"): name, signature and
+ *  date where the certificate has them, the blank rules where it doesn't. */
+export function ScheduleSignOff({
+  label,
+  name,
+  signature,
+  date,
+  className = "mt-1.5",
+}: {
+  label: string;
+  name?: string;
+  signature?: string;
+  date?: string;
+  className?: string;
+}) {
+  const LINE = "_________________________";
+  return (
+    <div className={`${className} flex flex-wrap items-baseline gap-x-6 gap-y-1 text-[9px]`}>
+      <span className="font-bold uppercase">{label}</span>
+      <span>
+        Name (Capitals) {S(name).trim() ? <span className="font-semibold uppercase">{S(name)}</span> : LINE}
+      </span>
+      <span>Signature {signature ? <SigMark src={signature} /> : LINE}</span>
+      <span>Date {S(date).trim() || "__________"}</span>
     </div>
   );
 }

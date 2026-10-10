@@ -137,6 +137,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
                 type={cert.type}
                 header={editFields}
                 typeData={typeData}
+                signature={cert.signature}
                 jobs={jobOptions}
                 linkedJobId={cert.jobId}
               />
@@ -158,7 +159,9 @@ export default async function CertificateDetailPage({ params }: { params: Promis
             <CertificateEditor
               key={cert.jobId ?? "nolink"}
               id={cert.id}
+              certType={cert.type}
               seed={editFields}
+              signature={cert.signature}
               jobs={jobOptions}
               linkedJobId={cert.jobId}
             />
