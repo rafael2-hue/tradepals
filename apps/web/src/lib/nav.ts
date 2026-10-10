@@ -26,9 +26,11 @@ import { deriveAccess, type AuthCtx } from "@/lib/access";
 import { canUseArea, type Area } from "@/lib/packages";
 
 /**
- * Web nav — founder-defined structure (WEB-82). Linear-style:
- *   • primary   → Inbox (the landing surface)
- *   • workspace → Jobs · Projects · Customers · Tools (collapsible group)
+ * Web nav — founder-defined structure (WEB-82; headed sections, 10 Oct 2026):
+ *   • primary   → "Day to day": Inbox · Schedule · Capture · Invoice, in the order a
+ *                 job happens (Inbox is the landing surface)
+ *   • workspace → "Records": Customers · Jobs · Projects
+ *   • tools     → More tools, on its own at the end
  *   • settings  → the admin / run-the-business tools, surfaced INSIDE the
  *                 Settings page (reached from the top-left profile menu), not the
  *                 sidebar. TradePals is a workflow tool, not a money tool.
@@ -40,7 +42,7 @@ export type NavItem = {
   label: string;
   icon: LucideIcon;
   ticket: string;
-  section: "primary" | "workspace" | "settings";
+  section: "primary" | "workspace" | "tools" | "settings";
   hidden?: boolean;
   comingSoon?: boolean;
   show?: (a: ReturnType<typeof deriveAccess>) => boolean;
@@ -51,14 +53,27 @@ export type NavItem = {
 };
 
 const NAV: NavItem[] = [
-  // Home was removed (WEB-465) — Inbox is now the landing surface and the top item
-  // of the sidebar. SPARK moved off the old Home command bar to a global "Ask SPARK"
-  // launcher in the sidebar (see AppShell). Revisit Home only if customers ask.
+  // ── Day to day ───────────────────────────────────────────────────────────
+  // In the order a job happens (founder, 10 Oct 2026): the enquiry lands in the Inbox,
+  // the visit goes in the Schedule, the work is certified on site with Capture, and
+  // then it's invoiced.
+  // Home was removed (WEB-465) — Inbox is the landing surface. SPARK moved off the old
+  // Home command bar to the sidebar's "Ask SPARK" icon (see AppShell).
+  { href: "/dashboard/inbox", area: "inbox", label: "Inbox", icon: Inbox, ticket: "WEB-97", section: "primary" },
+  // All staff (WEB-201): an employee sees only their own jobs; an admin sees everyone +
+  // a per-engineer filter.
+  {
+    href: "/dashboard/schedule",
+    area: "schedule",
+    label: "Schedule",
+    icon: Calendar,
+    ticket: "WEB-129",
+    section: "primary",
+  },
   // Capture (Sept 2026) — photos of the board, chart and test sheet → AI fills the
-  // certificate → the electrician checks each section → saved on the job. The feature
-  // the product is sold on, so it leads the sidebar (and so the phone tab bar, which
-  // takes the first four items — Capture is the on-site action). It creates
-  // certificates, so it rides the same `use_certificates` capability as Certificates.
+  // certificate → the electrician checks each part, signs and downloads it, on the job.
+  // It creates certificates, so it rides the same `use_certificates` capability as
+  // Certificates.
   {
     href: "/dashboard/capture",
     area: "capture",
@@ -67,17 +82,6 @@ const NAV: NavItem[] = [
     ticket: "CAPTURE",
     section: "primary",
     show: (a) => a.can("use_certificates"),
-  },
-  { href: "/dashboard/inbox", area: "inbox", label: "Inbox", icon: Inbox, ticket: "WEB-97", section: "primary" },
-  // Schedule sits directly under Inbox, above Workspace (WEB-129). All staff (WEB-201):
-  // an employee sees only their own jobs; an admin sees everyone + a per-engineer filter.
-  {
-    href: "/dashboard/schedule",
-    area: "schedule",
-    label: "Schedule",
-    icon: Calendar,
-    ticket: "WEB-129",
-    section: "primary",
   },
   // The invoice tool (founder, 10 Oct 2026: it's where TradePals earns, so it's on the
   // sidebar, not only under More tools). Opens a new invoice; lit on every invoice page.
@@ -93,13 +97,14 @@ const NAV: NavItem[] = [
     show: (a) => a.can("view_financials"),
   },
 
-  // ── Workspace ─────────────────────────────────────────────────────────────
-  // WEB-413: the full Jobs / Projects / Customers tabs are owner/admin-only. An
+  // ── Records ───────────────────────────────────────────────────────────────
+  // Who it's for, the job, and the bigger projects jobs roll up into.
+  // WEB-413: the full Customers / Jobs / Projects tabs are owner/admin-only. An
   // employee sees only their ASSIGNED work through Schedule (money hidden) and opens
   // a job from there — they never get the whole-account list or the create surface.
+  { href: "/dashboard/customers", area: "customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace", show: (a) => a.isAdmin },
   { href: "/dashboard/jobs", area: "jobs", label: "Jobs", icon: Toolbox, ticket: "WEB-33", section: "workspace", show: (a) => a.isAdmin },
   { href: "/dashboard/projects", area: "projects", label: "Projects", icon: CraneTower, ticket: "WEB-98", section: "workspace", show: (a) => a.isAdmin },
-  { href: "/dashboard/customers", area: "customers", label: "Customers", icon: Contact, ticket: "WEB-33", section: "workspace", show: (a) => a.isAdmin },
   // Certificates (WEB-379) — off the sidebar since 9 Oct 2026 (founder): Capture is where
   // every certificate starts, photos or not, and each one lives on its job; the full list
   // stays reachable from More tools → Your certificates. Kept here, hidden, because it
@@ -130,9 +135,11 @@ const NAV: NavItem[] = [
   },
   // Reached via the "+ Use a template" button on Jobs/Projects, not the sidebar (WEB-260).
   { href: "/dashboard/templates", area: "templates", label: "Templates", icon: LayoutTemplate, ticket: "WEB-209", section: "workspace", hidden: true },
-  // The tools catalog (WEB-99), last in the list as "More tools" with Square's
-  // "Channels" mark (founder, 9 Oct 2026).
-  { href: "/dashboard/tools", area: "tools", label: "More tools", icon: GridPlus, ticket: "WEB-99", section: "workspace" },
+
+  // ── More tools ────────────────────────────────────────────────────────────
+  // The tools catalog (WEB-99), last and on its own, with Square's "Channels" mark
+  // (founder, 9–10 Oct 2026).
+  { href: "/dashboard/tools", area: "tools", label: "More tools", icon: GridPlus, ticket: "WEB-99", section: "tools" },
 
   // ── Admin / run-the-business tools — live in the Settings page (WEB-82) ─────
   {
@@ -194,14 +201,22 @@ export function visibleNav(ctx: AuthCtx): NavItem[] {
   );
 }
 
-/** Sidebar — Inbox (top). */
+/** The sidebar's section headings (the phone menu uses them too). */
+export const NAV_HEADINGS = { primary: "Day to day", workspace: "Records" } as const;
+
+/** Sidebar — "Day to day" (top). */
 export function primaryNav(ctx: AuthCtx): NavItem[] {
   return visibleNav(ctx).filter((i) => i.section === "primary" && !i.hidden);
 }
 
-/** Sidebar — the collapsible Workspace group. */
+/** Sidebar — "Records". */
 export function workspaceNav(ctx: AuthCtx): NavItem[] {
   return visibleNav(ctx).filter((i) => i.section === "workspace" && !i.hidden);
+}
+
+/** Sidebar — More tools, on its own at the end. */
+export function toolsNav(ctx: AuthCtx): NavItem[] {
+  return visibleNav(ctx).filter((i) => i.section === "tools" && !i.hidden);
 }
 
 /** Admin / run-the-business tools listed inside the Settings page (WEB-82). */

@@ -18,10 +18,10 @@ import Tip from "./Tip";
  *
  *   [ Take payment | ⌃ ]
  *
- * The words take a payment now: any amount, paid by card on a Stripe page
- * (startCustomPayment — a one-line invoice on a new job, so it's marked paid and paid
- * out like any invoice). The arrow opens the ways to get paid: that custom payment, or
- * an invoice to send. The collapsed rail shows just the card icon, which takes a payment.
+ * The words open a new invoice to send. The arrow opens the custom payment: any amount,
+ * paid by card on a Stripe page (startCustomPayment — a one-line invoice on a new job,
+ * so it's marked paid and paid out like any invoice). The collapsed rail has no room
+ * for the arrow, so its card icon offers both.
  */
 
 const FIELD =
@@ -38,34 +38,49 @@ export default function TakePayment({ variant }: { variant: "sidebar" | "rail" |
   return (
     <>
       {variant === "rail" ? (
-        <button
-          type="button"
-          onClick={take}
-          aria-label="Take payment"
-          className="group/tip relative mt-2 flex h-9 w-9 items-center justify-center rounded-full bg-paper text-ink transition-colors hover:bg-line"
-        >
-          <CreditCard size={18} weight="regular" />
-          <Tip label="Take payment" side="right" />
-        </button>
+        <Menu className="mt-2">
+          <MenuButton
+            aria-label="Take payment"
+            className="group/tip relative flex h-9 w-9 items-center justify-center rounded-full bg-paper text-ink transition-colors hover:bg-line data-[open]:bg-line"
+          >
+            <CreditCard size={18} weight="regular" />
+            <Tip label="Take payment" side="right" />
+          </MenuButton>
+          {/* Portalled: the collapsed rail's transform would otherwise clip it. */}
+          <MenuItems side="top" align="start" width={264} portal className="py-1.5">
+            <WayToGetPaid
+              icon={<Receipt className="h-4 w-4" />}
+              title="Send an invoice"
+              hint="Bill a customer for a job"
+              href="/dashboard/invoices/new"
+            />
+            <WayToGetPaid
+              icon={<CreditCard className="h-4 w-4" />}
+              title="Custom payment"
+              hint="Any amount, on Stripe"
+              onClick={take}
+            />
+          </MenuItems>
+        </Menu>
       ) : (
         <Menu
           className={`flex w-full items-stretch rounded-full bg-paper font-medium text-ink ${
             big ? "mt-6 h-12 text-[16px]" : "mt-3 h-10 text-[14px]"
           }`}
         >
-          {/* The label sits in the middle of the whole pill, not just its left part. */}
-          <button
-            type="button"
-            onClick={take}
+          {/* The words: a new invoice. The label sits in the middle of the whole pill,
+              not just its left part. */}
+          <Link
+            href="/dashboard/invoices/new"
             className={`flex min-w-0 flex-1 items-center justify-center rounded-l-full transition-colors hover:bg-line active:bg-line ${
               big ? "pl-12" : "pl-11"
             }`}
           >
             <span className="truncate">Take payment</span>
-          </button>
+          </Link>
           <span aria-hidden className="my-2.5 w-px shrink-0 bg-ink/20" />
           <MenuButton
-            aria-label="Ways to get paid"
+            aria-label="More payment options"
             className={`flex shrink-0 items-center justify-center rounded-r-full transition-colors hover:bg-line data-[open]:bg-line ${
               big ? "w-12" : "w-11"
             }`}
@@ -76,14 +91,8 @@ export default function TakePayment({ variant }: { variant: "sidebar" | "rail" |
             <WayToGetPaid
               icon={<CreditCard className="h-4 w-4" />}
               title="Custom payment"
-              hint="Any amount, on a Stripe page"
+              hint="Any amount, on Stripe"
               onClick={take}
-            />
-            <WayToGetPaid
-              icon={<Receipt className="h-4 w-4" />}
-              title="Send an invoice"
-              hint="Bill a customer for a job"
-              href="/dashboard/invoices/new"
             />
           </MenuItems>
         </Menu>

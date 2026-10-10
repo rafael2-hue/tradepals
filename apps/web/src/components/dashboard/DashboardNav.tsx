@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { primaryNav, workspaceNav, type NavItem } from "@/lib/nav";
+import { NAV_HEADINGS, primaryNav, toolsNav, workspaceNav, type NavItem } from "@/lib/nav";
 import { TYPE } from "@/lib/type-scale";
 import { createClient } from "@/lib/supabase/client";
 import { listGmail } from "@/app/dashboard/inbox/gmail-actions";
@@ -14,10 +14,13 @@ import SettingsNav from "./SettingsNav";
 import { useSidebarCollapsed } from "./sidebar-context";
 
 /**
- * The control-center sidebar nav (WEB-82), laid out like Square's (9 Oct 2026): the
- * main destinations, a thin line, then the workspace list (Jobs · Projects · …). In Settings (WEB-118) the whole
- * sidebar swaps to the Admin & tools list with a "back to workspace". Only tabs
- * the account's tier + role can see render (lib/nav.ts).
+ * The control-center sidebar nav (WEB-82), laid out like Square's: two headed sections
+ * (founder, 10 Oct 2026) — "Day to day" (Inbox · Schedule · Capture · Invoice, in the
+ * order a job happens) and "Records" (Customers · Jobs · Projects) — then More tools
+ * on its own. The collapsed rail has no room for headings, so a thin line separates
+ * them there. In Settings (WEB-118) the whole sidebar swaps to the Admin & tools list
+ * with a "back to workspace". Only tabs the account's tier + role can see render
+ * (lib/nav.ts).
  */
 const SETTINGS_PREFIXES = [
   "/dashboard/settings",
@@ -108,24 +111,29 @@ export default function DashboardNav() {
     return <SettingsNav />;
   }
 
-  const primary = primaryNav(ctx);
-  const workspace = workspaceNav(ctx);
+  const sections = [
+    { heading: NAV_HEADINGS.primary as string | null, items: primaryNav(ctx) },
+    { heading: NAV_HEADINGS.workspace as string | null, items: workspaceNav(ctx) },
+    { heading: null, items: toolsNav(ctx) },
+  ].filter((s) => s.items.length > 0);
   return (
-    <nav className={collapsed ? "flex flex-col items-center gap-1 px-2" : "flex flex-col gap-0.5 px-3"}>
-      {primary.map((item) => (
-        <NavLink
-          key={item.href}
-          item={item}
-          pathname={pathname}
-          badge={item.href === "/dashboard/inbox" ? unread : 0}
-        />
-      ))}
-
-      {/* The workspace list sits under a thin line, as Square's sidebar does
-          (founder, 9 Oct 2026); the old collapsible "Workspace" heading is gone. */}
-      <div aria-hidden className={collapsed ? "my-2 h-px w-6 bg-line" : "mx-2.5 my-2 h-px bg-line"} />
-      {workspace.map((item) => (
-        <NavLink key={item.href} item={item} pathname={pathname} />
+    <nav className={collapsed ? "flex flex-col items-center gap-1 px-2" : "flex flex-col px-3"}>
+      {sections.map((s, i) => (
+        <div key={s.heading ?? "tools"} className={collapsed ? "contents" : `flex flex-col gap-0.5 ${i ? "mt-5" : ""}`}>
+          {collapsed ? (
+            i ? <div aria-hidden className="my-2 h-px w-6 bg-line" /> : null
+          ) : s.heading ? (
+            <p className={`px-2.5 pb-1 ${TYPE.navSection} text-faint`}>{s.heading}</p>
+          ) : null}
+          {s.items.map((item) => (
+            <NavLink
+              key={item.href}
+              item={item}
+              pathname={pathname}
+              badge={item.href === "/dashboard/inbox" ? unread : 0}
+            />
+          ))}
+        </div>
       ))}
     </nav>
   );

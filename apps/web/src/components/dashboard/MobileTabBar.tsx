@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
 import { ChatCircleText, Check, ChevronDown, HelpCircle, List, Loader2, Settings, User, X } from "@/lib/icons";
 import { submitFeedback } from "@/app/dashboard/feedback/actions";
-import { primaryNav, settingsGroups, workspaceNav, type NavItem } from "@/lib/nav";
+import { NAV_HEADINGS, primaryNav, settingsGroups, toolsNav, workspaceNav, type NavItem } from "@/lib/nav";
 import { useAuth } from "./AuthProvider";
 import GlobalSearch from "./GlobalSearch";
 import NotificationsButton from "./NotificationsButton";
@@ -17,8 +17,9 @@ import { deriveAccess } from "@/lib/access";
  *
  *   bottom bar   ☰ and the page you're on, on the left; the bell (notifications) on the right.
  *   the menu     ☰ opens it full screen: close, then search · inbox · help · profile
- *                along the top, the business, and one list of the app with an icon
- *                per row. Settings opens out in place.
+ *                along the top, the business, then the app with an icon per row, under
+ *                the sidebar's headings ("Day to day", "Records"), then More tools,
+ *                Settings (opens out in place) and feedback.
  *
  * iPads and computers (md and up) get the sidebar instead; everything here is md:hidden.
  * Both bells open the notifications panel.
@@ -62,7 +63,13 @@ export default function MobileTabBar() {
     };
   }, [open]);
 
-  const items = [...primaryNav(ctx), ...workspaceNav(ctx)].filter((i) => !i.comingSoon);
+  const visible = (list: NavItem[]) => list.filter((i) => !i.comingSoon);
+  const sections = [
+    { heading: NAV_HEADINGS.primary, items: visible(primaryNav(ctx)) },
+    { heading: NAV_HEADINGS.workspace, items: visible(workspaceNav(ctx)) },
+  ].filter((sec) => sec.items.length > 0);
+  const tools = visible(toolsNav(ctx));
+  const items = [...sections.flatMap((sec) => sec.items), ...tools];
   const settings = settingsGroups(ctx).flatMap((g) => g.items);
   const label = currentLabel(path, items, settings);
   const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
@@ -124,23 +131,21 @@ export default function MobileTabBar() {
               <span className="truncate text-[17px] font-medium">{ctx.businessName || "Your business"}</span>
             </Link>
 
-            <ul className="mt-4 space-y-0.5">
-              {items.map((item) => {
-                const Icon = item.icon;
-                const on = isActive(item.match ?? item.href);
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={on ? "page" : undefined}
-                      className={`flex h-12 items-center gap-4 rounded-lg px-4 text-[17px] font-medium text-ink ${on ? "bg-canvas" : "hover:bg-canvas"}`}
-                    >
-                      <Icon size={24} weight="regular" className="shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </Link>
-                  </li>
-                );
-              })}
+            {sections.map((sec) => (
+              <div key={sec.heading} className="mt-5">
+                <p className="px-4 pb-1.5 text-[13px] font-medium text-faint">{sec.heading}</p>
+                <ul className="space-y-0.5">
+                  {sec.items.map((item) => (
+                    <MenuRow key={item.href} item={item} on={isActive(item.match ?? item.href)} />
+                  ))}
+                </ul>
+              </div>
+            ))}
+
+            <ul className="mt-5 space-y-0.5">
+              {tools.map((item) => (
+                <MenuRow key={item.href} item={item} on={isActive(item.match ?? item.href)} />
+              ))}
               <li>
                 <button
                   type="button"
@@ -185,8 +190,8 @@ export default function MobileTabBar() {
                 </button>
               </li>
             </ul>
-            {/* Take payment, as at the foot of the sidebar: a card payment now, or under
-                its arrow, an invoice. */}
+            {/* Take payment, as at the foot of the sidebar: an invoice, or under its arrow,
+                a card payment now. */}
             {canTakePayment ? <TakePayment variant="menu" /> : null}
           </div>
         </div>
@@ -194,6 +199,23 @@ export default function MobileTabBar() {
 
       {feedbackOpen ? <FeedbackSheet pagePath={pathname} onClose={() => setFeedbackOpen(false)} /> : null}
     </>
+  );
+}
+
+/** One page in the phone menu: its icon and name. */
+function MenuRow({ item, on }: { item: NavItem; on: boolean }) {
+  const Icon = item.icon;
+  return (
+    <li>
+      <Link
+        href={item.href}
+        aria-current={on ? "page" : undefined}
+        className={`flex h-12 items-center gap-4 rounded-lg px-4 text-[17px] font-medium text-ink ${on ? "bg-canvas" : "hover:bg-canvas"}`}
+      >
+        <Icon size={24} weight="regular" className="shrink-0" />
+        <span className="truncate">{item.label}</span>
+      </Link>
+    </li>
   );
 }
 
