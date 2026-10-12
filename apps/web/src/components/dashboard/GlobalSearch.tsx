@@ -24,6 +24,7 @@ import {
 } from "@/lib/icons";
 import { NAV_ICON } from "@/lib/nav";
 import { createClient } from "@/lib/supabase/client";
+import { CALCULATORS, calculatorHref } from "@/lib/calculators";
 import { resolveCustomerName, type JobCustomerFields } from "@/lib/job-customer";
 
 type Result = {
@@ -73,15 +74,12 @@ const TOOLS: { label: string; href: string; keywords: string; icon: LucideIcon; 
   { label: "Minor Works", href: "/dashboard/capture?type=meiwc", keywords: "minor works meiwc certificate single circuit", icon: ShieldCheck },
   { label: "Schedule of Test Results", href: "/dashboard/tools/tests", keywords: "test schedule of test results testing form", icon: FlaskConical },
   { label: "PDF editor", href: "/dashboard/pdf-editor", keywords: "pdf editor fill sign date document", icon: Pencil },
-  { label: "Cable size calculator", href: "/dashboard/tools/calculators#cable-size", keywords: "cable size csa current carrying capacity calculator", icon: Calculator },
-  { label: "Voltage drop calculator", href: "/dashboard/tools/calculators#voltage-drop", keywords: "voltage drop mv/a/m calculator", icon: Calculator },
-  { label: "Max Zs calculator", href: "/dashboard/tools/calculators#max-zs", keywords: "max zs earth loop impedance calculator disconnection", icon: Calculator },
-  { label: "Adiabatic calculator", href: "/dashboard/tools/calculators#adiabatic", keywords: "adiabatic cpc minimum csa fault calculator", icon: Calculator },
-  { label: "Conduit & trunking fill", href: "/dashboard/tools/calculators#conduit-fill", keywords: "conduit trunking fill space factor calculator", icon: Calculator },
-  { label: "Load / diversity calculator", href: "/dashboard/tools/calculators#load-diversity", keywords: "load diversity maximum demand calculator", icon: Calculator },
-  { label: "R1+R2 calculator", href: "/dashboard/tools/calculators#r1-r2", keywords: "r1 r2 continuity expected resistance calculator", icon: Calculator },
-  { label: "RCD disconnection time", href: "/dashboard/tools/calculators#rcd-time", keywords: "rcd disconnection trip time calculator", icon: Calculator },
-  { label: "Lighting calculator", href: "/dashboard/tools/calculators#lighting", keywords: "lighting lux lumen method calculator luminaires", icon: Calculator },
+  ...CALCULATORS.map((c) => ({
+    label: `${c.name} calculator`,
+    href: calculatorHref(c.id),
+    keywords: `${c.keywords} calculator`,
+    icon: Calculator,
+  })),
   { label: "PAT testing", href: "/dashboard/capture?type=pat", keywords: "pat testing portable appliance certificate", icon: ScanLine },
   { label: "Fire alarm (BS 5839)", href: "/dashboard/capture?type=fire_alarm", keywords: "fire alarm bs 5839 detection certificate", icon: Bell },
   { label: "Emergency lighting (BS 5266)", href: "/dashboard/capture?type=emergency_lighting", keywords: "emergency lighting bs 5266 certificate", icon: Sun },

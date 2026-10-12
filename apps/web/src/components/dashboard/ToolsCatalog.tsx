@@ -22,6 +22,7 @@ import {
 } from "@/lib/icons";
 import type { deriveAccess } from "@/lib/access";
 import { CERT_CATEGORIES, type CertType } from "@/lib/certificates-types";
+import { CALCULATORS, calculatorHref } from "@/lib/calculators";
 
 /**
  * The More tools catalog (WEB-99 · WEB-296 · WEB-309) — the one list, rendered by
@@ -64,6 +65,14 @@ const YOUR_CERTS: Tool = {
   need: "certificates",
 };
 
+/** One page each (founder, 12 Oct 2026), listed from lib/calculators so names never drift. */
+export const CALCULATOR_TOOLS: Tool[] = CALCULATORS.map((c) => ({
+  name: c.name,
+  desc: c.line,
+  icon: Calculator,
+  href: calculatorHref(c.id),
+}));
+
 const CATEGORIES: Category[] = [
   {
     title: "Quote & bill",
@@ -94,20 +103,7 @@ const CATEGORIES: Category[] = [
       },
     ],
   },
-  {
-    title: "Calculators",
-    tools: [
-      { name: "Cable size", desc: "Design current + correction factors (grouping · ambient · insulation) → cable CSA.", icon: Calculator, href: "/dashboard/tools/calculators#cable-size" },
-      { name: "Voltage drop", desc: "mV/A/m × length × current → voltage-drop % against the limit.", icon: Calculator, href: "/dashboard/tools/calculators#voltage-drop" },
-      { name: "Max Zs", desc: "Max permitted earth-loop impedance for a device type + rating (compare to measured).", icon: Calculator, href: "/dashboard/tools/calculators#max-zs" },
-      { name: "Adiabatic", desc: "√(I²t) ÷ k → minimum CPC size for the fault current.", icon: Calculator, href: "/dashboard/tools/calculators#adiabatic" },
-      { name: "Conduit & trunking fill", desc: "Cable cross-section against the containment space factor.", icon: Calculator, href: "/dashboard/tools/calculators#conduit-fill" },
-      { name: "Load / diversity", desc: "Connected load × diversity → assessed maximum demand.", icon: Calculator, href: "/dashboard/tools/calculators#load-diversity" },
-      { name: "R1+R2 expected", desc: "Expected R1+R2 from conductor size + length to sanity-check test results.", icon: Calculator, href: "/dashboard/tools/calculators#r1-r2" },
-      { name: "RCD disconnection time", desc: "Max permitted disconnection times for an RCD type at IΔn.", icon: Calculator, href: "/dashboard/tools/calculators#rcd-time" },
-      { name: "Lighting (lux / lumen)", desc: "Lumen method: lux × area ÷ (lumens × UF × MF) → fittings + spacing.", icon: Calculator, href: "/dashboard/tools/calculators#lighting" },
-    ],
-  },
+  { title: "Calculators", tools: CALCULATOR_TOOLS },
   {
     title: "Reports",
     tools: [
@@ -174,6 +170,17 @@ function ToolTile({ t }: { t: Tool }) {
   );
 }
 
+/** Phones: one bordered list. Wider screens: a grid of cards. */
+export function ToolGrid({ tools }: { tools: Tool[] }) {
+  return (
+    <div className="grid divide-y divide-line overflow-hidden rounded-xl border border-line sm:grid-cols-2 sm:gap-4 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0 lg:grid-cols-3 2xl:grid-cols-4">
+      {tools.map((t) => (
+        <ToolTile key={t.name} t={t} />
+      ))}
+    </div>
+  );
+}
+
 export default function ToolsCatalogView({ access }: { access: ReturnType<typeof deriveAccess> }) {
   const canSee = (t: Tool) => {
     // Every account has quotes and invoices (pay as you go, lib/packages.ts); the
@@ -193,11 +200,7 @@ export default function ToolsCatalogView({ access }: { access: ReturnType<typeof
       {groups.map((c) => (
         <section key={c.title}>
           <h2 className="mb-3 text-[12px] font-medium text-faint">{c.title}</h2>
-          <div className="grid divide-y divide-line overflow-hidden rounded-xl border border-line sm:grid-cols-2 sm:gap-4 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0 lg:grid-cols-3 2xl:grid-cols-4">
-            {c.tools.map((t) => (
-              <ToolTile key={t.name} t={t} />
-            ))}
-          </div>
+          <ToolGrid tools={c.tools} />
         </section>
       ))}
     </div>
