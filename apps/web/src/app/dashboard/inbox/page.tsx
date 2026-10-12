@@ -5,6 +5,8 @@ import InboxView from "@/components/dashboard/InboxView";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
 
 export const dynamic = "force-dynamic";
+// Create job reads the email with the AI and saves its photos onto the job (job-from-email).
+export const maxDuration = 60;
 
 export default async function InboxPage({
   searchParams,

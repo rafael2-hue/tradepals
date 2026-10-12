@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
-import { listJobs, listStaff, type StaffLite } from "@/lib/jobs";
+import { listJobs } from "@/lib/jobs";
 import { resolveCustomerName } from "@/lib/job-customer";
 
 /** Owner's jobs as {id, label} for the Inbox "Link to job" picker (WEB-190). */
@@ -12,13 +12,6 @@ export async function listLinkableJobs(): Promise<{ id: string; label: string }[
   if (!ctx) return [];
   const jobs = await listJobs(ctx);
   return jobs.map((j) => ({ id: j.id, label: j.customer || j.address || "Job" }));
-}
-
-/** Assignable staff for the "create job from email" flow (WEB-190) — [] if not an admin. */
-export async function listAssignableStaff(): Promise<StaffLite[]> {
-  const { ctx } = await getAuthContext();
-  if (!ctx) return [];
-  return listStaff(ctx);
 }
 
 /**

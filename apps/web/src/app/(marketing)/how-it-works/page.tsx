@@ -26,8 +26,8 @@ import { PLATFORM_FEE_PCT } from "@/lib/fees";
  *  • Gmail connect + one-thread-per-job + the needs-linking queue —
  *    `src/components/dashboard/InboxView.tsx:971`, `src/lib/inbox.ts:13-34`,
  *    `src/app/dashboard/inbox/link-actions.ts:209-229`
- *  • Email → job is the guided JobSetupModal — `InboxView.tsx:683`,
- *    `src/components/dashboard/JobSetupModal.tsx:39-53`
+ *  • Email → job is one tap: the AI reads the thread and fills in the customer and
+ *    the work — `src/app/dashboard/inbox/job-from-email.ts`
  *  • Saving the official quote sets `work_status: "quoted"` —
  *    `src/app/dashboard/quotes/actions.ts:62-74`
  *  • Money-blind staff: the money columns are not read — `src/lib/jobs.ts`

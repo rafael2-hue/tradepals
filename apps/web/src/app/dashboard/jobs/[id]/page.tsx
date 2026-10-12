@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronDown } from "@/lib/icons";
+import { ChevronDown, Mail } from "@/lib/icons";
 import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { getJob, getJobEvents, getLinkedCerts, listStaff, listAccountMembers, listLinkableCerts } from "@/lib/jobs";
@@ -15,6 +15,7 @@ import { updateJobFields } from "@/app/dashboard/jobs/actions";
 import { listContactsLite } from "@/lib/customers";
 import { listProjects } from "@/lib/projects";
 import { getAuthoredNotes } from "@/lib/job-notes";
+import { getLinkedEmailsForJob } from "@/lib/email-links";
 import JobActions from "@/components/dashboard/JobActions";
 import JobActivity from "@/components/dashboard/JobActivity";
 import JobNotes from "@/components/dashboard/JobNotes";
@@ -95,7 +96,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   if (!ctx) return null;
   const access = deriveAccess(ctx);
 
-  const [job, events, certs, staff, members, contacts, authoredNotes, linkableCerts, jobDocs, projects] =
+  const [job, events, certs, staff, members, contacts, authoredNotes, linkableCerts, jobDocs, projects, emails] =
     await Promise.all([
       getJob(id),
       getJobEvents(id),
@@ -107,6 +108,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       listLinkableCerts(),
       listJobAttachments(id),
       listProjects(ctx), // feeds the Project property row (WEB-222, restored by WEB-447)
+      getLinkedEmailsForJob(id), // the email(s) it came from or was linked to (WEB-190)
     ]);
 
   if (!job) {
@@ -340,6 +342,28 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   </section>
                   {SOURCE_LINE[(job.source ?? "").toLowerCase()] ? (
                     <p className="text-[12px] text-faint">{SOURCE_LINE[(job.source ?? "").toLowerCase()]}</p>
+                  ) : null}
+                  {/* The email(s) the job came from or was linked to — each opens its
+                      conversation in the Inbox (attachments and all). */}
+                  {emails.length ? (
+                    <ul className="space-y-1">
+                      {emails.map((e) => (
+                        <li key={e.id} className="flex min-w-0 items-center gap-1.5 text-[12px] text-faint">
+                          <Mail className="h-3.5 w-3.5 shrink-0" />
+                          <span className="shrink-0">From an email:</span>
+                          {e.threadId ? (
+                            <Link
+                              href={`/dashboard/inbox?open=${encodeURIComponent(`mail:${e.threadId}`)}`}
+                              className="min-w-0 truncate text-muted underline-offset-2 hover:text-ink hover:underline"
+                            >
+                              {e.subject?.trim() || "(no subject)"}
+                            </Link>
+                          ) : (
+                            <span className="min-w-0 truncate text-muted">{e.subject?.trim() || "(no subject)"}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   ) : null}
                 </div>
               }

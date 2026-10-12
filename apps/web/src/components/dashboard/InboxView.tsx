@@ -32,7 +32,8 @@ import { sanitizeEmailHtml } from "@/lib/sanitize-email";
 import { signalInboxUnread } from "@/lib/inbox-events";
 import { RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
 import ComposeModal from "./ComposeModal";
-import JobSetupModal, { type EmailSeed } from "./JobSetupModal";
+import { createJobFromEmail } from "@/app/dashboard/inbox/job-from-email";
+import { toast } from "@/lib/toast";
 import PageHeader from "./PageHeader";
 import Avatar from "./Avatar";
 import type { InboxSource, InboxThread } from "@/lib/inbox";
@@ -274,7 +275,8 @@ export default function InboxView({
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const replyFileRef = useRef<HTMLInputElement>(null);
   const [linkJobs, setLinkJobs] = useState<{ id: string; label: string }[]>([]); // "Link to job" picker (WEB-190)
-  const [jobSetup, setJobSetup] = useState<EmailSeed | null>(null); // guided "create job from email" (WEB-190)
+  // Email → job in one tap: the AI reads the thread and the job page opens (WEB-190 v2).
+  const [creatingJob, setCreatingJob] = useState(false);
   // Auto-link + orphan recovery (WEB-257): per-thread link status + a "needs linking" filter.
   const [linkMap, setLinkMap] = useState<Record<string, EmailLinkState>>({});
   const [needsLinkingOnly, setNeedsLinkingOnly] = useState(false);
@@ -709,19 +711,40 @@ export default function InboxView({
     });
   }
 
-  function createJobFromActiveEmail() {
+  /**
+   * Create job (founder, 12 Oct 2026): one tap. The AI reads the whole thread — customer,
+   * phone, address, a short title, what they want — the job is made with it, the email
+   * is linked and the customer's photos are saved on it, and the job page opens to check
+   * (every field there is editable). No form in between.
+   */
+  async function createJobFromActiveEmail() {
     const m = activeEmailMeta();
-    if (!m || !m.messageId) return;
-    // Open the guided job-setup flow (WEB-190) — no more dead-end on the quote page.
-    setJobSetup({
-      messageId: m.messageId,
-      threadId: m.threadId,
-      fromEmail: m.fromEmail,
-      fromName: m.fromName,
-      subject: m.subject,
-      snippet: m.snippet,
-      attachments: m.attachments,
-    });
+    if (!m || !m.messageId || creatingJob) return;
+    setCreatingJob(true);
+    try {
+      const res = await createJobFromEmail({
+        messageId: m.messageId,
+        threadId: m.threadId ?? null,
+        fromName: m.fromName,
+        fromEmail: m.fromEmail,
+        subject: m.subject,
+        snippet: m.snippet,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(
+        res.files
+          ? `Job created, with ${res.files} file${res.files === 1 ? "" : "s"} from the email. Check the details.`
+          : "Job created from the email. Check the details.",
+      );
+      router.push(`/dashboard/jobs/${res.jobId}`);
+    } catch {
+      toast.error("Couldn't create the job. Try again.");
+    } finally {
+      setCreatingJob(false);
+    }
   }
 
   const folderSeg = (f: (typeof FOLDERS)[number]) => (
@@ -1190,9 +1213,12 @@ export default function InboxView({
                     <button
                       type="button"
                       onClick={createJobFromActiveEmail}
-                      className="mr-1 flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-[13px] font-semibold text-white hover:bg-primary-hover lg:h-8 lg:text-[12px]"
+                      disabled={creatingJob}
+                      aria-busy={creatingJob}
+                      className="mr-1 flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-80 lg:h-8 lg:text-[12px]"
                     >
-                      <Plus className="h-3.5 w-3.5" /> Create job
+                      {creatingJob ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                      {creatingJob ? "Creating…" : "Create job"}
                     </button>
                   )}
                   <button
@@ -1224,7 +1250,7 @@ export default function InboxView({
                             ))
                           )}
                         </CMSub>
-                        <CMItem icon={Plus} onSelect={createJobFromActiveEmail}>
+                        <CMItem icon={Plus} onSelect={createJobFromActiveEmail} disabled={creatingJob}>
                           Create job from email
                         </CMItem>
                         <CMItem icon={Archive} onSelect={() => emailAction(active, "archive")}>
@@ -1351,7 +1377,6 @@ export default function InboxView({
       </div>
 
       {composing ? <ComposeModal onClose={() => setComposing(false)} onSent={() => void refresh()} /> : null}
-      {jobSetup ? <JobSetupModal email={jobSetup} onClose={() => setJobSetup(null)} /> : null}
     </div>
   );
 }
