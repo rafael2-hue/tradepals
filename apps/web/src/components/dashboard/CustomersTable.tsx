@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Copy, Trash2, Star, Archive, Link, ArrowUpDown, Download, X, Tag, Merge } from "@/lib/icons";
+import { ArrowRight, CheckCircle, Copy, Trash2, Star, Archive, Link, ArrowUpDown, Download, X, Tag, Merge } from "@/lib/icons";
 import {
   deleteContact,
   duplicateContact,
@@ -17,7 +17,7 @@ import { useCustomersFilter } from "./CustomersFilter";
 import { toast } from "@/lib/toast";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
 import { customersColumns } from "@/lib/table-columns";
-import { T_TABLE, T_WRAP, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
+import { T_TABLE, T_WRAP, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, BULK_BAR, selCell, tapSelects, checkboxClass, rowClass } from "@/lib/table";
 
 function gbp(n: number): string {
   return new Intl.NumberFormat("en-GB", {
@@ -116,12 +116,22 @@ export default function CustomersTable() {
       toast.success(`Archived ${actionable.length} customer${actionable.length === 1 ? "" : "s"}`);
     });
   }
+  // The toast says what actually went: a customer the database won't let go stays.
   function bulkDelete() {
-    if (!confirm(`Delete ${actionable.length} customer${actionable.length === 1 ? "" : "s"}? This can't be undone.`)) return;
+    const word = (n: number) => `${n} customer${n === 1 ? "" : "s"}`;
+    const total = actionable.length;
+    if (!confirm(`Delete ${word(total)}? This can't be undone.`)) return;
     start(async () => {
-      await Promise.all(actionable.map((c) => deleteContact(c.contactId!)));
-      setSelected(new Set());
-      router.refresh();
+      try {
+        const results = await Promise.all(actionable.map((c) => deleteContact(c.contactId!)));
+        const done = results.filter((r) => !r.error).length;
+        setSelected(new Set());
+        router.refresh();
+        if (done === total) toast.success(`Deleted ${word(done)}`);
+        else toast.error(done ? `Deleted ${done} of ${word(total)}. ${total - done} couldn't be deleted.` : results.find((r) => r.error)?.error ?? "Couldn't delete those customers.");
+      } catch {
+        toast.error("Couldn't delete those customers. Check your connection and try again.");
+      }
     });
   }
   function bulkTag() {
@@ -204,13 +214,18 @@ export default function CustomersTable() {
           header's Filter & view sliders toggle (CustomersActions). Table hugs the top. */}
       {/* Bulk-action bar (WEB-384) — appears when ≥1 row is selected. */}
       {hasSelection ? (
-        <div className="mb-3 flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-canvas px-4 py-2.5">
+        <div className={BULK_BAR}>
           <span className="text-[13px] font-medium text-ink">
             {selected.size} selected
             {actionable.length !== selected.size ? (
               <span className="ml-1 font-normal text-faint">({actionable.length} editable)</span>
             ) : null}
           </span>
+          {!allSelected ? (
+            <button onClick={toggleAll} disabled={pending} className={`${BULK_BTN} lg:hidden`}>
+              <CheckCircle className="h-3.5 w-3.5" /> Select all
+            </button>
+          ) : null}
           <button onClick={bulkTag} disabled={pending || actionable.length === 0} className={BULK_BTN}>
             <Tag className="h-3.5 w-3.5" /> Add tag
           </button>
@@ -243,7 +258,7 @@ export default function CustomersTable() {
       <table className={T_TABLE}>
         <thead>
           <tr className="group text-faint">
-            <th className={SEL_CELL}>
+            <th className={selCell(hasSelection)}>
               <input
                 type="checkbox"
                 checked={allSelected}
@@ -295,6 +310,9 @@ export default function CustomersTable() {
                   <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/customers/${encodeURIComponent(c.key)}`)}>
                     Open
                   </CMItem>
+                  <CMItem icon={CheckCircle} onSelect={() => toggleRow(c.key)}>
+                    {isSel ? "Deselect" : "Select"}
+                  </CMItem>
                   {c.contactId ? (
                     <>
                       <CMSep />
@@ -331,10 +349,12 @@ export default function CustomersTable() {
               return (
                 <RowMenu key={c.key} menu={rowMenu} width={210}>
                   <tr
-                    onClick={() => router.push(`/dashboard/customers/${encodeURIComponent(c.key)}`)}
+                    onClick={() =>
+                      tapSelects(hasSelection) ? toggleRow(c.key) : router.push(`/dashboard/customers/${encodeURIComponent(c.key)}`)
+                    }
                     className={rowClass(isSel)}
                   >
-                    <td className={SEL_CELL} onClick={(e) => e.stopPropagation()}>
+                    <td className={selCell(hasSelection)} onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={isSel}

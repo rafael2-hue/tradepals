@@ -56,7 +56,10 @@ export default function CustomerRecordMenu({
   function remove() {
     start(async () => {
       const r = await deleteContact(contactId);
-      if (!r.error) router.push("/dashboard/customers");
+      if (r.error) {
+        setConfirming(false);
+        toast.error(r.error);
+      } else router.push("/dashboard/customers");
     });
   }
 

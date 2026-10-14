@@ -204,8 +204,15 @@ export async function deleteContact(id: string): Promise<{ error: string | null 
   const supabase = await createClient();
   // Unlink jobs first so we don't trip the FK; the jobs keep their denormalised fields.
   await supabase.from("jobs").update({ contact_id: null }).eq("contact_id", id).eq("electrician_id", ctx.userId);
-  const { error } = await supabase.from("contacts").delete().eq("id", id).eq("electrician_id", ctx.userId);
+  const { data, error } = await supabase
+    .from("contacts")
+    .delete()
+    .eq("id", id)
+    .eq("electrician_id", ctx.userId)
+    .select("id");
   if (error) return { error: error.message };
+  // A 0-row delete is a refusal (not this account's customer, or already gone), not a success.
+  if (!data?.length) return { error: "Couldn't delete — this customer may have been removed, or you don't have access to it." };
   revalidatePath("/dashboard/customers");
   return { error: null };
 }

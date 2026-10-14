@@ -2,10 +2,10 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown, X, Check, ArrowRight, Circle, Users, BarChart3, Calendar, Copy, Tag, Star, Archive, Link, Trash2 } from "@/lib/icons";
+import { ArrowUpDown, X, Check, CheckCircle, ArrowRight, Circle, Users, BarChart3, Calendar, Copy, Tag, Star, Archive, Link, Trash2, Download, CreditCard } from "@/lib/icons";
 import { JOB_STATUS_META, JOB_STATUS_ORDER, pickableStatuses, type JobRow, type JobStatus } from "@/lib/jobs-types";
 import { StatusBadge, PriorityBadge, LabelChip, type PriorityLevel } from "./StatusBadge";
-import { markComplete, markPaid, reassignJob, setJobStatus, updateJobMeta, duplicateJob, deleteJob, setJobFavourite, setJobArchived } from "@/app/dashboard/jobs/actions";
+import { markComplete, markPaid, reassignJob, setJobStatus, updateJobMeta, duplicateJob, deleteJob, deleteJobs, setJobFavourite, setJobArchived } from "@/app/dashboard/jobs/actions";
 import { Menu, MenuButton, MenuItems } from "./Menu";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep, useCMClose } from "./ContextMenu";
 import { buttonClass } from "./Button";
@@ -14,7 +14,7 @@ import { useJobsFilter } from "./JobsFilter";
 import { toast } from "@/lib/toast";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
 import { jobsColumns } from "@/lib/table-columns";
-import { T_TABLE, T_WRAP, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
+import { T_TABLE, T_WRAP, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, BULK_BAR, selCell, tapSelects, checkboxClass, rowClass } from "@/lib/table";
 
 const PICK_ITEM = "flex w-full items-center justify-between gap-2 px-4 py-2 text-[13px] text-muted hover:bg-canvas hover:text-ink";
 const PRIORITIES: { label: string; level: PriorityLevel }[] = [
@@ -241,6 +241,54 @@ export default function JobsTable() {
       router.refresh();
     });
   }
+  const jobsWord = (n: number) => `${n} ${n === 1 ? "job" : "jobs"}`;
+  function bulkArchive() {
+    const ids = [...selected];
+    startBulk(async () => {
+      const results = await Promise.all(ids.map((id) => setJobArchived(id, true)));
+      const done = results.filter((r) => !r.error).length;
+      setSelected(new Set());
+      router.refresh();
+      if (done === ids.length) toast.success(`Archived ${jobsWord(done)}`);
+      else toast.error(`Archived ${done} of ${jobsWord(ids.length)}. Try the rest again.`);
+    });
+  }
+  // Delete what's selected (founder, 14 Oct 2026) — one call for the lot, and the toast
+  // says what actually went.
+  function bulkDelete() {
+    const ids = [...selected];
+    if (!confirm(`Delete ${jobsWord(ids.length)}? This can't be undone.`)) return;
+    startBulk(async () => {
+      try {
+        const r = await deleteJobs(ids);
+        setSelected(new Set());
+        router.refresh();
+        if (r.error) toast.error(r.error);
+        else if (r.failed) toast.error(`Deleted ${r.deleted} of ${jobsWord(ids.length)}. ${r.failed} couldn't be deleted.`);
+        else toast.success(`Deleted ${jobsWord(r.deleted)}`);
+      } catch {
+        toast.error("Couldn't delete those jobs. Check your connection and try again.");
+      }
+    });
+  }
+  function deleteOne(id: string) {
+    if (!confirm("Delete this job? This can't be undone.")) return;
+    startBulk(async () => {
+      try {
+        const r = await deleteJob(id);
+        setSelected((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+        router.refresh();
+        if (r.error) toast.error(r.error);
+        else toast.success("Job deleted");
+      } catch {
+        toast.error("Couldn't delete that job. Check your connection and try again.");
+      }
+    });
+  }
 
   // ── Board / kanban (WEB-47/188) — drag a card to any column to set its status ──
   function handleDrop(target: JobStatus) {
@@ -257,14 +305,20 @@ export default function JobsTable() {
     <div>
       {/* Bulk-action bar (WEB-48) */}
       {view === "list" && selected.size > 0 ? (
-        <div className="mb-3 flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-canvas px-4 py-2.5">
+        <div className={BULK_BAR}>
           <span className="text-[13px] font-medium text-ink">{selected.size} selected</span>
+          {/* Phones have no header checkbox, so the bar offers it. */}
+          {!allSelected ? (
+            <button onClick={toggleAll} disabled={pending} className={`${buttonClass("utility")} lg:hidden`}>
+              <CheckCircle className="h-3.5 w-3.5" /> Select all
+            </button>
+          ) : null}
           <button
             onClick={() => runBulk(markComplete)}
             disabled={pending}
             className={buttonClass("utility")}
           >
-            Mark complete
+            <Check className="h-3.5 w-3.5" /> Mark complete
           </button>
           {canViewMoney ? (
             <button
@@ -272,7 +326,7 @@ export default function JobsTable() {
               disabled={pending}
               className={buttonClass("utility")}
             >
-              Mark as paid
+              <CreditCard className="h-3.5 w-3.5" /> Mark as paid
             </button>
           ) : null}
           <button
@@ -280,8 +334,22 @@ export default function JobsTable() {
             disabled={pending}
             className={buttonClass("utility")}
           >
-            Export selected
+            <Download className="h-3.5 w-3.5" /> Export
           </button>
+          {isAdmin ? (
+            <button onClick={bulkArchive} disabled={pending} className={buttonClass("utility")}>
+              <Archive className="h-3.5 w-3.5" /> Archive
+            </button>
+          ) : null}
+          {isAdmin ? (
+            <button
+              onClick={bulkDelete}
+              disabled={pending}
+              className={`${buttonClass("utility")} text-red-600 hover:bg-red-50`}
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete
+            </button>
+          ) : null}
           <button
             onClick={() => setSelected(new Set())}
             className="ml-auto flex items-center gap-1 text-[13px] text-muted hover:text-ink"
@@ -360,7 +428,7 @@ export default function JobsTable() {
                 <tr className="group text-faint">
                   {/* WEB-419 — tight leading checkbox column; the select-all is invisible until
                       the header is hovered (or once any row is selected), like the mock. */}
-                  <th className={SEL_CELL}>
+                  <th className={selCell(hasSelection)}>
                     <input
                       type="checkbox"
                       checked={allSelected}
@@ -412,6 +480,10 @@ export default function JobsTable() {
                       <>
                         <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/jobs/${r.id}`)}>
                           Open
+                        </CMItem>
+                        {/* On a phone this is how selecting starts: long-press, Select. */}
+                        <CMItem icon={CheckCircle} onSelect={() => toggleRow(r.id)}>
+                          {selected.has(r.id) ? "Deselect" : "Select"}
                         </CMItem>
                         <CMSub icon={Circle} label="Status" preview={JOB_STATUS_META[r.status].label}>
                           {pickableStatuses(canViewMoney).map((s) => (
@@ -469,9 +541,7 @@ export default function JobsTable() {
                             <CMItem
                               icon={Trash2}
                               danger
-                              onSelect={() => {
-                                if (confirm("Delete this job? This can't be undone.")) run(() => deleteJob(r.id));
-                              }}
+                              onSelect={() => deleteOne(r.id)}
                             >
                               Delete
                             </CMItem>
@@ -482,10 +552,10 @@ export default function JobsTable() {
                     return (
                       <RowMenu key={r.id} menu={rowMenu} width={210}>
                       <tr
-                        onClick={() => router.push(`/dashboard/jobs/${r.id}`)}
+                        onClick={() => (tapSelects(hasSelection) ? toggleRow(r.id) : router.push(`/dashboard/jobs/${r.id}`))}
                         className={rowClass(selected.has(r.id))}
                       >
-                        <td className={SEL_CELL} onClick={(e) => e.stopPropagation()}>
+                        <td className={selCell(hasSelection)} onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             checked={selected.has(r.id)}

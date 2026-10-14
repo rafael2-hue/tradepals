@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, ArrowRight, Circle, Copy, Check, Trash2, Download, X } from "@/lib/icons";
+import { FileText, ArrowRight, Circle, Copy, Check, CheckCircle, Trash2, Download, X } from "@/lib/icons";
 import { StatusBadge } from "./StatusBadge";
 import { RowMenu, RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
 import { buttonClass } from "./Button";
@@ -10,7 +10,7 @@ import { setCertificateStatus, deleteCertificate } from "@/app/dashboard/certifi
 import { toast } from "@/lib/toast";
 import { useCertsFilter } from "./CertificatesFilter";
 import { CERT_TYPE_META, CERT_STATUS_META, CERT_OUTCOME_META, certDisplayName, type CertStatus } from "@/lib/certificates-types";
-import { T_TABLE, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
+import { T_TABLE, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, BULK_BAR, selCell, tapSelects, checkboxClass, rowClass } from "@/lib/table";
 
 function shortDate(s: string | null): string {
   return s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -69,6 +69,24 @@ export default function CertificatesTable() {
       router.refresh();
     });
   }
+  // The toast says what actually went: a certificate the database won't let go stays.
+  function bulkDelete() {
+    const ids = [...selected];
+    const word = (n: number) => `${n} certificate${n === 1 ? "" : "s"}`;
+    if (!confirm(`Delete ${word(ids.length)}? This can't be undone.`)) return;
+    start(async () => {
+      try {
+        const results = await Promise.all(ids.map((id) => deleteCertificate(id)));
+        const done = results.filter((r) => !r.error).length;
+        setSelected(new Set());
+        router.refresh();
+        if (done === ids.length) toast.success(`Deleted ${word(done)}`);
+        else toast.error(done ? `Deleted ${done} of ${word(ids.length)}. ${ids.length - done} couldn't be deleted.` : results.find((r) => r.error)?.error ?? "Couldn't delete those certificates.");
+      } catch {
+        toast.error("Couldn't delete those certificates. Check your connection and try again.");
+      }
+    });
+  }
   function exportSelected() {
     const headers = ["Client", "Type", "Status", "Outcome", "Inspection"];
     const lines = selectedRows.map((r) =>
@@ -96,8 +114,13 @@ export default function CertificatesTable() {
     <div>
       {/* Bulk-action bar (WEB-384) — appears when ≥1 row is selected. */}
       {hasSelection ? (
-        <div className="mb-3 flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-canvas px-4 py-2.5">
+        <div className={BULK_BAR}>
           <span className="text-[13px] font-medium text-ink">{selected.size} selected</span>
+          {!allSelected ? (
+            <button onClick={toggleAll} disabled={pending} className={`${BULK_BTN} lg:hidden`}>
+              <CheckCircle className="h-3.5 w-3.5" /> Select all
+            </button>
+          ) : null}
           <button onClick={() => runBulk((id) => setCertificateStatus(id, "in_progress"))} disabled={pending} className={BULK_BTN}>
             <Circle className="h-3.5 w-3.5" /> In progress
           </button>
@@ -108,10 +131,7 @@ export default function CertificatesTable() {
             <Download className="h-3.5 w-3.5" /> Export
           </button>
           <button
-            onClick={() => {
-              if (confirm(`Delete ${selected.size} certificate${selected.size === 1 ? "" : "s"}? This can't be undone.`))
-                runBulk((id) => deleteCertificate(id));
-            }}
+            onClick={bulkDelete}
             disabled={pending}
             className={`${BULK_BTN} text-red-600 hover:bg-red-50`}
           >
@@ -125,7 +145,7 @@ export default function CertificatesTable() {
       <table className={T_TABLE}>
         <thead>
           <tr className="group text-faint">
-            <th className={SEL_CELL}>
+            <th className={selCell(hasSelection)}>
               <input
                 type="checkbox"
                 checked={allSelected}
@@ -161,6 +181,9 @@ export default function CertificatesTable() {
                   <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/certificates/${r.id}`)}>
                     Open
                   </CMItem>
+                  <CMItem icon={CheckCircle} onSelect={() => toggleRow(r.id)}>
+                    {isSel ? "Deselect" : "Select"}
+                  </CMItem>
                   <CMSub icon={Circle} label="Status" preview={CERT_STATUS_META[r.status].label}>
                     {(["in_progress", "completed"] as CertStatus[]).map((s) => (
                       <CMItem key={s} onSelect={() => run(() => setCertificateStatus(r.id, s))}>
@@ -189,10 +212,10 @@ export default function CertificatesTable() {
               return (
                 <RowMenu key={r.id} menu={rowMenu} width={210}>
                   <tr
-                    onClick={() => router.push(`/dashboard/certificates/${r.id}`)}
+                    onClick={() => (tapSelects(hasSelection) ? toggleRow(r.id) : router.push(`/dashboard/certificates/${r.id}`))}
                     className={rowClass(isSel)}
                   >
-                    <td className={SEL_CELL} onClick={(e) => e.stopPropagation()}>
+                    <td className={selCell(hasSelection)} onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={isSel}

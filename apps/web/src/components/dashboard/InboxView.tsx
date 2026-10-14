@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X, Paperclip, Download, Toolbox, Plus, Check } from "@/lib/icons";
+import { ArrowLeft, Mail, Loader2, StickyNote, FolderKanban, RefreshCw, Star, Archive, Trash2, Pencil, ArrowSquareOut, Search, X, Paperclip, Download, Toolbox, Plus, Check, CheckCircle } from "@/lib/icons";
 import { markThreadRead, markAllRead, replyToJob, markNotificationsRead } from "@/app/dashboard/inbox/actions";
 import {
   gmailConnectUrl,
@@ -30,7 +30,8 @@ import { addProjectComment } from "@/app/dashboard/projects/comment-actions";
 import type { ProjectInboxThread } from "@/lib/project-comments";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email";
 import { signalInboxUnread } from "@/lib/inbox-events";
-import { RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
+import { RowMenu, RowDots, CMItem, CMSub, CMSep } from "./ContextMenu";
+import { tapSelects } from "@/lib/table";
 import ComposeModal from "./ComposeModal";
 import { createJobFromEmail } from "@/app/dashboard/inbox/job-from-email";
 import { toast } from "@/lib/toast";
@@ -945,10 +946,12 @@ export default function InboxView({
             ) : (
               visible.map((t) => {
                 const selected = selectedEmails.has(t.key);
-                return (
+                const row = (
                   <div
                     key={t.key}
-                    onClick={() => openThread(t)}
+                    onClick={() =>
+                      t.kind === "email" && tapSelects(selectedEmails.size > 0) ? toggleEmailSelect(t.key) : openThread(t)
+                    }
                     role="button"
                     tabIndex={0}
                     className={`group/row flex w-full cursor-pointer items-start gap-2 px-4 py-3 text-left transition-colors lg:py-2.5 ${
@@ -962,7 +965,7 @@ export default function InboxView({
                         onChange={() => toggleEmailSelect(t.key)}
                         onClick={(e) => e.stopPropagation()}
                         aria-label="Select email"
-                        className={`mt-1 h-3.5 w-3.5 shrink-0 cursor-pointer accent-ink transition-opacity ${
+                        className={`mt-1 h-3.5 w-3.5 shrink-0 cursor-pointer accent-ink transition-opacity max-lg:h-4 max-lg:w-4 ${
                           selected || selectedEmails.size > 0 ? "opacity-100" : "max-lg:hidden opacity-0 group-hover/row:opacity-100"
                         }`}
                       />
@@ -991,6 +994,31 @@ export default function InboxView({
                       </div>
                     </div>
                   </div>
+                );
+                // An email's menu (right-click, or long-press on a phone) — on a phone it's
+                // where selecting starts.
+                return t.kind === "email" ? (
+                  <RowMenu
+                    key={t.key}
+                    width={190}
+                    menu={
+                      <>
+                        <CMItem icon={CheckCircle} onSelect={() => toggleEmailSelect(t.key)}>
+                          {selected ? "Deselect" : "Select"}
+                        </CMItem>
+                        <CMItem icon={Archive} onSelect={() => emailAction(t, "archive")}>
+                          Archive
+                        </CMItem>
+                        <CMItem icon={Trash2} danger onSelect={() => emailAction(t, "trash")}>
+                          Delete
+                        </CMItem>
+                      </>
+                    }
+                  >
+                    {row}
+                  </RowMenu>
+                ) : (
+                  row
                 );
               })
             )}

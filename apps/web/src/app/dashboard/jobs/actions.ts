@@ -309,12 +309,49 @@ export async function updateJobFields(
 
 /** Delete a job (WEB-213). RLS restricts this to the owner. */
 export async function deleteJob(jobId: string): Promise<{ error: string | null }> {
+  const r = await deleteJobs([jobId]);
+  return { error: r.error ?? (r.deleted ? null : "Couldn't delete this job.") };
+}
+
+/**
+ * Delete several jobs at once (the Jobs list's bulk bar; founder, 14 Oct 2026) — and the
+ * one-job delete above. Owner/admin only (WEB-413), and the database lets only the
+ * account owner remove a job ("Users can delete own jobs"), so it counts what actually
+ * went rather than trusting a silent 0-row delete. Each batch goes in one statement; if
+ * the database refuses a batch, its jobs go one by one so the rest still delete.
+ */
+export async function deleteJobs(
+  jobIds: string[],
+): Promise<{ deleted: number; failed: number; error: string | null }> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return { deleted: 0, failed: jobIds.length, error: "You're not signed in." };
+  if (!deriveAccess(ctx).isAdmin) return { deleted: 0, failed: jobIds.length, error: "You don't have permission to delete jobs." };
+  const ids = [...new Set(jobIds.filter(Boolean))];
+  if (!ids.length) return { deleted: 0, failed: 0, error: null };
+
   const supabase = await createClient();
-  const { error } = await supabase.from("jobs").delete().eq("id", jobId);
-  if (error) return { error: error.message };
-  revalidatePath("/dashboard/jobs");
-  revalidatePath("/dashboard");
-  return { error: null };
+  let deleted = 0;
+  for (let i = 0; i < ids.length; i += 100) {
+    const batch = ids.slice(i, i + 100);
+    const all = await supabase.from("jobs").delete().in("id", batch).select("id");
+    if (!all.error) {
+      deleted += all.data?.length ?? 0;
+      continue;
+    }
+    for (const id of batch) {
+      const one = await supabase.from("jobs").delete().eq("id", id).select("id");
+      if (!one.error) deleted += one.data?.length ?? 0;
+    }
+  }
+  if (deleted) {
+    revalidatePath("/dashboard/jobs");
+    revalidatePath("/dashboard");
+  }
+  const failed = ids.length - deleted;
+  if (failed && !deleted && ctx.role !== "owner") {
+    return { deleted, failed, error: "Only the account owner can delete jobs." };
+  }
+  return { deleted, failed, error: null };
 }
 
 /** Favourite / archive a job (WEB-251) — row-menu standard actions. */

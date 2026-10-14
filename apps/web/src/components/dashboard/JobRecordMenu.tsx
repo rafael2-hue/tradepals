@@ -37,7 +37,10 @@ export default function JobRecordMenu({ jobId }: { jobId: string }) {
   function remove() {
     start(async () => {
       const r = await deleteJob(jobId);
-      if (!r.error) router.push("/dashboard/jobs");
+      if (r.error) {
+        setConfirming(false);
+        toast.error(r.error);
+      } else router.push("/dashboard/jobs");
     });
   }
 

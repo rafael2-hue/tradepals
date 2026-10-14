@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown, ArrowRight, Circle, Copy, Trash2, Check, Star, Archive, Link, Download, X } from "@/lib/icons";
+import { ArrowUpDown, ArrowRight, Circle, Copy, Trash2, Check, CheckCircle, Star, Archive, Link, Download, X } from "@/lib/icons";
 import { PROJECT_STATUS_META, PROJECT_STATUSES, type ProjectRow } from "@/lib/projects-types";
 import { updateProjectStatus, deleteProject, duplicateProject, setProjectFavourite, setProjectArchived } from "@/app/dashboard/projects/actions";
 import { StatusBadge } from "./StatusBadge";
@@ -13,7 +13,7 @@ import { toast } from "@/lib/toast";
 import { useAuth } from "./AuthProvider";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
 import { PROJECT_COLUMNS } from "@/lib/table-columns";
-import { T_TABLE, T_WRAP, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, SEL_CELL, checkboxClass, rowClass } from "@/lib/table";
+import { T_TABLE, T_WRAP, TH, TH_LEAD, TD, TD_LEAD, ICON_CELL, BULK_BAR, selCell, tapSelects, checkboxClass, rowClass } from "@/lib/table";
 
 /** Copy an absolute app link to the clipboard (row-menu "Copy link"). */
 function copyLink(path: string) {
@@ -87,6 +87,24 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
       router.refresh();
     });
   }
+  // The toast says what actually went: a project the database won't let go stays.
+  function bulkDelete() {
+    const ids = [...selected];
+    const word = (n: number) => `${n} project${n === 1 ? "" : "s"}`;
+    if (!confirm(`Delete ${word(ids.length)}? This can't be undone.`)) return;
+    start(async () => {
+      try {
+        const results = await Promise.all(ids.map((id) => deleteProject(id)));
+        const done = results.filter((r) => !r.error).length;
+        setSelected(new Set());
+        router.refresh();
+        if (done === ids.length) toast.success(`Deleted ${word(done)}`);
+        else toast.error(done ? `Deleted ${done} of ${word(ids.length)}. ${ids.length - done} couldn't be deleted.` : results.find((r) => r.error)?.error ?? "Couldn't delete those projects.");
+      } catch {
+        toast.error("Couldn't delete those projects. Check your connection and try again.");
+      }
+    });
+  }
   function exportSelected() {
     const headers = ["Project", "Customer", "Status", "Jobs", "Members", "Updated"];
     const lines = selectedRows.map((r) =>
@@ -130,8 +148,13 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
           header's Display sliders toggle (ProjectsToolbar). Table hugs the top. */}
       {/* Bulk-action bar (WEB-384) — appears when ≥1 row is selected. */}
       {hasSelection ? (
-        <div className="mb-3 flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-canvas px-4 py-2.5">
+        <div className={BULK_BAR}>
           <span className="text-[13px] font-medium text-ink">{selected.size} selected</span>
+          {!allSelected ? (
+            <button onClick={toggleAll} disabled={pending} className={`${BULK_BTN} lg:hidden`}>
+              <CheckCircle className="h-3.5 w-3.5" /> Select all
+            </button>
+          ) : null}
           <Menu>
             <MenuButton title="Set status" className={BULK_BTN}>
               <Circle className="h-3.5 w-3.5" /> Set status
@@ -158,10 +181,7 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
           ) : null}
           {isAdmin ? (
             <button
-              onClick={() => {
-                if (confirm(`Delete ${selected.size} project${selected.size === 1 ? "" : "s"}? This can't be undone.`))
-                  runBulk((id) => deleteProject(id));
-              }}
+              onClick={bulkDelete}
               disabled={pending}
               className={`${BULK_BTN} text-red-600 hover:bg-red-50`}
             >
@@ -179,7 +199,7 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
         <table className={T_TABLE}>
           <thead>
             <tr className="group text-faint">
-              <th className={SEL_CELL}>
+              <th className={selCell(hasSelection)}>
                 <input
                   type="checkbox"
                   checked={allSelected}
@@ -223,6 +243,9 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                     <CMItem icon={ArrowRight} onSelect={() => router.push(`/dashboard/projects/${r.id}`)}>
                       Open
                     </CMItem>
+                    <CMItem icon={CheckCircle} onSelect={() => toggleRow(r.id)}>
+                      {isSel ? "Deselect" : "Select"}
+                    </CMItem>
                     <CMSub icon={Circle} label="Status" preview={PROJECT_STATUS_META[r.status].label}>
                       {PROJECT_STATUSES.map((s) => (
                         <CMItem key={s} onSelect={() => run(() => updateProjectStatus(r.id, s))}>
@@ -265,10 +288,10 @@ export default function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                 return (
                   <RowMenu key={r.id} menu={rowMenu} width={210}>
                   <tr
-                    onClick={() => router.push(`/dashboard/projects/${r.id}`)}
+                    onClick={() => (tapSelects(hasSelection) ? toggleRow(r.id) : router.push(`/dashboard/projects/${r.id}`))}
                     className={rowClass(isSel)}
                   >
-                    <td className={SEL_CELL} onClick={(e) => e.stopPropagation()}>
+                    <td className={selCell(hasSelection)} onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={isSel}

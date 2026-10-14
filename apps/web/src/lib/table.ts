@@ -61,13 +61,31 @@ export const ICON_CELL = "px-2 py-2 max-md:hidden";
  *  the mock (the checkbox reveals in that tight space on hover — no wide reserved
  *  gutter). Pairs with a small `h-2.5 w-2.5` checkbox, vertically centred in the row. */
 /** Phones/tablets: hidden — select-on-hover has no hover on touch, and the gutter it
- *  reserves only pushes every row in. */
+ *  reserves only pushes every row in — until something is selected (`selCell`). */
 export const SEL_CELL = "w-4 pl-1 pr-0 py-2 align-middle max-lg:hidden";
+
+/** The select cell for a list that may be selecting (founder, 14 Oct 2026): on phones and
+ *  tablets a row's menu (long-press) has Select, and once anything is selected the
+ *  checkboxes show on every row so taps can add and remove more. */
+export function selCell(selecting: boolean): string {
+  return selecting ? "w-4 pl-1 pr-0 py-2 align-middle max-lg:pr-1" : SEL_CELL;
+}
+
+/** Whether a tap on a row should select it rather than open it: while something is
+ *  selected, on phones and tablets — where there's no hover and the box is small. */
+export function tapSelects(selecting: boolean): boolean {
+  return selecting && typeof window !== "undefined" && window.matchMedia("(max-width: 1023.98px)").matches;
+}
+
+/** The bar over a list while rows are selected. It stays at the top as the list scrolls,
+ *  so a row picked far down still shows it. */
+export const BULK_BAR =
+  "sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-canvas px-4 py-2.5";
 
 /** The multi-select checkbox itself — small + understated (mock has no heavy control),
  *  onyx accent (never blue — money-only, rule #2). Use `checkboxClass()` to add the
  *  hover-reveal opacity logic rather than hand-writing it per table. */
-export const CHECKBOX = "h-2.5 w-2.5 cursor-pointer accent-ink align-middle";
+export const CHECKBOX = "h-2.5 w-2.5 cursor-pointer accent-ink align-middle max-lg:h-4 max-lg:w-4";
 
 /** Multi-select checkbox className with the mock's hover-reveal (WEB-419): invisible by
  *  default, fades in on row/header hover (`group-hover`), and stays solid while `visible`
