@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, Briefcase, FolderKanban, Mail, Megaphone, Receipt, StickyNote, X } from "@/lib/icons";
+import { Bell, Briefcase, FolderKanban, Mail, Megaphone, Package, Receipt, StickyNote, X } from "@/lib/icons";
 import { CHANGELOG } from "@/lib/changelog";
 import {
   getNotificationsFeed,
@@ -192,7 +192,7 @@ function NotificationsPanel({ onClose }: { onClose: () => void }) {
 /** What an item is, at a glance: the Gmail mark for email, otherwise a neutral icon. */
 function KindIcon({ kind }: { kind: NotificationKind }) {
   const Icon =
-    kind === "note" ? StickyNote : kind === "assigned" ? Briefcase : kind === "comment" ? FolderKanban : kind === "paid" ? Receipt : kind === "message" ? Mail : Bell;
+    kind === "note" ? StickyNote : kind === "assigned" ? Briefcase : kind === "comment" ? FolderKanban : kind === "paid" ? Receipt : kind === "parts" ? Package : kind === "message" ? Mail : Bell;
   return (
     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/5 text-ink" aria-hidden>
       {kind === "email" ? (

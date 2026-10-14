@@ -35,6 +35,9 @@ import JobProofOfWork from "@/components/dashboard/JobProofOfWork";
 import JobTabs from "@/components/dashboard/JobTabs";
 import { JobTabsProvider } from "@/components/dashboard/JobTabsContext";
 import RealtimeRefresh from "@/components/dashboard/RealtimeRefresh";
+import JobPartsOrder from "@/components/dashboard/JobPartsOrder";
+import { listMyBranches, getJobOrders } from "@/app/dashboard/branch/actions";
+import { partsFromQuotes } from "@/lib/branch-orders";
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +99,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   if (!ctx) return null;
   const access = deriveAccess(ctx);
 
-  const [job, events, certs, staff, members, contacts, authoredNotes, linkableCerts, jobDocs, projects, emails] =
+  const [job, events, certs, staff, members, contacts, authoredNotes, linkableCerts, jobDocs, projects, emails, myBranches, jobOrders] =
     await Promise.all([
       getJob(id),
       getJobEvents(id),
@@ -109,6 +112,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       listJobAttachments(id),
       listProjects(ctx), // feeds the Project property row (WEB-222, restored by WEB-447)
       getLinkedEmailsForJob(id), // the email(s) it came from or was linked to (WEB-190)
+      listMyBranches(), // the wholesaler branch(es) parts can be ordered from (14 Oct 2026)
+      getJobOrders(id),
     ]);
 
   if (!job) {
@@ -263,6 +268,14 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 isCompleted={job.completed}
               />
               {access.can("pass_leads") ? <PassLead jobId={job.id} /> : null}
+              <JobPartsOrder
+                jobId={job.id}
+                jobTitle={displayName}
+                jobDescription={job.description ?? ""}
+                parts={partsFromQuotes(quoteDetail?.official, quoteDetail?.estimate)}
+                branches={myBranches}
+                orders={jobOrders}
+              />
             </div>
           </div>
 

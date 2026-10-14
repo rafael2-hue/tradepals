@@ -37,6 +37,7 @@ const PUBLIC_PREFIXES = [
   "/invite", // invite-claim deep-link flow
   "/pay", // payment links (/pay/[id] re-mint)
   "/p", // WEB-8 branded pay-redirect link — must work behind the gate
+  "/branch", // a wholesaler branch's counter board (/branch/<token>) — no sign-in, the link is the key
   "/api", // backing APIs for the above
   "/opengraph-image", // social card
 ];

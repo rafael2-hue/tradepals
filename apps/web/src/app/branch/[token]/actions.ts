@@ -1,0 +1,81 @@
+"use server";
+
+import { createClient } from "@supabase/supabase-js";
+import { rateLimit } from "@/lib/rate-limit";
+import type { OrderItem, OrderStatus } from "@/lib/branch-orders";
+
+/**
+ * The branch board's two calls (founder, 14 Oct 2026). Nobody signs in at the counter:
+ * the board's private link is the key, checked inside the database functions
+ * `branch_board` and `branch_set_order_status` (mobile repo migration
+ * 20261014120000_branch_orders.sql), which only ever touch that one branch.
+ */
+
+export type BoardOrder = {
+  id: string;
+  ref: string;
+  job_id: string | null;
+  items: OrderItem[];
+  collect_at: string | null;
+  note: string | null;
+  contact: { business?: string; name?: string; phone?: string; trade_account?: string } | null;
+  status: OrderStatus;
+  branch_note: string | null;
+  created_at: string;
+  seen_at: string | null;
+  ready_at: string | null;
+  collected_at: string | null;
+  nudged_at: string | null;
+};
+
+export type UpcomingJob = {
+  job_id: string;
+  when: string | null;
+  status: string;
+  title: string;
+  business: string;
+  parts: OrderItem[];
+  ordered: boolean;
+};
+
+export type BoardData = {
+  branch: { id: string; name: string; wholesaler: string | null; phone: string | null; opens_at: string; closes_at: string };
+  orders: BoardOrder[];
+  upcoming: UpcomingJob[];
+};
+
+const tokenOk = (t: string) => typeof t === "string" && /^[a-f0-9]{32,128}$/.test(t);
+
+/** No session, ever: whoever last signed in on the counter computer can't change what the board sees. */
+function boardClient() {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export async function loadBoard(token: string): Promise<BoardData | null> {
+  if (!tokenOk(token)) return null;
+  const supabase = boardClient();
+  const { data, error } = await supabase.rpc("branch_board", { p_token: token });
+  if (error || !data) return null;
+  return data as BoardData;
+}
+
+export async function setOrderStatus(
+  token: string,
+  orderId: string,
+  status: "seen" | "ready" | "missing" | "collected",
+  note?: string,
+): Promise<{ ok: true; order: BoardOrder } | { ok: false; error: string }> {
+  if (!tokenOk(token)) return { ok: false, error: "This board link isn't valid." };
+  if (!rateLimit(`board:${token.slice(0, 16)}`, 120, 60 * 1000).ok) return { ok: false, error: "Too many taps. Wait a moment." };
+  const supabase = boardClient();
+  const { data, error } = await supabase.rpc("branch_set_order_status", {
+    p_token: token,
+    p_order: orderId,
+    p_status: status,
+    p_note: note ?? null,
+  });
+  if (error || !data) return { ok: false, error: error?.message?.includes("not found") ? "That order has been cancelled." : "Couldn't update the order. Try again." };
+  return { ok: true, order: data as BoardOrder };
+}

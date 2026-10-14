@@ -6,7 +6,7 @@ import { getInbox } from "@/lib/inbox";
 import { listGmail } from "@/app/dashboard/inbox/gmail-actions";
 
 /** Where an item came from — its icon in the panel. */
-export type NotificationKind = "email" | "note" | "assigned" | "comment" | "paid" | "message" | "other";
+export type NotificationKind = "email" | "note" | "assigned" | "comment" | "paid" | "parts" | "message" | "other";
 
 export type NotificationItem = {
   key: string;
@@ -160,6 +160,10 @@ async function alertItems(userId: string): Promise<NotificationItem[]> {
     } else if (type === "invoice_paid") {
       kind = "paid";
       preview = body || "Invoice paid";
+    } else if (type === "branch_order") {
+      // The branch's counter tapped Got it / Ready / Part missing on this job's parts order.
+      kind = "parts";
+      preview = body || "Your parts order has moved on";
     } else if (!preview) {
       preview = type ? type.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : "Notification";
     }
