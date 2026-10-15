@@ -18,6 +18,7 @@ import {
   Layers,
   Wrench,
   Truck,
+  Package,
   type LucideIcon,
 } from "@/lib/icons";
 import type { deriveAccess } from "@/lib/access";
@@ -129,10 +130,12 @@ const CATEGORIES: Category[] = [
     ],
   },
   // Parts left the sidebar for here (founder, 10 Oct 2026). Still a front-end preview
-  // (WEB-486), so it's a coming-soon tile.
+  // (WEB-486), so it's a coming-soon tile. Order parts (15 Oct 2026) is the branch
+  // page: order for collection at the electrician's wholesaler branch.
   {
     title: "Materials",
     tools: [
+      { name: "Order parts", desc: "Order for collection at your branch, ready when you arrive.", icon: Package, href: "/dashboard/branch" },
       { name: "Parts", desc: "Order materials by voice and compare wholesaler prices.", icon: Truck, href: null, soon: true },
     ],
   },

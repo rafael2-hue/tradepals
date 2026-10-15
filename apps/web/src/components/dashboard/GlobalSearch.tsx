@@ -19,6 +19,7 @@ import {
   Plug,
   Warning,
   Calculator,
+  Package,
   Settings,
   type LucideIcon,
 } from "@/lib/icons";
@@ -85,6 +86,7 @@ const TOOLS: { label: string; href: string; keywords: string; icon: LucideIcon; 
   { label: "Emergency lighting (BS 5266)", href: "/dashboard/capture?type=emergency_lighting", keywords: "emergency lighting bs 5266 certificate", icon: Sun },
   { label: "EV charger", href: "/dashboard/capture?type=ev_charger", keywords: "ev charger electric vehicle charge point certificate", icon: Plug },
   { label: "RAMS", href: "/dashboard/tools/rams", keywords: "rams risk assessment method statement compliance", icon: Warning },
+  { label: "Order parts", href: "/dashboard/branch", keywords: "order parts materials wholesaler branch collect collection", icon: Package },
 ];
 
 /** `large`: the phone menu's 24px icon button (MobileTabBar). `field`: the sidebar's

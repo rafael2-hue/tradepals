@@ -12,7 +12,7 @@ const NO_ONE = "__no_one__";
 
 /**
  * Join, or manage, one wholesaler branch (founder, 14 Oct 2026) — what the QR on the
- * counter poster opens. Once joined, every job gets "Order parts" for collection here.
+ * counter poster opens. Once joined, the branch page and every job get "Order parts".
  */
 export default function BranchSettings({ branch, link }: { branch: Branch; link: BranchLink | null }) {
   const router = useRouter();
@@ -39,7 +39,7 @@ export default function BranchSettings({ branch, link }: { branch: Branch; link:
       });
       if (r.error) toast.error(r.error);
       else {
-        toast.success(link ? "Saved" : `${branch.name} is your branch. Order parts from any job.`);
+        toast.success(link ? "Saved" : `${branch.name} is your branch. Order parts here or from any job.`);
         router.refresh();
       }
     } catch {

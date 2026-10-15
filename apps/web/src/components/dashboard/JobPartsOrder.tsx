@@ -137,26 +137,30 @@ export default function JobPartsOrder({
   );
 }
 
-function OrderSheet({
+/** The order form. On a job it starts from the quote's parts; from the branch page
+ *  (no job) it starts with one empty line to type into. */
+export function OrderSheet({
   jobId,
-  jobTitle,
-  jobDescription,
-  parts,
+  jobTitle = "",
+  jobDescription = "",
+  parts = [],
   branches,
   onClose,
   onPlaced,
 }: {
-  jobId: string;
-  jobTitle: string;
-  jobDescription: string;
-  parts: OrderItem[];
+  jobId: string | null;
+  jobTitle?: string;
+  jobDescription?: string;
+  parts?: OrderItem[];
   branches: BranchLink[];
   onClose: () => void;
   onPlaced: (o: JobOrder) => void;
 }) {
   const [branchId, setBranchId] = useState(branches[0].id);
   const branch = branches.find((b) => b.id === branchId) ?? branches[0];
-  const [rows, setRows] = useState<Row[]>(() => (parts.length ? toRows(parts) : []));
+  // Nothing to go on (no job): no AI pass, just a line to fill in.
+  const hasContext = !!(jobTitle.trim() || jobDescription.trim() || parts.length);
+  const [rows, setRows] = useState<Row[]>(() => (parts.length ? toRows(parts) : hasContext ? [] : [{ name: "", qty: "1" }]));
   const [extras, setExtras] = useState<OrderItem[]>([]);
   const [thinking, setThinking] = useState(false);
   const [asap, setAsap] = useState(false);
@@ -169,7 +173,7 @@ function OrderSheet({
   // One AI pass on open: draft the list when the quote has none, else suggest what's
   // usually forgotten. Quiet if it can't.
   useEffect(() => {
-    if (asked.current) return;
+    if (asked.current || !hasContext) return;
     asked.current = true;
     setThinking(true);
     suggestParts({ title: jobTitle, description: jobDescription, items: parts })
@@ -181,7 +185,7 @@ function OrderSheet({
         if (!parts.length) setRows([{ name: "", qty: "1" }]);
       })
       .finally(() => setThinking(false));
-  }, [jobTitle, jobDescription, parts]);
+  }, [jobTitle, jobDescription, parts, hasContext]);
 
   const setRow = (i: number, patch: Partial<Row>) => setRows((prev) => prev.map((r, x) => (x === i ? { ...r, ...patch } : r)));
   const items = toItems(rows);
@@ -370,6 +374,37 @@ function OrdersSheet({
   onOrderMore: () => void;
   onChanged: () => Promise<void>;
 }) {
+  return (
+    <PreviewOverlay open onClose={onClose} title="Parts for this job" subtitle="Collection orders and where they're up to">
+      <div className="bg-paper">
+        <OrderCards orders={orders} onChanged={onChanged} />
+        <OverlayFooter>
+          <Link href="/dashboard/branch" className="mr-auto text-[12px] text-faint hover:text-ink">
+            Your branch
+          </Link>
+          <button type="button" onClick={onOrderMore} className={buttonClass("primary")}>
+            <Package className="h-3.5 w-3.5" /> Order more parts
+          </button>
+        </OverlayFooter>
+      </div>
+    </PreviewOverlay>
+  );
+}
+
+/** Orders and where each is up to, with Nudge / Call / Cancel. In the job's sheet they
+ *  sit between dividers; on the branch page (`plain`) they sit straight on the canvas,
+ *  and the branch is only named when there's more than one (`showBranch`). */
+export function OrderCards({
+  orders,
+  onChanged,
+  plain = false,
+  showBranch = true,
+}: {
+  orders: JobOrder[];
+  onChanged: () => Promise<void> | void;
+  plain?: boolean;
+  showBranch?: boolean;
+}) {
   const [busy, setBusy] = useState<string | null>(null);
 
   async function act(id: string, fn: () => Promise<{ error: string | null }>, done: string) {
@@ -388,74 +423,62 @@ function OrdersSheet({
   }
 
   return (
-    <PreviewOverlay open onClose={onClose} title="Parts for this job" subtitle="Collection orders and where they're up to">
-      <div className="bg-paper">
-        <div className="divide-y divide-line">
-          {orders.map((o) => {
-            const meta = ORDER_STATUS[o.status];
-            const closed = o.status === "collected" || o.status === "cancelled";
-            return (
-              <div key={o.id} className={`space-y-3 p-5 ${closed ? "opacity-70" : ""}`}>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-[15px] font-semibold text-ink">
-                    {o.branchName} <span className="ml-1 text-[13px] font-medium text-faint">{o.ref}</span>
-                  </p>
-                  <p className={`text-[13px] font-medium ${TONE[meta.tone]}`}>{meta.label}</p>
-                </div>
-                <p className="text-[13px] text-muted">
-                  Collect {collectLabel(o.collectAt).replace(/^(Today|Tomorrow|As soon)/, (m) => m.toLowerCase())}
-                </p>
-                {o.status === "missing" && o.branchNote ? (
-                  <p className="rounded-lg bg-canvas px-3 py-2 text-[13px] text-ink">{o.branchNote}</p>
+    <div className={plain ? "space-y-8" : "divide-y divide-line"}>
+      {orders.map((o) => {
+        const meta = ORDER_STATUS[o.status];
+        const closed = o.status === "collected" || o.status === "cancelled";
+        return (
+          <div key={o.id} className={`space-y-3 ${plain ? "" : "p-5"} ${closed ? "opacity-70" : ""}`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-[15px] font-semibold text-ink">
+                {showBranch ? o.branchName : "Order"} <span className="ml-1 text-[13px] font-medium text-faint">{o.ref}</span>
+              </p>
+              <p className={`text-[13px] font-medium ${TONE[meta.tone]}`}>{meta.label}</p>
+            </div>
+            <p className="text-[13px] text-muted">
+              Collect {collectLabel(o.collectAt).replace(/^(Today|Tomorrow|As soon)/, (m) => m.toLowerCase())}
+            </p>
+            {o.status === "missing" && o.branchNote ? (
+              <p className="rounded-lg bg-canvas px-3 py-2 text-[13px] text-ink">{o.branchNote}</p>
+            ) : null}
+            <ul className="space-y-1 text-[13px] text-ink">
+              {o.items.map((i, x) => (
+                <li key={x}>{itemLine(i)}</li>
+              ))}
+            </ul>
+            {!closed ? (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {canNudge({ status: o.status, created_at: o.createdAt, nudged_at: o.nudgedAt }) ? (
+                  <button
+                    type="button"
+                    onClick={() => act(o.id, () => nudgeBranchOrder(o.id), `Nudged ${o.branchName}`)}
+                    disabled={!!busy}
+                    className={buttonClass("utility")}
+                  >
+                    {busy === o.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    Not seen yet? Nudge the branch
+                  </button>
                 ) : null}
-                <ul className="space-y-1 text-[13px] text-ink">
-                  {o.items.map((i, x) => (
-                    <li key={x}>{itemLine(i)}</li>
-                  ))}
-                </ul>
-                {!closed ? (
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    {canNudge({ status: o.status, created_at: o.createdAt, nudged_at: o.nudgedAt }) ? (
-                      <button
-                        type="button"
-                        onClick={() => act(o.id, () => nudgeBranchOrder(o.id), `Nudged ${o.branchName}`)}
-                        disabled={!!busy}
-                        className={buttonClass("utility")}
-                      >
-                        {busy === o.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                        Not seen yet? Nudge the branch
-                      </button>
-                    ) : null}
-                    {o.branchPhone ? (
-                      <a href={`tel:${o.branchPhone.replace(/[^\d+]/g, "")}`} className={buttonClass("utility")}>
-                        Call {o.branchPhone}
-                      </a>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (confirm(`Cancel order ${o.ref}?`)) void act(o.id, () => cancelBranchOrder(o.id), `Order ${o.ref} cancelled`);
-                      }}
-                      disabled={!!busy}
-                      className={`${buttonClass("utility")} text-red-600 hover:bg-red-50`}
-                    >
-                      Cancel order
-                    </button>
-                  </div>
+                {o.branchPhone ? (
+                  <a href={`tel:${o.branchPhone.replace(/[^\d+]/g, "")}`} className={buttonClass("utility")}>
+                    Call {o.branchPhone}
+                  </a>
                 ) : null}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirm(`Cancel order ${o.ref}?`)) void act(o.id, () => cancelBranchOrder(o.id), `Order ${o.ref} cancelled`);
+                  }}
+                  disabled={!!busy}
+                  className={`${buttonClass("utility")} text-red-600 hover:bg-red-50`}
+                >
+                  Cancel order
+                </button>
               </div>
-            );
-          })}
-        </div>
-        <OverlayFooter>
-          <Link href="/dashboard/branch" className="mr-auto text-[12px] text-faint hover:text-ink">
-            Your branch
-          </Link>
-          <button type="button" onClick={onOrderMore} className={buttonClass("primary")}>
-            <Package className="h-3.5 w-3.5" /> Order more parts
-          </button>
-        </OverlayFooter>
-      </div>
-    </PreviewOverlay>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
   );
 }

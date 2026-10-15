@@ -142,6 +142,18 @@ export async function getJobOrders(jobId: string): Promise<JobOrder[]> {
   return (data as unknown as OrderRow[]).map(toOrder);
 }
 
+/** This account's recent orders, newest first: at one branch, or at all of them. */
+export async function getMyOrders(branchId?: string): Promise<JobOrder[]> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return [];
+  const supabase = await createClient();
+  let query = supabase.from("branch_orders").select(ORDER_COLS).eq("electrician_id", ctx.userId);
+  if (branchId) query = query.eq("branch_id", branchId);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(20);
+  if (error || !data) return [];
+  return (data as unknown as OrderRow[]).map(toOrder);
+}
+
 // ── Joining a branch ──────────────────────────────────────────────────────────
 
 /** A branch by its poster code, and this account's link to it if there is one. */
