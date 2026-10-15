@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { bootstrapAccount } from "@/app/auth/actions";
+import { safeNext, withNext } from "@/lib/next-path";
 
 /**
  * OAuth / recovery callback (WEB-32). Exchanges the PKCE code for a session,
@@ -10,14 +11,16 @@ import { bootstrapAccount } from "@/app/auth/actions";
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
+  // Same-site paths only: a `next` like "@evil.com" would otherwise leave the site.
+  const next = safeNext(searchParams.get("next"));
 
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
       const { needsProfile } = await bootstrapAccount();
-      const dest = needsProfile ? "/onboarding" : next;
+      // A new account finishing its details still ends up where it was going.
+      const dest = needsProfile ? withNext("/onboarding", next) : (next ?? "/dashboard");
       return NextResponse.redirect(`${origin}${dest}`);
     }
   }

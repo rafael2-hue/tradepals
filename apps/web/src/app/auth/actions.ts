@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { trackServer } from "@/lib/analytics/server";
 import { isConsumerEmailDomain, COMPANY_EMAIL_ERROR } from "@/lib/consumer-domains";
+import { branchCodeOf, safeNext } from "@/lib/next-path";
 
 function slugify(name: string): string {
   return name
@@ -197,6 +198,8 @@ export type CompanySignupInput = {
   companyPhone: string;
   password: string;
   redirectTo: string;
+  /** Where they're headed after (the proxy's `next`): the QR at a branch counter lets a personal email through. */
+  next?: string | null;
 };
 
 /**
@@ -221,7 +224,10 @@ export async function signUpCompany(
   if (!firstName || !lastName) return { error: "Enter your first and last name.", needsVerification: false };
   if (!companyName) return { error: "Enter your company name.", needsVerification: false };
   if (!email) return { error: "Enter your company email.", needsVerification: false };
-  if (isConsumerEmailDomain(email)) return { error: COMPANY_EMAIL_ERROR, needsVerification: false };
+  // Sole traders signing up from a branch's QR mostly use Gmail, Hotmail and the like
+  // (founder, 15 Oct 2026); the normal sign-up still asks for a company address.
+  if (!branchCodeOf(safeNext(input.next)) && isConsumerEmailDomain(email))
+    return { error: COMPANY_EMAIL_ERROR, needsVerification: false };
   if (input.password.length < 6)
     return { error: "Password must be at least 6 characters.", needsVerification: false };
 

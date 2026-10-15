@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { withNext } from "@/lib/next-path";
 
 /**
  * Google + Apple sign-in for the control center (WEB-32). Redirects to the
  * provider, which returns to /auth/callback to exchange the code for a session.
  * Same Supabase project as the app, so it's the same account either way.
  */
-export default function OAuthButtons() {
+export default function OAuthButtons({ next }: { next?: string | null }) {
   const [busy, setBusy] = useState<"google" | "apple" | null>(null);
 
   async function oauth(provider: "google" | "apple") {
@@ -17,7 +18,8 @@ export default function OAuthButtons() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        // `next` brings them back where they started, e.g. the branch a QR opened.
+        redirectTo: `${window.location.origin}${withNext("/auth/callback", next)}`,
         // WEB-330 — Google silently reuses the browser's active Google session, so
         // after signing out you couldn't switch to a different Google account. Force
         // the account chooser every time. (Apple's flow has no equivalent param.)

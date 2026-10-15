@@ -25,6 +25,8 @@ export type Branch = {
   phone: string | null;
   opensAt: string;
   closesAt: string;
+  /** The counter team's first names, for "Who told you about TradePals?". */
+  staff: string[];
 };
 
 export type BranchLink = Branch & { tradeAccount: string; shareUpcoming: boolean };
@@ -45,9 +47,18 @@ export type JobOrder = {
   branchPhone: string | null;
 };
 
-type BranchRow = { id: string; name: string; code: string; phone: string | null; opens_at: string; closes_at: string; active: boolean };
+type BranchRow = {
+  id: string;
+  name: string;
+  code: string;
+  phone: string | null;
+  opens_at: string;
+  closes_at: string;
+  active: boolean;
+  staff: string[] | null;
+};
 
-const BRANCH_COLS = "id, name, code, phone, opens_at, closes_at, active";
+const BRANCH_COLS = "id, name, code, phone, opens_at, closes_at, active, staff";
 
 const toBranch = (b: BranchRow): Branch => ({
   id: b.id,
@@ -56,6 +67,7 @@ const toBranch = (b: BranchRow): Branch => ({
   phone: b.phone,
   opensAt: (b.opens_at || "07:00").slice(0, 5),
   closesAt: (b.closes_at || "17:00").slice(0, 5),
+  staff: (b.staff ?? []).map((n) => String(n).trim()).filter(Boolean),
 });
 
 type OrderRow = {
@@ -150,20 +162,39 @@ export async function saveBranchLink(input: {
   branchId: string;
   tradeAccount: string;
   shareUpcoming: boolean;
+  /** Who on the counter told them about TradePals; only recorded when they first join. */
+  referredBy?: string;
 }): Promise<{ error: string | null }> {
   const { ctx } = await getAuthContext();
   if (!ctx) return { error: "You're not signed in." };
   const supabase = await createClient();
-  const { error } = await supabase.from("branch_customers").upsert(
-    {
+  const fields = {
+    trade_account: String(input.tradeAccount || "").trim().slice(0, 40) || null,
+    share_upcoming: Boolean(input.shareUpcoming),
+  };
+  const { data: existing } = await supabase
+    .from("branch_customers")
+    .select("id")
+    .eq("branch_id", input.branchId)
+    .eq("electrician_id", ctx.userId)
+    .maybeSingle();
+  if (existing) {
+    // The counter team's scores count who signed someone up, so that never changes later.
+    const { error } = await supabase.from("branch_customers").update(fields).eq("id", (existing as { id: string }).id);
+    if (error) return { error: "Couldn't save that. Try again." };
+  } else {
+    // Only a name the branch listed counts towards someone's score.
+    const { data: b } = await supabase.from("branches").select("staff").eq("id", input.branchId).maybeSingle();
+    const staff = ((b as { staff: string[] | null } | null)?.staff ?? []).map((n) => String(n).trim());
+    const named = String(input.referredBy || "").trim();
+    const { error } = await supabase.from("branch_customers").insert({
+      ...fields,
       branch_id: input.branchId,
       electrician_id: ctx.userId,
-      trade_account: String(input.tradeAccount || "").trim().slice(0, 40) || null,
-      share_upcoming: Boolean(input.shareUpcoming),
-    },
-    { onConflict: "branch_id,electrician_id" },
-  );
-  if (error) return { error: "Couldn't save that. Try again." };
+      referred_by: staff.includes(named) ? named : null,
+    });
+    if (error) return { error: "Couldn't save that. Try again." };
+  }
   revalidatePath("/dashboard/jobs", "layout");
   return { error: null };
 }

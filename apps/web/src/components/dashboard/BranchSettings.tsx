@@ -8,6 +8,8 @@ import { toast } from "@/lib/toast";
 import { buttonClass } from "./Button";
 import { FIELD, FIELD_LABEL } from "./JobDocOverlayKit";
 
+const NO_ONE = "__no_one__";
+
 /**
  * Join, or manage, one wholesaler branch (founder, 14 Oct 2026) — what the QR on the
  * counter poster opens. Once joined, every job gets "Order parts" for collection here.
@@ -16,13 +18,25 @@ export default function BranchSettings({ branch, link }: { branch: Branch; link:
   const router = useRouter();
   const [tradeAccount, setTradeAccount] = useState(link?.tradeAccount ?? "");
   const [share, setShare] = useState(link?.shareUpcoming ?? true);
+  // Joining: who on the counter told them, so that person gets the credit on the board.
+  const askWho = !link && branch.staff.length > 0;
+  const [who, setWho] = useState("");
   const [busy, setBusy] = useState<"save" | "leave" | null>(null);
 
   async function save() {
     if (busy) return;
+    if (askWho && !who) {
+      toast.error("Pick who told you about TradePals, or No one.");
+      return;
+    }
     setBusy("save");
     try {
-      const r = await saveBranchLink({ branchId: branch.id, tradeAccount, shareUpcoming: share });
+      const r = await saveBranchLink({
+        branchId: branch.id,
+        tradeAccount,
+        shareUpcoming: share,
+        referredBy: who === NO_ONE ? "" : who,
+      });
       if (r.error) toast.error(r.error);
       else {
         toast.success(link ? "Saved" : `${branch.name} is your branch. Order parts from any job.`);
@@ -62,6 +76,23 @@ export default function BranchSettings({ branch, link }: { branch: Branch; link:
       </p>
 
       <div className="mt-6 space-y-5">
+        {askWho ? (
+          <label className="block max-w-[280px]">
+            <span className={FIELD_LABEL}>Who told you about TradePals?</span>
+            <select className={FIELD} value={who} onChange={(e) => setWho(e.target.value)}>
+              <option value="" disabled>
+                Choose
+              </option>
+              {branch.staff.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+              <option value={NO_ONE}>No one</option>
+            </select>
+          </label>
+        ) : null}
+
         <label className="block max-w-[280px]">
           <span className={FIELD_LABEL}>Trade account number</span>
           <input

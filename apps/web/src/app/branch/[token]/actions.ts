@@ -38,10 +38,22 @@ export type UpcomingJob = {
   ordered: boolean;
 };
 
+/** This month's sign-ups credited to one of the counter team ("" = no one named). */
+export type Signup = { name: string; joined: number; ordered: number };
+
 export type BoardData = {
-  branch: { id: string; name: string; wholesaler: string | null; phone: string | null; opens_at: string; closes_at: string };
+  branch: {
+    id: string;
+    name: string;
+    wholesaler: string | null;
+    phone: string | null;
+    opens_at: string;
+    closes_at: string;
+    staff: string[];
+  };
   orders: BoardOrder[];
   upcoming: UpcomingJob[];
+  signups: Signup[];
 };
 
 const tokenOk = (t: string) => typeof t === "string" && /^[a-f0-9]{32,128}$/.test(t);
@@ -58,7 +70,8 @@ export async function loadBoard(token: string): Promise<BoardData | null> {
   const supabase = boardClient();
   const { data, error } = await supabase.rpc("branch_board", { p_token: token });
   if (error || !data) return null;
-  return data as BoardData;
+  const d = data as BoardData;
+  return { ...d, branch: { ...d.branch, staff: d.branch.staff ?? [] }, signups: d.signups ?? [] };
 }
 
 export async function setOrderStatus(

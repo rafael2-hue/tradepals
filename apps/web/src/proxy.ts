@@ -133,7 +133,10 @@ export async function proxy(req: NextRequest) {
           url.pathname = pathname.replace(/^\/dashboard/, "/demo");
           return NextResponse.redirect(url);
         }
-        url.pathname = "/login";
+        // The QR on a wholesaler's counter (/dashboard/branch/<code>) is scanned by
+        // electricians who mostly have no account yet: start them on sign-up, which
+        // brings them back to the branch to join it (founder, 15 Oct 2026).
+        url.pathname = /^\/dashboard\/branch\/[a-z0-9-]{3,40}$/.test(pathname) ? "/signup" : "/login";
         // Keep where they were going, so signing in lands there (e.g. /dashboard/door).
         url.search = pathname === "/dashboard" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
         return NextResponse.redirect(url);

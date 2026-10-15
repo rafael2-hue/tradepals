@@ -8,6 +8,7 @@ import PasswordField from "@/components/auth/PasswordField";
 import OAuthButtons from "@/components/dashboard/OAuthButtons";
 import { createClient } from "@/lib/supabase/client";
 import { bootstrapAccount } from "@/app/auth/actions";
+import { safeNext, withNext } from "@/lib/next-path";
 
 const FIELD =
   "h-[50px] w-full rounded-xl border border-line bg-canvas px-4 text-[15px] text-ink outline-none transition-colors focus:border-ink/40 focus:bg-paper";
@@ -16,6 +17,7 @@ const BTN =
 
 function LoginForm() {
   const params = useSearchParams();
+  const next = safeNext(params.get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(params.get("error"));
@@ -47,9 +49,7 @@ function LoginForm() {
     // through a client-side transition.
     // `next` (set by the proxy) returns them to the page they asked for. Same-site
     // paths only, so the login page can't be used to send someone elsewhere.
-    const next = params.get("next");
-    const dest = next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
-    window.location.assign(needsProfile ? "/onboarding" : dest);
+    window.location.assign(needsProfile ? withNext("/onboarding", next) : (next ?? "/dashboard"));
   }
 
   return (
@@ -58,7 +58,7 @@ function LoginForm() {
       <p className="mt-1.5 text-[14px] text-muted">Your TradePals business, on the big screen.</p>
 
       <div className="mt-7">
-        <OAuthButtons />
+        <OAuthButtons next={next} />
       </div>
 
       <div className="my-5 flex items-center gap-3 text-[12px] text-faint">
@@ -103,7 +103,7 @@ function LoginForm() {
 
       <p className="mt-5 text-[13px] text-faint">
         New to TradePals?{" "}
-        <Link href="/signup" className="font-medium text-ink hover:underline">
+        <Link href={withNext("/signup", next)} className="font-medium text-ink hover:underline">
           Create account
         </Link>
       </p>

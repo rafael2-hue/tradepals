@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import AuthShell from "@/components/auth/AuthShell";
 import { completeProfile } from "@/app/auth/actions";
 import { signOut } from "@/app/dashboard/actions";
+import { safeNext } from "@/lib/next-path";
 
 const FIELD =
   "h-[50px] w-full rounded-xl border border-line bg-canvas px-4 text-[15px] text-ink outline-none transition-colors focus:border-ink/40 focus:bg-paper";
@@ -16,7 +17,17 @@ const BTN =
  * electricians row yet (rare — most arrive with signup/social metadata).
  */
 export default function OnboardingPage() {
+  return (
+    <Suspense>
+      <Onboarding />
+    </Suspense>
+  );
+}
+
+function Onboarding() {
   const router = useRouter();
+  // Where they were headed before finishing their details, e.g. the branch a QR opened.
+  const next = safeNext(useSearchParams().get("next"));
   const [companyName, setCompanyName] = useState("");
   const [contactName, setContactName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +43,7 @@ export default function OnboardingPage() {
       setLoading(false);
       return;
     }
-    router.replace("/dashboard");
+    router.replace(next ?? "/dashboard");
     router.refresh();
   }
 

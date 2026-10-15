@@ -7,6 +7,7 @@ import {
   setOrderStatus,
   type BoardData,
   type BoardOrder,
+  type Signup,
   type UpcomingJob,
 } from "@/app/branch/[token]/actions";
 import { ORDER_STATUS, agoLabel, collectLabel, itemLine } from "@/lib/branch-orders";
@@ -232,6 +233,7 @@ export default function BranchBoard({ token, initial, renderedAt }: { token: str
         </section>
 
         <section className={tab === "upcoming" ? "" : "max-lg:hidden"} aria-label="Jobs coming up">
+          <Scores staff={data.branch.staff} signups={data.signups} />
           <h2 className="mb-3 hidden text-[13px] font-semibold text-ink lg:block">Jobs coming up</h2>
           {data.upcoming.length ? (
             <ul className="space-y-3">
@@ -375,6 +377,40 @@ function OrderCard({
         </div>
       )}
     </article>
+  );
+}
+
+/** The counter team's scores this month: electricians each person signed up, and how
+ *  many of them have ordered. Everyone on the team shows, even on nought. */
+function Scores({ staff, signups }: { staff: string[]; signups: Signup[] }) {
+  const rows = [
+    ...staff.map((name) => signups.find((s) => s.name === name) ?? { name, joined: 0, ordered: 0 }),
+    ...signups.filter((s) => s.name && !staff.includes(s.name)),
+  ].sort((a, b) => b.ordered - a.ordered || b.joined - a.joined || a.name.localeCompare(b.name));
+  const unnamed = signups.find((s) => !s.name);
+  if (!rows.length && !unnamed) return null;
+  return (
+    <div className="mb-6">
+      <h2 className="mb-3 text-[13px] font-semibold text-ink">Sign-ups this month</h2>
+      <ul className="space-y-1 rounded-lg border border-line bg-paper p-4">
+        {rows.map((r) => (
+          <li key={r.name} className="flex items-baseline justify-between gap-3 text-[14px]">
+            <span className="truncate text-ink">{r.name}</span>
+            <span className="shrink-0 text-[13px] text-muted">
+              {r.joined} joined · {r.ordered} ordered
+            </span>
+          </li>
+        ))}
+        {unnamed ? (
+          <li className="flex items-baseline justify-between gap-3 text-[13px] text-faint">
+            <span>No one named</span>
+            <span className="shrink-0">
+              {unnamed.joined} joined · {unnamed.ordered} ordered
+            </span>
+          </li>
+        ) : null}
+      </ul>
+    </div>
   );
 }
 

@@ -10,10 +10,14 @@
 -- Additive only: three new tables, two triggers and two board functions. Nothing
 -- existing changes. Run it before using the feature.
 --
--- Add a branch for a pilot (Supabase → SQL editor):
---   insert into public.branches (name, wholesaler, code, order_email, phone)
---   values ('CEF Ruislip', 'CEF', 'cef-ruislip', 'ruislip@example.com', '01895 000000')
+-- Add a branch for a pilot (Supabase → SQL editor). `staff` = the counter team's first
+-- names, offered as "Who told you about TradePals?" when an electrician joins:
+--   insert into public.branches (name, wholesaler, code, order_email, phone, staff)
+--   values ('CEF Ruislip', 'CEF', 'cef-ruislip', 'ruislip@example.com', '01895 000000',
+--           array['Dan', 'Priya'])
 --   returning board_token;
+-- Change the team later:
+--   update public.branches set staff = array['Dan', 'Priya', 'Sam'] where code = 'cef-ruislip';
 -- Board:  https://app.tradepals.co/branch/<board_token>   (the counter — keep it private)
 -- Join:   https://app.tradepals.co/dashboard/branch/cef-ruislip   (the QR on the poster)
 
@@ -31,13 +35,17 @@ create table if not exists public.branches (
   opens_at time not null default '07:00',
   closes_at time not null default '17:00',
   active boolean not null default true,
+  -- The counter team's first names (founder, 15 Oct 2026): who told an electrician about
+  -- TradePals, and each person's score on the board.
+  staff text[] not null default '{}',
   created_at timestamptz not null default now()
 );
+alter table public.branches add column if not exists staff text[] not null default '{}';
 
 alter table public.branches enable row level security;
 -- Signed-in electricians can find and pick an active branch, but never read its board link.
 revoke all on public.branches from anon, authenticated;
-grant select (id, name, wholesaler, code, order_email, phone, opens_at, closes_at, active)
+grant select (id, name, wholesaler, code, order_email, phone, opens_at, closes_at, active, staff)
   on public.branches to authenticated;
 drop policy if exists "Signed-in users see active branches" on public.branches;
 create policy "Signed-in users see active branches"
@@ -53,9 +61,13 @@ create table if not exists public.branch_customers (
   -- Whether the branch may see this electrician's started jobs and their parts (never
   -- the customer's name or address).
   share_upcoming boolean not null default true,
+  -- Which of the counter team told them about TradePals (one of branches.staff), or null.
+  referred_by text check (char_length(referred_by) <= 60),
   created_at timestamptz not null default now(),
   unique (branch_id, electrician_id)
 );
+alter table public.branch_customers add column if not exists referred_by text
+  check (char_length(referred_by) <= 60);
 create index if not exists branch_customers_electrician_idx on public.branch_customers (electrician_id);
 
 alter table public.branch_customers enable row level security;
@@ -201,6 +213,7 @@ declare
   b public.branches;
   v_orders jsonb;
   v_upcoming jsonb := '[]'::jsonb;
+  v_signups jsonb;
 begin
   if p_token is null or length(p_token) < 32 then
     return null;
@@ -220,6 +233,24 @@ begin
     order by created_at desc
     limit 200
   ) o;
+
+  -- This month's sign-ups (London time) by who told them, and how many of those have
+  -- ordered: the counter team's scores.
+  select coalesce(jsonb_agg(jsonb_build_object('name', t.name, 'joined', t.joined, 'ordered', t.ordered)
+                            order by t.ordered desc, t.joined desc, t.name), '[]'::jsonb)
+    into v_signups
+  from (
+    select coalesce(nullif(btrim(bc.referred_by), ''), '') as name,
+           count(*) as joined,
+           count(*) filter (where exists (
+             select 1 from public.branch_orders o
+             where o.branch_id = b.id and o.electrician_id = bc.electrician_id and o.status <> 'cancelled'
+           )) as ordered
+    from public.branch_customers bc
+    where bc.branch_id = b.id
+      and bc.created_at >= (date_trunc('month', now() at time zone 'Europe/London') at time zone 'Europe/London')
+    group by 1
+  ) t;
 
   -- The jobs list reads the electricians' own tables, so a surprise there (a renamed
   -- column, a date that won't read) empties this list, never the whole board.
@@ -277,10 +308,11 @@ begin
   return jsonb_build_object(
     'branch', jsonb_build_object(
       'id', b.id, 'name', b.name, 'wholesaler', b.wholesaler, 'phone', b.phone,
-      'opens_at', b.opens_at, 'closes_at', b.closes_at
+      'opens_at', b.opens_at, 'closes_at', b.closes_at, 'staff', to_jsonb(b.staff)
     ),
     'orders', v_orders,
-    'upcoming', v_upcoming
+    'upcoming', v_upcoming,
+    'signups', v_signups
   );
 end;
 $$;
