@@ -1,8 +1,12 @@
 "use server";
 
+import { after } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { rateLimit } from "@/lib/rate-limit";
-import type { OrderItem, OrderStatus } from "@/lib/branch-orders";
+import { cleanItems, type OrderItem, type OrderStatus } from "@/lib/branch-orders";
+import { sendEmail } from "@/lib/email/send";
+import { orderUpdateEmail } from "@/lib/email/order-update";
+import { WEB_APP_URL } from "@/lib/email/shared";
 
 /**
  * The branch board's two calls (founder, 14 Oct 2026). Nobody signs in at the counter:
@@ -90,5 +94,38 @@ export async function setOrderStatus(
     p_note: note ?? null,
   });
   if (error || !data) return { ok: false, error: error?.message?.includes("not found") ? "That order has been cancelled." : "Couldn't update the order. Try again." };
-  return { ok: true, order: data as BoardOrder };
+  // Who to tell, from the database: kept here on the server, never sent to the counter.
+  const { notify, ...order } = data as BoardOrder & { notify?: Notify };
+  if ((status === "ready" || status === "missing") && notify?.email) {
+    // Ready or Part missing reaches the electrician by email too, so they hear it in the
+    // van. Sent once the counter's tap has its answer; a failed email never undoes the tap.
+    after(() => emailElectrician(status, order as BoardOrder, notify));
+  }
+  return { ok: true, order: order as BoardOrder };
+}
+
+type Notify = {
+  email: string | null;
+  branch: string;
+  branch_code: string;
+  branch_phone: string | null;
+  branch_email: string | null;
+};
+
+async function emailElectrician(status: "ready" | "missing", o: BoardOrder, n: Notify) {
+  if (!n.email) return;
+  const mail = orderUpdateEmail({
+    status,
+    branchName: n.branch,
+    branchPhone: n.branch_phone,
+    ref: o.ref,
+    collectAt: o.collect_at,
+    items: cleanItems(o.items),
+    note: o.branch_note,
+    link: o.job_id ? `${WEB_APP_URL}/dashboard/jobs/${o.job_id}` : `${WEB_APP_URL}/dashboard/branch/${n.branch_code}`,
+    repliesToBranch: !!n.branch_email,
+  });
+  // Replies go to the branch, which is who they'd want to answer.
+  const sent = await sendEmail({ to: n.email, subject: mail.subject, html: mail.html, replyTo: n.branch_email || undefined });
+  if (!sent.ok) console.error("[setOrderStatus] email:", sent.error);
 }

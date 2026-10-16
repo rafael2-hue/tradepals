@@ -318,7 +318,9 @@ end;
 $$;
 
 -- The counter moves an order on: seen ("Got it"), ready, missing (with what and when),
--- collected. Each change is also left in the electrician's notifications.
+-- collected. Each change is also left in the electrician's notifications, and the
+-- result carries who to email about Ready / Part missing (`notify`): the board's server
+-- code sends that email and keeps the address out of the counter's browser.
 create or replace function public.branch_set_order_status(
   p_token text,
   p_order uuid,
@@ -334,6 +336,7 @@ declare
   b public.branches;
   o public.branch_orders;
   msg text;
+  v_email text;
 begin
   if p_token is null or length(p_token) < 32 then
     raise exception 'Unknown board';
@@ -381,7 +384,20 @@ begin
     end;
   end if;
 
-  return to_jsonb(o) - 'electrician_id';
+  -- Best effort too: an account without an email just isn't emailed.
+  begin
+    select nullif(btrim(e.email), '') into v_email from public.electricians e where e.id = o.electrician_id;
+  exception when others then
+    v_email := null;
+  end;
+
+  return (to_jsonb(o) - 'electrician_id') || jsonb_build_object('notify', jsonb_build_object(
+    'email', v_email,
+    'branch', b.name,
+    'branch_code', b.code,
+    'branch_phone', b.phone,
+    'branch_email', b.order_email
+  ));
 end;
 $$;
 
