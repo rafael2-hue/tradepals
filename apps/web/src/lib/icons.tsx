@@ -118,6 +118,11 @@ import {
   Cube as _Cube,
   Camera as _Camera,
   Megaphone as _Megaphone,
+  PlugsConnected as _PlugsConnected,
+  Nut as _Nut,
+  Fire as _Fire,
+  Fan as _Fan,
+  ChargingStation as _ChargingStation,
 } from "@phosphor-icons/react/dist/ssr";
 
 /**
@@ -252,6 +257,11 @@ export const Lightbulb = reg(_Lightbulb);
 export const Lightning = reg(_Lightning);
 export const Cube = reg(_Cube);
 export const Megaphone = reg(_Megaphone);
+export const PlugsConnected = reg(_PlugsConnected);
+export const Nut = reg(_Nut);
+export const Fire = reg(_Fire);
+export const Fan = reg(_Fan);
+export const ChargingStation = reg(_ChargingStation);
 
 /**
  * Square's "Channels" mark (founder, 9 Oct 2026): three squares and a plus on a 2×2

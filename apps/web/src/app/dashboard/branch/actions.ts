@@ -154,6 +154,38 @@ export async function getMyOrders(branchId?: string): Promise<JobOrder[]> {
   return (data as unknown as OrderRow[]).map(toOrder);
 }
 
+/** The parts this electrician orders most (across their last 40 orders), with the
+ *  quantity they last ordered: the catalogue's "Your usual", one tap to add again. */
+export async function getUsualParts(): Promise<OrderItem[]> {
+  const { ctx } = await getAuthContext();
+  if (!ctx) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("branch_orders")
+    .select("items")
+    .eq("electrician_id", ctx.userId)
+    .neq("status", "cancelled")
+    .order("created_at", { ascending: false })
+    .limit(40);
+  if (error || !data) return [];
+  const seen = new Map<string, { item: OrderItem; orders: number; first: number }>();
+  (data as { items: unknown }[]).forEach((o, i) => {
+    const inThisOrder = new Set<string>();
+    for (const item of cleanItems(o.items)) {
+      const key = item.name.toLowerCase();
+      if (inThisOrder.has(key)) continue;
+      inThisOrder.add(key);
+      const had = seen.get(key);
+      if (had) had.orders++;
+      else seen.set(key, { item, orders: 1, first: i });
+    }
+  });
+  return [...seen.values()]
+    .sort((a, b) => b.orders - a.orders || a.first - b.first)
+    .slice(0, 8)
+    .map((v) => v.item);
+}
+
 // ── Joining a branch ──────────────────────────────────────────────────────────
 
 /** A branch by its poster code, and this account's link to it if there is one. */
