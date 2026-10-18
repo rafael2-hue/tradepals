@@ -1,31 +1,49 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
-import { ArrowRight } from "@/components/icons";
 import { BUTTON } from "@/components/ui";
-import { SAMPLES } from "@/lib/samples";
+
+/**
+ * Written for the buyer in the model (founder, 18 Oct 2026): a trade wholesaler's Head of
+ * Digital, Ecommerce or Commercial Director, licensing order routing for their branch
+ * network. The pitch is market share: the material spend on every paid job lands at
+ * their branch. No self-serve sign-up or prices here; the sale is a demo and a licence.
+ */
 
 const STEPS = [
-  { title: "Drop in your price list", body: "The Excel sheet, CSV or PDF you already send out. However it's laid out." },
-  { title: "Your catalogue builds itself", body: "Categories, products, sizes and prices, ready to tap through. Check it, fix anything, publish." },
-  { title: "Customers order, you get the orders", body: "Share a link or a QR code. Orders land on your board and customers get updates as you work them." },
+  {
+    title: "Your catalogue, loaded in minutes",
+    body: "Send the price file you already have, in any format. Every product, size, code and trade price is read and ready to match.",
+  },
+  {
+    title: "A contractor's invoice is paid",
+    body: "Their invoicing software sends it to the API. Each line (“2.5mm T&E 100m”, “MCB 32A type B”) is matched to your code and trade price, and labour is left out.",
+  },
+  {
+    title: "Your branch gets the order",
+    body: "Routed to the contractor's branch and reserved for pickup. Your trade account system receives it by webhook, and the contractor is told when it's ready.",
+  },
 ];
 
-// Not a limit, just the kinds of supplier a visitor should recognise themselves in.
+const WHY = [
+  { title: "The spend lands with you", body: "The materials on a paid job are ordered from your branch the moment the customer pays, before the contractor shops around." },
+  { title: "Orders arrive keyed in", body: "Your codes, quantities and trade prices on every line, not calls and emails for the counter to type up." },
+  { title: "Anything unclear is flagged", body: "A line that doesn't match one product for certain goes to the branch to confirm. Nothing is guessed." },
+];
+
+// Wholesalers whose trade customers quote and invoice jobs, then buy the materials.
 const TRADES = [
-  "Building & timber",
-  "Food & drink",
-  "Cleaning & hygiene",
   "Electrical",
   "Plumbing & heating",
-  "Motor parts",
-  "Hair & beauty",
-  "Packaging",
-  "Garden & horticulture",
-  "Office supplies",
-  "Catering equipment",
-  "Pet supplies",
-  "Medical & dental",
-  "Agricultural",
+  "Building & timber",
+  "Roofing",
+  "HVAC & refrigeration",
+  "Kitchens & bathrooms",
+  "Tiles & flooring",
+  "Paint & decorating",
+  "Glass & glazing",
+  "Landscaping",
+  "Solar & EV",
+  "Fire & security",
 ];
 
 export default function Home() {
@@ -34,16 +52,19 @@ export default function Home() {
       <SiteHeader />
       <main className="mx-auto w-full max-w-5xl px-4 sm:px-6">
         <section className="max-w-2xl py-16 sm:py-24">
-          <h1 className="text-[34px] font-semibold leading-[1.1] tracking-tight sm:text-[46px]">Your price list, an ordering app for your customers in minutes.</h1>
+          <p className="text-[13px] font-medium text-faint">Order routing for trade wholesalers and distributors</p>
+          <h1 className="mt-3 text-[34px] font-semibold leading-[1.1] tracking-tight sm:text-[46px]">Every paid invoice becomes an order at your branch.</h1>
           <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-muted">
-            For any wholesaler or distributor whose customers still order by phone, email or WhatsApp. Drop in your price list; your customers tap through it and
-            order; you work the orders on one board.
+            When a contractor&apos;s customer pays their invoice, the materials on it are ordered from your branch and reserved for pickup, before the contractor
+            has a reason to buy anywhere else. Licensed to your branch network, connected to your trade account system by API and webhook.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link href="/new" className={`${BUTTON.primary} h-11 px-5 text-[14px]`}>
-              Try it with your price list
+            <Link href="/demo" className={`${BUTTON.primary} h-11 px-5 text-[14px]`}>
+              See it route an order
             </Link>
-            <span className="text-[13px] text-faint">Free to try. No account needed.</span>
+            <Link href="/new" className={`${BUTTON.utility} h-11 px-4 text-[14px]`}>
+              Load your catalogue
+            </Link>
           </div>
         </section>
 
@@ -57,11 +78,19 @@ export default function Home() {
           ))}
         </section>
 
+        <section className="grid gap-8 border-t border-line py-14 sm:grid-cols-3">
+          {WHY.map((w) => (
+            <div key={w.title}>
+              <h2 className="text-[16px] font-semibold">{w.title}</h2>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{w.body}</p>
+            </div>
+          ))}
+        </section>
+
         <section className="border-t border-line py-14">
-          <h2 className="text-[20px] font-semibold tracking-tight">For any trade that sells from a price list</h2>
+          <h2 className="text-[20px] font-semibold tracking-tight">For wholesalers with branches, in any trade that supplies contractors</h2>
           <p className="mt-2 max-w-xl text-[14.5px] leading-relaxed text-muted">
-            If your customers are businesses that reorder from you, it works the same way: their products a few taps away, and their orders on your board instead
-            of in your inbox.
+            If your trade customers quote and invoice jobs and then buy the materials, every paid invoice is an order waiting to happen.
           </p>
           <ul className="mt-5 flex flex-wrap gap-2">
             {TRADES.map((t) => (
@@ -73,25 +102,14 @@ export default function Home() {
         </section>
 
         <section className="border-t border-line py-14">
-          <h2 className="text-[20px] font-semibold tracking-tight">See it with a sample list</h2>
+          <h2 className="text-[20px] font-semibold tracking-tight">Licensed per network</h2>
           <p className="mt-2 max-w-xl text-[14.5px] leading-relaxed text-muted">
-            Each is laid out the way that trade&apos;s price lists usually are. Open one and tap through the result as a customer would.
+            A one-off setup and integration with your trade account system, an annual licence covering every branch, and a small fee per order routed beyond the
+            volume your licence includes.
           </p>
-          <div className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {SAMPLES.map((s) => (
-              <Link
-                key={s.id}
-                href={`/new?sample=${s.id}`}
-                className="group flex items-center justify-between gap-3 rounded-lg border border-line px-4 py-3.5 transition-colors hover:bg-ink/5"
-              >
-                <span className="min-w-0">
-                  <span className="block text-[14px] font-medium">{s.label}</span>
-                  <span className="block truncate text-[12.5px] text-faint">{s.name}</span>
-                </span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-faint transition-colors group-hover:text-ink" />
-              </Link>
-            ))}
-          </div>
+          <Link href="/demo" className={`${BUTTON.primary} mt-6 h-11 px-5 text-[14px]`}>
+            See it route an order
+          </Link>
         </section>
       </main>
     </>

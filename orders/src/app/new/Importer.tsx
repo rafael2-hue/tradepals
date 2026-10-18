@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import CatalogueBrowser from "@/components/CatalogueBrowser";
 import { ArrowLeft, Check, FileText, Sparkle, Spinner, Trash, Upload, Warning } from "@/components/icons";
@@ -7,15 +8,17 @@ import { BUTTON, FIELD } from "@/components/ui";
 import { buildCatalogue, categoryCounts, priceLabel, recategorise, type Catalogue, type RawProduct } from "@/lib/catalogue";
 import { currencyOf, importRows } from "@/lib/import/heuristic";
 import { readFile, readText, rowParts, rowsText, splitPdfPart, type PdfPart, type ReadResult } from "@/lib/import/read";
+import { HANDOFF_KEY, type Handoff } from "@/lib/demo";
 import { SAMPLES } from "@/lib/samples";
 import type { PartFailure, PartResult } from "@/lib/import/ai";
 import { readPastedPart, readPdfPart, readRowsPart, tidyPart } from "./actions";
 
 /**
  * The importer (founder, 18 Oct 2026: "if we are able to quickly add any company's
- * catalogue into it easily I think we might have a business"). Drop a price list in any
- * shape; the browser splits it into parts, the AI reads them a few at a time, and the
- * result is the catalogue exactly as customers will tap through it.
+ * catalogue into it easily I think we might have a business"): a wholesaler's onboarding.
+ * Drop a price list in any shape; the browser splits it into parts, the AI reads them a
+ * few at a time, and the result is the catalogue that contractors' invoices are matched
+ * against. "Run a paid invoice through it" hands it to the live demo.
  */
 
 type Job =
@@ -252,10 +255,10 @@ export default function Importer({ ai, sample }: { ai: boolean; sample?: string 
         </div>
       ) : (
         <div className="mx-auto max-w-xl py-8">
-          <h1 className="text-[26px] font-semibold leading-tight tracking-tight">Your price list, ready to order from</h1>
+          <h1 className="text-[26px] font-semibold leading-tight tracking-tight">Load your catalogue</h1>
           <p className="mt-2 text-[15px] text-muted">
-            Drop in the list you already have. {ai ? "Excel, CSV or PDF, however it's laid out." : "Excel or CSV."} You&apos;ll see your catalogue the way your customers
-            will.
+            Drop in the price file you already have. {ai ? "Excel, CSV or PDF, however it's laid out." : "Excel or CSV."} Every product, size, code and trade price
+            comes out ready to match against contractors&apos; invoices.
           </p>
 
           <label className="mt-6 block">
@@ -383,6 +386,18 @@ function Result({
 }) {
   const { catalogue, notes, usedAi } = stage;
   const [tab, setTab] = useState<"preview" | "products">("preview");
+  const router = useRouter();
+  // Hand the catalogue to the live demo (a very big one is cut to its first 3,000 products,
+  // which is plenty for a demo invoice and keeps the request under the API's limit).
+  const runInvoice = (c: Catalogue, name: string) => {
+    const handoff: Handoff = { name, catalogue: { ...c, products: c.products.slice(0, 3000) } };
+    try {
+      sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff));
+    } catch {
+      /* storage full or blocked: the demo falls back to a sample */
+    }
+    router.push("/demo?wholesaler=yours");
+  };
   const variants = catalogue.products.reduce((n, p) => n + p.variants.length, 0);
   const unpriced = catalogue.products.reduce((n, p) => n + p.variants.filter((v) => v.price === null).length, 0);
   const cats = useMemo(() => new Set(catalogue.products.map((p) => p.category)).size, [catalogue]);
@@ -424,7 +439,7 @@ function Result({
               onClick={() => setTab(t)}
               className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${tab === t ? "bg-ink/5 text-ink" : "text-muted hover:bg-ink/5 hover:text-ink"}`}
             >
-              {t === "preview" ? "As customers see it" : "All products"}
+              {t === "preview" ? "Preview" : "All products"}
             </button>
           ))}
         </div>
@@ -441,15 +456,15 @@ function Result({
               <input className={FIELD} value={storeName} onChange={(e) => setStoreName(e.target.value)} />
             </label>
             <div className="text-[13.5px] leading-relaxed text-muted">
-              <p className="font-medium text-ink">Tap through it as a customer would.</p>
-              <p className="mt-1">Open a category, pick a product, choose its size or colour, add it to the order.</p>
+              <p className="font-medium text-ink">Check it reads right.</p>
+              <p className="mt-1">Open a category, pick a product, choose its size or colour.</p>
               <p className="mt-3">Something wrong? Remove it under All products, or fix the list and drop it in again.</p>
             </div>
             <div className="rounded-lg bg-canvas px-4 py-3.5 text-[13.5px]">
-              <p className="font-medium">Next: publish it</p>
-              <p className="mt-1 text-muted">You&apos;ll get a link and a QR code for your customers, and their orders land on your order board.</p>
-              <button type="button" disabled className={`${BUTTON.primary} mt-3`}>
-                Publish (coming next)
+              <p className="font-medium">Next: run a paid invoice through it</p>
+              <p className="mt-1 text-muted">A contractor&apos;s invoice made from your products is paid, and you see the order your branch receives.</p>
+              <button type="button" onClick={() => runInvoice(catalogue, storeName)} className={`${BUTTON.primary} mt-3`}>
+                Run a paid invoice
               </button>
             </div>
           </div>

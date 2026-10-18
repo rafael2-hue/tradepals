@@ -7,7 +7,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-body", display: "swa
 
 export const metadata: Metadata = {
   title: { default: PRODUCT_NAME, template: `%s · ${PRODUCT_NAME}` },
-  description: "Turn your price list into an ordering app for your customers in minutes.",
+  description: "Order routing for trade wholesalers: every paid contractor invoice becomes an order at your branch, reserved for pickup.",
 };
 
 export const viewport: Viewport = { themeColor: "#ffffff" };

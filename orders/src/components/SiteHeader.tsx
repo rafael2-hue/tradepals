@@ -8,9 +8,14 @@ export default function SiteHeader() {
         <Link href="/" className="text-[15px] font-semibold tracking-tight">
           {PRODUCT_NAME}
         </Link>
-        <Link href="/new" className="text-[13px] font-medium text-muted hover:text-ink">
-          Import a catalogue
-        </Link>
+        <nav className="flex items-center gap-5 text-[13px] font-medium text-muted">
+          <Link href="/demo" className="hover:text-ink">
+            Live demo
+          </Link>
+          <Link href="/new" className="hover:text-ink">
+            Load a catalogue
+          </Link>
+        </nav>
       </div>
     </header>
   );

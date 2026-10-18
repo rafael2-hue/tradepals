@@ -1,0 +1,40 @@
+Product group,Description,Size,Length,Code,Unit,Trade price
+Pipe,Copper tube table X,15mm,3m,CU15-3,length,£17.40
+Pipe,Copper tube table X,22mm,3m,CU22-3,length,£34.60
+Pipe,Copper tube table X,28mm,3m,CU28-3,length,£45.80
+Pipe,Plastic barrier pipe,15mm,3m,PB15-3,length,£3.90
+Pipe,Plastic barrier pipe,22mm,3m,PB22-3,length,£6.80
+Fittings,Compression elbow,15mm,,CE15,each,£1.65
+Fittings,Compression elbow,22mm,,CE22,each,£3.10
+Fittings,Compression tee,15mm,,CT15,each,£2.25
+Fittings,Compression tee,22mm,,CT22,each,£4.20
+Fittings,Push-fit elbow,15mm,,PFE15,each,£2.40
+Fittings,Push-fit elbow,22mm,,PFE22,each,£3.95
+Fittings,End feed elbow,15mm,,EFE15,bag of 10,£2.90
+Fittings,End feed elbow,22mm,,EFE22,bag of 10,£6.40
+Valves,Isolating valve with slotted screw,15mm,,ISO15,each,£1.20
+Valves,Quarter turn lever ball valve,22mm,,BV22,each,£6.90
+Valves,Thermostatic radiator valve,15mm,,TRV15,pair,£14.80
+Valves,Lockshield radiator valve,15mm,,LSV15,pair,£6.20
+Heating,Combi boiler,25kW,,BOIL-C25,each,£985.00
+Heating,Combi boiler,30kW,,BOIL-C30,each,£1045.00
+Heating,Combi boiler,35kW,,BOIL-C35,each,£1120.00
+Heating,Magnetic system filter,22mm,,MAG22,each,£68.00
+Heating,Central heating inhibitor,1L,,INH-1,each,£14.20
+Heating,System cleanser,1L,,CLN-1,each,£13.60
+Heating,Horizontal flue kit,,,FLUE-H,each,£72.00
+Heating,Flue extension,1m,,FLUE-E1,each,£34.50
+Radiators,Double panel convector radiator,600 x 600mm,,RAD-DP6060,each,£52.40
+Radiators,Double panel convector radiator,600 x 1000mm,,RAD-DP60100,each,£78.90
+Radiators,Double panel convector radiator,600 x 1200mm,,RAD-DP60120,each,£92.30
+Radiators,Single panel convector radiator,600 x 800mm,,RAD-SP6080,each,£41.60
+Radiators,Towel rail chrome,1200 x 500mm,,TR-1200,each,£58.00
+Sanitaryware,Close coupled WC pack,,,WC-CC,each,£118.00
+Sanitaryware,Basin and full pedestal,550mm,,BAS-550,each,£64.00
+Sanitaryware,Mono basin mixer tap chrome,,,TAP-MB,each,£39.50
+Consumables,PTFE tape,12mm x 12m,,PTFE-12,pack of 10,£3.80
+Consumables,Flux paste,100g,,FLX-100,tub,£4.60
+Consumables,Lead-free solder,500g,,SLD-500,reel,£24.90
+Consumables,Flexible tap connector,15mm x 1/2in,300mm,FTC-15,each,£3.40
+Consumables,Pipe clips,15mm,,CLP15,bag of 100,£6.20
+Consumables,Pipe clips,22mm,,CLP22,bag of 100,£8.40

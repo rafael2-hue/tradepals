@@ -1,45 +1,76 @@
-# Orderly (working name): catalogue to ordering app, for distributors
+# Orderly (working name): invoice-to-pickup order routing, licensed to trade wholesalers
 
-The pivot from TradePals (founder, 18 Oct 2026): a distributor drops in the price list they
-already have and gets an ordering app for their business customers in minutes. Customers tap
-through the catalogue (category → product → size or colour as buttons → quantity → Add)
-and the distributor works the orders on a board. The target is any wholesaler or distributor
-whose customers reorder by phone, email or WhatsApp (building, food, cleaning, motor parts,
-hair and beauty, electrical, plumbing…), so nothing in the app, its copy or the AI's prompt
-may assume one trade.
+The pivot from TradePals (founder, 18 Oct 2026). The business model is the founder's and
+is fixed; build to it, don't drift into a self-serve SMB app:
+
+- **Product:** enterprise B2B software licensed to wholesalers and distributors with branches.
+  When a contractor's customer pays an invoice (in any trade CRM / invoicing software), the
+  materials on it become a stock order at the contractor's branch of the wholesaler,
+  reserved for instant pickup, and the wholesaler's trade account system gets it by API and
+  webhook. The pitch is market share: the material spend on every paid quote lands at their
+  branch before the contractor shops around.
+- **Buyer:** Head of Ecommerce, Head of Digital / Innovation, Chief Commercial Officer or
+  Commercial Director at mid-market national and regional trade wholesalers with 5–50+
+  branches. Any trade whose customers are contractors who quote and invoice jobs
+  (electrical, plumbing & heating, building & timber, roofing, HVAC, kitchens & bathrooms,
+  tiles, paint, glazing, landscaping, solar, fire & security). Not food, cleaning or
+  beauty suppliers: their customers don't invoice jobs, so there's no paid invoice to
+  trigger an order.
+- **Pricing (never on the site):** setup and integration £2,500–5,000 upfront; annual
+  core licence £6,000–12,000 per wholesaler network; £0.10–0.25 per order routed above the
+  baseline. No monthly SMB plans, no "free to try".
+- **Sale:** a 15-minute demo whose core is a 2-minute live sequence: paid invoice → order
+  triggered → branch order confirmation API response (`/demo`). Then the setup invoice and
+  contract.
+- **Company SIC codes (the founder's company):** 62012 primary, 63110 secondary. Target
+  buyers' SIC: 46740 first, then 46730 and 46690.
 
 This app is separate from TradePals (apps/web, apps/mobile). It lives in `orders/` with its
 own package.json and lockfile, deliberately outside the repo's npm workspaces, so nothing
 here can change TradePals' installs or builds. Run `npm install` inside `orders/`.
 
 ## What's built
-- `/` landing; `/new` the importer. `/new?sample=<id>` opens straight on one of the sample
-  price lists in `src/lib/samples.ts` (`public/samples/`): one per trade, each laid out the
-  way that trade's lists usually are, for demo links in sales emails. Samples always import
-  by their headings (instant, no AI credit, even with the key set), so keep each one
-  importing cleanly that way.
-- Import (`src/app/new/Importer.tsx`): the browser reads the file (CSV/TSV/paste, .xlsx via
-  exceljs, PDF via pdf-lib) and splits it into parts, so no request nears Vercel's ~4.5 MB
-  body cap. Each part goes to a server action (`src/app/new/actions.ts`) that asks Claude
+- `/` the landing page, written for the buyer above. `/demo` the live demo. `/new` loading
+  a wholesaler's catalogue (onboarding).
+- **The API** (`src/app/api/v1/orders/route.ts`): `POST /api/v1/orders` takes a paid
+  invoice (account, branch, lines as the contractor wrote them) and returns the branch order
+  (`src/lib/orders.ts`): matched lines with the wholesaler's code and trade price, lines for
+  the branch to confirm, labour left out, ready-to-collect time from branch hours. Until
+  accounts exist, the wholesaler's catalogue and branches travel with the request
+  (`wholesaler`); live, an API key will identify the wholesaler and they'll be stored.
+- **Matching** (`src/lib/match.ts`): invoice line → product and variant, by code when the
+  line has one, else by the name words it covers (rare words weigh more) and the sizes and
+  colours it names, with trade shorthand (T&E, TRV, K2, MR, ply…). Anything it isn't sure of
+  goes to the branch to check: never guess a line into an order.
+- **Demo** (`src/app/demo/Demo.tsx`, data in `src/lib/demo.ts`): a contractor's invoice per
+  sample wholesaler (electrical, plumbing & heating, building), each with a labour line and
+  an item the wholesaler doesn't list; or an invoice made from a catalogue just imported
+  ("Run a paid invoice" on `/new`, handed over in sessionStorage). Shows the steps, and the
+  request, response and webhook payload.
+- **Import** (`src/app/new/Importer.tsx`): the browser reads the file (CSV/TSV/paste, .xlsx
+  via exceljs, PDF via pdf-lib) and splits it into parts under Vercel's ~4.5 MB body cap.
+  Each part goes to a server action (`src/app/new/actions.ts`) that asks Claude
   (`src/lib/import/ai.ts`, Claude Opus 5.5, structured outputs, server-side fallbacks) for
-  its products. A part whose answer runs out is halved and re-read; a busy API is retried.
-  Then a short pass tidies the categories across parts. Without `ANTHROPIC_API_KEY` a tidy
-  spreadsheet still imports from its own headings (`src/lib/import/heuristic.ts`); PDFs and
-  pasted prose need the AI.
-- Catalogue model (`src/lib/catalogue.ts`): products with options and variants (code, price,
-  unit). `buildCatalogue` merges parts (a product split across a page break comes back
-  together; duplicate variants kept once).
-- Customer view (`src/components/CatalogueBrowser.tsx`): the preview on the import page,
-  and what the published ordering page will be.
+  its products; a part whose answer runs out is halved and re-read; then a short pass tidies
+  the categories. Without `ANTHROPIC_API_KEY` a tidy spreadsheet still imports from its own
+  headings (`src/lib/import/heuristic.ts`); PDFs and pasted prose need the AI.
+  `/new?sample=<id>` opens a sample price list (`src/lib/samples.ts`, `public/samples/`);
+  samples always import by their headings (instant, no AI credit), so keep each importing
+  cleanly that way.
+- **Catalogue model** (`src/lib/catalogue.ts`): products with options and variants (code,
+  price, unit). `buildCatalogue` merges parts; rows differing only by pack get a Pack choice.
 
 ## Next
-Publish (database, a link and QR per distributor), branches as first-class (customers pick
-their branch; each branch has its own board; orders route to it), the ordering page, the
-board with status updates by email. Later: "forward a quote or invoice and we build the
-order" (the importer's AI, matched against the catalogue).
+Accounts and storage (a wholesaler's catalogue, branches, API keys and webhook URL), real
+outbound webhooks, a branch board for networks without an integration, the AI matching
+lines the rules can't, a forwarded-invoice route (email a paid invoice PDF → order) and
+connectors for the trade CRMs contractors use (TradePals first: it already has invoices and
+Stripe payments).
 
 ## Rules
 - Never copy a distributor's catalogue from their website; ask them for their data.
 - Design: white / onyx / one blue for primary buttons; minimal (TradePals' rules carry over).
 - The import's server actions spend AI credit on a public page: keep the size checks and
   the per-IP brake in `actions.ts` until accounts exist.
+- Don't claim what isn't built (an uptime guarantee, CRM connectors, sent webhooks) on the
+  site or in the demo.
