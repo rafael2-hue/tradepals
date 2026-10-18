@@ -9,11 +9,12 @@ export const maxDuration = 300;
 // Whether the AI is on depends on the server's key, read per request.
 export const dynamic = "force-dynamic";
 
-export default function NewCataloguePage() {
+export default async function NewCataloguePage({ searchParams }: { searchParams: Promise<{ sample?: string | string[] }> }) {
+  const { sample } = await searchParams;
   return (
     <>
       <SiteHeader />
-      <Importer ai={aiReady()} />
+      <Importer ai={aiReady()} sample={typeof sample === "string" ? sample : undefined} />
     </>
   );
 }

@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import CatalogueBrowser from "@/components/CatalogueBrowser";
 import { ArrowLeft, Check, FileText, Sparkle, Spinner, Trash, Upload, Warning } from "@/components/icons";
 import { BUTTON, FIELD } from "@/components/ui";
 import { buildCatalogue, categoryCounts, priceLabel, recategorise, type Catalogue, type RawProduct } from "@/lib/catalogue";
 import { currencyOf, importRows } from "@/lib/import/heuristic";
 import { readFile, readText, rowParts, rowsText, splitPdfPart, type PdfPart, type ReadResult } from "@/lib/import/read";
+import { SAMPLES } from "@/lib/samples";
 import type { PartFailure, PartResult } from "@/lib/import/ai";
 import { readPastedPart, readPdfPart, readRowsPart, tidyPart } from "./actions";
 
@@ -31,11 +32,6 @@ const CONCURRENCY = 4;
 const ROWS_PER_PART = 120;
 const LINES_PER_TEXT_PART = 150;
 
-const SAMPLES = [
-  { file: "/samples/electrical-wholesaler.csv", label: "Electrical wholesaler", name: "Brightline Electrical" },
-  { file: "/samples/cafe-supplies.csv", label: "Café supplier", name: "Northside Café Supplies" },
-];
-
 const FAILURE: Record<PartFailure, string> = {
   no_key: "The AI isn't switched on for this site yet.",
   key: "The AI key was refused. Check ANTHROPIC_API_KEY.",
@@ -47,7 +43,7 @@ const FAILURE: Record<PartFailure, string> = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export default function Importer({ ai }: { ai: boolean }) {
+export default function Importer({ ai, sample }: { ai: boolean; sample?: string }) {
   const [stage, setStage] = useState<Stage>({ name: "start" });
   const [error, setError] = useState<string | null>(null);
   const [storeName, setStoreName] = useState("");
@@ -56,11 +52,32 @@ export default function Importer({ ai }: { ai: boolean }) {
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
+  // A name the supplier typed stays; one taken from a file or sample follows the next file.
+  const nameTyped = useRef(false);
+  const typeName = (name: string) => {
+    nameTyped.current = true;
+    setStoreName(name);
+  };
+
+  const runSample = (s: (typeof SAMPLES)[number]) =>
+    start(async () => {
+      const res = await fetch(s.file);
+      return readText(await res.text());
+    }, s.name);
+
+  // /new?sample=building opens straight on that demo: a link to send a prospect.
+  const askedSample = useRef(false);
+  useEffect(() => {
+    if (askedSample.current) return;
+    askedSample.current = true;
+    const s = SAMPLES.find((x) => x.id === sample);
+    if (s) runSample(s);
+  }, []);
 
   async function start(read: () => Promise<ReadResult>, name: string) {
     setError(null);
     cancelled.current = false;
-    if (!storeName.trim()) setStoreName(name);
+    if (!nameTyped.current || !storeName.trim()) setStoreName(name);
     setStage({ name: "working", label: "Reading the file…", done: 0, total: 1, found: 0 });
     try {
       const source = await read();
@@ -201,7 +218,7 @@ export default function Importer({ ai }: { ai: boolean }) {
         <Result
           stage={stage}
           storeName={storeName || "Your business"}
-          setStoreName={setStoreName}
+          setStoreName={typeName}
           onEdit={(catalogue) => setStage({ ...stage, catalogue })}
           onRestart={() => setStage({ name: "start" })}
         />
@@ -237,7 +254,7 @@ export default function Importer({ ai }: { ai: boolean }) {
 
           <label className="mt-6 block">
             <span className="mb-1.5 block text-[12px] font-medium text-faint">Your business name</span>
-            <input className={FIELD} value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder="e.g. Brightline Electrical" />
+            <input className={FIELD} value={storeName} onChange={(e) => typeName(e.target.value)} placeholder="e.g. Northside Supplies" />
           </label>
 
           <div
@@ -289,17 +306,7 @@ export default function Importer({ ai }: { ai: boolean }) {
             ) : null}
             <span className="text-faint">No list to hand? Try a sample:</span>
             {SAMPLES.map((s) => (
-              <button
-                key={s.file}
-                type="button"
-                onClick={() =>
-                  start(async () => {
-                    const res = await fetch(s.file);
-                    return readText(await res.text());
-                  }, s.name)
-                }
-                className={BUTTON.quiet}
-              >
+              <button key={s.id} type="button" onClick={() => runSample(s)} className={BUTTON.quiet}>
                 {s.label}
               </button>
             ))}

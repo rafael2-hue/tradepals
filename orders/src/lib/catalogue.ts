@@ -52,6 +52,38 @@ const clean = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").t
 const key = (s: string | null | undefined) => clean(s).toLowerCase();
 const collator = new Intl.Collator("en-GB", { numeric: true, sensitivity: "base" });
 
+// Sizes in different units of one kind ("500ml", "1L", "5L") compare by amount.
+const UNITS: Record<string, [kind: string, factor: number]> = {
+  ml: ["volume", 1], cl: ["volume", 10], l: ["volume", 1000], ltr: ["volume", 1000], litre: ["volume", 1000], litres: ["volume", 1000],
+  g: ["weight", 1], kg: ["weight", 1000],
+  mm: ["length", 1], cm: ["length", 10], m: ["length", 1000],
+};
+function amount(value: string): [kind: string, amount: number] | null {
+  const m = /^(\d+(?:\.\d+)?)\s*([a-z]+)$/i.exec(value.trim());
+  const unit = m && UNITS[m[2].toLowerCase()];
+  return unit ? [unit[0], Number(m[1]) * unit[1]] : null;
+}
+const LETTER_SIZES: Record<string, number> = {
+  xxs: 0, xs: 1, s: 2, small: 2, m: 3, medium: 3, l: 4, large: 4, xl: 5, "extra large": 5, xxl: 6, "2xl": 6, xxxl: 7, "3xl": 7, "4xl": 8, "5xl": 9,
+};
+/** A number per value when every value is a letter size (S, M, XL), or an amount in units of one kind. */
+function sizeKeys(values: string[]): number[] | null {
+  const letters = values.map((v) => LETTER_SIZES[v.trim().toLowerCase()]);
+  if (letters.every((n) => n !== undefined)) return letters;
+  const amounts = values.map(amount);
+  const kind = amounts[0]?.[0];
+  return kind && amounts.every((a) => a?.[0] === kind) ? amounts.map((a) => a![1]) : null;
+}
+/** Option values in the order people count: 2.5 before 10, 500ml before 1L, S before XL. */
+function sortValues(values: string[]): string[] {
+  const keys = sizeKeys(values);
+  if (!keys) return values.sort(collator.compare);
+  return values
+    .map((v, i) => ({ v, n: keys[i] }))
+    .sort((a, b) => a.n - b.n || collator.compare(a.v, b.v))
+    .map((x) => x.v);
+}
+
 /** FNV-1a, base 36: short stable ids from text. */
 function hash(s: string): string {
   let h = 0x811c9dc5;
@@ -136,10 +168,10 @@ export function buildCatalogue(raw: RawProduct[], currency: string): Catalogue {
     while (usedIds.has(id)) id = `${id}x`;
     usedIds.add(id);
     const vs = [...variants.values()];
-    // Options in the order they first appear; values sorted the way people count (2.5 before 10).
+    // Options in the order they first appear; values sorted the way people count.
     const names: string[] = [];
     for (const v of vs) for (const n of Object.keys(v.options)) if (!names.includes(n)) names.push(n);
-    const all = names.map((n) => ({ name: n, values: [...new Set(vs.map((v) => v.options[n]).filter(Boolean))].sort(collator.compare) }));
+    const all = names.map((n) => ({ name: n, values: sortValues([...new Set(vs.map((v) => v.options[n]).filter(Boolean))]) }));
     // An option every variant shares with one value isn't a choice: it's a detail of the product.
     const fixed = (o: { name: string; values: string[] }) => o.values.length === 1 && vs.every((v) => v.options[o.name]);
     const options = all.filter((o) => !fixed(o));

@@ -1,17 +1,22 @@
 # Orderly (working name): catalogue to ordering app, for distributors
 
 The pivot from TradePals (founder, 18 Oct 2026): a distributor drops in the price list they
-already have and gets an ordering app for their trade customers in minutes. Customers tap
+already have and gets an ordering app for their business customers in minutes. Customers tap
 through the catalogue (category → product → size or colour as buttons → quantity → Add)
-and the distributor works the orders on a board. Any industry; the first customers are
-expected to be electrical and plumbing wholesalers with branches.
+and the distributor works the orders on a board. The target is any wholesaler or distributor
+whose customers reorder by phone, email or WhatsApp (building, food, cleaning, motor parts,
+hair and beauty, electrical, plumbing…), so nothing in the app, its copy or the AI's prompt
+may assume one trade.
 
 This app is separate from TradePals (apps/web, apps/mobile). It lives in `orders/` with its
 own package.json and lockfile, deliberately outside the repo's npm workspaces, so nothing
 here can change TradePals' installs or builds. Run `npm install` inside `orders/`.
 
 ## What's built
-- `/` landing; `/new` the importer.
+- `/` landing; `/new` the importer. `/new?sample=<id>` opens straight on one of the sample
+  price lists in `src/lib/samples.ts` (`public/samples/`): one per trade, each laid out the
+  way that trade's lists usually are, for demo links in sales emails. Keep every sample
+  importing cleanly without the AI.
 - Import (`src/app/new/Importer.tsx`): the browser reads the file (CSV/TSV/paste, .xlsx via
   exceljs, PDF via pdf-lib) and splits it into parts, so no request nears Vercel's ~4.5 MB
   body cap. Each part goes to a server action (`src/app/new/actions.ts`) that asks Claude

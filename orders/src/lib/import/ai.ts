@@ -56,17 +56,17 @@ const Tidy = z.object({
   ),
 });
 
-const SYSTEM = `You turn a distributor's price list into the online catalogue their trade customers will order from. You get one part of the list at a time: spreadsheet rows (tab-separated, heading row first), a few pages of a PDF, or pasted text.
+const SYSTEM = `You turn a distributor's price list into the online catalogue their business customers will order from. You get one part of the list at a time: spreadsheet rows (tab-separated, heading row first), a few pages of a PDF, or pasted text.
 
 Return every product in this part, each with all of its variants:
-- A product is the thing a buyer looks for ("Twin and earth cable", "Oat milk", "Copper elbow"). Rows that differ only by size, length, colour, rating, finish, pack size, flavour or similar are variants of one product: list them under that product, each with its options ({name: "Size", value: "2.5mm²"}).
+- A product is the thing a buyer looks for ("Nitrile gloves", "Engine oil", "Oat milk", "Plasterboard", "Twin and earth cable"). Rows that differ only by size, length, colour, grade, shade, strength, finish, pack size, flavour, scent or similar are variants of one product: list them under that product, each with its options ({name: "Size", value: "L"}).
 - Keep every sellable row as a variant. Never invent products, options, codes or prices, and never drop a product.
 - sku: the row's product code exactly as written, or null.
 - price: the customer's unit price as a plain number. If the list gives several prices, take the trade or net price over RRP or list price, and the price excluding VAT over the price including it. null when there is no price.
 - unit: what one quantity buys ("each", "box of 100", "100m drum", "24 x 330ml"), or null.
 - name: a clear name in sentence case, without the sizes or colours that became options, without codes, and without the brand when the brand has its own field.
 - category and subcategory: use the list's own sections or groups when it has them. Otherwise choose short, plain names a buyer in this trade would expect. At most two levels; subcategory may be null.
-- Option names are short and consistent across products ("Size", "Colour", "Length", "Pack"). Values as written, tidied ("2.5mm²", "100m", "Matt black").
+- Option names are short and consistent across products ("Size", "Colour", "Grade", "Pack", "Flavour"). Values as written, tidied ("XL", "5W-30", "2.5mm²", "Matt black").
 - Ignore page headings, page numbers, terms and conditions, contact details and anything else that isn't a product.`;
 
 export type PartResult = { ok: true; currency: string | null; products: RawProduct[]; skipped: number } | { ok: false; reason: PartFailure };
@@ -121,8 +121,8 @@ export function readPasted(text: string, where: string): Promise<PartResult> {
 }
 
 /**
- * Parts were read separately, so the same section can come back as "Cables" in one and
- * "Cable & flex" in another. One short pass merges them into a tidy tree.
+ * Parts were read separately, so the same section can come back as "Gloves" in one and
+ * "Gloves & PPE" in another. One short pass merges them into a tidy tree.
  */
 export async function tidyCategories(
   list: { category: string; subcategory: string | null; products: number }[],
@@ -136,7 +136,7 @@ export async function tidyCategories(
       fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(Tidy) },
       system:
-        "You tidy the category tree of a distributor's online catalogue. Merge duplicates and near-duplicates (\"Cables\" and \"Cable & flex\"), keep the supplier's own wording where it's clear, aim for at most 12 top-level categories, and keep names short and plain. Subcategories are optional. Return one entry for every input pair, mapping it to where it belongs.",
+        "You tidy the category tree of a distributor's online catalogue. Merge duplicates and near-duplicates (\"Gloves\" and \"Gloves & PPE\"), keep the supplier's own wording where it's clear, aim for at most 12 top-level categories, and keep names short and plain. Subcategories are optional. Return one entry for every input pair, mapping it to where it belongs.",
       messages: [
         {
           role: "user",

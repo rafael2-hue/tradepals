@@ -1,0 +1,26 @@
+Group,Description,Dimensions,Thickness,Unit,Code,Net price
+Timber & sheet,Treated sawn timber C16,47 x 100mm,,4.8m length,TSW47100,£11.40
+Timber & sheet,Treated sawn timber C16,47 x 150mm,,4.8m length,TSW47150,£16.90
+Timber & sheet,Treated sawn timber C16,47 x 200mm,,4.8m length,TSW47200,£23.80
+Timber & sheet,CLS studwork timber,38 x 63mm,,2.4m length,CLS3863,£3.20
+Timber & sheet,CLS studwork timber,38 x 89mm,,2.4m length,CLS3889,£4.45
+Timber & sheet,OSB3 board,2440 x 1220mm,11mm,sheet,OSB11,£17.60
+Timber & sheet,OSB3 board,2440 x 1220mm,18mm,sheet,OSB18,£26.40
+Timber & sheet,Hardwood plywood,2440 x 1220mm,12mm,sheet,PLY12,£28.90
+Timber & sheet,Hardwood plywood,2440 x 1220mm,18mm,sheet,PLY18,£39.50
+Plasterboard & insulation,Plasterboard square edge,2400 x 1200mm,12.5mm,sheet,PB125SE,£9.80
+Plasterboard & insulation,Plasterboard tapered edge,2400 x 1200mm,12.5mm,sheet,PB125TE,£10.20
+Plasterboard & insulation,Moisture resistant plasterboard,2400 x 1200mm,12.5mm,sheet,PBMR125,£14.60
+Plasterboard & insulation,PIR insulation board,2400 x 1200mm,50mm,sheet,PIR50,£24.90
+Plasterboard & insulation,PIR insulation board,2400 x 1200mm,75mm,sheet,PIR75,£33.70
+Plasterboard & insulation,PIR insulation board,2400 x 1200mm,100mm,sheet,PIR100,£41.20
+Plasterboard & insulation,Multi-finish plaster,,,25kg bag,PLMF25,£11.30
+Aggregates & cement,Sharp sand,,,bulk bag,SND-SH-BB,£58.00
+Aggregates & cement,Building sand,,,bulk bag,SND-BL-BB,£56.00
+Aggregates & cement,Ballast 20mm,,,bulk bag,BAL20-BB,£61.00
+Aggregates & cement,MOT Type 1 sub-base,,,bulk bag,MOT1-BB,£54.00
+Aggregates & cement,General purpose cement,,,25kg bag,CEM25,£7.40
+Fixings,Woodscrews,4 x 40mm,,box of 200,WS440,£5.60
+Fixings,Woodscrews,5 x 70mm,,box of 100,WS570,£6.90
+Fixings,Coach screws,8 x 100mm,,box of 50,CS8100,£12.80
+Fixings,Frame fixings,10 x 100mm,,box of 50,FF10100,£14.20

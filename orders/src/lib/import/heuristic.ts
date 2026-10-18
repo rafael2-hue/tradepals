@@ -10,16 +10,21 @@ import type { RawProduct } from "@/lib/catalogue";
 type Role = "name" | "sku" | "price" | "category" | "subcategory" | "brand" | "unit" | "description" | "option";
 
 const HEADINGS: Record<Exclude<Role, "option">, string[]> = {
-  name: ["product name", "product", "item name", "item", "description", "item description", "product description", "name", "title", "article", "desc"],
-  sku: ["sku", "code", "product code", "item code", "part number", "part no", "part", "ref", "reference", "stock code", "article number", "cat no", "catalogue number", "mpn", "model"],
-  price: ["trade price", "net price", "unit price", "price ex vat", "price", "sell price", "selling price", "cost", "list price", "rrp", "each"],
-  category: ["category", "product group", "group", "department", "range", "family", "section", "class"],
-  subcategory: ["subcategory", "sub category", "sub group", "subgroup", "sub department", "type"],
-  brand: ["brand", "manufacturer", "make", "supplier"],
-  unit: ["unit", "uom", "unit of measure", "pack size", "pack", "per", "sold as", "sold in"],
-  description: ["long description", "details", "notes", "specification", "spec"],
+  name: ["product name", "product", "item name", "item", "description", "item description", "product description", "product title", "name", "title", "article", "desc", "part"],
+  sku: ["sku", "code", "product code", "item code", "item no", "item number", "part number", "part no", "stock code", "stock no", "product id", "item id", "ref", "reference", "article number", "article no", "cat no", "catalogue number", "mpn", "model", "barcode", "ean"],
+  price: ["trade price", "net price", "unit price", "wholesale price", "trade", "net", "wholesale", "price ex vat", "price", "sell price", "selling price", "cost price", "cost", "case price", "unit cost", "list price", "rrp", "each"],
+  category: ["category", "product group", "group", "department", "range", "family", "section", "class", "division", "aisle"],
+  subcategory: ["subcategory", "sub category", "sub group", "subgroup", "sub department", "sub section", "type"],
+  brand: ["brand", "manufacturer", "make", "supplier", "label"],
+  unit: ["unit", "uom", "unit of measure", "pack size", "pack", "case size", "case", "outer", "pack qty", "per", "sold as", "sold in", "packaging"],
+  description: ["long description", "details", "notes", "specification", "features"],
 };
-const OPTION_HEADINGS = ["size", "colour", "color", "length", "rating", "finish", "weight", "volume", "capacity", "variant", "option", "flavour", "flavor", "width", "height", "diameter", "gauge", "pack quantity", "quantity"];
+const OPTION_HEADINGS = [
+  "size", "colour", "color", "length", "rating", "finish", "weight", "volume", "capacity", "variant", "option",
+  "flavour", "flavor", "width", "height", "depth", "diameter", "gauge", "thickness", "dimensions", "dimension",
+  "grade", "spec", "shade", "strength", "scent", "fragrance", "style", "fit", "fitting", "material", "voltage",
+  "wattage", "power", "pack quantity", "quantity", "age", "vintage",
+];
 
 const norm = (s: string) =>
   s
@@ -40,7 +45,10 @@ function roleOf(cell: string): Role | null {
 
 /** "£1,234.50" → 1234.5; anything that isn't a price → null. */
 export function parsePrice(cell: string): number | null {
-  const s = cell.replace(/[£$€\s,]/g, "").replace(/(ex|inc)\.?vat$/i, "");
+  const s = cell
+    .replace(/[£$€\s,]/g, "")
+    .replace(/(ex|inc)\.?vat$/i, "")
+    .replace(/(each|ea|perunit)$/i, "");
   if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
   const n = Number(s);
   return Number.isFinite(n) && n >= 0 ? n : null;
