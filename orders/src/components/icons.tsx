@@ -1,0 +1,45 @@
+import type { ComponentType, SVGProps } from "react";
+import {
+  ArrowLeft as _ArrowLeft,
+  ArrowRight as _ArrowRight,
+  CaretRight as _CaretRight,
+  Check as _Check,
+  CircleNotch as _CircleNotch,
+  FileText as _FileText,
+  MagnifyingGlass as _MagnifyingGlass,
+  Minus as _Minus,
+  Package as _Package,
+  Plus as _Plus,
+  ShoppingCart as _ShoppingCart,
+  Sparkle as _Sparkle,
+  Trash as _Trash,
+  UploadSimple as _UploadSimple,
+  Warning as _Warning,
+  X as _X,
+} from "@phosphor-icons/react/dist/ssr";
+
+/** Phosphor, bold weight, through one wrapper so the look is set in one place. */
+export type IconProps = SVGProps<SVGSVGElement> & { size?: number | string; weight?: string };
+export type Icon = ComponentType<IconProps>;
+
+const reg = (C: ComponentType<Record<string, unknown>>): Icon => {
+  const Wrapped = (props: IconProps) => <C weight="bold" {...(props as Record<string, unknown>)} />;
+  return Wrapped;
+};
+
+export const ArrowLeft = reg(_ArrowLeft);
+export const ArrowRight = reg(_ArrowRight);
+export const ChevronRight = reg(_CaretRight);
+export const Check = reg(_Check);
+export const Spinner = reg(_CircleNotch);
+export const FileText = reg(_FileText);
+export const Search = reg(_MagnifyingGlass);
+export const Minus = reg(_Minus);
+export const Package = reg(_Package);
+export const Plus = reg(_Plus);
+export const Cart = reg(_ShoppingCart);
+export const Sparkle = reg(_Sparkle);
+export const Trash = reg(_Trash);
+export const Upload = reg(_UploadSimple);
+export const Warning = reg(_Warning);
+export const X = reg(_X);

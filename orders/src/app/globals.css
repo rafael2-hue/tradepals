@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+/*
+ * One palette: white / onyx / one blue, kept for the buttons that move an order on.
+ * Minimal on purpose (founder's rule from TradePals, carried over): show only what the
+ * job on the screen needs, spacing over lines and boxes.
+ */
+@theme {
+  --color-paper: #ffffff;
+  --color-canvas: #f6f7f9;
+  --color-ink: #0d0d0d;
+  --color-muted: #57606b;
+  --color-faint: #8b929c;
+  --color-line: #e8eaee;
+  --color-primary: #0066cc;
+  --color-primary-hover: #0057ad;
+  --color-good: #12805c;
+  --color-warn: #b35c00;
+  --color-bad: #c42b1c;
+
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-weight: 450;
+}

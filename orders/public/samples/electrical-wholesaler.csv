@@ -1,0 +1,67 @@
+Category,Product,Size,Colour,Code,Unit,Trade price
+Cable & flex,Twin and earth cable 6242Y,1.0mm²,Grey,TE10-100,100m drum,£38.20
+Cable & flex,Twin and earth cable 6242Y,1.5mm²,Grey,TE15-100,100m drum,£49.90
+Cable & flex,Twin and earth cable 6242Y,2.5mm²,Grey,TE25-100,100m drum,£74.50
+Cable & flex,Twin and earth cable 6242Y,4mm²,Grey,TE40-50,50m drum,£68.00
+Cable & flex,Twin and earth cable 6242Y,6mm²,Grey,TE60-50,50m drum,£96.40
+Cable & flex,Twin and earth cable 6242Y,10mm²,Grey,TE100-50,50m drum,£152.00
+Cable & flex,Three core and earth 6243Y,1.5mm²,Grey,TCE15-100,100m drum,£71.30
+Cable & flex,SWA armoured cable 3 core,2.5mm²,Black,SWA325,per metre,£2.18
+Cable & flex,SWA armoured cable 3 core,4mm²,Black,SWA340,per metre,£2.96
+Cable & flex,SWA armoured cable 3 core,6mm²,Black,SWA360,per metre,£3.84
+Cable & flex,Flex 3183Y 3 core,0.75mm²,White,FX3075W,100m drum,£41.00
+Cable & flex,Flex 3183Y 3 core,1.0mm²,White,FX3100W,100m drum,£52.60
+Cable & flex,Flex 3183Y 3 core,1.5mm²,White,FX3150W,100m drum,£69.90
+Cable & flex,Flex 3183Y 3 core,1.5mm²,Black,FX3150B,100m drum,£69.90
+Circuit protection,MCB Type B,6A,,MCB-B06,each,£3.95
+Circuit protection,MCB Type B,10A,,MCB-B10,each,£3.95
+Circuit protection,MCB Type B,16A,,MCB-B16,each,£3.95
+Circuit protection,MCB Type B,20A,,MCB-B20,each,£3.95
+Circuit protection,MCB Type B,32A,,MCB-B32,each,£4.20
+Circuit protection,MCB Type B,40A,,MCB-B40,each,£4.60
+Circuit protection,RCBO 30mA Type A,6A,,RCBO-A06,each,£21.40
+Circuit protection,RCBO 30mA Type A,16A,,RCBO-A16,each,£21.40
+Circuit protection,RCBO 30mA Type A,20A,,RCBO-A20,each,£21.40
+Circuit protection,RCBO 30mA Type A,32A,,RCBO-A32,each,£22.10
+Circuit protection,RCBO 30mA Type A,40A,,RCBO-A40,each,£23.80
+Circuit protection,Consumer unit dual RCD,10 way,,CU-DR10,each,£79.00
+Circuit protection,Consumer unit dual RCD,14 way,,CU-DR14,each,£94.50
+Circuit protection,Consumer unit main switch only,12 way,,CU-MS12,each,£48.00
+Circuit protection,Surge protection device Type 2,,,SPD-T2,each,£58.00
+Wiring accessories,Double switched socket 13A,,White,DSS-WH,each,£3.10
+Wiring accessories,Double switched socket 13A,,Brushed steel,DSS-BS,each,£9.80
+Wiring accessories,Double switched socket 13A,,Matt black,DSS-MB,each,£10.40
+Wiring accessories,Double socket with USB-A and USB-C,,White,DSU-WH,each,£14.90
+Wiring accessories,Double socket with USB-A and USB-C,,Brushed steel,DSU-BS,each,£21.50
+Wiring accessories,Light switch 2 way,1 gang,White,LS1-WH,each,£1.65
+Wiring accessories,Light switch 2 way,2 gang,White,LS2-WH,each,£2.70
+Wiring accessories,Light switch 2 way,3 gang,White,LS3-WH,each,£4.90
+Wiring accessories,Light switch 2 way,1 gang,Brushed steel,LS1-BS,each,£6.40
+Wiring accessories,Light switch 2 way,2 gang,Brushed steel,LS2-BS,each,£8.20
+Wiring accessories,Fused spur switched 13A,,White,FCU-WH,each,£4.40
+Wiring accessories,Metal back box,25mm,,BB1-25,each,£0.62
+Wiring accessories,Metal back box,35mm,,BB1-35,each,£0.68
+Wiring accessories,Dry lining box,35mm,,DL1-35,each,£0.55
+Lighting,Fire-rated LED downlight dimmable,,Warm white 3000K,FRD-3K,each,£8.95
+Lighting,Fire-rated LED downlight dimmable,,Cool white 4000K,FRD-4K,each,£8.95
+Lighting,Fire-rated LED downlight dimmable,,Colour switchable,FRD-CCT,each,£10.50
+Lighting,LED batten IP65,4ft,,BAT-4,each,£18.40
+Lighting,LED batten IP65,5ft,,BAT-5,each,£21.60
+Lighting,LED batten IP65,6ft,,BAT-6,each,£24.30
+Lighting,LED floodlight with PIR,20W,Black,FL20P,each,£16.80
+Lighting,LED floodlight with PIR,30W,Black,FL30P,each,£19.90
+Lighting,Emergency bulkhead non-maintained 3hr,,,EMB-NM3,each,£22.00
+Containment,Mini trunking self-adhesive 3m,16 x 16mm,White,MT1616,each,£1.85
+Containment,Mini trunking self-adhesive 3m,25 x 16mm,White,MT2516,each,£2.25
+Containment,Mini trunking self-adhesive 3m,38 x 25mm,White,MT3825,each,£3.40
+Containment,PVC conduit heavy gauge 3m,20mm,White,CON20W,each,£1.95
+Containment,PVC conduit heavy gauge 3m,25mm,White,CON25W,each,£2.60
+Containment,Junction box maintenance-free,,,JB-MF,each,£2.95
+Fixings & consumables,Lever connectors 221,2 way,,WG2-50,pack of 50,£8.90
+Fixings & consumables,Lever connectors 221,3 way,,WG3-50,pack of 50,£11.20
+Fixings & consumables,Lever connectors 221,5 way,,WG5-25,pack of 25,£9.60
+Fixings & consumables,Cable clips for twin and earth,1.5mm²,White,CC15,box of 100,£1.40
+Fixings & consumables,Cable clips for twin and earth,2.5mm²,White,CC25,box of 100,£1.55
+Fixings & consumables,Insulation tape 19mm x 20m,,Black,IT-BK,each,£0.85
+Fixings & consumables,Insulation tape 19mm x 20m,,Green/yellow,IT-GY,each,£0.85
+Fixings & consumables,Cable ties 200mm,,Black,CT200B,pack of 100,£1.90
