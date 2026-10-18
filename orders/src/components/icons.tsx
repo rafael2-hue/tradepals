@@ -4,6 +4,7 @@ import {
   ArrowLeft as _ArrowLeft,
   ArrowRight as _ArrowRight,
   CalendarBlank as _CalendarBlank,
+  CaretDown as _CaretDown,
   CaretRight as _CaretRight,
   Check as _Check,
   CircleNotch as _CircleNotch,
@@ -12,6 +13,7 @@ import {
   MagnifyingGlass as _MagnifyingGlass,
   Minus as _Minus,
   Package as _Package,
+  Play as _Play,
   Plus as _Plus,
   ShoppingCart as _ShoppingCart,
   Sparkle as _Sparkle,
@@ -35,6 +37,7 @@ export const ArrowDown = reg(_ArrowDown);
 export const ArrowLeft = reg(_ArrowLeft);
 export const ArrowRight = reg(_ArrowRight);
 export const Calendar = reg(_CalendarBlank);
+export const ChevronDown = reg(_CaretDown);
 export const ChevronRight = reg(_CaretRight);
 export const Clock = reg(_Clock);
 export const Check = reg(_Check);
@@ -43,6 +46,7 @@ export const FileText = reg(_FileText);
 export const Search = reg(_MagnifyingGlass);
 export const Minus = reg(_Minus);
 export const Package = reg(_Package);
+export const Play = reg(_Play);
 export const Plus = reg(_Plus);
 export const Cart = reg(_ShoppingCart);
 export const Sparkle = reg(_Sparkle);

@@ -14,8 +14,8 @@ export const metadata: Metadata = {
   description: "Order routing for trade wholesalers: every paid contractor invoice becomes an order at your branch, reserved for pickup.",
   openGraph: {
     siteName: PRODUCT_NAME,
-    title: "When your trade customers get paid, you get the order",
-    description: "Paid contractor invoices become orders at your branch, matched to your codes and put aside for collection.",
+    title: "Automatic orders for trade wholesalers",
+    description: "Simple, accurate and hands-free: every paid contractor invoice becomes an order at your branch, ready to collect.",
     locale: "en_GB",
     type: "website",
   },

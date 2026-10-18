@@ -30,9 +30,15 @@ own package.json and lockfile, deliberately outside the repo's npm workspaces, s
 here can change TradePals' installs or builds. Run `npm install` inside `orders/`.
 
 ## What's built
-- `/` the landing page leads are sent to from cold email: plain words for the buyer above
-  (no API talk above the FAQ), a picture of a paid invoice becoming a branch order, and
-  every path ending at `/book`. `/book` is "Book a 15-minute demo": the founder's scheduling
+- `/` the landing page leads are sent to from cold email. Its structure, the length of each
+  block and what each block is for copy gmail.com's landing page (founder's reference,
+  18 Oct 2026): hero (5-word headline, one sentence, Book a demo + See it work, product
+  picture); the flagship section with an intro paragraph and expandable features
+  (`src/components/landing/FeatureTabs.tsx`, one picture each from `visuals.tsx`); trust
+  (4 features); winning more (3); the contractors' side (3); two badge buttons; three short
+  blurbs; the licence; FAQ with Expand all; a "try it first" box; the close; a sticky button
+  bar on phones. Keep that shape when changing it. Plain words (no API talk above the
+  blurbs), and every path ends at `/book`. `/book` is "Book a 15-minute demo": the founder's scheduling
   page from `NEXT_PUBLIC_BOOKING_URL` (`src/lib/brand.ts`), shown inside the page for a
   Google Calendar booking page or Calendly, otherwise behind a "Pick a time" button
   (`src/lib/booking.ts`). `/demo` the live demo. `/new` loading a wholesaler's catalogue
