@@ -13,7 +13,7 @@ export default function OpenGraphImage() {
         <div style={{ fontSize: 34, fontWeight: 700 }}>{PRODUCT_NAME}</div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2 }}>Automatic orders for trade wholesalers</div>
-          <div style={{ marginTop: 30, fontSize: 32, color: "#57606b" }}>Every paid contractor invoice becomes an order at your branch, ready to collect.</div>
+          <div style={{ marginTop: 30, fontSize: 32, color: "#57606b" }}>When your trade customers get paid, the materials are ordered from your branch.</div>
         </div>
         <div style={{ display: "flex", fontSize: 30, fontWeight: 600, color: "#0066cc" }}>Book a demo</div>
       </div>

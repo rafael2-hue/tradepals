@@ -11,11 +11,11 @@ const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: { default: PRODUCT_NAME, template: `%s · ${PRODUCT_NAME}` },
-  description: "Order routing for trade wholesalers: every paid contractor invoice becomes an order at your branch, reserved for pickup.",
+  description: "Automatic orders for trade wholesalers: when your trade customers get paid for a job, the materials are ordered from your branch.",
   openGraph: {
     siteName: PRODUCT_NAME,
     title: "Automatic orders for trade wholesalers",
-    description: "Simple, accurate and hands-free: every paid contractor invoice becomes an order at your branch, ready to collect.",
+    description: "When your trade customers get paid for a job, the materials are ordered from your branch, ready to collect.",
     locale: "en_GB",
     type: "website",
   },

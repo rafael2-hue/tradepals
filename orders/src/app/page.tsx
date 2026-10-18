@@ -40,91 +40,91 @@ export const metadata: Metadata = {
 // Gemini in Gmail → the flagship: paid invoices become matched orders.
 const FLAGSHIP: Feature[] = [
   {
-    title: "Every line matched to your products",
-    body: "“2.5mm T&E 100m” becomes your code TE25-100 at your trade price. Sizes, colours and trade shorthand are all understood.",
+    title: "Each item matched to your products",
+    body: "If the invoice says “2.5mm T&E 100m”, the order says your code TE25-100 at your price. It understands sizes, colours and trade shorthand.",
     visual: <MatchShot />,
   },
   {
-    title: "Labour and call-outs left out",
-    body: "Only the materials become the order. Labour, call-outs, certificates and skip hire stay on the contractor's invoice.",
+    title: "Labour left off",
+    body: "Only the materials go on the order. Labour, call-out fees, certificates and skip hire stay on the invoice.",
     visual: <LabourShot />,
   },
   {
-    title: "Sent to the contractor's own branch",
-    body: "Each order goes to the branch the contractor uses, with a collection time based on when that branch is open.",
+    title: "Sent to the right branch",
+    body: "Each order goes to the branch your customer normally uses, with a time it'll be ready based on when that branch is open.",
     visual: <RouteShot />,
   },
 ];
 
-// Secure, private and in control → accurate, traceable and in your control.
+// Secure, private and in control → orders you can trust.
 const CONTROL: Feature[] = [
   {
-    title: "Nothing goes into an order on a guess",
-    body: "If a line could be more than one product, it's flagged for your branch to confirm. Only certain matches are ordered.",
+    title: "Nothing is guessed",
+    body: "If an item could be more than one product, your branch is asked to check it. Only clear matches go on the order.",
     visual: <CheckShot />,
   },
-  { title: "Only paid invoices become orders", body: "An unpaid or draft invoice never reaches your branch. Orders start the moment the customer has paid.", visual: <PaidOnlyShot /> },
+  { title: "Only paid invoices", body: "An invoice that hasn't been paid never reaches your branch. The order is sent the moment it's paid.", visual: <PaidOnlyShot /> },
   {
-    title: "Every order is traceable",
-    body: "Each order carries the contractor's account and their invoice number, so your team and theirs can always find it.",
+    title: "Every order is easy to find",
+    body: "Each order shows your customer's account number and their invoice number, so you can always look it up.",
     visual: <TraceShot />,
   },
   {
-    title: "Your prices, your terms",
-    body: "Orders use your trade prices and go on the contractor's account, exactly as they would at the counter.",
+    title: "Your prices, as normal",
+    body: "Orders use your normal trade prices and go on your customer's account, just like at the counter.",
     visual: <PricesShot />,
   },
 ];
 
-// Get more done with Gmail → win more of every job.
+// Get more done with Gmail → more of your customers' business.
 const WIN: Feature[] = [
   {
-    title: "Capture the spend before it goes elsewhere",
-    body: "The order is placed with you the moment the customer pays, before the contractor has a chance to shop around.",
+    title: "Get the order before they shop around",
+    body: "The order comes to you the moment the job is paid for, before your customer has a chance to buy elsewhere.",
     visual: <SpendShot />,
   },
-  { title: "Ready before they walk in", body: "Materials are put aside at the branch, so contractors collect and go instead of waiting at the counter.", visual: <ReadyShot /> },
+  { title: "Ready before they arrive", body: "The materials are put aside at the branch, so your customer can collect and go, with no waiting at the counter.", visual: <ReadyShot /> },
   {
-    title: "No more orders to type up",
-    body: "Orders arrive with your codes, quantities and prices, not as calls, emails or WhatsApps for the counter to key in.",
+    title: "No more typing up orders",
+    body: "Orders arrive with your codes, quantities and prices already filled in. No more phone calls, emails or WhatsApps to type up.",
     visual: <KeyedShot />,
   },
 ];
 
-// Gmail is better on the app → easier for your contractors.
+// Gmail is better on the app → easier for your customers too.
 const CONTRACTORS: Feature[] = [
   {
-    title: "Confirmed the moment it's ordered",
-    body: "Their invoicing software gets the confirmation straight back, with the branch and the time it's ready to collect.",
+    title: "They know when it's ready",
+    body: "As soon as the order is placed, their invoicing app shows which branch has it and when they can collect.",
     visual: <ConfirmShot />,
   },
-  { title: "No ordering to remember", body: "The order is placed when their customer pays, so there's nothing to phone through or chase.", visual: <NoOrderingShot /> },
-  { title: "Their usual account and prices", body: "Everything goes on their existing trade account, at the prices they already get from you.", visual: <AccountShot /> },
+  { title: "Nothing to remember", body: "The order is placed when their customer pays, so there's nothing to phone through or chase.", visual: <NoOrderingShot /> },
+  { title: "Same account, same prices", body: "Everything goes on the account they already have with you, at the prices they already pay.", visual: <AccountShot /> },
 ];
 
-// Works with other tools / offline / any device → systems, price files, branches.
+// Works with other tools / offline / any device → your systems, your price list, your branches.
 const BLURBS = [
-  { title: "Works with your systems", body: "Orders reach your trade account system by API and webhook, connected with your team during setup." },
-  { title: "Any price file, any layout", body: "Excel, CSV or PDF, however it's laid out. Your whole catalogue is loaded in minutes." },
-  { title: "Every branch in your network", body: "Orders go to whichever branch the contractor uses, across your whole network, under one licence." },
+  { title: "Works with your systems", body: "We connect Orderly to the system you already use for orders, so orders show up where your staff already look." },
+  { title: "Any price list", body: "Spreadsheet or PDF, whatever it looks like. We load your whole price list in minutes." },
+  { title: "All your branches", body: "Each order goes to whichever branch your customer uses. One licence covers them all." },
 ];
 
 const FAQ = [
   {
-    q: "How do orders reach our branches?",
-    a: "As part of setup, we connect Orderly to your trade account system, so orders arrive where your team already works. Each order carries the contractor's account, the branch and their invoice number.",
+    q: "How do orders get to our branches?",
+    a: "When we set you up, we connect Orderly to the system your branches already use for orders. Each order shows the customer's account, the branch and their invoice number.",
   },
   {
     q: "How do you get our products into Orderly?",
-    a: "Send us the price file you already have, in Excel, CSV or PDF, however it's laid out. We load it in minutes, and nobody re-types a thing.",
+    a: "Send us your price list as a spreadsheet or PDF, whatever it looks like. We load it in minutes, so nobody has to type it in.",
   },
   {
-    q: "What happens when a line doesn't match a product?",
-    a: "It's flagged for your branch to confirm, so nothing is guessed. Labour, call-outs and certificates are left out automatically.",
+    q: "What if an item on an invoice doesn't match anything?",
+    a: "We don't guess. Your branch is asked to check it. Labour, call-outs and certificates are left off the order automatically.",
   },
   {
     q: "What if we have lots of branches?",
-    a: "One licence covers every branch in your network, and each order goes to the contractor's own branch. We'll talk through setup and pricing on a 15-minute call.",
+    a: "One licence covers all of them, and each order goes to the customer's own branch. We'll go through set-up and price on a 15-minute call.",
   },
 ];
 
@@ -147,7 +147,7 @@ export default function Home() {
         <section className="pt-14 text-center sm:pt-20">
           <h1 className="mx-auto max-w-3xl text-[38px] font-semibold leading-[1.06] tracking-tight sm:text-[56px]">Automatic orders for trade wholesalers</h1>
           <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-muted">
-            Simple, accurate and hands-free: every paid contractor invoice becomes an order at your branch, ready to collect.
+            When your trade customers get paid for a job, the materials are ordered from your branch, ready to collect.
           </p>
           <div className="mt-8 flex flex-col items-center gap-3">
             <Link href="/book" className={`${BUTTON.primary} h-12 px-6 text-[15px]`}>
@@ -163,29 +163,29 @@ export default function Home() {
         </section>
 
         <Section
-          title="Invoices in, orders out"
-          intro="With Orderly, every paid invoice from a contractor's job becomes a ready-to-pick order at your branch. Each line is matched to your own product codes and trade prices, so nobody re-types a thing."
+          title="Paid invoices turn into orders"
+          intro="When an electrician's customer pays their invoice, Orderly reads the materials on it and sends them to your branch as an order, with your own product codes and prices. Nobody has to type anything."
         >
           <FeatureTabs id="flagship" items={FLAGSHIP} />
         </Section>
 
-        <Section title="Orders that are accurate, traceable and in your control">
+        <Section title="Orders you can trust">
           <FeatureTabs id="control" items={CONTROL} />
         </Section>
 
-        <Section title="Win more of every job">
+        <Section title="Get more of your customers' business">
           <FeatureTabs id="win" items={WIN} />
         </Section>
 
-        <Section title="Easier for your contractors">
+        <Section title="Easier for your customers too">
           <FeatureTabs id="contractors" items={CONTRACTORS} />
         </Section>
 
         {/* Gmail's app-store badges: the two ways to get started. */}
-        <Section title="Bring Orderly to your branch network" tight>
+        <Section title="See Orderly for yourself" tight>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Badge href="/new" icon={<Upload className="h-6 w-6" />} over="Start with" label="Your price file" />
-            <Badge href="/demo" icon={<Play className="h-6 w-6" />} over="Watch it" label="Route an order" />
+            <Badge href="/new" icon={<Upload className="h-6 w-6" />} over="Upload" label="Your price list" />
+            <Badge href="/demo" icon={<Play className="h-6 w-6" />} over="Watch" label="The 2-minute demo" />
           </div>
         </Section>
 
@@ -198,17 +198,17 @@ export default function Home() {
           ))}
         </section>
 
-        {/* Gmail is part of Google Workspace → the licence your whole network is on. */}
+        {/* Gmail is part of Google Workspace → one licence for all your branches. */}
         <section className="grid items-center gap-10 py-16 sm:py-24 lg:grid-cols-2 lg:gap-14">
           <div>
-            <h2 className="text-[28px] font-semibold leading-tight tracking-tight sm:text-[36px]">One licence for your whole network</h2>
-            <p className="mt-4 text-[17px] leading-relaxed">Every branch, every contractor and every paid invoice, under one agreement.</p>
+            <h2 className="text-[28px] font-semibold leading-tight tracking-tight sm:text-[36px]">One deal for all your branches</h2>
+            <p className="mt-4 text-[17px] leading-relaxed">All your branches, customers and paid invoices, under one agreement.</p>
             <p className="mt-4 text-[14.5px] leading-relaxed text-muted">
-              Orderly is licensed per wholesaler network. A one-off setup connects it to your trade account system and loads your catalogue. An annual licence then
-              covers every branch, with a small fee per order routed beyond the volume your licence includes.
+              You pay once to get set up: we connect Orderly to your systems and load your price list. After that, a yearly fee covers all your branches, plus a
+              small charge for each order if you go over the number included.
             </p>
             <Link href="/book" className="mt-5 inline-flex items-center gap-1.5 text-[14px] font-medium text-ink underline-offset-4 hover:underline">
-              Talk to us about pricing <ArrowRight className="h-4 w-4" />
+              Ask us about pricing <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
           <LicenceShot />
@@ -222,16 +222,16 @@ export default function Home() {
         <section className="pb-16">
           <div className="mx-auto max-w-3xl rounded-2xl border border-line px-6 py-8 sm:px-10">
             <h3 className="text-[20px] font-semibold tracking-tight">Want to try it first?</h3>
-            <p className="mt-2 text-[14.5px] leading-relaxed text-muted">Load your own price file and run a paid invoice through it. No sign-up needed.</p>
+            <p className="mt-2 text-[14.5px] leading-relaxed text-muted">Upload your price list and see the order a paid invoice would create. No sign-up needed.</p>
             <Link href="/new" className={`${BUTTON.utility} mt-5 -ml-1 border border-line`}>
-              Try it with your price file
+              Try it with your price list
             </Link>
           </div>
         </section>
 
         {/* The close. */}
         <section className="py-16 text-center sm:py-24">
-          <h2 className="text-[34px] font-semibold leading-tight tracking-tight sm:text-[48px]">Make every paid job yours.</h2>
+          <h2 className="text-[34px] font-semibold leading-tight tracking-tight sm:text-[48px]">Get the order, every time.</h2>
           <p className="mt-3 text-[17px] text-muted">Get started with a 15-minute demo.</p>
           <div className="mt-8 flex flex-col items-center gap-3">
             <Link href="/book" className={`${BUTTON.primary} h-12 px-6 text-[15px]`}>

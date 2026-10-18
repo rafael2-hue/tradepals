@@ -72,7 +72,7 @@ export function HeroShot() {
         <Card>
           <Head over="Order for your Leeds branch" title="Ready to collect from 07:30" badge="Put aside" />
           <OrderLines />
-          <p className="mt-2 text-[12px] text-faint">Your codes and trade prices. Labour left out.</p>
+          <p className="mt-2 text-[12px] text-faint">Your codes and prices. Labour left off.</p>
         </Card>
       </div>
     </figure>
@@ -88,7 +88,7 @@ export function MatchShot() {
   return (
     <Shot>
       <Card>
-        <Head over="Matched to your catalogue" title="Invoice INV-2041" />
+        <Head over="Matched to your price list" title="Invoice INV-2041" />
         <ul className="mt-3 space-y-3">
           {rows.map((r) => (
             <li key={r.code} className="rounded-lg bg-canvas px-3 py-2">
@@ -117,13 +117,13 @@ export function LabourShot() {
   return (
     <Shot>
       <Card>
-        <Head over="Invoice INV-2041" title="What becomes the order" />
+        <Head over="Invoice INV-2041" title="What goes on the order" />
         <ul className="mt-3 divide-y divide-line">
           {rows.map((r) => (
             <li key={r.line} className="flex items-center justify-between gap-3 py-2">
               <span className={r.out ? "text-faint" : ""}>{r.line}</span>
               <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-medium ${r.out ? "bg-canvas text-muted" : "bg-good/10 text-good"}`}>
-                {r.out ? "Left out" : "Ordered"}
+                {r.out ? "Left off" : "Ordered"}
               </span>
             </li>
           ))}
@@ -170,10 +170,10 @@ export function CheckShot() {
         <Head over="Order ORD-1WMVCT5" title="For your branch to confirm" badge="1 to check" tone="warn" />
         <div className="mt-3 rounded-lg bg-canvas px-3 py-2.5">
           <p>3 × Mains smoke alarm interlinked</p>
-          <p className="text-[12px] text-faint">Not in your catalogue, so it isn&apos;t guessed</p>
+          <p className="text-[12px] text-faint">Not on your price list, so we don&apos;t guess</p>
         </div>
         <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-muted">
-          <Check className="h-3.5 w-3.5 text-good" /> 9 other lines matched for certain
+          <Check className="h-3.5 w-3.5 text-good" /> The other 9 items matched
         </p>
       </Card>
     </Shot>
@@ -201,7 +201,7 @@ export function PaidOnlyShot() {
 
 export function TraceShot() {
   const rows = [
-    ["Contractor", "Sparks & Co Electrical"],
+    ["Customer", "Sparks & Co Electrical"],
     ["Account", "SPARKS01"],
     ["Their invoice", "INV-2041"],
     ["Branch", "Leeds"],
@@ -228,10 +228,10 @@ export function PricesShot() {
   return (
     <Shot>
       <Card>
-        <Head over="Order ORD-1WMVCT5 · your trade prices" title="On account SPARKS01" />
+        <Head over="Order ORD-1WMVCT5 · your normal prices" title="On account SPARKS01" />
         <OrderLines />
         <div className="mt-2 flex justify-between border-t border-line pt-2 font-semibold">
-          <span>9 lines</span>
+          <span>9 items</span>
           <span className="tabular-nums">£628.35</span>
         </div>
       </Card>
@@ -260,7 +260,7 @@ export function ReadyShot() {
           <Clock className="h-5 w-5 text-muted" />
           <div>
             <p className="font-medium">Ready to collect from 07:30</p>
-            <p className="text-[12px] text-faint">9 lines, picked and waiting at the counter</p>
+            <p className="text-[12px] text-faint">9 items, ready at the counter</p>
           </div>
         </div>
       </Card>
@@ -284,7 +284,7 @@ export function KeyedShot() {
               <span className="min-w-0">
                 {o.who}
                 <span className="block text-[12px] text-faint">
-                  {o.id} · {o.lines} lines, codes and quantities filled in
+                  {o.id} · {o.lines} items, codes filled in
                 </span>
               </span>
               <span className="shrink-0 tabular-nums">{o.total}</span>
@@ -300,7 +300,7 @@ export function ConfirmShot() {
   return (
     <Shot>
       <Card>
-        <Head over="In the contractor's invoicing software" title="INV-2041 · Rewire, 3-bed semi" badge="Paid" tone="good" />
+        <Head over="In your customer's invoicing app" title="INV-2041 · Rewire, 3-bed semi" badge="Paid" tone="good" />
         <div className="mt-3 rounded-lg bg-canvas px-3 py-2.5">
           <p className="font-medium">Materials ordered</p>
           <p className="text-[12.5px] text-muted">Put aside at the Leeds branch, ready from 07:30 tomorrow.</p>
@@ -311,11 +311,11 @@ export function ConfirmShot() {
 }
 
 export function NoOrderingShot() {
-  const steps = ["Invoice sent to the customer", "Customer pays", "Materials ordered for them"];
+  const steps = ["Sends the invoice", "Gets paid", "Materials ordered for them"];
   return (
     <Shot>
       <Card>
-        <Head over="Sparks & Co Electrical" title="What the contractor does" />
+        <Head over="Sparks & Co Electrical" title="What your customer does" />
         <ol className="mt-3 space-y-2.5">
           {steps.map((s, i) => (
             <li key={s} className="flex items-center gap-3">
@@ -359,9 +359,9 @@ export function AccountShot() {
 /** The licence, in three parts (the model's pricing structure, no figures). */
 export function LicenceShot() {
   const parts = [
-    { title: "Setup", body: "Connected to your systems, catalogue loaded" },
-    { title: "Annual licence", body: "Every branch in your network" },
-    { title: "Per order", body: "Only beyond what your licence includes" },
+    { title: "Set-up", body: "We connect your systems and load your price list" },
+    { title: "Yearly licence", body: "Covers all your branches" },
+    { title: "Per order", body: "Only if you go over the orders included" },
   ];
   return (
     <Shot>
