@@ -15,8 +15,9 @@ here can change TradePals' installs or builds. Run `npm install` inside `orders/
 ## What's built
 - `/` landing; `/new` the importer. `/new?sample=<id>` opens straight on one of the sample
   price lists in `src/lib/samples.ts` (`public/samples/`): one per trade, each laid out the
-  way that trade's lists usually are, for demo links in sales emails. Keep every sample
-  importing cleanly without the AI.
+  way that trade's lists usually are, for demo links in sales emails. Samples always import
+  by their headings (instant, no AI credit, even with the key set), so keep each one
+  importing cleanly that way.
 - Import (`src/app/new/Importer.tsx`): the browser reads the file (CSV/TSV/paste, .xlsx via
   exceljs, PDF via pdf-lib) and splits it into parts, so no request nears Vercel's ~4.5 MB
   body cap. Each part goes to a server action (`src/app/new/actions.ts`) that asks Claude

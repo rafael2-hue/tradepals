@@ -59,11 +59,17 @@ export default function Importer({ ai, sample }: { ai: boolean; sample?: string 
     setStoreName(name);
   };
 
+  // Samples are tidy spreadsheets: they import by their headings, instantly and without
+  // spending AI credit, even when the AI is on (a prospect opening a demo link shouldn't wait).
   const runSample = (s: (typeof SAMPLES)[number]) =>
-    start(async () => {
-      const res = await fetch(s.file);
-      return readText(await res.text());
-    }, s.name);
+    start(
+      async () => {
+        const res = await fetch(s.file);
+        return readText(await res.text());
+      },
+      s.name,
+      false,
+    );
 
   // /new?sample=building opens straight on that demo: a link to send a prospect.
   const askedSample = useRef(false);
@@ -74,14 +80,14 @@ export default function Importer({ ai, sample }: { ai: boolean; sample?: string 
     if (s) runSample(s);
   }, []);
 
-  async function start(read: () => Promise<ReadResult>, name: string) {
+  async function start(read: () => Promise<ReadResult>, name: string, useAi = ai) {
     setError(null);
     cancelled.current = false;
     if (!nameTyped.current || !storeName.trim()) setStoreName(name);
     setStage({ name: "working", label: "Reading the file…", done: 0, total: 1, found: 0 });
     try {
       const source = await read();
-      const result = await importSource(source);
+      const result = await importSource(source, useAi);
       if (cancelled.current) return;
       if (!result.catalogue.products.length) {
         setStage({ name: "start" });
@@ -97,13 +103,13 @@ export default function Importer({ ai, sample }: { ai: boolean; sample?: string 
   }
 
   /** Read every part (a few at a time), then merge and tidy. */
-  async function importSource(source: ReadResult): Promise<{ catalogue: Catalogue; notes: string[]; usedAi: boolean }> {
+  async function importSource(source: ReadResult, useAi: boolean): Promise<{ catalogue: Catalogue; notes: string[]; usedAi: boolean }> {
     const notes: string[] = [];
     const raw: RawProduct[] = [];
     const currencies: string[] = [];
 
     // Without the AI, a tidy spreadsheet still imports from its own column headings.
-    if (!ai) {
+    if (!useAi) {
       if (source.kind !== "sheets") throw new Error("Reading PDFs and pasted text needs the AI, which isn't switched on here yet. Try a spreadsheet (.xlsx or .csv).");
       let skipped = 0;
       for (const sheet of source.sheets) {

@@ -108,13 +108,13 @@ function slug(s: string): string {
 const productKey = (p: { name: string; brand: string | null; category: string; subcategory: string | null }) =>
   [key(p.name), key(p.brand), key(p.category), key(p.subcategory)].join("|");
 
-const variantKey = (v: { sku: string | null; options: Record<string, string> }) =>
+const variantKey = (v: { sku: string | null; unit: string | null; options: Record<string, string> }) =>
   v.sku
     ? `sku:${key(v.sku)}`
     : `opt:${Object.keys(v.options)
         .sort()
         .map((k) => `${key(k)}=${key(v.options[k])}`)
-        .join("&")}`;
+        .join("&")}|${key(v.unit)}`;
 
 /**
  * Raw products from every part of an import → one catalogue. The same product split
@@ -168,6 +168,18 @@ export function buildCatalogue(raw: RawProduct[], currency: string): Catalogue {
     while (usedIds.has(id)) id = `${id}x`;
     usedIds.add(id);
     const vs = [...variants.values()];
+    // Rows that share a name and differ only in their pack ("5L", "750ml trigger") get the
+    // pack as a choice; otherwise a customer couldn't pick between them.
+    const sig = (v: Omit<Variant, "id">, withUnit: boolean) => JSON.stringify([Object.entries(v.options).sort(), withUnit ? v.unit : null]);
+    const packChoice =
+      vs.every((v) => v.unit) && new Set(vs.map((v) => sig(v, false))).size < vs.length && new Set(vs.map((v) => sig(v, true))).size === vs.length;
+    if (packChoice) {
+      const pack = vs.some((v) => v.options.Pack) ? "Pack size" : "Pack";
+      for (const v of vs) {
+        v.options = { ...v.options, [pack]: v.unit! };
+        v.unit = null;
+      }
+    }
     // Options in the order they first appear; values sorted the way people count.
     const names: string[] = [];
     for (const v of vs) for (const n of Object.keys(v.options)) if (!names.includes(n)) names.push(n);
@@ -178,10 +190,12 @@ export function buildCatalogue(raw: RawProduct[], currency: string): Catalogue {
     const attributes = all.filter(fixed).map((o) => ({ name: o.name, value: o.values[0] }));
     const kept = new Set(options.map((o) => o.name));
     const shared = vs.every((v) => v.unit === vs[0].unit) ? vs[0].unit : null;
+    // A unit that differs between variants (or became the pack choice) isn't the product's.
+    const varied = packChoice || new Set(vs.map((v) => v.unit).filter(Boolean)).size > 1;
     products.push({
       id,
       ...p,
-      unit: p.unit ?? shared,
+      unit: varied ? null : (p.unit ?? shared),
       options,
       attributes,
       variants: vs.map((v) => ({
