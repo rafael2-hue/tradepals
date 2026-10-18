@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Check, Spinner } from "@/components/icons";
+import { Calendar, Check, Spinner } from "@/components/icons";
 import { BUTTON } from "@/components/ui";
 import { buildCatalogue, formatPrice, type Catalogue } from "@/lib/catalogue";
 import { DEMO, HANDOFF_KEY, invoiceFromCatalogue, type DemoInvoice, type Handoff } from "@/lib/demo";
@@ -307,6 +308,16 @@ export default function Demo({ initial }: { initial?: string }) {
             <p className="mt-2 text-[12px] text-faint">
               Live, an API key identifies the wholesaler, whose catalogue and branches are stored. In this demo they travel with the request.
             </p>
+          </section>
+
+          <section className="mt-12 rounded-2xl bg-canvas px-6 py-8 sm:px-10">
+            <h2 className="text-[20px] font-semibold tracking-tight">See it on your own products</h2>
+            <p className="mt-2 max-w-xl text-[14.5px] leading-relaxed text-muted">
+              Book a 15-minute call. Send your price file beforehand and we&apos;ll run an invoice through your own codes and prices.
+            </p>
+            <Link href="/book" className={`${BUTTON.primary} mt-5 h-11 px-5 text-[14px]`}>
+              <Calendar className="h-4 w-4" /> Book a 15-minute demo
+            </Link>
           </section>
         </>
       ) : !error ? (

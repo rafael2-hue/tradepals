@@ -30,8 +30,13 @@ own package.json and lockfile, deliberately outside the repo's npm workspaces, s
 here can change TradePals' installs or builds. Run `npm install` inside `orders/`.
 
 ## What's built
-- `/` the landing page, written for the buyer above. `/demo` the live demo. `/new` loading
-  a wholesaler's catalogue (onboarding).
+- `/` the landing page leads are sent to from cold email: plain words for the buyer above
+  (no API talk above the FAQ), a picture of a paid invoice becoming a branch order, and
+  every path ending at `/book`. `/book` is "Book a 15-minute demo": the founder's scheduling
+  page from `NEXT_PUBLIC_BOOKING_URL` (`src/lib/brand.ts`), shown inside the page for a
+  Google Calendar booking page or Calendly, otherwise behind a "Pick a time" button
+  (`src/lib/booking.ts`). `/demo` the live demo. `/new` loading a wholesaler's catalogue
+  (onboarding). The header's "Book a demo" button is on every page.
 - **The API** (`src/app/api/v1/orders/route.ts`): `POST /api/v1/orders` takes a paid
   invoice (account, branch, lines as the contractor wrote them) and returns the branch order
   (`src/lib/orders.ts`): matched lines with the wholesaler's code and trade price, lines for

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import Demo from "./Demo";
 
@@ -10,6 +11,7 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
     <>
       <SiteHeader />
       <Demo initial={typeof wholesaler === "string" ? wholesaler : undefined} />
+      <SiteFooter />
     </>
   );
 }

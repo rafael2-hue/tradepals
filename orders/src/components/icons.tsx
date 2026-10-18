@@ -1,10 +1,13 @@
 import type { ComponentType, SVGProps } from "react";
 import {
+  ArrowDown as _ArrowDown,
   ArrowLeft as _ArrowLeft,
   ArrowRight as _ArrowRight,
+  CalendarBlank as _CalendarBlank,
   CaretRight as _CaretRight,
   Check as _Check,
   CircleNotch as _CircleNotch,
+  Clock as _Clock,
   FileText as _FileText,
   MagnifyingGlass as _MagnifyingGlass,
   Minus as _Minus,
@@ -14,6 +17,7 @@ import {
   Sparkle as _Sparkle,
   Trash as _Trash,
   UploadSimple as _UploadSimple,
+  VideoCamera as _VideoCamera,
   Warning as _Warning,
   X as _X,
 } from "@phosphor-icons/react/dist/ssr";
@@ -27,9 +31,12 @@ const reg = (C: ComponentType<Record<string, unknown>>): Icon => {
   return Wrapped;
 };
 
+export const ArrowDown = reg(_ArrowDown);
 export const ArrowLeft = reg(_ArrowLeft);
 export const ArrowRight = reg(_ArrowRight);
+export const Calendar = reg(_CalendarBlank);
 export const ChevronRight = reg(_CaretRight);
+export const Clock = reg(_Clock);
 export const Check = reg(_Check);
 export const Spinner = reg(_CircleNotch);
 export const FileText = reg(_FileText);
@@ -41,5 +48,6 @@ export const Cart = reg(_ShoppingCart);
 export const Sparkle = reg(_Sparkle);
 export const Trash = reg(_Trash);
 export const Upload = reg(_UploadSimple);
+export const Video = reg(_VideoCamera);
 export const Warning = reg(_Warning);
 export const X = reg(_X);
