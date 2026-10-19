@@ -4,10 +4,12 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { Calendar, Check, Clock, Video } from "@/components/icons";
 import { BUTTON } from "@/components/ui";
-import { bookingEmbed } from "@/lib/booking";
+import { bookingEmbed, resolveBookingUrl } from "@/lib/booking";
 import { BOOKING_URL } from "@/lib/brand";
 
 export const metadata: Metadata = { title: "Book a demo" };
+// The booking link is looked up when the page is built, then again once a day.
+export const revalidate = 86400;
 
 const COVERS = [
   "We pay an invoice and you watch it turn into an order at a branch.",
@@ -15,8 +17,8 @@ const COVERS = [
   "How set-up works, and what it costs for your branches.",
 ];
 
-export default function BookPage() {
-  const embed = BOOKING_URL ? bookingEmbed(BOOKING_URL) : null;
+export default async function BookPage() {
+  const embed = BOOKING_URL ? bookingEmbed(await resolveBookingUrl(BOOKING_URL)) : null;
   return (
     <>
       <SiteHeader />
@@ -58,7 +60,6 @@ export default function BookPage() {
                   src={embed}
                   title="Pick a time for your demo"
                   className="h-[720px] w-full rounded-xl border border-line bg-paper"
-                  loading="lazy"
                 />
                 <p className="mt-3 text-[13px] text-muted">
                   Calendar not showing?{" "}
