@@ -8,7 +8,7 @@ import { bookingEmbed, resolveBookingUrl } from "@/lib/booking";
 import { BOOKING_URL } from "@/lib/brand";
 
 export const metadata: Metadata = { title: "Book a demo" };
-// The booking link is looked up when the page is built, then again once a day.
+// A calendar.app.google share link is followed to its booking page at build time, then once a day.
 export const revalidate = 86400;
 
 const COVERS = [

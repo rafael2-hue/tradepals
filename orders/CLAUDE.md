@@ -38,12 +38,13 @@ here can change TradePals' installs or builds. Run `npm install` inside `orders/
   (4 features); winning more (3); the contractors' side (3); two badge buttons; three short
   blurbs; the licence; FAQ with Expand all; a "try it first" box; the close; a sticky button
   bar on phones. Keep that shape when changing it. Plain words (no API talk above the
-  blurbs), and every path ends at `/book`. `/book` is "Book a 15-minute demo": the founder's Google Calendar
-  booking page (`BOOKING_URL` in `src/lib/brand.ts`, overridable with
-  `NEXT_PUBLIC_BOOKING_URL`), shown inside the page for a full Google booking-page URL or
-  Calendly, otherwise (the short calendar.app.google link) behind a "Pick a time" button
-  (`src/lib/booking.ts`). `/demo` the live demo. `/new` loading a wholesaler's catalogue
-  (onboarding). The header's "Book a demo" button is on every page.
+  blurbs), and every path ends at `/book`. `/book` is "Book a 15-minute demo" with the
+  founder's Google Calendar booking page embedded beside it (`BOOKING_URL` in
+  `src/lib/brand.ts`, overridable with `NEXT_PUBLIC_BOOKING_URL`). `src/lib/booking.ts` turns
+  a Google booking page or Calendly link into its embed and follows a calendar.app.google
+  share link to its page; any other link gets a "Pick a time" button instead. `/demo` the
+  live demo. `/new` loading a wholesaler's catalogue (onboarding). The header's "Book a
+  demo" button is on every page.
 - **The API** (`src/app/api/v1/orders/route.ts`): `POST /api/v1/orders` takes a paid
   invoice (account, branch, lines as the contractor wrote them) and returns the branch order
   (`src/lib/orders.ts`): matched lines with the wholesaler's code and trade price, lines for
