@@ -31,6 +31,14 @@ export default function RootLayout({
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
+        {/* Google tag (GTM-TPL72GBF). */}
+        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TPL72GBF" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());",
+          }}
+        />
         {/* Apply the saved/system theme before paint — no flash of the wrong theme (WEB-144). */}
         <script
           dangerouslySetInnerHTML={{
