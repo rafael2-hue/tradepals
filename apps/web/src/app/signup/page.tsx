@@ -7,7 +7,6 @@ import AuthShell, { AuthLegal } from "@/components/auth/AuthShell";
 import PasswordField from "@/components/auth/PasswordField";
 import OAuthButtons from "@/components/dashboard/OAuthButtons";
 import { signUpCompany, verifyCompanySignup, resendSignupCode } from "@/app/auth/actions";
-import { isConsumerEmailDomain, COMPANY_EMAIL_ERROR } from "@/lib/consumer-domains";
 import { branchCodeOf, safeNext, withNext } from "@/lib/next-path";
 
 const FIELD =
@@ -27,8 +26,7 @@ export default function SignupPage() {
 
 function SignupFlow() {
   const router = useRouter();
-  // Where to land afterwards. From the QR at a wholesaler's counter it's that branch's
-  // page, and a personal email (Gmail, Hotmail…) is fine: sole traders use them.
+  // Where to land afterwards. From the QR at a wholesaler's counter it's that branch's page.
   const next = safeNext(useSearchParams().get("next"));
   const viaBranch = !!branchCodeOf(next);
 
@@ -51,12 +49,6 @@ function SignupFlow() {
     e.preventDefault();
     setError(null);
 
-    // Client-side half of the shared denylist (server re-checks authoritatively).
-    if (!viaBranch && isConsumerEmailDomain(companyEmail)) {
-      setError(COMPANY_EMAIL_ERROR);
-      return;
-    }
-
     setLoading(true);
     const { error, needsVerification } = await signUpCompany({
       firstName,
@@ -66,7 +58,6 @@ function SignupFlow() {
       companyPhone,
       password,
       redirectTo: `${window.location.origin}${withNext("/auth/callback", next)}`,
-      next,
     });
 
     if (error) {
@@ -210,7 +201,7 @@ function SignupFlow() {
           autoComplete="email"
           value={companyEmail}
           onChange={(e) => setCompanyEmail(e.target.value)}
-          placeholder={viaBranch ? "Email" : "Company email (name@yourcompany.co.uk)"}
+          placeholder="Email"
           className={FIELD}
         />
         <input

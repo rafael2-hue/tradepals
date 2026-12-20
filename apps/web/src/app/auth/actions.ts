@@ -4,8 +4,6 @@ import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { trackServer } from "@/lib/analytics/server";
 import { SIGNUP_COOKIE } from "@/lib/analytics/signup-conversion";
-import { isConsumerEmailDomain, COMPANY_EMAIL_ERROR } from "@/lib/consumer-domains";
-import { branchCodeOf, safeNext } from "@/lib/next-path";
 
 function slugify(name: string): string {
   return name
@@ -217,16 +215,13 @@ export type CompanySignupInput = {
   companyPhone: string;
   password: string;
   redirectTo: string;
-  /** Where they're headed after (the proxy's `next`): the QR at a branch counter lets a personal email through. */
-  next?: string | null;
 };
 
 /**
- * WEB-412 — company-first signup. Validates the company email domain
- * SERVER-SIDE (the authoritative half of the shared consumer-domain denylist —
- * the form does the same check for instant feedback) then calls Supabase
- * signUp, stashing the company + owner fields in user_metadata so
- * `bootstrapAccount` can create the company row after email verification.
+ * WEB-412 — company-first signup: calls Supabase signUp, stashing the company +
+ * owner fields in user_metadata so `bootstrapAccount` can create the company row
+ * after email verification. Any email address is accepted, personal ones (Gmail,
+ * Hotmail, BT…) included: most sole traders use them (founder, 20 Dec 2026).
  *
  * Returns needsVerification=true when email confirmation is on (no session yet)
  * — the caller then shows the code-entry step and calls `verifyCompanySignup`.
@@ -242,11 +237,7 @@ export async function signUpCompany(
 
   if (!firstName || !lastName) return { error: "Enter your first and last name.", needsVerification: false };
   if (!companyName) return { error: "Enter your company name.", needsVerification: false };
-  if (!email) return { error: "Enter your company email.", needsVerification: false };
-  // Sole traders signing up from a branch's QR mostly use Gmail, Hotmail and the like
-  // (founder, 15 Oct 2026); the normal sign-up still asks for a company address.
-  if (!branchCodeOf(safeNext(input.next)) && isConsumerEmailDomain(email))
-    return { error: COMPANY_EMAIL_ERROR, needsVerification: false };
+  if (!email) return { error: "Enter your email.", needsVerification: false };
   if (input.password.length < 6)
     return { error: "Password must be at least 6 characters.", needsVerification: false };
 
