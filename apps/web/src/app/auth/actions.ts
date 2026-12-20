@@ -1,7 +1,9 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { trackServer } from "@/lib/analytics/server";
+import { SIGNUP_COOKIE } from "@/lib/analytics/signup-conversion";
 import { isConsumerEmailDomain, COMPANY_EMAIL_ERROR } from "@/lib/consumer-domains";
 import { branchCodeOf, safeNext } from "@/lib/next-path";
 
@@ -10,6 +12,20 @@ function slugify(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+}
+
+/** Flag a brand-new account for the Google Ads sign-up conversion (<SignupConversion> reads it). */
+async function markSignupConversion(): Promise<void> {
+  try {
+    (await cookies()).set(SIGNUP_COOKIE, "1", {
+      path: "/",
+      maxAge: 600,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+  } catch {
+    /* analytics must never break a sign-up */
+  }
 }
 
 /** Split a full contact name into first + last (everything after the first token). */
@@ -185,7 +201,10 @@ export async function bootstrapAccount(): Promise<{ ok: boolean; needsProfile: b
 
   // WEB-407 — analytics: a brand-new account was created (convergent point for password,
   // OAuth, and email-confirm signups). Fires once per account.
-  if (justCreated) await trackServer(user.id, "signup_completed", { source: "web", plan: "payg" });
+  if (justCreated) {
+    await trackServer(user.id, "signup_completed", { source: "web", plan: "payg" });
+    await markSignupConversion();
+  }
 
   return { ok: true, needsProfile: !row };
 }
@@ -331,5 +350,6 @@ export async function completeProfile(
   await seedSampleWorkspace(supabase, user.id);
   // WEB-407 — analytics: signup completed via the onboarding profile step.
   await trackServer(user.id, "signup_completed", { source: "web", plan: "payg" });
+  await markSignupConversion();
   return { error: null };
 }
