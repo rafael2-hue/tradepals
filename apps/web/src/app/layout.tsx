@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { PostHogProvider } from "@/components/PostHogProvider";
 import { SignupConversion } from "@/components/SignupConversion";
+import { GOOGLE_ADS_ID } from "@/lib/analytics/signup-conversion";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -32,12 +33,12 @@ export default function RootLayout({
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
-        {/* Google tag (GTM-TPL72GBF). */}
+        {/* Google Tag Manager (GTM-TPL72GBF) and the Google Ads Google tag (sign-up conversion). */}
         <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TPL72GBF" />
+        <script async src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_ID}`} />
         <script
           dangerouslySetInnerHTML={{
-            __html:
-              "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());",
+            __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GOOGLE_ADS_ID}');`,
           }}
         />
         {/* Apply the saved/system theme before paint — no flash of the wrong theme (WEB-144). */}
