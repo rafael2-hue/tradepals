@@ -50,7 +50,7 @@ export default function PricingPage() {
       <Section rhythm="none" className="pb-20 sm:pb-28">
         <div className="mx-auto grid max-w-4xl items-stretch gap-4 md:grid-cols-2">
           <PriceCard figure={PLAN.price} unit="a month" title="TradePals" items={SOFTWARE} featured />
-          <PriceCard figure={FEE_LABEL} unit="per card payment" title="When a customer pays" items={FEE_TERMS} />
+          <PriceCard figure={FEE_LABEL} unit="by card" title="When a customer pays" items={FEE_TERMS} />
         </div>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
@@ -87,9 +87,9 @@ function PriceCard({
   return (
     <div className={`flex flex-col rounded-2xl border bg-paper p-8 sm:p-9 ${featured ? "border-ink shadow-soft" : "border-line"}`}>
       <p className="text-[17px] font-semibold text-ink">{title}</p>
-      <p className="mt-6 flex items-baseline gap-1.5">
-        <span className="text-[clamp(2.6rem,6vw,3.4rem)] font-semibold leading-none tracking-[-0.04em] text-ink">{figure}</span>
-        <span className="text-[14px] text-muted">{unit}</span>
+      <p className="mt-6 flex flex-wrap items-baseline gap-x-1.5 gap-y-2">
+        <span className="whitespace-nowrap text-[clamp(2.6rem,6vw,3.4rem)] font-semibold leading-none tracking-[-0.04em] text-ink">{figure}</span>
+        <span className="whitespace-nowrap text-[14px] text-muted">{unit}</span>
       </p>
       <ul className="mt-7 space-y-3">
         {items.map((t) => (
