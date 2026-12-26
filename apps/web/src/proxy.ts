@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 import { APP_ORIGIN } from "@/lib/links";
+import { openWhenLocked, readSubscription, SUBSCRIBE_PATH } from "@/lib/subscription";
 
 /**
  * "Coming Soon" gate for the marketing site.
@@ -52,19 +53,20 @@ const AUTH_PREFIXES = [
   "/forgot-password",
   "/onboarding",
   "/auth",
+  SUBSCRIBE_PATH, // the paywall: start the subscription, and where Stripe Checkout returns to
   "/start", // door sign-up passes (/start/[token]) — signed-out, then the session starts here
 ];
 
 // Routes that require a signed-in user (everything else in the auth surface is
 // reachable signed-out: login, signup, reset, OAuth callback).
-const PROTECTED_PREFIXES = ["/dashboard", "/onboarding"];
+const PROTECTED_PREFIXES = ["/dashboard", "/onboarding", SUBSCRIBE_PATH];
 
 // The SOFTWARE — the only thing that moves to app.tradepals.co. Sign-up,
 // sign-in, password reset and the OAuth callback deliberately stay on whatever
 // host the visitor is already on, so the domain changes once, at the point they
 // enter the product. Keep this list narrow: anything added here is a surface the
 // marketing site can no longer show.
-const APP_PREFIXES = ["/dashboard", "/onboarding"];
+const APP_PREFIXES = ["/dashboard", "/onboarding", SUBSCRIBE_PATH];
 
 export async function proxy(req: NextRequest) {
   const { pathname, searchParams, search } = req.nextUrl;
@@ -112,7 +114,7 @@ export async function proxy(req: NextRequest) {
 
   // Control-center surface: keep the auth session fresh, gate members-only routes.
   if (AUTH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
-    const { response, user, error } = await updateSession(req);
+    const { response, user, error, supabase } = await updateSession(req);
     if (PROTECTED_PREFIXES.some((p) => pathname.startsWith(p)) && !user) {
       // Only bounce to /login on a genuinely missing session — NOT when the auth
       // server was briefly unreachable. A transient network blip in getUser()
@@ -140,6 +142,28 @@ export async function proxy(req: NextRequest) {
         // Keep where they were going, so signing in lands there (e.g. /dashboard/door).
         url.search = pathname === "/dashboard" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
         return NextResponse.redirect(url);
+      }
+    }
+
+    // The paywall (lib/subscription.ts). Checked here, on every dashboard request, so it
+    // covers pages, client-side navigation, PDF downloads and server actions alike.
+    if (user && (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) && !openWhenLocked(pathname)) {
+      const { hasAccess } = await readSubscription(supabase);
+      if (!hasAccess) {
+        // A save from a page left open: say no, rather than redirect the POST.
+        if (req.method !== "GET" && req.method !== "HEAD") {
+          return new NextResponse("Your TradePals subscription isn't active.", { status: 402 });
+        }
+        const url = req.nextUrl.clone();
+        url.pathname = SUBSCRIBE_PATH;
+        // `_rsc` is Next's own marker on in-app navigations, not part of where they were going.
+        url.searchParams.delete("_rsc");
+        const to = pathname + url.search;
+        url.search = pathname === "/dashboard" ? "" : `?next=${encodeURIComponent(to)}`;
+        const redirect = NextResponse.redirect(url);
+        // Keep a session cookie that was refreshed on the way through.
+        response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+        return redirect;
       }
     }
     return response;

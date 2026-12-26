@@ -7,8 +7,8 @@ project_id = "rlvypiebdocvcqitdcmf"
 [functions.stripe-webhook]
 verify_jwt = false
 
-# TradePals packages (Certify / Business) — Stripe calls this directly; the
-# handler checks the Stripe signature (STRIPE_BILLING_WEBHOOK_SECRET).
+# The TradePals subscription — Stripe calls this directly; the handler checks
+# the Stripe signature (STRIPE_BILLING_WEBHOOK_SECRET).
 [functions.billing-webhook]
 verify_jwt = false
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAuthContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { readSubscription, SUBSCRIBE_PATH } from "@/lib/subscription";
 import { certDisplayName, type CertType } from "@/lib/certificates-types";
 import PrintControls from "@/components/PrintControls";
 import { CertForm, type Biz } from "@/components/cert-pdf/CertForms";
@@ -58,6 +59,8 @@ export default async function CertPdfPage({ params }: { params: Promise<{ id: st
   if (!ctx) redirect("/login");
 
   const supabase = await createClient();
+  // Exports are outside /dashboard, so the proxy's paywall doesn't reach them.
+  if (!(await readSubscription(supabase)).hasAccess) redirect(SUBSCRIBE_PATH);
   const { data } = await supabase
     .from("eicr_certificates")
     .select("*")

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { readSubscription, SUBSCRIBE_PATH } from "@/lib/subscription";
 import { certDisplayName, type CertType } from "@/lib/certificates-types";
 
 /**
@@ -77,6 +78,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   // Confirm the caller owns this cert + grab the fields for the download filename (WEB-435).
   const supabase = await createClient();
+  // Exports are outside /dashboard, so the proxy's paywall doesn't reach them.
+  if (!(await readSubscription(supabase)).hasAccess) return NextResponse.redirect(new URL(SUBSCRIBE_PATH, request.url));
   const { data } = await supabase
     .from("eicr_certificates")
     .select("certificate_type, certificate_number")

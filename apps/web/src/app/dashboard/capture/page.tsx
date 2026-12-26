@@ -75,8 +75,8 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
         {room.ok ? null : (
           <p className="mb-5 text-[13px] text-muted">
             <span className="font-medium text-ink">{room.short}</span>{" "}
-            <Link href="/dashboard/settings/billing" className="font-medium text-ink underline underline-offset-2">
-              Plan &amp; payments
+            <Link href="/subscribe" className="font-medium text-ink underline underline-offset-2">
+              Subscribe
             </Link>
           </p>
         )}

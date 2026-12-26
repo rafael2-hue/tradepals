@@ -1,19 +1,12 @@
 /**
- * Pricing: pay as you go (founder decision, 3 October 2026). This supersedes the
- * two packages (Certify / Business) of 30 September 2026 and restores WEB-326:
- * the software is free for every account, with no plans, tiers or certificate
- * limits. TradePals earns the card fee on invoices paid through the app
- * (lib/fees.ts), plus a one-off set-up fee when the founder signs someone up in
- * person (DOOR, /dashboard/door). Advertising is the planned next income line.
- *
- * The package plumbing below is kept as a no-op so the nav and access helpers
- * keep their shape: every account can use every area. The billing columns,
- * webhook and docs/billing-setup.md from the packages work stay in the repo,
- * unused.
+ * Areas of the app. There is one plan with everything in it (lib/subscription.ts), so
+ * every account can use every area. This is kept as a no-op so the nav and access
+ * helpers keep their shape. DOOR is the one-off set-up fee when the founder signs
+ * someone up in person (/dashboard/door).
  */
 import type { SubscriptionTier } from "@/lib/access";
 
-/** A part of the app. Every account has every area (pay as you go). */
+/** A part of the app. Every account has every area. */
 export type Area =
   | "capture"
   | "certificates"
