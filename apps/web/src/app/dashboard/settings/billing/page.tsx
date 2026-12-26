@@ -2,16 +2,31 @@ import { getAuthContext } from "@/lib/auth";
 import { deriveAccess } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 import { SettingsShell, SettingsSection, SettingRow } from "@/components/dashboard/SettingsShell";
+import { buttonClass } from "@/components/dashboard/Button";
 import ConnectOnboarding from "@/components/dashboard/ConnectOnboarding";
-import { PLATFORM_FEE_PCT } from "@/lib/fees";
+import { ManageBilling } from "@/components/dashboard/SubscriptionBanner";
+import { FEE_LABEL } from "@/lib/fees";
+import { billingDate, readSubscription, type Subscription } from "@/lib/subscription";
 
 export const dynamic = "force-dynamic";
 
+/** The subscription in one line, e.g. "Free trial until 9 January 2027". */
+function subscriptionLine(s: Subscription): string {
+  if (s.free) return "Free access";
+  if (s.status === "past_due") return s.hasAccess && s.graceEndsAt ? `Payment failed. Update your card by ${billingDate(s.graceEndsAt)}` : "Payment failed";
+  if (s.status === "trialing" || s.status === "active") {
+    if (s.cancelsAtPeriodEnd && s.periodEndsAt) return `Cancelled. Access until ${billingDate(s.periodEndsAt)}`;
+    if (s.status === "trialing" && s.trialEndsAt) return `Free trial until ${billingDate(s.trialEndsAt)}`;
+    return s.periodEndsAt ? `Active. Renews ${billingDate(s.periodEndsAt)}` : "Active";
+  }
+  return "Not active";
+}
+
 /**
- * Settings → Payments. Pay as you go since 3 October 2026 (lib/packages.ts): the
- * software is free, so this page states the card fee and handles getting paid by
- * customers — Stripe Connect, bank and payouts (WEB-326 surface). Route kept at
- * /settings/billing so old links still work.
+ * Settings → Payments: the TradePals subscription (once the paywall is on, lib/subscription.ts),
+ * the card fee, and getting paid by customers — Stripe Connect, bank and payouts (WEB-326
+ * surface). Route kept at /settings/billing so old links still work. A locked account can
+ * still open it (openWhenLocked).
  */
 export default async function BillingPage() {
   const { ctx } = await getAuthContext();
@@ -24,6 +39,7 @@ export default async function BillingPage() {
     .eq("id", ctx.userId)
     .maybeSingle();
   if (!row) return null;
+  const sub = await readSubscription(supabase);
 
   const canBank = access.can("bank_details");
   const takesCardPayments = access.canArea("invoices");
@@ -32,10 +48,24 @@ export default async function BillingPage() {
 
   return (
     <SettingsShell title="Payments">
-      <SettingsSection title="What TradePals costs">
-        <p className="text-[20px] font-semibold tracking-[-0.01em] text-ink">Free to use</p>
+      {sub.paywallOn ? (
+        <SettingsSection title="TradePals subscription">
+          <SettingRow label={subscriptionLine(sub)}>
+            {!access.isAdmin ? null : sub.hasBilling && sub.status !== "canceled" ? (
+              <ManageBilling label="Manage subscription" />
+            ) : sub.free ? null : (
+              <a href="/subscribe" className={buttonClass("primary")}>
+                Subscribe
+              </a>
+            )}
+          </SettingRow>
+        </SettingsSection>
+      ) : null}
+
+      <SettingsSection title={sub.paywallOn ? "Card fee" : "What TradePals costs"}>
+        {sub.paywallOn ? null : <p className="text-[20px] font-semibold tracking-[-0.01em] text-ink">Free to use</p>}
         <p className="mt-0.5 text-[13px] text-muted">
-          {`Invoices your customers pay by card through the app carry a ${PLATFORM_FEE_PCT.toFixed(1)}% fee. Cash and bank transfer carry none.`}
+          {`Invoices your customers pay by card through the app carry a ${FEE_LABEL} fee, to cover what Stripe charges. Cash and bank transfer carry none.`}
         </p>
       </SettingsSection>
 

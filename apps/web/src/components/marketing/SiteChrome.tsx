@@ -81,7 +81,7 @@ export function SiteFooter() {
               <span className="text-[16px] font-semibold tracking-tight text-ink">TradePals</span>
             </Link>
             <p className="mt-3 text-[14px] leading-relaxed text-muted">
-              Capture, certificates and job management for UK electrical firms. Free to use.
+              Capture, certificates and job management for UK electrical firms.
             </p>
             <a
               href={APP_STORE_URL}

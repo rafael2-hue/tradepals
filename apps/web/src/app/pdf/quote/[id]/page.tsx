@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getAuthContext } from "@/lib/auth";
 import { getQuote } from "@/lib/quotes";
 import { createClient } from "@/lib/supabase/server";
+import { readSubscription, SUBSCRIBE_PATH } from "@/lib/subscription";
 import PrintControls from "@/components/PrintControls";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +17,13 @@ export default async function QuotePdfPage({ params }: { params: Promise<{ id: s
   const { ctx } = await getAuthContext();
   if (!ctx) redirect("/login");
 
+  const supabase = await createClient();
+  // Exports are outside /dashboard, so the proxy's paywall doesn't reach them.
+  if (!(await readSubscription(supabase)).hasAccess) redirect(SUBSCRIBE_PATH);
+
   const detail = await getQuote(ctx, id);
   if (!detail) return <div className="p-10 text-[15px]">Quote not found.</div>;
 
-  const supabase = await createClient();
   const { data: biz } = await supabase
     .from("electricians")
     .select("business_name, logo_url, phone, email, invoice_brand_color")

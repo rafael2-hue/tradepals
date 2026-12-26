@@ -9,7 +9,8 @@ import { authCookieOptions } from "./cookie-domain";
  * Standard @supabase/ssr pattern: rebuild the response whenever Supabase rotates
  * the auth cookie so both the browser and downstream Server Components see the
  * fresh token. Returns the (possibly cookie-mutated) response plus the user, so
- * the proxy can gate `/dashboard` without a second round-trip.
+ * the proxy can gate `/dashboard` without a second round-trip. The client comes back too,
+ * for the proxy's subscription check.
  */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -45,5 +46,5 @@ export async function updateSession(request: NextRequest) {
     error,
   } = await supabase.auth.getUser();
 
-  return { response, user, error };
+  return { response, user, error, supabase };
 }

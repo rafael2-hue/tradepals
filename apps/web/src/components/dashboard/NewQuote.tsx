@@ -8,7 +8,7 @@ import { toast } from "@/lib/toast";
 import Page from "./Page";
 import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 import AmountInput from "./AmountInput";
-import { netOf, PLATFORM_FEE_PCT } from "@/lib/fees";
+import { netOf, FEE_LABEL } from "@/lib/fees";
 
 const FIELD =
   "h-[40px] w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink/40 focus:bg-paper";
@@ -78,7 +78,7 @@ export default function NewQuote({
   const [moreOpen, setMoreOpen] = useState(false);
 
   // Derived totals (WEB-468). Discount comes off the subtotal, VAT applies to the
-  // discounted amount, then the PAYG 3.9% fee + net are previewed off the total.
+  // discounted amount, then the card fee + net are previewed off the total.
   const subtotal =
     items.reduce((s, r) => s + rowAmount(r), 0) + materials.reduce((s, r) => s + rowAmount(r), 0);
   const discounted = Math.max(0, subtotal - (Number(discount) || 0));
@@ -359,7 +359,7 @@ export default function NewQuote({
               <span className="text-ink">{gbp(total)}</span>
             </div>
             <p className="text-[12px] text-faint">
-              You receive {gbp(net)} when they pay by card ({PLATFORM_FEE_PCT}% fee).
+              You receive {gbp(net)} when they pay by card ({FEE_LABEL} fee).
             </p>
           </div>
         </section>

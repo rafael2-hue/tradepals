@@ -1,3 +1,4 @@
+import { FEE_LABEL } from "@/lib/fees";
 import { Container } from "./ui/Container";
 
 const stats = [
@@ -6,8 +7,8 @@ const stats = [
     label: "From a voice note to a quote your customer can accept.",
   },
   {
-    value: "3.9%",
-    label: "Flat fee on card payments. No monthly card machine charges.",
+    value: FEE_LABEL,
+    label: "On card payments, to cover what Stripe charges. We add nothing.",
   },
   {
     value: "BS 7671",

@@ -34,7 +34,7 @@ export default async function NewCertificatePage({
   // Package allowance (lib/packages.ts): out of certificates → the Plan page, which
   // shows the count and the way to more. A no-op until packages are enforced.
   const { ctx } = await getAuthContext();
-  if (ctx && !(await checkCertificateAllowance(ctx)).ok) redirect("/dashboard/settings/billing");
+  if (ctx && !(await checkCertificateAllowance(ctx)).ok) redirect("/subscribe");
 
   // WEB-435 — stamp the auto-reference here too, so a cert created from a Tools tile
   // (this direct /new path) carries its number exactly like the NewCertificateMenu path.

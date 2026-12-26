@@ -1,3 +1,4 @@
+import { PLAN } from "@/lib/subscription";
 import { ArrowRight } from "@/lib/icons";
 import { Container } from "./ui/Container";
 import { Button } from "./ui/Button";
@@ -29,7 +30,6 @@ export default function FinalCTA() {
               Quote, invoice and certify from your phone. Start free and see it
               on your next job.
             </p>
-            {/* WEB-326: "See pricing" (#pricing anchor) + "Cancel anytime" removed — the plans section is gone, PAYG has nothing to cancel. */}
             <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
               <Button variant="primary" size="lg" href={APP_STORE_URL}>
                 Get TradePals
@@ -37,7 +37,7 @@ export default function FinalCTA() {
               </Button>
             </div>
             <p className="mt-6 text-[14px] text-white/45">
-              Free to use. No subscription.
+              {PLAN.trialDays} days free, then {PLAN.price} a month.
             </p>
           </div>
         </div>

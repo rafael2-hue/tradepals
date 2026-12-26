@@ -1,3 +1,5 @@
+import { commissionOf, FEE_LABEL } from "@/lib/fees";
+import { PLAN } from "@/lib/subscription";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Section from "@/components/marketing/Section";
@@ -11,7 +13,7 @@ import { APP_SIGNUP_URL } from "@/lib/links";
 export const metadata: Metadata = {
   title: "Coming from Tradify or Commusoft? | TradePals",
   description:
-    "The job management your firm runs, plus Capture on site. Free to use for the whole firm; we take 3.9% when a customer pays by card.",
+    `The job management your firm runs, plus Capture on site. ${PLAN.price} a month for the whole firm, after a ${PLAN.trialDays}-day free trial.`,
 };
 
 /**
@@ -50,8 +52,8 @@ export default function SwitchPage() {
           <SectionHead
             as="h1"
             eyebrow="Coming from another system"
-            title="Keep the job management you know. Drop the monthly bill."
-            lede="The same shape of software your firm already runs, so nobody relearns their day. TradePals is free to use, however many of you there are."
+            title="Keep the job management you know. Drop the per-user bill."
+            lede={`The same shape of software your firm already runs, so nobody relearns their day. TradePals is ${PLAN.price} a month, however many of you there are.`}
           />
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
@@ -182,7 +184,7 @@ export default function SwitchPage() {
             rate) on Tradify Pro, Powered Now Professional and Joblogic Standard, whose &ldquo;from
             £45&rdquo; makes those a floor, base plans only. Powered Now excludes VAT, Tradify and
             Joblogic don&apos;t say, Commusoft says it&apos;s built for six or more staff, and TradePals
-            charges no licence fee at any headcount.
+            is {PLAN.price} a month at any headcount.
           </p>
         </Panel>
       </Section>
@@ -193,20 +195,19 @@ export default function SwitchPage() {
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
           <SectionHead
             title="Take a lot by card? Do the sums."
-            lede="The software is free, and we take 3.9% of invoices paid by card through the app. £1,000 a month by card is £39, about one Tradify Pro seat."
+            lede={`Invoices paid by card through the app carry ${FEE_LABEL}, on top of the ${PLAN.price} a month. A £1,000 invoice paid by card costs you £${commissionOf(1000).toFixed(2)}.`}
           />
           <div className="grid gap-8 sm:grid-cols-3 lg:grid-cols-1">
             <div>
               <h3 className="text-[15px] font-semibold text-ink">Paid by bank transfer?</h3>
               <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
-                Cash and bank transfer carry no fee, so you pay nothing at all.
+                Cash and bank transfer carry no fee.
               </p>
             </div>
             <div>
               <h3 className="text-[15px] font-semibold text-ink">Card payments</h3>
               <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
-                Invoices paid by card through the app carry 3.9%, and cash or bank transfer carry none. Card
-                payments cost money on any software:{" "}
+                Card payments cost money on any software. We pass on{" "}
                 <a
                   href="https://stripe.com/gb/pricing"
                   target="_blank"
@@ -215,7 +216,7 @@ export default function SwitchPage() {
                 >
                   Stripe&apos;s published UK rate
                 </a>{" "}
-                is 1.5% plus 20p.
+                and keep none of it.
               </p>
             </div>
             <div>
@@ -387,8 +388,8 @@ const VENDORS: {
   },
   {
     name: "TradePals",
-    price: "Free for the whole firm. 3.9% on invoices paid by card through the app",
-    sums: ["£0", "£0", "£0"],
+    price: `${PLAN.price} a month for the whole firm. ${FEE_LABEL} on invoices paid by card through the app`,
+    sums: ["£228", "£228", "£228"],
     emphasis: true,
   },
 ];

@@ -1,3 +1,4 @@
+import { FEE_LABEL } from "@/lib/fees";
 import {
   Send,
   CreditCard,
@@ -25,7 +26,7 @@ const features = [
   {
     icon: CreditCard,
     title: "Invoices and payments",
-    body: "Send an invoice in a tap. Customers pay by card or Apple Pay. A flat 3.9% on payments, with no monthly fees.",
+    body: `Send an invoice in a tap. Customers pay by card or Apple Pay. ${FEE_LABEL} on card payments, to cover what Stripe charges.`,
   },
   {
     icon: ShieldCheck,

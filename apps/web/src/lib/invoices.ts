@@ -63,16 +63,21 @@ type InvoiceJoinRow = {
   paid_at: string | null;
   pay_token: string | null;
   jobs: InvoiceJobEmbed | InvoiceJobEmbed[] | null;
-  payments: { status: string | null }[] | null;
+  payments: { status: string | null; commission_amount: number | null }[] | null;
 };
 
 const INVOICE_SELECT =
-  "job_id, amount, status, sent_at, paid_at, pay_token, jobs!inner(customer_name, customer_phone, customer_email, quote, official_quote, created_at), payments(status)";
+  "job_id, amount, status, sent_at, paid_at, pay_token, jobs!inner(customer_name, customer_phone, customer_email, quote, official_quote, created_at), payments(status, commission_amount)";
 
 /** Normalise the embedded job (PostgREST returns a to-one embed as an object, but be
  *  defensive about an array shape) → a `JobCustomerFields`-compatible value. */
 function embeddedJob(row: InvoiceJoinRow): InvoiceJobEmbed | undefined {
   return (Array.isArray(row.jobs) ? row.jobs[0] : row.jobs) ?? undefined;
+}
+
+/** The fee taken on a paid invoice, as recorded; for an unpaid one, today's fee. */
+function feeOn(row: InvoiceJoinRow, amount: number): number {
+  return row.payments?.[0]?.commission_amount ?? commissionOf(amount);
 }
 
 export async function listInvoices(ctx: AuthCtx): Promise<InvoiceRow[]> {
@@ -109,7 +114,7 @@ export async function listInvoices(ctx: AuthCtx): Promise<InvoiceRow[]> {
         id: row.job_id,
         customer: resolveCustomerName(j ?? {}),
         amount,
-        commission: commissionOf(amount),
+        commission: feeOn(row, amount),
         status: deriveInvoiceStatus(row.status, row.payments?.[0]?.status),
         payUrl: row.pay_token ? `${PAY_BASE}${row.pay_token}` : null,
         date: row.sent_at ?? j?.created_at ?? null,
@@ -139,7 +144,7 @@ export async function getInvoice(ctx: AuthCtx, id: string): Promise<InvoiceDetai
   const row = data as unknown as InvoiceJoinRow;
   const j = embeddedJob(row);
   const amount = row.amount ?? j?.official_quote?.total_estimate_high ?? j?.quote?.total_estimate_high ?? 0;
-  const commission = commissionOf(amount);
+  const commission = feeOn(row, amount);
   return {
     id: row.job_id,
     customer: resolveCustomerName(j ?? {}),

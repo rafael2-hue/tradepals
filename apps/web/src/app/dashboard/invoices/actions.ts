@@ -1,5 +1,6 @@
 "use server";
 
+import { commissionOf } from "@/lib/fees";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
@@ -22,7 +23,7 @@ type QuoteAmt = {
 /**
  * Create & send an invoice via Stripe (WEB-51, live money). Reuses the app's
  * `send-invoice` edge fn through the user's session, so it's the same Stripe
- * payment link + webhook + 3.9% commission as the app. The amount is derived
+ * payment link + webhook + card fee as the app. The amount is derived
  * SERVER-SIDE from the job's quote (WEB-15 — never trust a client amount) and
  * the electrician is the signed-in user. After the link is minted we mirror the
  * app's post-send write (invoice_amount/sent/status) with the already-paid guard.
@@ -202,13 +203,13 @@ export async function markInvoicePaid(jobId: string): Promise<{ error: string | 
 
   // WEB-407 — analytics: invoice paid (manual/out-of-band path). Card payments fire the
   // authoritative invoice_paid from the Stripe webhook (mobile repo — follow-up). Include the
-  // 3.9% PAYG fee as the revenue signal (gap #5).
+  // card fee as the revenue signal (gap #5).
   const { data: paidJob } = await supabase.from("jobs").select("invoice_amount").eq("id", jobId).maybeSingle();
   const paidAmount = (paidJob as { invoice_amount: number | null } | null)?.invoice_amount ?? undefined;
   await trackServer(ctx.userId, "invoice_paid", {
     invoice_id: jobId,
     amount: paidAmount,
-    fee: paidAmount != null ? Math.round(paidAmount * 0.039 * 100) / 100 : undefined,
+    fee: paidAmount != null ? commissionOf(paidAmount) : undefined,
   });
 
   revalidatePath(`/dashboard/invoices/${jobId}`);

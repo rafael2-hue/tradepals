@@ -1,3 +1,5 @@
+import { FEE_LABEL } from "@/lib/fees";
+import { PLAN } from "@/lib/subscription";
 import type { Metadata } from "next";
 import { COMPANY } from "@/lib/company";
 
@@ -43,26 +45,29 @@ export default function Terms() {
         </section>
 
         <section>
-          {/* Pay as you go (WEB-326; restored 3 October 2026 after the packages of 30 September).
-              The set-up fee sentence is DRAFT wording — to be reviewed by the founder / a solicitor. */}
+          {/* One subscription since 26 December 2026. DRAFT wording — to be reviewed by the
+              founder / a solicitor. */}
           <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Pricing</h2>
           <p>
-            TradePals is free to use — there are no subscription plans, recurring charges or usage limits. You pay only
-            when a customer pays an invoice through the app (see &ldquo;Invoice payments &amp; commission&rdquo; below).
-            Pricing may change, and we&rsquo;ll give notice of any change before it applies to you.
+            TradePals is a monthly subscription of {PLAN.price} for your whole firm. New accounts start with a free trial
+            of {PLAN.trialDays} days, and we take card details at the start. Unless you cancel before the trial ends, your
+            card is charged then and every month after, until you cancel. You can cancel at any time in Settings, under
+            Payments, and keep access until the end of the period you&rsquo;ve paid for. If a payment fails we&rsquo;ll
+            ask you to update your card, and we may pause access until it&rsquo;s paid. Pricing may change, and
+            we&rsquo;ll give notice of any change before it applies to you.
           </p>
           <p className="mt-3">
             If we set your account up with you in person, we may charge a one-off set-up fee, agreed with you before you
-            pay. It isn&rsquo;t a subscription and doesn&rsquo;t renew.
+            pay. It is separate from the subscription and doesn&rsquo;t renew.
           </p>
         </section>
 
         <section>
-          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Invoice payments &amp; commission</h2>
+          <h2 className="text-[18px] font-semibold text-gray-900 mb-3">Invoice payments &amp; card fees</h2>
           <p>
             TradePals lets a tradesperson collect payment for their invoices from their customers via Stripe. Payments and
-            payouts are handled through Stripe (including Stripe Connect). We deduct a flat platform commission of 3.9% of
-            each successfully paid invoice; the remainder settles directly in the tradesperson&rsquo;s connected account. We do
+            payouts are handled through Stripe (including Stripe Connect). We deduct {FEE_LABEL} from
+            each invoice paid by card, towards what Stripe charges us; the remainder settles directly in the tradesperson&rsquo;s connected account. We do
             not hold customer deposits, and we are not a bank or payment institution — Stripe is the payment processor, and
             your use of payments is also subject to Stripe&rsquo;s terms.
           </p>

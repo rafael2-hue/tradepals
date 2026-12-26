@@ -1,5 +1,6 @@
 "use client";
 
+import { PLAN } from "@/lib/subscription";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -155,7 +156,7 @@ function SignupFlow() {
         {viaBranch ? "Create your account" : "Create your company account"}
       </h1>
       <p className="mt-1.5 text-[14px] text-muted">
-        {viaBranch ? "Free. Then join your branch and order parts ahead." : "Run your trade business from the desktop."}
+        {viaBranch ? `Free for ${PLAN.trialDays} days. Then join your branch and order parts ahead.` : "Run your trade business from the desktop."}
       </p>
 
       <div className="mt-7">

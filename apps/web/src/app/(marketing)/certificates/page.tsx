@@ -13,7 +13,8 @@ import {
 } from "@/components/marketing/scenes/job";
 import { AppStoreBadge } from "@/components/ui/AppStoreBadge";
 import { APP_SIGNUP_URL, APP_STORE_URL } from "@/lib/links";
-import { PLATFORM_FEE_PCT } from "@/lib/fees";
+import { FEE_LABEL } from "@/lib/fees";
+import { PLAN } from "@/lib/subscription";
 
 export const metadata: Metadata = {
   title: "Electrical certificates | TradePals",
@@ -215,19 +216,19 @@ export default function CertificatesPage() {
         </div>
       </Section>
 
-      {/* 8 · What it costs — pay as you go (lib/fees.ts). */}
+      {/* 8 · What it costs (PLAN, lib/fees.ts). */}
       <Section id="pricing">
         <Panel pad="roomy">
           <SectionHead
             tone="panel"
-            title="Every certificate is free."
-            lede="No certificate module, no monthly limit. We only earn when a customer pays you by card through the app."
+            title="Every certificate is included."
+            lede={`No certificate module, no monthly limit. Try it free for ${PLAN.trialDays} days.`}
           />
 
           <div className="mt-10 grid gap-8 sm:grid-cols-2">
             <div>
               <p className="text-[clamp(2.5rem,5vw,3.5rem)] font-semibold leading-none tracking-[-0.04em] text-panel-ink">
-                £0
+                {PLAN.price}
               </p>
               <p className="mt-3 text-[14px] leading-relaxed text-panel-muted">
                 a month for Capture, every certificate and the rest of TradePals, for the whole firm.
@@ -235,10 +236,10 @@ export default function CertificatesPage() {
             </div>
             <div>
               <p className="text-[clamp(2.5rem,5vw,3.5rem)] font-semibold leading-none tracking-[-0.04em] text-panel-ink">
-                {PLATFORM_FEE_PCT.toFixed(1)}%
+                {FEE_LABEL}
               </p>
               <p className="mt-3 text-[14px] leading-relaxed text-panel-muted">
-                of an invoice your customer pays by card through the app. Nothing on cash or bank transfer.
+                on an invoice your customer pays by card, to cover what Stripe charges. Nothing on cash or bank transfer.
               </p>
             </div>
           </div>

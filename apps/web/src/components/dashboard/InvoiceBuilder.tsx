@@ -10,7 +10,7 @@ import Page from "./Page";
 import { ToolAssistButtons, useRegisterToolAssist, type ToolAssistInput, type ToolAssistResult } from "./ToolAssist";
 import { toast } from "@/lib/toast";
 import AmountInput from "./AmountInput";
-import { netOf, PLATFORM_FEE_PCT } from "@/lib/fees";
+import { netOf, FEE_LABEL } from "@/lib/fees";
 
 // Header action pills (rule #16 · #13) — Save = utility (white); Create & send = onyx
 // primary (a "send", NOT a payment, so never blue — blue is the customer Pay only).
@@ -107,7 +107,7 @@ export default function InvoiceBuilder({
   const subtotal = useMemo(() => lines.reduce((s, l) => s + lineTotal(l), 0), [lines]);
   const tax = (subtotal * (Number(taxRate) || 0)) / 100;
   const total = subtotal + tax;
-  // WEB-468 — surface the PAYG 3.9% platform fee + the net the electrician actually
+  // WEB-468 — surface the card fee + the net the electrician actually
   // receives. Display only (the fee is taken by Stripe when the customer pays through
   // the app); the rate comes from the shared source of truth, never hardcoded.
   const net = netOf(total);
@@ -444,9 +444,9 @@ export default function InvoiceBuilder({
               <span className="text-ink">Total</span>
               <span className="text-ink">{gbp(total)}</span>
             </div>
-            {/* WEB-468 — the PAYG card fee, in one line (neutral, never blue). */}
+            {/* WEB-468 — the card fee, in one line (neutral, never blue). */}
             <p className="text-[12px] text-faint">
-              You receive {gbp(net)} when they pay by card ({PLATFORM_FEE_PCT}% fee).
+              You receive {gbp(net)} when they pay by card ({FEE_LABEL} fee).
             </p>
           </div>
         </section>

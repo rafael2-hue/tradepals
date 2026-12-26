@@ -1,21 +1,21 @@
 import type { AuthCtx } from "@/lib/access";
+import { createClient } from "@/lib/supabase/server";
+import { readSubscription } from "@/lib/subscription";
+
+const LOCKED = "Your TradePals subscription isn't active. Start it again to make certificates.";
 
 /**
- * Certificate allowance checks. Pay as you go since 3 October 2026 (lib/packages.ts):
- * there is no cap, so the check always passes. Kept so the certificate and Capture
- * actions keep one place to ask.
+ * May this account make a certificate? The proxy already keeps a locked account out of
+ * the dashboard; this is the check inside the certificate and Capture actions themselves.
  */
 export async function checkCertificateAllowance(
   _ctx: AuthCtx,
 ): Promise<{ ok: true } | { ok: false; error: string; short: string }> {
-  return { ok: true };
+  const sub = await readSubscription(await createClient());
+  return sub.hasAccess ? { ok: true } : { ok: false, error: LOCKED, short: "Subscription not active" };
 }
 
-/**
- * The packages migration's database cap (dropped by 20261003120000). If it is still
- * installed somewhere, its error reads as this instead of a raw database message.
- */
+/** The database's own certificate check (subscription migration, section 5), in words. */
 export function friendlyAllowanceError(message: string | null | undefined): string | null {
-  if (!message || !/certificate_allowance_reached/i.test(message)) return null;
-  return "This account has an old certificate limit switched on. Email support@tradepals.co and we'll lift it.";
+  return message && /subscription_required/i.test(message) ? LOCKED : null;
 }

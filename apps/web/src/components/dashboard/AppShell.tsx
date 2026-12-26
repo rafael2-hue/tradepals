@@ -107,7 +107,7 @@ function SidebarInner({
   );
 }
 
-export default function AppShell({ children }: { children: React.ReactNode }) {
+export default function AppShell({ children, banner }: { children: React.ReactNode; banner?: React.ReactNode }) {
   const [width, setWidth] = useState(DEFAULT);
   const [collapsed, setCollapsed] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -238,8 +238,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         ) : null}
 
         <main className="relative h-full overflow-hidden bg-paper md:rounded-2xl md:shadow-soft">
-          {/* First visit to an area: its intro shows over the page (FeatureIntro.tsx). */}
-          <FeatureIntroGate>{children}</FeatureIntroGate>
+          {/* `banner` (a failed subscription payment) sits above the page; the page keeps
+              the rest of the height. */}
+          <div className="flex h-full flex-col">
+            {banner}
+            <div className="relative min-h-0 flex-1">
+              {/* First visit to an area: its intro shows over the page (FeatureIntro.tsx). */}
+              <FeatureIntroGate>{children}</FeatureIntroGate>
+            </div>
+          </div>
         </main>
 
         {/* Assistant launcher — pinned bottom-right in the canvas bottom gutter (WEB-139). */}

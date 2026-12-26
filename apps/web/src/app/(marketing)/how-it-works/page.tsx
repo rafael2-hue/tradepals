@@ -16,7 +16,8 @@ import {
 } from "@/components/marketing/scenes/job";
 import StatPanel, { Panel } from "@/components/marketing/StatPanel";
 import { APP_SIGNUP_URL } from "@/lib/links";
-import { PLATFORM_FEE_PCT } from "@/lib/fees";
+import { FEE_LABEL } from "@/lib/fees";
+import { PLAN } from "@/lib/subscription";
 
 /**
  * /how-it-works (docs/copy/how-it-works.md) — one electrical job walked from the
@@ -58,11 +59,9 @@ import { PLATFORM_FEE_PCT } from "@/lib/fees";
  * the certificate list. Do not re-inflate it.
  */
 
-const FEE = `${PLATFORM_FEE_PCT.toFixed(1)}%`;
-
 export const metadata: Metadata = {
   title: "How TradePals works: one job, enquiry to paid",
-  description: `One electrical job through TradePals: enquiry, quote, certificate, invoice, paid. Free to use; we take ${PLATFORM_FEE_PCT.toFixed(1)}% when a customer pays by card.`,
+  description: `One electrical job through TradePals: enquiry, quote, certificate, invoice, paid. ${PLAN.price} a month after a ${PLAN.trialDays}-day free trial.`,
 };
 
 type Step = {
@@ -181,20 +180,20 @@ export default function HowItWorksPage() {
       <Section id="money">
         <SectionHead
           eyebrow="Step 9 · Money"
-          title={`The money goes to your bank, and we take ${FEE}.`}
-          lede="Payments settle into your firm's own bank account, and we hold nothing. The software itself is free."
+          title="The money goes to your bank, and we take none of it."
+          lede="Payments settle into your firm's own bank account, and we hold nothing. Card payments carry only what Stripe charges."
         />
         <div className="mt-10">
           <StatPanel
             lead={{
-              figure: FEE,
-              label: "taken when an invoice is paid through the app, and only then",
+              figure: FEE_LABEL,
+              label: "on an invoice paid by card, to cover what Stripe charges",
             }}
             stats={[
               { figure: "£0", label: "on cash or bank transfer" },
-              { figure: "£0", label: "a month for the software, at any headcount" },
+              { figure: PLAN.price, label: "a month for the software, at any headcount" },
             ]}
-            note="No subscription and no seat fees. See the pricing page for the details."
+            note={`Free for ${PLAN.trialDays} days, with no seat fees. See the pricing page for the details.`}
           />
         </div>
       </Section>

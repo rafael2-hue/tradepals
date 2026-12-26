@@ -42,9 +42,6 @@ Derived from the code (`grep process.env.*` over `src/` + `supabase/`). Set on t
 | `NEXT_PUBLIC_MAPBOX_TOKEN` | **Required for address features** | Mapbox token for address autocomplete (`AddressAutocomplete`), geocoding, and the job map. Without it, address lookup + maps degrade. |
 | `NEXT_PUBLIC_TRADEPALS_APP_URL` | Recommended | Base URL used in outbound email links. Defaults to `https://app.tradepals.co` if unset. |
 | `NEXT_PUBLIC_TRADEPALS_SITE_URL` | Recommended | Marketing/site base URL in email links. Defaults to `https://tradepals.co` if unset. |
-| `NEXT_PUBLIC_STRIPE_LINK_CERTIFY` · `NEXT_PUBLIC_STRIPE_LINK_BUSINESS` | Required to sell packages | The two packages' Stripe Payment Links. See `docs/billing-setup.md`. |
-| `NEXT_PUBLIC_STRIPE_BILLING_PORTAL_URL` | Required to sell packages | Stripe customer portal link (switch package, card, cancel). |
-| `NEXT_PUBLIC_PACKAGES_ENFORCED` | Optional | `1` = the sidebar, pages and certificate counts follow each account's package. Unset = everything open, as before. |
 
 ### Server-only vars (never shipped to the browser)
 
