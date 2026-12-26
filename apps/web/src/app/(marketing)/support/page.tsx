@@ -1,3 +1,5 @@
+import { FEE_LABEL } from "@/lib/fees";
+import { PLAN } from "@/lib/subscription";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { COMPANY } from "@/lib/company";
@@ -50,11 +52,11 @@ export default function Support() {
 
       <div className="mt-12 space-y-8 text-[15px] leading-relaxed text-muted">
         <section>
-          {/* Pay as you go since 3 October 2026 (lib/fees.ts). */}
           <h2 className="mb-3 text-[18px] font-semibold text-ink">What TradePals costs.</h2>
           <p>
-            TradePals is free to use, for the whole firm. Invoices paid by card through the app carry a 3.9% fee,
-            shown before you send, and cash or bank transfer carries none.
+            TradePals is {PLAN.price} a month for the whole firm, after a {PLAN.trialDays}-day free trial. Invoices paid
+            by card through the app carry {FEE_LABEL} to cover what Stripe charges, shown before you send. Cash and
+            bank transfer carry none. Change your card or cancel any time in Settings, under Payments.
           </p>
         </section>
 

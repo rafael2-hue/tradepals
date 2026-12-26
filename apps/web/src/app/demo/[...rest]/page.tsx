@@ -1,3 +1,4 @@
+import { PLAN } from "@/lib/subscription";
 import Link from "next/link";
 import Page from "@/components/dashboard/Page";
 import { Inbox } from "@/lib/icons";
@@ -36,7 +37,7 @@ export default async function DemoCatchAll({ params }: { params: Promise<{ rest:
           <p className="text-[15px] font-semibold text-ink">{section.label} is in the full app</p>
           <p className="mt-2 text-[13px] leading-relaxed text-muted">
             Everything you&apos;ve clicked so far is the real TradePals. {section.label} needs an
-            account. {section.pitch} It&apos;s free to use.
+            account. {section.pitch} It&apos;s free for {PLAN.trialDays} days.
           </p>
           <div className="mt-5 flex items-center justify-center gap-4">
             <a

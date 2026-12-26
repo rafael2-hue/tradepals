@@ -66,6 +66,9 @@ export async function readSubscription(supabase: SupabaseClient): Promise<Subscr
   };
 }
 
+/** The plan as the website describes it. Checkout reads the real price from Stripe. */
+export const PLAN = { price: "£19", trialDays: 14 };
+
 /** Where a locked account is sent. */
 export const SUBSCRIBE_PATH = "/subscribe";
 

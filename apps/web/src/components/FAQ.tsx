@@ -1,5 +1,7 @@
 "use client";
 
+import { FEE_LABEL } from "@/lib/fees";
+import { PLAN } from "@/lib/subscription";
 import { useState } from "react";
 import { ChevronDown } from "@/lib/icons";
 import { cn } from "@/lib/cn";
@@ -25,10 +27,12 @@ const faqs = [
   },
   {
     q: "How do payments work?",
-    a: "Send an invoice in a tap. Customers pay by card or Apple Pay through Stripe. You pay a flat 3.9% only when you get paid, and the money lands straight in your bank account — we never hold it.",
+    a: `Send an invoice in a tap. Customers pay by card or Apple Pay through Stripe. Card payments carry ${FEE_LABEL}, to cover what Stripe charges, and the money lands straight in your bank account.`,
   },
-  // WEB-326: the plan-pricing entry (Core/Grow subscriptions) is removed — PAYG
-  // has no plans; "How do payments work?" above already covers the only cost.
+  {
+    q: "What does TradePals cost?",
+    a: `${PLAN.price} a month for your whole firm, after a ${PLAN.trialDays}-day free trial. Cancel any time.`,
+  },
   {
     q: "Is my data safe?",
     a: "Yes. Your data is encrypted and handled under UK GDPR. You can export or delete your account from inside the app at any time.",

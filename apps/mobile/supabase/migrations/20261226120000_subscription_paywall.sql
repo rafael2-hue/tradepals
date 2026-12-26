@@ -1,5 +1,5 @@
--- TradePals subscription + paywall (founder, 26 December 2026): one plan, £19 a month
--- + VAT, 14-day trial with a card up front, paid through Stripe Billing.
+-- TradePals subscription + paywall (founder, 26 December 2026): one plan, £19 a month,
+-- 14-day trial with a card up front, paid through Stripe Billing.
 --
 -- Applying this changes nothing for anyone: the paywall ships switched OFF
 -- (billing_settings.paywall_on). Setup, test and switch-on: apps/web/docs/billing-setup.md.
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS public.billing_settings (
   stripe_price_id         text,
   trial_days              integer NOT NULL DEFAULT 14 CHECK (trial_days BETWEEN 0 AND 730),
   trial_needs_card        boolean NOT NULL DEFAULT true,
-  charge_vat              boolean NOT NULL DEFAULT true,
+  charge_vat              boolean NOT NULL DEFAULT false,
   grace_days              integer NOT NULL DEFAULT 7 CHECK (grace_days BETWEEN 0 AND 60),
   block_certificates_in_db boolean NOT NULL DEFAULT false
 );
@@ -31,7 +31,7 @@ INSERT INTO public.billing_settings (id) VALUES (true) ON CONFLICT DO NOTHING;
 ALTER TABLE public.billing_settings ENABLE ROW LEVEL SECURITY; -- no policies: service role + functions only
 
 COMMENT ON COLUMN public.billing_settings.paywall_on IS 'The master switch. Off = everyone has full access.';
-COMMENT ON COLUMN public.billing_settings.charge_vat IS 'Adds VAT at checkout through Stripe Tax. Turn off if TradePals is not VAT registered.';
+COMMENT ON COLUMN public.billing_settings.charge_vat IS 'Adds VAT at checkout through Stripe Tax. Only once TradePals is VAT registered.';
 COMMENT ON COLUMN public.billing_settings.grace_days IS 'Days an account keeps working after a failed payment.';
 COMMENT ON COLUMN public.billing_settings.block_certificates_in_db IS 'Also refuse new and completed certificates in the database, which reaches the phone app.';
 

@@ -4,22 +4,21 @@ import Section from "@/components/marketing/Section";
 import SectionHead from "@/components/marketing/SectionHead";
 import { Check } from "@/lib/icons";
 import { APP_SIGNUP_URL } from "@/lib/links";
-import { PLATFORM_FEE_PCT } from "@/lib/fees";
+import { FEE_LABEL } from "@/lib/fees";
+import { PLAN } from "@/lib/subscription";
 
 /**
- * /pricing — pay as you go (founder decision, 3 October 2026; supersedes the two
- * packages of 30 September). The software is free for everyone; TradePals earns
- * the card fee when a customer pays an invoice through the app (lib/fees.ts).
+ * /pricing — one subscription for the whole firm after a trial (founder decision,
+ * 26 December 2026; PLAN in lib/subscription.ts). Card payments on invoices carry only
+ * Stripe's cost (lib/fees.ts).
  * The per-person price comparison lives on /switch.
  *
  * Palette (CLAUDE.md #2): white / onyx here. Blue is money-only and unused.
  */
 
-const FEE = `${PLATFORM_FEE_PCT.toFixed(1)}%`;
-
 export const metadata: Metadata = {
   title: "Pricing | TradePals",
-  description: `Free to use, Capture and every certificate included. We take ${FEE} when a customer pays an invoice by card through the app.`,
+  description: `${PLAN.price} a month for your whole firm, Capture and every certificate included. Free for ${PLAN.trialDays} days.`,
 };
 
 const SOFTWARE = [
@@ -31,7 +30,7 @@ const SOFTWARE = [
 ];
 
 const FEE_TERMS = [
-  "Only on invoices paid by card through the app",
+  "Covers what Stripe charges. We keep none of it",
   "Nothing on cash or bank transfer",
   "You see your net figure before you send",
 ];
@@ -43,22 +42,22 @@ export default function PricingPage() {
         <SectionHead
           as="h1"
           align="center"
-          title="You only pay when you get paid."
-          lede={`TradePals is free to use. We take ${FEE} when a customer pays an invoice by card through the app.`}
+          title={`${PLAN.price} a month. Everything included.`}
+          lede={`One price for your whole firm. Try it free for ${PLAN.trialDays} days and cancel any time.`}
         />
       </Section>
 
       <Section rhythm="none" className="pb-20 sm:pb-28">
         <div className="mx-auto grid max-w-4xl items-stretch gap-4 md:grid-cols-2">
-          <PriceCard figure="£0" unit="a month" title="The software" items={SOFTWARE} featured />
-          <PriceCard figure={FEE} unit="per card payment" title="When a customer pays" items={FEE_TERMS} />
+          <PriceCard figure={PLAN.price} unit="a month" title="TradePals" items={SOFTWARE} featured />
+          <PriceCard figure={FEE_LABEL} unit="per card payment" title="When a customer pays" items={FEE_TERMS} />
         </div>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
             href={APP_SIGNUP_URL}
             className="inline-flex items-center rounded-xl bg-ink px-5 py-3 text-[15px] font-semibold text-paper transition-opacity hover:opacity-90"
           >
-            Get started free
+            Start free trial
           </Link>
           <Link
             href="/demo/capture"

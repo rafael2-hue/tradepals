@@ -1,3 +1,4 @@
+import { FEE_LABEL } from "@/lib/fees";
 import { Calculator, CreditCard, Fingerprint } from "@/lib/icons";
 import { Container } from "./ui/Container";
 import { Eyebrow } from "./ui/Eyebrow";
@@ -12,7 +13,7 @@ const groups = [
   {
     icon: CreditCard,
     title: "Getting paid",
-    body: "Take card payments on the spot for a flat 3.9% fee.",
+    body: `Take card payments on the spot for ${FEE_LABEL}.`,
     items: ["Stripe", "Apple Pay", "Google Pay"],
   },
   {

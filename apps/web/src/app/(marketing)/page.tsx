@@ -20,7 +20,8 @@ import {
 } from "@/components/marketing/scenes/capture";
 import { InvoicePaidScene, JobRecordScene, TeamScheduleScene } from "@/components/marketing/scenes/job";
 import { APP_SIGNUP_URL, APP_STORE_URL } from "@/lib/links";
-import { PLATFORM_FEE_PCT } from "@/lib/fees";
+import { FEE_LABEL } from "@/lib/fees";
+import { PLAN } from "@/lib/subscription";
 import { Camera, Toolbox, Calendar, ShieldCheck, FileText, Receipt, Plug, ListChecks } from "@/lib/icons";
 
 /**
@@ -58,14 +59,12 @@ import { Camera, Toolbox, Calendar, ShieldCheck, FileText, Receipt, Plug, ListCh
  * • Primary buttons are onyx with `text-paper` (#13, WEB-307).
  * • Every claim is true today: Capture fills EICR / EIC / Minor Works; photos go to
  *   Google Gemini and aren't used to train our models (privacy policy); pricing is
- *   pay as you go since 3 October 2026: free software, plus the PLATFORM_FEE_PCT
- *   card fee on invoices paid through the app.
+ *   one subscription after a trial (PLAN), plus Stripe's cost on card payments.
  * • No homepage anchors in the nav (nav-data.ts) — link pages, not fragments.
  * • No testimonials until they're real, no certificate count, no stat panel (the
  *   reasons recorded in git history on this file still stand).
  */
 
-const FEE = `${PLATFORM_FEE_PCT.toFixed(1)}%`;
 const TRY_CAPTURE = "/demo/capture";
 
 export const metadata: Metadata = {
@@ -182,7 +181,7 @@ export default function Home() {
             },
             {
               title: "Quote, invoice, get paid",
-              body: `Quote by voice or hand, invoice from the quote and let customers pay by card for a ${FEE} fee.`,
+              body: `Quote by voice or hand, invoice from the quote and let customers pay by card.`,
               visual: <InvoicePaidScene />,
             },
           ]}
@@ -340,7 +339,7 @@ const FAQ = [
   },
   {
     q: "What does TradePals cost?",
-    a: `Nothing to use, for the whole firm, with every certificate, job, quote and invoice included. We take ${FEE} when a customer pays an invoice by card through the app.`,
+    a: `${PLAN.price} a month for the whole firm, with every certificate, job, quote and invoice included. The first ${PLAN.trialDays} days are free and you can cancel any time. Invoices paid by card also carry ${FEE_LABEL}, to cover what Stripe charges.`,
   },
 ];
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { FEE_LABEL } from "@/lib/fees";
 import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -180,7 +181,7 @@ const INTROS: Intro[] = [
     action: { label: "Open my invoices" },
     benefits: [
       { icon: Wallet, title: "Paid faster", body: "A pay button on every invoice, so customers settle up on the spot." },
-      { icon: CreditCard, title: "Card payments", body: "A 3.9% fee on card payments only. Cash and bank transfer cost nothing." },
+      { icon: CreditCard, title: "Card payments", body: `${FEE_LABEL} on card payments only, which is what Stripe charges. Cash and bank transfer cost nothing.` },
       { icon: CheckCircle, title: "See what's paid", body: "Every invoice shows whether it's been paid, at a glance." },
       { icon: Briefcase, title: "From the job", body: "Start an invoice from a finished job and the details come with it." },
     ],

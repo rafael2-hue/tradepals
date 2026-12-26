@@ -5,7 +5,7 @@ import { SettingsShell, SettingsSection, SettingRow } from "@/components/dashboa
 import { buttonClass } from "@/components/dashboard/Button";
 import ConnectOnboarding from "@/components/dashboard/ConnectOnboarding";
 import { ManageBilling } from "@/components/dashboard/SubscriptionBanner";
-import { PLATFORM_FEE_PCT } from "@/lib/fees";
+import { FEE_LABEL } from "@/lib/fees";
 import { billingDate, readSubscription, type Subscription } from "@/lib/subscription";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +65,7 @@ export default async function BillingPage() {
       <SettingsSection title={sub.paywallOn ? "Card fee" : "What TradePals costs"}>
         {sub.paywallOn ? null : <p className="text-[20px] font-semibold tracking-[-0.01em] text-ink">Free to use</p>}
         <p className="mt-0.5 text-[13px] text-muted">
-          {`Invoices your customers pay by card through the app carry a ${PLATFORM_FEE_PCT.toFixed(1)}% fee. Cash and bank transfer carry none.`}
+          {`Invoices your customers pay by card through the app carry a ${FEE_LABEL} fee, to cover what Stripe charges. Cash and bank transfer carry none.`}
         </p>
       </SettingsSection>
 

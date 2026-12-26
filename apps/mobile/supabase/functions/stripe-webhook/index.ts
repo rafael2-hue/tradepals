@@ -1,5 +1,12 @@
 import Stripe from 'https://esm.sh/stripe@14.11.0?target=deno';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
+import { sendEmail, shell } from '../_shared/email.ts';
+import {
+  feeCharged,
+  feePence,
+  referralForJob,
+  referralCutPence,
+} from '../_shared/fees.ts';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, {
   apiVersion: '2024-04-10',
@@ -53,29 +60,6 @@ function formatGBP(pence: number): string {
 }
 
 /**
- * Flat 2.9% per Stripe-paid invoice (SPT-201). Replaces the prior
- * tiered 5-15% commission. Strategic shift: commission is now a
- * payment-processing margin (~Stripe's own cut + a hair) rather
- * than the primary revenue lever — subscription tiers (Core /
- * Connect / Grow) are doing that job now.
- *
- * Existing paid jobs keep their original commission_rate /
- * platform_fee_pence values; this only affects payments processed
- * after this change ships.
- */
-const PLATFORM_COMMISSION_RATE = 0.029;
-
-function calculateCommission(amountPence: number): {
-  rate: number;
-  amount: number;
-} {
-  return {
-    rate: PLATFORM_COMMISSION_RATE,
-    amount: Math.round(amountPence * PLATFORM_COMMISSION_RATE),
-  };
-}
-
-/**
  * Mark a job as paid, calculate commission, and notify both parties.
  *
  * SPT-41 — if the job was referred, we also record the referrer cut on the
@@ -83,11 +67,24 @@ function calculateCommission(amountPence: number): {
  * original referrer. The referrer cut is computed from the original invoice
  * amount (not the post-platform-commission remainder), so on a GBP 500 job
  * with 10% platform + 10% referrer the electrician keeps GBP 400.
+ *
+ * WEB-324/WEB-305 — `destination` is true when the payment was captured as a
+ * Stripe destination charge (`metadata.payment_model === 'destination'`). For
+ * those, the customer's money settled straight in the electrician's connected
+ * account at capture time (gross − application fee, where the fee carries the
+ * platform's 3.9% AND any referrer cut), so their share is ALREADY paid and we
+ * stamp payout_at + the automatic transfer id so `issue-payouts` /
+ * `request-payout` (which filter payout_at IS NULL) can never double-pay them.
+ * `paymentIntentId` lets us fetch that automatic transfer id + the actual fee.
+ * Legacy (non-destination) charges keep the old holding-then-disburse
+ * behaviour so pre-WEB-305 balances still drain.
  */
 async function handlePaymentCompleted(
   jobId: string,
   electricianId: string,
   amountPence: number,
+  destination: boolean,
+  paymentIntentId: string | null,
 ) {
   // Stripe fires BOTH `checkout.session.completed` and
   // `payment_intent.succeeded` for the same payment in close
@@ -100,7 +97,7 @@ async function handlePaymentCompleted(
   // event-write + provider fan-out aren't.
   const { data: existing } = await supabase
     .from('jobs')
-    .select('payment_status, paid_at')
+    .select('payment_status, paid_at, invoice_amount')
     .eq('id', jobId)
     .maybeSingle();
   if (existing?.payment_status === 'paid') {
@@ -111,22 +108,28 @@ async function handlePaymentCompleted(
     return;
   }
 
-  const { rate, amount: commissionPence } = calculateCommission(amountPence);
+  // WEB-275 — cross-check the Stripe-paid amount against the job's invoice_amount
+  // (the figure the electrician is shown). After the send-invoice amount-lock these
+  // should match; a mismatch means a tampered/forged link → flag loudly for review.
+  // Commission, payouts and the backfilled invoice_amount all derive from this one
+  // amount (amountPence), so there's no penny divergence between them.
+  const jobInvoicePence =
+    existing?.invoice_amount != null ? Math.round(Number(existing.invoice_amount) * 100) : null;
+  if (jobInvoicePence != null && Math.abs(jobInvoicePence - amountPence) > 1) {
+    console.error(
+      `[stripe-webhook] AMOUNT MISMATCH for job ${jobId}: Stripe paid ${amountPence}p but ` +
+        `invoice_amount on file is ${jobInvoicePence}p — settling on the amount actually paid; ` +
+        `review for tampering.`,
+    );
+  }
+
   const amountPounds = amountPence / 100;
-  const commissionPounds = commissionPence / 100;
 
   // Look up any referral row tied to this job so we can compute the
-  // referrer payout in the same transaction/flow.
-  const { data: referral } = await supabase
-    .from('referrals')
-    .select('id, referrer_id, referrer_commission_rate, status')
-    .eq('job_id', jobId)
-    .maybeSingle();
-
-  const referrerPayoutPounds = referral
-    ? Math.round(amountPence * Number(referral.referrer_commission_rate)) / 100
-    : 0;
-  const electricianPayoutPounds = amountPounds - commissionPounds - referrerPayoutPounds;
+  // referrer payout in the same transaction/flow. WEB-305 — same helper +
+  // rules the charge-creation sites use, so the ledger written here matches
+  // the application fee that was actually collected.
+  const referral = await referralForJob(supabase, jobId);
 
   // SPT-79: settlement breakdown stored in pence to avoid float drift.
   // SPT-252: the prior 3-day dispute-window hold was removed — electricians
@@ -137,11 +140,73 @@ async function handlePaymentCompleted(
   // from app-side hold to Stripe Connect's own reserve / claw-back
   // mechanism (which already operates downstream of our transfer).
   const nowIso = new Date().toISOString();
-  const referrerPayoutPence = referral
-    ? Math.round(amountPence * Number(referral.referrer_commission_rate))
-    : 0;
-  const electricianPayoutPence = amountPence - commissionPence - referrerPayoutPence;
+  const referrerPayoutPence = referralCutPence(referral, amountPence);
+  const referrerPayoutPounds = referrerPayoutPence / 100;
   const payoutEligibleAt = nowIso;
+
+  // WEB-324/WEB-305 — for destination charges the electrician was already paid
+  // by Stripe via the automatic transfer at capture time. Grab that transfer id
+  // (charge.transfer) so a later refund can reverse it, plus the application
+  // fee that was ACTUALLY collected (fee + referral cut frozen at
+  // charge-creation time) so the ledger records what the electrician really
+  // received even if the referral changed between mint and payment. If the
+  // retrieve fails we still stamp payout_at below (never double-pay) and fall
+  // back to recomputing the fee.
+  let destinationTransferId: string | null = null;
+  let actualApplicationFeePence: number | null = null;
+  if (destination && paymentIntentId) {
+    try {
+      const pi = await stripe.paymentIntents.retrieve(paymentIntentId, {
+        expand: ['latest_charge'],
+      });
+      const latestCharge = pi.latest_charge as Stripe.Charge | null;
+      const transfer = latestCharge?.transfer ?? null;
+      destinationTransferId =
+        (typeof transfer === 'string' ? transfer : transfer?.id) ?? null;
+      actualApplicationFeePence =
+        typeof latestCharge?.application_fee_amount === 'number'
+          ? latestCharge.application_fee_amount
+          : null;
+    } catch (e) {
+      console.warn(
+        `[stripe-webhook] could not retrieve destination transfer/fee for PI ` +
+          `${paymentIntentId} on job ${jobId}: ${(e as Error).message}`,
+      );
+    }
+  }
+
+  // The fee this payment was created with (it may predate a fee change), for the ledger.
+  const fee = feeCharged(amountPence, actualApplicationFeePence, referrerPayoutPence);
+  const rate = fee.rate;
+  const commissionPence = feePence(amountPence, fee);
+  const commissionPounds = commissionPence / 100;
+
+  // WEB-305 — destination charges: the application fee collected at creation
+  // time carries BOTH the platform's 3.9% and the referrer's cut, so the
+  // electrician automatically received gross − fee − cut. Prefer the fee Stripe
+  // actually collected (accurate even if a referral appeared/was cancelled
+  // between link-mint and payment); fall back to recomputing. Legacy
+  // (holding-model) charges land in the platform balance and deduct fee + cut
+  // from the electrician's share before `issue-payouts` disburses it — the
+  // same arithmetic, just settled later.
+  const electricianPayoutPence = destination
+    ? amountPence - (actualApplicationFeePence ?? commissionPence + referrerPayoutPence)
+    : amountPence - commissionPence - referrerPayoutPence;
+  const electricianPayoutPounds = electricianPayoutPence / 100;
+  if (
+    destination &&
+    actualApplicationFeePence != null &&
+    actualApplicationFeePence !== commissionPence + referrerPayoutPence
+  ) {
+    // A referral was created or cancelled between charge creation and payment —
+    // the collected fee doesn't match today's books. The referrer sweep still
+    // pays from the referrals row, so the platform absorbs the difference.
+    console.warn(
+      `[stripe-webhook] WEB-305 fee drift on job ${jobId}: collected ` +
+        `${actualApplicationFeePence}p but fee+referral now computes ` +
+        `${commissionPence + referrerPayoutPence}p — platform absorbs the difference.`,
+    );
+  }
 
   // Update the job record. Conditional on payment_status != 'paid'
   // so two near-simultaneous webhooks can't both succeed past our
@@ -170,6 +235,21 @@ async function handlePaymentCompleted(
       // (zero contribution) and push-to-freeagent (£0 invoice → FreeAgent
       // rejected → cascade-failed both bills).
       invoice_amount: amountPounds,
+      // WEB-324/WEB-305 — a destination charge already settled the electrician's
+      // share to their bank. Stamp payout_at (the double-pay guard: issue-payouts
+      // and list_eligible_payouts both filter payout_at IS NULL) and record
+      // Stripe's automatic transfer id for refund reversals. If the transfer id
+      // couldn't be retrieved, stamp the 'direct' sentinel instead of null so
+      // the row is still unambiguously marked as settled-direct. Set in the same
+      // atomic UPDATE as electrician_payout_pence, so there is no window where
+      // the row is sweepable. Legacy charges leave both null so the
+      // holding-model disbursement path still drains old balances.
+      ...(destination
+        ? {
+            payout_at: nowIso,
+            payout_stripe_transfer_id: destinationTransferId ?? 'direct',
+          }
+        : {}),
     })
     .eq('id', jobId)
     .neq('payment_status', 'paid')
@@ -194,20 +274,27 @@ async function handlePaymentCompleted(
     jobId,
     type: 'payment_succeeded',
     title: 'Payment received',
-    body: `${formatGBP(amountPence)} paid · ${formatGBP(electricianPayoutPence)} payout after TradePals fees`,
+    // WEB-324 — destination charges land in the electrician's bank directly, so
+    // say so instead of implying a later payout.
+    body: destination
+      ? `${formatGBP(amountPence)} paid · ${formatGBP(electricianPayoutPence)} paid directly to your account`
+      : `${formatGBP(amountPence)} paid · ${formatGBP(electricianPayoutPence)} payout after TradePals fees`,
     metadata: {
       amount_pence: amountPence,
       commission_pence: commissionPence,
       electrician_payout_pence: electricianPayoutPence,
       referrer_payout_pence: referrerPayoutPence,
+      payment_model: destination ? 'destination' : 'legacy',
     },
     occurredAt: nowIso,
   });
 
-  // SPT-41 — mark referral paid + record the payout. No disbursement yet;
-  // the referrer's earnings accrue in the ledger and are settled manually
-  // (Stripe Connect is a separate follow-up).
-  if (referral && referral.status !== 'paid') {
+  // SPT-41 — mark referral paid + record the payout. No disbursement here;
+  // the referrer's earnings accrue in the ledger and `issue-payouts` /
+  // `request-payout` sweep them later — under WEB-305 that sweep is funded by
+  // the referral cut we collected inside the destination charge's application
+  // fee. Cancelled referrals earn nothing (they also collected no cut).
+  if (referral && referral.status !== 'paid' && referral.status !== 'cancelled') {
     const { error: refErr } = await supabase
       .from('referrals')
       .update({
@@ -245,6 +332,35 @@ async function handlePaymentCompleted(
         console.error('Referrer push error:', pushErr);
       }
     }
+
+    // WEB-286 — email the referrer their earnings too (push alone misses anyone without
+    // the app). Fire-and-forget.
+    try {
+      const { data: refElec } = await supabase
+        .from('electricians')
+        .select('email, contact_name')
+        .eq('id', referral.referrer_id)
+        .maybeSingle();
+      if (refElec?.email) {
+        await sendEmail({
+          to: refElec.email,
+          tag: 'stripe-webhook:referral-earnings',
+          subject: `You earned ${formatGBP(referrerPayoutPence)} from a referral`,
+          html: shell(`
+            <h1 style="font-size:22px;font-weight:700;margin:0 0 8px;">Your lead converted 🎉</h1>
+            <p style="font-size:16px;color:#525252;line-height:24px;margin:0 0 16px;">
+              ${refElec.contact_name ? refElec.contact_name + ', a' : 'A'} lead you passed on was just paid — you earned
+              <strong>${formatGBP(referrerPayoutPence)}</strong>.
+            </p>
+            <p style="font-size:14px;color:#525252;line-height:22px;margin:0;">
+              It's been added to your referral earnings. Thanks for growing the TradePals network.
+            </p>
+          `),
+        });
+      }
+    } catch (e) {
+      console.warn('[stripe-webhook] referral earnings email failed:', (e as Error).message);
+    }
   }
 
   // Notify the electrician
@@ -276,7 +392,7 @@ async function handlePaymentCompleted(
   // Notify the customer (if they have a push token)
   const { data: jobData } = await supabase
     .from('jobs')
-    .select('customer_push_token')
+    .select('customer_push_token, customer_email, quote')
     .eq('id', jobId)
     .single();
 
@@ -296,6 +412,50 @@ async function handlePaymentCompleted(
     } catch (pushErr) {
       console.error('Customer push error:', pushErr);
     }
+  }
+
+  // WEB-286 \u2014 send the CUSTOMER a branded payment receipt. The push above only reaches
+  // app users; a customer who paid via the web link gets nothing. Reply-To is the
+  // electrician so questions reach the tradesman, not support. Fire-and-forget.
+  try {
+    const quote = (jobData?.quote ?? {}) as Record<string, unknown>;
+    const customerEmail =
+      (jobData?.customer_email as string | null) ?? (quote.customer_email as string | null) ?? null;
+    if (customerEmail) {
+      const { data: elec } = await supabase
+        .from('electricians')
+        .select('business_name, contact_name, email, phone')
+        .eq('id', electricianId)
+        .maybeSingle();
+      const bn = elec?.business_name || elec?.contact_name || 'your electrician';
+      const summary = (quote.job_summary as string) || 'Electrical work';
+      const dateStr = new Date(nowIso).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+      const contactBits = [elec?.email, elec?.phone].filter(Boolean).join(' \u00B7 ');
+      await sendEmail({
+        to: customerEmail,
+        replyTo: elec?.email || undefined,
+        tag: 'stripe-webhook:receipt',
+        subject: `Payment received \u2014 ${bn}`,
+        html: shell(`
+          <h1 style="font-size:22px;font-weight:700;margin:0 0 8px;">Payment received</h1>
+          <p style="font-size:16px;color:#525252;line-height:24px;margin:0 0 20px;">
+            Thanks \u2014 your payment to <strong>${bn}</strong> has gone through. Here's your receipt.
+          </p>
+          <table style="width:100%;border-collapse:collapse;background:#F2F2F7;border-radius:12px;">
+            <tr><td style="padding:16px 20px 8px;font-size:14px;color:#3A3A3C;">Amount paid</td><td style="padding:16px 20px 8px;font-size:14px;text-align:right;font-weight:700;color:#0D0D0D;">${formatGBP(amountPence)}</td></tr>
+            <tr><td style="padding:0 20px 8px;font-size:14px;color:#3A3A3C;">Date</td><td style="padding:0 20px 8px;font-size:14px;text-align:right;color:#3A3A3C;">${dateStr}</td></tr>
+            <tr><td colspan="2" style="padding:0 20px 16px;font-size:14px;color:#3A3A3C;line-height:20px;">${summary}</td></tr>
+          </table>
+          ${contactBits ? `<p style="font-size:13px;color:#8E8E93;margin:20px 0 0;line-height:20px;">Questions about this job? Contact ${bn} at ${contactBits}.</p>` : ''}
+        `),
+      });
+    }
+  } catch (e) {
+    console.warn('[stripe-webhook] customer receipt email failed:', (e as Error).message);
   }
 
   // SPT-154 / SPT-191 — fan out to accounting integrations. SPT-190
@@ -480,7 +640,10 @@ Deno.serve(async (req) => {
           .eq('id', jobId);
       }
 
-      await handlePaymentCompleted(jobId, electricianId, amountPence);
+      // WEB-324 — send-invoice / mint-payment-link stamp payment_model on the
+      // session metadata for destination charges.
+      const destination = metadata.payment_model === 'destination';
+      await handlePaymentCompleted(jobId, electricianId, amountPence, destination, paymentIntentId);
     }
 
     // SPT-79: Stripe flipped an electrician's Connect account status — sync flags
@@ -530,13 +693,15 @@ Deno.serve(async (req) => {
       if (jobId) {
         const refundedAt = new Date().toISOString();
 
-        // SPT-85 — before updating DB state, look up any Stripe transfers
-        // we already issued for this job (electrician payout + referrer
-        // payout) so we can attempt to reverse them. If nothing was paid
-        // out yet, there's nothing to reverse and the refund is clean.
+        // SPT-85 — before updating DB state, look up the transfers tied to
+        // this job (electrician payout + referrer payout) so we can attempt
+        // to reverse them. Legacy holding-model jobs may have nothing to
+        // reverse (pre-payout refund = clean); destination charges (WEB-305)
+        // always settled the electrician at capture, so those always need
+        // the automatic transfer reversed + the application fee refunded.
         const { data: jobRow } = await supabase
           .from('jobs')
-          .select('payout_stripe_transfer_id')
+          .select('payout_stripe_transfer_id, electrician_payout_pence, referrer_fee_pence')
           .eq('id', jobId)
           .maybeSingle();
         const { data: refRows } = await supabase
@@ -544,24 +709,147 @@ Deno.serve(async (req) => {
           .select('id, payout_stripe_transfer_id')
           .eq('job_id', jobId);
 
+        // WEB-275 — a PARTIAL refund must reverse only the refunded PROPORTION of each
+        // payout transfer, not the whole thing. The old createReversal(id, {}) reversed
+        // the FULL transfer regardless, driving the electrician's balance negative on a
+        // partial refund. A full refund still does a full reversal (amount = null).
+        const chargeTotal = charge.amount ?? 0;
+        const refundedTotal = charge.amount_refunded ?? 0;
+        const isFullRefund = chargeTotal === 0 || refundedTotal >= chargeTotal;
+        const proportion = chargeTotal > 0 ? refundedTotal / chargeTotal : 1;
+        const reversalShare = (transferPence: number | null): number | null => {
+          if (isFullRefund || transferPence == null) return null; // null → full reversal
+          return Math.min(transferPence, Math.round(transferPence * proportion));
+        };
+
         type ReversalAttempt = { transferId: string; kind: string; ok: boolean; error?: string };
         const attempts: ReversalAttempt[] = [];
 
-        async function attemptReversal(transferId: string, kind: string) {
+        async function attemptReversal(transferId: string, kind: string, amountPence: number | null) {
           try {
-            await stripe.transfers.createReversal(transferId, {});
+            const params = amountPence != null && amountPence > 0 ? { amount: amountPence } : {};
+            await stripe.transfers.createReversal(transferId, params);
             attempts.push({ transferId, kind, ok: true });
           } catch (e: any) {
             attempts.push({ transferId, kind, ok: false, error: e?.message ?? 'unknown' });
           }
         }
 
-        if (jobRow?.payout_stripe_transfer_id) {
-          await attemptReversal(jobRow.payout_stripe_transfer_id, 'electrician_payout');
+        // WEB-305 — destination charges refund very differently from the legacy
+        // holding-model charges. Detect structurally: destination charges carry
+        // transfer_data on the charge itself; legacy charges never do.
+        const isDestinationCharge = !!charge.transfer_data;
+
+        if (isDestinationCharge) {
+          // ── Destination charge (WEB-305) ────────────────────────────────
+          // Stripe transferred the FULL charge amount to the connected account
+          // and pulled our application fee (platform 3.9% + referral cut) back
+          // out of it. A refund issued without reverse_transfer /
+          // refund_application_fee (e.g. from the Stripe dashboard) leaves the
+          // electrician holding the money and the platform covering the
+          // refund. Compensate here:
+          //   1. reverse the automatic transfer proportionally to the refund;
+          //   2. refund the application fee proportionally back to the
+          //      connected account — REQUIRED alongside (1): the reversal
+          //      pulls back the full gross share while the electrician only
+          //      netted gross − fee, so skipping this would debit them the
+          //      fee on top of the refund;
+          //   3. referral clawback below (shared with the legacy path) — the
+          //      cut we collected in the fee goes back to the platform if the
+          //      sweep already paid the referrer.
+          // Deltas are computed against Stripe's live amount_reversed /
+          // amount_refunded, so a refund that already carried the flags — or
+          // a duplicate webhook delivery — becomes a 0-delta no-op.
+          const autoTransferId =
+            (typeof charge.transfer === 'string' ? charge.transfer : charge.transfer?.id) ??
+            (typeof jobRow?.payout_stripe_transfer_id === 'string' &&
+            jobRow.payout_stripe_transfer_id.startsWith('tr_')
+              ? jobRow.payout_stripe_transfer_id
+              : null);
+
+          let transferSquared = false; // reversal at target (done now or already)
+          if (autoTransferId) {
+            try {
+              const tr = await stripe.transfers.retrieve(autoTransferId);
+              const targetReversal = isFullRefund
+                ? tr.amount
+                : Math.min(tr.amount, Math.round(tr.amount * proportion));
+              const delta = targetReversal - (tr.amount_reversed ?? 0);
+              if (delta > 0) {
+                await stripe.transfers.createReversal(autoTransferId, { amount: delta });
+                attempts.push({ transferId: autoTransferId, kind: 'destination_auto_transfer', ok: true });
+              }
+              transferSquared = true;
+            } catch (e: any) {
+              attempts.push({
+                transferId: autoTransferId,
+                kind: 'destination_auto_transfer',
+                ok: false,
+                error: e?.message ?? 'unknown',
+              });
+            }
+          } else {
+            attempts.push({
+              transferId: 'unknown',
+              kind: 'destination_auto_transfer',
+              ok: false,
+              error: 'no automatic transfer id on charge or jobs row',
+            });
+          }
+
+          // Only square the fee once the transfer side is squared — refunding
+          // the fee while the electrician still holds the gross would hand
+          // them the fee twice.
+          const appFeeId =
+            typeof charge.application_fee === 'string'
+              ? charge.application_fee
+              : charge.application_fee?.id ?? null;
+          if (transferSquared && appFeeId) {
+            try {
+              const fee = await stripe.applicationFees.retrieve(appFeeId);
+              const targetFeeRefund = isFullRefund
+                ? fee.amount
+                : Math.min(fee.amount, Math.round(fee.amount * proportion));
+              const feeDelta = targetFeeRefund - (fee.amount_refunded ?? 0);
+              if (feeDelta > 0) {
+                await stripe.applicationFees.createRefund(appFeeId, { amount: feeDelta });
+                attempts.push({ transferId: appFeeId, kind: 'application_fee_refund', ok: true });
+              }
+            } catch (e: any) {
+              attempts.push({
+                transferId: appFeeId,
+                kind: 'application_fee_refund',
+                ok: false,
+                error: e?.message ?? 'unknown',
+              });
+            }
+          } else if (transferSquared && !appFeeId) {
+            attempts.push({
+              transferId: 'unknown',
+              kind: 'application_fee_refund',
+              ok: false,
+              error: 'no application_fee on charge',
+            });
+          }
+        } else if (
+          typeof jobRow?.payout_stripe_transfer_id === 'string' &&
+          jobRow.payout_stripe_transfer_id.startsWith('tr_')
+        ) {
+          // ── Legacy holding-model charge (SPT-85 / WEB-275, unchanged) ────
+          // The payout was a separate transfer issued by issue-payouts /
+          // request-payout; reverse it proportionally.
+          const elecPence = jobRow.electrician_payout_pence != null ? Number(jobRow.electrician_payout_pence) : null;
+          await attemptReversal(jobRow.payout_stripe_transfer_id, 'electrician_payout', reversalShare(elecPence));
         }
+
+        // Referral clawback — both models. If the referral sweep already paid
+        // the referrer (payout_stripe_transfer_id set), reverse that transfer
+        // proportionally; if it hasn't, the status='cancelled' update below
+        // stops it from ever being swept.
         for (const r of refRows ?? []) {
           if (r.payout_stripe_transfer_id) {
-            await attemptReversal(r.payout_stripe_transfer_id, 'referrer_payout');
+            const refPence = jobRow?.referrer_fee_pence != null ? Number(jobRow.referrer_fee_pence) : null;
+            await attemptReversal(r.payout_stripe_transfer_id, 'referrer_payout', reversalShare(refPence));
           }
         }
 
@@ -675,7 +963,10 @@ Deno.serve(async (req) => {
         });
       }
 
-      await handlePaymentCompleted(jobId, electricianId, amountPence);
+      // WEB-324 — create-payment-intent / the Payment Link's payment_intent_data
+      // stamp payment_model on the PI metadata for destination charges.
+      const destination = metadata.payment_model === 'destination';
+      await handlePaymentCompleted(jobId, electricianId, amountPence, destination, paymentIntent.id);
     }
 
     return new Response(

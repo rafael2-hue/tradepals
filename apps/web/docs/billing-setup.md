@@ -1,6 +1,6 @@
 # The TradePals subscription
 
-One plan, **£19 a month + VAT**, with a 14-day trial and a card up front (founder decision, 26 December 2026). It replaces the September packages, which never went live.
+One plan, **£19 a month**, with a 14-day trial and a card up front (founder decision, 26 December 2026). There's no VAT on top while TradePals isn't registered. It replaces the September packages, which never went live.
 
 Everything ships **switched off**. Until `billing_settings.paywall_on` is true, nobody sees a paywall.
 
@@ -36,18 +36,19 @@ One row in `billing_settings`, changed in the Supabase SQL editor.
 | `stripe_price_id` | empty | The £19 price. The page reads the amount from Stripe |
 | `trial_days` | 14 | 0 = no trial. One trial per account |
 | `trial_needs_card` | `true` | |
-| `charge_vat` | `true` | Must be `false` if TradePals isn't VAT registered |
+| `charge_vat` | `false` | Turn on only once TradePals is VAT registered |
 | `grace_days` | 7 | Days of access after a failed payment |
 | `block_certificates_in_db` | `false` | See the phone app note above |
 
 ## Set it up
 
-Do all of this in Stripe **test mode** first, then again in live mode.
+There are two ways to test. **Live, with a real card** (quickest): the 14-day trial means nothing is charged, so subscribe, check, then cancel. **Stripe test mode** first: do the Stripe steps in test mode, then again in live mode ("Going live" below).
 
 ### 1. Stripe
 
-- **Product:** "TradePals", £19.00 GBP, monthly. Tax behaviour *exclusive* if VAT is added on top. Copy the `price_...` id.
-- **VAT:** if VAT registered, add the UK registration under Tax. If not, set `charge_vat = false`; an unregistered business can't charge VAT.
+- **Product:** "TradePals", £19.00 GBP, monthly. Copy the `price_...` id.
+- **VAT:** nothing to do while TradePals isn't registered. Once it is: add the UK registration under Tax, set `charge_vat = true`, and decide whether £19 includes VAT (the price's tax behaviour).
+- **Name:** Settings → Business → Public details. This is what people see on the payment page and their bank statement, so it should say TradePals.
 - **Customer portal:** allow updating the card, viewing invoices and cancelling.
 - **Failed payments** (Billing → Revenue recovery): after the last retry, cancel the subscription or mark it unpaid.
 - **Webhook endpoint:** `https://rlvypiebdocvcqitdcmf.supabase.co/functions/v1/billing-webhook`, with exactly these events:
@@ -67,15 +68,20 @@ Do all of this in Stripe **test mode** first, then again in live mode.
 
 3. Deploy `billing` (JWT check on), `billing-webhook` (JWT check **off**, Stripe signs it) and `delete-account` (JWT check on; it now cancels the subscription first).
 4. `UPDATE billing_settings SET stripe_price_id = 'price_...';`
+5. Deploy `send-invoice`, `mint-payment-link`, `create-payment-intent` and `stripe-webhook` with the new `_shared/fees.ts`, at the same time as the web app goes out. **The repo copies of the first three are older than what's live:** take the live source and change only `_shared/fees.ts`.
 
 ## Sign-off test
 
 `paywall_on` applies to every account on the database. To test on production data without locking anyone out, give existing accounts free access first (below), then switch on, then test with a new account.
 
 1. New account → dashboard sends you to `/subscribe`.
-2. Subscribe with `4242 4242 4242 4242` → the dashboard opens.
-3. Failed payment: in Stripe, switch the customer to `4000 0000 0000 0341` and end the trial → the banner appears, still open.
+2. Subscribe (test mode: `4242 4242 4242 4242`) → the dashboard opens.
+3. Failed payment, test mode only: in Stripe, switch the customer to `4000 0000 0000 0341` and end the trial → the banner appears, still open.
 4. Cancel → locked. A portal cancellation at period end only locks when the period ends, so for this test cancel **immediately** from the Stripe dashboard.
+
+## The card fee on invoices
+
+While TradePals is a subscription, invoices paid by card carry only Stripe's cost, 1.5% + 20p. The 3.9% commission is paused: `COMMISSION_ON` in `src/lib/fees.ts` and in the edge functions' `_shared/fees.ts` brings it back. Change both, release both together. Links already sent keep the fee they were made with.
 
 ## Existing accounts
 
@@ -88,7 +94,7 @@ SELECT id, 'infinity' FROM electricians WHERE account_owner_id IS NULL OR accoun
 ON CONFLICT (account_id) DO UPDATE SET free_until = EXCLUDED.free_until;
 ```
 
-## Going live
+## Going live after testing in test mode
 
 1. Repeat step 1 in live mode.
 2. Remove `STRIPE_BILLING_SECRET_KEY`, and put the live endpoint's secret in `STRIPE_BILLING_WEBHOOK_SECRET`.
@@ -96,7 +102,6 @@ ON CONFLICT (account_id) DO UPDATE SET free_until = EXCLUDED.free_until;
    `UPDATE account_subscriptions SET stripe_customer_id = NULL, stripe_subscription_id = NULL, status = NULL, trial_ends_at = NULL, period_ends_at = NULL, cancels_at_period_end = false, past_due_since = NULL, trial_used = false, stripe_read_at = NULL;`
    Only before the first real subscriber.
 4. Set the live `stripe_price_id`.
-5. Update the website and terms, which still say TradePals is free with no subscription.
-6. `UPDATE billing_settings SET paywall_on = true;`
+5. `UPDATE billing_settings SET paywall_on = true;`
 
 To undo: `UPDATE billing_settings SET paywall_on = false;`. Everyone is let back in at once. Subscriptions keep charging until cancelled in Stripe.
