@@ -53,7 +53,7 @@ There are two ways to test. **Live, with a real card** (quickest): the 14-day tr
 - **Failed payments** (Billing → Revenue recovery): after the last retry, cancel the subscription or mark it unpaid.
 - **Webhook endpoint:** `https://rlvypiebdocvcqitdcmf.supabase.co/functions/v1/billing-webhook`, with exactly these events:
   `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated`, `customer.subscription.deleted`.
-  Copy its `whsec_...` secret. Leave the existing `stripe-webhook` endpoint alone.
+  Its `whsec_...` secret is optional (step 2). Leave the existing `stripe-webhook` endpoint alone.
 
 ### 2. Supabase, in this order
 
@@ -62,11 +62,11 @@ There are two ways to test. **Live, with a real card** (quickest): the 14-day tr
 
    | Secret | Value |
    |---|---|
-   | `STRIPE_BILLING_WEBHOOK_SECRET` | The new endpoint's `whsec_...` |
+   | `STRIPE_BILLING_WEBHOOK_SECRET` | Optional: the new endpoint's `whsec_...`. Unset, each event is read back from Stripe to prove it's real. Set, its signature is checked instead |
    | `STRIPE_BILLING_SECRET_KEY` | Test mode only: a test key. Unset = the live `STRIPE_SECRET_KEY` is used |
    | `BILLING_APP_ORIGIN` | Optional. Defaults to `https://app.tradepals.co` |
 
-3. Deploy `billing` (JWT check on), `billing-webhook` (JWT check **off**, Stripe signs it) and `delete-account` (JWT check on; it now cancels the subscription first).
+3. Deploy `billing` (JWT check on), `billing-webhook` (JWT check **off**, it checks every event itself) and `delete-account` (JWT check on; it now cancels the subscription first).
 4. `UPDATE billing_settings SET stripe_price_id = 'price_...';`
 5. Deploy `send-invoice`, `mint-payment-link`, `create-payment-intent` and `stripe-webhook` with the new `_shared/fees.ts`, at the same time as the web app goes out. **The repo copies of the first three are older than what's live:** take the live source and change only `_shared/fees.ts`.
 
@@ -97,7 +97,7 @@ ON CONFLICT (account_id) DO UPDATE SET free_until = EXCLUDED.free_until;
 ## Going live after testing in test mode
 
 1. Repeat step 1 in live mode.
-2. Remove `STRIPE_BILLING_SECRET_KEY`, and put the live endpoint's secret in `STRIPE_BILLING_WEBHOOK_SECRET`.
+2. Remove `STRIPE_BILLING_SECRET_KEY`. If you set `STRIPE_BILLING_WEBHOOK_SECRET`, replace it with the live endpoint's or remove it.
 3. Clear what the test left behind:
    `UPDATE account_subscriptions SET stripe_customer_id = NULL, stripe_subscription_id = NULL, status = NULL, trial_ends_at = NULL, period_ends_at = NULL, cancels_at_period_end = false, past_due_since = NULL, trial_used = false, stripe_read_at = NULL;`
    Only before the first real subscriber.
